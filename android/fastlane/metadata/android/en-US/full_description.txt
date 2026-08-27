@@ -1,32 +1,29 @@
-FluffyChat is an open, nonprofit and cute Matrix messenger app for Ubuntu Touch, Android and iOS.
+BareChat is a Matrix chat client for people who want a secure messenger
+without the extras. It talks the open Matrix protocol, so you can chat with
+anyone on any Matrix-compatible app (Element, Fractal, Nheko, and others) —
+there is no "BareChat server" you are forced to use. Pick a homeserver you
+trust, or run your own.
 
-Open
-Opensource and open development where everyone can join.
+Built on matrix-rust-sdk
+The Matrix protocol layer — sync, end-to-end encryption, cross-signing, key
+backup — is matrix-rust-sdk, the same Rust implementation used by Element's
+own clients, reached through a narrow dart:ffi boundary. No pure-Dart
+reimplementation of the protocol.
 
-Nonprofit
-FluffyChat is donation funded.
+Private by design
+No analytics, no telemetry, no crash reporter, no advertising identifier, and
+no Google Play Services dependency. Nothing in this app reports anything to
+its developers. Local messages and crypto keys are encrypted at rest on
+supported platforms. Push notifications go through UnifiedPush only.
 
-Cute ♥
-Cute design and many theme settings including a dark mode. 
+Full-featured Matrix client
+Multiple accounts, spaces, one-to-one and group chats, reactions, threaded
+replies, custom emoji and stickers, and voice messages.
 
-One-to-one and group chats
-Unlimited groups and direct chats.
+Free and open source
+Licensed AGPL-3.0-or-later. BareChat is a fork of FluffyChat with the Matrix
+engine replaced end to end; it inherits FluffyChat's UI lineage and its
+license, not its backend.
 
-Easy
-FluffyChat is made as simple to use as possible.
-
-Free
-Free to use for everyone without ads.
-
-Decentralized
-There is no "FluffyChat server" you are forced to use. Use the server you find trustworthy or host your own.
-
-Compatible
-Compatible with Element, Fractal, Nheko and all Matrix messengers.
-
-
-FluffyChat comes with a dream
-
-Imagine a world where everyone can choose the messenger they like and is still able to chat with all of their friends.
-A world where there are no companies spying on you when you send selfies to friends and your loved.
-And a world where apps are made for fluffyness and not for profit. ♥
+Note: there is no web version of BareChat. The Matrix engine is native
+(Rust/FFI), so it does not run in a browser.

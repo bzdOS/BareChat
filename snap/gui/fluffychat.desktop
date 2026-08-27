@@ -1,9 +1,9 @@
 [Desktop Entry]
-Name=FluffyChat
+Name=BareChat
 GenericName=Matrix Client
 Comment=Chat with your friends
-Exec=fluffychat
-Icon=${SNAP}/meta/gui/fluffychat.png
+Exec=barechat
+Icon=${SNAP}/meta/gui/barechat.png
 Terminal=false
 Type=Application
 Categories=Network;Chat;InstantMessaging;

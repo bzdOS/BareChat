@@ -11,3 +11,10 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Prebuilt Rust .so, cross-compiled per-ABI and copied here for on-device
+# install/test (e.g. libbarechat_core.so for x86_64 on an emulator) — a
+# build output, not source; rebuild via `cargo build --target
+# <abi>-linux-android` (see native/barechat_core/.cargo/config.toml) rather
+# than committing the binary.
+app/src/main/jniLibs/

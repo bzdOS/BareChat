@@ -3,103 +3,142 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-name: fluffychat
-description: Chat with your friends.
+name: barechat
+description: BareChat — the no-nonsense Matrix client.
 publish_to: none
 # On version bump please also increase:
 # 1. The build number (for F-Droid)
 # 2. The version in /snap/snapcraft.yaml
-version: 2.8.0+3558
+version: 1.0.1+1
 
 environment:
   sdk: ">=3.11.1 <4.0.0"
 
 dependencies:
-  archive: ^4.0.7
-  async: ^2.13.1
-  badges: ^3.2.0
-  blurhash_dart: ^1.2.1
-  chewie: ^1.14.1
+  app_links: ^7.2.1
+  archive: ^3.6.1
+  audioplayers: ^6.8.1
   collection: ^1.18.0
-  crop_image: ^1.0.17
-  cross_file: ^0.3.5
-  desktop_drop: ^0.7.1
-  device_info_plus: ^13.2.0
   dynamic_color: ^1.8.1
-  emoji_picker_flutter: ^4.5.3
-  file_picker: ^12.0.0-beta.7
-  file_selector: ^1.1.0
+  ffi: ^2.1.3
+  file_picker: ^10.3.10
   flutter:
     sdk: flutter
-  flutter_foreground_task: ^10.0.0
-  flutter_linkify: ^6.0.0
+  flutter_app_badger: ^1.5.0
+  # REQ-CHAT-046/REQ-MISC-006 (live location beacon): real device GPS reads
+  # for the periodic m.beacon position-sampling loop — the pre-existing
+  # "Share location" flow (chat_view.dart's _sendLocation) never read the
+  # device's actual location at all (manually-typed lat/lng only), so there
+  # was no existing location plugin to reuse for a genuinely continuous
+  # share. `GeolocatorPlatform.instance` is swappable in tests (same pattern
+  # as `ImagePickerPlatform.instance` in theme_settings_wallpaper_test.dart),
+  # so the sampling loop is unit-testable without a real device/platform
+  # channel — see test/barechat/location_beacon_test.dart.
+  # Pinned to 14.0.1, not the newest 14.0.x: 14.0.2+ pulls in geolocator_linux
+  # ^0.2.3+, which requires package_info_plus ^10.0.0 — a major bump this
+  # codebase's existing package_info_plus ^9.0.1 (lib/utils/platform_infos.dart,
+  # bug_report_page.dart) isn't otherwise part of this change. 14.0.1 has no
+  # Linux platform implementation at all (Android/iOS/web/Windows only, per
+  # its own pubspec), so live location sharing is mobile/web/Windows-only —
+  # an acceptable, documented gap for a chat app's live-location feature
+  # (desktop Linux users still get the pre-existing one-shot manual-entry
+  # share); calling it there just surfaces a clear "not supported" error
+  # instead of silently doing nothing.
+  geolocator: 14.0.1
+  flutter_image_compress: ^2.5.1
   flutter_local_notifications: ^22.0.1
   flutter_localizations:
     sdk: flutter
+  # REQ-CHAT-046/REQ-MISC-006 (in-app map view): renders the one-shot
+  # `m.location` pin and the live `m.beacon` position updates on an actual
+  # embedded map instead of always handing off to an external OpenStreetMap
+  # browser tab (lib/barechat/ui/widgets/location_map_view.dart,
+  # `BCLocationMapView`). Chosen over `google_maps_flutter`/Mapbox because
+  # it's pure Dart/Flutter, needs no API key or paid account, and renders
+  # OpenStreetMap tiles — the same tile source this app's pre-existing
+  # external-OSM-link hand-off already used, so no new account/service
+  # dependency is introduced. 8.3.1 is the current stable release on
+  # pub.dev as of this pass; no version conflicts with this project's other
+  # dependencies were found (see pubspec.lock — `http`/`path_provider`/
+  # `collection` all already satisfy flutter_map's own constraints).
   flutter_map: ^8.3.1
-  flutter_new_badger: ^2.0.0
   flutter_secure_storage: ^10.3.1
-  flutter_shortcuts_new: ^2.0.0
-  flutter_vodozemac: ^0.6.0
-  flutter_web_auth_2: ^5.0.3
-  flutter_webrtc: ^1.5.2
-  geolocator: ^14.0.3
+  flutter_webrtc: ^1.6.0
+  gal: ^2.3.3
+  # REQ-PLAT-022: promoted from transitive (pulled in via app_links_linux)
+  # to direct — lib/barechat/features/deep_links.dart uses
+  # `GtkApplicationNotifier.addOpenListener` directly, since app_links_linux
+  # itself (app_links_linux-1.0.3/lib/app_links_linux.dart:23-30) only wires
+  # `addCommandLineListener`, never `addOpenListener`, and this app's own
+  # linux/my_application.cc (REQ-PLAT-006) delivers a forwarded deep-link
+  # exclusively via GApplication's "open" signal, not "command-line". Version
+  # constraint matches app_links_linux's own (app_links_linux-1.0.3/
+  # pubspec.yaml:16, `gtk: ^2.1.0`) rather than picking a new one, so pub
+  # resolves the identical 2.2.0 already in pubspec.lock.
+  gtk: ^2.1.0
   go_router: ^17.3.0
-  handy_window: ^0.4.2
-  highlight: ^0.7.0
-  html: ^0.15.4
   http: ^1.6.0
-  image: ^4.7.2
   image_picker: ^1.2.3
   intl: any
-  just_audio: ^0.10.6
+  # `flutter_map`'s own `LatLng`/marker-position type — pulled in
+  # transitively via flutter_map already, declared directly here too since
+  # location_map_view.dart imports `package:latlong2/latlong.dart` and
+  # constructs `LatLng` values itself, not just through flutter_map's own
+  # API surface. Range matches flutter_map 8.3.1's own constraint
+  # (`>=0.9.1 <0.11.0`) so both resolve to the same version.
   latlong2: ^0.10.1
   local_auth: ^3.0.2
-  matrix: #^8.1.0
-    git:
-      url: https://github.com/famedly/matrix-dart-sdk.git
-      ref: main
-  mime: ^2.0.0
-  native_imaging: ^0.4.0
-  opus_caf_converter_dart: ^1.0.1
-  package_info_plus: ^10.2.0
-  particles_network: ^1.9.5
-  pasteboard: ^0.5.0
-  path: ^1.9.0
+  open_filex: ^4.7.0
+  package_info_plus: ^9.0.1
   path_provider: ^2.1.6
-  path_provider_foundation: ^2.6.0
-  pretty_qr_code: ^3.6.0
   provider: ^6.0.2
-  punycode: ^1.0.0
-  qr_code_scanner_plus: ^2.2.0
-  qr_image: ^1.0.0
-  receive_sharing_intent: ^1.8.1
+  receive_sharing_intent: ^1.9.0
   record: ^7.1.1
-  scroll_to_index: ^3.0.1
-  share_plus: ^13.3.0
-  shared_preferences: ^2.5.5 # Pinned because https://github.com/flutter/flutter/issues/118401
-  slugify: ^2.0.0
-  sqflite_common_ffi: ^2.4.2
-  swipe_to_action: ^0.3.0
+  shared_preferences: ^2.5.5
+  super_clipboard: ^0.9.1
   unifiedpush: ^6.2.0
-  unifiedpush_ui: ^0.2.0
-  universal_html: ^2.3.0
   url_launcher: ^6.3.2
-  video_compress: ^3.1.4
   video_player: ^2.13.0
-  wakelock_plus: ^1.7.0
-  webrtc_interface: ^1.5.1
-
+  video_thumbnail: ^0.5.6
+  # Runtime a11y checker (unlabeled tap targets, undersized tap areas, low
+  # contrast) wired into lib/widgets/fluffy_chat_app.dart's MaterialApp
+  # builder, debug-only (see kDebugMode guard there) — real dependency, not
+  # dev_dependency, because it's referenced from lib/, even though its own
+  # effect compiles out of release builds.
+  accessibility_tools: ^2.8.0
 dev_dependencies:
-  dart_code_linter: ^4.1.8
-  flutter_launcher_icons: ^0.14.4
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter
   integration_test:
     sdk: flutter
-  license_checker: ^1.6.2
-
+  xml: ^6.6.1
+  # Used directly in test/barechat/composer_emoji_grapheme_test.dart
+  # (REQ-EMOJI-019) to assert grapheme-cluster counts (`String.characters`)
+  # on skin-tone-modified/ZWJ emoji and combining-mark test fixtures —
+  # otherwise only a transitive dependency pulled in by the `flutter` SDK
+  # package itself (see EditableText's own use of `CharacterBoundary` from
+  # this same package for grapheme-aware backspace/selection).
+  characters: ^1.4.1
+  # Used directly in test/barechat/theme_file_ui_test.dart to fake
+  # PathProviderPlatform.instance (REQ-THEME-025 theme file export test) —
+  # otherwise only a transitive dependency via path_provider.
+  path_provider_platform_interface: ^2.1.3
+  # Used directly in test/barechat/video_preview_test.dart to fake
+  # VideoPlayerPlatform.instance (REQ-PLAT-024 battery-drain-after-stop test)
+  # — otherwise only a transitive dependency via video_player.
+  video_player_platform_interface: ^6.9.0
+  # Used directly in test/barechat/location_beacon_usecase_test.dart to fake
+  # GeolocatorPlatform.instance (REQ-CHAT-046/REQ-MISC-006 live-location
+  # tests) — otherwise only a transitive dependency via geolocator.
+  geolocator_platform_interface: ^4.2.3
+  msix: ^3.18.0
+  mocktail: ^1.0.5
+  # Used by tool/static_ui_lint.dart (scripts/check_static_ui_lint.py) to walk
+  # a real AST over lib/ instead of regexing widget trees — Dart source has
+  # string interpolation, raw strings, comments and multi-line widget trees
+  # that a regex misreads.
+  analyzer: ^10.1.0
 flutter:
   generate: true
   uses-material-design: true
@@ -107,12 +146,44 @@ flutter:
     - assets/
     - assets/logo/mini/
     - assets/sounds/
-    - assets/vodozemac/
-
-hooks:
-  user_defines:
-    sqlite3:
-      source: sqlcipher
+  # REQ-THEME-021 (FC #188 etc.): bundle Roboto so it's used consistently on
+  # every platform, not just Android (where the OS already ships it as the
+  # system default). Files copied from the Flutter SDK's own
+  # material_fonts cache (Apache-2.0, same license text included alongside
+  # them at assets/fonts/Roboto/Roboto_LICENSE.txt) — the same TTFs Android
+  # itself uses, so this doesn't change Android's rendering at all, only
+  # brings iOS/desktop/web in line with it.
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto/Roboto-Regular.ttf
+        - asset: assets/fonts/Roboto/Roboto-Italic.ttf
+          style: italic
+        - asset: assets/fonts/Roboto/Roboto-Thin.ttf
+          weight: 100
+        - asset: assets/fonts/Roboto/Roboto-ThinItalic.ttf
+          weight: 100
+          style: italic
+        - asset: assets/fonts/Roboto/Roboto-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Roboto/Roboto-LightItalic.ttf
+          weight: 300
+          style: italic
+        - asset: assets/fonts/Roboto/Roboto-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto/Roboto-MediumItalic.ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/Roboto/Roboto-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Roboto/Roboto-BoldItalic.ttf
+          weight: 700
+          style: italic
+        - asset: assets/fonts/Roboto/Roboto-Black.ttf
+          weight: 900
+        - asset: assets/fonts/Roboto/Roboto-BlackItalic.ttf
+          weight: 900
+          style: italic
 
 flutter_launcher_icons:
   image_path: assets/logo/img/logo.png
@@ -130,6 +201,24 @@ flutter_launcher_icons:
     image_path: assets/logo/img/logo_standalone.png
     background_color: "#FFFFFF"
     theme_color: "#41a2bc"
+
+# MSIX packaging (Windows Store / sideload distribution), built via
+# `dart run msix:create` — see windows/README-packaging.md for the full
+# release-packaging picture (zip, installer, MSIX, Scoop, winget).
+msix_config:
+  display_name: BareChat
+  publisher_display_name: BareChat
+  identity_name: im.barechat.BareChat
+  msix_version: 1.0.1.0
+  logo_path: assets/logo/img/logo.png
+  capabilities: internetClient
+  # No certificate configured yet — `dart run msix:create` self-signs by
+  # default when `certificate_path` is unset, which is fine for local
+  # sideload testing but not for Store submission or a trusted install.
+  # Once a real code-signing certificate exists (see
+  # windows/README-packaging.md), set `certificate_path`/`certificate_password`
+  # here (or pass --certificate-path/--certificate-password on the CLI so the
+  # real cert never has to be checked into pubspec.yaml).
 
 # Guidelines for adding a dependency override:
 # 1. Don't do it if you can avoid it or fix it upstream in a manageable time

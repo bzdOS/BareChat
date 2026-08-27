@@ -3,27 +3,25 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  desktop_drop
-  desktop_webview_window
+  app_links
+  audioplayers_windows
   dynamic_color
-  emoji_picker_flutter
   file_selector_windows
   flutter_secure_storage_windows
   flutter_webrtc
+  gal
   geolocator_windows
+  irondash_engine_context
   local_auth_windows
-  pasteboard
   record_windows
   screen_retriever_windows
-  share_plus
+  super_native_extensions
   url_launcher_windows
   window_manager
-  window_to_front
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_local_notifications_windows
-  flutter_vodozemac
   jni
 )
 

@@ -1,0 +1,1 @@
+First BareChat release. Forked from FluffyChat with the Matrix engine replaced by matrix-rust-sdk (Rust) behind dart:ffi bindings. Local messages and crypto keys are now encrypted at rest. Push notifications are UnifiedPush-only; Firebase Cloud Messaging was removed. Web support was removed (the FFI backend has no web implementation).

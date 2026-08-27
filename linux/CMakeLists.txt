@@ -6,10 +6,10 @@ project(runner LANGUAGES CXX)
 set(OPENSSL_USE_STATIC_LIBS OFF)
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "fluffychat")
+set(BINARY_NAME "barechat")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
-set(APPLICATION_ID "chat.fluffy.fluffychat")
+set(APPLICATION_ID "im.barechat")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -56,7 +56,22 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
 
+# REQ-PLAT-005 (#3319 remainder): the close-to-tray icon
+# (linux/my_application.cc's create_tray_indicator). Deliberately NOT
+# REQUIRED, unlike GTK above: not every toolchain that builds this app has
+# libayatana-appindicator3-dev installed yet (this pass added it to
+# .github/workflows/{integrate,release}.yaml and snap/snapcraft.yaml, but not
+# to flatpak/im.barechat.BareChat.yml's freedesktop SDK-based build — see
+# that fix's own gap text), and a missing tray-icon library must degrade to
+# "no tray icon" rather than fail the whole Linux build. my_application.cc
+# guards every use of it behind `#ifdef HAVE_AYATANA_APPINDICATOR`.
+pkg_check_modules(AYATANA_APPINDICATOR IMPORTED_TARGET ayatana-appindicator3-0.1)
+if(AYATANA_APPINDICATOR_FOUND)
+  add_definitions(-DHAVE_AYATANA_APPINDICATOR=1)
+endif()
+
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
+add_definitions(-DBARECHAT_VERSION="1.0.1")
 
 # Define the application target. To change its name, change BINARY_NAME above,
 # not the value here, or `flutter run` will no longer work.
@@ -75,6 +90,9 @@ apply_standard_settings(${BINARY_NAME})
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+if(AYATANA_APPINDICATOR_FOUND)
+  target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::AYATANA_APPINDICATOR)
+endif()
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
@@ -92,11 +110,6 @@ set_target_properties(${BINARY_NAME}
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
-
-# Workaround for https://github.com/flutter-webrtc/flutter-webrtc/issues/2112
-if(TARGET flutter_webrtc_plugin)
-  target_compile_options(flutter_webrtc_plugin PRIVATE "-include" "stdint.h")
-endif()
 
 
 # === Installation ===
