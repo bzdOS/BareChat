@@ -1,0 +1,7630 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use std::ffi::CString;
+use std::os::raw::c_char;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use ffi_core::{cstr, err_json, ok_json, to_c_string};
+use ffi_core::FfiContext;
+use matrix_sdk::{
+    Client, config::SyncSettings, room::{Room, MessagesOptions}, RoomMemberships,
+    authentication::matrix::MatrixSession,
+    encryption::{EncryptionSettings, BackupDownloadStrategy},
+    encryption::verification::{VerificationRequest, SasVerification, Verification, SasState, VerificationRequestState},
+    RefreshTokenError, SessionChange,
+};
+use matrix_sdk_base::latest_event::LatestEventValue;
+use std::path::Path;
+use ruma::{
+    RoomId, ServerName, UserId, EventId, OwnedUserId, MxcUri, OwnedMxcUri,
+    RoomOrAliasId, UInt, SessionId, ClientSecret,
+    room::RoomType,
+    // REQ-MISC-016 (MSC4133): custom/extended profile fields — first-class
+    // support in ruma-client-api 0.24 (pulled in transitively by `ruma =
+    // "0.16"`) and wrapped by matrix-sdk 0.18's `Account::{set,delete,
+    // fetch}_profile_field*` — no raw HTTP fallback needed.
+    profile::{ProfileFieldName, ProfileFieldValue},
+    api::client::{
+        account::{
+            register as register_api,
+            change_password,
+            request_registration_token_via_email,
+            request_registration_token_via_msisdn,
+            request_password_change_token_via_email,
+        },
+        message::get_message_events,
+        room::create_room,
+        uiaa,
+    },
+    api::Direction,
+    events::{
+        room::message::{RoomMessageEventContent, MessageType},
+        room::join_rules::JoinRule,
+        room::EncryptedFile,
+        room::power_levels::UserPowerLevel,
+        reaction::ReactionEventContent,
+        relation::Annotation,
+        // REQ-CHAT-046/REQ-MISC-006: MSC3489 live location beacon
+        // (`m.beacon_info` state + `m.beacon` message-like update). Ruma has
+        // shipped typed content for these since well before this SDK's
+        // ruma-events 0.34 (pulled in transitively via `ruma = "0.16"`) —
+        // `barechat_start_location_beacon`/`barechat_send_beacon_update`/
+        // `barechat_stop_location_beacon` below use these typed structs via
+        // `Room::send_state_event_for_key`/`Room::send` (like
+        // `barechat_send_edit`/`barechat_send_reply` already do for typed
+        // relations) instead of hand-rolled JSON — see their doc comments
+        // for why the actual wire event type is
+        // `org.matrix.msc3672.beacon_info`/`org.matrix.msc3672.beacon`, not
+        // literally `m.beacon_info`/`m.beacon`.
+        beacon::BeaconEventContent,
+        beacon_info::BeaconInfoEventContent,
+        // REQ-ROOM-030/REQ-FIND-009: a custom, non-spec room tag ("archived")
+        // — Matrix only standardizes m.favourite/m.lowpriority/
+        // m.server_notice, so this app defines its own the same way it
+        // already defines im.barechat.story for stories (see STORY_TYPE
+        // below). TagName::from(ARCHIVED_TAG_NAME) resolves to the `_Custom`
+        // variant since the string is neither an `m.*` spec tag nor a
+        // `u.*` user tag.
+        tag::{TagName, TagInfo},
+    },
+    events::receipt::ReceiptThread,
+};
+use ruma::api::client::media::{create_content, get_content};
+use ruma::events::relation::{Replacement, Reply, InReplyTo};
+use ruma::events::room::message::{Relation, RoomMessageEventContentWithoutRelation};
+use ruma::events::Mentions;
+use tokio::runtime::Runtime;
+// Encrypted-attachment fix: media bytes sent into an encrypted room were
+// previously uploaded/downloaded in plaintext — only the message envelope
+// itself got E2EE'd via room.send(). matrix-sdk-crypto's own attachment
+// primitives (AES-CTR-256, per the spec's "Sending encrypted attachments":
+// https://spec.matrix.org/v1.11/client-server-api/#sending-encrypted-attachments)
+// encrypt the bytes client-side before upload and decrypt them after
+// download, so ciphertext is the only thing that ever touches the media repo.
+use matrix_sdk_crypto::{AttachmentEncryptor, AttachmentDecryptor, MediaEncryptionInfo};
+use ruma::api::Metadata;
+use std::io::{Cursor, Read as IoRead};
+// REQ-ROOM-025 (session export/reimport): base64-encodes the
+// salt/nonce/ciphertext fields of an exported session file — see
+// encrypt_saved_session/decrypt_session_export below.
+use base64::prelude::{BASE64_STANDARD, Engine as _};
+
+/// Backup-download strategy for freshly-built clients: OneShot means a
+/// successful `recovery().recover()` (REQ-MISC-013) also downloads every
+/// historic room key from the server-side backup, not just the backup
+/// decryption key itself — otherwise restored messages stay undecryptable.
+/// Documented tradeoff (matrix-sdk's own doc comment on this, backups/mod.rs):
+/// this does not paginate and can be slow for accounts with very large
+/// encrypted history. Acceptable for BareChat's scale.
+fn encryption_settings() -> EncryptionSettings {
+    EncryptionSettings {
+        backup_download_strategy: BackupDownloadStrategy::OneShot,
+        ..Default::default()
+    }
+}
+
+/// REQ-MISC-011/FC #912: identifies BareChat's real HTTP traffic to a
+/// homeserver by name/version instead of matrix-rust-sdk's own generic
+/// default user agent. Shared by every `Client::builder()` in this file —
+/// previously only the `barechat_init` (no on-disk session yet) builder set
+/// this; `make_client` (used by both `barechat_login` and
+/// `barechat_register`, whose resulting `Client` becomes `bc.client` for
+/// every subsequent sync/API call on a fresh login) never called
+/// `.user_agent(...)` at all, so a fresh login/registration's actual traffic
+/// carried the SDK's own default header instead.
+const USER_AGENT: &str = "BareChat (FluffyChat fork) 1.0.1; +https://github.com/fluffychat/fluffychat";
+
+// ──────────────── public types ────────────────
+
+pub struct BareChatClient {
+    pub rt: Runtime,
+    pub client: Option<Client>,
+    /// Sqlite store directory passed to barechat_init, if any. Reused by
+    /// make_client so a successful login/register persists to the SAME store
+    /// (and can save/restore the session — see save_session/load_session).
+    pub db_path: Option<String>,
+    /// At-rest encryption key for [db_path]'s store, if the caller supplied
+    /// one to barechat_init. 32 raw bytes — see [decode_store_key] for why a
+    /// full-entropy key rather than a passphrase, and [attach_store] for how
+    /// it reaches matrix-sdk. Also encrypts `session.json` (save_session /
+    /// load_session), which the sqlite store does not cover.
+    pub store_key: Option<[u8; 32]>,
+    /// Last FFI error message (for Dart to read via barechat_last_error).
+    pub last_error: std::cell::RefCell<String>,
+    /// Background sync loop state (written by spawned tokio task).
+    pub sync: Arc<Mutex<SyncState>>,
+    pub sync_task: Option<tokio::task::JoinHandle<()>>,
+    /// Generic async jobs (upload, pagination, ...) keyed by op name.
+    pub jobs: Mutex<HashMap<String, JobSlot>>,
+    /// In-flight login/register result (async-job style, applied on poll).
+    pub auth: Arc<Mutex<AuthState>>,
+    pub auth_task: Option<tokio::task::JoinHandle<()>>,
+    /// REQ-AUTH-013: background listener that re-persists rotated
+    /// access/refresh tokens as soon as matrix-sdk's `handle_refresh_tokens()`
+    /// machinery rotates them (see spawn_session_listener). One per `Client`
+    /// currently attached to this handle — (re-)spawned by
+    /// spawn_session_listener whenever `client` changes (fresh login/
+    /// register/restore), aborted by barechat_destroy alongside
+    /// sync_task/auth_task/jobs.
+    pub session_listener_task: Option<tokio::task::JoinHandle<()>>,
+    /// Cached notification settings so set/get share local push-rule mutations.
+    pub notification_settings: std::cell::RefCell<Option<matrix_sdk::notification_settings::NotificationSettings>>,
+    /// REQ-E2EE-001: interactive SAS verification state — incoming requests
+    /// discovered via the to-device event handler (register_verification_handler)
+    /// plus the flow this handle is currently driving, if any.
+    pub verification: Arc<Mutex<VerificationState>>,
+}
+
+/// Shared state for an in-flight login/register. Dart applies the ready
+/// Client to the handle by calling barechat_auth_poll — the network call runs
+/// on the tokio pool so the Dart UI isolate never blocks.
+pub struct AuthState {
+    pub client: Option<Client>,
+    pub error: Option<String>,
+}
+
+/// A running async job plus its shared result state.
+pub struct JobSlot {
+    pub state: Arc<Mutex<JobState>>,
+    pub task: tokio::task::JoinHandle<()>,
+}
+
+/// Shared state between the background sync loop and FFI polling.
+pub struct SyncState {
+    pub next_batch: Option<String>,
+    pub result: Option<String>,
+    pub error: Option<String>,
+}
+
+/// One in-flight async job (upload, pagination, ...) — the generic non-blocking
+/// pattern: Rust runs the future on the tokio worker pool, Dart polls the state.
+pub struct JobState {
+    pub result: Option<String>,
+    pub error: Option<String>,
+}
+
+// ──────────────── interactive SAS verification (REQ-E2EE-001) ────────────────
+
+/// The flow this handle is currently driving: either a still-pending
+/// [`VerificationRequest`] (before both sides are `Ready`) or, once the SAS
+/// sub-protocol has actually started, the [`SasVerification`] itself.
+pub enum VerificationFlow {
+    Request { request: VerificationRequest, we_started: bool },
+    Sas(SasVerification),
+}
+
+/// Per-handle verification state. `incoming` is populated by the to-device
+/// event handler (see register_verification_handler) as requests from other
+/// devices arrive during sync; `flow` is the single active flow this handle
+/// is driving (one at a time — matches the one-verification-at-a-time UI).
+#[derive(Default)]
+pub struct VerificationState {
+    pub incoming: Vec<IncomingVerification>,
+    pub flow: Option<VerificationFlow>,
+}
+
+#[derive(Clone)]
+pub struct IncomingVerification {
+    pub user_id: String,
+    pub device_id: String,
+    pub flow_id: String,
+}
+
+/// Register a to-device handler that captures incoming
+/// `m.key.verification.request` events into `state.incoming`, so a later
+/// FFI poll (barechat_verification_incoming) can surface them to the UI.
+/// Without this, there is no way to learn about an incoming request at all —
+/// matrix-sdk's OlmMachine processes the crypto side of these events during
+/// normal sync but exposes no "list pending requests" API of its own.
+fn register_verification_handler(client: &Client, state: Arc<Mutex<VerificationState>>) {
+    client.add_event_handler(move |ev: ruma::events::key::verification::request::ToDeviceKeyVerificationRequestEvent| {
+        let state = state.clone();
+        async move {
+            let user_id = ev.sender.to_string();
+            let device_id = ev.content.from_device.to_string();
+            let flow_id = ev.content.transaction_id.to_string();
+            let mut st = state.lock().unwrap();
+            if !st.incoming.iter().any(|i| i.flow_id == flow_id) {
+                st.incoming.push(IncomingVerification { user_id, device_id, flow_id });
+            }
+        }
+    });
+}
+
+/// Human-readable status for the currently active verification flow (if
+/// any), auto-advancing the "mechanical" transitions that don't need a
+/// human decision: starting SAS once both sides are ready (only on the side
+/// that sent the original request), and accepting the SAS sub-protocol once
+/// the peer's `m.key.verification.start` arrives (the human already decided
+/// by accepting the *request* — accepting the specific SAS method is not a
+/// separate meaningful choice). The genuinely human checkpoints — comparing
+/// emoji, confirm/mismatch, cancel — are left to explicit FFI calls.
+async fn verification_status_json(state: &Arc<Mutex<VerificationState>>) -> serde_json::Value {
+    enum Step { StartSas(VerificationRequest), PromoteToSas(SasVerification), AcceptSas(SasVerification), Stop }
+
+    // Auto-advance mechanical transitions (no human decision needed) until
+    // the flow reaches a state that either needs one, or needs more network
+    // events (i.e. the peer's next message) to progress further. The lock
+    // is only ever held for the synchronous "what should happen next?"
+    // check, never across an `.await`.
+    loop {
+        let step = {
+            let st = state.lock().unwrap();
+            match &st.flow {
+                Some(VerificationFlow::Request { request, we_started }) => match request.state() {
+                    VerificationRequestState::Ready { .. } if *we_started => Step::StartSas(request.clone()),
+                    VerificationRequestState::Transitioned { verification: Verification::SasV1(sas) } =>
+                        Step::PromoteToSas(sas),
+                    _ => Step::Stop,
+                },
+                Some(VerificationFlow::Sas(sas)) if matches!(sas.state(), SasState::Started { .. }) =>
+                    Step::AcceptSas(sas.clone()),
+                _ => Step::Stop,
+            }
+        };
+        match step {
+            Step::StartSas(request) => match request.start_sas().await {
+                Ok(Some(sas)) => { state.lock().unwrap().flow = Some(VerificationFlow::Sas(sas)); continue; }
+                _ => break,
+            },
+            Step::PromoteToSas(sas) => { state.lock().unwrap().flow = Some(VerificationFlow::Sas(sas)); continue; }
+            Step::AcceptSas(sas) => match sas.accept().await {
+                Ok(()) => continue,
+                Err(_) => break,
+            },
+            Step::Stop => break,
+        }
+    }
+
+    let st = state.lock().unwrap();
+    match &st.flow {
+        None => serde_json::json!({"phase": "none"}),
+        Some(VerificationFlow::Request { request, .. }) => match request.state() {
+            VerificationRequestState::Created { .. } | VerificationRequestState::Requested { .. } =>
+                serde_json::json!({"phase": "requested"}),
+            VerificationRequestState::Ready { .. } => serde_json::json!({"phase": "ready"}),
+            // Only reachable if the peer picked a non-SAS method (e.g. QR) —
+            // BareChat only drives SAS, so treat it as an unsupported flow.
+            VerificationRequestState::Transitioned { .. } => serde_json::json!({"phase": "unsupported_method"}),
+            VerificationRequestState::Done => serde_json::json!({"phase": "done"}),
+            VerificationRequestState::Cancelled(info) => cancel_json(&info),
+        },
+        Some(VerificationFlow::Sas(sas)) => sas_state_json(&sas.state()),
+    }
+}
+
+fn cancel_json(info: &matrix_sdk::encryption::verification::CancelInfo) -> serde_json::Value {
+    serde_json::json!({
+        "phase": "cancelled",
+        "reason": info.reason(),
+        "cancelled_by_us": info.cancelled_by_us(),
+    })
+}
+
+fn sas_state_json(state: &SasState) -> serde_json::Value {
+    match state {
+        SasState::Created { .. } | SasState::Started { .. } => serde_json::json!({"phase": "sas_started"}),
+        SasState::Accepted { .. } => serde_json::json!({"phase": "accepted"}),
+        SasState::KeysExchanged { emojis, decimals } => {
+            let emoji_strs: Vec<String> = emojis.as_ref()
+                .map(|e| e.emojis.iter().map(|em| format!("{} {}", em.symbol, em.description)).collect())
+                .unwrap_or_default();
+            serde_json::json!({
+                "phase": "emoji",
+                "emojis": emoji_strs,
+                "decimals": [decimals.0, decimals.1, decimals.2],
+            })
+        }
+        SasState::Confirmed => serde_json::json!({"phase": "confirmed"}),
+        SasState::Done { .. } => serde_json::json!({"phase": "done"}),
+        SasState::Cancelled(info) => cancel_json(info),
+    }
+}
+
+/// Spawn a fallible async operation on the runtime, storing its result in
+/// `bc.jobs[op]`. Only one job per op name runs at a time (supersedes old).
+/// `fut` must be `'static` — capture owned data / a cloned Client.
+pub fn spawn_async_job<F>(bc: &BareChatClient, op: &str, fut: F) -> i32
+where
+    F: Future<Output = Result<String, String>> + Send + 'static,
+{
+    let state = Arc::new(Mutex::new(JobState { result: None, error: None }));
+    let st = state.clone();
+    let op_name = op.to_owned();
+    let task = bc.rt.spawn(async move {
+        match fut.await {
+            Ok(json) => { st.lock().unwrap().result = Some(json); }
+            Err(e) => { st.lock().unwrap().error = Some(e); }
+        }
+    });
+    if let Ok(mut jobs) = bc.jobs.lock() {
+        if let Some(old) = jobs.insert(op_name, JobSlot { state, task }) {
+            old.task.abort();
+        }
+    }
+    0
+}
+
+// ──────────────── Rust helpers ────────────────
+
+/// Record the last FFI error so Dart can surface real failure messages.
+fn set_err(bc: &BareChatClient, e: impl std::fmt::Display) {
+    *bc.last_error.borrow_mut() = e.to_string();
+}
+
+fn client_or<'a>(bc: &'a BareChatClient, err: *mut c_char) -> Result<&'a Client, *mut c_char> {
+    bc.client.as_ref().ok_or(err)
+}
+
+fn client_or_int(bc: &BareChatClient) -> Result<&Client, i32> {
+    bc.client.as_ref().ok_or(-1)
+}
+
+fn room_or_int(bc: &BareChatClient, room_id: &str) -> Result<Room, i32> {
+    let rid = RoomId::parse(room_id).map_err(|_| -1)?;
+    client_or_int(bc)?.get_room(&rid).ok_or(-1)
+}
+
+fn room_or_string(bc: &BareChatClient, room_id: &str) -> Result<Room, *mut c_char> {
+    let rid = RoomId::parse(room_id).map_err(|_| err_json("invalid room_id"))?;
+    let c = client_or(bc, err_json("not logged in"))?;
+    c.get_room(&rid).ok_or_else(|| err_json("room not found"))
+}
+
+impl ffi_core::FfiContext for BareChatClient {
+    type Room = Room;
+    type Client = Client;
+    type UserId = OwnedUserId;
+    fn rt(&self) -> &tokio::runtime::Runtime { &self.rt }
+    fn room_by_id(&self, id: &str) -> Result<Self::Room, i32> { room_or_int(self, id) }
+    fn client(&self) -> Result<&Self::Client, i32> { client_or_int(self) }
+    fn parse_user_id(&self, s: &str) -> Result<Self::UserId, i32> {
+        UserId::parse(s).map_err(|_| -1)
+    }
+    fn record_error(&self, msg: String) {
+        set_err(self, msg);
+    }
+}
+
+/// Build a Client for `hs` — REQ-AUTH-018/REQ-AUTH-011.
+///
+/// `hs` may be a bare server name ("matrix.org") or a full homeserver URL
+/// ("http://localhost:8008"). `server_name_or_homeserver_url` is matrix-sdk's
+/// own built-in helper for exactly this input shape (matrix-sdk-0.18.0
+/// src/client/builder/mod.rs): for a bare name it performs real `.well-known`
+/// discovery (`GET https://<name>/.well-known/matrix/client`, spec
+/// "Server Discovery"), falling back to treating the name as a homeserver URL
+/// directly if discovery fails but `/_matrix/client/versions` still answers
+/// there; for a full URL it skips discovery but still confirms the server
+/// answers `/_matrix/client/versions` before returning — so a bogus/
+/// unreachable URL fails here with a specific error rather than silently
+/// deferring to the login/register call.
+///
+/// Previously this parsed `hs` as a URL, extracted only the host, and called
+/// `.server_name(&host)` immediately followed by `.homeserver_url(url)` for
+/// any http(s) input — but `ClientBuilder` documents those two as mutually
+/// exclusive ("If you set more than one, then whatever was set last will be
+/// used"), so `.homeserver_url()` always won and discovery never ran at all;
+/// worse, a bare domain with no scheme (what a real user types, e.g.
+/// "matrix.org") failed `Url::parse` outright before any network call was
+/// even attempted, returning "homeserver unreachable" for a perfectly valid
+/// input.
+/// Filename of the marker that records "this store directory was created
+/// encrypted". See [store_state] for why a marker file rather than probing
+/// the sqlite database itself.
+const STORE_MARKER_FILE: &str = "barechat-store.json";
+
+/// Scheme recorded in the marker. Bumping this is how a future change of
+/// at-rest scheme announces itself to an older/newer binary instead of
+/// silently mis-opening a store.
+const STORE_MARKER_SCHEME: &str = "store-cipher-key-v1";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct StoreMarker {
+    scheme: String,
+}
+
+fn store_marker_path(db_path: &str) -> std::path::PathBuf {
+    Path::new(db_path).join(STORE_MARKER_FILE)
+}
+
+/// Decode the base64 store key Dart hands us into raw bytes.
+///
+/// Deliberately a fixed 32-byte KEY, not a passphrase, and that distinction
+/// is the whole reason this function exists rather than passing the string
+/// straight through to matrix-sdk's `sqlite_store(path, passphrase)`:
+///
+///   * `SqliteStoreConfig::passphrase()` wraps the value as
+///     `Secret::PassPhrase`, and `StoreCipher::export`/`import` then run
+///     PBKDF2-HMAC-SHA256 over it at `KDF_ROUNDS = 200_000`
+///     (matrix-sdk-store-encryption-0.18.0/src/lib.rs:40) — on EVERY open,
+///     including every cold app start.
+///   * `SqliteStoreConfig::key()` wraps it as `Secret::Key` and goes through
+///     `StoreCipher::import_with_key`, which does no key derivation at all.
+///
+/// Key stretching exists to compensate for the low entropy of a
+/// human-chosen passphrase. Our key is 32 bytes straight from the platform
+/// CSPRNG (see StoreKeyService on the Dart side) — 256 bits, nothing to
+/// stretch — so paying 200k PBKDF2 rounds per launch would buy exactly no
+/// security. Hence `key()`, and hence this decodes to `[u8; 32]` and refuses
+/// anything else rather than quietly padding or truncating.
+fn decode_store_key(b64: &str) -> Option<[u8; 32]> {
+    if b64.is_empty() {
+        return None;
+    }
+    let bytes = BASE64_STANDARD.decode(b64).ok()?;
+    <[u8; 32]>::try_from(bytes.as_slice()).ok()
+}
+
+/// What we know about the store directory at `db_path`, without opening it.
+///
+/// Deliberately decided by a marker file we write ourselves rather than by
+/// inspecting the sqlite database for matrix-sdk's own `cipher` row: the
+/// `rusqlite` dependency that would allow reading it is only a DIRECT
+/// dependency on Windows (see Cargo.toml's Windows SQLite linkage note), so
+/// reaching for it here would either need a new cross-platform dependency or
+/// a cfg-split detection path. The marker also survives being the only thing
+/// we must keep consistent, whereas probing four separate database files
+/// (state/crypto/event-cache/media, each with its own `kv` table) would not
+/// be atomic.
+///
+/// Returns `(exists, encrypted)` where `exists` means "there is already a
+/// store here", so `(true, false)` is precisely the case that must NOT be
+/// opened with a key: matrix-sdk's `get_or_create_store_cipher` would find
+/// no `cipher` row, cheerfully CREATE one, and from then on hash keys and
+/// encrypt values that the existing rows were written without — orphaning
+/// every row already there instead of failing loudly.
+fn store_state(db_path: &str) -> (bool, bool) {
+    let dir = Path::new(db_path);
+    let marker = store_marker_path(db_path);
+    let encrypted = std::fs::read_to_string(&marker)
+        .ok()
+        .and_then(|s| serde_json::from_str::<StoreMarker>(&s).ok())
+        .is_some_and(|m| m.scheme == STORE_MARKER_SCHEME);
+    // matrix-sdk names its state database with this exact constant, so an
+    // existing one is the authoritative "a store lives here" signal —
+    // session.json alone is not (an import writes it before any store
+    // exists).
+    let has_db = dir.join(matrix_sdk::STATE_STORE_DATABASE_NAME).exists();
+    (has_db || encrypted, encrypted)
+}
+
+/// Record that the store at `db_path` is encrypted, so a later open knows to
+/// supply the key. Written only after the directory exists.
+fn write_store_marker(db_path: &str) {
+    let _ = std::fs::create_dir_all(db_path);
+    if let Ok(json) = serde_json::to_string(&StoreMarker { scheme: STORE_MARKER_SCHEME.to_owned() })
+    {
+        let _ = std::fs::write(store_marker_path(db_path), json);
+    }
+}
+
+/// Attach the sqlite store at `path` to `builder`, encrypted under `key` when
+/// one is supplied.
+///
+/// The one place that decides encrypted-vs-not, so the login/register path
+/// (make_client) and the restore path (barechat_init) cannot drift apart —
+/// which would be a particularly nasty bug, since a store created encrypted
+/// and later opened without the key (or vice versa) fails at the matrix-sdk
+/// layer with an opaque store error.
+fn attach_store(
+    builder: matrix_sdk::ClientBuilder,
+    path: &str,
+    key: Option<&[u8; 32]>,
+) -> matrix_sdk::ClientBuilder {
+    match key {
+        Some(key) => {
+            // Marker first: if the process dies between creating the database
+            // and writing the marker, the next open would see an existing
+            // store with no marker and refuse it as legacy-unencrypted, even
+            // though it is encrypted. Writing the marker first turns that
+            // same crash window into the harmless opposite — a marker for a
+            // store that does not exist yet, which store_state reports as
+            // `(true, true)` and which opening with the key then simply
+            // creates.
+            write_store_marker(path);
+            let config = matrix_sdk::SqliteStoreConfig::new(path).key(Some(key));
+            builder.sqlite_store_with_config_and_cache_path(config, None::<&Path>)
+        }
+        None => builder.sqlite_store(Path::new(path), None),
+    }
+}
+
+async fn make_client(
+    hs: &str,
+    db_path: Option<&str>,
+    store_key: Option<&[u8; 32]>,
+) -> Result<Client, String> {
+    let mut builder = Client::builder()
+        .user_agent(USER_AGENT)
+        .server_name_or_homeserver_url(hs)
+        .with_encryption_settings(encryption_settings())
+        // REQ-AUTH-013: makes the Client transparently retry a request that
+        // came back M_UNKNOWN_TOKEN by calling refresh_access_token() first
+        // — see spawn_session_listener's doc comment for the full mechanism
+        // and why this is safe to enable unconditionally here even for
+        // callers (register, login_with_token, login_with_access_token) that
+        // never actually request a refresh token: with no refresh token on
+        // the session, refresh_access_token() just returns
+        // RefreshTokenError::RefreshTokenRequired, which this flag's own
+        // handling treats as "not supported, ignore" (matrix-sdk-0.18.0
+        // src/client/futures.rs) — i.e. it's a pure no-op, identical to
+        // today's behavior, for any session that doesn't have one.
+        .handle_refresh_tokens();
+    if let Some(path) = db_path {
+        if !path.is_empty() {
+            // Attach the SAME sqlite store barechat_init uses, so a
+            // successful login/register here persists to disk instead of
+            // living only in this in-memory Client — and under the same
+            // at-rest key, or the store this login writes could not be
+            // reopened on the next launch.
+            builder = attach_store(builder, path, store_key);
+        }
+    }
+    let client = builder.build().await.map_err(|e| describe_build_error(&e))?;
+    // REQ-E2EE-007: turn on matrix-sdk's EventCache once per client, so
+    // barechat_get_messages/barechat_clear_message_cache have a real,
+    // observable local cache to populate/purge (see their own doc
+    // comments) — matrix-sdk's own EventCache does nothing at all until
+    // this is called (its own doc comment: "hasn't subscribed to sync
+    // responses yet, call EventCache::subscribe()"). Synchronous, cheap,
+    // and idempotent per its own doc comment ("re-running this has no
+    // effect if we already subscribed before"), so calling it here
+    // unconditionally is safe even though make_client is shared by both
+    // login and register.
+    let _ = client.event_cache().subscribe();
+    Ok(client)
+}
+
+/// Bound how long an auth attempt (login, register, and their SSO/token
+/// variants) is allowed to run — REQ-AUTH-023. Without this, a network that
+/// accepts the TCP connection but never sends a response (as opposed to an
+/// outright refused/unreachable one, already handled distinctly by
+/// `describe_build_error`/REQ-AUTH-008) left the spawned auth task awaiting
+/// forever: nothing would ever populate `AuthState`, so `barechat_auth_poll`
+/// kept reporting "still pending" and the UI's loading spinner
+/// (login.dart's `_loading`) never cleared — exactly the "hangs indefinitely
+/// without feedback" case the requirement calls out. 45s is generous enough
+/// for a slow network (well past a real login/registration round trip, which
+/// includes homeserver discovery, UIA probing, and — for registration — an
+/// extra round trip to auto-complete `m.login.dummy`) while still bounded;
+/// longer than `barechat_discover_homeserver`'s own 20s bound (REQ-AUTH-011)
+/// since this covers a full multi-request exchange, not just a single
+/// reachability probe.
+const AUTH_TIMEOUT: Duration = Duration::from_secs(45);
+
+async fn with_auth_timeout<F, T>(fut: F) -> Result<T, String>
+where
+    F: Future<Output = Result<T, String>>,
+{
+    match tokio::time::timeout(AUTH_TIMEOUT, fut).await {
+        Ok(result) => result,
+        Err(_) => Err("Timed out contacting the homeserver — check your connection and try again".to_string()),
+    }
+}
+
+#[cfg(test)]
+mod make_client_tests {
+    // REQ-MISC-011/FC #912: regression test for the exact gap the audit
+    // found — `make_client` (used by `barechat_login`/`barechat_register`,
+    // i.e. every fresh real session) previously never called
+    // `.user_agent(...)` at all, so real login/registration traffic carried
+    // matrix-rust-sdk's own default header instead of identifying BareChat.
+    // This drives `make_client` against a tiny hand-rolled TCP server
+    // standing in for a homeserver and asserts the actual bytes received on
+    // the wire carry the `USER_AGENT` header, rather than asserting
+    // anything indirect.
+    //
+    // IMPORTANT for anyone re-running this: `cargo test`/`cargo build` in
+    // this shell must have `http_proxy`/`https_proxy` unset first. A global
+    // proxy configured in this environment (same root cause as the
+    // documented `flutter_tester` VM-service loopback quirk) makes
+    // reqwest route the request THROUGH that external proxy instead of
+    // straight to 127.0.0.1 — which can't reach back into this same
+    // process's own listening socket — surfacing as a confusing
+    // `client error (SendRequest): connection closed before message
+    // completed` on the `.well-known/matrix/client` request, not an
+    // obvious "proxy" error. Diagnosed by first proving the mock server
+    // itself works (a plain manual `TcpStream` client against it, no
+    // matrix-sdk/reqwest involved, succeeded instantly) — which narrowed
+    // it to something reqwest-specific — then finding `http_proxy`/
+    // `https_proxy` set in the environment.
+    //
+    // The mock server loops accepting connections/requests, on a real
+    // HTTP/1.1 keep-alive connection, rather than assuming a fixed request
+    // count or closing after one exchange (both assumptions this test hit
+    // for real while under development: `ClientBuilder::build()` actually
+    // probes `/.well-known/matrix/client` even for a plain `http://` URL,
+    // contrary to `make_client`'s own doc comment, and then reuses the
+    // same connection for `/_matrix/client/versions` right after). Bounded
+    // by an explicit `tokio::time::timeout` so a wrong assumption about
+    // the real request flow is a clean, fast test failure, never a hang.
+    use super::{make_client, USER_AGENT};
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// Accepts connections in a loop until the listener itself is dropped
+    /// (which happens when this task is aborted), answering each request
+    /// according to its path: a minimal valid discovery document for
+    /// `/.well-known/matrix/client` (pointing back at itself) and a
+    /// minimal valid versions document for everything else (in practice
+    /// just `/_matrix/client/versions`) — and appends every request's raw
+    /// header text (lowercased, for a case-insensitive check — HTTP header
+    /// names/values aren't guaranteed a specific case) to `captured`.
+    async fn serve_forever(listener: TcpListener, captured: Arc<Mutex<Vec<String>>>) {
+        let self_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        loop {
+            let (socket, _) = match listener.accept().await {
+                Ok(x) => x,
+                Err(_) => return,
+            };
+            let captured = captured.clone();
+            let self_url = self_url.clone();
+            tokio::spawn(handle_connection(socket, captured, self_url));
+        }
+    }
+
+    /// Serves every request on a single accepted connection with HTTP/1.1
+    /// keep-alive, in a loop, until the client itself closes it — a real
+    /// homeserver client may send more than one request over the same
+    /// connection (well-known discovery immediately followed by the
+    /// versions check), so this doesn't assume otherwise.
+    async fn handle_connection(
+        mut socket: tokio::net::TcpStream,
+        captured: Arc<Mutex<Vec<String>>>,
+        self_url: String,
+    ) {
+        let mut buf = vec![0u8; 8192];
+        let mut pending = String::new();
+        loop {
+            // Read (accumulating across reads) until a full request's
+            // headers have arrived, reusing any leftover bytes already
+            // buffered from a previous iteration first.
+            let header_end = loop {
+                if let Some(idx) = pending.find("\r\n\r\n") {
+                    break idx + 4;
+                }
+                match socket.read(&mut buf).await {
+                    Ok(0) => return, // client closed the connection — done
+                    Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                    Err(_) => return,
+                }
+            };
+            let request = pending[..header_end].to_string();
+            pending.drain(..header_end); // keep any bytes of a pipelined next request
+            let path = request
+                .lines()
+                .next()
+                .and_then(|line| line.split_whitespace().nth(1))
+                .unwrap_or("")
+                .to_string();
+            captured.lock().unwrap().push(request.to_lowercase());
+            let body = if path == "/.well-known/matrix/client" {
+                format!("{{\"m.homeserver\":{{\"base_url\":\"{self_url}\"}}}}")
+            } else {
+                "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+            };
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                body.len()
+            );
+            if socket.write_all(response.as_bytes()).await.is_err() { return; }
+            if socket.write_all(body.as_bytes()).await.is_err() { return; }
+            if socket.flush().await.is_err() { return; }
+        }
+    }
+
+    // covers: REQ-MISC-011
+    #[tokio::test]
+    async fn login_client_sends_the_barechat_user_agent() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let addr = listener.local_addr().expect("local_addr");
+        let captured: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+        let server = tokio::spawn(serve_forever(listener, captured.clone()));
+
+        let hs_url = format!("http://{addr}");
+        let build_result = tokio::time::timeout(
+            std::time::Duration::from_secs(20),
+            make_client(&hs_url, None, None),
+        )
+        .await;
+        server.abort();
+
+        let client = build_result.expect(
+            "make_client did not finish within 20s against the mock homeserver \
+             — it likely expects more/different HTTP traffic than this mock provides",
+        );
+        assert!(
+            client.is_ok(),
+            "make_client should succeed against the mock homeserver: {:?}",
+            client.err()
+        );
+        let requests = captured.lock().unwrap();
+        assert!(!requests.is_empty(), "the mock homeserver never received any request at all");
+        assert!(
+            requests.iter().any(|r| r.contains(&format!("user-agent: {}", USER_AGENT.to_lowercase()))),
+            "expected at least one of the real login client's requests to carry the \
+             BareChat user agent; got these request(s) instead:\n{requests:?}"
+        );
+    }
+}
+
+/// Turn a `ClientBuildError` into a message that tells a TLS/certificate
+/// problem apart from a generic connectivity failure — REQ-AUTH-008.
+/// Without this, a self-signed/expired/invalid certificate and an
+/// unreachable server were indistinguishable: both just produced whatever
+/// opaque string `ClientBuildError`'s `Display` gave (or, before this fix,
+/// weren't even reachable — see `make_client`'s doc comment). This crate's
+/// reqwest backend uses rustls, not native-tls/OpenSSL (see
+/// native/barechat_core/Cargo.toml's comment on the workspace's matrix-sdk
+/// dependency and matrix-sdk-0.18.0's own `Cargo.toml`, which pulls reqwest
+/// with `default-features = false, features = ["rustls"]`), so certificate
+/// failures surface via rustls's own error text ("invalid peer certificate:
+/// UnknownIssuer", "NotValidForName", "Expired", etc.) somewhere in the
+/// `std::error::Error::source()` chain — walked here however deeply the SDK
+/// wraps it (ClientBuildError -> HttpError -> reqwest::Error -> rustls
+/// error), because the outermost `Display` alone (checked first, in
+/// isolation, against a self-signed local test server while building this)
+/// only ever said "error sending request", never mentioning "certificate" at
+/// all.
+fn describe_build_error(e: &matrix_sdk::ClientBuildError) -> String {
+    let mut msg = e.to_string();
+    let mut cause: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(e);
+    while let Some(c) = cause {
+        msg.push_str(": ");
+        msg.push_str(&c.to_string());
+        cause = c.source();
+    }
+    if is_certificate_error(&msg) {
+        format!("TLS certificate problem: {msg}")
+    } else {
+        msg
+    }
+}
+
+fn is_certificate_error(msg: &str) -> bool {
+    let m = msg.to_lowercase();
+    m.contains("certificate") || m.contains("self signed") || m.contains("self-signed")
+        || m.contains("unknownissuer") || m.contains("notvalidforname")
+        || m.contains("invalidcertificate") || m.contains("certificateexpired")
+        || m.contains("certificaterevoked") || m.contains("expired certificate")
+        || m.contains("unable to get local issuer certificate")
+}
+
+/// Where the logged-in session is saved alongside the sqlite store.
+/// matrix-sdk's sqlite_store persists room and crypto state but NOT the
+/// session tokens themselves — SessionMeta/tokens aren't part of its
+/// key-value store — so the application has to save and restore them itself
+/// via Client::session()/Client::restore_session(). The homeserver is saved
+/// too: rebuilding the Client with it (via homeserver_url) skips homeserver
+/// discovery, which barechat_init's placeholder "localhost" server_name
+/// can't do (there's no real server there — see below).
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedSession {
+    homeserver: String,
+    session: MatrixSession,
+}
+
+fn session_file(db_path: &str) -> std::path::PathBuf {
+    Path::new(db_path).join("session.json")
+}
+
+/// Format tag of an encrypted `session.json`. Distinct from
+/// [SESSION_EXPORT_FORMAT] on purpose: that one is a user-facing export
+/// wrapped under a typed passphrase at 600k PBKDF2 rounds, this one is
+/// at-rest storage under the store's own full-entropy key with no KDF at
+/// all. Sharing a tag would let one be fed to the other's reader, which
+/// would fail confusingly instead of immediately.
+const SESSION_AT_REST_FORMAT: &str = "barechat-session-at-rest-v1";
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SessionAtRestFile {
+    format: String,
+    nonce: String,
+    ciphertext: String,
+}
+
+/// Encrypt a [SavedSession] for storage under the store key.
+///
+/// No key derivation: `key` is 32 bytes of CSPRNG output (see
+/// [decode_store_key]), so there is nothing to stretch. A fresh random nonce
+/// per write is what keeps that safe — never reuse one with the same key.
+fn encrypt_session_at_rest(saved: &SavedSession, key: &[u8; 32]) -> Result<String, String> {
+    use chacha20poly1305::{
+        aead::{Aead, AeadCore, KeyInit, OsRng},
+        ChaCha20Poly1305, Key,
+    };
+    let plaintext = serde_json::to_vec(saved).map_err(|e| e.to_string())?;
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let ciphertext = cipher
+        .encrypt(&nonce, plaintext.as_ref())
+        .map_err(|_| "Encryption failed".to_string())?;
+    serde_json::to_string(&SessionAtRestFile {
+        format: SESSION_AT_REST_FORMAT.to_owned(),
+        nonce: BASE64_STANDARD.encode(nonce),
+        ciphertext: BASE64_STANDARD.encode(ciphertext),
+    })
+    .map_err(|e| e.to_string())
+}
+
+/// Reverse of [encrypt_session_at_rest]. Fails closed on a wrong key — AEAD
+/// authentication means a mismatched key is rejected outright rather than
+/// yielding garbage that would then be "restored" as a broken session.
+fn decrypt_session_at_rest(text: &str, key: &[u8; 32]) -> Option<SavedSession> {
+    use chacha20poly1305::{
+        aead::{Aead, KeyInit},
+        ChaCha20Poly1305, Key, Nonce,
+    };
+    let file: SessionAtRestFile = serde_json::from_str(text).ok()?;
+    if file.format != SESSION_AT_REST_FORMAT {
+        return None;
+    }
+    let nonce_bytes = BASE64_STANDARD.decode(&file.nonce).ok()?;
+    if nonce_bytes.len() != 12 {
+        return None;
+    }
+    let ciphertext = BASE64_STANDARD.decode(&file.ciphertext).ok()?;
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(key));
+    let plaintext = cipher.decrypt(Nonce::from_slice(&nonce_bytes), ciphertext.as_ref()).ok()?;
+    serde_json::from_slice(&plaintext).ok()
+}
+
+/// Persist the session next to the store, encrypted whenever a store key is
+/// in play.
+///
+/// This file matters as much as the sqlite store does — it holds the access
+/// and refresh tokens, i.e. everything needed to act as this device — so
+/// leaving it in plaintext beside an encrypted store would have made the
+/// encryption largely decorative.
+fn save_session(
+    db_path: &str,
+    homeserver: &str,
+    session: &MatrixSession,
+    key: Option<&[u8; 32]>,
+) {
+    let saved = SavedSession { homeserver: homeserver.to_owned(), session: session.clone() };
+    let serialized = match key {
+        Some(key) => encrypt_session_at_rest(&saved, key).ok(),
+        None => serde_json::to_string(&saved).ok(),
+    };
+    if let Some(json) = serialized {
+        let _ = std::fs::write(session_file(db_path), json);
+    }
+}
+
+/// Read the session back. Accepts both shapes regardless of whether a key was
+/// given, which is what lets a store written by an older build keep working:
+/// a plaintext `session.json` is still readable, and the next save_session
+/// re-writes it encrypted. The reverse (an encrypted file, no key) returns
+/// None rather than pretending there is no session, so the caller surfaces a
+/// re-login instead of silently discarding a valid one.
+fn load_session(db_path: &str, key: Option<&[u8; 32]>) -> Option<SavedSession> {
+    let data = std::fs::read_to_string(session_file(db_path)).ok()?;
+    if let Some(key) = key {
+        if let Some(saved) = decrypt_session_at_rest(&data, key) {
+            return Some(saved);
+        }
+    }
+    serde_json::from_str(&data).ok()
+}
+
+/// REQ-AUTH-013, second half of the safe fix (see barechat_login's doc
+/// comment for the first half, `.request_refresh_token()`): matrix-sdk's
+/// `ClientBuilder::handle_refresh_tokens()` (enabled by every builder in this
+/// file — see make_client/barechat_init) makes the `Client` transparently
+/// call `client.refresh_access_token()` and retry whenever a request comes
+/// back `M_UNKNOWN_TOKEN`, but that refresh only ever updates the in-memory
+/// `Client` — nothing re-persists the rotated tokens to `session.json`
+/// on its own. Without this listener, a token rotated mid-session would work
+/// fine until the next app restart, at which point `barechat_init` would
+/// restore the ORIGINAL (now-invalid, already-rotated-away) refresh token
+/// from disk and force a needless re-login — silently regressing
+/// REQ-AUTH-024's restart-persistence guarantee the moment refresh tokens
+/// were introduced at all.
+///
+/// `Client::subscribe_to_session_changes()` (matrix-sdk-0.18.0
+/// src/client/mod.rs:3195) is the documented way to learn a rotation
+/// happened: it broadcasts `SessionChange::TokensRefreshed` right after
+/// `refresh_access_token()` updates the session tokens (matrix-sdk-0.18.0
+/// src/authentication/matrix/mod.rs:553-558), whether that refresh was
+/// triggered automatically (via `handle_refresh_tokens()`, on the next
+/// request that hits an expired token — this app's own background sync loop
+/// calls `client.sync_once()` every 5-60s, so in practice a rotation is
+/// never far away) or manually (`barechat_refresh_access_token`). On that
+/// event, this re-reads the CURRENT tokens via
+/// `client.matrix_auth().session()` (a live read of the client's session
+/// state, not a stale snapshot — see that method's doc comment) and calls
+/// the same `save_session` login/register/refresh already use.
+///
+/// Safe to call any time `bc.client` changes (fresh login/register/restore):
+/// always aborts whatever listener was previously watching the OLD `Client`
+/// first, so there is never more than one live listener per handle (no
+/// double-spawn on re-login) and a stale listener never keeps an
+/// unreachable `Client` alive. No-op if there is no on-disk session to
+/// persist to (`bc.db_path` is `None`), matching every other save_session
+/// call site in this file.
+///
+/// Lifecycle/panic-safety: the returned `JoinHandle` is stored on
+/// `bc.session_listener_task` and aborted by `barechat_destroy` alongside
+/// `sync_task`/`auth_task`/`jobs` — deliberately a plain `.abort()`, with no
+/// explicit join, exactly mirroring how those existing background tasks are
+/// torn down. That is enough here (unlike the special-cased `bc.client`
+/// field itself, which barechat_destroy explicitly drops via
+/// `rt.block_on(async move { drop(client) })` before the struct's fields
+/// auto-drop): this task owns its OWN `Client` clone entirely separately
+/// from `bc.client`, so its eventual drop is just one of several Arc
+/// refcount decrements, not "the" final teardown. `Runtime::drop` (which
+/// fires when `bc.rt` itself is dropped, further down the same struct)
+/// blocks until every task it ever spawned — aborted or not — has actually
+/// finished being dropped, and that drop necessarily runs on a live worker
+/// thread (i.e. with an active tokio context) while the runtime is still
+/// shutting down, never after. So this can never reintroduce the "no
+/// reactor running" panic this codebase's own barechat_destroy comment
+/// documents for `bc.client` — that risk is specific to `bc.client` being a
+/// plain struct field whose drop order relative to `bc.rt` is NOT otherwise
+/// guaranteed, not to task-owned clones like this one.
+fn spawn_session_listener(bc: &mut BareChatClient) {
+    if let Some(task) = bc.session_listener_task.take() { task.abort(); }
+    let Some(client) = bc.client.clone() else { return };
+    let Some(db_path) = bc.db_path.clone() else { return };
+    let store_key = bc.store_key;
+    let homeserver = client.homeserver().to_string();
+    let mut rx = client.subscribe_to_session_changes();
+    let task = bc.rt.spawn(async move {
+        loop {
+            match rx.recv().await {
+                Ok(SessionChange::TokensRefreshed) => {
+                    if let Some(session) = client.matrix_auth().session() {
+                        save_session(&db_path, &homeserver, &session, store_key.as_ref());
+                    }
+                }
+                // Nothing actionable yet for an invalidated session — this
+                // pass is scoped to rotation/persistence (REQ-AUTH-013), not
+                // sign-out-on-invalid-token handling; the on-disk session is
+                // simply left as whatever was last successfully saved.
+                Ok(SessionChange::UnknownToken(_)) => {}
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
+    bc.session_listener_task = Some(task);
+}
+
+/// Get (or lazily build) the cached NotificationSettings for a client, so that
+/// locally-set push rules are visible to getters without a sync round-trip.
+/// Returns a cheap clone: NotificationSettings shares its rules via Arc, so
+/// local mutations propagate to every clone (and to the cached instance).
+async fn notification_settings_or_init(
+    bc: &BareChatClient,
+    client: &Client,
+) -> matrix_sdk::notification_settings::NotificationSettings {
+    if bc.notification_settings.borrow().is_none() {
+        let settings = client.notification_settings().await;
+        *bc.notification_settings.borrow_mut() = Some(settings);
+    }
+    bc.notification_settings.borrow().as_ref().unwrap().clone()
+}
+
+// ──────────────── room_to_json ────────────────
+
+fn room_to_json(room: &Room) -> serde_json::Value {
+    let room_id = room.room_id().as_str();
+    // REQ-ROOM-025: an unnamed room previously fell straight back to the raw
+    // room id (e.g. "!abc123:server.org") — matrix-sdk-base's cached
+    // computed display name (canonical alias, then a name built from the
+    // room's members, e.g. "Alice, Bob", falling all the way back to
+    // "Empty Room") is a genuinely "usable name built from its members"
+    // per the requirement, and is synchronous/cheap (refilled on every
+    // successful sync — see `Room::cached_display_name`'s docs), so this
+    // stays a plain fn rather than needing to become async. The raw room id
+    // is now only used on the very first sync, before that cache exists.
+    let name = room.name().unwrap_or_else(|| {
+        room.cached_display_name()
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| room_id.to_owned())
+    });
+    let topic = room.topic().unwrap_or_default();
+    let avatar_url = room.avatar_url().map(|u| u.to_string());
+    let canonical_alias = room.canonical_alias().map(|a| a.to_string());
+
+    let is_space = room.is_space();
+    let is_dm = room.is_dm();
+    let is_marked_unread = room.is_marked_unread();
+
+    // Matrix join rule (REQ-ROOM-008: surface whether a room is restricted to
+    // space members, mirroring how public/invite rules are already exposed).
+    let join_rule = room.join_rule().map(|jr| match jr {
+        JoinRule::Public => "public".to_string(),
+        JoinRule::Invite => "invite".to_string(),
+        JoinRule::Private => "private".to_string(),
+        JoinRule::Knock => "knock".to_string(),
+        JoinRule::Restricted(_) => "restricted".to_string(),
+        JoinRule::KnockRestricted(_) => "knock_restricted".to_string(),
+        _ => "unknown".to_string(),
+    });
+    let restricted_allow_room_ids: Vec<String> = room.join_rule().map(|jr| match jr {
+        JoinRule::Restricted(r) | JoinRule::KnockRestricted(r) => r.allow.iter()
+            .filter_map(|a| match a {
+                ruma::room::AllowRule::RoomMembership(m) => Some(m.room_id.to_string()),
+                _ => None,
+            }).collect(),
+        _ => Vec::new(),
+    }).unwrap_or_default();
+
+    let counts = room.unread_notification_counts();
+    let num_notifications = room.num_unread_notifications();
+
+    let pinned: Vec<String> = room.pinned_event_ids().unwrap_or_default()
+        .iter().map(|e| e.to_string()).collect();
+
+    let fully_read = room.fully_read_event_id().map(|e| e.to_string());
+
+    let mut last_event_val = serde_json::Value::Null;
+    let mut last_ts: u64 = 0;
+    if let Some(ts) = room.latest_event_timestamp() {
+        last_ts = u64::from(ts.get());
+    }
+    let latest = room.latest_event();
+    if let Some(ev_id) = latest.event_id() {
+        // Enrich with sender/body/msgtype so the Dart layer can build real
+        // notification content and skip the user's own messages.
+        if let LatestEventValue::Remote(remote) = &latest {
+            let raw = remote.kind.raw().json().get().to_owned();
+            let sender = remote.kind.raw().get_field::<String>("sender")
+                .ok().flatten().unwrap_or_default();
+            last_event_val = raw_timeline_to_json(&raw, &ev_id.to_string(), &sender);
+        } else {
+            last_event_val = serde_json::json!({"id": ev_id.to_string()});
+        }
+    }
+
+    let member_count = room.joined_members_count();
+
+    serde_json::json!({
+        "id": room_id,
+        "name": name,
+        "topic": topic,
+        "avatar_url": avatar_url,
+        "canonical_alias": canonical_alias,
+        "is_direct_chat": is_dm,
+        "is_space": is_space,
+        "is_favourite": room.is_favourite(),
+        "is_low_priority": room.is_low_priority(),
+        // Overwritten with the real value in `room_to_json_async` below —
+        // unlike is_favourite/is_low_priority this needs an async store
+        // read (see `is_room_archived`'s doc comment), which this sync fn
+        // can't perform. Defaults to false here only so a hypothetical
+        // future caller of this sync fn on its own gets a safe fallback
+        // rather than a missing field.
+        "is_archived": false,
+        "is_marked_unread": is_marked_unread,
+        "join_rule": join_rule,
+        "restricted_allow_room_ids": restricted_allow_room_ids,
+        "notification_count": counts.notification_count,
+        "highlight_count": counts.highlight_count,
+        "unread_count": num_notifications,
+        "has_new_messages": num_notifications > 0,
+        "tags": serde_json::Map::new(),
+        "pinned_event_ids": pinned,
+        "fully_read": fully_read,
+        "latest_event": last_event_val,
+        "latest_event_time": last_ts,
+        "member_count": member_count,
+    })
+}
+
+fn raw_timeline_to_json(raw: &str, event_id: &str, sender: &str) -> serde_json::Value {
+    let mut body = String::new();
+    let mut formatted_body = String::new();
+    let mut msgtype = String::new();
+    let mut event_type = String::new();
+    let mut content = serde_json::Value::Null;
+    let mut ts: u64 = 0;
+    let mut redacted = false;
+
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
+        content = val["content"].clone();
+        body = val["content"]["body"].as_str().unwrap_or_default().to_owned();
+        formatted_body = val["content"]["formatted_body"].as_str().unwrap_or_default().to_owned();
+        msgtype = val["content"]["msgtype"].as_str().unwrap_or_default().to_owned();
+        event_type = val["type"].as_str().unwrap_or_default().to_owned();
+        ts = val["origin_server_ts"].as_u64().unwrap_or(0);
+        // REQ-MOD-003 (bulk room-wide redact): this used to hardcode `false`
+        // unconditionally, so every consumer of barechat_get_messages (the
+        // pagination this app's whole timeline — and now the bulk-redact
+        // full-history scan — is built on) had no way to tell an
+        // already-redacted historical event apart from a live one. Fixed
+        // using the exact same "redacted_because present, or content
+        // stripped to empty" check fetch_story_items()/barechat_get_event
+        // already apply for their own redaction honesty (FC #269) — just
+        // never applied here before. `content` is empty only for a genuinely
+        // redacted event in practice (every real message/reaction/state
+        // event this app sends always has at least one content key), so
+        // this doesn't misclassify normal events with sparse content.
+        let content_empty = val.get("content").and_then(|c| c.as_object()).map(|o| o.is_empty()).unwrap_or(true);
+        redacted = val.get("unsigned").and_then(|u| u.get("redacted_because")).is_some() || content_empty;
+    }
+
+    serde_json::json!({
+        "id": event_id,
+        "sender_id": sender,
+        "body": body,
+        "formatted_body": formatted_body,
+        "message_type": msgtype,
+        "event_type": event_type,
+        "origin_server_ts": ts,
+        "redacted": redacted,
+        "status": "sent",
+        "content": content,
+    })
+}
+
+/// Convert one raw sync-timeline [`TimelineEvent`] (decrypted, UTD, or
+/// plaintext — same three-way match `barechat_get_event` uses) to the same
+/// JSON shape [`raw_timeline_to_json`] produces. Used to build each poll's
+/// `new_events` list: the per-room "latest_event" field only ever carries
+/// the SINGLE most-recent event, so anything sent between two poll cycles
+/// (e.g. several `m.call.candidates` events fired in a burst while trickling
+/// ICE candidates) would otherwise be silently skipped. `new_events` instead
+/// carries every message-like event this room's timeline update contains,
+/// in order — needed for real-time call signaling (REQ-CALL-002/003,
+/// REQ-E2EE-006) but generically useful for any consumer that cares about
+/// more than just the newest event.
+fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::TimelineEvent) -> Option<serde_json::Value> {
+    let raw_str = match &ev.kind {
+        matrix_sdk_common::deserialized_responses::TimelineEventKind::PlainText { event } |
+        matrix_sdk_common::deserialized_responses::TimelineEventKind::UnableToDecrypt { event, .. } =>
+            event.json().get().to_owned(),
+        matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(d) =>
+            d.event.json().get().to_owned(),
+    };
+    let val: serde_json::Value = serde_json::from_str(&raw_str).ok()?;
+    let event_id = val.get("event_id").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
+    let sender = val.get("sender").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
+    Some(raw_timeline_to_json(&raw_str, &event_id, &sender))
+}
+
+// ──────────────── space hierarchy helpers ────────────────
+
+/// Direct server fetch (`GET .../state`) of a space's live `m.space.child`
+/// events, bypassing the local sync cache entirely. Deliberately NOT backed
+/// by `room.get_state_events()` (the local cache, as used by e.g.
+/// `barechat_get_state_event` for custom emoji): a caller here is almost
+/// always right after add/remove/suggest-toggle (see space_browser.dart's
+/// `_load()`), and the local cache only reflects a state write once the next
+/// background sync happens to pick it up. A direct fetch gives
+/// read-after-write consistency instead of a stale/empty list — verified by
+/// the E2E check, which failed with an empty list here before this fetched
+/// from the server directly. Events with empty `content` (a removed
+/// relation) are already filtered out.
+async fn fetch_space_child_events(client: &Client, space_id: &RoomId) -> Vec<serde_json::Value> {
+    let req = ruma::api::client::state::get_state_events::v3::Request::new(space_id.to_owned());
+    let events = match client.send(req).await {
+        Ok(resp) => resp.room_state,
+        Err(_) => return Vec::new(),
+    };
+    let mut out = Vec::new();
+    for ev in &events {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(ev.json().get()) else { continue };
+        if v.get("type").and_then(|t| t.as_str()) != Some("m.space.child") { continue; }
+        let has_content = v.get("content").and_then(|c| c.as_object()).is_some_and(|o| !o.is_empty());
+        if !has_content { continue; }
+        out.push(v);
+    }
+    out
+}
+
+/// The room ids a space currently lists as children via `m.space.child`.
+async fn space_children_ids(client: &Client, room: &Room) -> Vec<String> {
+    if !room.is_space() { return Vec::new(); }
+    fetch_space_child_events(client, room.room_id()).await.iter()
+        .filter_map(|v| v.get("state_key").and_then(|s| s.as_str()))
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_owned())
+        .collect()
+}
+
+/// `room_to_json` plus the (async) `space_children` list for space rooms —
+/// populates the previously-dead `BCRoom.spaceChildren` Dart field.
+async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
+    let mut json = room_to_json(room);
+    if room.is_space() {
+        json["space_children"] = serde_json::json!(space_children_ids(client, room).await);
+    }
+    // REQ-ROOM-030/REQ-FIND-009: see `is_room_archived`'s doc comment for why
+    // this can't be computed in the sync `room_to_json` above.
+    json["is_archived"] = serde_json::json!(is_room_archived(room).await);
+    json
+}
+
+// ──────────────── last error ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_last_error(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let msg = bc.last_error.borrow().clone();
+    CString::new(msg).unwrap_or_default().into_raw()
+}
+
+// ──────────────── init ────────────────
+
+// Debug-only: set RUST_LOG (e.g. matrix_sdk_crypto=debug,matrix_sdk::encryption=trace)
+// to trace exactly which internal await point a hang is stuck at.
+static INIT_LOGGING: std::sync::Once = std::sync::Once::new();
+fn init_logging() {
+    INIT_LOGGING.call_once(|| {
+        let _ = tracing_subscriber::fmt()
+            .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+            .with_writer(std::io::stderr)
+            .try_init();
+    });
+}
+
+/// Report what kind of store already exists at `db_path`, so the caller can
+/// pick the right `barechat_init` arguments instead of guessing.
+///
+/// Returns JSON: `{"exists": bool, "encrypted": bool, "needs_migration": bool}`
+///
+///   * `{exists: false}` — nothing here yet. Generate a key and pass it;
+///     the store is created encrypted.
+///   * `{exists: true, encrypted: true}` — pass the key that created it.
+///     Passing none (or the wrong one) fails to open, loudly.
+///   * `{exists: true, encrypted: false, needs_migration: true}` — a store
+///     from a build that predates at-rest encryption. It CANNOT be upgraded
+///     in place: matrix-sdk's `get_or_create_store_cipher` would find no
+///     cipher row, create one, and then hash keys and encrypt values that
+///     every existing row was written without — silently orphaning the lot.
+///     The caller must decide (discard and re-login, or keep it unencrypted
+///     for now) — which is a user-visible choice about losing local history
+///     and the device's crypto identity, not something to do behind their
+///     back.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_store_state(db_path: *const c_char) -> *mut c_char {
+    let path = if db_path.is_null() { "" } else { unsafe { cstr(db_path) } };
+    if path.is_empty() {
+        return to_c_string(
+            &serde_json::json!({"exists": false, "encrypted": false, "needs_migration": false})
+                .to_string(),
+        );
+    }
+    let (exists, encrypted) = store_state(path);
+    to_c_string(
+        &serde_json::json!({
+            "exists": exists,
+            "encrypted": encrypted,
+            "needs_migration": exists && !encrypted,
+        })
+        .to_string(),
+    )
+}
+
+/// `store_key`: base64 of 32 random bytes that encrypt this store at rest, or
+/// empty/NULL for an unencrypted store. See [decode_store_key] for why it is
+/// a key rather than a passphrase, and [store_state] +
+/// `barechat_store_state` for how a caller learns whether an existing store
+/// expects one — passing a key to a store that was created without one would
+/// orphan every row already in it, so the decision belongs to the caller,
+/// before this call, not to a silent fallback in here.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_init(
+    db_path: *const c_char,
+    store_key: *const c_char,
+) -> *mut BareChatClient {
+    init_logging();
+    let rt = Runtime::new().expect("tokio runtime");
+    let mut path_opt: Option<String> = None;
+    let store_key = if store_key.is_null() {
+        None
+    } else {
+        decode_store_key(unsafe { cstr(store_key) })
+    };
+    let verification: Arc<Mutex<VerificationState>> = Arc::new(Mutex::new(VerificationState::default()));
+    let client = if !db_path.is_null() {
+        let path = unsafe { cstr(db_path) }.to_owned();
+        if !path.is_empty() {
+            path_opt = Some(path.clone());
+            let saved = load_session(&path, store_key.as_ref());
+            let verification = verification.clone();
+            rt.block_on(async {
+                let mut builder = attach_store(
+                    Client::builder()
+                        .user_agent(USER_AGENT) // FC #912
+                        .with_encryption_settings(encryption_settings()),
+                    &path,
+                    store_key.as_ref(),
+                )
+                    // REQ-AUTH-013: a restored session may itself carry a
+                    // refresh token from an earlier real login (see
+                    // barechat_login/make_client) — without this, a token
+                    // that expires after a restart would never auto-refresh
+                    // at all, only ever have re-refreshed during the
+                    // ORIGINAL run that logged in. See spawn_session_listener
+                    // (called below, after this client is attached to the
+                    // handle) for the other half: re-persisting whatever
+                    // rotates from here on.
+                    .handle_refresh_tokens();
+                builder = match &saved {
+                    // A previous login is on disk: point the builder at its
+                    // real homeserver so build() doesn't have to discover one
+                    // (the "localhost" fallback below isn't a real server).
+                    Some(s) => builder.homeserver_url(&s.homeserver),
+                    None => builder.server_name(&ServerName::parse("localhost").unwrap()),
+                };
+                let client = builder.build().await.ok()?;
+                // REQ-E2EE-007: see make_client's doc comment on this same
+                // call — this is the OTHER real-Client construction path
+                // (a restart with an already-saved session), so it needs
+                // its own copy of the same one-time enablement.
+                let _ = client.event_cache().subscribe();
+                // Restore the previously persisted login, if any, so the app
+                // doesn't force a re-login on every restart.
+                if let Some(saved) = saved {
+                    let _ = client.restore_session(saved.session).await;
+                }
+                // REQ-E2EE-001: catch incoming SAS verification requests from
+                // other devices — see register_verification_handler.
+                register_verification_handler(&client, verification);
+                Some(client)
+            })
+        } else { None }
+    } else { None };
+    let raw = Box::into_raw(Box::new(BareChatClient {
+        rt,
+        client,
+        db_path: path_opt,
+        store_key,
+        last_error: Default::default(),
+        sync: Arc::new(Mutex::new(SyncState { next_batch: None, result: None, error: None })),
+        sync_task: None,
+        jobs: Mutex::new(HashMap::new()),
+        auth: Arc::new(Mutex::new(AuthState { client: None, error: None })),
+        auth_task: None,
+        session_listener_task: None,
+        notification_settings: Default::default(),
+        verification,
+    }));
+    // REQ-AUTH-013: if a session was just restored above (and it carries a
+    // refresh token), start persisting whatever it rotates to from here on
+    // — see spawn_session_listener's doc comment. No-op (returns
+    // immediately) if `client` above is None, e.g. no db_path or nothing
+    // saved yet.
+    spawn_session_listener(unsafe { &mut *raw });
+    raw
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
+    if !handle.is_null() {
+        let bc = unsafe { &mut *handle };
+        // Stop background work so nothing writes to the handle after free.
+        if let Some(task) = bc.sync_task.take() { task.abort(); }
+        if let Some(task) = bc.auth_task.take() { task.abort(); }
+        // REQ-AUTH-013: see spawn_session_listener's doc comment for why a
+        // plain abort (no explicit join) is enough here, unlike bc.client
+        // just below — this task owns its own Client clone, entirely
+        // separate from bc.client, so its drop is just one of several Arc
+        // refcount decrements rather than "the" final teardown; Runtime::drop
+        // (bc.rt, further down this same struct) already blocks until every
+        // task it spawned — aborted or not — has actually finished dropping,
+        // and that always happens on a live worker thread while the runtime
+        // is still shutting down, never after.
+        if let Some(task) = bc.session_listener_task.take() { task.abort(); }
+        if let Ok(mut jobs) = bc.jobs.lock() {
+            for (_, slot) in jobs.drain() { slot.task.abort(); }
+        }
+        // Drop the Client (and its sqlite/crypto store connections) while
+        // the tokio runtime is still alive: struct fields drop in
+        // declaration order (rt before client), and the sqlite store's
+        // connection teardown needs an active reactor. Without this, an
+        // authenticated, store-backed client (see make_client/barechat_init)
+        // panics on destroy ("no reactor running").
+        let client = bc.client.take();
+        bc.rt.block_on(async move { drop(client); });
+        unsafe { drop(Box::from_raw(handle)); }
+    }
+}
+
+// ──────────────── auth ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_login(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    user: *const c_char,
+    password: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let u = unsafe { cstr(user) }.to_owned();
+    let p = unsafe { cstr(password) }.to_owned();
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    let auth = bc.auth.clone();
+    let verification = bc.verification.clone();
+    if let Some(task) = bc.auth_task.take() { task.abort(); }
+
+    let task = bc.rt.spawn(async move {
+        let result = with_auth_timeout(async {
+            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            // REQ-AUTH-013: now safe to opt in. An earlier attempt to call
+            // `.request_refresh_token()` here was reverted after live-testing
+            // against this project's own Synapse container showed opting in
+            // made every login's access token expire after only 5 minutes
+            // (Synapse's default `refreshable_access_token_lifetime`) — with,
+            // at the time, nothing in this app re-refreshing it automatically
+            // or persisting rotated tokens, which would have silently broken
+            // every session mid-use. Both pieces now exist: `make_client`
+            // enables `ClientBuilder::handle_refresh_tokens()` (transparent
+            // refresh-and-retry on an expired-token error — matrix-sdk-0.18.0
+            // src/client/futures.rs), and spawn_session_listener (called via
+            // barechat_auth_poll once this client is attached to the handle)
+            // re-persists whatever tokens that rotates to `session.json`, so
+            // a restart never restores an already-rotated-away refresh token.
+            client.matrix_auth().login_username(&u, &p)
+                .initial_device_display_name("BareChat")
+                .request_refresh_token()
+                .send().await.map_err(|e| e.to_string())?;
+            // Persist the session (access token/device id/refresh token)
+            // next to the sqlite store so barechat_init can restore it on
+            // next launch.
+            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
+                save_session(dp, &hs, &session, store_key.as_ref());
+            }
+            // REQ-E2EE-001: catch incoming SAS verification requests.
+            register_verification_handler(&client, verification);
+            Ok::<Client, String>(client)
+        }).await;
+        let mut st = auth.lock().unwrap();
+        match result {
+            Ok(client) => st.client = Some(client),
+            Err(e) => st.error = Some(e),
+        }
+    });
+    bc.auth_task = Some(task);
+    0
+}
+
+/// Manually refresh the current session's access token — REQ-AUTH-013
+/// ("verify attempting to refresh the token does not throw an exception").
+/// Most sessions never need this called explicitly any more: `make_client`/
+/// `barechat_init` enable `ClientBuilder::handle_refresh_tokens()`, so any
+/// request that hits an expired token already triggers this same
+/// `client.refresh_access_token()` call automatically and retries — see
+/// spawn_session_listener's doc comment for the full mechanism and how the
+/// rotated tokens get persisted either way. This FFI entry point remains for
+/// two reasons: (1) it's this requirement's own live-tested proof that
+/// *attempting* a refresh never throws, including on a session that has no
+/// refresh token at all (register, login_with_token, login_with_access_token
+/// — none of which call `.request_refresh_token()`); (2) it gives Dart a way
+/// to force an immediate refresh rather than waiting for the next request
+/// that happens to hit an expired token.
+///
+/// `Client::refresh_access_token()` returns
+/// `Err(RefreshTokenError::RefreshTokenRequired)` for any session with no
+/// refresh token; this is treated as a deliberate no-op success rather than
+/// an error, since the requirement only asks that *attempting* a refresh
+/// never throws — not that a refresh token always be available. A genuine
+/// failure (network/server error while actually refreshing) still reports as
+/// an error. A real success here also persists the rotated session directly
+/// (redundant with, but not dependent on, spawn_session_listener's own
+/// `TokensRefreshed` handler — both read the same live
+/// `client.matrix_auth().session()` and write the same `session.json`, so
+/// this stays correct even if called before a listener exists for this
+/// `Client`, e.g. against a login_with_access_token session that never gets
+/// one).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_refresh_access_token(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    let hs = client.homeserver().to_string();
+    match bc.rt.block_on(client.refresh_access_token()) {
+        Ok(()) => {
+            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
+                save_session(dp, &hs, &session, store_key.as_ref());
+            }
+            0
+        }
+        Err(RefreshTokenError::RefreshTokenRequired) => 0,
+        Err(e) => { set_err(bc, e.to_string()); -1 }
+    }
+}
+
+/// Sentinel prefix for `barechat_register`/`barechat_register_with_auth`'s
+/// auth-poll error meaning "the homeserver needs a User-Interactive Auth
+/// (UIA) stage this call didn't (or couldn't) complete on its own" —
+/// REQ-AUTH-025/REQ-AUTH-027/REQ-AUTH-009/REQ-AUTH-005/REQ-AUTH-021. Followed
+/// immediately by a JSON object
+/// `{"session":"...","flows":[["m.login.dummy"],...],"completed":[...],
+/// "params":{...},"error":null|"..."}` — everything Dart needs to decide
+/// which stage to complete (registration token, phone/email 3pid, or an
+/// unrecognized stage like CAPTCHA it can only send the user to a fallback
+/// web page for) and retry via `barechat_register_with_auth`. Distinct from
+/// the bare `UIA_REQUIRED` sentinel used by
+/// `barechat_bootstrap_cross_signing` (REQ-AUTH-026), which carries no
+/// payload and only ever means "retry with a password" — registration's UIA
+/// can require any of several different stage types, not just a password, so
+/// the UI needs to know which one.
+const REGISTER_UIA_REQUIRED: &str = "REGISTER_UIA_REQUIRED:";
+
+/// Serialize a `UiaaInfo` (the 401 body matrix-sdk hands back from
+/// `as_uiaa_response()`) into the payload documented on
+/// [`REGISTER_UIA_REQUIRED`].
+fn uiaa_payload_json(info: &uiaa::UiaaInfo) -> String {
+    let flows: Vec<Vec<String>> = info.flows.iter()
+        .map(|f| f.stages.iter().map(|s| s.as_str().to_owned()).collect())
+        .collect();
+    let completed: Vec<String> = info.completed.iter().map(|s| s.as_str().to_owned()).collect();
+    let params = info.params.as_ref()
+        .and_then(|p| serde_json::from_str::<serde_json::Value>(p.get()).ok());
+    let error = info.auth_error.as_ref().map(|e| e.message.clone());
+    serde_json::json!({
+        "session": info.session,
+        "flows": flows,
+        "completed": completed,
+        "params": params,
+        "error": error,
+    }).to_string()
+}
+
+/// Is every stage in `flow` either already `completed` or `m.login.dummy`
+/// (which needs no user input at all, so it's always safe to auto-complete)?
+/// If so, the flow can be finished right now without asking Dart anything.
+fn dummy_only_remaining(flow: &uiaa::AuthFlow, completed: &[uiaa::AuthType]) -> bool {
+    flow.stages.iter().all(|s| completed.contains(s) || matches!(s, uiaa::AuthType::Dummy))
+        && flow.stages.iter().any(|s| !completed.contains(s))
+}
+
+/// Shared User-Interactive Auth loop for Matrix registration — used by both
+/// `barechat_register` (starts with no auth stage completed) and
+/// `barechat_register_with_auth` (starts having just completed one
+/// Dart-supplied stage: a registration token, a phone/email 3pid, or a
+/// generic fallback acknowledgement). Per the spec's "User-interactive
+/// authentication API", each attempt either succeeds or comes back with a
+/// 401 naming the flows still available and which stages are already
+/// `completed`; `m.login.dummy` needs no input, so it's completed
+/// automatically here (bounded to a few rounds — every real flow this
+/// project has seen is at most 2 stages) rather than round-tripping to Dart
+/// for a stage that can't fail. Any other still-missing stage is reported
+/// back via [`REGISTER_UIA_REQUIRED`] instead of a generic error string.
+async fn register_with_uia_loop(
+    client: &Client,
+    mut request: register_api::v3::Request,
+) -> Result<register_api::v3::Response, String> {
+    for _ in 0..4 {
+        match client.matrix_auth().register(request.clone()).await {
+            Ok(resp) => return Ok(resp),
+            Err(e) => {
+                let Some(info) = e.as_uiaa_response() else { return Err(e.to_string()) };
+                let next_dummy = info.flows.iter().find(|f| dummy_only_remaining(f, &info.completed));
+                match next_dummy {
+                    Some(_) => {
+                        // uiaa::Dummy is #[non_exhaustive] (ruma reserves the
+                        // right to add fields) — build via ::new() then set
+                        // the public `session` field, rather than a struct
+                        // literal.
+                        let mut dummy = uiaa::Dummy::new();
+                        dummy.session = info.session.clone();
+                        request.auth = Some(uiaa::AuthData::Dummy(dummy));
+                    }
+                    None => return Err(format!("{REGISTER_UIA_REQUIRED}{}", uiaa_payload_json(info))),
+                }
+            }
+        }
+    }
+    Err("registration requires more authentication steps than expected".to_string())
+}
+
+/// Parse a Dart-supplied JSON auth stage into a ruma `AuthData`. Two shapes:
+/// - `{"type":"m.login.registration_token","token":"abc","session":"xyz"}`
+///   etc. — a stage Dart has a native input for (token, phone/email code).
+///   `AuthData::new` (rather than hand-mapping each stage type in Rust)
+///   means Dart only needs to know the wire shape of whichever stage it's
+///   completing, not a separate bespoke FFI signature per stage type.
+/// - `{"session":"xyz"}` with no `"type"` at all — a generic "Fallback"
+///   acknowledgement (spec: https://spec.matrix.org/v1.11/client-server-api/#fallback)
+///   for a stage Dart has no native UI for (CAPTCHA, terms, anything
+///   unrecognized — REQ-AUTH-009): the UI sends the user to the
+///   homeserver's own `GET /_matrix/client/v3/auth/{stage}/fallback/web`
+///   page to complete it out-of-band, then acknowledges with just the
+///   session id — no stage-specific data, since the homeserver tracks
+///   completion server-side against that page, not from anything in this
+///   request. `ruma::uiaa::FallbackAcknowledgement` deliberately serializes
+///   with no `"type"` tag at all, which is why this can't just always go
+///   through `AuthData::new`.
+fn parse_auth_data(json_str: &str) -> Result<uiaa::AuthData, String> {
+    let mut obj: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(json_str).map_err(|e| e.to_string())?;
+    let session = obj.remove("session").and_then(|v| v.as_str().map(str::to_owned));
+    match obj.remove("type").and_then(|v| v.as_str().map(str::to_owned)) {
+        Some(auth_type) => uiaa::AuthData::new(&auth_type, session, obj).map_err(|e| e.to_string()),
+        None => {
+            let session = session.ok_or_else(|| "auth data missing \"type\" or \"session\"".to_string())?;
+            Ok(uiaa::AuthData::fallback_acknowledgement(session))
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_register(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    user: *const c_char,
+    password: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let u = unsafe { cstr(user) }.to_owned();
+    let p = unsafe { cstr(password) }.to_owned();
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    let auth = bc.auth.clone();
+    let verification = bc.verification.clone();
+    if let Some(task) = bc.auth_task.take() { task.abort(); }
+
+    let task = bc.rt.spawn(async move {
+        let result = with_auth_timeout(async {
+            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let mut request = register_api::v3::Request::new();
+            request.username = if u.is_empty() { None } else { Some(u) };
+            request.password = Some(p);
+            request.initial_device_display_name = Some("BareChat".to_owned());
+            // REQ-AUTH-005/REQ-AUTH-009/REQ-AUTH-021: complete User-Interactive
+            // Auth rather than submitting username/password alone and giving
+            // up on the first 401 — virtually every real homeserver requires
+            // at least an m.login.dummy stage to register (confirmed live
+            // against this project's own test Synapse, which previously made
+            // barechat_register fail unconditionally).
+            register_with_uia_loop(&client, request).await?;
+            // Persist the session (access token/device id) next to the
+            // sqlite store so barechat_init can restore it on next launch.
+            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
+                save_session(dp, &hs, &session, store_key.as_ref());
+            }
+            // REQ-E2EE-001: catch incoming SAS verification requests.
+            register_verification_handler(&client, verification);
+            Ok::<Client, String>(client)
+        }).await;
+        let mut st = auth.lock().unwrap();
+        match result {
+            Ok(client) => st.client = Some(client),
+            Err(e) => st.error = Some(e),
+        }
+    });
+    bc.auth_task = Some(task);
+    0
+}
+
+/// Retry registration after completing one specific UIA stage Dart collected
+/// from the user — a registration token (REQ-AUTH-027), a phone/email 3pid
+/// (REQ-AUTH-025), or a generic fallback acknowledgement (the CAPTCHA/CAS/MAS
+/// case in REQ-AUTH-009 this app has no native widget for: the UI sends the
+/// user to the homeserver's own fallback web page — spec "Fallback" —
+/// then acknowledges completion here). `auth_json` is the exact stage object
+/// (see [`parse_auth_data`]); `session` is the UIA session id from the
+/// `REGISTER_UIA_REQUIRED` payload `barechat_register` (or a previous call to
+/// this same function) returned.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_register_with_auth(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    user: *const c_char,
+    password: *const c_char,
+    auth_json: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let u = unsafe { cstr(user) }.to_owned();
+    let p = unsafe { cstr(password) }.to_owned();
+    let auth_json = unsafe { cstr(auth_json) }.to_owned();
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    let auth = bc.auth.clone();
+    let verification = bc.verification.clone();
+    if let Some(task) = bc.auth_task.take() { task.abort(); }
+
+    let task = bc.rt.spawn(async move {
+        let result = with_auth_timeout(async {
+            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let auth_data = parse_auth_data(&auth_json)?;
+            let mut request = register_api::v3::Request::new();
+            request.username = if u.is_empty() { None } else { Some(u) };
+            request.password = Some(p);
+            request.initial_device_display_name = Some("BareChat".to_owned());
+            request.auth = Some(auth_data);
+            register_with_uia_loop(&client, request).await?;
+            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
+                save_session(dp, &hs, &session, store_key.as_ref());
+            }
+            register_verification_handler(&client, verification);
+            Ok::<Client, String>(client)
+        }).await;
+        let mut st = auth.lock().unwrap();
+        match result {
+            Ok(client) => st.client = Some(client),
+            Err(e) => st.error = Some(e),
+        }
+    });
+    bc.auth_task = Some(task);
+    0
+}
+
+/// Apply the result of a background login/register. Returns `{"ok":true}` once
+/// a ready Client is attached to the handle, `{"error":"..."}` on failure, or
+/// `{}` while the network call is still running.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_auth_poll(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    // Scoped so the MutexGuard (a field-projected borrow of `bc.auth`) is
+    // dropped before spawn_session_listener needs a whole-`bc` `&mut` below
+    // — the two would otherwise conflict, since a function call can't be
+    // proven to only touch a disjoint field the way direct field access can.
+    let (error, ready_client) = {
+        let mut st = match bc.auth.lock() {
+            Ok(s) => s,
+            Err(_) => return to_c_string(r#"{"error":"auth lock poisoned"}"#),
+        };
+        (st.error.take(), st.client.take())
+    };
+    if let Some(e) = error {
+        // A real serde_json encode (not the naive `format!("{{\"error\":\"{}\"}}"`
+        // this used before) — REQ-AUTH-025/027/009's UIA_REQUIRED payload is
+        // itself a JSON object embedded in this string, and the naive form
+        // left its quotes unescaped, producing invalid JSON `_awaitAuth`
+        // couldn't decode.
+        return to_c_string(&serde_json::json!({"error": e}).to_string());
+    }
+    if let Some(client) = ready_client {
+        bc.client = Some(client);
+        // REQ-AUTH-013: (re-)start the rotation-persistence listener for
+        // whichever Client just became ready — login, register,
+        // register_with_auth, login_with_token, and login_with_access_token
+        // all funnel through here, so this one call site covers every path
+        // that can attach a fresh Client to the handle. See
+        // spawn_session_listener's doc comment for why this is idempotent
+        // and safe to call unconditionally (aborts any listener watching the
+        // previous Client first; no-op if there's no refresh token / no
+        // db_path to persist to).
+        spawn_session_listener(bc);
+        return to_c_string(r#"{"ok":true}"#);
+    }
+    to_c_string("{}")
+}
+
+/// Change the Matrix account password (REQ-PLAT-017 / REQ-AUTH-012).
+///
+/// Uses matrix-sdk's `Account::change_password`, which implements the
+/// User-Interactive Authentication API (UIAA): the first call always fails
+/// with a 401 carrying a `UiaaInfo` (session id + available flows); the
+/// retry supplies `AuthData::Password` (the `m.login.password` stage) built
+/// from the current password and that session id, mirroring how
+/// `barechat_login`/`barechat_register` build their own auth payloads above.
+/// See matrix-sdk-0.18.0 src/account.rs (`change_password` doc example) and
+/// ruma-client-api-0.24.0 src/uiaa/auth_data.rs (`Password`, `UserIdentifier`).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_change_password(
+    handle: *mut BareChatClient,
+    old_password: *const c_char,
+    new_password: *const c_char,
+) -> i32 {
+    use ruma::api::client::uiaa::{AuthData, Password, UserIdentifier};
+
+    let bc = unsafe { &mut *handle };
+    let old_p = unsafe { cstr(old_password) }.to_owned();
+    let new_p = unsafe { cstr(new_password) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let user_id = match client.user_id() {
+        Some(u) => u.to_owned(),
+        None => { set_err(bc, "not logged in"); return -1; }
+    };
+
+    let res = bc.rt.block_on(async {
+        // First attempt with no auth data. The homeserver always rejects
+        // this with a UIAA challenge; its session id is required below.
+        match client.account().change_password(&new_p, None).await {
+            Ok(_) => Ok(()),
+            Err(first_err) => {
+                let session = first_err.as_uiaa_response().and_then(|info| info.session.clone());
+                let mut auth = Password::new(UserIdentifier::from(user_id), old_p);
+                auth.session = session;
+                client
+                    .account()
+                    .change_password(&new_p, Some(AuthData::Password(auth)))
+                    .await
+                    .map(|_| ())
+            }
+        }
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// Shared cleanup once an account is genuinely gone server-side — used by
+/// every `barechat_deactivate_account*` success path below. Mirrors
+/// `barechat_logout`'s own cleanup: the in-memory `Client` is dropped
+/// (inside `block_on`, matching every other teardown path in this file —
+/// see `barechat_destroy`'s doc comment for why) and the persisted session
+/// file is deleted, so a later `barechat_init` doesn't try to restore a
+/// session for an account that's now gone.
+fn finish_account_deactivation(bc: &mut BareChatClient) {
+    if let Some(client) = bc.client.take() {
+        bc.rt.block_on(async move { drop(client); });
+    }
+    if let Some(dp) = &bc.db_path {
+        let _ = std::fs::remove_file(session_file(dp));
+    }
+}
+
+/// Deactivate (permanently delete) the current Matrix account server-side —
+/// REQ-AUTH-006's "delete account" half (the plain Logout action nearby is
+/// unaffected and stays purely a client-side/session-ending operation).
+/// Mirrors `barechat_change_password`'s exact UIA-retry shape: matrix-sdk's
+/// `Account::deactivate` (matrix-sdk-0.18.0 src/account.rs) always 401s on
+/// the first attempt to obtain a UIA session id, and the retry supplies
+/// `AuthData::Password` built from the account's own current password —
+/// the same `m.login.password` stage `change_password` already proves this
+/// project's real test Synapse issues for exactly this kind of sensitive
+/// account action.
+///
+/// This is the fast path for the common (password-account) case — the
+/// caller is expected to have already confirmed via
+/// `barechat_deactivate_account_uia_info` that the homeserver actually
+/// offers `m.login.password` before prompting for one and calling this. A
+/// genuinely SSO-only account (no password ever set) has no password to
+/// supply here at all; see `barechat_deactivate_account_with_auth` for that
+/// case (REQ-AUTH-006's "for SSO accounts, delete the account without being
+/// prompted for a password" clause). `erase_data` is hardcoded `true`
+/// (spec: "request the server to erase... to the extent it can"), matching
+/// the requirement's "delete the account" wording — a plain deactivate
+/// without erase would still leave the account's past messages visible to
+/// others.
+///
+/// On success, cleans up via `finish_account_deactivation` (see its doc
+/// comment).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_deactivate_account(
+    handle: *mut BareChatClient,
+    password: *const c_char,
+) -> i32 {
+    use ruma::api::client::uiaa::{AuthData, Password, UserIdentifier};
+
+    let bc = unsafe { &mut *handle };
+    let p = unsafe { cstr(password) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let user_id = match client.user_id() {
+        Some(u) => u.to_owned(),
+        None => { set_err(bc, "not logged in".to_string()); return -1; }
+    };
+
+    let res = bc.rt.block_on(async {
+        match client.account().deactivate(None, None, true).await {
+            Ok(_) => Ok(()),
+            Err(first_err) => {
+                let session = first_err.as_uiaa_response().and_then(|info| info.session.clone());
+                let mut auth = Password::new(UserIdentifier::from(user_id), p);
+                auth.session = session;
+                client
+                    .account()
+                    .deactivate(None, Some(AuthData::Password(auth)), true)
+                    .await
+                    .map(|_| ())
+            }
+        }
+    });
+    match res {
+        Ok(()) => { finish_account_deactivation(bc); 0 }
+        Err(e) => { set_err(bc, e.to_string()); -1 }
+    }
+}
+
+/// Probe which UIA stage(s) the homeserver actually requires to deactivate
+/// this account — REQ-AUTH-006's "for SSO accounts, delete the account
+/// without being prompted for a password" clause. Matrix's UIA flow (spec:
+/// "User-interactive authentication API") lets a server offer more than one
+/// possible stage for a sensitive action; a password account's 401 names
+/// `m.login.password` (the case `barechat_deactivate_account` already
+/// handles end-to-end), while a genuinely SSO-only account instead names
+/// `m.login.sso`. There is no dedicated `AuthData::Sso` in ruma (confirmed:
+/// ruma-client-api-0.24.0's `uiaa::AuthData` enum has no `Sso` variant at
+/// all, even though `AuthType::Sso`/`"m.login.sso"` itself exists) — that
+/// stage is completed the exact same way the spec's generic CAPTCHA/terms
+/// "Fallback" mechanism already works for registration in this codebase
+/// (see `parse_auth_data`'s doc comment), so callers drive it the same way:
+/// send the user to the homeserver's own
+/// `/_matrix/client/v3/auth/m.login.sso/fallback/web?session=...` page in a
+/// browser (this app's existing REQ-AUTH-009 registration fallback pattern,
+/// reused rather than a second bespoke SSO-URL mechanism), then acknowledge
+/// via `barechat_deactivate_account_with_auth` with a bare
+/// `{"session":...}`.
+///
+/// This makes the exact same first network call
+/// `barechat_deactivate_account` does (`deactivate(None, None, true)`,
+/// which always 401s on the first attempt against every homeserver this
+/// project has observed) — calling this before showing any prompt costs
+/// nothing extra server-side beyond that one 401 (no account state changes
+/// until a stage actually completes). In the rare case a homeserver
+/// requires no UIA at all for this endpoint, the account is genuinely
+/// deleted right here (same `finish_account_deactivation` cleanup
+/// `barechat_deactivate_account`'s success path uses) — so the caller must
+/// treat `{"ok":true}` as a real, final success, not "no auth needed, try
+/// again".
+///
+/// Returns JSON: `{"ok":true}` on immediate success (no UIA required at
+/// all); `{"session":"...","flows":[["m.login.password"]],"completed":[],
+/// "params":{...},"error":null}` (the same shape `uiaa_payload_json` builds
+/// for registration) when UIA is required; or `{"error":"..."}` for any
+/// other failure (not logged in, network error).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_deactivate_account_uia_info(
+    handle: *mut BareChatClient,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or(bc, err_json("not logged in")) {
+        Ok(c) => c.clone(),
+        Err(e) => return e,
+    };
+    let res = bc.rt.block_on(async { client.account().deactivate(None, None, true).await });
+    match res {
+        Ok(_) => {
+            finish_account_deactivation(bc);
+            to_c_string(&serde_json::json!({"ok": true}).to_string())
+        }
+        Err(e) => match e.as_uiaa_response() {
+            Some(info) => to_c_string(&uiaa_payload_json(info)),
+            None => { set_err(bc, &e); err_json(&e.to_string()) }
+        }
+    }
+}
+
+/// Complete account deactivation with a specific UIA stage — the generic
+/// counterpart to `barechat_deactivate_account` any stage can use, paired
+/// with `barechat_deactivate_account_uia_info` above. `auth_json` is the
+/// exact same wire shape `parse_auth_data` already handles for
+/// registration: `{"type":"m.login.password",...,"session":...}` for a
+/// stage this app has a native input for, or a bare `{"session":...}`
+/// fallback acknowledgement — the shape used for `m.login.sso` — for a
+/// stage completed out-of-band in a browser (see
+/// `barechat_deactivate_account_uia_info`'s doc comment for why `m.login.sso`
+/// specifically has no other way to complete it).
+///
+/// On success, cleans up via `finish_account_deactivation`. Deactivation is
+/// a single-stage flow on every homeserver this project has observed, so —
+/// unlike `register_with_uia_loop` — this does not loop through further
+/// stages if the retry itself comes back still needing more; that (rare,
+/// unobserved) case is surfaced as a plain error describing what remains,
+/// rather than speculative multi-round handling nothing here can exercise.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_deactivate_account_with_auth(
+    handle: *mut BareChatClient,
+    auth_json: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let auth_json = unsafe { cstr(auth_json) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let auth_data = match parse_auth_data(&auth_json) {
+        Ok(a) => a,
+        Err(e) => { set_err(bc, e); return -1; }
+    };
+    let res = bc.rt.block_on(async {
+        client.account().deactivate(None, Some(auth_data), true).await
+    });
+    match res {
+        Ok(_) => { finish_account_deactivation(bc); 0 }
+        Err(e) => {
+            let msg = match e.as_uiaa_response() {
+                Some(info) => format!("more authentication required: {}", uiaa_payload_json(info)),
+                None => e.to_string(),
+            };
+            set_err(bc, msg);
+            -1
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_display_name(
+    handle: *mut BareChatClient,
+    name: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let p = unsafe { cstr(name) }.to_owned();
+    match client_or_int(bc) {
+        Ok(client) => {
+            let res = bc.rt.block_on(async {
+                client.account().set_display_name(Some(p.as_str())).await
+            });
+            if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+        }
+        Err(e) => e,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_own_display_name(
+    handle: *const BareChatClient,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    match client_or(bc, to_c_string("")) {
+        Ok(client) => {
+            let result = bc.rt.block_on(async {
+                client.account().get_display_name().await
+            });
+            match result {
+                Ok(name) => {
+                    // Success — clear any stale error so the getter can
+                    // distinguish "no name set" from "call failed".
+                    *bc.last_error.borrow_mut() = String::new();
+                    to_c_string(name.as_deref().unwrap_or(""))
+                }
+                Err(e) => { set_err(bc, e); to_c_string("") }
+            }
+        }
+        Err(e) => e,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_own_avatar_url(
+    handle: *const BareChatClient,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    match client_or(bc, to_c_string("")) {
+        Ok(client) => {
+            let result = bc.rt.block_on(async {
+                client.account().get_avatar_url().await
+            });
+            match result {
+                Ok(url) => {
+                    *bc.last_error.borrow_mut() = String::new();
+                    to_c_string(url.as_ref().map(|u| u.as_str()).unwrap_or(""))
+                }
+                Err(e) => { set_err(bc, e); to_c_string("") }
+            }
+        }
+        Err(e) => e,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_own_avatar(
+    handle: *const BareChatClient,
+    avatar_url: *const c_char,
+) -> i32 {
+    let bc = unsafe { &*handle };
+    let url_ref = unsafe { cstr(avatar_url) };
+    match client_or_int(bc) {
+        Ok(client) => {
+            // Empty string = remove the avatar (set_avatar_url(None)).
+            let res = bc.rt.block_on(async move {
+                if url_ref.is_empty() {
+                    client.account().set_avatar_url(None).await
+                } else {
+                    let owned = OwnedMxcUri::from(url_ref);
+                    client.account().set_avatar_url(Some(owned.as_ref())).await
+                }
+            });
+            if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+        }
+        Err(e) => e,
+    }
+}
+
+// ──────────────── custom profile fields (MSC4133) ────────────────
+//
+// REQ-MISC-016: BareChat only ever exposed display name and avatar. MSC4133
+// extends a user's global profile (`/profile/{userId}/{key}`) with arbitrary
+// additional fields — e.g. pronouns, a website, a pronunciation guide.
+// matrix-sdk's `Account` already wraps the set/get/delete/list endpoints
+// (see ruma-client-api's `profile::{set,get,delete}_profile_field` and
+// `profile::get_profile`), so this is genuine SDK support, not a raw HTTP
+// call bypassing it. Values round-trip as plain strings — good enough for
+// the free-text "additional information" fields this feature targets — with
+// non-string JSON values (from another client that stored something richer)
+// falling back to their compact JSON text rather than being dropped.
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_profile_field(
+    handle: *mut BareChatClient,
+    key: *const c_char,
+    value: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let k = unsafe { cstr(key) }.to_owned();
+    let v = unsafe { cstr(value) }.to_owned();
+    match client_or_int(bc) {
+        Ok(client) => {
+            let field_value = match ProfileFieldValue::new(&k, serde_json::Value::String(v)) {
+                Ok(fv) => fv,
+                Err(e) => { set_err(bc, e); return -1; }
+            };
+            let res = bc.rt.block_on(async {
+                client.account().set_profile_field(field_value).await
+            });
+            if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+        }
+        Err(e) => e,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_profile_field(
+    handle: *const BareChatClient,
+    key: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let k = unsafe { cstr(key) }.to_owned();
+    match client_or(bc, to_c_string("")) {
+        Ok(client) => {
+            let user_id = match client.user_id() {
+                Some(u) => u.to_owned(),
+                None => return to_c_string(""),
+            };
+            let field: ProfileFieldName = k.as_str().into();
+            let result = bc.rt.block_on(async {
+                client.account().fetch_profile_field_of(user_id, field).await
+            });
+            match result {
+                Ok(Some(value)) => {
+                    *bc.last_error.borrow_mut() = String::new();
+                    let json_value = value.value();
+                    let text = json_value.as_str().map(|s| s.to_string()).unwrap_or_else(|| json_value.to_string());
+                    to_c_string(&text)
+                }
+                Ok(None) => { *bc.last_error.borrow_mut() = String::new(); to_c_string("") }
+                Err(e) => { set_err(bc, e); to_c_string("") }
+            }
+        }
+        Err(e) => e,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_delete_profile_field(
+    handle: *mut BareChatClient,
+    key: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let k = unsafe { cstr(key) }.to_owned();
+    match client_or_int(bc) {
+        Ok(client) => {
+            let field: ProfileFieldName = k.as_str().into();
+            let res = bc.rt.block_on(async {
+                client.account().delete_profile_field(field).await
+            });
+            if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+        }
+        Err(e) => e,
+    }
+}
+
+/// Lists every field the homeserver returns for the caller's own profile,
+/// excluding `avatar_url`/`displayname` (BareChat already has dedicated
+/// getters/setters and UI for those two) — i.e. just the custom MSC4133
+/// fields. Returns `[]` (not an error) if the homeserver doesn't return
+/// anything beyond the two standard fields, or doesn't support MSC4133 at
+/// all — the caller can't distinguish "server too old" from "no custom
+/// fields set yet" from this alone, which is fine: both render the same
+/// empty state in the UI.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_list_custom_profile_fields(
+    handle: *const BareChatClient,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    match client_or(bc, to_c_string("[]")) {
+        Ok(client) => {
+            let result = bc.rt.block_on(async {
+                client.account().fetch_user_profile().await
+            });
+            match result {
+                Ok(profile) => {
+                    *bc.last_error.borrow_mut() = String::new();
+                    let fields: Vec<serde_json::Value> = profile
+                        .iter()
+                        .filter(|(key, _)| key.as_str() != "avatar_url" && key.as_str() != "displayname")
+                        .map(|(key, value)| {
+                            let text = value.as_str().map(|s| s.to_string()).unwrap_or_else(|| value.to_string());
+                            serde_json::json!({"key": key, "value": text})
+                        })
+                        .collect();
+                    to_c_string(&serde_json::Value::Array(fields).to_string())
+                }
+                Err(e) => { set_err(bc, e); to_c_string("[]") }
+            }
+        }
+        Err(e) => e,
+    }
+}
+
+// ──────────────── session ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_logout(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    if let Some(client) = bc.client.take() {
+        // Drop the Client inside block_on (not after it returns) so its
+        // sqlite/crypto store connections are torn down with the tokio
+        // reactor still active — see the comment in barechat_destroy.
+        bc.rt.block_on(async move {
+            let _ = client.matrix_auth().logout().await;
+            drop(client);
+        });
+        // Forget the persisted session too — otherwise the next barechat_init
+        // would try to restore this now-logged-out (invalid) session.
+        if let Some(dp) = &bc.db_path {
+            let _ = std::fs::remove_file(session_file(dp));
+        }
+        0
+    } else {
+        -1
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_is_logged_in(handle: *const BareChatClient) -> i32 {
+    (unsafe { &*handle }).client.as_ref().and_then(|c| c.user_id()).is_some() as i32
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_user_id(handle: *const BareChatClient) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let uid = bc.client.as_ref().and_then(|c| {
+        Some(c.user_id()?.as_str().to_owned())
+    });
+    to_c_string(uid.as_deref().unwrap_or(""))
+}
+
+// ──────────────── e2ee ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_devices(
+    handle: *const BareChatClient,
+    user_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let uid_str = unsafe { cstr(user_id) };
+    let uid = match UserId::parse(uid_str) {
+        Ok(u) => u,
+        Err(_) => return err_json("invalid user_id"),
+    };
+    let client = match &bc.client {
+        Some(c) => c,
+        None => return err_json("not logged in"),
+    };
+    let result = bc.rt.block_on(async {
+        client.encryption().get_user_devices(&uid).await
+    });
+    match result {
+        Ok(devices) => {
+            let json: Vec<serde_json::Value> = devices.devices().map(|d| {
+                serde_json::json!({
+                    "device_id": d.device_id().as_str(),
+                    "display_name": d.display_name(),
+                    "is_verified": d.is_verified(),
+                })
+            }).collect();
+            to_c_string(&serde_json::to_string(&json).unwrap_or_default())
+        }
+        Err(e) => { set_err(bc, e); err_json("no devices") }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verify_device(
+    handle: *const BareChatClient,
+    user_id: *const c_char,
+    device_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &*handle };
+    let uid_str = unsafe { cstr(user_id) };
+    let did_str = unsafe { cstr(device_id) };
+    let uid = match UserId::parse(uid_str) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
+    let client = match &bc.client { Some(c) => c, None => { set_err(bc, "not logged in"); return -1 } };
+    let result = bc.rt.block_on(async {
+        match client.encryption().get_user_devices(&uid).await {
+            Ok(devices) => {
+                for d in devices.devices() {
+                    if d.device_id().as_str() == did_str {
+                        return d.verify().await.map_err(|e| e.to_string());
+                    }
+                }
+                Err("device not found".to_string())
+            }
+            Err(e) => Err(e.to_string()),
+        }
+    });
+    match result {
+        Ok(()) => 0,
+        Err(e) => { set_err(bc, e); -1 }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_cross_signing_status(
+    handle: *const BareChatClient,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let client = match &bc.client { Some(c) => c, None => return err_json("not logged in") };
+    let status = bc.rt.block_on(async {
+        client.encryption().cross_signing_status().await
+    });
+    match status {
+        Some(s) => to_c_string(&serde_json::json!({
+            "has_master": s.has_master,
+            "has_self_signing": s.has_self_signing,
+            "has_user_signing": s.has_user_signing,
+        }).to_string()),
+        None => err_json("no status"),
+    }
+}
+
+/// Sentinel `barechat_last_error()` text meaning "the homeserver requires
+/// User-Interactive Auth (UIA) for this operation" — REQ-AUTH-026. Dart
+/// checks for this exact string to distinguish "please prompt for a
+/// password and retry via barechat_bootstrap_cross_signing_with_password"
+/// from a genuine failure.
+const UIA_REQUIRED: &str = "UIA_REQUIRED";
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_bootstrap_cross_signing(
+    handle: *mut BareChatClient,
+) -> i32 {
+    let bc = unsafe { &*handle };
+    let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
+    let res = bc.rt.block_on(async {
+        client.encryption().bootstrap_cross_signing(None).await
+    });
+    match res {
+        Ok(()) => 0,
+        Err(e) => {
+            // Homeserver requires UIA (e.g. a password) for this operation —
+            // surface a distinct, checkable marker instead of a generic
+            // error so the UI can prompt and retry rather than just failing.
+            if e.as_uiaa_response().is_some() {
+                set_err(bc, UIA_REQUIRED);
+            } else {
+                set_err(bc, e);
+            }
+            -1
+        }
+    }
+}
+
+/// Retry bootstrap_cross_signing with a UIA password response — REQ-AUTH-026.
+/// Re-runs the whole handshake (rather than reusing a session id captured
+/// from an earlier failed Dart-side call) because UIA session state is
+/// server-managed and short-lived; redoing it here keeps all the UIA
+/// plumbing (session id, stages) inside Rust, so Dart only needs to know
+/// "a password is needed" and supply one.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_bootstrap_cross_signing_with_password(
+    handle: *mut BareChatClient,
+    password: *const c_char,
+) -> i32 {
+    let bc = unsafe { &*handle };
+    let pw = unsafe { cstr(password) }.to_owned();
+    let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
+    let uid = match client.user_id() { Some(u) => u.to_string(), None => { set_err(bc, "not logged in"); return -1 } };
+    let res = bc.rt.block_on(async {
+        match client.encryption().bootstrap_cross_signing(None).await {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                let Some(info) = e.as_uiaa_response() else { return Err(e.to_string()) };
+                let mut auth = uiaa::Password::new(
+                    uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(uid)),
+                    pw,
+                );
+                auth.session = info.session.clone();
+                client.encryption()
+                    .bootstrap_cross_signing(Some(uiaa::AuthData::Password(auth)))
+                    .await
+                    .map_err(|e| e.to_string())
+            }
+        }
+    });
+    match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+// ──────────────── interactive SAS device verification (REQ-E2EE-001) ────────────────
+
+/// List verification requests received from other devices that this handle
+/// hasn't already accepted/started driving. Cleared of an entry once
+/// barechat_verification_accept is called for its flow_id.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_incoming(handle: *const BareChatClient) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let incoming = bc.verification.lock().unwrap().incoming.clone();
+    let json: Vec<serde_json::Value> = incoming.iter().map(|i| serde_json::json!({
+        "user_id": i.user_id, "device_id": i.device_id, "flow_id": i.flow_id,
+    })).collect();
+    to_c_string(&serde_json::to_string(&json).unwrap_or_default())
+}
+
+/// Start an interactive verification with a specific device (self-verifying
+/// one of the current user's own other devices, or another user's device —
+/// the SAS protocol supports both; BareChat's devices UI only ever targets
+/// the current user's own devices). Only one active flow per handle.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_start(
+    handle: *mut BareChatClient,
+    user_id: *const c_char,
+    device_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let uid = match UserId::parse(unsafe { cstr(user_id) }) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
+    let did = unsafe { cstr(device_id) }.to_owned();
+    let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
+    let res = bc.rt.block_on(async move {
+        let device = client.encryption().get_device(&uid, did.as_str().into()).await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "device not found".to_string())?;
+        device.request_verification().await.map_err(|e| e.to_string())
+    });
+    match res {
+        Ok(request) => {
+            bc.verification.lock().unwrap().flow = Some(VerificationFlow::Request { request, we_started: true });
+            0
+        }
+        Err(e) => { set_err(bc, e); -1 }
+    }
+}
+
+/// Accept an incoming verification request (identified by the flow_id from
+/// barechat_verification_incoming) and start driving it from this side.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_accept(
+    handle: *mut BareChatClient,
+    user_id: *const c_char,
+    flow_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let uid = match UserId::parse(unsafe { cstr(user_id) }) { Ok(u) => u, Err(_) => { set_err(bc, "invalid user_id"); return -1 } };
+    let fid = unsafe { cstr(flow_id) }.to_owned();
+    let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
+    let fid_for_request = fid.clone();
+    let res = bc.rt.block_on(async move {
+        let request = client.encryption().get_verification_request(&uid, fid_for_request.as_str()).await
+            .ok_or_else(|| "verification request not found".to_string())?;
+        request.accept().await.map_err(|e| e.to_string())?;
+        Ok::<VerificationRequest, String>(request)
+    });
+    match res {
+        Ok(request) => {
+            let mut st = bc.verification.lock().unwrap();
+            st.incoming.retain(|i| i.flow_id != fid);
+            st.flow = Some(VerificationFlow::Request { request, we_started: false });
+            0
+        }
+        Err(e) => { set_err(bc, e); -1 }
+    }
+}
+
+/// Poll the currently active verification flow's status. See
+/// verification_status_json for the JSON shape and auto-advance rules.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_status(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let json = bc.rt.block_on(verification_status_json(&bc.verification));
+    to_c_string(&json.to_string())
+}
+
+/// Confirm the emoji/decimal comparison matched — advances a SasVerification
+/// past KeysExchanged toward Done.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_confirm(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let sas = match &bc.verification.lock().unwrap().flow {
+        Some(VerificationFlow::Sas(sas)) => sas.clone(),
+        _ => { set_err(bc, "no active SAS verification"); return -1 }
+    };
+    let res = bc.rt.block_on(async move { sas.confirm().await });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// The emoji/decimal comparison did NOT match — cancels with a specific
+/// CancelCode::MismatchedSas rather than a generic cancel, so both sides see
+/// "keys did not match" rather than "user cancelled" (REQ-CHAT-050).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_mismatch(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let sas = match &bc.verification.lock().unwrap().flow {
+        Some(VerificationFlow::Sas(sas)) => sas.clone(),
+        _ => { set_err(bc, "no active SAS verification"); return -1 }
+    };
+    let res = bc.rt.block_on(async move { sas.mismatch().await });
+    bc.verification.lock().unwrap().flow = None;
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// Cancel whichever verification flow (request or SAS) is active, and clear
+/// it so a new one can be started (REQ-CHAT-050).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_verification_cancel(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let flow = bc.verification.lock().unwrap().flow.take();
+    let res = bc.rt.block_on(async move {
+        match flow {
+            Some(VerificationFlow::Request { request, .. }) => request.cancel().await,
+            Some(VerificationFlow::Sas(sas)) => sas.cancel().await,
+            None => Ok(()),
+        }
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── sync ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync(
+    handle: *mut BareChatClient,
+    since: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let s = if since.is_null() { None } else { Some(unsafe { cstr(since) }.to_owned()) };
+
+    match &bc.client {
+        Some(client) => bc.rt.block_on(async {
+                // SyncSettings::default() long-polls for 30s when there's
+                // nothing new (matrix-sdk-0.18.0's DEFAULT_SYNC_TIMEOUT) — the
+                // right choice for the continuous background loop
+                // (barechat_sync_start), which is meant to sit in its own
+                // task and wait efficiently. This function is the OTHER
+                // sync primitive: a raw one-shot call with no production
+                // call site (only test/tool scripts use it, in tight
+                // poll-and-retry loops — see tool/e2e_server_check.dart).
+                // Long-polling here means every "nothing new yet" iteration
+                // of such a loop costs a real 30s, turning a 20-iteration
+                // retry into up to 10 minutes. A short timeout keeps the
+                // one-shot/poll-loop semantics this function's callers
+                // actually rely on, without touching the continuous loop.
+                let settings = match &s {
+                    Some(token) => SyncSettings::default().token(token.clone())
+                        .timeout(Duration::from_secs(2)),
+                    None => SyncSettings::default().timeout(Duration::from_secs(2)),
+                };
+                let response = client.sync_once(settings).await;
+                match response {
+                    Ok(resp) => {
+                        let next_batch = resp.next_batch.clone();
+                        let mut rooms = Vec::new();
+                        for (room_id, update) in &resp.rooms.joined {
+                            if let Some(room) = client.get_room(room_id) {
+                let mut room_json = room_to_json_async(&client, &room).await;
+                                room_json["membership"] = serde_json::json!("join");
+                                if let Ok(e) = room.latest_encryption_state().await {
+                                room_json["is_encrypted"] = serde_json::json!(e.is_encrypted());
+                            }
+                            let mut typing_ids: Vec<String> = Vec::new();
+                            for raw in &update.ephemeral {
+                                if let Ok(val) = raw.deserialize_as::<serde_json::Value>() {
+                                    if val.get("type").and_then(|t| t.as_str()) == Some("m.typing") {
+                                        if let Some(arr) = val.pointer("/content/user_ids").and_then(|v| v.as_array()) {
+                                            typing_ids = arr.iter().filter_map(|u| u.as_str().map(String::from)).collect();
+                                        }
+                                    }
+                                }
+                            }
+                            room_json["typing_user_ids"] = serde_json::json!(typing_ids);
+                            room_json["new_events"] = serde_json::json!(
+                                update.timeline.events.iter().filter_map(timeline_event_to_json).collect::<Vec<_>>()
+                            );
+                            rooms.push(room_json);
+                        }
+                    }
+
+                    for (room_id, _update) in &resp.rooms.invited {
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("invite");
+                            rooms.push(room_json);
+                        }
+                    }
+
+                    for (room_id, _update) in &resp.rooms.left {
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("leave");
+                            rooms.push(room_json);
+                        }
+                    }
+
+                    to_c_string(&serde_json::json!({
+                        "next_batch": next_batch,
+                        "rooms": rooms,
+                    }).to_string())
+                }
+                Err(e) => to_c_string(&format!(r#"{{"error":"{}"}}"#, e)),
+            }}),
+        None => to_c_string(r#"{"error":"not logged in"}"#),
+    }
+}
+
+// ──────────────── background sync loop ────────────────
+
+/// Start (or restart) the background sync loop. Non-blocking — returns
+/// immediately; results are polled via barechat_sync_poll.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const c_char) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => { set_err(bc, "not logged in"); return -1 } };
+    let since_opt = if since.is_null() || unsafe { cstr(since) }.is_empty() {
+        None
+    } else {
+        Some(unsafe { cstr(since) }.to_owned())
+    };
+    let state = bc.sync.clone();
+    if let Some(task) = bc.sync_task.take() { task.abort(); }
+    let task = bc.rt.spawn(async move {
+        // REQ-PUSH-008: `Client::latest_events()`'s `listen_to_room` below only
+        // ever gets fed real data if the `EventCache` is actually subscribed to
+        // sync responses first — matrix-sdk's own doc comment: "Starts
+        // subscribing the EventCache to sync responses, if not done before."
+        // Nothing in this app ever called this before this fix, so
+        // `Room::latest_event()` (and therefore every notification this app
+        // shows, for every account) silently never had real data to compute
+        // from. Idempotent/cheap to call every time sync (re)starts (e.g. on
+        // an account switch, which spawns a fresh sync task on the SAME
+        // client) — matrix-sdk's own doc comment guarantees a no-op if
+        // already subscribed.
+        let _ = client.event_cache().subscribe();
+        let mut next = since_opt;
+        // Exponential backoff on failure: 5s → 10s → … → 60s, reset on success.
+        let mut delay = Duration::from_secs(5);
+        loop {
+            let settings = match &next {
+                Some(t) => SyncSettings::default().token(t.clone()),
+                None => SyncSettings::default(),
+            };
+            let resp = client.sync_once(settings).await;
+            let mut payload: Option<String> = None;
+            let mut nb: Option<String> = None;
+            match resp {
+                Ok(resp) => {
+                    delay = Duration::from_secs(5);
+                    nb = Some(resp.next_batch.clone());
+                    let mut rooms: Vec<serde_json::Value> = Vec::new();
+                    for (room_id, update) in &resp.rooms.joined {
+                        if let Some(room) = client.get_room(room_id) {
+                            // REQ-PUSH-008: matrix-sdk 0.18's `Room::latest_event()` (read
+                            // inside `room_to_json_async` below, and the sole source of
+                            // `BCRoom.latestEvent` on the Dart side, which
+                            // SyncUseCase._poll's entire notification-triggering logic
+                            // gates on) is LAZY — it stays `LatestEventValue::None`
+                            // forever unless `Client::latest_events().listen_to_room(...)`
+                            // has been called for that room at least once (see
+                            // matrix-sdk's own `latest_events` module doc comment: "until
+                            // `listen_to_room` is called... no latest event will ever be
+                            // computed"). Nothing here ever called it before this fix — a
+                            // real, pre-existing gap discovered while verifying
+                            // REQ-PUSH-008's background-account sync path live against a
+                            // real homeserver (a fake/mocked backend in the Dart unit
+                            // tests, and tool/e2e_server_check.dart's raw-FFI-only checks,
+                            // both bypass this Dart-level notification gate entirely, so
+                            // neither ever exercised it). Idempotent and cheap once a room
+                            // is already registered — safe to call on every poll.
+                            let _ = client.latest_events().await.listen_to_room(room_id).await;
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("join");
+                            if let Ok(e) = room.latest_encryption_state().await {
+                                room_json["is_encrypted"] = serde_json::json!(e.is_encrypted());
+                            }
+                            let mut typing_ids: Vec<String> = Vec::new();
+                            for raw in &update.ephemeral {
+                                if let Ok(val) = raw.deserialize_as::<serde_json::Value>() {
+                                    if val.get("type").and_then(|t| t.as_str()) == Some("m.typing") {
+                                        if let Some(arr) = val.pointer("/content/user_ids").and_then(|v| v.as_array()) {
+                                            typing_ids = arr.iter().filter_map(|u| u.as_str().map(String::from)).collect();
+                                        }
+                                    }
+                                }
+                            }
+                            room_json["typing_user_ids"] = serde_json::json!(typing_ids);
+                            let new_events_json: Vec<serde_json::Value> =
+                                update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
+                            // REQ-PUSH-008: `listen_to_room` above reliably seeds
+                            // `latest_event` ONCE (via matrix-sdk's own "was None,
+                            // recompute now" catch-up path), but was observed live
+                            // (against a real homeserver, two concurrently-syncing
+                            // accounts) to then get stuck on that first value —
+                            // matrix-sdk's reactive recomputation on later
+                            // `sync_once()` rounds did not reliably fire again in
+                            // this app's manual poll-loop usage pattern. Rather than
+                            // depend further on that internal, event-driven
+                            // mechanism, fall back to whatever this poll's OWN
+                            // timeline delta actually contains (already proven
+                            // reliable — it's the same data `new_events` below is
+                            // built from) whenever it's at least as fresh as
+                            // `room.latest_event()`'s value, so a genuinely new
+                            // message is never silently missed by the one field
+                            // SyncUseCase._poll()'s entire notification-triggering
+                            // logic (and the chat list's own preview text,
+                            // chat_list_item.dart) actually reads.
+                            if let Some(last) = new_events_json.last() {
+                                let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
+                                let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
+                                if last_ts >= existing_ts {
+                                    room_json["latest_event"] = last.clone();
+                                    room_json["latest_event_time"] = serde_json::json!(last_ts);
+                                }
+                            }
+                            room_json["new_events"] = serde_json::json!(new_events_json);
+                            rooms.push(room_json);
+                        }
+                    }
+                    for (room_id, _update) in &resp.rooms.invited {
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("invite");
+                            rooms.push(room_json);
+                        }
+                    }
+                    for (room_id, _update) in &resp.rooms.left {
+                        if let Some(room) = client.get_room(room_id) {
+                            let mut room_json = room_to_json_async(&client, &room).await;
+                            room_json["membership"] = serde_json::json!("leave");
+                            rooms.push(room_json);
+                        }
+                    }
+                    payload = Some(serde_json::json!({
+                        "next_batch": resp.next_batch,
+                        "rooms": rooms,
+                    }).to_string());
+                }
+                Err(e) => {
+                    {
+                        let mut st = state.lock().unwrap();
+                        st.error = Some(e.to_string());
+                    }
+                }
+            }
+            if let (Some(p), Some(n)) = (payload, nb) {
+                next = Some(n.clone());
+                let mut st = state.lock().unwrap();
+                st.result = Some(p);
+                st.next_batch = Some(n);
+            }
+            tokio::time::sleep(delay).await;
+            delay = match delay.as_secs() {
+                d if d < 60 => Duration::from_secs((d * 2).min(60)),
+                _ => Duration::from_secs(60),
+            };
+        }
+    });
+    bc.sync_task = Some(task);
+    0
+}
+
+/// Poll the background sync loop. Returns JSON, or empty string if no result
+/// is ready yet. The result slot is cleared after reading.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_sync_poll(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let mut st = match bc.sync.lock() {
+        Ok(s) => s,
+        Err(_) => return to_c_string(r#"{"error":"sync lock poisoned"}"#),
+    };
+    if let Some(e) = st.error.take() {
+        return to_c_string(&format!(r#"{{"error":"{}"}}"#, e));
+    }
+    match st.result.take() {
+        Some(p) => to_c_string(&p),
+        None => to_c_string("{}"),
+    }
+}
+
+// ──────────────── generic async job poll ────────────────
+
+/// Poll the result of a background async job started via spawn_async_job.
+/// Returns the JSON result, or `{"error":"..."}` on failure, or `{}` while
+/// the job is still running. The slot is cleared after reading.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_job_poll(handle: *mut BareChatClient, op: *const c_char) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let op_name = unsafe { cstr(op) }.to_owned();
+    let slot = match bc.jobs.lock() {
+        Ok(jobs) => jobs.get(&op_name).map(|s| s.state.clone()),
+        Err(_) => return to_c_string(r#"{"error":"jobs lock poisoned"}"#),
+    };
+    let Some(state) = slot else {
+        return to_c_string(r#"{"error":"no such job"}"#);
+    };
+    let mut st = match state.lock() {
+        Ok(s) => s,
+        Err(_) => return to_c_string(r#"{"error":"job state poisoned"}"#),
+    };
+    if let Some(e) = st.error.take() {
+        // serde_json-encoded (not the naive `format!` this used before) so an
+        // error message containing a literal quote or backslash — e.g.
+        // describe_build_error's TLS/discovery diagnostics (REQ-AUTH-008/018),
+        // which concatenate a whole std::error::Error::source() chain —
+        // can't produce invalid JSON that jsonDecode() chokes on.
+        return to_c_string(&serde_json::json!({"error": e}).to_string());
+    }
+    match st.result.take() {
+        Some(p) => to_c_string(&p),
+        None => to_c_string("{}"),
+    }
+}
+
+// ──────────────── rooms ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_rooms(handle: *const BareChatClient) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    match &bc.client {
+        Some(client) => {
+            let joined = client.joined_rooms();
+            let rooms: Vec<serde_json::Value> = bc.rt.block_on(async {
+                let mut out = Vec::with_capacity(joined.len());
+                for r in &joined { out.push(room_to_json_async(client, r).await); }
+                out
+            });
+            to_c_string(&serde_json::to_string(&rooms).unwrap_or_default())
+        }
+        None => to_c_string("[]"),
+    }
+}
+
+/// REQ-ROOM/multi-account live verification: `room.state()` (matrix-sdk's
+/// own authoritative per-room membership, updated by every sync response —
+/// see `matrix-sdk-base-0.18.0/src/room/state.rs`) as the same lowercase
+/// strings `barechat_get_rooms`/`barechat_sync` already write into this
+/// field from the sync-response bucket a room appeared in (join/invite/
+/// leave), so callers reading `BCRoom.membership` (via
+/// `domain/models.dart`'s `parseMembership`) see the same vocabulary
+/// regardless of which FFI call produced the JSON.
+fn room_state_str(state: matrix_sdk::RoomState) -> &'static str {
+    match state {
+        matrix_sdk::RoomState::Joined => "join",
+        matrix_sdk::RoomState::Invited => "invite",
+        matrix_sdk::RoomState::Left => "leave",
+        matrix_sdk::RoomState::Knocked => "knock",
+        matrix_sdk::RoomState::Banned => "ban",
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_room(
+    handle: *const BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let rid = unsafe { cstr(room_id) };
+    match &bc.client {
+        Some(client) => {
+            if let Ok(rid) = RoomId::parse(rid) {
+                if let Some(room) = client.get_room(&rid) {
+                    let mut json = bc.rt.block_on(room_to_json_async(client, &room));
+                    // FC (found live against a real homeserver while fixing
+                    // T0.3/multi_account_sync_test.dart): this previously
+                    // hardcoded `"join"` unconditionally, so any caller
+                    // polling `getRoom(...)?.membership` to learn whether a
+                    // just-sent join (or invite/leave) had actually landed
+                    // saw a false "join" from the very first call — a real
+                    // product bug, not just a test artifact, since nothing
+                    // else in this codebase computes `BCRoom.membership` for
+                    // a single-room lookup outside a sync response bucket.
+                    json["membership"] = serde_json::json!(room_state_str(room.state()));
+                    return to_c_string(&json.to_string());
+                }
+            }
+            to_c_string("null")
+        }
+        None => to_c_string("null"),
+    }
+}
+
+ffi_core::ffi_room_void!(BareChatClient, barechat_leave_room, |room: Room| async move { room.leave().await });
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_set_room_name, |room: Room, name: String| async move {
+    room.set_name(name).await
+});
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_set_room_topic, |room: Room, topic: String| async move {
+    room.set_room_topic(&topic).await
+});
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_pin_event, |room: Room, event_id: String| async move {
+    let eid = EventId::parse(&event_id).map_err(|_| "invalid event id".to_string())?;
+    room.pin_event(&eid).await.map_err(|e| e.to_string())
+});
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_unpin_event, |room: Room, event_id: String| async move {
+    let eid = EventId::parse(&event_id).map_err(|_| "invalid event id".to_string())?;
+    room.unpin_event(&eid).await.map_err(|e| e.to_string())
+});
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_invite_user, |room: Room, uid: String| async move {
+    let uid = UserId::parse(&uid).map_err(|_| "invalid user id".to_string())?;
+    room.invite_user_by_id(&uid).await.map_err(|e| e.to_string())
+});
+
+ffi_core::ffi_room_kick!(BareChatClient, barechat_kick_user, |room: Room, uid: OwnedUserId, reason: Option<String>| async move {
+    room.kick_user(&uid, reason.as_deref()).await
+});
+
+ffi_core::ffi_room_kick!(BareChatClient, barechat_ban_user, |room: Room, uid: OwnedUserId, reason: Option<String>| async move {
+    room.ban_user(&uid, reason.as_deref()).await
+});
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_unban_user, |room: Room, uid: String| async move {
+    let uid = UserId::parse(&uid).map_err(|_| "invalid user id".to_string())?;
+    room.unban_user(&uid, None).await.map_err(|e| e.to_string())
+});
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_room_avatar(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    avatar_url: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let mxc_str = unsafe { cstr(avatar_url) };
+    match room_or_int(bc, unsafe { cstr(room_id) }) {
+        Ok(room) => {
+            let mxc_ref: &MxcUri = mxc_str.into();
+    let res = bc.rt.block_on(async { room.set_avatar_url(mxc_ref, None).await });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+        }
+        Err(e) => e,
+    }
+}
+
+// ──────────────── members ────────────────
+
+/// REQ-FIND-011 (#1574): search the homeserver's user directory
+/// (`POST /_matrix/client/v3/user_directory/search`) by display name or
+/// user id — lets the UI find a person to start a DM with without already
+/// knowing their exact Matrix ID. Unlike `barechat_get_members` (which only
+/// ever forces at most one lazy-loading catch-up fetch per room, then reads
+/// the local cache), this always queries every user on the server, so it's
+/// job-polled like `barechat_get_messages` rather than a direct blocking
+/// call.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_search_user_directory(
+    handle: *mut BareChatClient,
+    query: *const c_char,
+    limit: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let query = unsafe { cstr(query) }.to_owned();
+    let lim = limit.max(1).min(50) as u64;
+
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "search_users", async move {
+        let response = client.search_users(&query, lim).await.map_err(|e| e.to_string())?;
+        let results: Vec<serde_json::Value> = response.results.iter().map(|u| {
+            serde_json::json!({
+                "user_id": u.user_id.as_str(),
+                "display_name": u.display_name,
+                "avatar_url": u.avatar_url.as_ref().map(|a| a.to_string()),
+            })
+        }).collect();
+        Ok(serde_json::json!({"results": results, "limited": response.limited}).to_string())
+    })
+}
+
+/// REQ-FIND-011 (#2789/#3067): member display names used to come out
+/// blank/stale for rooms where the homeserver lazy-loads membership (the
+/// default, recommended Matrix server behaviour) — matrix-sdk's local
+/// member store for such a room is only ever as complete as whatever
+/// `m.room.member` events an ordinary `/sync` happened to include, which
+/// can leave it missing members (or their current display name/avatar)
+/// entirely until *something* explicitly asks the server for the full
+/// list. `members_no_sync` only ever reads that (possibly incomplete)
+/// local cache and never fixes it. `members()` fixes this: it calls
+/// `sync_members()` first, which itself is a real network round-trip
+/// (`GET /rooms/{roomId}/members`) ONLY the first time a room's members
+/// aren't yet fully synced (`are_members_synced()`), and is a cheap no-op
+/// on every subsequent call for that room — so this stays a fast local
+/// read in the steady state, and only pays a one-time network cost to
+/// self-heal a room that was never fully synced.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_members(
+    handle: *const BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let rid = unsafe { cstr(room_id) };
+
+    match &bc.client {
+        Some(client) => {
+            if let Ok(rid) = RoomId::parse(rid) {
+                if let Some(room) = client.get_room(&rid) {
+                    let result = bc.rt.block_on(async {
+                        room.members(RoomMemberships::empty()).await.ok()
+                    });
+                    if let Some(members) = result {
+                        use ruma::events::room::power_levels::UserPowerLevel;
+                        let json: Vec<serde_json::Value> = members.iter().map(|m| {
+                            let level: Option<i64> = match m.power_level() {
+                                UserPowerLevel::Infinite => Some(100),
+                                UserPowerLevel::Int(v) => Some(i64::from(v)),
+                                _ => None,
+                            };
+                            serde_json::json!({
+                                "user_id": m.user_id().as_str(),
+                                "display_name": m.display_name(),
+                                "avatar_url": m.avatar_url().map(|u| u.to_string()),
+                                "membership": m.membership().to_string(),
+                                "power_level": level,
+                            })
+                        }).collect();
+                        return to_c_string(&serde_json::to_string(&json).unwrap_or_default());
+                    }
+                }
+            }
+            to_c_string("[]")
+        }
+        None => to_c_string("[]"),
+    }
+}
+
+// ──────────────── messages ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_messages(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    from: *const c_char,
+    limit: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let rid = unsafe { cstr(room_id) }.to_owned();
+    let from_str = if from.is_null() { String::new() } else { unsafe { cstr(from) }.to_owned() };
+    let lim = limit.max(1).min(100) as u64;
+
+    let room_id = match RoomId::parse(&rid) {
+        Ok(id) => id,
+        Err(_) => { set_err(bc, "invalid room_id"); return -1; }
+    };
+
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "messages", async move {
+        // REQ-E2EE-007: routed through matrix-sdk's own `Room::messages()`
+        // (matrix-sdk-0.18.0 src/room/mod.rs) instead of a raw
+        // `client.send(get_message_events::v3::Request)` + this function's
+        // own hand-rolled decrypt-if-encrypted heuristic (the REQ-E2EE-003
+        // fix this doc comment used to describe). Two real, independently
+        // verified effects, not just a refactor:
+        //
+        // (1) Decryption now goes through the SDK's own `try_decrypt_event`
+        //     (push-context aware) via `timeline_event_to_json` — the exact
+        //     same conversion this file already uses for live-synced
+        //     events — instead of the old bespoke "is the outer envelope
+        //     m.room.encrypted, and not redacted?" check. History-load and
+        //     live-sync now share one decrypt/serialize path instead of two
+        //     subtly different ones.
+        // (2) `Room::messages()` also calls `cache.save_events(...)` as a
+        //     side effect (see its own doc comment / source): every
+        //     historical message this app loads now genuinely populates
+        //     matrix-sdk's real per-room `RoomEventCache` — previously
+        //     nothing in this codebase ever wrote to or read from it
+        //     (grepped for "event_cache()": no hits, before this pass).
+        //     That's what makes `barechat_clear_message_cache` (below) —
+        //     backed by the real `RoomEventCache::clear()` purge API — a
+        //     real purge of real, app-populated state now, rather than a
+        //     no-op call against a store nothing ever touched.
+        //
+        // Deliberately NOT switched to a cache-read-first design (e.g.
+        // serving straight from `RoomEventCache::events()` on a fresh
+        // `from`-empty load and skipping the network entirely): matrix-sdk
+        // 0.18.0's public `RoomEventCache`/`RoomPagination` API is built
+        // around a SINGLE shared per-room back-pagination cursor (see
+        // `RoomEventCache::pagination()` — its only entry points are
+        // `run_backwards_once`/`run_backwards_until`, with no public way to
+        // read out a raw resume token), whereas this app drives
+        // *independent, concurrent* pagination walks over the very same
+        // room's history from more than one screen at once — e.g.
+        // ChatController's own `nextToken` walk (chat_controller.dart) and
+        // media_library.dart's separate `_nextToken` walk, which can both
+        // be live for the same room simultaneously. Routing pagination
+        // through the shared cursor would make those walks steal each
+        // other's pages; serving a "cache hit" page without a real
+        // continuation token would either lie about `hasMore` (claiming no
+        // more history when more may exist — a real, silent pagination
+        // regression) or require reaching into matrix-sdk internals this
+        // crate has no access to. So every call here — first page or a
+        // later page via an explicit `from` token — still does one real,
+        // stateless `/messages`-equivalent fetch, exactly like before;
+        // the only change is what performs and post-processes that fetch.
+        let room = client.get_room(&room_id);
+        match room {
+            Some(room) => {
+                let mut options = MessagesOptions::backward();
+                if !from_str.is_empty() { options.from = Some(from_str); }
+                options.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
+                let response = room.messages(options).await.map_err(|e| e.to_string())?;
+                let events: Vec<serde_json::Value> = response.chunk.iter()
+                    .filter_map(timeline_event_to_json)
+                    .collect();
+                Ok(serde_json::json!({
+                    "events": events, "end": response.end.as_deref().unwrap_or(""), "start": response.start,
+                }).to_string())
+            }
+            None => {
+                // Fallback for the (rare/theoretical) case where the local
+                // client hasn't created a `Room` object for this id at all
+                // — `Room::messages()` needs one; the raw ruma call
+                // doesn't. Unchanged from this function's previous
+                // implementation for exactly this sub-case: no EventCache
+                // involvement, no decryption (there's no Room to decrypt
+                // with), so a room_id the local client doesn't know about
+                // degrades to the same raw/undecrypted content it always
+                // did rather than a hard failure.
+                let mut req = get_message_events::v3::Request::new(
+                    room_id.to_owned(), Direction::Backward,
+                );
+                req.limit = UInt::new(lim).unwrap_or(UInt::new(20).unwrap());
+                if !from_str.is_empty() { req.from = Some(from_str); }
+                let response = client.send(req).await.map_err(|e| e.to_string())?;
+                let events: Vec<serde_json::Value> = response.chunk.iter().map(|raw| {
+                    let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
+                    let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
+                    raw_timeline_to_json(raw.json().get(), &event_id, &sender)
+                }).collect();
+                Ok(serde_json::json!({
+                    "events": events, "end": response.end.as_deref().unwrap_or(""), "start": response.start,
+                }).to_string())
+            }
+        }
+    })
+}
+
+/// REQ-E2EE-007: a REAL local-cache purge for one room, replacing
+/// room_settings.dart's previous no-op "Local cache is managed
+/// automatically; there is no manual purge" SnackBar. Backed by
+/// matrix-sdk's own `RoomEventCache::clear()` (matrix-sdk-0.18.0
+/// src/event_cache/caches/room/mod.rs) — the real, room-scoped purge API;
+/// the client-wide sibling `Client::event_cache().clear_all_rooms()` also
+/// exists, but this UI action is scoped to the one room whose settings the
+/// user has open, not every room in the app, so the room-scoped call is the
+/// better fit. Requires `EventCache::subscribe()` to already have been
+/// called on this client (see make_client/barechat_init's doc comments) —
+/// without it, `room.event_cache()` fails with `NotSubscribedYet` and this
+/// reports a real error rather than silently no-op'ing.
+///
+/// This deletes real, previously-populated state: every historical message
+/// `barechat_get_messages` (above) has fetched via `Room::messages()` for
+/// this room was, as a side effect, saved into this exact per-room cache.
+/// It has no effect on this app's ability to keep displaying messages
+/// correctly, by design — `barechat_get_messages` never reads from this
+/// cache (see its own doc comment for why), so a clear-then-reload cycle
+/// always shows the same correct, freshly-fetched, correctly-decrypted
+/// content a reload without a clear would; decryption itself depends only
+/// on the separate Olm/Megolm crypto store (untouched by this call), never
+/// on anything this function purges.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_clear_message_cache(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let result: Result<(), String> = bc.rt.block_on(async {
+        let (cache, _handles) = room.event_cache().await.map_err(|e| e.to_string())?;
+        cache.clear().await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(()) => 0,
+        Err(e) => { set_err(bc, e); -1 }
+    }
+}
+
+// ──────────────── events (send / react / redact / edit / reply) ────────────────
+
+/// Sends [json_content] as a real `m.room.message` timeline event, meant to
+/// genuinely accept arbitrary JSON content (every caller relies on this —
+/// e.g. ChatController.sendText's `io.barechat.self_destruct` field,
+/// REQ-E2EE-010, and forwardedContentFor's media/file/location passthrough).
+///
+/// REQ-E2EE-010 (found via a live e2e wire check, not code inspection —
+/// tool/e2e_server_check.dart's "self-destructing reply decrypts with its
+/// expiry field intact" — that this function used to fail): this used to
+/// deserialize [json_content] into a strictly-typed
+/// `RoomMessageEventContent` (`msgtype`/`m.relates_to`/`m.mentions` only —
+/// no "extra fields" bag anywhere in Ruma's struct — see
+/// ruma-events-0.34.0's room/message.rs) and re-serialize THAT for sending,
+/// which silently DROPPED any custom top-level field that isn't one of
+/// Ruma's own known `m.room.message` fields before the event ever reached
+/// the server — despite every caller in this codebase, including this
+/// function's own historical design intent, assuming "arbitrary JSON
+/// content" meant exactly that. A self-destruct message's `expires_at`
+/// field was therefore never actually sent to the homeserver at all; it
+/// only ever appeared to work because the SENDER's own optimistic local UI
+/// update (chat_controller.dart) is built straight from the outgoing JSON,
+/// not from anything echoed back by the server, so the bug was invisible
+/// without a live wire-level check.
+///
+/// Fixed by sending via `Room::send_raw` (the same call
+/// `barechat_send_call_event`/the poll-response sender already use for
+/// other non-standard event content) instead of re-serializing a typed
+/// struct — `send_raw` still runs the content through the SAME Megolm
+/// encryption path for an encrypted room (see `barechat_send_call_event`'s
+/// doc comment: it checks `latest_encryption_state().is_encrypted()` for
+/// ANY message-like event type, not just chat messages), just without
+/// dropping fields Ruma's typed content struct doesn't know about. `body`/
+/// `msgtype` are defaulted only when genuinely absent (rather than
+/// rejecting the send), matching this function's original fallback intent
+/// for malformed input without discarding an otherwise-valid custom field
+/// alongside it the way the old plain-text fallback did.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_message(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let json = unsafe { cstr(json_content) };
+
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+
+    let mut val: serde_json::Value = match serde_json::from_str(json) {
+        Ok(v) => v, Err(_) => return err_json("invalid JSON"),
+    };
+
+    match val.as_object_mut() {
+        Some(obj) => {
+            obj.entry("msgtype").or_insert_with(|| serde_json::Value::String("m.text".to_string()));
+            obj.entry("body").or_insert_with(|| serde_json::Value::String(String::new()));
+        }
+        None => { val = serde_json::json!({"body": "", "msgtype": "m.text"}); }
+    }
+
+    let result = bc.rt.block_on(async {
+        room.send_raw("m.room.message", val).await.map_err(|e| e.to_string())
+    });
+
+    match result {
+        Ok(resp) => ok_json(&resp.response.event_id.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// REQ-CALL-001/002/003, REQ-E2EE-006: send a Matrix VoIP call-signaling
+/// event (`m.call.invite` / `m.call.answer` / `m.call.candidates` /
+/// `m.call.hangup` / `m.call.reject` / ...) as a real message-like timeline
+/// event via `Room::send_raw`. Deliberately NOT `barechat_send_message`,
+/// which only knows how to build a `RoomMessageEventContent` and silently
+/// falls back to a plain-text message for anything else (see that
+/// function's own doc comment) — an `m.call.invite` payload doesn't
+/// deserialize as `RoomMessageEventContent`, so routing it through
+/// `barechat_send_message` would have shipped a plain-text message reading
+/// "invite_call_...", not a real call event.
+///
+/// This is also where REQ-E2EE-006 (call encryption) actually happens:
+/// matrix-sdk-0.18.0's `Room::send_raw` (see `room/futures.rs`,
+/// `SendRawMessageLikeEvent::into_future`) checks
+/// `room.latest_encryption_state().is_encrypted()` and, if true, runs the
+/// event through the SAME Megolm `encrypt_room_event_raw` path used for
+/// `m.room.message` before sending it as `m.room.encrypted` — for ANY
+/// message-like event type, not just chat messages. So a call's SDP
+/// offer/answer/ICE-candidate payloads get real end-to-end encryption for
+/// free, with zero special-casing here, as long as the call happens in an
+/// encrypted room.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_call_event(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_type: *const c_char,
+    content_json: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let et = unsafe { cstr(event_type) }.to_owned();
+    let cj = unsafe { cstr(content_json) };
+    if et.trim().is_empty() {
+        return err_json("event type must not be empty");
+    }
+    let content: serde_json::Value = match serde_json::from_str(cj) {
+        Ok(serde_json::Value::Object(m)) => serde_json::Value::Object(m),
+        Ok(_) => return err_json("content must be a JSON object"),
+        Err(e) => return err_json(&format!("invalid JSON content: {}", e)),
+    };
+    let result = bc.rt.block_on(async {
+        room.send_raw(&et, content).await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(resp) => ok_json(&resp.response.event_id.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_reaction(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+    reaction: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let rid = unsafe { cstr(room_id) };
+    let eid = unsafe { cstr(event_id) };
+    let react = unsafe { cstr(reaction) }.to_owned();
+
+    let room = match room_or_int(bc, rid) { Ok(r) => r, Err(e) => return e };
+    let event_id = match EventId::parse(eid) { Ok(id) => id, Err(_) => return -1 };
+
+    let annotation = Annotation::new(event_id, react);
+    let res = bc.rt.block_on(async { room.send(ReactionEventContent::new(annotation)).await });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+ffi_core::ffi_room_str2!(BareChatClient, barechat_redact, |room: Room, eid: String, reason: String| async move {
+    let eid = EventId::parse(eid).map_err(|_| "invalid event id".to_string())?;
+    let r = if reason.is_empty() { None } else { Some(reason.as_str()) };
+    room.redact(&eid, r, None).await.map_err(|e| e.to_string())
+});
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_set_typing, |room: Room, ts: String| async move {
+    let typing = ts == "1" || ts == "true";
+    room.typing_notice(typing).await
+});
+
+// REQ-CHAT-013: sends BOTH the private `m.fully_read` marker (this
+// client's own "read up to here" bookmark — never shared with other users)
+// AND a public `m.read` receipt (the one Matrix actually federates to other
+// members, and the one `barechat_get_receipts` reads back for "Message
+// Info"). Previously this only sent `FullyRead`, which is invisible to
+// everyone else — so no other client could ever show "seen by" for a
+// message this client read, regardless of the 'sendReadReceipts' setting.
+ffi_core::ffi_room_str!(BareChatClient, barechat_mark_read, |room: Room, eid: String| async move {
+    let eid = EventId::parse(eid).map_err(|_| "invalid event id".to_string())?;
+    let receipts = matrix_sdk::room::Receipts::new()
+        .fully_read_marker(Some(eid.clone()))
+        .public_read_receipt(Some(eid));
+    room.send_multiple_receipts(receipts).await.map_err(|e| e.to_string())
+});
+
+/// Build message content with markdown → HTML when formatting detected.
+/// [msgtype] preserves the original event's type across an edit (REQ-CHAT-011):
+/// without this, editing an `m.emote`/`m.notice` message would silently
+/// downgrade it to a plain `m.text` replacement, losing the emote/notice
+/// styling the moment it's edited. Unknown/empty msgtypes fall back to text.
+fn md_content(text: &str, msgtype: &str) -> RoomMessageEventContentWithoutRelation {
+    let html = text
+        .replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        .replace("**", "<b>").replace("~~", "<del>");
+    let formatted = html != text;
+    match msgtype {
+        "m.emote" => if formatted {
+            RoomMessageEventContentWithoutRelation::emote_html(text, html)
+        } else {
+            RoomMessageEventContentWithoutRelation::emote_plain(text)
+        },
+        "m.notice" => if formatted {
+            RoomMessageEventContentWithoutRelation::notice_html(text, html)
+        } else {
+            RoomMessageEventContentWithoutRelation::notice_plain(text)
+        },
+        _ => if formatted {
+            RoomMessageEventContentWithoutRelation::text_html(text, html)
+        } else {
+            RoomMessageEventContentWithoutRelation::text_plain(text)
+        },
+    }
+}
+
+/// REQ-CHAT-045: parse the optional `mentions_json` FFI param (a bare
+/// `{"user_ids": [...], "room": bool}` object, matching the shape
+/// `ChatController._buildMentions` already sends inline on the plain-compose
+/// path via `m.mentions`) into a `Mentions`. Null/empty/invalid all mean "no
+/// mentions" rather than an error — an edit/reply should never fail just
+/// because the mentions metadata couldn't be parsed.
+fn mentions_from_json(ptr: *const c_char) -> Option<Mentions> {
+    if ptr.is_null() { return None; }
+    let s = unsafe { cstr(ptr) };
+    if s.is_empty() { return None; }
+    serde_json::from_str::<Mentions>(s).ok()
+}
+
+/// REQ-MEDIA-044: msgtypes whose content carries an attachment (`url`/
+/// `file`/`info`) that a generic text-only edit must never drop. Checked by
+/// [barechat_send_edit] to route into the media-preserving branch below
+/// instead of [md_content]'s plain/html text builder.
+fn is_media_msgtype(msgtype: &str) -> bool {
+    matches!(msgtype, "m.image" | "m.video" | "m.file" | "m.audio")
+}
+
+/// REQ-MEDIA-044: `original_content_json` is the ORIGINAL event's own
+/// content (minus body/msgtype — e.g. `{"url": "mxc://...", "info": {...}}`),
+/// required (non-null, non-empty) whenever `msgtype` is a media type.
+/// Without this, editing an image/video/file/audio message's caption used
+/// to fall straight into md_content's plain-text builder below regardless
+/// of the real msgtype, converting the message into a text-only
+/// replacement on the server and losing the attachment — the exact bug
+/// this param exists to close. Null/empty for a text/emote/notice edit,
+/// which has no attachment to preserve and keeps using md_content as
+/// before.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_edit(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    edit_event_id: *const c_char,
+    new_text: *const c_char,
+    msgtype: *const c_char,
+    mentions_json: *const c_char,
+    original_content_json: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let original_id = unsafe { cstr(edit_event_id) };
+    let text = unsafe { cstr(new_text) }.to_owned();
+    let mt_raw = if msgtype.is_null() { "" } else { unsafe { cstr(msgtype) } };
+    let mt = if mt_raw.is_empty() { "m.text" } else { mt_raw };
+    // REQ-CHAT-045: an edited message can carry `m.mentions` too, same as a
+    // freshly-composed one — previously only `sendText`'s plain-send branch
+    // ever attached this field.
+    let mentions = mentions_from_json(mentions_json);
+
+    let event_id = match EventId::parse(original_id) {
+        Ok(id) => id, Err(_) => return err_json("invalid event_id"),
+    };
+
+    // REQ-MEDIA-044: build the replacement's `MessageType` — for a media
+    // msgtype, via the original content's own url/file/info (so the
+    // attachment survives the edit); for anything else, via md_content's
+    // existing markdown-aware plain/html text builder, unchanged.
+    let content = if is_media_msgtype(mt) {
+        let orig_json = if original_content_json.is_null() { "" } else { unsafe { cstr(original_content_json) } };
+        let mut data = match serde_json::from_str::<serde_json::Value>(orig_json) {
+            Ok(serde_json::Value::Object(m)) => m,
+            _ => return err_json("editing this message's caption requires the original attachment content"),
+        };
+        // `MessageType::new` inserts `body` itself and matches on `msgtype`
+        // to deserialize `data` into the real typed content (e.g.
+        // `ImageMessageEventContent`, whose `source` field requires `url`
+        // or `file` to be present) — neither key belongs in `data`.
+        data.remove("body");
+        data.remove("msgtype");
+        match MessageType::new(mt, text.clone(), data) {
+            Ok(m) => RoomMessageEventContentWithoutRelation::new(m),
+            Err(e) => return err_json(&format!("invalid original attachment content: {e}")),
+        }
+    } else {
+        md_content(&text, mt)
+    };
+
+    let result = bc.rt.block_on(async {
+        let replacement = Replacement::new(event_id.to_owned(), content.clone());
+        let event = content.with_relation(Some(Relation::Replacement(replacement)));
+        let event = match mentions { Some(m) => event.add_mentions(m), None => event };
+        room.send(event).await
+    });
+
+    match result {
+        Ok(inner) => ok_json(&inner.response.event_id.to_string()),
+        Err(e) => { set_err(bc, e); err_json("edit failed") }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_reply(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    reply_to_event_id: *const c_char,
+    text: *const c_char,
+    mentions_json: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let reply_id = unsafe { cstr(reply_to_event_id) };
+    let body = unsafe { cstr(text) }.to_owned();
+    // REQ-CHAT-045: a reply can carry `m.mentions` too, same as a freshly-
+    // composed message — previously only `sendText`'s plain-send branch
+    // ever attached this field, so a mention inside a reply relied solely
+    // on the legacy display-name-in-body server push rule.
+    let mentions = mentions_from_json(mentions_json);
+
+    let result = bc.rt.block_on(async {
+        let event_id = match EventId::parse(reply_id) { Ok(id) => id, Err(_) => return Err("invalid event id".to_string()) };
+        let reply = Reply::new(InReplyTo::new(event_id.to_owned()));
+        let content = md_content(&body, "m.text")
+            .with_relation(Some(Relation::Reply(reply)));
+        let content = match mentions { Some(m) => content.add_mentions(m), None => content };
+        room.send(content).await.map_err(|e| e.to_string())
+    });
+
+    match result {
+        Ok(inner) => ok_json(&inner.response.event_id.to_string()),
+        Err(e) => { set_err(bc, e); err_json("reply failed") }
+    }
+}
+
+// ──────────────── create room ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_create_room(
+    handle: *mut BareChatClient,
+    name: *const c_char,
+    topic: *const c_char,
+    is_dm: i32,
+    invitees_json: *const c_char,
+    encrypt: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+
+    let name_str = if name.is_null() { None } else { Some(unsafe { cstr(name) }.to_owned()) };
+    let topic_str = if topic.is_null() { None } else { Some(unsafe { cstr(topic) }.to_owned()) };
+
+    let mut invitees: Vec<OwnedUserId> = Vec::new();
+    if !invitees_json.is_null() {
+        let json = unsafe { cstr(invitees_json) };
+        if let Ok(parsed) = serde_json::from_str::<Vec<String>>(json) {
+            for uid_str in parsed {
+                if let Ok(uid) = UserId::parse(&uid_str) { invitees.push(uid); }
+            }
+        }
+    }
+    let encrypt = encrypt != 0;
+
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "create_room", async move {
+        let mut req = create_room::v3::Request::new();
+        req.name = name_str;
+        req.topic = topic_str;
+        req.is_direct = is_dm != 0;
+        req.invite = invitees;
+        if is_dm != 0 {
+            req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        }
+        let response = client.create_room(req).await.map_err(|e| e.to_string())?;
+        // REQ-E2EE-005: "encrypt new DMs/rooms by default" setting. Enabled
+        // directly on the `Room` handle `create_room()` itself returns —
+        // the exact same pattern ensure_story_room_impl (below) already uses
+        // to guarantee a room is encrypted before anything is ever posted to
+        // it — rather than a separate follow-up barechat_enable_encryption
+        // call keyed off room_id, which goes through room_or_int's
+        // client.get_room() lookup and could race a brand-new room that the
+        // local sync loop hasn't observed yet.
+        if encrypt {
+            response.enable_encryption().await.map_err(|e| e.to_string())?;
+        }
+        Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
+    })
+}
+
+// ──────────────── join room ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_join_room(
+    handle: *mut BareChatClient,
+    room_id_or_alias: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let alias_str = unsafe { cstr(room_id_or_alias) }.to_owned();
+
+    let client = match &bc.client {
+        Some(c) => c,
+        None => return -1,
+    };
+
+    let result = bc.rt.block_on(async {
+        match RoomOrAliasId::parse(&alias_str) {
+            Ok(alias) => client.join_room_by_id_or_alias(&alias, &[]).await.map_err(|e| e.to_string()),
+            Err(_) => Err("invalid room id or alias".to_string()),
+        }
+    });
+
+    match result {
+        Ok(_) => 0,
+        Err(e) => { set_err(bc, e); -1 }
+    }
+}
+
+// ──────────────── spaces ────────────────
+// A Matrix "space" is a plain room whose creation_content.type is "m.space";
+// hierarchy is expressed via reciprocal m.space.child (on the space, keyed by
+// the child room id) / m.space.parent (on the child, keyed by the space id)
+// state events — see https://spec.matrix.org/v1.11/client-server-api/#spaces.
+
+/// The server names to advertise in a `via` list — best-effort: our own
+/// homeserver, which can always be used to try to reach a room/space we are
+/// a member of.
+fn own_via(client: &Client) -> Vec<String> {
+    client.user_id().map(|u| vec![u.server_name().to_string()]).unwrap_or_default()
+}
+
+/// Create a new space (a room with `creation_content.type == "m.space"`).
+/// Async job, polled via barechat_job_poll("create_space") — same pattern as
+/// barechat_create_room. Returns `{"room_id": "..."}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_create_space(
+    handle: *mut BareChatClient,
+    name: *const c_char,
+    topic: *const c_char,
+    invitees_json: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+
+    let name_str = if name.is_null() { None } else { Some(unsafe { cstr(name) }.to_owned()) };
+    let topic_str = if topic.is_null() { None } else { Some(unsafe { cstr(topic) }.to_owned()) };
+
+    let mut invitees: Vec<OwnedUserId> = Vec::new();
+    if !invitees_json.is_null() {
+        let json = unsafe { cstr(invitees_json) };
+        if let Ok(parsed) = serde_json::from_str::<Vec<String>>(json) {
+            for uid_str in parsed {
+                if let Ok(uid) = UserId::parse(&uid_str) { invitees.push(uid); }
+            }
+        }
+    }
+
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "create_space", async move {
+        let mut creation_content = create_room::v3::CreationContent::new();
+        creation_content.room_type = Some(RoomType::Space);
+        let raw_creation_content = ruma::serde::Raw::new(&creation_content).map_err(|e| e.to_string())?;
+
+        let mut req = create_room::v3::Request::new();
+        req.name = name_str;
+        req.topic = topic_str;
+        req.invite = invitees;
+        req.creation_content = Some(raw_creation_content);
+        req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        let response = client.create_room(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
+    })
+}
+
+/// Add (or update) a room as a child of a space: writes `m.space.child` on
+/// the space room, and best-effort `m.space.parent` on the child room
+/// (REQ-ROOM-002/004/013 — child add, suggested flag, ordering all go
+/// through this single upsert since a state event overwrite is how Matrix
+/// updates any of those fields). `suggested`/`order` mirror the
+/// `m.space.child` content fields from the Matrix spec; pass an empty
+/// `order` to omit it. Rejects a space being added as a child of itself
+/// (REQ-ROOM-001's self-reference validation).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_add_space_child(
+    handle: *mut BareChatClient,
+    space_id: *const c_char,
+    child_room_id: *const c_char,
+    suggested: i32,
+    order: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let sid = unsafe { cstr(space_id) }.to_owned();
+    let cid = unsafe { cstr(child_room_id) }.to_owned();
+    if sid == cid {
+        set_err(bc, "a space cannot be added as a child of itself");
+        return -1;
+    }
+    let order_str = if order.is_null() { String::new() } else { unsafe { cstr(order) }.to_owned() };
+    let space_room = match room_or_int(bc, &sid) { Ok(r) => r, Err(e) => { set_err(bc, "space not found"); return e; } };
+    let child_room_opt = room_or_int(bc, &cid).ok();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let via = own_via(&client);
+
+    let res = bc.rt.block_on(async {
+        let mut content = serde_json::json!({ "via": via });
+        if suggested != 0 { content["suggested"] = serde_json::json!(true); }
+        if !order_str.is_empty() { content["order"] = serde_json::json!(order_str); }
+        space_room.send_state_event_raw("m.space.child", &cid, content).await
+            .map_err(|e| e.to_string())?;
+        // Best-effort reciprocal m.space.parent on the child room. This can
+        // legitimately fail (e.g. insufficient permission there) without
+        // undoing the add — the space-side relation above is what actually
+        // governs which rooms show up under the space.
+        if let Some(child_room) = &child_room_opt {
+            let parent_content = serde_json::json!({ "via": via, "canonical": true });
+            let _ = child_room.send_state_event_raw("m.space.parent", &sid, parent_content).await;
+        }
+        Ok::<(), String>(())
+    });
+    match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+/// Remove a room from a space: clears `m.space.child` on the space (empty
+/// content unsets the relation per the Matrix spec) and best-effort clears
+/// `m.space.parent` on the child room. The room itself is untouched —
+/// only the hierarchy relation is removed (REQ-ROOM-004).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_remove_space_child(
+    handle: *mut BareChatClient,
+    space_id: *const c_char,
+    child_room_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let sid = unsafe { cstr(space_id) }.to_owned();
+    let cid = unsafe { cstr(child_room_id) }.to_owned();
+    let space_room = match room_or_int(bc, &sid) { Ok(r) => r, Err(e) => return e };
+    let child_room_opt = room_or_int(bc, &cid).ok();
+
+    let res = bc.rt.block_on(async {
+        space_room.send_state_event_raw("m.space.child", &cid, serde_json::json!({})).await
+            .map_err(|e| e.to_string())?;
+        if let Some(child_room) = &child_room_opt {
+            let _ = child_room.send_state_event_raw("m.space.parent", &sid, serde_json::json!({})).await;
+        }
+        Ok::<(), String>(())
+    });
+    match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+/// Read the full `m.space.child` list of a space, including `via`,
+/// `suggested` and `order` — the rich per-child metadata the space browser
+/// needs (REQ-ROOM-002/007/013), as opposed to the plain id list that
+/// `room_to_json`'s `space_children` field carries. Sorted per the Matrix
+/// spec ordering rules: entries with an `order` string sort lexicographically
+/// before those without, ties broken by room id.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_space_children(
+    handle: *mut BareChatClient,
+    space_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let sid = match RoomId::parse(unsafe { cstr(space_id) }) { Ok(r) => r, Err(_) => return to_c_string("[]") };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return to_c_string("[]") };
+    let json = bc.rt.block_on(async {
+        let events = fetch_space_child_events(&client, &sid).await;
+        let mut out: Vec<serde_json::Value> = Vec::new();
+        for v in &events {
+            let content = v.get("content").cloned().unwrap_or_default();
+            let state_key = v.get("state_key").and_then(|s| s.as_str()).unwrap_or("").to_owned();
+            if state_key.is_empty() { continue; }
+            let via = content.get("via").cloned().unwrap_or_else(|| serde_json::json!([]));
+            let suggested = content.get("suggested").and_then(|s| s.as_bool()).unwrap_or(false);
+            let order = content.get("order").and_then(|s| s.as_str()).map(|s| s.to_owned());
+            out.push(serde_json::json!({
+                "room_id": state_key,
+                "via": via,
+                "suggested": suggested,
+                "order": order,
+            }));
+        }
+        out.sort_by(|a, b| {
+            let ao = a.get("order").and_then(|o| o.as_str());
+            let bo = b.get("order").and_then(|o| o.as_str());
+            let rid = |v: &serde_json::Value| v.get("room_id").and_then(|r| r.as_str()).unwrap_or("").to_owned();
+            match (ao, bo) {
+                (Some(x), Some(y)) => x.cmp(y).then_with(|| rid(a).cmp(&rid(b))),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => rid(a).cmp(&rid(b)),
+            }
+        });
+        serde_json::to_string(&out).unwrap_or_default()
+    });
+    to_c_string(&json)
+}
+
+// ──────────────── upload media ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_upload_media(
+    handle: *mut BareChatClient,
+    data: *const u8,
+    len: i32,
+    mime_type: *const c_char,
+    filename: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let mime_str = unsafe { cstr(mime_type) }.to_owned();
+    let fname = if filename.is_null() { String::new() } else { unsafe { cstr(filename) }.to_owned() };
+    let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "upload", async move {
+        let mut req = create_content::v3::Request::new(data_vec);
+        req.content_type = Some(mime_str);
+        if !fname.is_empty() { req.filename = Some(fname); }
+        let response = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({"content_uri": response.content_uri.to_string()}).to_string())
+    })
+}
+
+// ──────────────── encrypted media (attachments in E2EE rooms) ────────────────
+//
+// Pre-existing, app-wide gap fixed here: every media message (image, video,
+// file, sticker, thumbnail) was uploaded/referenced via a plain `content.url`
+// — even in an encrypted room, where matrix-sdk's room.send() only E2EE's the
+// message *envelope*. The actual bytes sat in plaintext on the homeserver's
+// media repo. This also breaks interop: a real client (Element etc.) in a
+// shared encrypted room already sends `content.file`-shaped encrypted
+// attachments, which BareChat couldn't render at all.
+//
+// Fix: mirror the spec's "Sending encrypted attachments"
+// (https://spec.matrix.org/v1.11/client-server-api/#sending-encrypted-attachments)
+// using matrix-sdk-crypto's own AES-CTR-256 primitives (AttachmentEncryptor /
+// AttachmentDecryptor / MediaEncryptionInfo) rather than hand-rolling AES.
+// room.latest_encryption_state() (already used for is_encrypted() in
+// room_to_json/sync above) decides plain vs. encrypted per room; unencrypted
+// rooms keep the exact byte-identical plain-url path (barechat_upload_media
+// above is untouched, and the plain branch below matches it).
+
+/// Cache directory for decrypted media (barechat_decrypt_media): lives under
+/// the same sqlite-store directory barechat_init was given, so it survives
+/// restarts and is cleaned up along with the rest of the session's on-disk
+/// state. Falls back to the system temp dir for handles with no db_path
+/// (mirrors make_client's own in-memory-session fallback).
+fn media_cache_dir(bc: &BareChatClient) -> std::path::PathBuf {
+    let dir = match &bc.db_path {
+        Some(p) => Path::new(p).join("media_cache"),
+        None => std::env::temp_dir().join("barechat_media_cache"),
+    };
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
+/// A cache filename safe on every target filesystem, unique per mxc URI. Mxc
+/// ids are opaque, server-generated tokens rather than user-controlled
+/// strings, but sanitize defensively regardless of that.
+fn sanitize_cache_key(s: &str) -> String {
+    s.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect()
+}
+
+/// Fetch raw media bytes for `mxc`, authenticated when the homeserver
+/// supports it (Matrix 1.11 `authenticated_media`, MSC3916), falling back to
+/// the pre-1.11 unauthenticated download endpoint otherwise. Mirrors
+/// matrix-sdk's own negotiation in `Media::get_media_content`
+/// (matrix-sdk-0.18.0/src/media.rs) rather than hardcoding one endpoint.
+#[allow(deprecated)]
+async fn fetch_media_bytes(client: &Client, mxc: &str) -> Result<Vec<u8>, String> {
+    let mxc_ref: &MxcUri = <&MxcUri>::from(mxc);
+    if !mxc_ref.is_valid() { return Err("invalid mxc url".to_string()); }
+    let supported = client.supported_versions().await.map_err(|e| e.to_string())?;
+    let use_auth = ruma::api::client::authenticated_media::get_content::v1::Request::PATH_BUILDER
+        .is_supported(&supported);
+    if use_auth {
+        let req = ruma::api::client::authenticated_media::get_content::v1::Request::from_uri(mxc_ref)
+            .map_err(|e| e.to_string())?;
+        Ok(client.send(req).await.map_err(|e| e.to_string())?.file)
+    } else {
+        let req = get_content::v3::Request::from_url(mxc_ref).map_err(|e| e.to_string())?;
+        Ok(client.send(req).await.map_err(|e| e.to_string())?.file)
+    }
+}
+
+/// Upload `data` into `room`, choosing the content shape the Matrix spec
+/// wants for that room: plain `{"url": "mxc://..."}` for an unencrypted room
+/// (byte-identical to barechat_upload_media's own request), or an encrypted
+/// attachment `{"file": {url, key, iv, hashes, v}}` for an encrypted one. The
+/// caller merges the returned JSON object straight into the message content
+/// (or, for a thumbnail, into `info.thumbnail_url`/`info.thumbnail_file`) —
+/// it never needs to know which shape it got.
+///
+/// Encrypted uploads deliberately send a generic content type instead of
+/// `mime`/`filename`: those describe the *plaintext*, which already travels
+/// inside the separately-E2EE'd message content (`info.mimetype`, `body`) —
+/// repeating them on the upload request would leak them to the media repo a
+/// second time, defeating part of the point of encrypting the attachment.
+async fn upload_bytes_for_room(
+    client: &Client,
+    room: &Room,
+    data: Vec<u8>,
+    mime: String,
+    filename: String,
+) -> Result<String, String> {
+    let encrypted = room.latest_encryption_state().await.map(|e| e.is_encrypted()).unwrap_or(false);
+    if encrypted {
+        let mut cursor = Cursor::new(data);
+        let mut encryptor = AttachmentEncryptor::new(&mut cursor);
+        let mut ciphertext = Vec::new();
+        encryptor.read_to_end(&mut ciphertext).map_err(|e| e.to_string())?;
+        let info: MediaEncryptionInfo = encryptor.finish();
+
+        let mut req = create_content::v3::Request::new(ciphertext);
+        req.content_type = Some("application/octet-stream".to_string());
+        let response = client.send(req).await.map_err(|e| e.to_string())?;
+
+        let mut file_json = serde_json::to_value(&info).map_err(|e| e.to_string())?;
+        if let serde_json::Value::Object(ref mut map) = file_json {
+            map.insert("url".to_string(), serde_json::json!(response.content_uri.to_string()));
+        }
+        Ok(serde_json::json!({"file": file_json}).to_string())
+    } else {
+        let mut req = create_content::v3::Request::new(data);
+        req.content_type = Some(mime);
+        if !filename.is_empty() { req.filename = Some(filename); }
+        let response = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({"url": response.content_uri.to_string()}).to_string())
+    }
+}
+
+/// Like barechat_upload_media, but room-aware: see upload_bytes_for_room for
+/// the plain-vs-encrypted decision. Used by chat_controller.dart's sendMedia
+/// for every timeline attachment (image/video/file/sticker thumbnail) instead
+/// of barechat_upload_media, which stays exactly as it was for call sites
+/// that intentionally never want per-room encryption (room/user avatars,
+/// sticker-pack import — those live in room/profile *state*, not the
+/// encrypted timeline). Same "upload" job-slot name as barechat_upload_media
+/// (never called concurrently with it — sendMedia always awaits one upload
+/// at a time, same as before this fix).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_upload_media_for_room(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    data: *const u8,
+    len: i32,
+    mime_type: *const c_char,
+    filename: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let mime_str = unsafe { cstr(mime_type) }.to_owned();
+    let fname = if filename.is_null() { String::new() } else { unsafe { cstr(filename) }.to_owned() };
+    let data_vec = unsafe { std::slice::from_raw_parts(data, len as usize) }.to_vec();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "upload", async move {
+        upload_bytes_for_room(&client, &room, data_vec, mime_str, fname).await
+    })
+}
+
+/// Fixes chat_controller.dart's sendSticker, which previously always
+/// referenced a sticker via plain `content.url` regardless of room
+/// encryption — the sticker itself was already uploaded once, unencrypted,
+/// when its pack was imported (barechat_upload_media, a plain upload since a
+/// pack isn't timeline content), so it can't retroactively become an
+/// encrypted attachment in place. For an encrypted room, this re-downloads
+/// that plain upload once and re-encrypts+re-uploads it fresh (new random
+/// key/iv, same as any other encrypted attachment) via
+/// upload_bytes_for_room. For an unencrypted room it's a pure passthrough —
+/// `{"url": mxc_url}` with no extra network round trip — so the common case
+/// is unchanged.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_prepare_sticker_media(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    mxc_url: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let mxc = unsafe { cstr(mxc_url) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "prepare_sticker", async move {
+        let encrypted = room.latest_encryption_state().await.map(|e| e.is_encrypted()).unwrap_or(false);
+        if !encrypted {
+            return Ok(serde_json::json!({"url": mxc}).to_string());
+        }
+        let plain_bytes = fetch_media_bytes(&client, &mxc).await?;
+        upload_bytes_for_room(&client, &room, plain_bytes, String::new(), String::new()).await
+    })
+}
+
+/// Downloads + decrypts an encrypted attachment (`content.file` /
+/// `info.thumbnail_file`), writing the plaintext to a local cache file and
+/// returning its path — the Dart side renders it via Image.file/
+/// VideoPlayerController.file/DeviceFileSource instead of Image.network,
+/// since the bytes are never plaintext on the wire. `file_json` is the raw
+/// `file` object from the event content (deserialized directly as ruma's
+/// `EncryptedFile` — its `url` field is the mxc URI, so no separate one is
+/// needed here). Idempotent: a second call for the same mxc id is a cache
+/// hit (no re-download, no re-decrypt).
+///
+/// Async-job pattern like barechat_upload_media: returns immediately, poll
+/// via barechat_job_poll(handle, "decrypt_media:<job_id>"). `job_id` is
+/// caller-supplied (the Dart side uses the event id) rather than a fixed
+/// string — concurrently decrypting media for two different messages (e.g.
+/// scrolling a timeline with several encrypted images in view) would
+/// otherwise collide on one job slot, since spawn_async_job aborts whatever
+/// job was previously running under the same op name.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_decrypt_media(
+    handle: *mut BareChatClient,
+    job_id: *const c_char,
+    file_json: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let job = unsafe { cstr(job_id) }.to_owned();
+    let file_str = unsafe { cstr(file_json) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+    let cache_dir = media_cache_dir(bc);
+
+    let op = format!("decrypt_media:{}", job);
+    spawn_async_job(bc, &op, async move {
+        let file: EncryptedFile = serde_json::from_str(&file_str).map_err(|e| e.to_string())?;
+        let cache_path = cache_dir.join(sanitize_cache_key(file.url.as_str()));
+        if cache_path.is_file() {
+            return Ok(serde_json::json!({"path": cache_path.to_string_lossy()}).to_string());
+        }
+
+        let ciphertext = fetch_media_bytes(&client, file.url.as_str()).await?;
+        let info: MediaEncryptionInfo = file.into();
+        let mut cursor = Cursor::new(ciphertext);
+        let mut decryptor = AttachmentDecryptor::new(&mut cursor, info).map_err(|e| e.to_string())?;
+        let mut plaintext = Vec::new();
+        decryptor.read_to_end(&mut plaintext).map_err(|e| e.to_string())?;
+        std::fs::write(&cache_path, &plaintext).map_err(|e| e.to_string())?;
+        // REQ-PLAT-026: this cache directory otherwise grows without bound
+        // for the lifetime of the account — every attachment ever opened
+        // stayed decrypted on disk forever, with no eviction of any kind.
+        // Cap it after every new write, so ordinary use naturally keeps it
+        // bounded instead of only shrinking via the explicit "Clear cache"
+        // action below.
+        enforce_media_cache_cap(&cache_dir, MEDIA_CACHE_MAX_BYTES);
+        Ok(serde_json::json!({"path": cache_path.to_string_lossy()}).to_string())
+    })
+}
+
+/// REQ-PLAT-026: the default cap [enforce_media_cache_cap] enforces on
+/// [media_cache_dir] after every new decrypt. 400 MiB mirrors matrix-sdk's
+/// own `MediaRetentionPolicy::default().max_cache_size`
+/// (matrix-sdk-base-0.18.0/src/media/store/media_retention_policy.rs) —
+/// this app's *plain* (non-encrypted) media never goes through that policy
+/// at all (BareChat resolves plain mxc URLs straight to https URLs for
+/// Image.network on the Dart side, see BareChatBackend.resolveMxc, rather
+/// than routing them through matrix-sdk's own `Client::media()` store), so
+/// this cap is this app's only line of defense against unbounded on-disk
+/// media growth, for the one place media is actually cached to disk.
+const MEDIA_CACHE_MAX_BYTES: u64 = 400 * 1024 * 1024;
+
+/// Sum of file sizes directly under `dir` (media_cache_dir is always a flat
+/// directory of cache files — see sanitize_cache_key — never recursed into).
+fn media_cache_total_size(dir: &Path) -> u64 {
+    let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return 0 };
+    entries
+        .flatten()
+        .filter_map(|entry| entry.metadata().ok())
+        .filter(|meta| meta.is_file())
+        .map(|meta| meta.len())
+        .sum()
+}
+
+/// Evicts the least-recently-modified files under `dir` first until its
+/// total size is at or below `max_bytes`. barechat_decrypt_media never
+/// rewrites an existing cache hit (it returns early on `cache_path.is_file()`
+/// above), so a file's mtime is effectively "when it was first decrypted",
+/// making oldest-mtime-first a reasonable least-recently-used proxy without
+/// needing a separate access-time index. Best-effort: any read/delete
+/// failure for one file is skipped rather than aborting the whole pass — a
+/// cache that's merely still a bit over-size until the next call is a much
+/// smaller problem than one this routine can panic or wedge on.
+fn enforce_media_cache_cap(dir: &std::path::Path, max_bytes: u64) {
+    let entries = match std::fs::read_dir(dir) { Ok(e) => e, Err(_) => return };
+    let mut files: Vec<(std::path::PathBuf, u64, std::time::SystemTime)> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok()?;
+            if !meta.is_file() { return None; }
+            let mtime = meta.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH);
+            Some((entry.path(), meta.len(), mtime))
+        })
+        .collect();
+
+    let mut total: u64 = files.iter().map(|(_, size, _)| size).sum();
+    if total <= max_bytes { return; }
+
+    files.sort_by_key(|(_, _, mtime)| *mtime);
+    for (path, size, _) in files {
+        if total <= max_bytes { break; }
+        if std::fs::remove_file(&path).is_ok() {
+            total = total.saturating_sub(size);
+        }
+    }
+}
+
+/// Total bytes currently used by the decrypted-media cache for the account
+/// behind `handle` (REQ-PLAT-026: lets Settings show a real, computed
+/// storage number instead of leaving BareChat's on-disk footprint opaque).
+/// Synchronous — a local directory walk with no network or store-lock
+/// contention, so no job/poll round trip is needed here (mirrors
+/// barechat_is_logged_in/barechat_user_id, the other synchronous readers of
+/// `handle`). Clamped to i32::MAX; in practice this is always <=
+/// MEDIA_CACHE_MAX_BYTES (400 MiB) once a decrypt has run at least once,
+/// which is far below that ceiling.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_media_cache_size(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &*handle };
+    media_cache_total_size(&media_cache_dir(bc)).min(i32::MAX as u64) as i32
+}
+
+/// Deletes every file in the decrypted-media cache and returns the number of
+/// bytes freed. REQ-PLAT-026's "Clear cache" action: room_settings.dart used
+/// to show an honest "there is no manual purge" message because there
+/// genuinely was no purge API — this is that API. Safe to call any time:
+/// barechat_decrypt_media re-downloads and re-decrypts on the next access to
+/// any attachment whose cache file this removes, so nothing is permanently
+/// lost, only re-fetched on demand.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_clear_media_cache(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &*handle };
+    let dir = media_cache_dir(bc);
+    let mut freed: u64 = 0;
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for entry in entries.flatten() {
+            if let Ok(meta) = entry.metadata() {
+                if meta.is_file() && std::fs::remove_file(entry.path()).is_ok() {
+                    freed += meta.len();
+                }
+            }
+        }
+    }
+    freed.min(i32::MAX as u64) as i32
+}
+
+/// Prunes the decrypted-media cache dir (see [media_cache_dir]) using
+/// age- and/or size-based criteria (REQ-MEDIA-031, issue #2592) —
+/// complementary to [enforce_media_cache_cap] above (pure size-based LRU,
+/// always run automatically after every decrypt): this one is invoked
+/// on-demand (see main.dart's startup sweep) and adds an age cutoff
+/// enforce_media_cache_cap doesn't have.
+///
+/// Removes any cached file older than `max_age_secs` (0 = no age limit),
+/// then — if the directory is still over `max_total_mb` megabytes
+/// (0 = no size limit) — removes further files, oldest-first by mtime,
+/// until it's back under the cap. Purely local file I/O (no network), so
+/// this runs synchronously rather than through the async-job/poll pattern
+/// the network-touching functions above use.
+///
+/// Returns the number of files removed, or -1 if the cache directory
+/// itself couldn't be read (a failure to remove one individual file is
+/// not fatal — best-effort, mirroring this cache's own fail-soft
+/// conventions elsewhere).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_prune_media_cache(
+    handle: *mut BareChatClient,
+    max_age_secs: i32,
+    max_total_mb: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let dir = media_cache_dir(bc);
+    let entries = match std::fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(_) => return -1,
+    };
+
+    let now = std::time::SystemTime::now();
+    let mut files: Vec<(std::path::PathBuf, std::time::SystemTime, u64)> = Vec::new();
+    for entry in entries.flatten() {
+        let meta = match entry.metadata() { Ok(m) => m, Err(_) => continue };
+        if !meta.is_file() { continue; }
+        let modified = meta.modified().unwrap_or(now);
+        files.push((entry.path(), modified, meta.len()));
+    }
+
+    let mut removed = 0i32;
+    if max_age_secs > 0 {
+        let max_age = std::time::Duration::from_secs(max_age_secs as u64);
+        files.retain(|(path, modified, _)| {
+            let age = now.duration_since(*modified).unwrap_or(std::time::Duration::ZERO);
+            if age <= max_age { return true; }
+            if std::fs::remove_file(path).is_ok() { removed += 1; }
+            false
+        });
+    }
+
+    if max_total_mb > 0 {
+        let cap_bytes = (max_total_mb as u64).saturating_mul(1024 * 1024);
+        let mut total: u64 = files.iter().map(|(_, _, len)| *len).sum();
+        if total > cap_bytes {
+            // Oldest-first, so the most recently viewed attachments (most
+            // likely to be viewed again — e.g. still visible in a scrolled
+            // timeline) are the last to go.
+            files.sort_by_key(|(_, modified, _)| *modified);
+            for (path, _, len) in files {
+                if total <= cap_bytes { break; }
+                if std::fs::remove_file(&path).is_ok() {
+                    removed += 1;
+                    total = total.saturating_sub(len);
+                }
+            }
+        }
+    }
+
+    removed
+}
+
+#[cfg(test)]
+mod media_cache_cap_tests {
+    use super::{enforce_media_cache_cap, media_cache_total_size};
+    use std::fs;
+    use std::time::{Duration, SystemTime};
+
+    /// Creates `name` under `dir` with `len` bytes, backdated by `age_secs`
+    /// so eviction order (oldest-first) is deterministic regardless of how
+    /// fast the filesystem's mtime clock ticks between writes.
+    fn write_aged_file(dir: &std::path::Path, name: &str, len: usize, age_secs: u64) {
+        let path = dir.join(name);
+        fs::write(&path, vec![0u8; len]).unwrap();
+        let mtime = SystemTime::now() - Duration::from_secs(age_secs);
+        let file = fs::File::open(&path).unwrap();
+        file.set_modified(mtime).unwrap();
+    }
+
+    #[test]
+    fn under_cap_evicts_nothing() {
+        let dir = std::env::temp_dir().join(format!("bc_media_cache_test_{}", line!()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        write_aged_file(&dir, "a", 100, 30);
+        write_aged_file(&dir, "b", 100, 10);
+        enforce_media_cache_cap(&dir, 1_000);
+
+        assert_eq!(media_cache_total_size(&dir), 200);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn over_cap_evicts_oldest_first_until_under() {
+        let dir = std::env::temp_dir().join(format!("bc_media_cache_test_{}", line!()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+
+        // Oldest ("a") should go first, then ("b"), leaving only the
+        // newest ("c") once the cap forces eviction down to <= 120 bytes.
+        write_aged_file(&dir, "a", 100, 300);
+        write_aged_file(&dir, "b", 100, 200);
+        write_aged_file(&dir, "c", 100, 10);
+        assert_eq!(media_cache_total_size(&dir), 300);
+
+        enforce_media_cache_cap(&dir, 120);
+
+        assert!(!dir.join("a").exists(), "oldest file should have been evicted first");
+        assert!(!dir.join("b").exists(), "second-oldest file should also be evicted to get under cap");
+        assert!(dir.join("c").exists(), "newest file should survive eviction");
+        assert_eq!(media_cache_total_size(&dir), 100);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn empty_or_missing_dir_is_zero_and_never_panics() {
+        let dir = std::env::temp_dir().join("bc_media_cache_test_does_not_exist_xyz");
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(media_cache_total_size(&dir), 0);
+        // Must not panic even though the directory was never created.
+        enforce_media_cache_cap(&dir, 1_000);
+    }
+}
+
+// ──────────────── sso/oidc ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_sso_url(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    redirect_url: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let redirect = unsafe { cstr(redirect_url) }.to_owned();
+    // REQ-AUTH-017/REQ-AUTH-009: build a client for the homeserver the user
+    // actually typed on the login screen, rather than reusing whatever
+    // `bc.client` happens to be attached already. Before this fix,
+    // barechat_init always attaches SOME client at app start (either a
+    // restored session's real homeserver, or a placeholder "localhost"
+    // client — see barechat_init above) and this function used it unchanged,
+    // so on first use — no saved session yet — the generated SSO URL pointed
+    // at the "localhost" placeholder, not the homeserver entered in the
+    // login form, no matter what the user typed.
+    let result = bc.rt.block_on(async {
+        let client = make_client(&hs, None, None).await?;
+        client.matrix_auth().get_sso_login_url(&redirect, None).await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(url) => to_c_string(&url),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// Complete an SSO/CAS login after the browser redirected back to the app
+/// with a `loginToken` — REQ-AUTH-001/REQ-AUTH-009/REQ-AUTH-017/
+/// REQ-AUTH-020. `login_token` is the `loginToken` query parameter Dart
+/// already extracted from the deep-link callback URI (see
+/// lib/barechat/features/deep_links.dart) — this exchanges it for a real
+/// session via `MatrixAuth::login_token`, the exact mechanism
+/// `get_sso_login_url`'s own doc example pairs it with. Uses the same
+/// spawn+poll pattern as barechat_login/barechat_register (barechat_auth_poll
+/// applies the result) since it's the same kind of one-shot network login.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_login_with_token(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    login_token: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let token = unsafe { cstr(login_token) }.to_owned();
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    let auth = bc.auth.clone();
+    let verification = bc.verification.clone();
+    if let Some(task) = bc.auth_task.take() { task.abort(); }
+
+    let task = bc.rt.spawn(async move {
+        let result = with_auth_timeout(async {
+            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            client.matrix_auth().login_token(&token)
+                .initial_device_display_name("BareChat")
+                .send().await.map_err(|e| e.to_string())?;
+            if let (Some(session), Some(dp)) = (client.matrix_auth().session(), &db_path) {
+                save_session(dp, &hs, &session, store_key.as_ref());
+            }
+            register_verification_handler(&client, verification);
+            Ok::<Client, String>(client)
+        }).await;
+        let mut st = auth.lock().unwrap();
+        match result {
+            Ok(client) => st.client = Some(client),
+            Err(e) => st.error = Some(e),
+        }
+    });
+    bc.auth_task = Some(task);
+    0
+}
+
+/// Log in directly with an already-issued Matrix access token —
+/// REQ-AUTH-020 ("provide an access token directly to the app"). An access
+/// token alone doesn't identify whose session it is or which device it
+/// belongs to (both required to build a `MatrixSession` — matrix-sdk has no
+/// public API to send an authenticated request with an arbitrary bearer
+/// token before a session exists, which would otherwise let this discover
+/// them via `/account/whoami`), so — like several real Matrix clients'
+/// "advanced sign-in with a token" screens — the caller supplies the user id
+/// and device id alongside the token; this is the "prompts minimally to
+/// complete the login process" case the requirement's `<verify>` describes,
+/// as distinct from the fully-automatic `barechat_login_with_token` case
+/// above (SSO/CAS redirect, where the homeserver's own login exchange
+/// resolves the identity). The token is verified against the real
+/// homeserver before this reports success: `restore_session` alone only
+/// sets local state, so an immediate `client.whoami()` call confirms the
+/// token, user id, and device id are actually valid together rather than
+/// accepting whatever was pasted in at face value.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_login_with_access_token(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    user_id: *const c_char,
+    device_id: *const c_char,
+    access_token: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let uid_s = unsafe { cstr(user_id) }.to_owned();
+    let device_s = unsafe { cstr(device_id) }.to_owned();
+    let token = unsafe { cstr(access_token) }.to_owned();
+    let db_path = bc.db_path.clone();
+    let store_key = bc.store_key;
+    let auth = bc.auth.clone();
+    let verification = bc.verification.clone();
+    if let Some(task) = bc.auth_task.take() { task.abort(); }
+
+    let task = bc.rt.spawn(async move {
+        let result = with_auth_timeout(async {
+            let client = make_client(&hs, db_path.as_deref(), store_key.as_ref()).await?;
+            let user_id = UserId::parse(&uid_s).map_err(|_| "invalid user id".to_string())?;
+            if device_s.is_empty() { return Err("device id is required".to_string()); }
+            let device_id: ruma::OwnedDeviceId = device_s.as_str().into();
+            let session = MatrixSession {
+                meta: matrix_sdk::SessionMeta { user_id, device_id },
+                tokens: matrix_sdk::SessionTokens { access_token: token, refresh_token: None },
+            };
+            client.restore_session(session.clone()).await.map_err(|e| e.to_string())?;
+            // Confirm the token genuinely works against this homeserver
+            // (restore_session is purely local bookkeeping — it never talks
+            // to the server) before declaring success.
+            client.whoami().await.map_err(|e| format!("access token rejected: {e}"))?;
+            if let Some(dp) = &db_path { save_session(dp, &hs, &session, store_key.as_ref()); }
+            register_verification_handler(&client, verification);
+            Ok::<Client, String>(client)
+        }).await;
+        let mut st = auth.lock().unwrap();
+        match result {
+            Ok(client) => st.client = Some(client),
+            Err(e) => st.error = Some(e),
+        }
+    });
+    bc.auth_task = Some(task);
+    0
+}
+
+// ──────────────── homeserver discovery (REQ-AUTH-011/REQ-AUTH-018) ────────────────
+
+/// Probe-only homeserver resolution: performs the exact same discovery
+/// `make_client` does for a real login/register (bare-name `.well-known`
+/// lookup, or a reachability check for a full URL — see `make_client`'s doc
+/// comment) but throws the `Client` away instead of keeping it, so the UI
+/// can show a distinct "Verifying server…" step (REQ-AUTH-011: "fast enough
+/// not to timeout but slow enough to be visible... without blocking login")
+/// before ever touching credentials — exactly what the login screen does
+/// with this at lib/barechat/ui/login.dart's `_verifyHomeserver`. Bounded to
+/// 20s so a server that accepts the TCP connection but never answers can't
+/// hang the "verifying" step indefinitely — long enough to cover the
+/// double round trip a `server_name_or_homeserver_url` input can take
+/// (well-known lookup, then its own URL-reachability fallback, each with
+/// their own short retry) under a slow network, while still being a bound a
+/// real hang can't hide behind.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_discover_homeserver(
+    handle: *mut BareChatClient,
+    input: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(input) }.to_owned();
+    spawn_async_job(bc, "discover_homeserver", async move {
+        let build = tokio::time::timeout(
+            Duration::from_secs(20),
+            Client::builder().user_agent(USER_AGENT).server_name_or_homeserver_url(&hs).build(),
+        ).await;
+        match build {
+            Err(_) => Err("Timed out contacting the homeserver".to_string()),
+            Ok(Err(e)) => Err(describe_build_error(&e)),
+            Ok(Ok(client)) => Ok(serde_json::json!({"homeserver": client.homeserver().to_string()}).to_string()),
+        }
+    })
+}
+
+// ──────────────── homeserver-scheme-ambiguity reproduction (data-loss/
+// security audit 2026-08-27, Part A) ────────────────
+//
+// IGNORED by default (`#[ignore]`) because it dials a real, external,
+// not-ours homeserver at 127.0.0.1:8449 — run explicitly with
+// `cargo test -- --ignored --nocapture repro_homeserver_scheme_ambiguity`.
+// Measures, against the actual server this audit was told to use, how long
+// `Client::builder().server_name_or_homeserver_url(...)` takes for a
+// scheme-less "127.0.0.1:8449" (what matrix-sdk treats as a bare server
+// name and defaults to HTTPS for — homeserver_config.rs:120-124) versus the
+// same address with an explicit "http://" scheme. This is the exact call
+// `make_client`/`barechat_discover_homeserver` make, so it reproduces the
+// real defect without needing the Flutter UI layer at all.
+#[cfg(test)]
+mod homeserver_scheme_ambiguity_repro {
+    use matrix_sdk::Client;
+    use std::time::{Duration, Instant};
+
+    #[tokio::test]
+    #[ignore]
+    async fn repro_homeserver_scheme_ambiguity() {
+        let no_scheme = "127.0.0.1:8449";
+        let with_scheme = "http://127.0.0.1:8449";
+
+        let t0 = Instant::now();
+        let no_scheme_result = tokio::time::timeout(
+            Duration::from_secs(30),
+            Client::builder().server_name_or_homeserver_url(no_scheme).build(),
+        )
+        .await;
+        let no_scheme_elapsed = t0.elapsed();
+        println!(
+            "[repro] input={no_scheme:?} elapsed={no_scheme_elapsed:?} result={:?}",
+            no_scheme_result.as_ref().map(|r| r.is_ok())
+        );
+
+        let t1 = Instant::now();
+        let with_scheme_result = tokio::time::timeout(
+            Duration::from_secs(30),
+            Client::builder().server_name_or_homeserver_url(with_scheme).build(),
+        )
+        .await;
+        let with_scheme_elapsed = t1.elapsed();
+        println!(
+            "[repro] input={with_scheme:?} elapsed={with_scheme_elapsed:?} result={:?}",
+            with_scheme_result.as_ref().map(|r| r.is_ok())
+        );
+
+        // Falsifiable claim: the scheme-less input takes dramatically
+        // longer than the explicit-scheme input against this real server —
+        // this is the defect itself, at the matrix-sdk layer BareChat
+        // depends on. (This crate's own fix lives in the Dart UI layer —
+        // see lib/barechat/ui/login.dart's `looksLikeSchemelessHostPort` —
+        // because matrix-sdk's default-HTTPS behavior for a bare server
+        // name is spec-correct for the *real* bare-server-name case and is
+        // deliberately left unchanged here.)
+        assert!(
+            no_scheme_elapsed > with_scheme_elapsed + Duration::from_secs(1),
+            "expected the scheme-less attempt ({no_scheme_elapsed:?}) to take \
+             meaningfully longer than the explicit-scheme attempt \
+             ({with_scheme_elapsed:?}) — if it didn't, the underlying \
+             matrix-sdk defect this reproduces may have changed upstream"
+        );
+    }
+}
+
+// ──────────────── password recovery (REQ-AUTH-007) ────────────────
+
+/// Generate an opaque client-side secret for a 3PID validation session
+/// (spec: "Client-generated secret string used to protect this session").
+/// Doesn't need cryptographic randomness (the server never trusts it alone —
+/// it's paired with the server-issued `sid`), so this avoids pulling in a
+/// `rand` dependency purely for one throwaway id: a nanosecond timestamp is
+/// unique enough for a single in-flight validation session.
+fn gen_client_secret() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    format!("bc{nanos:x}")
+}
+
+/// Request a password-reset email — REQ-AUTH-007, step 1 of the spec's
+/// "email-based" flow (`POST /_matrix/client/v3/account/password/email/
+/// requestToken`; https://spec.matrix.org/v1.11/client-server-api/#post_matrixclientv3accountpasswordemailrequesttoken).
+/// Returns `{"sid":"...","client_secret":"..."}` on success — both values
+/// Dart must hold onto and pass back to
+/// [`barechat_confirm_password_reset`] once the user has clicked the link in
+/// the email. Works on an anonymous client (this happens before any login),
+/// like registration.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_request_password_reset(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    email: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let email = unsafe { cstr(email) }.to_owned();
+    spawn_async_job(bc, "request_password_reset", async move {
+        let client = make_client(&hs, None, None).await?;
+        let secret = gen_client_secret();
+        let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
+        let req = request_password_change_token_via_email::v3::Request::new(
+            client_secret, email, UInt::from(1u32),
+        );
+        let resp = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({"sid": resp.sid.to_string(), "client_secret": secret}).to_string())
+    })
+}
+
+/// Resend the password-reset email with a fresh `send_attempt` counter
+/// (REQ-AUTH-029, applied here too since it's the same underlying mechanism
+/// as the registration verification codes below) — same request, but
+/// `send_attempt` must increase or a homeserver may treat it as a duplicate/
+/// replay of the first request rather than "resend" (spec: "send_attempt...
+/// used to distinguish protocol level retries from requests to re-send the
+/// email"). Reuses the SAME `client_secret` (a fresh one would start an
+/// unrelated validation session), generating a new one only isn't
+/// appropriate here.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_resend_password_reset(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    email: *const c_char,
+    client_secret: *const c_char,
+    send_attempt: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let email = unsafe { cstr(email) }.to_owned();
+    let secret = unsafe { cstr(client_secret) }.to_owned();
+    spawn_async_job(bc, "request_password_reset", async move {
+        let client = make_client(&hs, None, None).await?;
+        let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
+        let req = request_password_change_token_via_email::v3::Request::new(
+            client_secret, email, UInt::from(send_attempt.max(1) as u32),
+        );
+        let resp = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({"sid": resp.sid.to_string(), "client_secret": secret}).to_string())
+    })
+}
+
+/// Complete a password reset — REQ-AUTH-007, step 2. `sid`/`client_secret`
+/// are from [`barechat_request_password_reset`], after the user has clicked
+/// the validation link the homeserver emailed them (out of band — the
+/// homeserver marks that `sid` validated when it does, this call doesn't see
+/// the click itself). Mirrors `barechat_change_password`'s UIA pattern
+/// (native/barechat_core/src/lib.rs — the first attempt always 401s to
+/// obtain a UIA session id) but for the logged-out "I forgot it" case: the
+/// `change_password` endpoint accepts `AccessTokenOptional`
+/// (ruma-client-api-0.24.0 src/account/change_password.rs), so an anonymous
+/// client can call it at all, and the UIA stage it needs here is
+/// `m.login.email.identity` (proving the 3PID) rather than
+/// `m.login.password` (proving the old password, which by definition isn't
+/// available in a forgot-password flow).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_confirm_password_reset(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    sid: *const c_char,
+    client_secret: *const c_char,
+    new_password: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let sid_s = unsafe { cstr(sid) }.to_owned();
+    let secret_s = unsafe { cstr(client_secret) }.to_owned();
+    let new_p = unsafe { cstr(new_password) }.to_owned();
+
+    let res = bc.rt.block_on(async {
+        let client = make_client(&hs, None, None).await?;
+        // Validate the ids are well-formed before making any request.
+        SessionId::parse(&sid_s).map_err(|e| e.to_string())?;
+        ClientSecret::parse(&secret_s).map_err(|e| e.to_string())?;
+        let first = change_password::v3::Request::new(new_p.clone());
+        match client.send(first).await {
+            Ok(_) => Ok(()),
+            Err(first_err) => {
+                let info = first_err.as_uiaa_response()
+                    .ok_or_else(|| first_err.to_string())?;
+                // EmailIdentity/ThirdpartyIdCredentials are #[non_exhaustive]
+                // (no public struct-literal construction from outside ruma),
+                // so build this stage the same way parse_auth_data does for
+                // Dart-supplied stages: through AuthData::new's JSON path.
+                let mut data = serde_json::Map::new();
+                data.insert("threepid_creds".to_string(), serde_json::json!({
+                    "sid": sid_s, "client_secret": secret_s,
+                }));
+                let auth = uiaa::AuthData::new("m.login.email.identity", info.session.clone(), data)
+                    .map_err(|e| e.to_string())?;
+                let mut retry = change_password::v3::Request::new(new_p);
+                retry.auth = Some(auth);
+                client.send(retry).await.map(|_| ()).map_err(|e| e.to_string())
+            }
+        }
+    });
+    match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+// ──────────────── phone/email registration identifiers (REQ-AUTH-025) ────────────────
+
+/// Request a registration verification code via email — REQ-AUTH-025/029
+/// (`POST /_matrix/client/v3/register/email/requestToken`). Returns
+/// `{"sid":...,"client_secret":...,"submit_url":...}` (the last one absent
+/// when the server doesn't return one — see
+/// `barechat_submit_verification_token`'s doc comment for what it's for);
+/// complete registration afterward via `barechat_register_with_auth` with
+/// `{"type":"m.login.email.identity","threepid_creds":{"sid":...,
+/// "client_secret":...},"session":<from REGISTER_UIA_REQUIRED>}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_request_registration_token_email(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    email: *const c_char,
+    send_attempt: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let email = unsafe { cstr(email) }.to_owned();
+    spawn_async_job(bc, "reg_token_email", async move {
+        let client = make_client(&hs, None, None).await?;
+        let secret = gen_client_secret();
+        let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
+        let req = request_registration_token_via_email::v3::Request::new(
+            client_secret, email, UInt::from(send_attempt.max(1) as u32),
+        );
+        let resp = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({
+            "sid": resp.sid.to_string(), "client_secret": secret, "submit_url": resp.submit_url,
+        }).to_string())
+    })
+}
+
+/// Request a registration verification code via SMS — REQ-AUTH-025
+/// (`m.login.msisdn`, `POST /_matrix/client/v3/register/msisdn/
+/// requestToken`). `country` is a two-letter ISO 3166 code (spec). Same
+/// response/completion shape as
+/// [`barechat_request_registration_token_email`], with
+/// `"type":"m.login.msisdn"` at the completion step instead.
+///
+/// `submit_url` matters far more here than for email: per spec ("URL to
+/// submit validation token to. If omitted, verification happens without
+/// client" — ruma-client-api-0.24.0's
+/// `request_registration_token_via_msisdn::v3::Response`), an SMS code has
+/// no clickable link the user can tap the way an emailed link works, so
+/// when this field IS present the app itself must POST the code the user
+/// received to that URL (see `barechat_submit_verification_token`) BEFORE
+/// the `sid` is validated server-side and usable in the `m.login.msisdn`
+/// UIA stage. Previously this response dropped `submit_url` entirely, and
+/// the Dart UI's "Verification code" text field (REQ-AUTH-028) collected a
+/// code from the user but never sent it anywhere — so real msisdn
+/// registration would always have failed the eventual UIA stage with an
+/// unvalidated sid on any homeserver that actually requires client-side
+/// submission (this project's own test homeserver has phone registration
+/// disabled entirely — see REQ-AUTH-025's audit gap — so this was never
+/// surfaced by live testing against it).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_request_registration_token_msisdn(
+    handle: *mut BareChatClient,
+    homeserver: *const c_char,
+    country: *const c_char,
+    phone_number: *const c_char,
+    send_attempt: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let hs = unsafe { cstr(homeserver) }.to_owned();
+    let country = unsafe { cstr(country) }.to_owned();
+    let phone = unsafe { cstr(phone_number) }.to_owned();
+    spawn_async_job(bc, "reg_token_msisdn", async move {
+        let client = make_client(&hs, None, None).await?;
+        let secret = gen_client_secret();
+        let client_secret = ClientSecret::parse(&secret).map_err(|e| e.to_string())?;
+        let req = request_registration_token_via_msisdn::v3::Request::new(
+            client_secret, country, phone, UInt::from(send_attempt.max(1) as u32),
+        );
+        let resp = client.send(req).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({
+            "sid": resp.sid.to_string(), "client_secret": secret, "submit_url": resp.submit_url,
+        }).to_string())
+    })
+}
+
+/// POST a received verification code to `submit_url`, per the generic 3PID
+/// "submitToken" contract every Matrix implementation of this uses:
+/// `{"sid":...,"client_secret":...,"token":...}` -> `{"success": bool}`.
+/// A plain, independently testable async fn (see `submit_verification_token_tests`
+/// below, mirroring `make_client_tests`'s mock-homeserver pattern) — the FFI
+/// wrapper `barechat_submit_verification_token` below is a thin
+/// cstr-unwrap-and-block_on shim around this.
+async fn submit_verification_token(
+    url: &str, sid: &str, client_secret: &str, token: &str,
+) -> Result<(), String> {
+    let http = reqwest::Client::builder().user_agent(USER_AGENT).build()
+        .map_err(|e| e.to_string())?;
+    let resp = http.post(url)
+        .json(&serde_json::json!({"sid": sid, "client_secret": client_secret, "token": token}))
+        .send().await.map_err(|e| e.to_string())?;
+    let status = resp.status();
+    let body: serde_json::Value = resp.json().await.unwrap_or(serde_json::Value::Null);
+    let success = body.get("success").and_then(|v| v.as_bool()).unwrap_or(false);
+    if success {
+        Ok(())
+    } else if !status.is_success() {
+        Err(format!("Verification failed: HTTP {status}"))
+    } else {
+        Err("The verification code was not accepted.".to_string())
+    }
+}
+
+#[cfg(test)]
+mod submit_verification_token_tests {
+    // REQ-AUTH-025: regression coverage for the exact gap the audit found —
+    // `barechat_request_registration_token_msisdn` previously dropped
+    // `submit_url` entirely, and the Dart UI's "Verification code" field
+    // collected a code from the user but never sent it anywhere, so a real
+    // msisdn registration would always fail the eventual UIA stage with an
+    // unvalidated sid on any homeserver that actually needs client-side
+    // submission. This can't be proven against this project's own test
+    // Synapse (phone registration is disabled there entirely — see
+    // REQ-AUTH-025's audit entry), so — the same standard already used for
+    // REQ-AUTH-008's TLS-certificate test — a tiny local mock server stands
+    // in for a real identity server's `submit_url` endpoint.
+    use super::submit_verification_token;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// Accepts exactly one connection, reads one full request (headers +
+    /// `Content-Length` body), records the parsed JSON body, and replies
+    /// with `response_body`.
+    async fn serve_one(listener: TcpListener, captured: Arc<Mutex<Option<serde_json::Value>>>, response_body: &'static str) {
+        let (mut socket, _) = listener.accept().await.expect("accept");
+        let mut buf = vec![0u8; 8192];
+        let mut pending = Vec::new();
+        let header_end = loop {
+            if let Some(idx) = find_subslice(&pending, b"\r\n\r\n") { break idx + 4; }
+            let n = socket.read(&mut buf).await.expect("read headers");
+            pending.extend_from_slice(&buf[..n]);
+        };
+        let header_text = String::from_utf8_lossy(&pending[..header_end]).to_lowercase();
+        let content_length: usize = header_text
+            .lines()
+            .find_map(|l| l.strip_prefix("content-length:").map(|v| v.trim().parse().unwrap_or(0)))
+            .unwrap_or(0);
+        while pending.len() < header_end + content_length {
+            let n = socket.read(&mut buf).await.expect("read body");
+            pending.extend_from_slice(&buf[..n]);
+        }
+        let body_bytes = &pending[header_end..header_end + content_length];
+        *captured.lock().unwrap() = serde_json::from_slice(body_bytes).ok();
+
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            response_body.len(), response_body,
+        );
+        let _ = socket.write_all(response.as_bytes()).await;
+        let _ = socket.flush().await;
+    }
+
+    fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+        haystack.windows(needle.len()).position(|w| w == needle)
+    }
+
+    #[tokio::test]
+    async fn success_response_sends_correct_body_and_returns_ok() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock submit_url server");
+        let addr = listener.local_addr().expect("local_addr");
+        let captured: Arc<Mutex<Option<serde_json::Value>>> = Arc::new(Mutex::new(None));
+        let server = tokio::spawn(serve_one(listener, captured.clone(), r#"{"success":true}"#));
+
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            submit_verification_token(&format!("http://{addr}/submit"), "sid123", "secret456", "654321"),
+        ).await.expect("submit_verification_token did not finish within 10s");
+        server.abort();
+
+        assert!(result.is_ok(), "expected Ok on success:true, got {result:?}");
+        let sent = captured.lock().unwrap().clone().expect("mock server never received a request body");
+        assert_eq!(sent["sid"], "sid123");
+        assert_eq!(sent["client_secret"], "secret456");
+        assert_eq!(sent["token"], "654321");
+    }
+
+    #[tokio::test]
+    async fn success_false_is_reported_as_an_error_not_silently_ok() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock submit_url server");
+        let addr = listener.local_addr().expect("local_addr");
+        let captured: Arc<Mutex<Option<serde_json::Value>>> = Arc::new(Mutex::new(None));
+        let server = tokio::spawn(serve_one(listener, captured, r#"{"success":false}"#));
+
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            submit_verification_token(&format!("http://{addr}/submit"), "sid", "secret", "000000"),
+        ).await.expect("submit_verification_token did not finish within 10s");
+        server.abort();
+
+        assert!(result.is_err(), "a wrong/rejected code (success:false) must be reported as an error");
+    }
+
+    #[tokio::test]
+    async fn unreachable_url_is_a_clean_error_not_a_panic() {
+        // Nothing is listening on this port (bound, then immediately
+        // dropped, freeing it back up without anything ever accepting on
+        // it) — a real "identity server is down" case.
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("local_addr");
+        drop(listener);
+
+        let result = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            submit_verification_token(&format!("http://{addr}/submit"), "sid", "secret", "000000"),
+        ).await.expect("submit_verification_token did not finish within 10s");
+
+        assert!(result.is_err(), "an unreachable submit_url must be a clean error, not a hang/panic");
+    }
+}
+
+/// Submit a received verification code (SMS or email) back to whatever
+/// `submit_url` `barechat_request_registration_token_msisdn`/`_email`
+/// returned — REQ-AUTH-025. `submit_url` is an arbitrary third-party URL (an
+/// identity server, or the homeserver's own native-validation endpoint), not
+/// part of ruma's typed `metadata!` API surface (which only knows how to
+/// call the homeserver's own base URL), so this is a plain JSON POST via
+/// `reqwest` (already in the dependency tree transitively via matrix-sdk's
+/// own HTTP backend — see this crate's Cargo.toml) rather than a
+/// `Client::send` call. Returns 0 and marks the sid validated server-side on
+/// `success: true`; -1 with a descriptive error (via `barechat_last_error`)
+/// on a network failure, a non-2xx response, or `success: false`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_submit_verification_token(
+    handle: *mut BareChatClient,
+    submit_url: *const c_char,
+    sid: *const c_char,
+    client_secret: *const c_char,
+    token: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let url = unsafe { cstr(submit_url) }.to_owned();
+    let sid = unsafe { cstr(sid) }.to_owned();
+    let client_secret = unsafe { cstr(client_secret) }.to_owned();
+    let token = unsafe { cstr(token) }.to_owned();
+
+    let res = bc.rt.block_on(submit_verification_token(&url, &sid, &client_secret, &token));
+    match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+// ──────────────── backup ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_backup_state(
+    handle: *const BareChatClient,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let client = match &bc.client { Some(c) => c, None => return err_json("not logged in") };
+    let result = bc.rt.block_on(async {
+        let backups = client.encryption().backups();
+        let state = backups.state();
+        serde_json::json!({
+            "enabled": backups.are_enabled().await,
+            "state": format!("{:?}", state),
+        })
+    });
+    to_c_string(&result.to_string())
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_enable_backup(
+    handle: *const BareChatClient,
+) -> i32 {
+    let bc = unsafe { &*handle };
+    let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
+    let res = bc.rt.block_on(async {
+        client.encryption().recovery().enable_backup().await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── backup restore (REQ-MISC-013) ────────────────
+
+/// Restore encrypted room history on a fresh device using a previously
+/// generated recovery key: opens the 4S secret store with the key (which
+/// fails cleanly on a wrong/malformed key, surfaced via the job's "error"
+/// field), imports the cross-signing + backup decryption secrets, then — because
+/// `make_client`/`barechat_init` build every Client with
+/// `BackupDownloadStrategy::OneShot` — downloads every room key from the
+/// server-side backup so previously-encrypted messages become decryptable.
+/// Async-job pattern (like uploadMedia/getMessages/createRoom): returns
+/// immediately, poll via barechat_job_poll(handle, "recover_backup").
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_recover_backup(
+    handle: *mut BareChatClient,
+    recovery_key: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let key = unsafe { cstr(recovery_key) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    spawn_async_job(bc, "recover_backup", async move {
+        client.encryption().recovery().recover_and_fix_backup(&key).await
+            .map_err(|e| e.to_string())?;
+        // Never return the literal "{}" here: barechat_job_poll (below) also
+        // returns "{}" as its *pending* sentinel while a job is still
+        // running, and every Dart-side poll loop (_awaitJob, and the raw one
+        // in tool/e2e_server_check.dart) treats "isEmpty" as "not done yet".
+        // A job whose real success payload happens to be exactly "{}" is
+        // therefore indistinguishable from "still running" and gets polled
+        // forever (production `_awaitJob` has no iteration cap at all) —
+        // this, not a Rust-side hang, is what looked like an indefinite
+        // backup-restore hang: recover_and_fix_backup actually completes in
+        // well under a second (confirmed via RUST_LOG tracing), the poll
+        // loop just never noticed.
+        Ok("{\"ok\":true}".to_string())
+    })
+}
+
+// ──────────────── recovery key ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_recovery_key(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return err_json("not logged in") };
+    let json = bc.rt.block_on(async {
+        match client.encryption().recovery().enable().await {
+            Ok(key) => serde_json::to_string(&serde_json::json!({"recovery_key": key})).unwrap_or_default(),
+            Err(e) => serde_json::to_string(&serde_json::json!({"error": e.to_string()})).unwrap_or_default(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+// ──────────────── delete device ────────────────
+
+/// Delete a device with no auth data. Homeservers that enforce
+/// User-Interactive Auth (UIA) for this operation (REQ-E2EE-009 — this used
+/// to be hardcoded to `None` with no UIA handling at all, so it would simply
+/// fail on any such homeserver) will reject this with a UIAA challenge;
+/// mirrors [`barechat_bootstrap_cross_signing`]'s UIA_REQUIRED sentinel
+/// convention exactly, so Dart can prompt for a password and retry via
+/// [`barechat_delete_device_with_password`].
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_delete_device(
+    handle: *mut BareChatClient,
+    device_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let did = ruma::OwnedDeviceId::from(unsafe { cstr(device_id) });
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        client.delete_devices(&[did], None).await
+    });
+    match res {
+        Ok(_) => 0,
+        Err(e) => {
+            if e.as_uiaa_response().is_some() {
+                set_err(bc, UIA_REQUIRED);
+            } else {
+                set_err(bc, e);
+            }
+            -1
+        }
+    }
+}
+
+/// Retry device deletion with a UIA password response — REQ-E2EE-009. Redoes
+/// the whole delete_devices call (rather than reusing a UIAA session id
+/// captured from an earlier failed Dart-side call) for the same reason
+/// [`barechat_bootstrap_cross_signing_with_password`] does: UIA session
+/// state is server-managed and short-lived.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_delete_device_with_password(
+    handle: *mut BareChatClient,
+    device_id: *const c_char,
+    password: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let did = ruma::OwnedDeviceId::from(unsafe { cstr(device_id) });
+    let pw = unsafe { cstr(password) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let uid = match client.user_id() {
+        Some(u) => u.to_string(),
+        None => { set_err(bc, "not logged in"); return -1; }
+    };
+    let res = bc.rt.block_on(async {
+        match client.delete_devices(&[did.clone()], None).await {
+            Ok(_) => Ok(()),
+            Err(e) => {
+                let Some(info) = e.as_uiaa_response() else { return Err(e.to_string()) };
+                let mut auth = uiaa::Password::new(
+                    uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(uid)),
+                    pw,
+                );
+                auth.session = info.session.clone();
+                client
+                    .delete_devices(&[did], Some(uiaa::AuthData::Password(auth)))
+                    .await
+                    .map(|_| ())
+                    .map_err(|e| e.to_string())
+            }
+        }
+    });
+    match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+/// Rename a device server-side — REQ-E2EE-009. `_renameDevice` on
+/// devices_page.dart used to only write a local SharedPreferences override,
+/// invisible to every other client; `Client::rename_device` (matrix-sdk
+/// 0.18.0 src/client/mod.rs) issues the real `PUT /_matrix/client/v3/
+/// devices/{deviceId}` with `display_name` set — the account's genuine,
+/// server-side device display name, same as Element and other real Matrix
+/// clients set. Live-verified: this call itself returns success (a real
+/// 200 from the homeserver, not a no-op). Note barechat_get_devices (this
+/// same client's own device list, as read by devices_page.dart) is backed by
+/// `client.encryption().get_user_devices()` — matrix-sdk's `/keys/query`-
+/// backed E2EE device cache, not a direct `GET /devices` call — so it may
+/// not reflect a rename made moments ago until that cache next refreshes;
+/// this doesn't change what the server itself now has on record.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_rename_device(
+    handle: *mut BareChatClient,
+    device_id: *const c_char,
+    display_name: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let did = ruma::OwnedDeviceId::from(unsafe { cstr(device_id) });
+    let name = unsafe { cstr(display_name) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        client.rename_device(&did, &name).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── state event (custom emoji) ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_state_event(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_type: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(_) => return std::ptr::null_mut() };
+    let et = unsafe { cstr(event_type) }.to_owned();
+    let json = bc.rt.block_on(async {
+        match room.get_state_events(et.as_str().into()).await {
+            Ok(events) => {
+                let mut merged = serde_json::Map::new();
+                for ev in events {
+                    let raw_str = match &ev {
+                        matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Sync(r) => r.json().get().to_owned(),
+                        matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Stripped(r) => r.json().get().to_owned(),
+                    };
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw_str) {
+                        if let Some(content) = v.get("content") {
+                            if let Some(m) = content.as_object() {
+                                for (k, val) in m { merged.insert(k.clone(), val.clone()); }
+                            }
+                        }
+                    }
+                }
+                serde_json::to_string(&serde_json::Value::Object(merged)).unwrap_or_default()
+            }
+            Err(_) => "{}".to_owned(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// REQ-EMOJI-006/REQ-EMOJI-019: a room's custom-emoji "image pack" per
+/// MSC2545 (`im.ponies.room_emotes`, checked alongside `m.image_pack` — the
+/// name ruma-events' own doc comment says the MSC would stabilize as —
+/// since a homeserver/client that already tracks the spec's eventual name
+/// shouldn't be invisible to this app). Deliberately NOT implemented as a
+/// thin wrapper around [barechat_get_state_event]: that function's merge is
+/// generic and flat — it folds every matching event's whole `content` object
+/// into one map, so a SECOND same-type state event (a room may define
+/// several image packs, one per state key, per MSC2545) would have its
+/// entire `images` object *replace* — not combine with — an earlier one's
+/// (`Map::insert` on the "images" key itself). This function merges at the
+/// correct (per-shortcode) level instead: every event's `images` entries
+/// are folded into one combined map key-by-key, so two differently-keyed
+/// packs' emoji both survive (a later pack's entry for the same shortcode
+/// does win, since there's no spec-defined tie-break — this only matters
+/// for a room that deliberately reuses a shortcode across two packs, an
+/// edge case with no "correct" resolution either way). Returns the merged
+/// `images` object verbatim (`{"shortcode": {"url": "mxc://...", ...}}`) —
+/// same raw-JSON-content contract as barechat_get_state_event, with
+/// usage-filtering (a `usage: ["sticker"]`-only image is not meant for
+/// inline text) and mxc-URL extraction left to the Dart-side
+/// parseCustomEmojiPack, matching how parseTombstone/parseOwnPowerLevel
+/// already parse THEIR getStateEvent JSON in Dart rather than Rust.
+/// User-level `im.ponies.user_emotes` (MSC2545 account data, global across
+/// every room) is a SEPARATE function — [barechat_get_user_image_pack]
+/// below — since it has no `room_id` to key off of at all.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_room_image_pack(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(_) => return std::ptr::null_mut() };
+    let json = bc.rt.block_on(async {
+        let mut images = serde_json::Map::new();
+        for event_type in ["im.ponies.room_emotes", "m.image_pack"] {
+            let Ok(events) = room.get_state_events(event_type.into()).await else { continue };
+            for ev in events {
+                let raw_str = match &ev {
+                    matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Sync(r) => r.json().get().to_owned(),
+                    matrix_sdk_base::deserialized_responses::RawAnySyncOrStrippedState::Stripped(r) => r.json().get().to_owned(),
+                };
+                let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw_str) else { continue };
+                let Some(pack_images) = v.get("content").and_then(|c| c.get("images")).and_then(|i| i.as_object()) else { continue };
+                for (shortcode, image) in pack_images {
+                    images.insert(shortcode.clone(), image.clone());
+                }
+            }
+        }
+        serde_json::to_string(&serde_json::Value::Object(images)).unwrap_or_default()
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// Per-shortcode merge for [barechat_get_user_image_pack], factored out into
+/// a plain, network-free function so the merge logic gets direct Rust unit
+/// coverage (see `user_image_pack_tests` below) — this crate has no
+/// mock-Matrix-client test harness (no `matrix-sdk-test` dev-dependency, no
+/// `MockClientBuilder` used anywhere in this file), so a test exercising the
+/// real FFI function end-to-end isn't practical here the way it might be in
+/// matrix-sdk's own test suite. [raw_contents] is each matching account-data
+/// event's raw JSON *content* — i.e. already just `{"images": {...}, ...}`,
+/// NOT a full `{"type": ..., "content": {...}}` event envelope. That's a
+/// real (not incidental) difference from [barechat_get_room_image_pack]'s
+/// own merge loop, which parses `v.get("content").and_then(|c|
+/// c.get("images"))`: room state's raw JSON comes from
+/// `RawAnySyncOrStrippedState::json()`, the full wire event, while account
+/// data's raw JSON comes from `Account::account_data_raw`, which internally
+/// calls matrix-sdk's own `get_raw_content` helper (matrix-sdk-0.18.0's
+/// account.rs) to already strip the `content` wrapper before ever handing it
+/// back — so this function reads `v.get("images")` directly, one level
+/// shallower than the room-state version.
+fn merge_user_image_pack_contents(raw_contents: &[String]) -> String {
+    let mut images = serde_json::Map::new();
+    for raw_str in raw_contents {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(raw_str) else { continue };
+        let Some(pack_images) = v.get("images").and_then(|i| i.as_object()) else { continue };
+        for (shortcode, image) in pack_images {
+            images.insert(shortcode.clone(), image.clone());
+        }
+    }
+    serde_json::to_string(&serde_json::Value::Object(images)).unwrap_or_default()
+}
+
+/// REQ-EMOJI-006: the CURRENT USER's account-wide custom-emoji "image pack"
+/// per MSC2545 (`im.ponies.user_emotes`, checked alongside `m.image_pack` —
+/// same stable-name fallback [barechat_get_room_image_pack] already does for
+/// the room-state half of this same MSC, and for the same reason: ruma-
+/// events' own image_pack.rs doc comment says `im.ponies.user_emotes` is
+/// "the unstable version of `m.image_pack` in account data events"). No
+/// `room_id` parameter — unlike the room-state pack, this account data is
+/// genuinely global, the same single pack shared across every room the
+/// account is in.
+///
+/// This crate's Cargo.toml deliberately does NOT enable ruma's
+/// `unstable-msc2545` feature, and doesn't need to for this function either
+/// (confirmed by reading the vendored source directly, not assumed): that
+/// feature only gates ruma-events' *typed* `pub mod image_pack`
+/// (`AccountImagePackEventContent`/`RoomImagePackEventContent` — see
+/// ruma-events-0.34.0's Cargo.toml `unstable-msc2545 = []` and lib.rs's
+/// `#[cfg(feature = "unstable-msc2545")] pub mod image_pack`). Every ruma
+/// `*EventType` enum — including `GlobalAccountDataEventType`, the type
+/// [matrix_sdk::Account::account_data_raw]/[fetch_account_data] take —
+/// always carries a hidden `_Custom(PrivOwnedStr)` variant plus a blanket
+/// `impl From<&str>` that falls into it for any string not matching a known
+/// static variant (ruma-macros-0.19.0's
+/// `events/event_enum/event_type.rs`, generated unconditionally, no feature
+/// gate at all — ruma-events' own `_custom.rs` uses exactly this via
+/// `self.event_type[..].into()` for `CustomGlobalAccountDataEventContent`).
+/// So `"im.ponies.user_emotes".into()` reaches `account_data_raw` as a
+/// `GlobalAccountDataEventType::_Custom` with no typed struct needed at
+/// all — the same "raw JSON via a string event type, no typed struct"
+/// technique [barechat_get_room_image_pack] already uses for room state,
+/// just via matrix-sdk's account-data API instead of its room-state one.
+///
+/// Uses `Account::account_data_raw` (the local, already-synced store) —
+/// NOT `Account::fetch_account_data` (a live server round trip), and NOT
+/// the fresh-server-fetch pattern [fetch_ignored_user_list] uses for
+/// ignore/unignore. Those two both exist for a reason that doesn't apply
+/// here: [fetch_ignored_user_list]'s own doc comment explains that a fresh
+/// fetch is required there because it's the READ half of a
+/// read-modify-write (`set_account_data` never updates the local store
+/// itself, only the next `/sync` echoing it back does — a real bug was
+/// caught, ignore immediately followed by unignore silently no-opping,
+/// from exactly this staleness). This function never writes anything; it's
+/// a plain display read (populate the emoji picker/inline-render map), the
+/// exact same shape of read [barechat_get_room_image_pack] already does
+/// against local room state rather than a live network round trip — so
+/// the local store (kept current by ordinary `/sync`, the same mechanism
+/// that keeps room state current) is both cheaper (no HTTP round trip on
+/// every room open) and perfectly consistent with the room-pack half of
+/// this same feature.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_user_image_pack(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return std::ptr::null_mut() };
+    let raw_contents: Vec<String> = bc.rt.block_on(async {
+        let mut out = Vec::new();
+        for event_type in ["im.ponies.user_emotes", "m.image_pack"] {
+            if let Ok(Some(raw)) = client.account().account_data_raw(event_type.into()).await {
+                out.push(raw.json().get().to_owned());
+            }
+        }
+        out
+    });
+    let json = merge_user_image_pack_contents(&raw_contents);
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+#[cfg(test)]
+mod user_image_pack_tests {
+    // REQ-EMOJI-006: direct coverage of `merge_user_image_pack_contents`
+    // (the pure per-shortcode merge [barechat_get_user_image_pack] delegates
+    // to), since this crate has no mock-Matrix-client harness to exercise
+    // the FFI function itself end-to-end — see that helper's own doc
+    // comment for why a plain function, not a live client, is the testable
+    // unit here.
+    use super::merge_user_image_pack_contents;
+
+    #[test]
+    fn single_event_extracts_its_images_verbatim() {
+        let raw = r#"{"images":{"blob_wave":{"url":"mxc://example.org/blobwave"}}}"#.to_owned();
+        let merged = merge_user_image_pack_contents(&[raw]);
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        assert_eq!(v.as_object().unwrap().len(), 1);
+        assert_eq!(v["blob_wave"]["url"], "mxc://example.org/blobwave");
+    }
+
+    #[test]
+    fn merges_shortcodes_across_the_unstable_and_stable_event_types() {
+        // Realistic shape: one event under the unstable `im.ponies.user_emotes`
+        // name, another under the eventual stable `m.image_pack` name — both
+        // legitimately present at once (a homeserver/other client migrating).
+        let unstable = r#"{"images":{"blob_cat":{"url":"mxc://example.org/blobcat"},"party_parrot":{"url":"mxc://example.org/partyparrot","usage":["emoticon"]}}}"#.to_owned();
+        let stable = r#"{"images":{"thumbs_up":{"url":"mxc://example.org/thumbsup"}}}"#.to_owned();
+        let merged = merge_user_image_pack_contents(&[unstable, stable]);
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        let obj = v.as_object().unwrap();
+        assert_eq!(obj.len(), 3);
+        assert_eq!(obj["blob_cat"]["url"], "mxc://example.org/blobcat");
+        assert_eq!(obj["party_parrot"]["url"], "mxc://example.org/partyparrot");
+        assert_eq!(obj["thumbs_up"]["url"], "mxc://example.org/thumbsup");
+    }
+
+    #[test]
+    fn later_event_wins_on_shortcode_collision_no_spec_defined_tiebreak() {
+        let first = r#"{"images":{"wave":{"url":"mxc://example.org/first"}}}"#.to_owned();
+        let second = r#"{"images":{"wave":{"url":"mxc://example.org/second"}}}"#.to_owned();
+        let merged = merge_user_image_pack_contents(&[first, second]);
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        assert_eq!(v.as_object().unwrap().len(), 1);
+        assert_eq!(v["wave"]["url"], "mxc://example.org/second");
+    }
+
+    #[test]
+    fn empty_images_object_is_valid_and_contributes_nothing() {
+        let empty = r#"{"images":{}}"#.to_owned();
+        let real = r#"{"images":{"smile":{"url":"mxc://example.org/smile"}}}"#.to_owned();
+        let merged = merge_user_image_pack_contents(&[empty, real]);
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        assert_eq!(v.as_object().unwrap().len(), 1);
+        assert_eq!(v["smile"]["url"], "mxc://example.org/smile");
+    }
+
+    #[test]
+    fn no_account_data_events_at_all_yields_the_empty_object() {
+        assert_eq!(merge_user_image_pack_contents(&[]), "{}");
+    }
+
+    #[test]
+    fn a_malformed_event_is_skipped_not_fatal_to_the_rest() {
+        let bad = "not json".to_owned();
+        let missing_images_key = r#"{"pack":{"display_name":"My Pack"}}"#.to_owned();
+        let good = r#"{"images":{"ok":{"url":"mxc://example.org/ok"}}}"#.to_owned();
+        let merged = merge_user_image_pack_contents(&[bad, missing_images_key, good]);
+        let v: serde_json::Value = serde_json::from_str(&merged).unwrap();
+        assert_eq!(v.as_object().unwrap().len(), 1);
+        assert_eq!(v["ok"]["url"], "mxc://example.org/ok");
+    }
+}
+
+/// REQ-CHAT-052: send a well-formed custom Matrix *state* event to a room —
+/// a power-user/debug affordance (advanced settings), distinct from
+/// `barechat_send_message` which only ever sends timeline *message* events.
+/// [content_json] must be a JSON object (the event's `content`); an empty
+/// object `{}` is valid (e.g. to unset a relation, as the space-child
+/// functions above do). [state_key] may be empty — the empty string is
+/// itself a valid (and common, e.g. `m.room.name`) state key.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_state_event(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_type: *const c_char,
+    state_key: *const c_char,
+    content_json: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let et = unsafe { cstr(event_type) }.to_owned();
+    let sk = unsafe { cstr(state_key) }.to_owned();
+    let cj = unsafe { cstr(content_json) };
+    if et.trim().is_empty() {
+        return err_json("event type must not be empty");
+    }
+    let content: serde_json::Value = match serde_json::from_str(cj) {
+        Ok(serde_json::Value::Object(m)) => serde_json::Value::Object(m),
+        Ok(_) => return err_json("content must be a JSON object"),
+        Err(e) => return err_json(&format!("invalid JSON content: {}", e)),
+    };
+    let result = bc.rt.block_on(async {
+        room.send_state_event_raw(&et, &sk, content).await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(resp) => ok_json(&resp.event_id.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+// ──────────────── location beacon (MSC3489 live location) ────────────────
+//
+// REQ-CHAT-046/REQ-MISC-006: the pre-existing "share location" flow
+// (barechat_send_message called with a plain `m.location` body — see
+// chat_view.dart's `_sendLocation`) is a one-shot, manually-entered pin,
+// not a continuously-updating "live location" beacon. These three
+// functions add the real thing per MSC3489: a per-user `m.beacon_info`
+// STATE event announces "I am live-sharing for N ms" (state-keyed to the
+// sender's own user id, so each user has at most one active beacon per
+// room, matching the MSC's own semantics), and each position update is a
+// separate `m.beacon` MESSAGE-LIKE event referencing that state event via
+// `m.relates_to: {rel_type: "m.reference", ...}`. Stopping is just another
+// `m.beacon_info` state event with `live: false` — there is no separate
+// "stop" event type.
+//
+// MSC3489 itself is still unstable, so — like every other real
+// implementation (Element included) — the actual wire event types are
+// ruma's `type = "org.matrix.msc3672.beacon_info"`/
+// `"org.matrix.msc3672.beacon"` (see ruma-events-0.34's beacon_info.rs/
+// beacon.rs doc comments: "the unstable version of `m.beacon_info`
+// ([MSC3489])"), not literally `m.beacon_info`/`m.beacon`. Using ruma's
+// typed `BeaconInfoEventContent`/`BeaconEventContent` (rather than
+// hand-rolled JSON, unlike e.g. `barechat_send_poll_response`) means this
+// wire shape is exactly what ruma/other clients expect with no risk of a
+// hand-typed field name drifting from the spec.
+
+/// Starts (or restarts) this device's live-location share in a room: sends
+/// an `m.beacon_info` state event with `live: true`, state-keyed to the
+/// sender's own user id. [description] may be empty (sent as `None`).
+/// [timeout_ms] is how long the share should be considered live from now —
+/// purely informational for other clients' `is_live()` computation
+/// (`live && ts + timeout > now`, per ruma's own `BeaconInfoEventContent`
+/// helper); it does NOT stop this device from still sending `m.beacon`
+/// updates after it elapses — the Dart-side `LocationBeaconUseCase` is
+/// responsible for actually stopping the periodic sampling loop (and
+/// calling `barechat_stop_location_beacon`) when the chosen duration is up,
+/// same as it does for a manual "Stop sharing" tap. Returns the new state
+/// event's id — pass it to `barechat_send_beacon_update` as the `m.beacon`
+/// events' relation target.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_start_location_beacon(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    description: *const c_char,
+    timeout_ms: i32,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let own_id = match bc.client.as_ref().and_then(|c| c.user_id()) {
+        Some(u) => u.to_owned(),
+        None => return err_json("not logged in"),
+    };
+    let desc = unsafe { cstr(description) }.to_owned();
+    let description = if desc.trim().is_empty() { None } else { Some(desc) };
+    let timeout = Duration::from_millis(timeout_ms.max(0) as u64);
+    let content = BeaconInfoEventContent::new(description, timeout, true, None);
+    let result = bc.rt.block_on(async move {
+        room.send_state_event_for_key(&own_id, content).await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(resp) => ok_json(&resp.event_id.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// Sends one `m.beacon` position update relating back to
+/// [beacon_info_event_id] (the id `barechat_start_location_beacon`
+/// returned). [geo_uri] is a `geo:lat,lon` URI (optionally `;u=accuracy`),
+/// the same shape the pre-existing one-shot `m.location` share already
+/// uses. A real message-like timeline event, so it gets Megolm encryption
+/// for free in an encrypted room via the same `Room::send` path every other
+/// typed content (edits, replies, reactions) already uses.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_beacon_update(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    beacon_info_event_id: *const c_char,
+    geo_uri: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let event_id = match EventId::parse(unsafe { cstr(beacon_info_event_id) }) {
+        Ok(id) => id, Err(_) => return err_json("invalid beacon_info_event_id"),
+    };
+    let geo = unsafe { cstr(geo_uri) }.to_owned();
+    if geo.trim().is_empty() {
+        return err_json("geo_uri must not be empty");
+    }
+    let content = BeaconEventContent::new(event_id, geo, None);
+    let result = bc.rt.block_on(async move {
+        room.send(content).await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(inner) => ok_json(&inner.response.event_id.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+/// Stops this device's active beacon in a room: sends a fresh
+/// `m.beacon_info` state event (same per-user state key) with `live:
+/// false`. Deliberately does NOT try to read back and preserve the
+/// original description/timeout first — ruma's own `is_live()` helper
+/// (`live && ts + timeout > now`) is false the moment `live` is false
+/// regardless of what ts/timeout accompany it, so every other client
+/// correctly sees the share as over either way, and skipping the read
+/// avoids a whole extra typed-state-fetch/deserialize round trip (and its
+/// error cases — no active beacon found, cache not yet populated, etc.) for
+/// a value nothing actually consults.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_stop_location_beacon(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return e,
+    };
+    let own_id = match bc.client.as_ref().and_then(|c| c.user_id()) {
+        Some(u) => u.to_owned(),
+        None => return err_json("not logged in"),
+    };
+    let content = BeaconInfoEventContent::new(None, Duration::from_secs(0), false, None);
+    let result = bc.rt.block_on(async move {
+        room.send_state_event_for_key(&own_id, content).await.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(resp) => ok_json(&resp.event_id.to_string()),
+        Err(e) => { set_err(bc, &e); err_json(&e) }
+    }
+}
+
+// ──────────────── get single event (pinned) ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_event(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => { let _ = e; return std::ptr::null_mut(); } };
+    let eid = match ruma::EventId::parse(unsafe { cstr(event_id) }) { Ok(e) => e, Err(_) => return std::ptr::null_mut() };
+    let json = bc.rt.block_on(async {
+        match room.event(&eid, None).await {
+            Ok(ev) => {
+                let raw: serde_json::Value = match ev.kind {
+                    matrix_sdk_common::deserialized_responses::TimelineEventKind::PlainText { event } |
+                    matrix_sdk_common::deserialized_responses::TimelineEventKind::UnableToDecrypt { event, .. } =>
+                        serde_json::from_str(event.json().get()).unwrap_or_default(),
+                    matrix_sdk_common::deserialized_responses::TimelineEventKind::Decrypted(d) =>
+                        serde_json::from_str(d.event.json().get()).unwrap_or_default(),
+                };
+                let body = raw.get("content").and_then(|c| c.get("body"))
+                    .and_then(|b| b.as_str()).unwrap_or("").to_owned();
+                let sender = raw.get("sender").and_then(|s| s.as_str()).unwrap_or("").to_owned();
+                serde_json::to_string(&serde_json::json!({
+                    "event_id": eid.as_str(),
+                    "body": body,
+                    "sender": sender,
+                })).unwrap_or_default()
+            }
+            Err(_) => "{\"error\":\"not found\"}".to_owned(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// REQ-CHAT-013: who has read up to [event_id], and when — the data source
+/// for a "Message Info" sent/read breakdown. Matrix has no separate
+/// server-ack "delivered" state distinct from the event simply being
+/// accepted by the homeserver (that moment IS `origin_server_ts`, already
+/// known client-side), so this only adds the piece Matrix actually models
+/// beyond that: per-recipient public read receipts (`m.read`), loaded from
+/// the local sync-populated store (no extra network round trip). Returns a
+/// JSON array of `{"user_id":"@x:y","ts":<millis, 0 if unknown>}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_receipts(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(_) => return to_c_string("[]") };
+    let eid = match EventId::parse(unsafe { cstr(event_id) }) { Ok(e) => e, Err(_) => return to_c_string("[]") };
+    let json = bc.rt.block_on(async {
+        match room.load_event_receipts(ruma::events::receipt::ReceiptType::Read, ReceiptThread::Unthreaded, &eid).await {
+            Ok(receipts) => {
+                let arr: Vec<serde_json::Value> = receipts.into_iter().map(|(user_id, receipt)| {
+                    serde_json::json!({
+                        "user_id": user_id.to_string(),
+                        "ts": receipt.ts.map(|t| u64::from(t.get())).unwrap_or(0),
+                    })
+                }).collect();
+                serde_json::to_string(&arr).unwrap_or_else(|_| "[]".to_owned())
+            }
+            Err(_) => "[]".to_owned(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// REQ-CHAT-060: a user's last-known presence (online/unavailable/offline),
+/// read from the local store the background sync loop already populates —
+/// matrix-sdk applies any `presence` section of a `/sync` response (sent by
+/// the homeserver for users sharing a room with us, when their presence
+/// changes) into the state store automatically as part of `Client::sync_once`,
+/// so this is a local, no-network-round-trip lookup, not a fresh subscription.
+/// Returns `{"presence":"online"|"unavailable"|"offline"|"","last_active_ago":
+/// <millis, 0 if unknown>,"currently_active":bool}` — an empty `presence`
+/// string means nothing has ever been observed for this user (never online
+/// while we were syncing, or the server doesn't share it with us at all).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_presence(
+    handle: *mut BareChatClient,
+    user_id: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return to_c_string("{}") };
+    let uid = match UserId::parse(unsafe { cstr(user_id) }) { Ok(u) => u, Err(_) => return to_c_string("{}") };
+    let json = bc.rt.block_on(async {
+        match client.state_store().get_presence_event(&uid).await {
+            Ok(Some(raw)) => {
+                match raw.deserialize_as::<serde_json::Value>() {
+                    Ok(val) => {
+                        let content = val.get("content").cloned().unwrap_or_default();
+                        serde_json::json!({
+                            "presence": content.get("presence").and_then(|p| p.as_str()).unwrap_or(""),
+                            "last_active_ago": content.get("last_active_ago").and_then(|v| v.as_u64()).unwrap_or(0),
+                            "currently_active": content.get("currently_active").and_then(|v| v.as_bool()).unwrap_or(false),
+                        }).to_string()
+                    }
+                    Err(_) => "{}".to_owned(),
+                }
+            }
+            _ => "{}".to_owned(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+// ──────────────── report content ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_report_content(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+    reason: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let eid = match ruma::EventId::parse(unsafe { cstr(event_id) }) { Ok(e) => e, Err(_) => return -1 };
+    let reason_opt = if unsafe { cstr(reason) }.is_empty() { None } else { Some(unsafe { cstr(reason) }.to_owned()) };
+    let res = bc.rt.block_on(async {
+        room.report_content(eid, reason_opt).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── knock (FC #152) ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_knock(
+    handle: *mut BareChatClient,
+    room_id_or_alias: *const c_char,
+    reason: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let target = match ruma::OwnedRoomOrAliasId::try_from(unsafe { cstr(room_id_or_alias) }) {
+        Ok(t) => t,
+        Err(_) => return -1,
+    };
+    let reason_opt = if unsafe { cstr(reason) }.is_empty() { None } else { Some(unsafe { cstr(reason) }.to_owned()) };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        client.knock(target, reason_opt, vec![]).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── ignore user ────────────────
+
+/// Fresh-fetches the account's current `m.ignored_user_list` content from
+/// the server (see [barechat_get_ignored_users]'s doc comment for why a
+/// server fetch, not a local-store read, is required here). Shared by
+/// [barechat_ignore_user]/[barechat_unignore_user], which each need to
+/// read-modify-write this same content.
+async fn fetch_ignored_user_list(
+    client: &Client,
+) -> ruma::events::ignored_user_list::IgnoredUserListEventContent {
+    use ruma::events::ignored_user_list::IgnoredUserListEventContent;
+    match client.account().fetch_account_data_static::<IgnoredUserListEventContent>().await {
+        Ok(Some(raw)) => raw.deserialize().unwrap_or_default(),
+        _ => IgnoredUserListEventContent::default(),
+    }
+}
+
+/// REQ-MOD-002: adds [user_id] to the account's `m.ignored_user_list`.
+/// Deliberately does NOT use matrix-sdk's own `Account::ignore_user`
+/// convenience method — it reads the *local store's* cached copy of this
+/// list (via `Account::account_data`, not a fresh fetch) before adding the
+/// new entry and writing back, and matrix-sdk never updates that local
+/// store itself when `set_account_data` succeeds (only the next `/sync`
+/// echoing it back does). Calling ignore then unignore in quick succession
+/// — a genuinely plausible real action, "wrong person, undo that" — hits
+/// this directly: unignore's own read-modify-write, using that same stale
+/// local copy, sees a list that (locally) never had the user in it at all,
+/// so it silently no-ops instead of writing the removal to the server —
+/// caught live via tool/e2e_server_check.dart (ignore immediately followed
+/// by unignore left the user still ignored server-side). Using a fresh
+/// server fetch for the read half of this read-modify-write, exactly like
+/// [barechat_get_ignored_users] already does, fixes both directions.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_ignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+    use ruma::events::ignored_user_list::IgnoredUser;
+    let bc = unsafe { &mut *handle };
+    let uid = match UserId::parse(unsafe { cstr(user_id) }) { Ok(u) => u, Err(_) => return -1 };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        let mut content = fetch_ignored_user_list(&client).await;
+        content.ignored_users.insert(uid, IgnoredUser::new());
+        client.account().set_account_data(content).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// REQ-MOD-002: removes [user_id] from the account's `m.ignored_user_list`
+/// — see [barechat_ignore_user]'s doc comment for why this reimplements
+/// matrix-sdk's `Account::unignore_user` with a fresh server-side read
+/// instead of using it directly. Unlike ignore's insert, a remove that
+/// finds nothing to remove is still followed through as a no-op write
+/// (rather than skipped) deliberately: the fresh read already guarantees
+/// correctness, so there's no remaining reason to special-case "already
+/// not ignored" the way the buggy local-cache version needed to.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_unignore_user(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let uid = match UserId::parse(unsafe { cstr(user_id) }) { Ok(u) => u, Err(_) => return -1 };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        let mut content = fetch_ignored_user_list(&client).await;
+        content.ignored_users.remove(&uid);
+        client.account().set_account_data(content).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// REQ-MOD-002: the account's current `m.ignored_user_list` content (the
+/// same account data [barechat_ignore_user]/[barechat_unignore_user] write),
+/// as a JSON array of Matrix user id strings — e.g. `["@spammer:example.org"]`.
+/// Lets the client-side timeline filter out an ignored user's messages
+/// (matrix-sdk-ui's own Timeline widget does this natively, but this app's
+/// timeline is built from the raw `/messages` REST response — see
+/// [barechat_get_messages] — which has no such filtering), without needing
+/// a separate FFI round trip per sender to ask "is this user ignored?".
+/// Returns `[]` (not an error) when logged out or the account data doesn't
+/// exist yet (nobody has ever been ignored) — both are "ignore nobody",
+/// not a failure.
+///
+/// Uses [fetch_ignored_user_list] — a fresh server fetch, NOT the local
+/// store's [Account::account_data] — for the same reason
+/// [barechat_ignore_user]/[barechat_unignore_user] do: see that function's
+/// doc comment. Caught live via a real homeserver round trip in
+/// tool/e2e_server_check.dart (this exact call immediately after
+/// `barechat_ignore_user` returning `[]` some of the time), not a
+/// hypothetical.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_ignored_users(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return to_c_string("[]") };
+    let ids: Vec<String> = bc.rt.block_on(async {
+        fetch_ignored_user_list(&client).await.ignored_users.keys().map(|u| u.to_string()).collect()
+    });
+    to_c_string(&serde_json::to_string(&ids).unwrap_or_else(|_| "[]".to_owned()))
+}
+
+// ──────────────── session info ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_access_token(handle: *mut BareChatClient) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    match client_or_int(bc).ok().and_then(|c| c.access_token()) {
+        Some(t) => CString::new(t).unwrap_or_default().into_raw(),
+        None => std::ptr::null_mut(),
+    }
+}
+
+// ──────────────── session export/reimport (REQ-ROOM-025) ────────────────
+//
+// Scope decision (see requirements/audit/spaces_rooms.xml's REQ-ROOM-025
+// entry): "session" here means exactly what session.json already stores —
+// homeserver + MatrixSession (user_id, device_id, access_token,
+// refresh_token; see save_session/load_session above) — NOT a full
+// account-data/message-history export, and NOT MSC4108 QR-code/rendezvous
+// login (this codebase has no existing QR/rendezvous infrastructure to
+// build that on top of). The goal is letting a user move an
+// already-logged-in session to another device/reinstall without
+// re-entering credentials, via a simple "export an encrypted file, import
+// it elsewhere" mechanism.
+//
+// An exported session file is at least as sensitive as the access token
+// itself (whoever has it can act as this device), so it is ALWAYS
+// encrypted at rest with a user-supplied passphrase — never plaintext,
+// never just base64:
+//   - PBKDF2-HMAC-SHA256 (600_000 iterations — OWASP's 2023 minimum
+//     recommendation for PBKDF2-SHA256) derives a 256-bit key from the
+//     passphrase + a random 16-byte salt.
+//   - ChaCha20Poly1305 (a random 96-bit nonce per export) authenticated-
+//     encrypts the serialized SavedSession — the exact same bytes
+//     save_session/load_session already read and write as session.json, so
+//     a decrypted export is byte-for-byte restorable via the existing
+//     save_session helper (see barechat_import_session below).
+// Both primitives are already transitive dependencies of matrix-sdk-
+// crypto's own vodozemac dependency (`cargo tree -p matrix-sdk-crypto`
+// shows chacha20poly1305/pbkdf2/sha2/base64 at these exact resolved
+// versions) — pinned as direct dependencies in Cargo.toml at those same
+// versions, so this introduces no new crypto backend.
+//
+// What this deliberately does NOT carry over: E2EE room-key/crypto-store
+// state (the sqlite store's crypto tables — Olm/Megolm sessions, device
+// identity keys). A session restored this way keeps the SAME device_id but
+// starts with an empty local crypto store, so previously-encrypted room
+// history won't decrypt until new keys arrive (key backup/re-verification —
+// unchanged from what already happens today if a device's local store is
+// ever lost). Room names/topics and other room state are plain
+// (unencrypted) state events even in encrypted rooms, so they sync and
+// display correctly regardless of crypto-store continuity — exactly what
+// REQ-ROOM-025's own <verify> clause asks this to prove ("verify room names
+// are preserved with correct encoding").
+
+const SESSION_EXPORT_FORMAT: &str = "barechat-session-export-v1";
+const SESSION_EXPORT_KDF: &str = "pbkdf2-hmac-sha256";
+const SESSION_EXPORT_ITERATIONS: u32 = 600_000;
+const SESSION_EXPORT_SALT_LEN: usize = 16;
+
+/// On-disk/on-wire shape of an exported session file. Every binary field is
+/// base64 (standard alphabet) so the whole thing is a plain JSON text file —
+/// easy to inspect, and trivial for file_picker's save/pick-file APIs (which
+/// this project already uses for theme export/import, see
+/// lib/barechat/ui/theme_settings.dart) to write/read as a `.bcsession` file.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SessionExportFile {
+    format: String,
+    kdf: String,
+    kdf_iterations: u32,
+    salt: String,
+    nonce: String,
+    ciphertext: String,
+}
+
+/// PBKDF2-HMAC-SHA256(passphrase, salt, iterations) -> 256-bit AEAD key.
+fn derive_export_key(passphrase: &str, salt: &[u8], iterations: u32) -> [u8; 32] {
+    let mut key = [0u8; 32];
+    pbkdf2::pbkdf2_hmac::<sha2::Sha256>(passphrase.as_bytes(), salt, iterations, &mut key);
+    key
+}
+
+/// Encrypt `saved` (homeserver + MatrixSession) into a `SessionExportFile`,
+/// serialized as JSON text. Never returns the plaintext session in the
+/// error path — encryption itself (`ChaCha20Poly1305::encrypt`) essentially
+/// cannot fail for a fresh key/nonce, but serialization theoretically could.
+fn encrypt_saved_session(saved: &SavedSession, passphrase: &str) -> Result<String, String> {
+    use chacha20poly1305::{aead::{Aead, AeadCore, KeyInit, OsRng, rand_core::RngCore}, ChaCha20Poly1305, Key};
+    let plaintext = serde_json::to_vec(saved).map_err(|e| e.to_string())?;
+    let mut salt = [0u8; SESSION_EXPORT_SALT_LEN];
+    OsRng.fill_bytes(&mut salt);
+    let key_bytes = derive_export_key(passphrase, &salt, SESSION_EXPORT_ITERATIONS);
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(&key_bytes));
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let ciphertext = cipher
+        .encrypt(&nonce, plaintext.as_ref())
+        .map_err(|_| "Encryption failed".to_string())?;
+    let file = SessionExportFile {
+        format: SESSION_EXPORT_FORMAT.to_owned(),
+        kdf: SESSION_EXPORT_KDF.to_owned(),
+        kdf_iterations: SESSION_EXPORT_ITERATIONS,
+        salt: BASE64_STANDARD.encode(salt),
+        nonce: BASE64_STANDARD.encode(nonce),
+        ciphertext: BASE64_STANDARD.encode(ciphertext),
+    };
+    serde_json::to_string(&file).map_err(|e| e.to_string())
+}
+
+/// Reverse of [encrypt_saved_session]. Every failure mode (malformed JSON,
+/// unrecognized format, corrupt base64, wrong passphrase — AEAD decryption
+/// fails closed, it never silently returns garbage) collapses to a short,
+/// user-facing message; none of them ever include the raw crypto error text
+/// (which could leak ciphertext/key material into logs).
+fn decrypt_session_export(export_json: &str, passphrase: &str) -> Result<SavedSession, String> {
+    use chacha20poly1305::{aead::{Aead, KeyInit}, ChaCha20Poly1305, Key, Nonce};
+    let file: SessionExportFile = serde_json::from_str(export_json)
+        .map_err(|_| "Not a valid BareChat session export file".to_string())?;
+    if file.format != SESSION_EXPORT_FORMAT {
+        return Err("Unrecognized session export format".to_string());
+    }
+    let salt = BASE64_STANDARD.decode(&file.salt).map_err(|_| "Corrupt export file".to_string())?;
+    let nonce_bytes = BASE64_STANDARD.decode(&file.nonce).map_err(|_| "Corrupt export file".to_string())?;
+    let ciphertext = BASE64_STANDARD.decode(&file.ciphertext).map_err(|_| "Corrupt export file".to_string())?;
+    if nonce_bytes.len() != 12 {
+        return Err("Corrupt export file".to_string());
+    }
+    let key_bytes = derive_export_key(passphrase, &salt, file.kdf_iterations);
+    let cipher = ChaCha20Poly1305::new(Key::from_slice(&key_bytes));
+    let nonce = Nonce::from_slice(&nonce_bytes);
+    let plaintext = cipher
+        .decrypt(nonce, ciphertext.as_ref())
+        .map_err(|_| "Incorrect passphrase, or the file is corrupted".to_string())?;
+    serde_json::from_slice(&plaintext).map_err(|_| "Corrupt export file".to_string())
+}
+
+/// Export the currently logged-in session as a passphrase-encrypted JSON
+/// blob (see module doc comment above) for the UI to hand to file_picker's
+/// save-file flow. Reads the LIVE client's session
+/// (`client.matrix_auth().session()`) rather than whatever happens to be on
+/// disk at this instant, so this can never race a just-completed login/
+/// token-refresh that spawn_session_listener hasn't flushed to
+/// session.json yet.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_export_session(
+    handle: *mut BareChatClient,
+    passphrase: *const c_char,
+) -> *mut c_char {
+    let bc = unsafe { &*handle };
+    let passphrase = unsafe { cstr(passphrase) };
+    if passphrase.is_empty() {
+        return to_c_string(&serde_json::json!({"error": "A passphrase is required"}).to_string());
+    }
+    let client = match client_or_int(bc) {
+        Ok(c) => c,
+        Err(_) => return to_c_string(&serde_json::json!({"error": "Not logged in"}).to_string()),
+    };
+    let session = match client.matrix_auth().session() {
+        Some(s) => s,
+        None => return to_c_string(&serde_json::json!({"error": "No active session to export"}).to_string()),
+    };
+    let saved = SavedSession { homeserver: client.homeserver().to_string(), session };
+    match encrypt_saved_session(&saved, passphrase) {
+        Ok(json) => to_c_string(&json),
+        Err(e) => to_c_string(&serde_json::json!({"error": e}).to_string()),
+    }
+}
+
+/// The reverse of [barechat_export_session]: decrypts an exported session
+/// file and writes it to `db_path/session.json` in EXACTLY the shape
+/// [save_session] already produces (reusing that helper directly), so a
+/// plain `barechat_init(db_path)` call right after this restores the
+/// session the same way restarting the app after a normal login always has
+/// (`client.restore_session` — see barechat_init's own doc comment).
+///
+/// Deliberately takes a bare `db_path` string rather than a `handle`: this
+/// has to run BEFORE any `Client`/store exists at that path — barechat_init
+/// reads session.json once, at construction time — so there is no live
+/// `BareChatClient` to attach to yet (the Dart caller picks a fresh,
+/// not-yet-used local-storage path first, exactly like
+/// AccountManager.beginAddAccount already does for a normal "add account"
+/// login, then calls this, then calls `init(dbPath: ...)`).
+///
+/// `store_key` is the at-rest key of the store this session is being imported
+/// INTO (base64, or empty for none) — not the export's own passphrase, which
+/// is a separate argument. Without it the imported access token would land on
+/// disk in plaintext next to an otherwise-encrypted store, and stay that way
+/// until the next token rotation happened to rewrite it.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_import_session(
+    db_path: *const c_char,
+    export_json: *const c_char,
+    passphrase: *const c_char,
+    store_key: *const c_char,
+) -> *mut c_char {
+    let db_path = unsafe { cstr(db_path) };
+    let export_json = unsafe { cstr(export_json) };
+    let passphrase = unsafe { cstr(passphrase) };
+    let store_key = if store_key.is_null() { None } else { decode_store_key(unsafe { cstr(store_key) }) };
+    if db_path.is_empty() {
+        return to_c_string(&serde_json::json!({"error": "No local storage path"}).to_string());
+    }
+    let saved = match decrypt_session_export(export_json, passphrase) {
+        Ok(s) => s,
+        Err(e) => return to_c_string(&serde_json::json!({"error": e}).to_string()),
+    };
+    if let Err(e) = std::fs::create_dir_all(db_path) {
+        return to_c_string(&serde_json::json!({"error": format!("Could not prepare local storage: {e}")}).to_string());
+    }
+    save_session(db_path, &saved.homeserver, &saved.session, store_key.as_ref());
+    to_c_string(&serde_json::json!({
+        "ok": true,
+        "homeserver": saved.homeserver,
+        "user_id": saved.session.meta.user_id.to_string(),
+    }).to_string())
+}
+
+#[cfg(test)]
+mod session_export_tests {
+    use super::*;
+    // REQ-ROOM-025 (session export/reimport): both re-exported at the top
+    // level of matrix_sdk (see its lib.rs) — SessionMeta from
+    // matrix-sdk-base, SessionTokens from matrix_sdk::authentication.
+    // MatrixSession (imported at crate level above) is just `{ meta:
+    // SessionMeta, tokens: SessionTokens }`, so a test can build one
+    // directly without a real login. Only used by tests, hence imported
+    // here rather than at crate level (would otherwise warn as unused on a
+    // plain non-test build).
+    use matrix_sdk::{SessionMeta, SessionTokens};
+
+    /// `Result::expect_err` requires `T: Debug` — deliberately NOT derived
+    /// on `SavedSession` (it embeds `MatrixSession`, whose own `Debug` impl
+    /// intentionally redacts tokens via `finish_non_exhaustive`; adding a
+    /// derive here isn't worth the risk of a future field accidentally
+    /// becoming Debug-printable). This does the same "must be Err" check
+    /// without requiring that bound.
+    fn assert_err(result: Result<SavedSession, String>, msg: &str) -> String {
+        match result {
+            Err(e) => e,
+            Ok(_) => panic!("{msg}"),
+        }
+    }
+
+    fn sample_saved_session(user: &str, device: &str, token: &str) -> SavedSession {
+        SavedSession {
+            // Never actually contacted by any test below — `.homeserver_url()`
+            // skips homeserver discovery entirely (matrix-sdk's
+            // HomeserverConfig::HomeserverUrl branch just parses the URL, no
+            // network call — see client/builder/homeserver_config.rs), so
+            // this can be any syntactically valid URL.
+            homeserver: "http://127.0.0.1:1/".to_owned(),
+            session: MatrixSession {
+                meta: SessionMeta {
+                    user_id: UserId::parse(user).unwrap(),
+                    device_id: device.into(),
+                },
+                tokens: SessionTokens { access_token: token.to_owned(), refresh_token: None },
+            },
+        }
+    }
+
+    // ── at-rest store encryption ──────────────────────────────────────
+    //
+    // These cover the store key itself, the encrypted session.json that sits
+    // beside the sqlite store, and store_state's legacy detection. The one
+    // thing they deliberately do NOT cover is matrix-sdk's own encryption of
+    // the sqlite rows: that is matrix-sdk-store-encryption's job and it has
+    // its own tests, and exercising it here would mean standing up a real
+    // Client (network, tokio, a multi-gigabyte dependency graph) to assert
+    // something upstream already guarantees. What IS ours, and is tested, is
+    // that the key reaches it in the right form and that we never hand a key
+    // to a store that was created without one.
+
+    fn temp_store_dir(tag: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_store_enc_{tag}_{}", line!()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    fn test_key(fill: u8) -> [u8; 32] {
+        [fill; 32]
+    }
+
+    #[test]
+    fn decode_store_key_accepts_exactly_32_bytes() {
+        let key = test_key(7);
+        let encoded = BASE64_STANDARD.encode(key);
+        assert_eq!(decode_store_key(&encoded), Some(key));
+    }
+
+    #[test]
+    fn decode_store_key_rejects_anything_but_32_bytes() {
+        // Silently padding or truncating a wrong-length key would produce a
+        // store openable by a key the caller never chose, so every one of
+        // these must be a hard None rather than a best effort.
+        assert_eq!(decode_store_key(""), None, "empty means 'no encryption', not a key");
+        assert_eq!(decode_store_key(&BASE64_STANDARD.encode([0u8; 16])), None, "too short");
+        assert_eq!(decode_store_key(&BASE64_STANDARD.encode([0u8; 64])), None, "too long");
+        assert_eq!(decode_store_key("not base64 at all !!"), None, "not decodable");
+    }
+
+    #[test]
+    fn session_at_rest_roundtrips_under_the_same_key() {
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_secret_at_rest");
+        let key = test_key(1);
+        let text = encrypt_session_at_rest(&saved, &key).unwrap();
+        let back = decrypt_session_at_rest(&text, &key).expect("same key must decrypt");
+        assert_eq!(back.session.tokens.access_token, "tok_secret_at_rest");
+        assert_eq!(back.session.meta.device_id.as_str(), "DEVICE1");
+        assert_eq!(back.homeserver, saved.homeserver);
+    }
+
+    // covers: REQ-E2EE-014 C1
+    #[test]
+    fn session_at_rest_hides_the_access_token_on_disk() {
+        // The whole point: the file must not contain the token, the user id,
+        // or anything else lifted straight out of the plaintext.
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_needle_12345");
+        let text = encrypt_session_at_rest(&saved, &test_key(2)).unwrap();
+        assert!(!text.contains("tok_needle_12345"), "token leaked into the encrypted file");
+        assert!(!text.contains("@alice:example.org"), "user id leaked into the encrypted file");
+        assert!(text.contains(SESSION_AT_REST_FORMAT), "format tag must be readable");
+    }
+
+    // covers: REQ-E2EE-014 C3
+    #[test]
+    fn session_at_rest_fails_closed_on_the_wrong_key() {
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_secret");
+        let text = encrypt_session_at_rest(&saved, &test_key(3)).unwrap();
+        // AEAD authentication: a wrong key is rejected, never decrypted into
+        // plausible-looking garbage that would then be "restored".
+        assert!(decrypt_session_at_rest(&text, &test_key(4)).is_none());
+    }
+
+    #[test]
+    fn the_two_encrypted_session_formats_do_not_accept_each_others_files() {
+        // A user-facing export (passphrase, 600k PBKDF2) and an at-rest
+        // session (raw key, no KDF) are both "an encrypted SavedSession" and
+        // could easily be confused. Distinct format tags mean each reader
+        // rejects the other's file immediately instead of failing somewhere
+        // deeper with a misleading "wrong passphrase".
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_secret");
+        let key = test_key(5);
+        let at_rest = encrypt_session_at_rest(&saved, &key).unwrap();
+        let export = encrypt_saved_session(&saved, "a typed passphrase").unwrap();
+
+        assert!(decrypt_session_at_rest(&export, &key).is_none(), "at-rest reader took an export");
+        assert_err(
+            decrypt_session_export(&at_rest, "a typed passphrase"),
+            "export reader took an at-rest file",
+        );
+    }
+
+    #[test]
+    fn save_and_load_session_roundtrip_encrypted() {
+        let dir = temp_store_dir("roundtrip");
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_on_disk");
+        let key = test_key(6);
+
+        save_session(&dir, &saved.homeserver, &saved.session, Some(&key));
+
+        let raw = std::fs::read_to_string(session_file(&dir)).unwrap();
+        assert!(!raw.contains("tok_on_disk"), "session.json still holds the token in the clear");
+
+        let loaded = load_session(&dir, Some(&key)).expect("must load with the right key");
+        assert_eq!(loaded.session.tokens.access_token, "tok_on_disk");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // covers: REQ-E2EE-014 C4
+    #[test]
+    fn a_plaintext_session_from_an_older_build_still_loads_with_a_key() {
+        // Upgrade path: a store written before at-rest encryption existed has
+        // a plaintext session.json. Refusing it would log the user out on
+        // upgrade for no reason, so load_session accepts both shapes.
+        let dir = temp_store_dir("legacy_session");
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_legacy");
+        save_session(&dir, &saved.homeserver, &saved.session, None);
+
+        let loaded = load_session(&dir, Some(&test_key(8))).expect("plaintext must still load");
+        assert_eq!(loaded.session.tokens.access_token, "tok_legacy");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_encrypted_session_without_a_key_returns_none_rather_than_a_broken_session() {
+        let dir = temp_store_dir("no_key");
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_secret");
+        save_session(&dir, &saved.homeserver, &saved.session, Some(&test_key(9)));
+
+        assert!(load_session(&dir, None).is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn store_state_reports_a_fresh_directory_as_absent() {
+        let dir = temp_store_dir("fresh");
+        assert_eq!(store_state(&dir), (false, false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn store_state_reports_a_marked_store_as_encrypted() {
+        let dir = temp_store_dir("marked");
+        write_store_marker(&dir);
+        assert_eq!(store_state(&dir), (true, true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn store_state_flags_a_pre_encryption_store_as_needing_migration() {
+        // THE case this whole mechanism exists for. A database with no marker
+        // is a store from a build that predates at-rest encryption. Opening
+        // it with a key would make matrix-sdk create a fresh store cipher and
+        // then hash/encrypt around rows written without one — orphaning them
+        // silently. store_state must report (exists, NOT encrypted) so the
+        // caller stops and decides.
+        let dir = temp_store_dir("legacy_db");
+        std::fs::write(
+            Path::new(&dir).join(matrix_sdk::STATE_STORE_DATABASE_NAME),
+            b"not really sqlite, only its presence matters here",
+        )
+        .unwrap();
+
+        assert_eq!(store_state(&dir), (true, false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_stale_marker_scheme_is_not_treated_as_encrypted() {
+        // A marker written by a future build with a different at-rest scheme
+        // must not be read as "encrypted under the scheme I know", or we
+        // would hand a v1 key to a v2 store.
+        let dir = temp_store_dir("future_scheme");
+        std::fs::write(
+            store_marker_path(&dir),
+            serde_json::to_string(&StoreMarker { scheme: "store-cipher-key-v99".to_owned() })
+                .unwrap(),
+        )
+        .unwrap();
+
+        let (_, encrypted) = store_state(&dir);
+        assert!(!encrypted, "an unknown scheme must not pass as the current one");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn encrypt_decrypt_roundtrip_with_correct_passphrase() {
+        let saved = sample_saved_session("@alice:example.org", "DEVICE1", "tok_abc123_secret");
+        let exported = encrypt_saved_session(&saved, "correct horse battery staple").unwrap();
+
+        // The access token must never appear in the clear anywhere in the
+        // exported file — proves this is real encryption, not base64/no-op.
+        assert!(!exported.contains("tok_abc123_secret"));
+        assert!(!exported.to_lowercase().contains("alice"));
+
+        let restored = decrypt_session_export(&exported, "correct horse battery staple")
+            .expect("correct passphrase must decrypt");
+        assert_eq!(restored.homeserver, saved.homeserver);
+        assert_eq!(restored.session.meta.user_id, saved.session.meta.user_id);
+        assert_eq!(restored.session.meta.device_id, saved.session.meta.device_id);
+        assert_eq!(restored.session.tokens.access_token, saved.session.tokens.access_token);
+    }
+
+    #[test]
+    fn decrypt_fails_with_wrong_passphrase() {
+        let saved = sample_saved_session("@bob:example.org", "DEVICE2", "tok_xyz789_secret");
+        let exported = encrypt_saved_session(&saved, "right passphrase").unwrap();
+
+        let err = assert_err(
+            decrypt_session_export(&exported, "wrong passphrase"),
+            "wrong passphrase must not decrypt",
+        );
+        assert!(err.to_lowercase().contains("passphrase"));
+    }
+
+    #[test]
+    fn decrypt_rejects_malformed_or_foreign_json() {
+        let err = assert_err(
+            decrypt_session_export(r#"{"not":"a session export"}"#, "whatever"),
+            "a JSON object missing every expected field must not parse as a valid export",
+        );
+        assert!(!err.is_empty());
+
+        let err2 = assert_err(
+            decrypt_session_export("not even json", "whatever"),
+            "non-JSON input must be rejected, not panic",
+        );
+        assert!(!err2.is_empty());
+    }
+
+    #[test]
+    fn decrypt_rejects_tampered_ciphertext() {
+        // AEAD authentication must catch bit-flipped ciphertext (not just
+        // "wrong passphrase") — otherwise a corrupted file could silently
+        // decrypt to garbage instead of failing closed.
+        let saved = sample_saved_session("@eve:example.org", "DEVICE3", "tok_tamper_secret");
+        let exported = encrypt_saved_session(&saved, "some passphrase").unwrap();
+        let mut file: SessionExportFile = serde_json::from_str(&exported).unwrap();
+        let mut ciphertext = BASE64_STANDARD.decode(&file.ciphertext).unwrap();
+        ciphertext[0] ^= 0xFF;
+        file.ciphertext = BASE64_STANDARD.encode(ciphertext);
+        let tampered = serde_json::to_string(&file).unwrap();
+
+        assert_err(
+            decrypt_session_export(&tampered, "some passphrase"),
+            "tampered ciphertext must fail AEAD authentication",
+        );
+    }
+
+    /// REQ-ROOM-025's own <verify> clause: "Export and reimport session;
+    /// verify room names are preserved with correct encoding." Room
+    /// names/state sync correctly purely because the restored session can
+    /// authenticate and sync at all — this proves the restore half of that
+    /// end-to-end (export -> decrypt -> save_session -> the exact same
+    /// barechat_init restore path -> a Client that reports the right
+    /// identity), without needing a live homeserver: `.homeserver_url()`
+    /// skips discovery entirely (see sample_saved_session's doc comment),
+    /// so both the "original" and "restored" clients below build offline.
+    #[tokio::test]
+    async fn export_import_round_trip_restores_a_working_session() {
+        let saved = sample_saved_session("@carol:example.org", "ORIGDEVICE", "tok_roundtrip_secret");
+        let passphrase = "a horse a horse my kingdom for a horse";
+        let exported = encrypt_saved_session(&saved, passphrase).unwrap();
+
+        let target_dir = std::env::temp_dir().join(format!("bc_session_import_test_{}", line!()));
+        let _ = std::fs::remove_dir_all(&target_dir);
+        let target_path = target_dir.to_str().unwrap().to_owned();
+
+        // Exactly what barechat_import_session does: decrypt, then persist
+        // via the same save_session helper barechat_login/register/refresh
+        // already use.
+        let decrypted = decrypt_session_export(&exported, passphrase).expect("decrypt with correct passphrase");
+        std::fs::create_dir_all(&target_path).unwrap();
+        save_session(&target_path, &decrypted.homeserver, &decrypted.session, None);
+
+        // Exactly what barechat_init does on a restart with a saved session:
+        // load_session, then build with homeserver_url + restore_session.
+        let loaded = load_session(&target_path, None).expect("session.json should exist and parse after import");
+        assert_eq!(loaded.homeserver, saved.homeserver);
+
+        let client = Client::builder()
+            .homeserver_url(&loaded.homeserver)
+            .sqlite_store(Path::new(&target_path), None)
+            .handle_refresh_tokens()
+            .build()
+            .await
+            .expect("build must succeed offline (homeserver_url skips discovery)");
+        client.restore_session(loaded.session).await.expect("restore_session must succeed");
+
+        assert_eq!(client.user_id(), Some(saved.session.meta.user_id.as_ref()));
+        assert_eq!(client.access_token().as_deref(), Some(saved.session.tokens.access_token.as_str()));
+
+        drop(client);
+        let _ = std::fs::remove_dir_all(&target_path);
+    }
+
+    /// A hand-rolled mock homeserver capable of answering an actual
+    /// `/_matrix/client/v3/sync` request — extends the exact same raw-TCP
+    /// HTTP/1.1 technique `make_client_tests::serve_forever` already
+    /// established (see its own doc comment, above in this file, for the
+    /// hard-won lessons about keep-alive connections and
+    /// `ClientBuilder::build()`'s own probing behavior) rather than a
+    /// different one. This is what closes REQ-ROOM-025's remaining gap: an
+    /// imported session actually completing a `/sync` round trip against a
+    /// real (if mock) HTTP endpoint and getting real room state back, not
+    /// just an offline identity check.
+    ///
+    /// Unlike `make_client_tests`' server — which only ever sees simple GETs
+    /// with no body (well-known/versions probes) — a fresh
+    /// e2e-encryption-enabled `Client` restoring a brand-new, empty crypto
+    /// store also sends a `POST /_matrix/client/v3/keys/upload` (uploading
+    /// this "device"'s identity/one-time keys) as part of `sync_once`'s own
+    /// `send_outgoing_requests()` call, found empirically while developing
+    /// this test rather than from documentation. That request DOES carry a
+    /// `Content-Length` body that must be fully drained before the next
+    /// request on the same keep-alive connection can be parsed correctly —
+    /// skipping it would corrupt the framing of whatever request comes next
+    /// on that connection, which might be the very `/sync` call this test
+    /// cares about. Any path this mock doesn't specifically recognize (e.g.
+    /// that `keys/upload` call) gets a harmless `{}`: matrix-sdk logs, but
+    /// never propagates, a deserialization failure there, since it's
+    /// wrapped in `if let Err(e) = ...send_outgoing_requests().await {
+    /// error!(...) }` (see `Client::sync_once`'s own source).
+    mod mock_sync_server {
+        use std::sync::Arc;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        /// Accepts connections in a loop until the listener itself is
+        /// dropped/aborted, handing each one to [handle_connection] with its
+        /// own clone of `sync_body` (the canned JSON to answer any
+        /// `/_matrix/client/{v3,r0}/sync` request with, regardless of query
+        /// string).
+        pub async fn serve_forever(listener: TcpListener, sync_body: Arc<str>) {
+            loop {
+                let (socket, _) = match listener.accept().await {
+                    Ok(x) => x,
+                    Err(_) => return,
+                };
+                let sync_body = sync_body.clone();
+                tokio::spawn(handle_connection(socket, sync_body));
+            }
+        }
+
+        /// Serves every request on a single accepted connection with
+        /// HTTP/1.1 keep-alive, in a loop, until the client itself closes
+        /// it. Correctly frames each request (reads exactly
+        /// `Content-Length` body bytes, not just the header block) so a
+        /// POST with a body (e.g. `keys/upload`) followed by a GET (the
+        /// actual `/sync`) on the same connection doesn't desynchronize
+        /// request parsing.
+        async fn handle_connection(mut socket: tokio::net::TcpStream, sync_body: Arc<str>) {
+            let mut buf = vec![0u8; 8192];
+            let mut pending = String::new();
+            loop {
+                // Read (accumulating across reads) until a full request's
+                // headers have arrived, reusing any leftover bytes already
+                // buffered from a previous iteration first.
+                let header_end = loop {
+                    if let Some(idx) = pending.find("\r\n\r\n") {
+                        break idx + 4;
+                    }
+                    match socket.read(&mut buf).await {
+                        Ok(0) => return, // client closed the connection — done
+                        Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        Err(_) => return,
+                    }
+                };
+                let headers = pending[..header_end].to_string();
+                let content_length: usize = headers
+                    .lines()
+                    .find_map(|l| {
+                        l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().to_owned())
+                    })
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(0);
+                // Keep reading until the full body (if any) has arrived too
+                // — required to correctly frame the NEXT request pipelined
+                // on this same keep-alive connection.
+                while pending.len() < header_end + content_length {
+                    match socket.read(&mut buf).await {
+                        Ok(0) => return,
+                        Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        Err(_) => return,
+                    }
+                }
+                let path = headers
+                    .lines()
+                    .next()
+                    .and_then(|line| line.split_whitespace().nth(1))
+                    .unwrap_or("")
+                    .to_string();
+                pending.drain(..header_end + content_length); // keep any bytes of a pipelined next request
+
+                // Any path other than the actual sync endpoint gets the same
+                // minimal valid `/_matrix/client/versions` body
+                // `make_client_tests::handle_connection` already uses as its
+                // own fallback. Found necessary empirically: `Client::send`
+                // itself (not just the swallowed-error
+                // `send_outgoing_requests()` crypto path) fetches and caches
+                // `/_matrix/client/versions` before routing ANY typed
+                // request — including the `/sync` call this test cares
+                // about — to decide which spec-version path to use, so a
+                // bare `{}` there surfaced as a real, propagated
+                // `sync_once` failure ("missing field `versions`"), not a
+                // silently-logged one.
+                let body: &str = if path.starts_with("/_matrix/client/v3/sync")
+                    || path.starts_with("/_matrix/client/r0/sync")
+                {
+                    &sync_body
+                } else {
+                    "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}"
+                };
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                    body.len()
+                );
+                if socket.write_all(response.as_bytes()).await.is_err() { return; }
+                if socket.write_all(body.as_bytes()).await.is_err() { return; }
+                if socket.flush().await.is_err() { return; }
+            }
+        }
+    }
+
+    /// REQ-ROOM-025's own `<verify>` clause, the rest of it: closes exactly
+    /// the gap `export_import_round_trip_restores_a_working_session` (above)
+    /// documented as still open — that test proves a reimported session has
+    /// the right IDENTITY offline, but never exercises a real `/sync`
+    /// network round trip, so it never directly proved "the restored
+    /// session can actually sync". This test reuses the identical export ->
+    /// decrypt -> `save_session` -> `load_session` -> `.homeserver_url(...)
+    /// .restore_session(...)` sequence, but this time points
+    /// `.homeserver_url()` at a real listening socket (this test's own mock
+    /// server, [mock_sync_server]) instead of an unreachable placeholder,
+    /// then calls `client.sync_once()` — the exact same underlying
+    /// matrix-sdk primitive both `barechat_sync` and `barechat_sync_start`
+    /// call in production (see either's doc comment) — against it, and
+    /// asserts the resulting client's local room state actually contains
+    /// the joined room with the correct name, sourced from a real `/sync`
+    /// HTTP response body rather than anything constructed in-process.
+    /// Bounded by an explicit `tokio::time::timeout`, same defensive pattern
+    /// as `make_client_tests`, so a wrong assumption about the request flow
+    /// is a clean, fast failure rather than a hang.
+    #[tokio::test]
+    async fn export_import_round_trip_can_sync_after_reimport() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind mock homeserver");
+        let self_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+
+        let room_id_str = "!syncedroom:localhost";
+        // Deliberately non-ASCII (Latin-1 supplement + CJK + an emoji outside
+        // the BMP, i.e. a real 4-byte UTF-8 sequence/surrogate pair) — this
+        // ID's own `<verify>` clause specifically calls out "room names are
+        // preserved with correct encoding", not just "preserved", so a
+        // plain-ASCII name would leave that half of the claim unexercised.
+        let room_name = "Réimported Room 日本語 🎉";
+        let sync_body: std::sync::Arc<str> = serde_json::json!({
+            "next_batch": "s_mock_after_reimport_1",
+            "rooms": {
+                "join": {
+                    room_id_str: {
+                        "state": {
+                            "events": [{
+                                "content": { "name": room_name },
+                                "event_id": "$mockroomname1:localhost",
+                                "origin_server_ts": 1_700_000_000_000i64,
+                                "sender": "@dave:example.org",
+                                "state_key": "",
+                                "type": "m.room.name",
+                            }],
+                        },
+                    },
+                },
+            },
+        })
+        .to_string()
+        .into();
+
+        let server = tokio::spawn(mock_sync_server::serve_forever(listener, sync_body));
+
+        // Exactly export_import_round_trip_restores_a_working_session's own
+        // setup, except the exported session points at this test's own mock
+        // server instead of the unreachable placeholder — `.homeserver_url()`
+        // parses whatever URL it's given without validating reachability
+        // (see sample_saved_session's doc comment), so pointing it at a real
+        // socket here doesn't change anything about that step; it only
+        // matters once `sync_once` actually tries to talk to it below.
+        let mut saved = sample_saved_session("@dave:example.org", "SYNCDEVICE", "tok_sync_secret");
+        saved.homeserver = self_url;
+        let passphrase = "a horse a horse my kingdom for a synced horse";
+        let exported = encrypt_saved_session(&saved, passphrase).unwrap();
+
+        let target_dir = std::env::temp_dir().join(format!("bc_session_sync_import_test_{}", line!()));
+        let _ = std::fs::remove_dir_all(&target_dir);
+        let target_path = target_dir.to_str().unwrap().to_owned();
+
+        let decrypted = decrypt_session_export(&exported, passphrase).expect("decrypt with correct passphrase");
+        std::fs::create_dir_all(&target_path).unwrap();
+        save_session(&target_path, &decrypted.homeserver, &decrypted.session, None);
+
+        let loaded = load_session(&target_path, None).expect("session.json should exist and parse after import");
+
+        let client = Client::builder()
+            .homeserver_url(&loaded.homeserver)
+            .sqlite_store(Path::new(&target_path), None)
+            .handle_refresh_tokens()
+            .build()
+            .await
+            .expect("build must succeed offline (homeserver_url skips discovery)");
+        client.restore_session(loaded.session).await.expect("restore_session must succeed");
+
+        // 45s rather than make_client_tests' 20s: unlike that test's plain
+        // well-known/versions probes, this `sync_once()` call also drives a
+        // brand-new e2e-encryption Olm machine's own outgoing requests
+        // (device/one-time key generation and signing) before the actual
+        // `/sync` round trip — real CPU-bound crypto work, not just network
+        // I/O, so this bound has to cover that too on a CPU-contended host.
+        // Found empirically to occasionally exceed 20s purely from host
+        // load (this project's own documented "heavily shared machine"
+        // flakiness pattern — see REQ-ROOM-025's own audit evidence for a
+        // prior instance), not from any actual hang.
+        let sync_result = tokio::time::timeout(
+            std::time::Duration::from_secs(45),
+            client.sync_once(SyncSettings::default()),
+        )
+        .await;
+        server.abort();
+
+        let sync_response = sync_result
+            .expect(
+                "sync_once did not finish within 45s against the mock homeserver — it likely \
+                 expects more/different HTTP traffic than this mock provides",
+            )
+            .expect("sync_once should succeed against the mock homeserver");
+
+        let room_id = RoomId::parse(room_id_str).expect("valid mock room id");
+        assert!(
+            sync_response.rooms.joined.contains_key(&room_id),
+            "the sync response should report the mock room as joined"
+        );
+        let room = client.get_room(&room_id).expect(
+            "the client's local room state should contain the joined room after sync_once — \
+             this is the actual proof that a reimported session can sync, not just that it has \
+             the right identity",
+        );
+        assert_eq!(
+            room.name().as_deref(),
+            Some(room_name),
+            "the room's name should be populated from the m.room.name state event the mock \
+             server's /sync response carried"
+        );
+
+        drop(client);
+        let _ = std::fs::remove_dir_all(&target_path);
+    }
+}
+
+// ──────────────── polls (MSC3381) ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_poll_response(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    poll_event_id: *const c_char,
+    answer_ids_json: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let event_id = match ruma::EventId::parse(unsafe { cstr(poll_event_id) }) { Ok(e) => e, Err(_) => return -1 };
+    let answers: Vec<String> = match serde_json::from_str(unsafe { cstr(answer_ids_json) }) {
+        Ok(a) => a, Err(_) => return -1,
+    };
+    let content = serde_json::json!({
+        "m.relates_to": { "rel_type": "m.reference", "event_id": event_id },
+        "m.selections": answers,
+    });
+    bc.rt.block_on(async {
+        room.send_raw("m.poll.response", content).await.ok()
+    });
+    0
+}
+
+// ──────────────── power levels ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_user_power_level(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    user_id: *const c_char,
+    power_level: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let uid = match UserId::parse(unsafe { cstr(user_id) }) { Ok(u) => u, Err(_) => return -1 };
+    let level = ruma::Int::new(power_level as i64).unwrap_or_default();
+    let res = bc.rt.block_on(async { room.update_power_levels(vec![(&uid, level)]).await });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── notification settings (push) ────────────────
+
+/// Read the user-defined notification mode for a room. Returns JSON
+/// `{"mode":"all"|"mentions"|"mute"}` or `{"mode":null}` when no
+/// user-defined rule exists (the server default applies).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_room_notification_mode(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+) -> *mut c_char {
+    use matrix_sdk::notification_settings::RoomNotificationMode;
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return err_json("not logged in") };
+    let rid = match RoomId::parse(unsafe { cstr(room_id) }) { Ok(r) => r, Err(_) => return err_json("invalid room_id") };
+    let json = bc.rt.block_on(async {
+        // Use the cached NotificationSettings so locally-set push rules are
+        // visible without waiting for a sync round-trip.
+        let settings = notification_settings_or_init(bc, client).await;
+        match settings.get_user_defined_room_notification_mode(&rid).await {
+            Some(m) => serde_json::json!({ "mode": match m {
+                RoomNotificationMode::AllMessages => "all",
+                RoomNotificationMode::MentionsAndKeywordsOnly => "mentions",
+                RoomNotificationMode::Mute => "mute",
+            }}).to_string(),
+            None => serde_json::json!({ "mode": null }).to_string(),
+        }
+    });
+    CString::new(json).unwrap_or_default().into_raw()
+}
+
+/// Set the notification mode for a room: 0 = all messages,
+/// 1 = mentions & keywords only, 2 = mute.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_room_notification_mode(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    mode: i32,
+) -> i32 {
+    use matrix_sdk::notification_settings::RoomNotificationMode;
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return -1 };
+    let rid = match RoomId::parse(unsafe { cstr(room_id) }) { Ok(r) => r, Err(_) => return -1 };
+    let mode = match mode {
+        0 => RoomNotificationMode::AllMessages,
+        1 => RoomNotificationMode::MentionsAndKeywordsOnly,
+        _ => RoomNotificationMode::Mute,
+    };
+    let res = bc.rt.block_on(async {
+        let settings = notification_settings_or_init(bc, client).await;
+        settings.set_room_notification_mode(&rid, mode).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// Remove a mute for a room, restoring the default mode.
+/// is_encrypted / is_one_to_one: 0 or 1 — used to compute the default.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_unmute_room(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    is_encrypted: i32,
+    is_one_to_one: i32,
+) -> i32 {
+    use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne};
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return -1 };
+    let rid = match RoomId::parse(unsafe { cstr(room_id) }) { Ok(r) => r, Err(_) => return -1 };
+    let res = bc.rt.block_on(async {
+        let settings = notification_settings_or_init(bc, client).await;
+        settings.unmute_room(&rid, IsEncrypted::from(is_encrypted != 0), IsOneToOne::from(is_one_to_one != 0)).await
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── room tags (favourite / low priority / archived) ────────────────
+
+/// REQ-ROOM-030/REQ-FIND-009: this app's own custom room tag for "archived".
+/// Matrix's spec only defines m.favourite/m.lowpriority/m.server_notice —
+/// there is no standard "archived room" concept — so, like this app's own
+/// im.barechat.story event type (see STORY_TYPE), archived state rides on a
+/// reverse-DNS-namespaced custom tag rather than the `u.*` user-tag prefix
+/// (which is Matrix's convention for user-organized folders, a different
+/// concept) or an invented `m.*` tag (that namespace is spec-reserved).
+const ARCHIVED_TAG_NAME: &str = "im.barechat.archived";
+
+/// Whether [room] currently carries the [ARCHIVED_TAG_NAME] tag. Unlike
+/// `Room::is_favourite()`/`is_low_priority()`, matrix-sdk-base does NOT
+/// cache this synchronously (its `RoomNotableTags` bitflag only tracks the
+/// two spec tags), so this reads the full tag map via the async
+/// `Room::tags()` instead. Best-effort: a local-store read error (the same
+/// store every other room field already lives in, so this should be rare)
+/// is treated as "not archived" rather than failing the whole room list.
+async fn is_room_archived(room: &Room) -> bool {
+    room.tags().await
+        .ok()
+        .flatten()
+        .is_some_and(|tags| tags.contains_key(&TagName::from(ARCHIVED_TAG_NAME)))
+}
+
+/// Mark/unmark a room as archived (server-side custom `im.barechat.archived`
+/// tag). Mirrors [barechat_set_room_favourite]/[barechat_set_room_low_priority]
+/// exactly, except it goes through the generic `Room::set_tag`/`remove_tag`
+/// (favourite/low-priority have dedicated `set_is_favourite`/
+/// `set_is_low_priority` helpers in matrix-sdk; a custom tag has no such
+/// helper).
+/// is_archived: 1 = set tag, 0 = remove it.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_room_archived(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    is_archived: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let res = bc.rt.block_on(async {
+        if is_archived != 0 {
+            room.set_tag(TagName::from(ARCHIVED_TAG_NAME), TagInfo::new()).await.map(|_| ())
+        } else {
+            room.remove_tag(TagName::from(ARCHIVED_TAG_NAME)).await.map(|_| ())
+        }
+    });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// Mark/unmark a room as favourite (server-side m.favourite tag).
+/// is_favourite: 1 = set tag, 0 = remove it.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_room_favourite(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    is_favourite: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let res = bc.rt.block_on(async { room.set_is_favourite(is_favourite != 0, None).await });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+/// Mark/unmark a room as low priority (server-side m.lowpriority tag).
+/// is_low_priority: 1 = set tag, 0 = remove it.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_set_room_low_priority(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    is_low_priority: i32,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let res = bc.rt.block_on(async { room.set_is_low_priority(is_low_priority != 0, None).await });
+    if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+}
+
+// ──────────────── server-side message search ────────────────
+
+/// Search messages across all joined rooms using the Matrix /search endpoint.
+/// Returns a JSON array of `{"room_id","event_id","sender","body","ts"}`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_search_messages(
+    handle: *mut BareChatClient,
+    query: *const c_char,
+    _limit: i32,
+) -> *mut c_char {
+    use ruma::api::client::search::search_events;
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return err_json("not logged in") };
+    let query = unsafe { cstr(query) }.to_owned();
+
+    let mut criteria = search_events::v3::Criteria::new(query);
+    criteria.keys = Some(vec![search_events::v3::SearchKeys::ContentBody]);
+    criteria.order_by = Some(search_events::v3::OrderBy::Recent);
+    criteria.include_state = Some(false);
+    criteria.event_context = search_events::v3::EventContext::new();
+
+    let mut categories = search_events::v3::Categories::new();
+    categories.room_events = Some(criteria);
+
+    let res = bc.rt.block_on(async {
+        let req = search_events::v3::Request::new(categories);
+        client.send(req).await.map_err(|e| e.to_string())
+    });
+
+    let json = match res {
+        Ok(response) => {
+            let results = response.search_categories.room_events.results;
+            let mut out = Vec::new();
+            for r in results {
+                let raw = match r.result { Some(raw) => raw, None => continue };
+                let json = match serde_json::from_str::<serde_json::Value>(raw.json().get()) {
+                    Ok(v) => v, Err(_) => continue,
+                };
+                let event_type = json.get("type").and_then(|t| t.as_str()).unwrap_or("");
+                if event_type != "m.room.message" { continue; }
+                let content = json.get("content").cloned().unwrap_or_default();
+                let body = content.get("body").and_then(|b| b.as_str()).unwrap_or("").to_owned();
+                if body.trim().is_empty() { continue; }
+                let room_id = json.get("room_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                let event_id = json.get("event_id").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                let sender = json.get("sender").and_then(|v| v.as_str()).unwrap_or("").to_owned();
+                let ts = json.get("origin_server_ts").and_then(|v| v.as_u64()).unwrap_or(0);
+                out.push(serde_json::json!({
+                    "room_id": room_id, "event_id": event_id,
+                    "sender": sender, "body": body, "ts": ts,
+                }));
+            }
+            CString::new(serde_json::to_string(&serde_json::Value::Array(out)).unwrap_or_default()).unwrap_or_default().into_raw()
+        }
+        Err(e) => { set_err(bc, e); err_json("search failed") }
+    };
+    json
+}
+
+// ──────────────── stories (REQ-CHAT-016 / REQ-MISC-018) ────────────────
+//
+// Ephemeral photo/video posts with viewer lists. Upstream FluffyChat dropped
+// its own Stories feature years ago after issues FC #258/#265/#267/#268/
+// #269/#270/#272/#274/#275/#276/#287/#520 (all stale since 2023) — this is
+// an original redesign informed by what those issues said was wrong with
+// that implementation, not a port of it.
+//
+// One dedicated Matrix room per user who posts a story, custom room type
+// `im.barechat.story` (ruma's extensible RoomType — same `RoomType::from`
+// pattern barechat_create_space already uses for `RoomType::Space`),
+// created lazily on first use, invite-only (RoomPreset::PrivateChat, same
+// preset barechat_create_space uses), creator at PL100 by Matrix default.
+// Always encrypted BEFORE anything is ever posted: enable_encryption() is
+// called right after create_room and before the room id is ever returned to
+// Dart — the direct, by-construction fix for FC #520 ("first stories appear
+// to be unencrypted").
+//
+// A story item is a plain `m.room.message` with `msgtype:
+// "im.barechat.story"` sent via room.send() (auto-encrypted, since the room
+// is always encrypted by construction) — see fetch_story_items for the
+// exact content shape read back out, and FC #269's fix (redacted items are
+// reported honestly, never silently dropped) in particular.
+//
+// "Seen" bookkeeping (barechat_mark_story_seen) is local-only, stored under
+// Client::state_store()'s generic custom-value KV table — the same
+// per-account sqlite store the session itself already lives in (every store
+// backend, including matrix-sdk-sqlite, implements get/set_custom_value) —
+// rather than server-side account_data. The contract requires this call be
+// synchronous and network-free, which a `PUT /account_data` round trip could
+// never be. Documented tradeoff: "seen" state is per-device, not synced
+// across this user's other sessions the way account_data would be —
+// acceptable for a local read-marker with no correctness requirement beyond
+// "don't keep re-notifying this device about a story it already opened".
+// The same KV table also caches this account's own story room id (see
+// find_own_story_room) — needed because a room this account JUST created is,
+// for a moment, a bare local stub (room_type/power_levels aren't populated
+// until the next sync lands), so the room_type scan the contract specifies
+// can't yet recognize it as "mine" if ensure_story_room is called again
+// before that sync happens. The scan itself is still the canonical/durable
+// mechanism (needed on a fresh session/device where this local cache is
+// empty but the room has already synced down from a previous device) — the
+// cache is purely a fast path that also closes this same-session race.
+
+/// The literal string is reused for two distinct purposes by design (see the
+/// contract in the module doc above): it is both the room's custom
+/// `creation_content.room_type` AND every story message's `msgtype`.
+const STORY_TYPE: &str = "im.barechat.story";
+const STORY_WINDOW_MILLIS: u64 = 24 * 60 * 60 * 1000;
+const STORY_ROOM_ID_CACHE_KEY: &[u8] = b"im.barechat.own_story_room_id";
+
+/// Finds this account's own story room — fast local-cache lookup first (see
+/// module doc above for why), falling back to scanning joined rooms for one
+/// already owned by this user (`creation_content.room_type ==
+/// "im.barechat.story"` and this account at PL100 — the room creator
+/// default — which is how "my story room" is distinguished from someone
+/// else's story room this account has merely been invited to view, also a
+/// joined/invited `im.barechat.story`-typed room, but at a lower power
+/// level there). Caches the id on a successful scan hit too.
+async fn find_own_story_room(client: &Client, own_id: &UserId) -> Option<Room> {
+    if let Ok(Some(cached)) = client.state_store().get_custom_value(STORY_ROOM_ID_CACHE_KEY).await {
+        if let Ok(cached_str) = String::from_utf8(cached) {
+            if let Ok(rid) = RoomId::parse(&cached_str) {
+                if let Some(room) = client.get_room(&rid) {
+                    return Some(room);
+                }
+            }
+        }
+    }
+    for room in client.joined_rooms() {
+        if room.room_type().as_ref().map(|t| t.as_str()) != Some(STORY_TYPE) { continue; }
+        let level = room.get_user_power_level(own_id).await.unwrap_or(UserPowerLevel::Int(ruma::Int::from(0)));
+        if level >= ruma::Int::from(100) {
+            let _ = client.state_store()
+                .set_custom_value(STORY_ROOM_ID_CACHE_KEY, room.room_id().to_string().into_bytes())
+                .await;
+            return Some(room);
+        }
+    }
+    None
+}
+
+/// Idempotent: returns this account's own story room if one already exists,
+/// otherwise creates a fresh encrypted `im.barechat.story` room and returns
+/// that. Shared by barechat_ensure_story_room and barechat_invite_story_viewer
+/// (which must ensure a room exists before it can invite anyone into it).
+async fn ensure_story_room_impl(client: &Client) -> Result<Room, String> {
+    let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
+    if let Some(room) = find_own_story_room(client, &own_id).await {
+        return Ok(room);
+    }
+
+    let mut creation_content = create_room::v3::CreationContent::new();
+    creation_content.room_type = Some(RoomType::from(STORY_TYPE));
+    let raw_creation_content = ruma::serde::Raw::new(&creation_content).map_err(|e| e.to_string())?;
+
+    let mut req = create_room::v3::Request::new();
+    req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+    req.creation_content = Some(raw_creation_content);
+
+    let room = client.create_room(req).await.map_err(|e| e.to_string())?;
+    // Must be encrypted before anything is ever posted (FC #520) — done here,
+    // before this function (and therefore ensure_story_room/
+    // invite_story_viewer's job result) ever returns to Dart.
+    room.enable_encryption().await.map_err(|e| e.to_string())?;
+    let _ = client.state_store()
+        .set_custom_value(STORY_ROOM_ID_CACHE_KEY, room.room_id().to_string().into_bytes())
+        .await;
+    Ok(room)
+}
+
+/// Fetches [room]'s story items from the last 24h directly from the server
+/// (`/messages`, backward from the latest event) with a client-side time
+/// filter — 100 events is far more than any real account posts to one story
+/// room in a rolling 24h window, so a single page is enough.
+///
+/// A story room is always encrypted (by construction — see
+/// ensure_story_room_impl), so on the wire every real story item arrives as
+/// a bare `m.room.encrypted` envelope, not `m.room.message` — a raw
+/// `/messages` fetch (unlike matrix-sdk's own timeline/event-cache API)
+/// never decrypts anything for you. This was a real, found-via-live-E2E-test
+/// bug in an earlier version of this function: filtering directly on
+/// `type == "m.room.message"` silently matched zero events for every story
+/// ever posted, since the wire type is always `m.room.encrypted`. Fixed by
+/// decrypting each `m.room.encrypted` envelope (`Room::decrypt_event`, the
+/// same primitive matrix-sdk's own timeline uses internally) before
+/// inspecting its real (inner) type/content. Redaction is checked on the
+/// OUTER envelope first, before attempting decryption — a redacted
+/// encrypted event has its ciphertext stripped, so decrypting it would
+/// merely fail and (without this ordering) wrongly look identical to
+/// "undecryptable for some other reason" rather than "redacted"; checking
+/// first preserves FC #269's fix (a redacted item is reported with
+/// `"redacted": true` and no media fields, never silently dropped).
+async fn fetch_story_items(client: &Client, room: &Room) -> Result<Vec<serde_json::Value>, String> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+    let cutoff = now.saturating_sub(STORY_WINDOW_MILLIS);
+
+    let mut req = get_message_events::v3::Request::new(room.room_id().to_owned(), Direction::Backward);
+    req.limit = UInt::new(100).unwrap_or_default();
+    let response = client.send(req).await.map_err(|e| e.to_string())?;
+
+    let mut items = Vec::new();
+    for raw in &response.chunk {
+        let Ok(outer) = serde_json::from_str::<serde_json::Value>(raw.json().get()) else { continue };
+        let outer_type = outer.get("type").and_then(|t| t.as_str()).unwrap_or("");
+        if outer_type != "m.room.message" && outer_type != "m.room.encrypted" { continue; }
+
+        let ts = outer.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
+        if ts < cutoff { continue; }
+
+        let event_id = raw.get_field::<String>("event_id").ok().flatten().unwrap_or_default();
+        let sender = raw.get_field::<String>("sender").ok().flatten().unwrap_or_default();
+
+        // Redaction check on the OUTER envelope, before any decryption
+        // attempt — see the doc comment above for why the order matters.
+        let outer_content_empty = outer.get("content").and_then(|c| c.as_object()).map(|o| o.is_empty()).unwrap_or(true);
+        let redacted = outer.get("unsigned").and_then(|u| u.get("redacted_because")).is_some() || outer_content_empty;
+        if redacted {
+            items.push(serde_json::json!({
+                "event_id": event_id, "sender": sender, "ts": ts, "redacted": true,
+            }));
+            continue;
+        }
+
+        // Decrypt m.room.encrypted envelopes to reach the real (inner)
+        // im.barechat.story content. cast_ref_unchecked is the same pattern
+        // matrix-sdk's own Room::try_decrypt_event uses internally — safe
+        // here because `outer_type` was already confirmed to be
+        // "m.room.encrypted" JSON, matching the target type's wire shape.
+        let content: serde_json::Value = if outer_type == "m.room.encrypted" {
+            let encrypted_raw = raw.cast_ref_unchecked::<ruma::events::room::encrypted::OriginalSyncRoomEncryptedEvent>();
+            let Ok(decrypted) = room.decrypt_event(encrypted_raw, None).await else { continue };
+            let Ok(inner) = serde_json::from_str::<serde_json::Value>(decrypted.raw().json().get()) else { continue };
+            if inner.get("type").and_then(|t| t.as_str()) != Some("m.room.message") { continue; }
+            inner.get("content").cloned().unwrap_or(serde_json::Value::Null)
+        } else {
+            outer.get("content").cloned().unwrap_or(serde_json::Value::Null)
+        };
+
+        // Confirm this is actually one of ours (not some other m.room.message
+        // that happens to land in this room) before reporting it as a story.
+        let is_story = content.as_object()
+            .and_then(|o| o.get("msgtype"))
+            .and_then(|m| m.as_str())
+            == Some(STORY_TYPE);
+        if !is_story { continue; }
+
+        items.push(serde_json::json!({
+            "event_id": event_id,
+            "sender": sender,
+            "ts": ts,
+            "story_media_msgtype": content.get("story_media_msgtype").cloned().unwrap_or(serde_json::Value::Null),
+            "file": content.get("file").cloned().unwrap_or(serde_json::Value::Null),
+            "info": content.get("info").cloned().unwrap_or(serde_json::Value::Null),
+            "overlay_text": content.get("story_overlay_text").cloned().unwrap_or(serde_json::Value::Null),
+            "overlay_dx": content.get("story_overlay_dx").cloned().unwrap_or(serde_json::Value::Null),
+            "overlay_dy": content.get("story_overlay_dy").cloned().unwrap_or(serde_json::Value::Null),
+            "redacted": false,
+        }));
+    }
+    Ok(items)
+}
+
+/// Idempotent room bootstrap: returns this account's own story room,
+/// creating (and encrypting) one on first use.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_ensure_story_room(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "ensure_story_room", async move {
+        let room = ensure_story_room_impl(&client).await?;
+        Ok(serde_json::json!({"room_id": room.room_id().to_string()}).to_string())
+    })
+}
+
+/// Uploads [data] into [room_id] (room-aware — see upload_bytes_for_room;
+/// always the encrypted `file` shape here, since a story room is always
+/// encrypted) and posts it as an `im.barechat.story` message.
+/// [story_media_msgtype] is `"m.image"` or `"m.video"`. `overlay_text` empty
+/// means no overlay; `overlay_dx`/`overlay_dy` of exactly -1.0 mean "not
+/// set" (a sentinel, not `Option<f64>`, since that can't cross the C ABI).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_post_story(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    data: *const u8,
+    len: i32,
+    mime_type: *const c_char,
+    filename: *const c_char,
+    story_media_msgtype: *const c_char,
+    overlay_text: *const c_char,
+    overlay_dx: f64,
+    overlay_dy: f64,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let mime_str = unsafe { cstr(mime_type) }.to_owned();
+    let fname = if filename.is_null() { String::new() } else { unsafe { cstr(filename) }.to_owned() };
+    let media_msgtype = unsafe { cstr(story_media_msgtype) }.to_owned();
+    let overlay = if overlay_text.is_null() { String::new() } else { unsafe { cstr(overlay_text) }.to_owned() };
+    let data_vec = unsafe { std::slice::from_raw_parts(data, len.max(0) as usize) }.to_vec();
+    let data_len = data_vec.len();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "post_story", async move {
+        let upload_json = upload_bytes_for_room(&client, &room, data_vec, mime_str.clone(), fname).await?;
+        let upload_val: serde_json::Value = serde_json::from_str(&upload_json).map_err(|e| e.to_string())?;
+
+        let mut data_obj = serde_json::Map::new();
+        data_obj.insert("story_media_msgtype".to_string(), serde_json::json!(media_msgtype));
+        if let Some(file) = upload_val.get("file") {
+            data_obj.insert("file".to_string(), file.clone());
+        } else if let Some(url) = upload_val.get("url") {
+            // Defensive fallback only — a story room is always encrypted by
+            // construction (ensure_story_room_impl), so upload_bytes_for_room
+            // should always take the `file` branch here in practice.
+            data_obj.insert("url".to_string(), url.clone());
+        }
+        data_obj.insert("info".to_string(), serde_json::json!({
+            "mimetype": mime_str, "size": data_len,
+        }));
+        if !overlay.is_empty() {
+            data_obj.insert("story_overlay_text".to_string(), serde_json::json!(overlay));
+        }
+        if overlay_dx >= 0.0 {
+            data_obj.insert("story_overlay_dx".to_string(), serde_json::json!(overlay_dx));
+        }
+        if overlay_dy >= 0.0 {
+            data_obj.insert("story_overlay_dy".to_string(), serde_json::json!(overlay_dy));
+        }
+
+        let body = if media_msgtype == "m.video" { "Sent a video story".to_string() } else { "Sent a photo story".to_string() };
+        let msgtype = MessageType::new(STORY_TYPE, body, data_obj).map_err(|e| e.to_string())?;
+        let content = RoomMessageEventContent::new(msgtype);
+        let sent = room.send(content).await.map_err(|e| e.to_string())?;
+        Ok(serde_json::json!({"event_id": sent.response.event_id.to_string()}).to_string())
+    })
+}
+
+/// Invites [user_id] to view this account's story, creating the story room
+/// first if this is the very first invite ever sent.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_invite_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let uid_str = unsafe { cstr(user_id) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "invite_story_viewer", async move {
+        let uid = UserId::parse(&uid_str).map_err(|_| "invalid user id".to_string())?;
+        let room = ensure_story_room_impl(&client).await?;
+        room.invite_user_by_id(&uid).await.map_err(|e| e.to_string())?;
+        Ok(r#"{"ok":true}"#.to_string())
+    })
+}
+
+/// Kicks [user_id] from this account's own story room. Errors if this
+/// account has never posted a story (no room to remove anyone from) —
+/// unlike invite, there is nothing sensible to auto-create here.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_remove_story_viewer(handle: *mut BareChatClient, user_id: *const c_char) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let uid_str = unsafe { cstr(user_id) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "remove_story_viewer", async move {
+        let uid = UserId::parse(&uid_str).map_err(|_| "invalid user id".to_string())?;
+        let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
+        let room = find_own_story_room(&client, &own_id).await.ok_or_else(|| "no story room".to_string())?;
+        room.kick_user(&uid, None).await.map_err(|e| e.to_string())?;
+        Ok(r#"{"ok":true}"#.to_string())
+    })
+}
+
+/// Everyone currently invited-or-joined to this account's own story room
+/// (excluding self). An empty list (not an error) when this account has
+/// never posted a story — nothing to configure visibility for yet, which is
+/// a normal state for REQ-MISC-018's settings screen to render, not a
+/// failure.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_list_story_viewers(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "list_story_viewers", async move {
+        let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
+        let Some(room) = find_own_story_room(&client, &own_id).await else {
+            return Ok(serde_json::json!({"viewers": []}).to_string());
+        };
+        let members = room.members_no_sync(RoomMemberships::empty()).await.map_err(|e| e.to_string())?;
+        let viewers: Vec<serde_json::Value> = members.iter()
+            .filter(|m| m.user_id().as_str() != own_id.as_str())
+            .filter(|m| { let ms = m.membership().to_string(); ms == "join" || ms == "invite" })
+            .map(|m| serde_json::json!({
+                "user_id": m.user_id().as_str(),
+                "display_name": m.display_name(),
+                "avatar_url": m.avatar_url().map(|u| u.to_string()),
+            }))
+            .collect();
+        Ok(serde_json::json!({"viewers": viewers}).to_string())
+    })
+}
+
+/// One entry per *other* user whose story room this account is a member of
+/// (invited or joined) with at least one story posted in the last 24h.
+/// `has_unseen` compares the room's latest story item against whatever
+/// barechat_mark_story_seen last recorded for it.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "story_feed", async move {
+        let own_id = client.user_id().ok_or_else(|| "not logged in".to_string())?.to_owned();
+        let mut candidates = client.joined_rooms();
+        candidates.extend(client.invited_rooms());
+
+        let mut authors = Vec::new();
+        for room in candidates {
+            if room.room_type().as_ref().map(|t| t.as_str()) != Some(STORY_TYPE) { continue; }
+            let my_level = room.get_user_power_level(&own_id).await.unwrap_or(UserPowerLevel::Int(ruma::Int::from(0)));
+            if my_level >= ruma::Int::from(100) { continue; } // this account's OWN story room, not "another user"'s
+
+            let members = room.members_no_sync(RoomMemberships::empty()).await.map_err(|e| e.to_string())?;
+            let Some(owner) = members.iter().find(|m| {
+                matches!(m.power_level(), UserPowerLevel::Infinite) || m.power_level() >= ruma::Int::from(100)
+            }) else { continue };
+
+            let items = fetch_story_items(&client, &room).await?;
+            let Some(latest) = items.first() else { continue };
+            let latest_ts = latest.get("ts").and_then(|t| t.as_u64()).unwrap_or(0);
+            let latest_event_id = latest.get("event_id").and_then(|t| t.as_str()).unwrap_or("").to_string();
+
+            let seen_key = format!("im.barechat.story_seen:{}", room.room_id());
+            let seen_event_id = client.state_store().get_custom_value(seen_key.as_bytes()).await.ok()
+                .flatten()
+                .and_then(|b| String::from_utf8(b).ok());
+            let has_unseen = seen_event_id.as_deref() != Some(latest_event_id.as_str());
+
+            authors.push(serde_json::json!({
+                "room_id": room.room_id().to_string(),
+                "user_id": owner.user_id().as_str(),
+                "display_name": owner.display_name(),
+                "avatar_url": owner.avatar_url().map(|u| u.to_string()),
+                "latest_ts": latest_ts,
+                "has_unseen": has_unseen,
+            }));
+        }
+        Ok(serde_json::json!({"authors": authors}).to_string())
+    })
+}
+
+/// This story room's items from the last 24h — see fetch_story_items.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_get_story_items(handle: *mut BareChatClient, room_id: *const c_char) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let room = match room_or_int(bc, unsafe { cstr(room_id) }) { Ok(r) => r, Err(e) => return e };
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    spawn_async_job(bc, "get_story_items", async move {
+        let items = fetch_story_items(&client, &room).await?;
+        Ok(serde_json::json!({"items": items}).to_string())
+    })
+}
+
+/// Local-only (no network) "seen up to this event" bookkeeping for
+/// [room_id] — see the module doc comment above for why this is stored under
+/// Client::state_store()'s custom-value table rather than account_data.
+/// Synchronous like barechat_redact: this is small local disk I/O, not a
+/// network round trip, so there is nothing to poll.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_mark_story_seen(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let rid = unsafe { cstr(room_id) }.to_owned();
+    let eid = unsafe { cstr(event_id) }.to_owned();
+    let client = match client_or_int(bc) { Ok(c) => c.clone(), Err(_) => return -1 };
+
+    let key = format!("im.barechat.story_seen:{}", rid);
+    let res = bc.rt.block_on(async {
+        client.state_store().set_custom_value(key.as_bytes(), eid.into_bytes()).await
+    });
+    match res { Ok(_) => 0, Err(e) => { set_err(bc, e); -1 } }
+}
+
+ffi_core::ffi_room_str!(BareChatClient, barechat_delete_story, |room: Room, eid: String| async move {
+    let eid = EventId::parse(eid).map_err(|_| "invalid event id".to_string())?;
+    room.redact(&eid, None, None).await.map_err(|e| e.to_string())
+});
+
+// ──────────────── free ────────────────
+
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_free_string(s: *mut c_char) {
+    if !s.is_null() {
+        unsafe { drop(CString::from_raw(s)); }
+    }
+}
+
+// ──────────────── e2ee root-cause diagnostic (agent/e2ee-rootcause) ────────────────
+//
+// Narrow, decisive measurement of why the RECEIVING side of E2EE never
+// decrypts (see task brief — a previous pass proved SENDING works: a real
+// m.room.encrypted event with megolm ciphertext lands on the server, but
+// the recipient's local crypto store shows zero Olm sessions and only ONE
+// known device (almost certainly its own), meaning /keys/query never
+// brought the other side's device list in. This test reuses the exact
+// production helpers (make_client, register_with_uia_loop, and the same
+// create_room/enable_encryption/send_raw/sync_once calls
+// barechat_create_room/barechat_send_message/barechat_sync use) against
+// the REAL, external, not-ours homeserver at 127.0.0.1:8449 (server_name
+// "localhost"), with two freshly-registered `bc_`-prefixed accounts, and
+// RUST_LOG turned up so matrix-sdk-crypto's own tracing tells us whether
+// /keys/query was ever issued, and if so what it returned.
+#[cfg(test)]
+mod e2ee_rootcause_diagnostic {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_e2ee_rootcause_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-e2ee-rootcause".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        client
+    }
+
+    /// Drives `client.sync_once()` in a tight loop `rounds` times, exactly
+    /// the same primitive barechat_sync/barechat_sync_start use in
+    /// production (see either's own doc comment) — this is what's supposed
+    /// to drive the crypto machine's `send_outgoing_requests()` (and thus
+    /// any pending `/keys/query`), per matrix-sdk-0.18.0's own
+    /// `Client::sync_once` source at client/mod.rs:2835.
+    async fn pump_sync(client: &Client, rounds: usize, label: &str) {
+        let mut token: Option<String> = None;
+        for i in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            match client.sync_once(settings).await {
+                Ok(resp) => {
+                    // Direct measurement of the SyncResponse's own `to_device`
+                    // field (matrix-sdk-base-0.18.0 src/sync.rs:59,
+                    // `Vec<ProcessedToDeviceEvent>`) — bypasses whatever log
+                    // target matrix-sdk-crypto/base do or don't emit at, so
+                    // this can't be a logging-filter gap.
+                    eprintln!(
+                        "[diag:{label}] sync_once round {i} ok, next_batch={}, to_device.len()={}, rooms.joined={}",
+                        resp.next_batch, resp.to_device.len(), resp.rooms.joined.len()
+                    );
+                    token = Some(resp.next_batch);
+                }
+                Err(e) => eprintln!("[diag:{label}] sync_once round {i} FAILED: {e}"),
+            }
+        }
+    }
+
+    /// Point 3 of the post-fix verification: does OUR OWN race exist?
+    ///
+    /// The reference test above gives Erin two sync rounds after Frank joins
+    /// before she sends, which is headroom a real user's create -> invite ->
+    /// type -> send sequence does not guarantee. This one removes exactly that
+    /// headroom and changes nothing else: Erin sends the instant Frank has
+    /// joined, without syncing to observe the join.
+    ///
+    /// Why it matters: share_room_key picks its recipients from the LOCAL state
+    /// store (matrix-sdk-base-0.18.0/src/client.rs:1021) and never fetches. If
+    /// Erin has not yet processed Frank's m.room.member event, she shares the
+    /// key with nobody -- and that SUCCEEDS, silently. This test measures how
+    /// many of Frank's devices Erin knows at the moment of sending, which is
+    /// the number that decides whether the message is readable.
+    ///
+    /// Deliberately measured, not the field this project already got wrong:
+    /// SyncResponse.to_device.len() CANNOT see room-key delivery, because
+    /// matrix-sdk-crypto's receive_sync_changes returns room keys in a separate
+    /// Vec<RoomKeyInfo> (machine/mod.rs:1728) that never reaches
+    /// SyncResponse.to_device. It reads 0 whether decryption works or not. The
+    /// only honest signal is whether Frank can read the plaintext body.
+    ///
+    /// Run with:
+    ///   cargo test --lib e2ee_rootcause_diagnostic::send_immediately -- --nocapture --test-threads=1
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_immediately_after_join_without_sync_headroom() {
+        init_logging();
+        let suffix = unique_suffix();
+        let erin_user = format!("bc_race_a_{}", suffix);
+        let frank_user = format!("bc_race_b_{}", suffix);
+        let password = "e2ee-race-diag-pw-1!";
+
+        let erin = register_fresh(&erin_user, password, &temp_store("race_a")).await;
+        let frank = register_fresh(&frank_user, password, &temp_store("race_b")).await;
+        let frank_id = frank.user_id().expect("frank has a user id").to_owned();
+        eprintln!("[race] erin={:?} frank={:?}", erin.user_id(), frank.user_id());
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-e2ee-race-{}", suffix));
+        req.invite = vec![frank_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = erin.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        eprintln!("[race] room {room_id} created, encryption enabled");
+
+        // Erin needs the room in her local store at all, or send has nothing to
+        // send to. This is not the headroom under test -- the headroom is the
+        // sync round that lets her observe Frank's JOIN, and that is what we omit.
+        pump_sync(&erin, 2, "race-erin-post-create").await;
+
+        frank.join_room_by_id(&room_id).await.expect("frank joins");
+        // Frank MUST get his own sync rounds here, and this is not headroom for
+        // the thing under test -- it is what lets Frank's client upload its
+        // device_keys at all. The homeserver's maintainer pointed out the
+        // chicken-and-egg: a member's devices can only appear in anyone's
+        // /keys/query AFTER that member has uploaded them. Omitting this made an
+        // earlier version of this test remove TWO variables while claiming to
+        // remove one, so "0 devices" could equally have meant "Frank never
+        // uploaded" rather than "Erin never queried". Keeping it isolates the
+        // variable actually under test: Erin's own opportunity to observe the
+        // join and query for his devices.
+        pump_sync(&frank, 2, "race-frank-post-join").await;
+        eprintln!("[race] frank joined AND synced (device_keys uploaded); erin does NOT sync before sending");
+
+        // THE MEASUREMENT, taken at the moment of sending.
+        let members_at_send = erin
+            .state_store()
+            .get_user_ids(&room_id, RoomMemberships::ACTIVE)
+            .await
+            .unwrap_or_default();
+        let devices_at_send = erin.encryption().get_user_devices(&frank_id).await.map(|d| d.devices().count());
+        eprintln!("[race] AT SEND TIME: erin's local members={:?}", members_at_send);
+        eprintln!("[race] AT SEND TIME: erin knows {:?} device(s) for frank", devices_at_send);
+
+        let erin_room = erin.get_room(&room_id).expect("erin has the room locally");
+        match erin_room
+            .send_raw("m.room.message", serde_json::json!({"msgtype":"m.text","body":"race probe"}))
+            .await
+        {
+            Ok(r) => eprintln!("[race] send SUCCEEDED: event_id={}", r.response.event_id),
+            Err(e) => eprintln!("[race] send FAILED: {e}"),
+        }
+
+        // Generous receive window: we are asking whether the key EVER arrives,
+        // not how fast. A pass here with a slow arrival is still a pass.
+        pump_sync(&frank, 6, "race-frank-recv").await;
+
+        let frank_room = frank.get_room(&room_id).expect("frank has the room locally");
+        let mut opts = MessagesOptions::backward();
+        opts.limit = ruma::UInt::new(10).unwrap();
+        let msgs = frank_room.messages(opts).await.expect("frank fetches messages");
+        let mut readable = false;
+        for ev in &msgs.chunk {
+            let v: serde_json::Value = match serde_json::to_value(ev.raw().json()) {
+                Ok(v) => v, Err(_) => continue,
+            };
+            let body = v.pointer("/content/body").and_then(|b| b.as_str()).unwrap_or("");
+            let ty = v.pointer("/type").and_then(|b| b.as_str()).unwrap_or("");
+            eprintln!("[race] frank sees type={ty} body={body:?}");
+            if body == "race probe" { readable = true; }
+        }
+
+        eprintln!("[race] === VERDICT ===");
+        eprintln!("[race] devices known to erin at send time: {:?}", devices_at_send);
+        eprintln!(
+            "[race] frank could read the plaintext: {} -- {}",
+            readable,
+            if readable {
+                "NO RACE: sending without sync headroom still delivered a usable key"
+            } else {
+                "RACE CONFIRMED: key shared with too few devices, message unreadable"
+            }
+        );
+    }
+
+    /// Root-cause measurement. Not `#[should_panic]` — every assertion is a
+    /// direct `eprintln!` + explicit pass/fail summary at the end so the
+    /// full picture prints even if we're wrong about which step fails.
+    /// Run with:
+    ///   RUST_LOG=matrix_sdk_crypto=debug,matrix_sdk::encryption=trace,matrix_sdk::http_client=debug \
+    ///     cargo test --lib e2ee_rootcause_diagnostic:: -- --nocapture --test-threads=1
+    #[tokio::test(flavor = "multi_thread")]
+    async fn keys_query_and_decryption_across_two_real_accounts() {
+        init_logging();
+        let suffix = unique_suffix();
+        let erin_user = format!("bc_erin_{}", suffix);
+        let frank_user = format!("bc_frank_{}", suffix);
+        let password = "e2ee-rootcause-diag-pw-1!";
+
+        eprintln!("[diag] registering {erin_user} and {frank_user} against {HS}");
+        let erin_store = temp_store("erin");
+        let frank_store = temp_store("frank");
+        let erin = register_fresh(&erin_user, password, &erin_store).await;
+        let frank = register_fresh(&frank_user, password, &frank_store).await;
+        let frank_id = frank.user_id().expect("frank has a user id").to_owned();
+        eprintln!("[diag] erin={:?} frank={:?}", erin.user_id(), frank.user_id());
+
+        // Exactly barechat_create_room's own path: create_room() then
+        // response.enable_encryption().
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-e2ee-rootcause-{}", suffix));
+        req.invite = vec![frank_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = erin.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        eprintln!("[diag] room created: {room_id}, encryption enabled");
+
+        // Erin needs at least one sync round so her local state store
+        // actually contains the room (create_room's own response doesn't
+        // populate the sync-backed state store).
+        pump_sync(&erin, 2, "erin-post-create").await;
+
+        // Frank joins — exactly barechat_join_room's own path.
+        frank.join_room_by_id(&room_id).await.expect("frank joins");
+        pump_sync(&frank, 2, "frank-post-join").await;
+        // Erin needs another sync round to observe frank's join (the m.room.member event).
+        pump_sync(&erin, 2, "erin-post-join").await;
+
+        // ---- THE MEASUREMENT: does erin's local state store already know
+        // frank is a member, and does her olm machine's outgoing-request
+        // queue contain (or produce) a /keys/query for him BEFORE any
+        // explicit sync_members() call? ----
+        let members_before = erin
+            .state_store()
+            .get_user_ids(&room_id, RoomMemberships::ACTIVE)
+            .await
+            .unwrap_or_default();
+        eprintln!("[diag] erin's LOCAL state store user_ids for room (before sync_members): {:?}", members_before);
+
+        eprintln!("[diag] === erin sending message (this triggers preshare_room_key -> claim_one_time_keys using ONLY the local state store, per matrix-sdk-0.18.0 room/mod.rs:2396) ===");
+        let erin_room = erin.get_room(&room_id).expect("erin has the room locally");
+        let send_result = erin_room
+            .send_raw("m.room.message", serde_json::json!({"msgtype":"m.text","body":"root-cause probe 1"}))
+            .await;
+        match &send_result {
+            Ok(r) => eprintln!("[diag] erin's first send succeeded: event_id={}", r.response.event_id),
+            Err(e) => eprintln!("[diag] erin's first send FAILED: {e}"),
+        }
+
+        // Give frank a chance to receive it.
+        pump_sync(&frank, 3, "frank-recv-1").await;
+
+        // Now test the HYPOTHESIS: does an explicit sync_members() (or
+        // members()) call before sending make the other device known,
+        // /keys/claim fire, and decryption succeed?
+        eprintln!("[diag] === testing hypothesis: erin_room.sync_members().await before a second send ===");
+        let sync_members_result = erin_room.sync_members().await;
+        eprintln!("[diag] erin_room.sync_members() result: {:?}", sync_members_result.as_ref().map(|_| "ok"));
+        let members_after = erin
+            .state_store()
+            .get_user_ids(&room_id, RoomMemberships::ACTIVE)
+            .await
+            .unwrap_or_default();
+        eprintln!("[diag] erin's LOCAL state store user_ids for room (AFTER sync_members): {:?}", members_after);
+
+        // Check erin's crypto machine's view of frank's devices, directly,
+        // both before and after an explicit /keys/query round trip
+        // (`update_tracked_users` + a sync round to let
+        // send_outgoing_requests actually run the resulting KeysQueryRequest).
+        let devices_before_query = erin.encryption().get_user_devices(&frank_id).await;
+        eprintln!("[diag] erin's OWN crypto-machine device list for frank BEFORE explicit update_tracked_users: {:?}",
+            devices_before_query.as_ref().map(|d| d.devices().count()));
+
+        // NOT calling any test-only "force tracking" shortcut here — the
+        // whole point is to observe the REAL production path: does the
+        // crypto machine notice frank via the ordinary state-store/sync
+        // flow (member join processing marks a user dirty-tracked; the
+        // next send_outgoing_requests should then emit /keys/query for
+        // him) with nothing extra done beyond what barechat_create_room +
+        // barechat_join_room + barechat_sync already do in production.
+        let tracked = erin.encryption().tracked_users().await;
+        eprintln!("[diag] erin's crypto machine tracked_users set: {:?}", tracked);
+        pump_sync(&erin, 3, "erin-more-sync-rounds").await;
+        let devices_after_query = erin.encryption().get_user_devices(&frank_id).await;
+        eprintln!("[diag] erin's OWN crypto-machine device list for frank AFTER {} more sync rounds (no explicit tracking call): {:?}",
+            3, devices_after_query.as_ref().map(|d| d.devices().count()));
+        if let Ok(d) = &devices_after_query {
+            for dev in d.devices() {
+                eprintln!("[diag]   frank device: {} (verified={})", dev.device_id(), dev.is_verified());
+            }
+        }
+
+        eprintln!("[diag] === second send, after sync_members + extra sync rounds ===");
+        let send_result_2 = erin_room
+            .send_raw("m.room.message", serde_json::json!({"msgtype":"m.text","body":"root-cause probe 2"}))
+            .await;
+        match &send_result_2 {
+            Ok(r) => eprintln!("[diag] erin's second send succeeded: event_id={}", r.response.event_id),
+            Err(e) => eprintln!("[diag] erin's second send FAILED: {e}"),
+        }
+
+        pump_sync(&frank, 4, "frank-recv-2").await;
+
+        // Read back what frank actually has for both messages, and whether
+        // they decrypted.
+        if let Some(frank_room) = frank.get_room(&room_id) {
+            let opts = MessagesOptions::backward();
+            match frank_room.messages(opts).await {
+                Ok(msgs) => {
+                    for ev in &msgs.chunk {
+                        eprintln!("[diag] frank sees timeline event: {:?}", ev.raw().deserialize_as::<serde_json::Value>().ok());
+                    }
+                }
+                Err(e) => eprintln!("[diag] frank_room.messages() FAILED: {e}"),
+            }
+        } else {
+            eprintln!("[diag] frank does NOT have the room locally after {} sync rounds", 3 + 4);
+        }
+
+        eprintln!("[diag] === SUMMARY ===");
+        eprintln!("[diag] members_before(local state store)={:?}", members_before);
+        eprintln!("[diag] members_after(local state store)={:?}", members_after);
+        eprintln!("[diag] frank devices before (sync_members + extra sync rounds): {:?}", devices_before_query.as_ref().map(|d| d.devices().count()));
+        eprintln!("[diag] frank devices after (sync_members + extra sync rounds): {:?}", devices_after_query.as_ref().map(|d| d.devices().count()));
+    }
+}
+
+// ──────────────── auto-generated wrappers ────────────────
+// Generated by scripts/ffi_autogen.py — scans matrix-rust-sdk API
+include!("autogen.rs");
