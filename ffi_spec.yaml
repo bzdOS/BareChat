@@ -1,0 +1,871 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# FFI function spec for codegen
+# types: void, i32, string(json output), pointer, bytes (Pointer<Uint8>,
+#   paired with a separate i32 length param), f64 (Double — sentinel value
+#   instead of Option<f64>, since that can't cross the C ABI). Any function
+#   using bytes/f64 needs a hand-written override in
+#   scripts/ffi_overrides.tpl.dart — the generic auto-gen method bodies only
+#   know how to marshal string/i32/pointer.
+
+functions:
+  - name: barechat_job_poll
+    params:
+      - {name: handle, type: pointer}
+      - {name: op, type: string}
+    ret: string
+  - name: barechat_sync_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: since, type: string}
+    ret: i32
+  - name: barechat_sync_poll
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_last_error
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_init
+    params:
+      - {name: db_path, type: string}
+      # base64 of 32 random bytes encrypting the store at rest, '' for none.
+      # Query barechat_store_state first: handing a key to a store created
+      # without one orphans every row already in it.
+      - {name: store_key, type: string}
+    ret: pointer
+  - name: barechat_store_state
+    params: [{name: db_path, type: string}]
+    ret: string
+  - name: barechat_destroy
+    params: [{name: handle, type: pointer}]
+    ret: void
+  - name: barechat_login
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: user, type: string}
+      - {name: password, type: string}
+    ret: i32
+  - name: barechat_register
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: user, type: string}
+      - {name: password, type: string}
+    ret: i32
+  - name: barechat_auth_poll
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_logout
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_is_logged_in
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_user_id
+    params: [{name: handle, type: pointer}]
+    ret: string
+  - name: barechat_sync
+    params:
+      - {name: handle, type: pointer}
+      - {name: since, type: string}
+    ret: string
+  - name: barechat_get_rooms
+    params: [{name: handle, type: pointer}]
+    ret: string
+  - name: barechat_get_room
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
+  - name: barechat_send_message
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: json_content, type: string}
+    ret: string
+  # REQ-CALL-001/002/003, REQ-E2EE-006: real Matrix call-signaling events
+  # (m.call.invite/answer/candidates/hangup) via Room::send_raw — encrypted
+  # like any other message-like event when the room is encrypted. See the
+  # Rust doc comment on barechat_send_call_event for why this can't reuse
+  # barechat_send_message (which only knows RoomMessageEventContent).
+  - name: barechat_send_call_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_type, type: string}
+      - {name: content_json, type: string}
+    ret: string
+  - name: barechat_send_reaction
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+      - {name: reaction, type: string}
+    ret: i32
+  - name: barechat_set_typing
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: typing, type: string}
+    ret: i32
+  - name: barechat_mark_read
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: i32
+  - name: barechat_set_display_name
+    params:
+      - {name: handle, type: pointer}
+      - {name: name, type: string}
+    ret: i32
+  - name: barechat_change_password
+    params:
+      - {name: handle, type: pointer}
+      - {name: old_password, type: string}
+      - {name: new_password, type: string}
+    ret: i32
+  # REQ-AUTH-006: permanently deactivate the account server-side (distinct
+  # from Logout, which only ends this device's session). Requires the
+  # current password as UIA proof, same shape as barechat_change_password.
+  - name: barechat_deactivate_account
+    params:
+      - {name: handle, type: pointer}
+      - {name: password, type: string}
+    ret: i32
+  # REQ-AUTH-006: probe which UIA stage(s) the homeserver actually requires
+  # to deactivate this account (password vs. SSO's m.login.sso) before
+  # prompting the user for anything.
+  - name: barechat_deactivate_account_uia_info
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  # REQ-AUTH-006: complete deactivation with any UIA stage — the generic
+  # counterpart to barechat_deactivate_account, used for m.login.sso (and
+  # anything else this app has no native form for) via a fallback
+  # acknowledgement.
+  - name: barechat_deactivate_account_with_auth
+    params:
+      - {name: handle, type: pointer}
+      - {name: auth_json, type: string}
+    ret: i32
+  # REQ-AUTH-013: refresh the current session's access token, if the
+  # homeserver issued a refresh token at login. A no-op (rc 0) when there's
+  # nothing to refresh, so this never throws just because a refresh token
+  # isn't available.
+  - name: barechat_refresh_access_token
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_get_own_display_name
+    params: [{name: handle, type: pointer}]
+    ret: string
+  - name: barechat_get_own_avatar_url
+    params: [{name: handle, type: pointer}]
+    ret: string
+  - name: barechat_set_own_avatar
+    params:
+      - {name: handle, type: pointer}
+      - {name: avatar_url, type: string}
+    ret: i32
+  - name: barechat_set_profile_field
+    params:
+      - {name: handle, type: pointer}
+      - {name: key, type: string}
+      - {name: value, type: string}
+    ret: i32
+  - name: barechat_get_profile_field
+    params:
+      - {name: handle, type: pointer}
+      - {name: key, type: string}
+    ret: string
+  - name: barechat_delete_profile_field
+    params:
+      - {name: handle, type: pointer}
+      - {name: key, type: string}
+    ret: i32
+  - name: barechat_list_custom_profile_fields
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_get_devices
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+    ret: string
+  - name: barechat_cross_signing_status
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_bootstrap_cross_signing
+    params:
+      - {name: handle, type: pointer}
+    ret: i32
+  - name: barechat_verify_device
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+      - {name: device_id, type: string}
+    ret: i32
+  - name: barechat_leave_room
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  - name: barechat_set_room_name
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: name, type: string}
+    ret: i32
+  - name: barechat_set_room_topic
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: topic, type: string}
+    ret: i32
+  - name: barechat_pin_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: i32
+  - name: barechat_unpin_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: i32
+  - name: barechat_set_room_avatar
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: avatar_url, type: string}
+    ret: i32
+  - name: barechat_kick_user
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+      - {name: reason, type: string}
+    ret: i32
+  - name: barechat_ban_user
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+      - {name: reason, type: string}
+    ret: i32
+  - name: barechat_unban_user
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+    ret: i32
+  - name: barechat_invite_user
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+    ret: i32
+  - name: barechat_get_members
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
+  - name: barechat_search_user_directory
+    params:
+      - {name: handle, type: pointer}
+      - {name: query, type: string}
+      - {name: limit, type: i32}
+    ret: i32
+  - name: barechat_get_messages
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: from, type: string}
+      - {name: limit, type: i32}
+    ret: i32
+  - name: barechat_clear_message_cache
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  - name: barechat_redact
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+      - {name: reason, type: string}
+    ret: i32
+  - name: barechat_join_room
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  - name: barechat_create_room
+    params:
+      - {name: handle, type: pointer}
+      - {name: name, type: string}
+      - {name: topic, type: string}
+      - {name: is_dm, type: i32}
+      - {name: invitees_json, type: string}
+      # REQ-E2EE-005: encrypt the room right after creation (on the Room
+      # handle create_room() itself returns — no separate follow-up call/
+      # room_id lookup, see the doc comment on barechat_create_room).
+      - {name: encrypt, type: i32}
+    ret: i32
+  - name: barechat_create_space
+    params:
+      - {name: handle, type: pointer}
+      - {name: name, type: string}
+      - {name: topic, type: string}
+      - {name: invitees_json, type: string}
+    ret: i32
+  - name: barechat_add_space_child
+    params:
+      - {name: handle, type: pointer}
+      - {name: space_id, type: string}
+      - {name: child_room_id, type: string}
+      - {name: suggested, type: i32}
+      - {name: order, type: string}
+    ret: i32
+  - name: barechat_remove_space_child
+    params:
+      - {name: handle, type: pointer}
+      - {name: space_id, type: string}
+      - {name: child_room_id, type: string}
+    ret: i32
+  - name: barechat_get_space_children
+    params:
+      - {name: handle, type: pointer}
+      - {name: space_id, type: string}
+    ret: string
+  - name: barechat_upload_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: data, type: bytes}
+      - {name: len, type: i32}
+      - {name: mime_type, type: string}
+      - {name: filename, type: string}
+    ret: i32
+  # Encrypted-attachment fix: room-aware upload — plain content.url for an
+  # unencrypted room, an encrypted content.file for an encrypted one (see
+  # upload_bytes_for_room in lib.rs). Excluded from auto-gen (see
+  # uploadMediaForRoom on MatrixBackend) because, like barechat_upload_media,
+  # it needs the job-await + JSON handling a generic wrapper can't produce.
+  - name: barechat_upload_media_for_room
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: data, type: bytes}
+      - {name: len, type: i32}
+      - {name: mime_type, type: string}
+      - {name: filename, type: string}
+    ret: i32
+  - name: barechat_prepare_sticker_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: mxc_url, type: string}
+    ret: i32
+  - name: barechat_decrypt_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: job_id, type: string}
+      - {name: file_json, type: string}
+    ret: i32
+  - name: barechat_prune_media_cache
+    params:
+      - {name: handle, type: pointer}
+      - {name: max_age_secs, type: i32}
+      - {name: max_total_mb, type: i32}
+    ret: i32
+  - name: barechat_send_edit
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: edit_event_id, type: string}
+      - {name: new_text, type: string}
+      - {name: msgtype, type: string}
+      # REQ-CHAT-045: bare `{"user_ids": [...], "room": bool}` object, or
+      # empty string for "no mentions" — see mentions_from_json in lib.rs.
+      - {name: mentions_json, type: string}
+      # REQ-MEDIA-044: the original event's own content (minus body/msgtype)
+      # e.g. `{"url": "mxc://...", "info": {...}}` — required whenever
+      # msgtype is m.image/m.video/m.file/m.audio, so the edit's replacement
+      # content can preserve the attachment instead of silently becoming a
+      # text-only message. Empty string for a text/emote/notice edit.
+      - {name: original_content_json, type: string}
+    ret: string
+  - name: barechat_send_reply
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: reply_to_event_id, type: string}
+      - {name: text, type: string}
+      - {name: mentions_json, type: string}
+    ret: string
+  - name: barechat_get_recovery_key
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_recover_backup
+    params:
+      - {name: handle, type: pointer}
+      - {name: recovery_key, type: string}
+    ret: i32
+  - name: barechat_bootstrap_cross_signing_with_password
+    params:
+      - {name: handle, type: pointer}
+      - {name: password, type: string}
+    ret: i32
+  - name: barechat_verification_incoming
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_verification_start
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+      - {name: device_id, type: string}
+    ret: i32
+  - name: barechat_verification_accept
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+      - {name: flow_id, type: string}
+    ret: i32
+  - name: barechat_verification_status
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_verification_confirm
+    params:
+      - {name: handle, type: pointer}
+    ret: i32
+  - name: barechat_verification_mismatch
+    params:
+      - {name: handle, type: pointer}
+    ret: i32
+  - name: barechat_verification_cancel
+    params:
+      - {name: handle, type: pointer}
+    ret: i32
+  - name: barechat_delete_device
+    params:
+      - {name: handle, type: pointer}
+      - {name: device_id, type: string}
+    ret: i32
+  # REQ-E2EE-009: retry device deletion with a UIA password response, same
+  # two-function split as barechat_bootstrap_cross_signing/
+  # _with_password.
+  - name: barechat_delete_device_with_password
+    params:
+      - {name: handle, type: pointer}
+      - {name: device_id, type: string}
+      - {name: password, type: string}
+    ret: i32
+  # REQ-E2EE-009: rename a device server-side (matrix-sdk's
+  # Client::rename_device -> PUT /devices/{deviceId}) so the new display
+  # name is visible to every other client, not just this one's local
+  # SharedPreferences override.
+  - name: barechat_rename_device
+    params:
+      - {name: handle, type: pointer}
+      - {name: device_id, type: string}
+      - {name: display_name, type: string}
+    ret: i32
+  - name: barechat_get_state_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_type, type: string}
+    ret: string
+  # REQ-EMOJI-006/REQ-EMOJI-019: MSC2545 room image-pack ("custom emoji")
+  # fetch — excluded from auto-gen (declared on MatrixBackend, same as
+  # getStateEvent above) because its raw-JSON-passthrough contract (return
+  # the exact string, don't decode-then-`.toString()` it) doesn't match the
+  # generic `_auto_string` wrapper's status-map-with-"error"-key assumption.
+  # Hand-written override lives in scripts/ffi_overrides.tpl.dart.
+  - name: barechat_get_room_image_pack
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
+  # REQ-EMOJI-006: MSC2545 account-wide ("user-level") image-pack fetch — no
+  # room_id, since account data (unlike room state) isn't scoped to one
+  # room. Excluded from auto-gen for the same raw-JSON-passthrough reason as
+  # getRoomImagePack directly above. Hand-written override lives in
+  # scripts/ffi_overrides.tpl.dart.
+  - name: barechat_get_user_image_pack
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  # REQ-CHAT-052: send a well-formed custom state event (power-user/advanced
+  # settings affordance). Excluded from auto-gen (see sendStateEvent on
+  # MatrixBackend) because a 4-string-param room function doesn't fit any of
+  # the generic ffi_room_* macro shapes.
+  - name: barechat_send_state_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_type, type: string}
+      - {name: state_key, type: string}
+      - {name: content_json, type: string}
+    ret: string
+  # REQ-CHAT-046/REQ-MISC-006: MSC3489 live location beacon. Excluded from
+  # auto-gen (declared on MatrixBackend) same as sendStateEvent/
+  # sendCallEvent above — hand-written overrides live in
+  # scripts/ffi_overrides.tpl.dart.
+  - name: barechat_start_location_beacon
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: description, type: string}
+      - {name: timeout_ms, type: i32}
+    ret: string
+  - name: barechat_send_beacon_update
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: beacon_info_event_id, type: string}
+      - {name: geo_uri, type: string}
+    ret: string
+  - name: barechat_stop_location_beacon
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
+  # REQ-CHAT-013: per-recipient read receipts for a "Message Info" sheet.
+  - name: barechat_get_receipts
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: string
+  # REQ-CHAT-060: a user's last-known presence, read from the local store.
+  - name: barechat_get_presence
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+    ret: string
+  - name: barechat_get_event
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: string
+  - name: barechat_report_content
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+      - {name: reason, type: string}
+    ret: i32
+  - name: barechat_knock
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id_or_alias, type: string}
+      - {name: reason, type: string}
+    ret: i32
+  - name: barechat_ignore_user
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+    ret: i32
+  - name: barechat_unignore_user
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+    ret: i32
+  - name: barechat_get_ignored_users
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_get_access_token
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  # REQ-ROOM-025: export the currently logged-in session as a
+  # passphrase-encrypted JSON blob (see native/barechat_core/src/lib.rs's
+  # session export/reimport doc comment for the full scope/security
+  # rationale). Returns the export file's JSON text on success, or
+  # `{"error": "..."}` on failure (not logged in, empty passphrase, ...).
+  - name: barechat_export_session
+    params:
+      - {name: handle, type: pointer}
+      - {name: passphrase, type: string}
+    ret: string
+  # REQ-ROOM-025: the reverse of barechat_export_session. Deliberately takes
+  # a bare db_path rather than relying on the handle's own db_path — this
+  # runs BEFORE any Client/store exists at the target path (a fresh "add
+  # account" local-storage path), so there is no live client to attach to
+  # yet; a plain barechat_init(db_path) right after this restores the
+  # session normally. Returns `{"ok": true, "homeserver": "...", "user_id":
+  # "..."}` on success, `{"error": "..."}` on failure (wrong passphrase,
+  # corrupt file, ...).
+  - name: barechat_import_session
+    params:
+      - {name: db_path, type: string}
+      - {name: export_json, type: string}
+      - {name: passphrase, type: string}
+      # At-rest key of the store being imported INTO, not the export's own
+      # passphrase (the argument above).
+      - {name: store_key, type: string}
+    ret: string
+  - name: barechat_send_poll_response
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: poll_event_id, type: string}
+      - {name: answer_ids_json, type: string}
+    ret: i32
+  - name: barechat_set_user_power_level
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: user_id, type: string}
+      - {name: power_level, type: i32}
+    ret: i32
+  - name: barechat_backup_state
+    params:
+      - {name: handle, type: pointer}
+    ret: string
+  - name: barechat_enable_backup
+    params:
+      - {name: handle, type: pointer}
+    ret: i32
+  - name: barechat_get_sso_url
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: redirect_url, type: string}
+    ret: string
+  - name: barechat_login_with_token
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: login_token, type: string}
+    ret: i32
+  - name: barechat_login_with_access_token
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: user_id, type: string}
+      - {name: device_id, type: string}
+      - {name: access_token, type: string}
+    ret: i32
+  - name: barechat_discover_homeserver
+    params:
+      - {name: handle, type: pointer}
+      - {name: input, type: string}
+    ret: i32
+  - name: barechat_request_password_reset
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: email, type: string}
+    ret: i32
+  - name: barechat_resend_password_reset
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: email, type: string}
+      - {name: client_secret, type: string}
+      - {name: send_attempt, type: i32}
+    ret: i32
+  - name: barechat_confirm_password_reset
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: sid, type: string}
+      - {name: client_secret, type: string}
+      - {name: new_password, type: string}
+    ret: i32
+  - name: barechat_register_with_auth
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: user, type: string}
+      - {name: password, type: string}
+      - {name: auth_json, type: string}
+    ret: i32
+  - name: barechat_request_registration_token_email
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: email, type: string}
+      - {name: send_attempt, type: i32}
+    ret: i32
+  - name: barechat_request_registration_token_msisdn
+    params:
+      - {name: handle, type: pointer}
+      - {name: homeserver, type: string}
+      - {name: country, type: string}
+      - {name: phone_number, type: string}
+      - {name: send_attempt, type: i32}
+    ret: i32
+  # REQ-AUTH-025: submit a received SMS/email verification code to whatever
+  # submit_url the two functions above returned — needed before the sid they
+  # returned is validated server-side. See native/barechat_core/src/lib.rs's
+  # submit_verification_token doc comment for the real bug this closes.
+  - name: barechat_submit_verification_token
+    params:
+      - {name: handle, type: pointer}
+      - {name: submit_url, type: string}
+      - {name: sid, type: string}
+      - {name: client_secret, type: string}
+      - {name: token, type: string}
+    ret: i32
+  - name: barechat_set_is_direct
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: is_direct, type: i32}
+    ret: i32
+  - name: barechat_discard_room_key
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  - name: barechat_enable_encryption
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  - name: barechat_forget
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  - name: barechat_set_unread_flag
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: unread, type: i32}
+    ret: i32
+  - name: barechat_get_room_notification_mode
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
+  - name: barechat_set_room_notification_mode
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: mode, type: i32}
+    ret: i32
+  - name: barechat_unmute_room
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: is_encrypted, type: i32}
+      - {name: is_one_to_one, type: i32}
+    ret: i32
+  - name: barechat_set_room_favourite
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: is_favourite, type: i32}
+    ret: i32
+  - name: barechat_set_room_low_priority
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: is_low_priority, type: i32}
+    ret: i32
+  - name: barechat_set_room_archived
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: is_archived, type: i32}
+    ret: i32
+  - name: barechat_search_messages
+    params:
+      - {name: handle, type: pointer}
+      - {name: query, type: string}
+      - {name: limit, type: i32}
+    ret: string
+  # REQ-PLAT-026: these two return a real value (bytes used / bytes freed),
+  # not a 0/non-zero status code, so the generic `ret: i32` auto-gen shape
+  # (which throws on any non-zero result and discards the value) doesn't
+  # fit — both are declared on MatrixBackend and hand-implemented in
+  # ffi_overrides.tpl.dart instead (see mediaCacheSize/clearMediaCache
+  # there), same as e.g. decryptMedia's job-based override.
+  - name: barechat_media_cache_size
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_clear_media_cache
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  # ── Stories (REQ-CHAT-016 / REQ-MISC-018): one dedicated encrypted room
+  # per poster, custom room type `im.barechat.story`, 24h-windowed ephemeral
+  # photo/video posts with an optional text overlay. All job-based (spawn_
+  # async_job/barechat_job_poll) except mark_story_seen (sync, local-only,
+  # no network) — see native/barechat_core/src/lib.rs's "stories" section.
+  # All hand-written on MatrixBackend (ffi_overrides.tpl.dart), like every
+  # other job-based function in this file.
+  - name: barechat_ensure_story_room
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  # bytes + two f64 params — hand-written override (postStory), like
+  # uploadMediaForRoom's bytes precedent. overlay_dx/overlay_dy of exactly
+  # -1.0 mean "not set" (a sentinel; Option<f64> can't cross the C ABI).
+  - name: barechat_post_story
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: data, type: bytes}
+      - {name: len, type: i32}
+      - {name: mime_type, type: string}
+      - {name: filename, type: string}
+      - {name: story_media_msgtype, type: string}
+      - {name: overlay_text, type: string}
+      - {name: overlay_dx, type: f64}
+      - {name: overlay_dy, type: f64}
+    ret: i32
+  - name: barechat_invite_story_viewer
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+    ret: i32
+  - name: barechat_remove_story_viewer
+    params:
+      - {name: handle, type: pointer}
+      - {name: user_id, type: string}
+    ret: i32
+  - name: barechat_list_story_viewers
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_story_feed
+    params: [{name: handle, type: pointer}]
+    ret: i32
+  - name: barechat_get_story_items
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: i32
+  # Synchronous, local-only (no network) — see the doc comment on
+  # barechat_mark_story_seen in lib.rs for the custom_value storage choice.
+  - name: barechat_mark_story_seen
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: i32
+  - name: barechat_delete_story
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: event_id, type: string}
+    ret: i32
+  - name: barechat_free_string
+    params:
+      - {name: s, type: string}
+    ret: void

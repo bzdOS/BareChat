@@ -1,0 +1,67 @@
+<?xml version='1.0' encoding='utf-8'?>
+<screen name="login" buildId="unknown" capturedAt="2026-08-27T18:24:02" nodeCount="61">
+  <node id="9" depth="4" rect="416.0,72.0,864.0,720.0" w="448.0" h="648.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
+    <node id="11" depth="5" rect="598.4,96.0,729.6,136.0" w="131.2" h="40.0" label="BareChat" />
+    <node id="12" depth="5" rect="578.3,140.0,701.7,160.0" w="123.4" h="20.0" label="Sign in to BareChat" />
+    <node id="13" depth="5" rect="496.5,164.0,783.5,180.0" w="287.0" h="16.0" label="Works with any Matrix account, signed in securely." />
+    <node id="14" depth="5" rect="440.0,212.0,476.2,228.0" w="36.2" h="16.0" label="Server" />
+    <node id="15" depth="5" rect="440.0,232.0,790.9,248.0" w="350.9" h="16.0" label="Your homeserver hosts your account — it's your Matrix server." />
+    <node id="16" depth="5" rect="440.0,252.0,840.0,300.0" w="400.0" h="48.0" label="Homeserver" value="https://matrix-client.matrix.org" actions="tap,moveCursorBackwardByCharacter,setSelection,copy,cut,didGainAccessibilityFocus,didLoseAccessibilityFocus,moveCursorBackwardByWord,setText,focus" flags="textField" />
+    <node id="17" depth="5" rect="440.0,304.0,740.8,320.0" w="300.8" h="16.0" label="Server address is usually the domain, like matrix.org." />
+    <node id="18" depth="5" rect="440.0,324.0,647.6,340.0" w="207.6" h="16.0" label="Your data stays on your homeserver." />
+    <node id="19" depth="5" rect="440.0,348.0,526.7,368.0" w="86.7" h="20.0" label="Quick servers" />
+    <node id="30" depth="5" rect="440.0,460.0,557.1,476.0" w="117.1" h="16.0" label="Tap a server to fill it." />
+    <node id="31" depth="5" rect="440.0,476.0,626.1,516.0" w="186.1" h="40.0" label="Use a custom homeserver list" actions="tap,focus" flags="button" />
+    <node id="32" depth="5" rect="440.0,520.0,583.3,536.0" w="143.3" h="16.0" label="Try matrix.org to explore." />
+    <node id="33" depth="5" rect="440.0,536.0,603.1,576.0" w="163.1" h="40.0" label="What's a homeserver?" actions="tap,focus" flags="button" />
+    <node id="34" depth="5" rect="440.0,588.0,497.6,604.0" w="57.6" h="16.0" label="Username" />
+    <node id="35" depth="5" rect="440.0,608.0,625.0,624.0" w="185.0" h="16.0" label="Your username is your Matrix ID." />
+    <node id="36" depth="5" rect="440.0,628.0,840.0,676.0" w="400.0" h="48.0" label="Username" actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField" />
+    <node id="37" depth="5" rect="440.0,688.0,496.2,704.0" w="56.2" h="16.0" label="Password" />
+    <node id="38" depth="5" rect="440.0,708.0,840.0,720.0" w="400.0" h="12.0" label="Password" actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField,obscured">
+      <node id="39" depth="6" rect="792.0,708.0,840.0,720.0" w="48.0" h="12.0" unlabeledActionable="true" actions="tap,focus" flags="button" />
+    </node>
+    <node id="40" depth="5" rect="440.0,760.0,655.2,776.0" w="215.2" h="16.0" label="Your password is encrypted in transit." flags="hidden" />
+    <node id="41" depth="5" rect="440.0,780.0,644.8,796.0" w="204.8" h="16.0" label="Your homeserver verifies your login." flags="hidden" />
+    <node id="42" depth="5" rect="440.0,800.0,699.3,816.0" w="259.3" h="16.0" label="Check that Caps Lock is off before signing in." flags="hidden" />
+    <node id="43" depth="5" rect="440.0,820.0,787.1,836.0" w="347.1" h="16.0" label="You can also sign in with SSO if your homeserver supports it." flags="hidden" />
+    <node id="44" depth="5" rect="440.0,840.0,840.0,872.0" w="400.0" h="32.0" label="Your password stays on this device — use a password manager for convenience." flags="hidden" />
+    <node id="45" depth="5" rect="440.0,876.0,698.1,892.0" w="258.1" h="16.0" label="Your password is never stored on this device." flags="hidden" />
+    <node id="46" depth="5" rect="440.0,896.0,714.0,912.0" w="274.0" h="16.0" label="Signing in stores a session token on this device." flags="hidden" />
+    <node id="47" depth="5" rect="440.0,916.0,636.5,932.0" w="196.5" h="16.0" label="Sign in stores your session locally." flags="hidden" />
+    <node id="48" depth="5" rect="440.0,936.0,625.4,952.0" w="185.4" h="16.0" label="Session tokens expire on logout." flags="hidden" />
+    <node id="52" depth="5" rect="444.0,1000.0,757.9,1016.0" w="313.9" h="16.0" label="Stay signed in keeps your session so you don't re-login." flags="hidden" />
+    <node id="53" depth="5" rect="444.0,1016.0,575.8,1032.0" w="131.8" h="16.0" label="Your session is secure." flags="hidden" />
+    <node id="54" depth="5" rect="444.0,1032.0,722.3,1048.0" w="278.3" h="16.0" label="Stay signed in keeps your session on this device." flags="hidden" />
+    <node id="57" depth="5" rect="440.0,1116.0,564.9,1132.0" w="124.9" h="16.0" label="Press Enter to sign in." flags="hidden" />
+    <node id="58" depth="5" rect="440.0,1136.0,824.9,1152.0" w="384.9" h="16.0" label="Encrypted connection by default — your login is protected in transit." flags="hidden" />
+    <node id="61" depth="5" rect="456.0,1200.0,800.0,1216.0" w="344.0" h="16.0" label="If you signed up with email, check your inbox for a reset link." flags="hidden" />
+    <node id="62" depth="5" rect="456.0,1220.0,719.8,1236.0" w="263.8" h="16.0" label="Forgot your password? Ask your server admin." flags="hidden" />
+    <node id="63" depth="5" rect="559.9,1240.0,720.1,1280.0" w="160.2" h="40.0" label="No account? Register" actions="tap,focus" flags="button,hidden" />
+    <node id="64" depth="5" rect="440.0,1284.0,722.6,1300.0" w="282.6" h="16.0" label="New to Matrix? Register on your homeserver first." flags="hidden" />
+    <node id="65" depth="5" rect="440.0,1304.0,738.4,1320.0" w="298.4" h="16.0" label="Registration may be disabled on some homeservers." flags="hidden" />
+    <node id="66" depth="5" rect="440.0,1332.0,614.9,1348.0" w="174.9" h="16.0" label="Or sign in with a single sign-on" flags="hidden" />
+    <node id="69" depth="5" rect="440.0,1396.0,686.0,1412.0" w="246.0" h="16.0" label="SSO opens in your browser to authenticate." flags="hidden" />
+    <node id="70" depth="5" rect="440.0,1416.0,611.2,1432.0" w="171.2" h="16.0" label="SSO opens a browser window." flags="hidden" />
+    <node id="71" depth="5" rect="440.0,1436.0,675.6,1452.0" w="235.6" h="16.0" label="SSO keeps your password off this device." flags="hidden" />
+    <node id="72" depth="5" rect="440.0,1456.0,604.6,1472.0" w="164.6" h="16.0" label="SSO bypasses the password." flags="hidden" />
+    <node id="73" depth="5" rect="440.0,1476.0,681.4,1492.0" w="241.4" h="16.0" label="SSO sessions are managed by your server." flags="hidden" />
+    <node id="74" depth="5" rect="440.0,1496.0,628.4,1512.0" w="188.4" h="16.0" label="SSO signs in through your server." flags="hidden" />
+    <node id="77" depth="5" rect="440.0,1556.0,840.0,1588.0" w="400.0" h="32.0" label="You can also sign in with a session token if your homeserver supports it." flags="hidden" />
+  </node>
+  <node id="21" depth="6" rect="449.2,376.0,631.1,412.0" w="181.9" h="36.0" label="matrix-client.matrix.org" actions="tap,focus" flags="button" />
+  <node id="23" depth="6" rect="639.1,376.0,736.6,412.0" w="97.5" h="36.0" label="matrix.org" actions="tap,focus" flags="button" />
+  <node id="25" depth="6" rect="744.6,376.0,830.8,412.0" w="86.2" h="36.0" label="envs.net" actions="tap,focus" flags="button" />
+  <node id="27" depth="6" rect="449.2,420.0,552.3,456.0" w="103.1" h="36.0" label="mozilla.org" actions="tap,focus" flags="button" />
+  <node id="29" depth="6" rect="560.3,420.0,679.2,456.0" w="118.9" h="36.0" label="one.ems.host" actions="tap,focus" flags="button" />
+  <node id="50" depth="6" rect="440.0,952.0,840.0,1000.0" w="400.0" h="48.0" label="Stay signed in" actions="tap,focus" flags="hidden">
+    <node id="51" depth="7" rect="440.0,956.0,480.0,996.0" w="40.0" h="40.0" unlabeledActionable="true" actions="tap,focus" />
+  </node>
+  <node id="56" depth="6" rect="440.0,1072.0,840.0,1112.0" w="400.0" h="40.0" label="Sign in" flags="button,hidden" />
+  <node id="60" depth="6" rect="440.0,1160.0,577.7,1200.0" w="137.7" h="40.0" label="Forgot password?" actions="tap,focus" flags="button,hidden" />
+  <node id="68" depth="6" rect="479.2,1348.0,800.8,1388.0" w="321.6" h="40.0" label="Sign in with SSO (matrix-client.matrix.org)" actions="tap,focus" flags="button,hidden" />
+  <node id="76" depth="6" rect="522.9,1512.0,757.1,1552.0" w="234.2" h="40.0" label="Sign in with an access token" actions="tap,focus" flags="button,hidden" />
+  <node id="79" depth="6" rect="553.5,1588.0,726.5,1628.0" w="173.0" h="40.0" label="Import session file" actions="tap,focus" flags="button,hidden" />
+  <node id="81" depth="5" rect="16.0,22.0,165.8,50.0" w="149.8" h="28.0" label="BareChat Login" flags="header" />
+  <node id="84" depth="3" rect="646.6,422.0,729.1,439.0" w="82.5" h="17.0" label="Use this server" />
+</screen>

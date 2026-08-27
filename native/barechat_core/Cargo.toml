@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+[package]
+name = "barechat_core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "barechat_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+ffi-core = { path = "../ffi-core" }
+matrix-sdk = { version = "0.18", features = ["sqlite", "e2e-encryption"] }
+matrix-sdk-common = "0.18"
+matrix-sdk-base = "0.18"
+# Pinned to the same 0.18 line matrix-sdk already pulls in transitively (see
+# `cargo tree -p matrix-sdk-crypto`) — added as a direct dependency only to
+# reach AttachmentEncryptor/AttachmentDecryptor/MediaEncryptionInfo for the
+# encrypted-attachment fix (media bytes in encrypted rooms were previously
+# uploaded/downloaded in plaintext; only the message envelope was E2EE'd).
+matrix-sdk-crypto = "0.18"
+# "net"/"io-util" are added explicitly (rather than relying on them being
+# unified in transitively via matrix-sdk/hyper's own tokio feature requests)
+# so a plain `tokio::net::TcpListener` in this crate's own test code
+# (make_client_tests, REQ-MISC-011) doesn't depend on some other dependency
+# continuing to request them.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+ruma = "0.16"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# REQ-AUTH-025: `submit_url` from the msisdn/email registration-token
+# responses is an arbitrary third-party URL (an identity server, or the
+# homeserver's own native-validation endpoint) — not part of ruma's typed
+# `metadata!` API surface, which only knows how to call the homeserver's own
+# base URL. Already in the dependency tree transitively (matrix-sdk's own
+# HTTP backend — see describe_build_error's doc comment for REQ-AUTH-008),
+# so this is a direct dependency only to make a plain JSON POST to that
+# arbitrary URL; same "rustls, no native-tls" feature set matrix-sdk itself
+# requests, so this doesn't add a second TLS backend to the build.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
+# REQ-ROOM-025 (session export/reimport): already transitive dependencies of
+# matrix-sdk-crypto's own vodozemac dependency (`cargo tree -p matrix-sdk-crypto`
+# shows chacha20poly1305 0.10.1/pbkdf2 0.12.2/sha2 0.10.9/base64 0.22.1 at
+# these exact versions already) — pinned here as direct dependencies, at the
+# same already-vetted resolved versions, purely to reach their public API
+# from this crate. No new crypto backend is introduced: this is the same
+# AEAD/KDF/hash family vodozemac itself relies on for Olm/Megolm.
+# ChaCha20Poly1305: authenticated encryption for the exported session blob.
+chacha20poly1305 = "0.10"
+# PBKDF2-HMAC-SHA256: derives the encryption key from the user's passphrase
+# (600_000 iterations — OWASP's 2023 minimum recommendation for PBKDF2-SHA256).
+pbkdf2 = "0.12"
+sha2 = "0.10"
+# Encodes the salt/nonce/ciphertext as text inside the JSON export file.
+base64 = "0.22"
+
+# Android-only: matrix-sdk-sqlite's rusqlite transitively links against a
+# system libsqlite3 by default, which the Android NDK's sysroot doesn't ship
+# an import stub for (`ld.lld: error: unable to find library -lsqlite3` when
+# cross-compiling for android targets) — the "bundled" feature compiles
+# SQLite from source and statically links it instead, sidestepping the need
+# for a system library entirely. Scoped to Android only (via the target cfg
+# below) rather than turned on unconditionally, so the Linux desktop build
+# keeps linking the system sqlite3 it already works with.
+[target.'cfg(target_os = "android")'.dependencies]
+rusqlite = { version = "=0.37.0", features = ["bundled"] }
+
+# Windows-only SQLite linkage fix. matrix-sdk's default "sqlite" feature
+# (above) resolves matrix-sdk-sqlite -> rusqlite -> libsqlite3-sys to plain
+# dynamic linking against a system-/vcpkg-provided sqlite3 (confirmed via
+# `cargo tree --offline -e features -p libsqlite3-sys`: no `cc`/`bundled`
+# anywhere in the graph) — fine on Linux/macOS, which both ship a system
+# sqlite3, but Windows has none, so linking used to fail with
+# `LNK1181: cannot open input file "sqlite3.lib"`. matrix-sdk exposes a
+# top-level `bundled-sqlite` feature for exactly this
+# (`bundled-sqlite = ["sqlite", "matrix-sdk-sqlite?/bundled"]`), but flipping
+# the top-level feature would change every platform's SQLite linkage
+# strategy at once — well beyond this Windows-support pass's scope. Instead,
+# this requests matrix-sdk-sqlite's own `bundled` feature directly, but only
+# under `cfg(windows)`: Cargo unifies features per resolved dependency
+# instance regardless of which manifest/section requested them, so this adds
+# `bundled` to the same matrix-sdk-sqlite 0.18.0 already pulled in above when
+# (and only when) targeting Windows; the Linux/macOS/Android/iOS builds this
+# section is inert for are completely unaffected. `bundled` compiles SQLite
+# from source via the `cc` crate (already in this graph; MSVC Build Tools
+# provide the compiler) instead of requiring a preinstalled `sqlite3.lib`.
+[target.'cfg(windows)'.dependencies]
+matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = ["bundled"] }
