@@ -22,6 +22,15 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
+	<!-- REQ-PLAT-006: launching the app again while it's already running
+	     (e.g. double-clicking the Dock icon or app bundle a second time)
+	     should focus the existing window instead of opening a duplicate
+	     one. This is a documented Apple key (LSMultipleInstancesProhibited)
+	     — when true, macOS itself refuses to launch a second process for
+	     this bundle identifier and activates the already-running instance
+	     instead, with no app code required. -->
+	<key>LSMultipleInstancesProhibited</key>
+	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>

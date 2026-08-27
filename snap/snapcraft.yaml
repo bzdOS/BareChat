@@ -97,9 +97,20 @@ parts:
       - libssl-dev
       - curl
       - libpciaccess-dev
+      # REQ-PLAT-005 (#3319 remainder): the close-to-tray icon
+      # (linux/my_application.cc's create_tray_indicator) — optional at
+      # CMake configure time, but needed here so `flutter build linux
+      # --release` above actually builds one in.
+      - libayatana-appindicator3-dev
     stage-packages:
       - libsecret-1-0
       - libjsoncpp25
+      # Runtime counterpart of libayatana-appindicator3-dev above — the
+      # strictly-confined snap needs its own copy, it can't assume the host
+      # has it (the `gnome` extension's platform snap may already provide
+      # this, but staging it explicitly here doesn't hurt and doesn't rely on
+      # that).
+      - libayatana-appindicator3-1
       - libpciaccess0
 
 slots:
@@ -110,7 +121,13 @@ slots:
 
 apps:
   fluffychat:
-    command: bin/fluffychat
+    # REQ-PLAT-005/011: this used to say `bin/fluffychat`, but
+    # linux/CMakeLists.txt:9 sets `BINARY_NAME "barechat"` (and installs it
+    # under that name at linux/CMakeLists.txt's `install(TARGETS
+    # ${BINARY_NAME} ...)`), so `flutter build linux --release` (invoked by
+    # the `fluffychat` part's override-build below) has never produced a
+    # `bin/fluffychat` executable for this to launch — only `bin/barechat`.
+    command: bin/barechat
     extensions: [ gnome ]
     plugs:
       - audio-playback

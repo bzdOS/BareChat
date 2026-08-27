@@ -15,6 +15,19 @@ if (file("google-services.json").exists()) {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") // For flutter_local_notifications // Workaround for: https://github.com/MaikuB/flutter_local_notifications/issues/2286
     implementation("androidx.core:core-ktx:1.17.0") // For Android Auto
+    // REQ-PLAT-039: real fold/hinge posture (FoldingFeature state +
+    // orientation) for AdaptiveChatShell — see MainActivity.kt's
+    // "im.barechat/fold_state" channel and
+    // lib/barechat/features/fold_state.dart. `window` is the core
+    // WindowInfoTracker/FoldingFeature API; `window-java` is its
+    // Consumer/Executor-based callback adapter
+    // (WindowInfoTrackerCallbackAdapter), used here instead of the
+    // Kotlin-Flow API so this doesn't need a lifecycleScope/coroutines
+    // dependency this app doesn't otherwise use anywhere else in
+    // MainActivity.kt. 1.5.1 is the latest stable release of both
+    // artifacts (as of this writing; 1.6.0 is still alpha).
+    implementation("androidx.window:window:1.5.1")
+    implementation("androidx.window:window-java:1.5.1")
 }
 
 
@@ -34,8 +47,17 @@ configurations.all {
 
 
 android {
-    namespace = "chat.fluffy.fluffychat"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "im.barechat"
+    // D7 (decided 2026-08-26): SDK levels are PINNED, not inherited from
+    // `flutter.*`. Inheriting means a Flutter SDK upgrade silently moves the
+    // app's Play-compliance target and, worse, silently changes which OS
+    // behaviours apply — this project already has one instance of that in
+    // lib/config/themes.dart, where targetSdk 36 makes Android draw
+    // edge-to-edge unconditionally and quietly voids half of REQ-THEME-028 on
+    // Android 16. A toolchain upgrade must be its own decision, so the numbers
+    // live here. `scripts/check_sdk_pinned.py` fails CI if they drift back to
+    // `flutter.*`.
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -51,7 +73,7 @@ android {
     signingConfigs {
        create("release") {
             keyAlias = "dummyAlias"
-            keyPassword = "dummyPassword"
+            keyPassword = "dummyStorePassword"
             storeFile = file("dummy.keystore")
             storePassword = "dummyStorePassword"
         }
@@ -70,9 +92,16 @@ android {
     }
 
     defaultConfig {
-        applicationId = "chat.fluffy.fluffychat"
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        applicationId = "im.barechat"
+        // minSdk 24 = Android 7.0. Not a preference: eight bundled plugins
+        // declare minSdk 24 themselves (video_player_android,
+        // url_launcher_android, shared_preferences_android, local_auth_android,
+        // image_picker_android, flutter_local_notifications, app_links,
+        // flutter_plugin_android_lifecycle), so 24 is the floor the dependency
+        // set imposes. Raising it would drop devices for no gain we currently
+        // need; lowering it is impossible without dropping plugins.
+        minSdk = 24
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
@@ -86,6 +115,31 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
+        }
+    }
+
+    // 16 KB page size (Google Play requirement since November 2025): the
+    // `webcrypto` pub package (BoringSSL) ships a prebuilt libwebcrypto.so
+    // built with 4K page alignment (p_align=0x1000, confirmed with
+    // `readelf -lW`/`objdump -p` on the release APK). It reaches this
+    // project ONLY transitively -- unifiedpush -> unifiedpush_linux ->
+    // webpush_encryption -> webcrypto (see `flutter pub deps --style=compact`)
+    // -- for the desktop (Linux) UnifiedPush backend's Web Push payload
+    // encryption. Nothing under lib/ imports webcrypto directly
+    // (`grep -rn "webcrypto" lib/ pubspec.yaml` is empty), and the actual
+    // Android UnifiedPush implementation (unifiedpush_android) does not
+    // depend on webcrypto at all -- Flutter's plugin registrant still bundles
+    // its Android .so because webcrypto declares Android platform support in
+    // its own pubspec, regardless of whether Dart code on this platform ever
+    // calls into it. Upstream fixed the alignment (google/webcrypto.dart#239,
+    // PR #247, merged 2026-02-10) but has not cut a pub.dev release with the
+    // fix as of this writing (latest published is 0.6.1, predates the merge).
+    // Until that ships, exclude the unused, misaligned .so from the APK/AAB
+    // instead of waiting on upstream or forking the package.
+    // `scripts/check_16kb_alignment.py` enforces this stays fixed.
+    packaging {
+        jniLibs {
+            excludes += setOf("**/libwebcrypto.so")
         }
     }
 }

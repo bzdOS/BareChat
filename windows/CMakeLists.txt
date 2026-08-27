@@ -1,10 +1,10 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
-project(fluffychat LANGUAGES CXX)
+project(barechat LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "fluffychat")
+set(BINARY_NAME "barechat")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -57,6 +57,63 @@ add_subdirectory("runner")
 include(flutter/generated_plugins.cmake)
 
 
+# === Rust/Matrix backend (native/barechat_core) ===
+# The chat backend is a Rust cdylib loaded at runtime via dart:ffi (see
+# lib/barechat/backend/rust_sdk_backend.dart's `_tryLoadLibrary`), not linked
+# against this executable at compile time. On Linux, CI runs
+# `cargo build --manifest-path native/barechat_core/Cargo.toml` as its own
+# separate step (.github/workflows/build.yml) and the Dart loader finds the
+# resulting .so via a relative `native/barechat_core/target/{debug,release}`
+# path — there is no equivalent step or CI job for Windows yet, so the cargo
+# build is invoked directly from this CMake file instead, and the resulting
+# DLL is copied next to barechat.exe (matching Windows' default DLL search
+# order: the directory of the loading executable, which is also where
+# flutter_windows.dll and the plugin DLLs already land — see
+# "Support files are copied into place next to the executable" below).
+#
+# Requires `cargo` for the x86_64-pc-windows-msvc toolchain (rustup's default
+# host on Windows with the MSVC Build Tools installed — NOT the -gnu
+# toolchain) to be on PATH when this CMake build runs.
+set(BARECHAT_CORE_DIR "${CMAKE_SOURCE_DIR}/../native/barechat_core")
+# Profile/Release both build with --release, matching the "Install the AOT
+# library on non-Debug builds only" convention used below for Flutter's own
+# AOT snapshot; Debug does not, for fast local iteration.
+set(BARECHAT_CORE_CARGO_RELEASE_FLAG "$<$<NOT:$<CONFIG:Debug>>:--release>")
+set(BARECHAT_CORE_DLL
+  "$<IF:$<CONFIG:Debug>,${BARECHAT_CORE_DIR}/target/debug/barechat_core.dll,${BARECHAT_CORE_DIR}/target/release/barechat_core.dll>")
+
+# A custom target with no OUTPUT always re-runs on every build (there's no
+# output file for the build system to compare timestamps against) — cargo's
+# own incremental build cache is what actually makes repeat builds fast, the
+# same way `cargo build` behaves when invoked directly on Linux/CI.
+add_custom_target(barechat_core_rust ALL
+  COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
+  WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
+  COMMENT "cargo build: barechat_core (Rust Matrix backend, Windows)"
+  VERBATIM
+  # For Debug, BARECHAT_CORE_CARGO_RELEASE_FLAG evaluates to an empty string,
+  # not "no argument" — without COMMAND_EXPAND_LISTS that empty string still
+  # occupies its own command-line slot, so cargo receives a literal `""` and
+  # fails with `error: unexpected argument '' found` (hit for real against
+  # this repo's own Visual Studio 17 2022 generator). COMMAND_EXPAND_LISTS
+  # makes CMake treat a generator expression's result as a `;`-separated
+  # list, and an empty string splits into zero elements — cleanly dropping
+  # the argument on Debug instead of passing it through empty.
+  COMMAND_EXPAND_LISTS
+)
+add_dependencies(${BINARY_NAME} barechat_core_rust)
+# The actual copy-next-to-the-exe step is an install(FILES ...) rule further
+# down (search BARECHAT_CORE_DLL below), not an add_custom_command(TARGET
+# ... POST_BUILD) here: that form must be added in the same CMakeLists.txt
+# that called add_executable(${BINARY_NAME} ...) (runner/CMakeLists.txt, not
+# this file) or CMake errors with "TARGET '...' was not created in this
+# directory" — confirmed by hitting exactly that error against this repo's
+# actual Visual Studio 17 2022 generator. install(FILES ...), unlike
+# add_custom_command(TARGET ...), has no such directory-scope restriction
+# (the pre-existing `install(TARGETS ${BINARY_NAME} ...)` a few lines below
+# already relies on that same cross-directory freedom).
+
+
 # === Installation ===
 # Support files are copied into place next to the executable, so that it can
 # run in place. This is done instead of making a separate bundle (as on Linux)
@@ -85,6 +142,14 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# barechat_core.dll (Rust Matrix backend, built above) — same treatment as
+# FLUTTER_LIBRARY/PLUGIN_BUNDLED_LIBRARIES: copied next to the executable so
+# lib/barechat/backend/rust_sdk_backend.dart's Platform.isWindows branch can
+# `DynamicLibrary.open('barechat_core.dll')` and find it via Windows' default
+# DLL search order (same directory as the running executable).
+install(FILES "${BARECHAT_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
 
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.

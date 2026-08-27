@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<component type="desktop-application">
+  <id>im.barechat.BareChat</id>
+  <name>BareChat</name>
+  <summary>A secure, decentralized Matrix chat client</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <description>
+    <p>
+      BareChat is a Matrix chat client built on matrix-rust-sdk, focused on a
+      lean native core with a Flutter interface. It supports end-to-end
+      encrypted messaging, multiple accounts, spaces, and the usual set of
+      Matrix room features (reactions, replies, custom emoji and stickers,
+      voice messages).
+    </p>
+  </description>
+  <launchable type="desktop-id">im.barechat.BareChat.desktop</launchable>
+  <developer id="im.barechat">
+    <name>BareChat</name>
+  </developer>
+  <categories>
+    <category>Network</category>
+    <category>Chat</category>
+    <category>InstantMessaging</category>
+  </categories>
+  <!-- TODO: point at BareChat's own repo/homepage once one is public. The
+       app's own User-Agent string cites the FluffyChat fork origin
+       (native/barechat_core/src/lib.rs) for upstream attribution, not as
+       BareChat's home — reusing it here as <url type="homepage"> would be
+       misleading (a fork acknowledgment isn't the same as owning the URL),
+       so this is deliberately left unset rather than guessed. -->
+  <releases>
+    <release version="1.0.1" date="2026-08-01" type="stable">
+      <description>
+        <p>Current release.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+</component>

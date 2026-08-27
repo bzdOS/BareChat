@@ -2,11 +2,109 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+// Exported by the app_links plugin's own native Windows implementation
+// (~/.pub-cache/hosted/pub.dev/app_links-7.2.1/windows/app_links_plugin.cpp,
+// a plain hosted pubspec.yaml dependency, not a fork/override -- see
+// pubspec.lock). Already linked into this binary: app_links is listed in
+// windows/flutter/generated_plugins.cmake's FLUTTER_PLUGIN_LIST, which
+// target_link_libraries(${BINARY_NAME} PRIVATE app_links_plugin)s this exe
+// against it and (via that target's own INTERFACE include dir) makes this
+// header resolvable, with no changes needed to any CMakeLists.txt. SendAppLink
+// reads the CALLING process's own single-URI command-line argument (a no-op
+// if there isn't one) and delivers it to |hwnd| as a WM_COPYDATA message --
+// decoded by the PRIMARY instance's own AppLinksPlugin, which is registered
+// via RegisterTopLevelWindowProcDelegate on that instance's FlutterWindow (see
+// flutter_window.cpp's FlutterWindow::MessageHandler, which forwards to it via
+// flutter::FlutterViewController::HandleTopLevelWindowProc) and forwards the
+// link over the exact same com.llfbandit.app_links/events channel backing
+// lib/barechat/features/deep_links.dart's DeepLinkHandler
+// (AppLinks().uriLinkStream) already uses on every other platform.
+#include <app_links/app_links_plugin_c_api.h>
+
 #include "flutter_window.h"
 #include "utils.h"
+#include "win32_window.h"
+
+namespace {
+
+// Reverse-DNS-style name matching this app's own identity — the same
+// "im.barechat" id used as the Android applicationId
+// (android/app/build.gradle.kts) and the iOS/macOS bundle id
+// (ios/Runner.xcodeproj/project.pbxproj), rather than an unrelated invented
+// string, so it can't collide with some other app's mutex. Deliberately not
+// prefixed with "Global\", so the mutex — like the rest of this guard — is
+// scoped to the current user session: this mirrors the per-session
+// single-instance semantics REQ-PLAT-006 already enforces on Linux via the
+// GApplication's session D-Bus name (see linux/my_application.cc), rather
+// than forcing one instance across all users/sessions on a shared machine.
+constexpr const wchar_t kSingleInstanceMutexName[] =
+    L"im.barechat.SingleInstanceMutex";
+
+// The title FlutterWindow::CreateAndShow is called with below. Kept as one
+// named constant (rather than a literal duplicated at the FindWindow call
+// site) so the single-instance guard is guaranteed to search for exactly the
+// window this process itself creates.
+constexpr const wchar_t kMainWindowTitle[] = L"BareChat";
+
+// Brings an already-running instance's main window to the foreground.
+// Windows' foreground-lock restriction means a background process generally
+// can't just steal focus outright, so this un-minimizes the window first
+// (SW_RESTORE) and calls AllowSetForegroundWindow on the existing process
+// before asking it to take the foreground, giving the request the best
+// realistic chance of succeeding. Even in the worst case where the OS still
+// declines to actually raise focus, this function's caller has already
+// guaranteed the one property REQ-PLAT-006 requires above all: no second
+// window gets created.
+void FocusExistingInstance(HWND existing_window) {
+  if (::IsIconic(existing_window)) {
+    ::ShowWindow(existing_window, SW_RESTORE);
+  } else {
+    ::ShowWindow(existing_window, SW_SHOW);
+  }
+
+  DWORD existing_process_id = 0;
+  ::GetWindowThreadProcessId(existing_window, &existing_process_id);
+  if (existing_process_id != 0) {
+    ::AllowSetForegroundWindow(existing_process_id);
+  }
+  ::SetForegroundWindow(existing_window);
+}
+
+}  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Single-instance guard: try to create a named mutex before doing anything
+  // else. If one by this name already exists, another instance of this app
+  // is already running (CreateMutex returns a handle to the existing object
+  // and sets ERROR_ALREADY_EXISTS) -- check GetLastError() immediately,
+  // before any other Win32 call has a chance to overwrite it. In that case,
+  // find that instance's window and bring it forward instead of creating a
+  // second one, then exit without ever constructing a FlutterWindow/engine.
+  HANDLE single_instance_mutex =
+      ::CreateMutex(nullptr, FALSE, kSingleInstanceMutexName);
+  bool another_instance_running =
+      single_instance_mutex != nullptr &&
+      ::GetLastError() == ERROR_ALREADY_EXISTS;
+
+  if (another_instance_running) {
+    HWND existing_window =
+        ::FindWindow(kWin32WindowClassName, kMainWindowTitle);
+    if (existing_window != nullptr) {
+      FocusExistingInstance(existing_window);
+      // Forward this launch's own command-line argument -- e.g. a
+      // matrix.to/im.barechat deep link -- to the already-running instance
+      // found above, via app_links_plugin.dll's exported SendAppLink (see the
+      // #include above for how this reaches the primary instance's own
+      // DeepLinkHandler). A no-op if this launch had no such argument (the
+      // plain "already running, just focus it" case), so this doesn't change
+      // behavior for a second launch with no deep link.
+      SendAppLink(existing_window);
+    }
+    ::CloseHandle(single_instance_mutex);
+    return EXIT_SUCCESS;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -27,7 +125,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
-  if (!window.CreateAndShow(L"FluffyChat", origin, size)) {
+  if (!window.CreateAndShow(kMainWindowTitle, origin, size)) {
+    if (single_instance_mutex != nullptr) {
+      ::CloseHandle(single_instance_mutex);
+    }
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
@@ -39,5 +140,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   ::CoUninitialize();
+  if (single_instance_mutex != nullptr) {
+    ::CloseHandle(single_instance_mutex);
+  }
   return EXIT_SUCCESS;
 }

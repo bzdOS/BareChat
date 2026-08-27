@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-only network security config: permits cleartext HTTP to the local
+  test Synapse (docker container reachable from an emulator/VM at
+  REDACTED122.1:8008, or from the host at 127.0.0.1:8008 / localhost) so a
+  debug build can sign in against it during manual/device testing. Never
+  applied to the release variant, since src/debug is not merged into release.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">REDACTED122.1</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

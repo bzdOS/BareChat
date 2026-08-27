@@ -3,24 +3,21 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  desktop_drop
-  desktop_webview_window
+  audioplayers_linux
   dynamic_color
-  emoji_picker_flutter
   file_selector_linux
   flutter_secure_storage_linux
   flutter_webrtc
-  handy_window
-  pasteboard
+  gtk
+  irondash_engine_context
   record_linux
   screen_retriever_linux
+  super_native_extensions
   url_launcher_linux
   window_manager
-  window_to_front
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
-  flutter_vodozemac
   jni
 )
 

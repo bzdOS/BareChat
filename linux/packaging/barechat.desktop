@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=BareChat
+GenericName=Matrix Client
+Comment=A secure, decentralized Matrix chat client
+Exec=barechat %u
+Icon=barechat
+Terminal=false
+Categories=Network;Chat;InstantMessaging;
+MimeType=x-scheme-handler/im.barechat;x-scheme-handler/matrix;
+StartupWMClass=barechat

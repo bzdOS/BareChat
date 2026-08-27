@@ -27,14 +27,14 @@ class NotificationService: UNNotificationServiceExtension {
         guard let bestAttemptContent = bestAttemptContent else { return }
 
         // Uncomment to read the push message payload:
-        // os_log("[FluffyChatPushHelper] New message received: %{public}@", log: .default, type: .error, bestAttemptContent.userInfo)
-        os_log("[FluffyChatPushHelper] New message received")
+        // os_log("[BareChatPushHelper] New message received: %{public}@", log: .default, type: .error, bestAttemptContent.userInfo)
+        os_log("[BareChatPushHelper] New message received")
 
         // Check if notification contains room ID and event ID:
         guard let roomId = bestAttemptContent.userInfo["room_id"] as? String,
             let eventId = bestAttemptContent.userInfo["event_id"] as? String
         else {
-            os_log("[FluffyChatPushHelper] Room ID or Event ID is missing!")
+            os_log("[BareChatPushHelper] Room ID or Event ID is missing!")
             let emptyContent = UNMutableNotificationContent()
             contentHandler(emptyContent)
             return
@@ -77,7 +77,7 @@ class NotificationService: UNNotificationServiceExtension {
         else {
             bestAttemptContent.title = "Unable to find client name"
             os_log(
-                "[FluffyChatPushHelper] No client_name found in Push Notification!"
+                "[BareChatPushHelper] No client_name found in Push Notification!"
             )
             contentHandler(bestAttemptContent)
             return
@@ -86,13 +86,13 @@ class NotificationService: UNNotificationServiceExtension {
         // Open database:
         guard let key = getDatabaseKey() else {
             bestAttemptContent.title = "Unable to get database key"
-            os_log("[FluffyChatPushHelper] Unable to get database key!")
+            os_log("[BareChatPushHelper] Unable to get database key!")
             contentHandler(bestAttemptContent)
             return
         }
         guard let path = getDatabasePath(clientName: clientName) else {
             bestAttemptContent.title = "Unable to get database path"
-            os_log("[FluffyChatPushHelper] Unable to get database path!")
+            os_log("[BareChatPushHelper] Unable to get database path!")
             contentHandler(bestAttemptContent)
             return
         }
@@ -110,6 +110,17 @@ class NotificationService: UNNotificationServiceExtension {
             roomId: roomId
         )
 
+        // Try to get message body from push payload or database:
+        if let contentBody = bestAttemptContent.userInfo["content"] as? [String: Any],
+           let body = contentBody["body"] as? String {
+            bestAttemptContent.body = body
+        } else if let body = getLastMessageFromDatabase(
+            database: database,
+            roomId: roomId
+        ) {
+            bestAttemptContent.body = body
+        }
+
         // Fall back to room heroes if no explicit room name
         if roomName == nil {
             bestAttemptContent.title = "Room name is null!"
@@ -122,7 +133,7 @@ class NotificationService: UNNotificationServiceExtension {
                         roomName
                         ?? heroes.map { hero in
                             hero.content.displayname
-                                ?? String(localized: "FluffyChat User")
+                                ?? String(localized: "BareChat User")
                         }.joined(separator: ", ")
                 } else {
                     bestAttemptContent.title = "Heroes list is empty!"
@@ -156,10 +167,10 @@ class NotificationService: UNNotificationServiceExtension {
         // Fetch database key
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: "flutter_secure_storage_service",
+            kSecAttrService as String: "barechat_secure_storage_service",
             kSecAttrAccount as String: "database_password",
             kSecReturnData as String: true,
-            kSecAttrAccessGroup as String: "group.im.fluffychat.app",
+            kSecAttrAccessGroup as String: "group.im.barechat.app",
         ]
 
         var item: CFTypeRef?
@@ -177,7 +188,7 @@ class NotificationService: UNNotificationServiceExtension {
     func getDatabasePath(clientName: String) -> String? {
         guard
             let libraryPath = FileManager.default.containerURL(
-                forSecurityApplicationGroupIdentifier: "group.im.fluffychat.app"
+                forSecurityApplicationGroupIdentifier: "group.im.barechat.app"
             )
         else { return nil }
 
@@ -194,7 +205,7 @@ class NotificationService: UNNotificationServiceExtension {
         let flags: Int32 = 0x0000_0002 | 0x0001_0000
         guard database.open(withFlags: flags) else {
             os_log(
-                "[FluffyChatPushHelper] sqlite open failed: %{public}@",
+                "[BareChatPushHelper] sqlite open failed: %{public}@",
                 database.lastErrorMessage()
             )
             return nil
@@ -204,7 +215,7 @@ class NotificationService: UNNotificationServiceExtension {
         let escapedKey = key.replacingOccurrences(of: "'", with: "''")
         guard database.executeStatements("PRAGMA key = '\(escapedKey)';") else {
             os_log(
-                "[FluffyChatPushHelper] PRAGMA key failed: %{public}@",
+                "[BareChatPushHelper] PRAGMA key failed: %{public}@",
                 database.lastErrorMessage()
             )
             database.close()
@@ -213,7 +224,7 @@ class NotificationService: UNNotificationServiceExtension {
 
         guard database.goodConnection else {
             os_log(
-                "[FluffyChatPushHelper] bad connection after key: %{public}@",
+                "[BareChatPushHelper] bad connection after key: %{public}@",
                 database.lastErrorMessage()
             )
             database.close()
@@ -245,7 +256,7 @@ class NotificationService: UNNotificationServiceExtension {
             }
         } catch {
             os_log(
-                "[FluffyChatPushHelper] DB query failed: %{public}@",
+                "[BareChatPushHelper] DB query failed: %{public}@",
                 log: .default,
                 type: .error,
                 error.localizedDescription
@@ -279,7 +290,7 @@ class NotificationService: UNNotificationServiceExtension {
             }
         } catch {
             os_log(
-                "[FluffyChatPushHelper] DB query failed: %{public}@",
+                "[BareChatPushHelper] DB query failed: %{public}@",
                 log: .default,
                 type: .error,
                 error.localizedDescription
@@ -318,7 +329,7 @@ class NotificationService: UNNotificationServiceExtension {
             return []
         } catch {
             os_log(
-                "[FluffyChatPushHelper] DB query failed: %{public}@",
+                "[BareChatPushHelper] DB query failed: %{public}@",
                 log: .default,
                 type: .error,
                 error.localizedDescription
@@ -326,6 +337,45 @@ class NotificationService: UNNotificationServiceExtension {
         }
         return []
     }
+
+    func getLastMessageFromDatabase(database: FMDatabase, roomId: String)
+        -> String?
+    {
+        do {
+            let result = try database.executeQuery(
+                "SELECT v FROM box_timeline WHERE k LIKE ? ORDER BY rowid DESC LIMIT 1",
+                values: ["\(roomId)|%"]
+            )
+            if result.next(),
+                let eventJson = result.string(forColumn: "v")
+            {
+                let event = try JSONDecoder().decode(
+                    RoomEventJson.self,
+                    from: eventJson.data(using: .utf8)!
+                )
+                if let body = event.content.body,
+                   event.type == "m.room.message" &&
+                   !event.content.msgtype.hasPrefix("m.bad.") {
+                    return body
+                }
+            }
+        } catch {
+            os_log(
+                "[BareChatPushHelper] getLastMessage failed: %{public}@",
+                error.localizedDescription
+            )
+        }
+        return nil
+    }
+}
+
+struct RoomEventJson: Decodable {
+    struct EventContent: Decodable {
+        let body: String?
+        let msgtype: String
+    }
+    let type: String
+    let content: EventContent
 }
 
 struct UserEventJson: Decodable {

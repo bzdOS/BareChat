@@ -1,1 +1,1 @@
-Chat with your friends with FluffyChat.
+A secure, decentralized Matrix chat client with no ads or tracking.

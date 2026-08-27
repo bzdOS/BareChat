@@ -144,6 +144,13 @@ local.properties
 **/linux/flutter/generated_plugin_registrant.h
 **/linux/flutter/generated_plugins.cmake
 
+# Rust
+**/native/*/target/
+# The main checkout's target/ is a symlink to /mnt/storage (disk-space
+# relief during a large parallel session) — the trailing-slash pattern
+# above doesn't match a symlink, only a real directory.
+native/barechat_core/target
+
 # Coverage
 coverage/
 
@@ -198,3 +205,8 @@ android/app/google-services.json
 # iOS
 ios/Runner.ipa
 ios/Runner/GoogleServices-Info.plist
+
+# matrix-rust-sdk sqlite stores from FFI test tools called with a bad
+# db_path arg — landed at repo-root garbled paths before the arity fix
+# to rust_ffi_smoke_test.dart / tool/e2e_server_check.dart
+matrix-sdk-*.sqlite3*

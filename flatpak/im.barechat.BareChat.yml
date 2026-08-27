@@ -1,0 +1,87 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Flatpak manifest for BareChat (Linux desktop).
+#
+# STATUS: basic / locally-buildable, NOT yet Flathub-submission-ready.
+#
+# Flathub requires the build step to run fully offline (no network access once
+# `flatpak-builder` starts building `barechat`), which means every Dart pub
+# package and every Rust crate this app depends on has to be vendored ahead of
+# time and declared as its own <module>/source in this manifest — typically via
+# flatpak-builder-tools' `flatpak-flutter` and `flatpak-cargo-generator.py`
+# helpers. That vendoring pass hasn't been done: it's a separate, materially
+# larger task from writing this manifest.
+#
+# What this manifest actually does instead: it runs the project's own existing
+# build (`flutter build linux --release`, which itself invokes `cargo build`
+# for native/barechat_core via the flutter_rust_bridge-style build hook already
+# used by this repo) *with network access*, then installs the resulting
+# bundle into the Flatpak sandbox. That is enough to produce a working local
+# .flatpak for direct distribution (e.g. attached to a GitHub release), but
+# `flatpak-builder --require-changes-only` / Flathub's own build servers will
+# reject it as written, because BUILD_ONLINE_ACCESS-dependent steps aren't
+# permitted there.
+#
+# To actually build this (network-enabled, local only):
+#   flatpak-builder --user --install --force-clean build-dir \
+#     flatpak/im.barechat.BareChat.yml
+#
+# Requires flatpak-builder and the freedesktop 24.08 SDK/Platform installed
+# (`flatpak install flathub org.freedesktop.Platform//24.08
+#   org.freedesktop.Sdk//24.08`). Not verified end-to-end in this environment
+# (flatpak-builder isn't installed here) — verify on a machine that has it
+# before relying on this.
+
+app-id: im.barechat.BareChat
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: barechat
+
+finish-args:
+  - --share=ipc
+  - --share=network        # Matrix is a networked app; also needed at runtime for media/calls
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --socket=pulseaudio    # voice messages / calls
+  - --device=dri           # GPU acceleration for Flutter's renderer
+  - --filesystem=xdg-download  # saving received media
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets     # flutter_secure_storage (app-lock PIN)
+
+modules:
+  - name: barechat
+    buildsystem: simple
+
+    # NOT offline-reproducible — see the module-level note above. This shells
+    # out to the repo's normal build (network access for `flutter pub get` /
+    # `cargo build` dependency downloads happens here, same as any local dev
+    # build), then stages the resulting bundle for Flatpak to install.
+    build-commands:
+      - flutter pub get
+      - flutter build linux --release
+      # `flutter build linux` names the per-arch output dir after the *target*
+      # arch (x64 or arm64), not always the host's `uname -m` spelling — glob
+      # for it rather than hardcoding one, since this manifest builds for both
+      # (see the Snap manifest's amd64/arm64 platforms for the same split).
+      - >-
+        BUNDLE=$(echo build/linux/*/release/bundle) &&
+        install -d /app/bin /app/lib /app/share/barechat &&
+        cp -r "$BUNDLE"/lib/. /app/lib/ &&
+        cp -r "$BUNDLE"/data /app/share/barechat/data &&
+        install -Dm755 "$BUNDLE"/barechat /app/bin/barechat
+      - install -Dm644 flatpak/im.barechat.BareChat.desktop
+        /app/share/applications/im.barechat.BareChat.desktop
+      - install -Dm644 flatpak/im.barechat.BareChat.metainfo.xml
+        /app/share/metainfo/im.barechat.BareChat.metainfo.xml
+      - >-
+        for size in 16 32 64 128 256 512; do
+          install -Dm644 macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_${size}.png
+          /app/share/icons/hicolor/${size}x${size}/apps/im.barechat.BareChat.png;
+        done
+
+    sources:
+      - type: dir
+        path: ..

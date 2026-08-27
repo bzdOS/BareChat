@@ -4,9 +4,11 @@
 
 #include "resource.h"
 
-namespace {
+// Declared in win32_window.h so other translation units can find this app's
+// own top-level window by class name (e.g. main.cpp's single-instance guard).
+extern const wchar_t kWin32WindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
-constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
+namespace {
 
 // The number of Win32Window objects that currently exist.
 static int g_active_window_count = 0;
@@ -72,7 +74,7 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
   if (!class_registered_) {
     WNDCLASS window_class{};
     window_class.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    window_class.lpszClassName = kWindowClassName;
+    window_class.lpszClassName = kWin32WindowClassName;
     window_class.style = CS_HREDRAW | CS_VREDRAW;
     window_class.cbClsExtra = 0;
     window_class.cbWndExtra = 0;
@@ -85,11 +87,11 @@ const wchar_t* WindowClassRegistrar::GetWindowClass() {
     RegisterClass(&window_class);
     class_registered_ = true;
   }
-  return kWindowClassName;
+  return kWin32WindowClassName;
 }
 
 void WindowClassRegistrar::UnregisterWindowClass() {
-  UnregisterClass(kWindowClassName, nullptr);
+  UnregisterClass(kWin32WindowClassName, nullptr);
   class_registered_ = false;
 }
 

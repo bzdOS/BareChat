@@ -7,6 +7,14 @@
 #include <memory>
 #include <string>
 
+// The Win32 window class name registered for every top-level window created
+// via Win32Window::CreateAndShow (see the definition in win32_window.cpp for
+// the actual string). Exposed here, rather than kept file-local, so other
+// translation units — e.g. the single-instance guard in main.cpp, which needs
+// to FindWindow() this app's own already-running main window — can look it up
+// without hardcoding a second, potentially-drifting copy of the literal.
+extern const wchar_t kWin32WindowClassName[];
+
 // A class abstraction for a high DPI-aware Win32 Window. Intended to be
 // inherited from by classes that wish to specialize with custom
 // rendering and input handling
