@@ -79,6 +79,15 @@ ALLOWED = {
     # is nothing in it to translate, and after ICU stripping it reads as two
     # words, which is why the length rule reaches it.
     'ru:appVersionLabel',
+    'zh:appVersionLabel',
+    'uk:appVersionLabel',
+    'be:appVersionLabel',
+    'ar:appVersionLabel',
+    'bn:appVersionLabel',
+    'hi:appVersionLabel',
+    # Norwegian Bokmal imperative of "sende" (to send) is "send" -- a genuine
+    # cognate identical to the English imperative, not a copy-paste artifact.
+    'nb:chatViewCmdLennyDesc',
 }
 
 
