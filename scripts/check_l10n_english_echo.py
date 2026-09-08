@@ -85,6 +85,7 @@ ALLOWED = {
     'ar:appVersionLabel',
     'bn:appVersionLabel',
     'hi:appVersionLabel',
+    'he:appVersionLabel',
     # Norwegian Bokmal imperative of "sende" (to send) is "send" -- a genuine
     # cognate identical to the English imperative, not a copy-paste artifact.
     'nb:chatViewCmdLennyDesc',
