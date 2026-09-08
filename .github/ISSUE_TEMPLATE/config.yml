@@ -1,5 +1,13 @@
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# BareChat has no community room of its own yet. The previous entry here pointed
+# at #fluffy-space:matrix.org — upstream FluffyChat's room, labelled as if it were
+# ours. Sending people who hit a BareChat bug into someone else's support channel
+# is rude to them and to that channel, and it is the first thing anyone filing an
+# issue sees. Pointing at nothing is better than pointing at the wrong place.
 blank_issues_enabled: false
 contact_links:
-  - name: 👬 FluffyChat Community
-    url: https://matrix.to/#/#fluffy-space:matrix.org
-    about: Please ask and answer questions here.
+  - name: 📖 Read the roadmap and the known gaps first
+    url: https://github.com/bzdOS/BareChat/blob/main/ROADMAP.md
+    about: What is being worked on, and what is already known to be missing.

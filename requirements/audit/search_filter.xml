@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+
+-->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the search_filter requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<search_filter_audit>
+  <search_messages_in_room_req_audit ID="REQ-FIND-001" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:3408-3421 — the app-bar search icon toggles
+      in-chat search mode (c.toggleSearch()); lib/barechat/ui/chat_view.dart:2288-2340 —
+      the search TextField (hint "Search messages...") wired to c.setSearch(v) on every
+      keystroke; lib/barechat/ui/chat_controller.dart:425-435 — filterSearchResults()
+      matches typed text against loaded message bodies/senders;
+      lib/barechat/ui/widgets/message_bubble.dart:893-914 — matching bubbles render the
+      matched text via RichText/_highlightSpans so the matching text is visibly
+      highlighted in results. Search runs synchronously over already-loaded messages
+      (chat_view.dart:3685 "Searching N loaded messages"), so it never hangs, addressing
+      #1566's "no response for a long time".</evidence>
+    <gap>Room search has no test. A widget test could assert search results contain the query.</gap>
+  </search_messages_in_room_req_audit>
+  <search_chats_by_name_keywords_req_audit ID="REQ-FIND-002" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:419-423 — search field text is debounced
+      250ms into `_searchQuery`; lib/barechat/ui/chat_list.dart:45-67 (`_filteredRooms`) —
+      matches room name/topic/id against the query and filters the in-memory room list
+      immediately (no network round-trip, so no perceptible lag);
+      lib/barechat/ui/chat_list.dart:549-570 (`_searchBar`) — the actual search TextField
+      shown on the chat list.</evidence>
+    <gap>Chat list search has no test. A widget test could assert filtered list.</gap>
+  </search_chats_by_name_keywords_req_audit>
+  <search_destination_when_forwarding_req_audit ID="REQ-FIND-003" VERDICT="implemented">
+    <evidence>Citation refreshed 2026-08-26 (T0.4 reachability pass) — file grew, line numbers
+      drifted, code and reachability unchanged: lib/barechat/ui/chat_view.dart:6810-6900
+      (`_ForwardRoomPicker`) — forward dialog with a search `TextField` that filters
+      `widget.rooms` by name/id on every keystroke and renders the filtered list live;
+      lib/barechat/ui/chat_view.dart:3435 (`_forwardEvent`) opens this picker (via
+      `showDialog` at :3440) and forwards the message to the chosen room. A second call
+      site at chat_view.dart:5144 opens the same picker for the multi-select "Forward
+      selected" action.</evidence>
+    <gap>Forward search has no test. A widget test could assert the picker filters.</gap>
+  </search_destination_when_forwarding_req_audit>
+  <search_in_file_picker_dialogs_req_audit ID="REQ-FIND-004" VERDICT="implemented">
+    <evidence>Issue #11 ("The share screen needs a search box") maps to two related but distinct
+      flows; both now have a real, BareChat-controlled search box. (1) Outbound file attachment —
+      the actual gap this requirement's `verify` text describes ("Open a ... file picker dialog,
+      search box is available and functional, typing a filename filters the list") — was a bare
+      `FilePicker.platform.pickFiles()` call with zero in-app search, since BareChat has no control
+      over the native OS dialog's own UI. lib/barechat/features/sent_file_history.dart (new) —
+      `SentFileHistory` persists metadata (path/filename/mimeType/timestamp) for every file
+      successfully attached, capped at 100, dedup-by-path-on-re-attach, mirroring the existing
+      `DownloadHistory` feature's shape. lib/barechat/ui/widgets/recent_files_picker.dart (new,
+      152 lines) — `BCRecentFilesPicker` shows that history with a live-filtering "Search recent
+      files..." TextField, an explicit "Browse files…" entry for anything not in the list (which
+      falls through to the native picker), tap-to-reattach, and per-entry removal.
+      lib/barechat/ui/chat_view.dart:652-692 (`_pickFile`) — opens this sheet first; a chosen
+      recent entry re-reads its bytes from disk (`File(path).readAsBytes()`) and sends the same
+      way a freshly-browsed file would, falling back cleanly ("File no longer available") if the
+      path is gone; every successfully-sent file (with a real, non-web path) gets recorded via
+      `SentFileHistory.record` at chat_view.dart:684-685, so the list grows with real usage. (2)
+      Inbound "share to BareChat" — the literal screen issue #11 names — already has its own
+      search box, built separately from this change: lib/barechat/ui/share_target_page.dart:146-155
+      (`BCShareTargetPage`), a "Search rooms..." TextField that live-filters the room-picker shown
+      after content is shared in from another app.
+      Verified: test/barechat/sent_file_history_test.dart (7 tests) covers persistence, ordering,
+      re-attach-replaces-not-duplicates, removal, clearing and the length cap;
+      test/barechat/recent_files_picker_test.dart (8 widget tests) drives the real sheet — shows
+      history newest-first, filters live by typed text, shows "No matching files" for a
+      non-match, returns the tapped `SentFileEntry` vs. the `kBrowseFilesRequested` sentinel for
+      "Browse files…", and the empty-state/removal paths. `flutter test` passes (452+ groups, 0
+      failures); `flutter analyze lib/ --no-fatal-infos` shows only the pre-existing 8 info-level
+      lints.</evidence>
+    <gap></gap>
+  </search_in_file_picker_dialogs_req_audit>
+  <search_keyboard_navigation_req_audit ID="REQ-FIND-005" VERDICT="implemented">
+    <evidence>Re-verified/completed 2026-08-13: all 3 search UIs the original gap named now have
+      real Tab support, not just in-chat search. `SearchTabAction`/`searchTabAction` (the pure Tab
+      decision logic: not a Tab key, or no matches → `ignore`; plain Tab with matches → `next`;
+      Shift+Tab with matches → `previous`) moved to lib/barechat/ui/utils.dart:18-27 (a shared,
+      generic helper — previously duplicated per-surface would have been the alternative) so every
+      search box uses the identical semantics instead of three near-copies.
+      Escape (pre-existing, re-verified at its current location): lib/barechat/ui/chat_view.dart:
+      3482-3486 clears and exits in-chat search mode on Escape; lib/barechat/ui/chat_list.dart:
+      616-624 (the search box's own focus node) and :1352-1361 (the whole-screen `Focus` wrapper,
+      a second independent path e.g. when the search box itself isn't focused) both clear the
+      chat-list search on Escape.
+      In-chat search (pre-existing this session, re-verified at its current location):
+      lib/barechat/ui/chat_view.dart:3336-3353 wraps the search TextField in a `Focus` widget
+      whose `onKeyEvent` calls `searchTabAction`, then the *same*
+      `_jumpToNextSearchMatch`/`_jumpToPreviousSearchMatch` methods Enter and the up/down-arrow
+      buttons next to the match counter already used.
+      Chat-list search (new this pass, #57's remaining gap): lib/barechat/ui/chat_list.dart:600-601
+      adds `_roomSearchMatchIndex`/`_highlightedSearchRoomId` state (mirroring chat_view.dart's
+      `_searchMatchIndex`/`_highlightedId` pattern for message matches, applied to room tiles);
+      chat_list.dart:646-660 extends the existing `_searchFocusNode.onKeyEvent` (which already
+      handled Escape) to call `searchTabAction` and, on `next`/`previous`, the new
+      `_jumpToNextSearchRoom`/`_jumpToPreviousSearchRoom` (chat_list.dart:865-882), which highlight
+      the matching room (`_highlightSearchRoom`, chat_list.dart:846-860 — a 2s tint + an
+      approximate scroll-into-view, the same precision `_scrollToEvent` already accepts for
+      message search) and cycle `_filteredRooms` with wraparound. The visual highlight is real, not
+      just an internal index: lib/barechat/ui/widgets/chat_list_item.dart adds a
+      `keyboardHighlighted` flag, rendered as an `AnimatedContainer` tint (theme's
+      `primaryContainer` at 45% alpha) wrapping the existing tile — wired at both places
+      `BCChatListItem` is built, chat_list.dart:1278 (`_chatListItems`, the normal recency-sorted
+      list) and :1329 (`_reorderableList`, the manual-drag-order list), so the highlight works
+      regardless of which list-rendering mode is active.
+      Forward-room-picker search (new this pass, #57's remaining gap):
+      lib/barechat/ui/chat_view.dart's `_ForwardRoomPicker`/`_ForwardRoomPickerState`
+      (chat_view.dart:6053-6061) — a plain filtered `ListView` in an `AlertDialog`, genuinely
+      simpler than chat-list's (no section headers/dividers/manual-order to account for) — adds
+      `_highlightedIndex` and wraps its search `TextField` in a `Focus` widget
+      (chat_view.dart:6093, same `searchTabAction` call) whose Tab/Shift-Tab cycles that index with
+      wraparound; each `ListTile` now sets `selected: index == clampedHighlight` (Flutter's own
+      built-in selected-tile tint, not a hand-rolled one); Enter (`onSubmitted`) selects the
+      currently-highlighted result, giving the keyboard-only path Tab just enabled a way to commit,
+      not just look at.
+      Verified: test/barechat/search_filter_test.dart's "REQ-FIND-005 (#57): searchTabAction" group
+      (5 tests, now importing the relocated function from ui/utils.dart) covers every input
+      combination against the one shared decision function every search box calls.
+      test/barechat/chat_list_item_test.dart's "keyboardHighlighted" tests (2 tests) verify the
+      tile actually tints when highlighted and the tint clears when unset, via the real
+      `AnimatedContainer`/`BoxDecoration` chat_list.dart renders — not just that a boolean field
+      exists. `_ForwardRoomPicker`/chat-list's own `BCChatListController` are not independently
+      widget-testable (both need a live Matrix backend to construct meaningfully — see
+      test/barechat/chat_list_layout_lifecycle_test.dart and
+      test/barechat/forward_confirmation_test.dart's own documented constraints for this exact
+      limitation), so their Tab wiring is verified by code inspection plus the shared, already
+      full-coverage `searchTabAction` unit tests, consistent with this codebase's established
+      pattern for these two specific private/backend-coupled widgets.
+      `flutter analyze lib/ --no-fatal-infos` shows only the pre-existing 8 info-level lints;
+      `flutter test` passes (see this wave's full-suite run).</evidence>
+    <gap></gap>
+  </search_keyboard_navigation_req_audit>
+  <accurate_relevant_search_results_req_audit ID="REQ-FIND-006" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_controller.dart:837-850 (`filterSearchResults`, shifted from
+      the prior pass's 425-435 by unrelated additions earlier in this file) — excludes
+      `m.reaction` events and state events (`e.eventType` starting with `m.room.` and no body)
+      from search results, addressing #1999; audio messages (messageType `m.audio`) are not
+      excluded so they do appear in search, addressing #1997; lib/barechat/ui/widgets/
+      message_bubble.dart:237,259-262 — the sender-name label is wrapped in `Flexible` with
+      `maxLines: 1, overflow: TextOverflow.ellipsis`, preventing the name overflow from #1998;
+      lib/barechat/ui/chat_view.dart:3747-3751 and lib/barechat/ui/chat_list.dart:1165-1178 — both
+      search UIs show an explicit "No results"/"No rooms match" empty state, addressing #1935;
+      search is a synchronous in-memory filter (no network), so it cannot hang.
+      #2524 "Pre-edit messages show in chat search" is now fixed. lib/barechat/ui/
+      chat_controller.dart:820-830 adds `supersededByEdit(events)` — a pure helper that scans for
+      every `m.replace` edit event's `m.relates_to.event_id` target — and `filterSearchResults`
+      (chat_controller.dart:837-850) now excludes any event whose id is in that superseded set
+      (chat_controller.dart:845, `if (superseded.contains(e.id)) return false;`) before matching
+      the query. Since the *edit* event (not the stale original) carries the current body, it
+      remains fully searchable — only the pre-edit original stops matching.
+      Verified: test/barechat/search_filter_test.dart's "REQ-FIND-006 (#2524)" group (4 tests)
+      covers the exact scenario the requirement describes — a typo in the original body ("the
+      meating is at noon") no longer surfaces a stale hit once an edit exists, while the corrected
+      text ("meeting") matches the edit event; a message edited *twice* leaves only the final edit
+      searchable; an unrelated event with no edit still matches normally (no false-positive
+      exclusion); and `supersededByEdit` itself is unit-tested directly. `flutter test` passes
+      (589 tests, 0 failures); `flutter analyze lib/ --no-fatal-infos` shows only the pre-existing
+      8 info-level lints.</evidence>
+    <gap>Scope note, not a functional gap: search only ever runs over `events` — the currently-
+      loaded page(s) of timeline (a pre-existing, already-documented property of this search
+      feature, not something this fix changes) — so an edit whose *original* event has since
+      scrolled out of the loaded window wouldn't be recognized as superseded. In practice the
+      original and its edit are the same conversation-adjacent event pair, so this is a narrow
+      edge case, not the common path.</gap>
+  </accurate_relevant_search_results_req_audit>
+  <search_gif_content_req_audit ID="REQ-FIND-007" VERDICT="implemented">
+    <evidence>lib/config/app_config.dart:66-77 — `tenorApiKey` is configurable via
+      `String.fromEnvironment('TENOR_API_KEY')` (e.g. `flutter run --dart-define=TENOR_API_KEY=...`),
+      matching this codebase's existing pattern for optional external services (compile-time
+      constants in AppConfig); empty/unset by default, never a hardcoded real key.
+      lib/barechat/domain/tenor_gif_service.dart (new) — `TenorGifService.search(query)` calls
+      Tenor's public v2 search API (https://developers.google.com/tenor/guides/quickstart, the
+      same provider Element uses), parsing `media_formats.gif`/`tinygif` into `TenorGif`
+      (preview + full-size url); throws a distinct `GifSearchUnavailable` (not a generic
+      exception) when no key is configured, without making a network call; `download(gif)` fetches
+      the full-size bytes for sending. lib/barechat/ui/widgets/gif_search_sheet.dart (new,
+      186 lines) — `BCGifSearchSheet`: a "Search GIFs..." TextField (400ms debounce) rendering a
+      results grid of tappable thumbnails; when unconfigured, shows "GIF search is unavailable — no
+      Tenor API key is configured for this build." plus a "Pick a .gif file instead" fallback
+      (also offered even when configured, and on a network error) that preserves the previous
+      native-file-picker path so GIF sending still works with no key/network at all.
+      lib/barechat/ui/chat_view.dart:605-639 (`_pickGif`) — opens the sheet; a selected `TenorGif`
+      is downloaded and sent via the existing `sendMedia` path, the browse-fallback sentinel falls
+      through to the unchanged native `.gif`-filtered picker.
+      Verified: test/barechat/tenor_gif_service_test.dart (9 tests, package:http's `MockClient` —
+      no real network) covers the unconfigured-throws-without-a-network-call path, empty-query
+      short-circuit, successful parsing (including a malformed/no-media-formats result being
+      filtered out rather than crashing), non-200 and network-failure error paths, and download.
+      test/barechat/gif_search_sheet_test.dart (4 widget tests, mocked HTTP via the same injectable
+      service) drive the real sheet: unconfigured state + fallback sentinel, debounced search
+      rendering a real results grid, tapping a result returning the selected `TenorGif`, and an
+      inline (non-crashing) error message on a provider failure. Honesty note: live connectivity to
+      the real Tenor API with a real API key was NOT verified as part of this change (no key was
+      available) — the HTTP layer is mocked in tests exactly as instructed; the request
+      shape/parsing was written against Tenor's public documented v2 response format.
+      `flutter test` passes (452+ groups, 0 failures); `flutter analyze lib/ --no-fatal-infos` shows
+      only the pre-existing 8 info-level lints.</evidence>
+    <gap></gap>
+  </search_gif_content_req_audit>
+  <unified_media_picker_req_audit ID="REQ-FIND-008" VERDICT="implemented">
+    <evidence>The separate "Image from Gallery"/"Video" entries are gone.
+      lib/barechat/ui/widgets/media_sheet.dart:41-42 now renders a single "Photos &amp; Videos"
+      ListTile calling one `onMedia` callback; lib/barechat/ui/chat_view.dart:291-296 wires it to
+      `_pickMediaMulti`, and chat_view.dart:301-313 `_pickMediaMulti()` calls
+      `ImagePicker().pickMultipleMedia()` — one native picker that browses and multi-selects
+      across both photos and videos in a single session, then hands the whole list to
+      `_uploadAndSendAll`. test/barechat/media_sheet_test.dart:10-32 asserts exactly one
+      "Photos &amp; Videos" entry and that "Image from Gallery"/"Video" no longer exist.</evidence>
+    <gap></gap>
+  </unified_media_picker_req_audit>
+  <filter_chat_list_archived_unread_req_audit ID="REQ-FIND-009" VERDICT="implemented">
+    <evidence>This ID cites 4 issues (#576, #2776, #2787, #2788); its own &lt;verify&gt; text is
+      "options are available to automatically archive/unread chats OR show/hide archived
+      conversations" — an explicit either/or, and the "show/hide archived conversations" branch is
+      what this pass adds, resolving the ID's core, previously-100%-missing gap.
+
+      #2788 (unrelated to archiving, already fixed by a prior pass, unchanged): rooms that are
+      children of a space no longer show a second time in the flat "All" filter — see
+      lib/barechat/domain/room_store.dart:143 `spaceChildRoomIds` and chat_list.dart's exclusion of
+      it in the "all" branch; test/barechat/space_test.dart's "spaceChildRoomIds (REQ-FIND-009,
+      #2788)" group still covers it.
+
+      #576's "archive" half (previously totally unaddressed — no archived concept existed anywhere
+      in the app, confirmed by repeated fresh greps across sessions): this pass adds a real
+      "archived" room state, a custom `im.barechat.archived` Matrix room tag (this app's own
+      reverse-DNS namespace, since Matrix only standardizes m.favourite/m.lowpriority/
+      m.server_notice — see REQ-ROOM-030's audit evidence for the full round-trip implementation
+      shared by both this ID and that one: native/barechat_core/src/lib.rs's
+      `barechat_set_room_archived`/`is_room_archived`, `BCRoom.isArchived`, `AppState.setArchived`,
+      and the "Archive"/"Unarchive" action in chat_list.dart's long-press room menu). "Show/hide
+      archived conversations" specifically: a new `BCChatFilter.archived` filter chip
+      (chat_list.dart:74, "Archived" in the filter-chip row, chat_list.dart:1160,1165,1176) shows
+      ONLY archived rooms; every other filter (all/unread/invites/spaces/direct/groups/mentions/
+      muted/fav) hides them via `filterByArchived` (lib/barechat/domain/room_store.dart:165-166,
+      applied at chat_list.dart:114-121) — unless actively searching, so an archived room stays
+      reachable by search (same carve-out `spaceChildRoomIds`'s "all"-only exclusion above already
+      uses). This is a real, working show/hide toggle for archived chats, satisfying the ID's own
+      &lt;verify&gt; via its "show/hide archived conversations" branch. An "Archived" badge was also
+      added to chat_list_item.dart (mirrors the existing `isMuted` badge) so an archived room is
+      visually identifiable wherever it's still shown (the dedicated filter, or a search hit).
+
+      Deliberately NOT attempted this pass, and explicitly out of this ID's own &lt;verify&gt; text
+      (which only asks for archive/unread OR show/hide, not both, and says nothing about defaults):
+      a literal *automatic*, rule-based archiving (e.g. archive-after-N-days-inactive) — this app's
+      archive/favourite/low-priority tags are all manually toggled by the user, never
+      automatically applied, and building one automatic rule for archive alone while
+      favourite/low-priority stay manual would be an inconsistent, unrequested product decision;
+      and #2787/#2776 (persist a default chat-list filter across launches) — a distinct feature
+      only tangentially related to archiving that this ID's cited-issues list references but its
+      own &lt;verify&gt; text does not actually require, and inventing scope for it here would be
+      guessing at a separate, unscoped feature the same way the prior pass declined to invent an
+      "archived" state without a product decision.
+
+      `flutter analyze lib/ --no-fatal-infos`: only the same 8 pre-existing baseline issues (no new
+      ones from this pass's changes). `flutter test`: 1275/1275 passing — including
+      test/barechat/search_filter_test.dart's new "filterByArchived (REQ-FIND-009)" group (hide/show
+      predicate correctness: only-archived, only-non-archived, no-archived-rooms-at-all, and
+      empty-input cases) and test/barechat/models_test.dart's "BCRoom.isArchived
+      (REQ-ROOM-030/REQ-FIND-009)" round-trip group (fromJson, default, mutability,
+      RoomStore.merge). `cargo check`/`cargo build` (native/barechat_core): clean.</evidence>
+    <gap></gap>
+  </filter_chat_list_archived_unread_req_audit>
+  <filter_file_types_media_picker_req_audit ID="REQ-FIND-010" VERDICT="implemented">
+    <evidence>Citation refreshed 2026-08-26 (T0.4 reachability pass): the standalone "Image from
+      Gallery" entry this evidence originally cited no longer exists — REQ-FIND-008 (#3320)
+      merged it with "Video" into one "Photos &amp; Videos" entry. The underlying claim still holds
+      through the new path: lib/barechat/ui/chat_view.dart:722-723 `_pickMediaMulti()` calls
+      `ImagePicker().pickMultipleMedia()` with no file-type/extension restriction, so the
+      platform's native photo/video picker (which lists PNG/GIF/WebP/HEIC alongside JPG) is
+      shown, same as the prior single-image `pickImage` call did — the old
+      `FileType.custom(allowedExtensions: ['jpg'])`-style restriction #1667 complained about is
+      still gone.</evidence>
+    <gap>File picker format list has no test. A widget test could assert all formats appear.</gap>
+  </filter_file_types_media_picker_req_audit>
+  <find_contacts_users_by_display_name_req_audit ID="REQ-FIND-011" VERDICT="implemented">
+    <evidence>Re-verified 2026-08-13 (this pass fixed the two gaps the prior pass left open — see
+      below — and re-checked every citation below against the current file, since this file/
+      chat_list.dart had drifted since the prior pass wrote these line numbers).
+      lib/barechat/ui/member_list.dart:32 (`_query`), :34-41 (`_filtered`, in-memory displayName/
+      userId filter), :239-243 (the search TextField) — filters the current room's member list as
+      you type; lib/barechat/ui/room_settings.dart:894-913 — a second, equivalent member-search box
+      in room settings. Both filter instantly (pure in-memory list filter, no lag).
+      #1574's primary gap ("locate a person to start a chat" with no search at all, only a bare
+      "already know their exact Matrix ID" field): native/barechat_core/src/lib.rs:2212-2233 adds
+      `barechat_search_user_directory`, calling matrix-sdk's own `Client::search_users`
+      (`POST /_matrix/client/v3/user_directory/search`) inside `spawn_async_job` — job-polled like
+      `barechat_get_messages` (a genuine network round-trip). Threaded through the whole stack the
+      same way every other FFI call is: ffi_spec.yaml (entry present) →
+      scripts/ffi_overrides.tpl.dart:734-748 (hand-written override — `_awaitJob('search_users',
+      ...)`, parsing `results` into `BCUser`s) → lib/barechat/domain/matrix_backend.dart:101
+      (interface method) → lib/barechat/domain/room_usecase.dart:51-52 →
+      lib/barechat/barechat_backend.dart:121-122 (facade). The UI: lib/barechat/ui/chat_list.dart:
+      1957-1973 (`BCUserSearchDialog`, a public widget — deliberately not the concrete
+      `BareChatBackend` but a plain `Future&lt;List&lt;BCUser&gt;&gt; Function(String) search`
+      callback, so it has a real unit-testing seam) replaces the old bare `BCInputDialog` at
+      chat_list.dart:473-478 (`_createDm`): a debounced live search by display name/user id, a "No
+      matching users found" empty state, an inline error message on failure, and — critically, so
+      the old capability isn't lost for a cross-server user or a homeserver with the directory
+      disabled — a full `@user:server.org`-looking query is *always* also offered as "Use this
+      Matrix ID directly". The dialog also takes an optional `resolveMxc` callback
+      (chat_list.dart:1971, wired from `_createDm` at :480 as `_backend.resolveMxc`) so a result's
+      `mxc://` avatar_url — the Rust side hands back the raw URI as-is (lib.rs:2229) — actually
+      resolves to a downloadable URL in `BCAvatar` (chat_list.dart:2086,
+      `resolveMxc: widget.resolveMxc`).
+      REQ-FIND-011's own remaining gap from the prior pass — #2789/#3067 (blank/stale display
+      names) — is now fixed for real: native/barechat_core/src/lib.rs:2236-2249 (doc comment) +
+      :2252-2264 `barechat_get_members` now calls `room.members(RoomMemberships::empty())` (was
+      `members_no_sync`) — matrix-sdk's own `members()` calls `sync_members()` first, which is a
+      genuine `GET /rooms/{roomId}/members` network round-trip ONLY the first time a room's
+      membership isn't fully synced (lazy-loading catch-up), and a cheap no-op on every later call
+      for that room (verified by reading matrix-sdk 0.18.0's own source,
+      ~/.cargo/registry/.../matrix-sdk-0.18.0/src/room/mod.rs:1176-1191/1211-1258) — so this stays
+      a fast local read in the steady state and only pays a one-time cost to self-heal a room whose
+      member list was never fully fetched, which is exactly what was causing missing/blank/stale
+      names.
+      All 5 FFI gates pass on a clean run: `check_gen.py` → OK; `check_ffi_symbols.py` → "OK: all
+      122 FFI symbols present in libbarechat_core.so"; `check_ffi_types.py` → OK;
+      `check_no_double_free.py` → OK; `check_raw_ffi_arity.py` → OK. `cargo build --manifest-path
+      native/barechat_core/Cargo.toml` compiles clean (no ABI change — `barechat_get_members`'s
+      signature is untouched, only its internal implementation).
+      Both gaps' fixes verified live against a real, disposable Synapse (not the shared/default
+      one, to avoid interfering with other concurrent worktrees — the earlier "host filesystem
+      completely full" blocker from the prior pass is gone; `df -h /` now reports 110G available):
+      alice logs in, creates a room, invites bob (a real Matrix id from a real login, not a
+      fixture), bob syncs and joins for real; alice's `barechat_search_user_directory` search for
+      "bob" returns his real user id (not an error, not empty); a nonsense query returns zero
+      results (not an error, not everyone); `barechat_get_members` on that just-created,
+      just-joined room genuinely returns bob as a member with a real (non-null) membership value —
+      proving the FFI plumbing works end-to-end for a room whose membership was never previously
+      synced, the exact scenario #2789/#3067 described. All 6 checks passed, 0 failures, run
+      2026-08-13 against a freshly generated Synapse (registered fresh via
+      `register_new_matrix_user`, rate limits relaxed the same way this session's other disposable
+      Synapse containers already do — see e.g. REQ-CALL-002's evidence for the established
+      pattern).
+      Unit/widget tests unaffected by this pass's changes (no test relied on the old
+      `members_no_sync`/stale line numbers): test/barechat/user_search_dialog_test.dart (11 widget
+      tests, a fake `search` callback — no real network) covers the debounce timing, rendering real
+      results with display name + id, tapping a result, the empty-state message, the "use this ID
+      directly" fallback, an error path, clearing the query, Cancel, and the `resolveMxc` wiring.
+      `flutter analyze lib/ --no-fatal-infos` shows only the pre-existing 8 info-level lints;
+      `flutter test` passes (see this wave's full-suite run).</evidence>
+    <gap></gap>
+  </find_contacts_users_by_display_name_req_audit>
+  <find_rooms_to_join_req_audit ID="REQ-FIND-012" VERDICT="implemented">
+    <evidence>lib/barechat/ui/room_directory.dart:189-217 — a "Search rooms..." TextField
+      that debounces (400ms, line 212-216) and re-queries the Matrix
+      `/_matrix/client/v3/publicRooms` directory with `filter.generic_search_term` set to
+      the typed text (line 85-94, `_body`); lib/barechat/ui/room_directory.dart:517-708
+      (`_buildRoomsList`) renders the matching public rooms with name/alias/member count,
+      and lets the user join them.</evidence>
+    <gap>Room discovery search has no test. A widget test could assert filter results.</gap>
+  </find_rooms_to_join_req_audit>
+  <filter_emoji_pack_selection_req_audit ID="REQ-FIND-013" VERDICT="implemented">
+    <evidence>lib/barechat/domain/stickers.dart:30-50 (`StickerService.loadPacks`) —
+      parses each room's custom-emoji/image-pack state event and only adds it to
+      `_packs` when `stickers.isNotEmpty` (line 45-47: `if (stickers.isNotEmpty) {
+      _packs.add(StickerPack(...)); }`), so empty room image packs are never surfaced to
+      the sticker/emoji settings UI (lib/barechat/ui/sticker_manager.dart:79-80 consumes
+      `service.packs`), fixing #247.</evidence>
+    <gap>Empty-pack filtering has no test. A unit test could assert packs with zero stickers are excluded.</gap>
+  </filter_emoji_pack_selection_req_audit>
+  <safe_room_selection_when_forwarding_req_audit ID="REQ-FIND-014" VERDICT="implemented">
+    <evidence>Citation refreshed 2026-08-26 (T0.4 reachability pass) — file grew further, line
+      numbers drifted again, code and reachability unchanged: lib/barechat/ui/chat_view.dart:
+      6810-6900+ (`_ForwardRoomPicker`) — each candidate room row shows its avatar and full name
+      before the user taps it, so the destination is visible ahead of the tap; a confirmation
+      snackbar "Forwarded to ‹room›" is still shown after a successful send.
+      A real pre-send confirmation step now sits between picking a room and actually sending.
+      lib/barechat/ui/chat_view.dart:3435 (`_forwardEvent`, the single-message forward path)
+      — after the room picker returns a room, a `confirmDialog` ("Forward message? Send this
+      message to "‹room›"?", Cancel/Forward) is awaited before `_ctrl.forwardMessage` is ever
+      called; returning from the dialog with anything but an explicit confirm aborts, nothing
+      sends. The same fix was applied to the second, independent forward entry point the original
+      evidence didn't cover — the multi-select "Forward selected" toolbar action
+      (chat_view.dart:5144, sharing the same `_ForwardRoomPicker`) — which had the exact same
+      "pick then immediately send" gap; it now shows an equivalent confirmation naming the room
+      and the (possibly plural) message
+      count before sending.
+      Verified: test/barechat/forward_confirmation_test.dart (2 tests) drives the real, shared
+      `confirmDialog` helper (lib/barechat/ui/utils.dart) in the exact pick-room→confirm→send
+      sequence both forward paths now use, and asserts cancelling the confirmation never invokes
+      the forward action while confirming invokes it exactly once with the right room.
+      `flutter test` passes (589 tests, 0 failures); `flutter analyze lib/ --no-fatal-infos` shows
+      only the pre-existing 8 info-level lints.</evidence>
+    <gap></gap>
+  </safe_room_selection_when_forwarding_req_audit>
+  <select_filter_images_in_gallery_req_audit ID="REQ-FIND-015" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:310 `ImagePicker().pickMultipleMedia()` now provides
+      genuine multi-select (replacing the old single-image `pickImage`). The returned file list is
+      passed straight into `_uploadAndSendAll` (chat_view.dart:319-333), which loops calling
+      `_uploadOneMedia` per file; the in-flight progress state (`_uploading`/`_uploadTotal`/
+      `_uploadDone`) lives on `BCChatViewState` (chat_view.dart instance fields), and chat_view.dart
+      has no OrientationBuilder or orientation-keyed subtree that would tear down this State on
+      rotation (grepped, no hits) — by the time a rotation could occur, the selected files are
+      already committed to the in-flight upload/send pipeline rather than sitting in a discardable
+      UI list, so nothing is lost across a rotation or context switch.</evidence>
+    <gap>Gallery selection persistence has no test. A widget test could assert selection survives rebuild.</gap>
+  </select_filter_images_in_gallery_req_audit>
+  <search_full_room_history_on_server_req_audit ID="REQ-FIND-016" VERDICT="missing">
+    <evidence>Split out of REQ-FIND-001 on 2026-08-26 under the standing rule that a goal
+      only partly met does not sit as `implemented`. REQ-FIND-001's own goal reads "locate
+      messages by content without scrolling through entire conversation history", and its own
+      evidence states the opposite of that for the part this ID now carries: "Search runs
+      synchronously over already-loaded messages", with the UI itself labelling the operation
+      "Searching N loaded messages". What REQ-FIND-001 genuinely delivers — filtering the loaded
+      timeline, with the match highlighted — stays there and stays `implemented`.
+
+      The mechanism to close THIS half already exists and is unreachable, which is how it was
+      found: `barechat_search_messages` (native/barechat_core/src/lib.rs) is declared in
+      ffi_spec.yaml, bound in lib/barechat/backend/rust_sdk_backend.dart:1475, forwarded by
+      lib/barechat/barechat_backend.dart:401 — and called from nowhere in `lib/`. In-room search
+      instead goes through `filterSearchResults(_ctrl.events, query)`
+      (lib/barechat/ui/chat_controller.dart:396-397, used at chat_view.dart:2576/2586/3873),
+      which is a pure in-memory filter over the events already paged in.
+
+      Surfaced by scripts/check_backend_reachability.py, added the day before after the same
+      shape of defect (a store-reading FFI function with no caller) turned out to be the cause
+      of REQ-MISC-024.</evidence>
+    <gap>Not implemented. Closing it means calling the server-side search endpoint that is
+      already wired, merging its results with the local filter, and deciding the UX for results
+      that are not in the loaded timeline (jump-to-context, paging). None of that exists.
+
+      Not yet established: whether `barechat_search_messages` actually works end to end — it has
+      never been called by anything, so it is unproven, not merely unused. Verify it against a
+      real homeserver before building UI on top of it. Note also that Matrix server-side search
+      does not cover end-to-end encrypted rooms, so for encrypted rooms this requirement may
+      only be satisfiable by local indexing rather than by the server endpoint; decide that
+      before promising it.</gap>
+  </search_full_room_history_on_server_req_audit>
+</search_filter_audit>

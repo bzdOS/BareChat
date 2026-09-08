@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the spaces_rooms area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<spaces_rooms_area>
+  <create_name_validate_spaces_req ID="REQ-ROOM-001" ISSUES="3" OPEN="2">
+    <actor>User creating a space</actor>
+    <action>Create a new space with a name and validate against self-reference</action>
+    <goal>Successfully create a named space; prevent adding a space to itself</goal>
+    <verify>Create a new space with a name; verify it appears in the spaces list. Attempt to add it as a child to itself; verify this is prevented with an error message.</verify>
+    <issues>#1602, #1727, #662</issues>
+  </create_name_validate_spaces_req>
+  <organize_spaces_hierarchy_add_spaces_req ID="REQ-ROOM-002" ISSUES="4" OPEN="0">
+    <actor>User managing spaces</actor>
+    <action>Create sub-spaces and add spaces as children of other spaces</action>
+    <goal>Build multi-level space hierarchies for better organization</goal>
+    <verify>Create parent and child spaces; verify child spaces appear nested under their parent. Add a space as a child of another space; verify the hierarchy is reflected in the spaces list.</verify>
+    <issues>#271, #289, #560, #1807</issues>
+  </organize_spaces_hierarchy_add_spaces_req>
+  <reorder_spaces_rooms_in_list_req ID="REQ-ROOM-003" ISSUES="3" OPEN="1">
+    <actor>User organizing their chat interface</actor>
+    <action>Reorder spaces and rooms in the sidebar or list</action>
+    <goal>Customize the order of spaces and rooms for personal workflow</goal>
+    <verify>Open spaces and rooms list; move a space or room to a new position; verify the order persists after closing and reopening the app.</verify>
+    <issues>#208, #2555, #144</issues>
+  </reorder_spaces_rooms_in_list_req>
+  <add_remove_rooms_from_spaces_req ID="REQ-ROOM-004" ISSUES="4" OPEN="2">
+    <actor>User managing space content</actor>
+    <action>Add rooms to a space from search results and remove rooms from spaces</action>
+    <goal>Organize rooms into spaces to categorize content and remove rooms when they no longer belong</goal>
+    <verify>Open a room; select 'Add to Space'; choose a space and confirm. Verify the room now appears in that space. Then access space settings and remove the room; verify it disappears from the space but still exists in All Rooms.</verify>
+    <issues>#226, #298, #1829, #2169</issues>
+  </add_remove_rooms_from_spaces_req>
+  <join_accept_space_invitations_req ID="REQ-ROOM-005" ISSUES="2" OPEN="2">
+    <actor>User invited to a space</actor>
+    <action>Receive invitation to join a space and accept membership</action>
+    <goal>Successfully join invited spaces and gain access to their rooms</goal>
+    <verify>Receive space invitation; tap Accept button; verify the space appears in spaces list and member rooms are accessible. Join multiple times on different devices; verify no permission errors appear repeatedly.</verify>
+    <issues>#2172, #2231</issues>
+  </join_accept_space_invitations_req>
+  <space_list_discovery_display_refresh_req ID="REQ-ROOM-006" ISSUES="7" OPEN="6">
+    <actor>User browsing spaces and rooms</actor>
+    <action>View list of all joined spaces and their member rooms; observe updates</action>
+    <goal>Quickly discover and see all joined spaces; see room updates when spaces or rooms change</goal>
+    <verify>Open spaces list; verify all joined spaces appear in correct count. Receive a new room in a space on another device; refresh and verify it appears. Navigate away from spaces list and back; verify the list displays the same spaces it showed before navigating away.</verify>
+    <issues>#142, #2426, #2550, #2553, #3108, #2482, #3277</issues>
+  </space_list_discovery_display_refresh_req>
+  <space_unread_indicators_req ID="REQ-ROOM-007" ISSUES="3" OPEN="1">
+    <actor>User monitoring activity in spaces</actor>
+    <action>View unread message indicators and counts on spaces</action>
+    <goal>Quickly identify which spaces have unread messages</goal>
+    <verify>Receive messages in space rooms while browsing other spaces; verify unread badge appears on the space. Open the space to mark messages as read; verify badge disappears. Unread count accurately reflects the number of unread messages.</verify>
+    <issues>#158, #2417, #6</issues>
+  </space_unread_indicators_req>
+  <space_restricted_rooms_req ID="REQ-ROOM-008" ISSUES="2" OPEN="0">
+    <actor>User viewing a space</actor>
+    <action>Access and see rooms that are marked as space-restricted</action>
+    <goal>View and participate in rooms that belong exclusively to their space</goal>
+    <verify>Create or join a space with restricted rooms; verify restricted rooms appear in the space's room list. Verify that non-members cannot see or access these rooms from search or All Rooms.</verify>
+    <issues>#153, #621</issues>
+  </space_restricted_rooms_req>
+  <space_permissions_moderation_req ID="REQ-ROOM-009" ISSUES="1" OPEN="0">
+    <actor>Space moderator or administrator</actor>
+    <action>Enforce permissions to limit creation of rooms and spaces</action>
+    <goal>Prevent unauthorized users from creating new rooms and spaces</goal>
+    <verify>As admin, set permission to prevent non-admins from creating rooms. Have a non-admin user attempt to create a room; verify they get permission denied error or option is unavailable.</verify>
+    <issues>#940</issues>
+  </space_permissions_moderation_req>
+  <space_chat_and_navigation_req ID="REQ-ROOM-010" ISSUES="8" OPEN="2">
+    <actor>User navigating spaces and rooms</actor>
+    <action>Navigate between spaces, rooms, and space chats; return to All Spaces view</action>
+    <goal>move between a space, a room inside it, and the space's own chat without losing scroll position or landing on a blank screen, and see at a glance whether the current screen is a space or a room</goal>
+    <verify>From a room, click Spaces button; verify return to All Spaces view. Access space chat feature; verify it's distinct from regular member rooms. Verify UI clearly indicates whether you're viewing a space or a room, and space/chat distinction is visually clear throughout.</verify>
+    <issues>#620, #1631, #1846, #1910, #1845, #1793, #1772, #93</issues>
+  </space_chat_and_navigation_req>
+  <space_preview_room_updates_req ID="REQ-ROOM-011" ISSUES="1" OPEN="1">
+    <actor>User viewing a space</actor>
+    <action>View space preview showing space name and member room icons</action>
+    <goal>See up-to-date information about space metadata and contents</goal>
+    <verify>View space preview; verify space name and room icons display without truncation, distortion, or overlap. Change space name or add a room from another device; verify preview updates reflect changes.</verify>
+    <issues>#2378</issues>
+  </space_preview_room_updates_req>
+  <distinguish_rooms_spaces_ui_req ID="REQ-ROOM-012" ISSUES="3" OPEN="0">
+    <actor>User searching and interacting with chat list</actor>
+    <action>Autocomplete and UI clearly distinguish between rooms and spaces</action>
+    <goal>Avoid confusion between rooms and spaces; quickly locate correct item</goal>
+    <verify>Type @ in message to trigger mention autocomplete; verify suggestions show whether item is a room or space. In dialogs and lists, verify spaces and rooms are visually distinguished. Verify distinction works in both light and dark themes.</verify>
+    <issues>#222, #235, #244</issues>
+  </distinguish_rooms_spaces_ui_req>
+  <suggest_rooms_in_spaces_req ID="REQ-ROOM-013" ISSUES="1" OPEN="0">
+    <actor>Space administrator</actor>
+    <action>Mark a room as suggested within a space</action>
+    <goal>Recommend important rooms to space members</goal>
+    <verify>Open a space's room list; find option to mark a room as suggested. Mark a room as suggested; verify it appears with a distinct indicator (e.g., highlighted or labeled) in the room list.</verify>
+    <issues>#1775</issues>
+  </suggest_rooms_in_spaces_req>
+  <room_upgrade_tombstone_handling_req ID="REQ-ROOM-014" ISSUES="6" OPEN="4">
+    <actor>User in a room being upgraded</actor>
+    <action>Follow room upgrade notifications and tombstone events to new room version</action>
+    <goal>Automatically transition to upgraded room version; understand unknown room versions</goal>
+    <verify>Encounter a tombstone message linking to new room version; click it and verify you're taken to the new room. If room version is unknown, error message should clearly explain the situation. UI should provide clear, easy-to-find button to follow upgrade.</verify>
+    <issues>#91, #213, #2300, #38, #2247, #2280</issues>
+  </room_upgrade_tombstone_handling_req>
+  <text_input_accessibility_req ID="REQ-ROOM-015" ISSUES="3" OPEN="0">
+    <actor>User typing messages in chat</actor>
+    <action>Use keyboard shortcuts for text editing and cursor movement</action>
+    <goal>Efficiently delete words and move cursor using standard shortcuts</goal>
+    <verify>Press Ctrl+Backspace in text input on Android; verify word deletes. Arrow key combinations move the cursor in standard expected positions on all platforms for cursor navigation.</verify>
+    <issues>#26, #234</issues>
+  </text_input_accessibility_req>
+  <!-- REQ-ROOM-034 split out of REQ-ROOM-015 (2026-08-19): the Samsung
+       swipe-spacebar clause is a permanently-unresolvable OS/IME-level
+       concern (see its own audit entry), structurally different from the
+       Ctrl+Backspace/arrow-key clauses above, which are real and fully
+       working. Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <samsung_keyboard_swipe_cursor_gesture_req ID="REQ-ROOM-034" ISSUES="1" OPEN="1">
+    <actor>User typing messages in chat on a Samsung device</actor>
+    <action>Swipe the spacebar on Samsung Keyboard to move the cursor</action>
+    <goal>The app's composer supports Samsung Keyboard's swipe-spacebar cursor-positioning gesture</goal>
+    <verify>On Samsung, swipe spacebar to move cursor; verify cursor moves</verify>
+    <issues>#82</issues>
+  </samsung_keyboard_swipe_cursor_gesture_req>
+  <user_profile_display_names_req ID="REQ-ROOM-016" ISSUES="1" OPEN="0">
+    <actor>New user registering for account</actor>
+    <action>Create account with display name containing spaces or multiple words</action>
+    <goal>The registered display name, including its spaces, appears intact on the user's own profile and to other members in a room, with no truncation or corrupted characters</goal>
+    <verify>Register with display name containing spaces (e.g., "John Doe"); verify profile shows the entered display name without truncation or corruption. Join a room; verify the same name appears to other users.</verify>
+    <issues>#34</issues>
+  </user_profile_display_names_req>
+  <whitespace_trim_chat_overview_req ID="REQ-ROOM-017" ISSUES="1" OPEN="0">
+    <actor>User viewing chat list</actor>
+    <action>View room list without extraneous whitespace</action>
+    <goal>Cleaner, more compact chat list display</goal>
+    <verify>Open chat overview in various orientations and themes; verify room names and list items don't have excess whitespace that causes alignment or layout issues.</verify>
+    <issues>#291</issues>
+  </whitespace_trim_chat_overview_req>
+  <chat_sizing_switching_apps_req ID="REQ-ROOM-018" ISSUES="1" OPEN="0">
+    <actor>User multitasking on mobile device</actor>
+    <action>Switch between apps and return to chat</action>
+    <goal>The chat window returns to its normal size and layout after backgrounding — not collapsed, oversized, or distorted — regardless of the orientation at the time</goal>
+    <verify>Open chat on Android or iOS in various orientations; switch to another app; return to chat; verify chat content and window layout are correct (not collapsed, oversized, or distorted).</verify>
+    <issues>#229</issues>
+  </chat_sizing_switching_apps_req>
+  <empty_state_messaging_req ID="REQ-ROOM-019" ISSUES="3" OPEN="1">
+    <actor>User in various app states</actor>
+    <action>View empty room list or other empty states</action>
+    <goal>Clear, helpful messaging guides user when lists are empty</goal>
+    <verify>Clear or leave all chats and spaces empty; verify app shows helpful message, not just blank screen. Encounter error state; verify error message is clear and actionable, not an empty list.</verify>
+    <issues>#220, #1856, #2795</issues>
+  </empty_state_messaging_req>
+  <room_avatar_name_layout_req ID="REQ-ROOM-020" ISSUES="1" OPEN="0">
+    <actor>User viewing space hierarchy</actor>
+    <action>View room name in sub-space list</action>
+    <goal>Room name fully visible alongside room avatar without obstruction</goal>
+    <verify>Open spaces sidebar containing sub-spaces; scroll through spaces list; verify room names are never hidden behind room avatars in any space or orientation.</verify>
+    <issues>#1986</issues>
+  </room_avatar_name_layout_req>
+  <!-- REQ-ROOM-036 split out of REQ-ROOM-020 (2026-08-20): the specific
+       name-visibility claim is satisfied; this covers the sidebar
+       feature's own remaining v1-scope limitations (depth beyond 2
+       levels, ordering, resize, route coverage, a cyclical-hierarchy edge
+       case), none of which are built. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <complete_spaces_sidebar_feature_req ID="REQ-ROOM-036" ISSUES="0" OPEN="0">
+    <actor>User with a deep or complex space hierarchy</actor>
+    <action>Navigate spaces more than 2 levels deep, expect admin-set child ordering, resize/collapse the sidebar, or use it from every screen in the app</action>
+    <goal>The spaces sidebar behaves correctly at arbitrary depth, respects ordering, is resizable, and is available consistently</goal>
+    <verify>Verify the sidebar renders correctly for a hierarchy more than 2 levels deep. Verify children respect any admin-set order rather than arbitrary sync order. Verify the sidebar can be resized or collapsed to icons-only. Verify the sidebar is available on settings/directory/media-library screens, not just the three chat routes.</verify>
+    <issues>#1986</issues>
+  </complete_spaces_sidebar_feature_req>
+  <space_scroll_tooltip_interaction_req ID="REQ-ROOM-021" ISSUES="1" OPEN="0">
+    <actor>User scrolling spaces sidebar</actor>
+    <action>Scroll through spaces list while tooltips are displayed</action>
+    <goal>Tooltips don't interfere with scrolling or selecting items</goal>
+    <verify>Hover over space names to trigger tooltips; verify the sidebar keeps following your finger, with no pause longer than about a second between the gesture and the list moving. Verify tooltips don't block interaction or prevent selecting spaces beneath them.</verify>
+    <issues>#1955</issues>
+  </space_scroll_tooltip_interaction_req>
+  <collapse_expand_spaces_sidebar_req ID="REQ-ROOM-022" ISSUES="3" OPEN="1">
+    <actor>User managing sidebar layout</actor>
+    <action>Collapse and expand the spaces sidebar</action>
+    <goal>Hide or show spaces sidebar to customize screen space</goal>
+    <verify>Click collapse button on spaces sidebar; verify it collapses. Click expand; verify it reopens. Verify app can collapse sidebar even when spaces list is empty and sidebar reopens in correct state.</verify>
+    <issues>#3267, #287, #2316</issues>
+  </collapse_expand_spaces_sidebar_req>
+  <join_public_rooms_req ID="REQ-ROOM-023" ISSUES="6" OPEN="2">
+    <actor>User discovering public rooms</actor>
+    <action>Join public rooms from directory, web links, or other homeservers</action>
+    <goal>Successfully discover and join public rooms across different sources</goal>
+    <verify>Search for public room in directory; tap join; verify room appears in All Rooms and content is accessible. Click web link to room; verify correct room dialog opens. Join room from another homeserver; verify access is granted without errors.</verify>
+    <issues>#10, #588, #1677, #1722, #2685, #2897</issues>
+  </join_public_rooms_req>
+  <room_read_status_sync_req ID="REQ-ROOM-024" ISSUES="2" OPEN="0">
+    <actor>User tracking read and unread messages</actor>
+    <action>Mark messages as read; synchronize read status across devices</action>
+    <goal>Accurate read status tracking across all devices</goal>
+    <verify>Receive messages in room; verify unread indicator appears. Tap message to mark read; verify indicator disappears. Open same room on different device; verify read status is synchronized. Sending message should update room read status.</verify>
+    <issues>#907, #976</issues>
+  </room_read_status_sync_req>
+  <room_name_sync_and_defaults_req ID="REQ-ROOM-025" ISSUES="3" OPEN="0">
+    <actor>User creating and viewing rooms</actor>
+    <action>Create rooms with names; observe name updates and defaults for unnamed rooms; export and reimport sessions</action>
+    <goal>Room names persist across app restarts, propagate to other devices when changed, survive session export/reimport with their characters intact, and an unnamed room shows a usable name built from its members instead of appearing blank</goal>
+    <verify>Create room with name; verify name appears everywhere. Change name on one device; verify it updates on others. Export and reimport session; verify room names are preserved with correct encoding. Verify empty room gets sensible default name.</verify>
+    <issues>#167, #542, #1543</issues>
+  </room_name_sync_and_defaults_req>
+  <room_metadata_display_req ID="REQ-ROOM-026" ISSUES="9" OPEN="3">
+    <actor>User viewing room information and settings</actor>
+    <action>Access room details, view member lists, settings, and room metadata without crashes</action>
+    <goal>Comprehensive, accessible room information display with consistent labeling and correct member sorting</goal>
+    <verify>Open room details; verify all metadata displays without truncation, distortion, or formatting errors, and no crashes occur. Edit room settings; verify labels are clear and consistent. View member list; verify members are sorted by power level. Add members; verify invite label is consistent. Verify text does not overflow in chat selection title.</verify>
+    <issues>#36, #102, #172, #199, #223, #1909, #1969, #2588, #2438</issues>
+  </room_metadata_display_req>
+  <room_state_persistence_req ID="REQ-ROOM-027" ISSUES="1" OPEN="0">
+    <actor>User reopening a room</actor>
+    <action>Close and reopen a room; observe room state persistence</action>
+    <goal>Room state is maintained when reopening; user remains joined without notice</goal>
+    <verify>Open room; read messages; close app. Reopen app and navigate back to room; verify you're still joined and room state is consistent with previous session.</verify>
+    <issues>#728</issues>
+  </room_state_persistence_req>
+  <room_list_filtering_and_organization_req ID="REQ-ROOM-028" ISSUES="3" OPEN="1">
+    <actor>User organizing their room list</actor>
+    <action>Filter room list by type (Direct Chats vs Groups); organize rooms into folders</action>
+    <goal>Customize visible and organized room list for personal workflow</goal>
+    <verify>Toggle filter to show only Direct Chats or only Groups; verify list updates to display only the selected category. Create folder; add rooms to folder; verify folder appears in list and persists after app restart. Verify the Direct Chats and Groups separation persists as configured after app launch.</verify>
+    <issues>#243, #614, #2713</issues>
+  </room_list_filtering_and_organization_req>
+  <hide_low_priority_rooms_req ID="REQ-ROOM-029" ISSUES="1" OPEN="1">
+    <actor>User managing room visibility</actor>
+    <action>Toggle visibility of low-priority rooms in room list</action>
+    <goal>Hide low-priority rooms to reduce clutter in main room list</goal>
+    <verify>Mark a room as low-priority; verify it disappears from main room list. Toggle setting to show low-priority rooms; verify low-priority room reappears in the list.</verify>
+    <issues>#692</issues>
+  </hide_low_priority_rooms_req>
+  <sort_rooms_by_activity_req ID="REQ-ROOM-030" ISSUES="1" OPEN="1">
+    <actor>User organizing room list</actor>
+    <action>Sort room list by last message timestamp</action>
+    <goal>Easily identify which rooms have recent activity</goal>
+    <verify>View room list; verify rooms are sorted by last message time (most recent first). Receive message in archived room; verify it appears at top of list.</verify>
+    <issues>#1826</issues>
+  </sort_rooms_by_activity_req>
+  <dm_auto_selection_on_open_req ID="REQ-ROOM-031" ISSUES="1" OPEN="1">
+    <actor>User opening a direct message</actor>
+    <action>Open a direct message conversation</action>
+    <goal>Direct message automatically selects and displays the conversation content</goal>
+    <verify>Open app to direct message; verify it automatically displays the message content (not blank or unselected state).</verify>
+    <issues>#1844</issues>
+  </dm_auto_selection_on_open_req>
+  <reject_leave_room_invitations_req ID="REQ-ROOM-032" ISSUES="5" OPEN="0">
+    <actor>User managing room invitations and membership</actor>
+    <action>Reject room invitations, leave rooms, and control auto-acceptance behavior</action>
+    <goal>Manage room invitations and membership without unwanted auto-joins</goal>
+    <verify>Receive room invitation; tap Reject button; verify invitation disappears and you are not joined. Toggle auto-accept setting to disabled; receive invitation; verify it does not auto-accept. Can dismiss invite popups for rooms. Invitation confirmation workflow is clear.</verify>
+    <issues>#133, #1855, #2059, #2892, #262</issues>
+  </reject_leave_room_invitations_req>
+  <multi_account_room_context_switching_req ID="REQ-ROOM-033" ISSUES="2" OPEN="0">
+    <actor>User with multiple accounts managing rooms</actor>
+    <action>Switch between accounts; access rooms from different accounts</action>
+    <goal>Seamlessly manage and navigate rooms across multiple accounts with correct context</goal>
+    <verify>Add multiple accounts; open room from Account A; verify room details show Account A's content and permissions. Switch to Account B; verify room shows Account B's content and permissions. Quick account switching works for all accounts.</verify>
+    <issues>#1959, #2107</issues>
+  </multi_account_room_context_switching_req>
+  <!-- REQ-ROOM-035 split out of REQ-ROOM-033 (2026-08-20): the story-room
+       multi-admin-merge clause is a structurally different concern from
+       account switching (a genuine cross-account view, which this app's
+       architecture doesn't have anywhere yet) — already investigated in
+       depth and found to be a real, unstarted feature needing product
+       decisions, not a firm won't-fix (matches REQ-ROOM-025's session
+       export in shape) — considered for a closed/unclear split earlier
+       this session and declined under that framework, but genuinely
+       separable from the now-cleanly-resolved account-switching clause
+       under this session's newer implemented/partial split pattern.
+       Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <merge_story_rooms_across_admins_req ID="REQ-ROOM-035" ISSUES="2" OPEN="1">
+    <actor>User viewing story rooms with multiple PL100 (owner-level) admin accounts</actor>
+    <action>View another user's story room where more than one account holds PL100</action>
+    <goal>The story room appears as a single, correctly-attributed entry, and "who can see my story" correctly accounts for multiple accounts/DMs</goal>
+    <verify>Story rooms with multiple PL100 admins appear as a single merged room without duplicates. "Who can see my story" correctly handles DMs across multiple accounts.</verify>
+    <issues>#267, #268</issues>
+  </merge_story_rooms_across_admins_req>
+  <display_name_visible_to_other_users_req ID="REQ-ROOM-037" ISSUES="0" OPEN="0">
+    <actor>A second, genuinely independent user in the same room</actor>
+    <action>Views a room member whose display name contains internal spaces</action>
+    <goal>The name renders correctly to that second user, not just to the account that set it</goal>
+    <verify>Account A sets a display name with internal spaces (e.g. "John Doe") and joins a room. Account B — a genuinely separate client/session — must see A's real, unmangled name in that room, not merely have A read its own name back.</verify>
+    <issues>BareChat</issues>
+  </display_name_visible_to_other_users_req>
+  <idempotent_space_join_across_devices_req ID="REQ-ROOM-038" ISSUES="0" OPEN="0">
+    <actor>User who has already joined a space on one device</actor>
+    <action>Attempts to join/accept the same space invitation again from a second device</action>
+    <goal>No repeated permission errors appear on either device</goal>
+    <verify>Join or accept a space invitation on device A. Attempt to join the same space again from device B (same account, separate session). Verify neither device shows a permission error.</verify>
+    <issues>BareChat</issues>
+  </idempotent_space_join_across_devices_req>
+  <cross_device_space_room_visibility_req ID="REQ-ROOM-039" ISSUES="0" OPEN="0">
+    <actor>User browsing a space's room list on one device</actor>
+    <action>Another device adds a new room as a child of that same space</action>
+    <goal>The new room becomes visible on the first device after a refresh</goal>
+    <verify>Device A adds a room as a child of a shared space. Device B pulls to refresh its spaces list and must see the new room appear.</verify>
+    <issues>BareChat</issues>
+  </cross_device_space_room_visibility_req>
+  <cross_device_space_preview_update_req ID="REQ-ROOM-040" ISSUES="0" OPEN="0">
+    <actor>User with a space's preview screen open</actor>
+    <action>Another device renames that space or adds a room to it</action>
+    <goal>The open preview screen reflects the change without a manual refresh</goal>
+    <verify>Device A has the space preview open. Device B renames the space or adds a room to it. Device A's screen must update to reflect the change live.</verify>
+    <issues>BareChat</issues>
+  </cross_device_space_preview_update_req>
+  <cross_device_read_status_sync_req ID="REQ-ROOM-041" ISSUES="0" OPEN="0">
+    <actor>User with the same account signed in on two devices</actor>
+    <action>Marks a room read (or sends a message) on one device</action>
+    <goal>The other device's read/unread status for that room reflects the change</goal>
+    <verify>Device A marks a room read or sends a message in it. Device B, a separate session of the same account, must show the updated read status without manual intervention.</verify>
+    <issues>BareChat</issues>
+  </cross_device_read_status_sync_req>
+  <unnamed_room_fallback_reflects_real_membership_req ID="REQ-ROOM-042" ISSUES="0" OPEN="0">
+    <actor>A user viewing the chat list or receiving a system notification for a room with no
+      `m.room.name` set</actor>
+    <action>Views a high-traffic, actively-used room that has many joined members but was never
+      given an explicit name</action>
+    <goal>The room's displayed fallback name reflects who is actually in the room (a name built
+      from its real members, per the Matrix room-name-calculation algorithm: other members, then
+      canonical alias, then room id) rather than a placeholder that reads as a description of the
+      room's content — the app never shows "Empty Room" for a room that is not empty</goal>
+    <verify>On a real homeserver, join (or create) a room with no `m.room.name` and no canonical
+      alias that has several other joined members and ongoing message traffic. Confirm the room's
+      full member list has actually synced locally (e.g. via the room's own member-list screen).
+      Open the chat list and check that room's row, and trigger a notification from it: neither may
+      read "Empty Room" while the room has other members; the shown name must be built from those
+      members (e.g. "Alice, Bob" or "Alice and 12 others") or fall through to the alias/room id,
+      never to the empty-room placeholder, for a room that demonstrably has members and traffic.</verify>
+    <issues>BareChat</issues>
+  </unnamed_room_fallback_reflects_real_membership_req>
+  <spaces_rooms_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#619" reason="Bridge infrastructure (MatterBridge/RSS feed) - not a core chat room feature"/>
+    <issue ID="#1546" reason="Build issue: cannot build on Android - no user-facing requirement"/>
+    <issue ID="#1676" reason="Platform crash: iOS PublicRoomBottomSheet null check crash - debug/stability fix, not user-facing feature"/>
+    <issue ID="#2664" reason="Technical issue: members endpoint spam - debug/optimization, not user feature"/>
+  </spaces_rooms_noise>
+</spaces_rooms_area>

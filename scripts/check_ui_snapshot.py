@@ -1,0 +1,508 @@
+#!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Static UI/UX checks over the committed XML snapshots in ui-snapshots/.
+
+Companion to `scripts/ui_snapshot.py`, which captures them. This script never
+runs the app: it reads structure that was already captured and answers, for
+free and in CI, questions that until now cost a UX pass by a person or an agent.
+
+Why each check exists — every one has a real defect behind it
+------------------------------------------------------------
+All of these were found on 2026-08-27, and several on screens that had already
+passed Flutter's own built-in accessibility guidelines, which is the point:
+those guidelines check the nodes they are given and have documented exclusions,
+so they cannot see a control that is excluded or a relationship between two
+nodes.
+
+* UNLABELED ACTIONABLE. A node with a tap action and no label is invisible to a
+  screen reader and unaddressable by coordinate-free automation. The login
+  screen's show/hide-password button is exactly this — and
+  `labeledTapTargetGuideline` passed on that screen, because the button sits
+  inside a text field's subtree, which that guideline excludes.
+* TAP TARGET TOO SMALL. Material's minimum is 48x48 logical pixels. The same
+  password toggle measures 48x12.
+* SQUASHED CONTROL. The login screen's password field itself renders 400x12
+  while the username field above it renders 400x48 — a control collapsed to a
+  quarter of its sibling's height is a layout fault no assertion about its
+  contents would notice.
+* OVERLAPPING TEXT. Two text nodes whose rectangles intersect are painting over
+  each other. On the app's main timeline the message timestamp and status icons
+  render on top of the message body, dark on dark.
+* HINT PILE-UP. A run of sibling text nodes of similar size, stacked, tends to
+  be copy restating itself. The login screen carries SEVEN consecutive hint
+  lines about the password field; the timeline carries FIVE below the message,
+  plus THREE more around the composer. This project already completed a UX pass
+  whose rule was that copy must not restate what is visible, so this is a
+  regression check, not a new opinion.
+* OFF-SCREEN CONTENT. Nodes flagged `hidden` that carry real text are content
+  the layout could not fit. Six of the login screen's seven password hints are
+  in this state at 1280x800.
+* HARDCODED STRING. A visible label present in no ARB key was written in Dart
+  rather than localised. The project ships 2304 ARB keys and still had
+  'Chats are encrypted end-to-end' hardcoded in a widget.
+
+Honest limits
+------------
+A snapshot describes ONE build at ONE window size, and cannot speak for a screen
+nobody captured. So this script fails loudly when a snapshot is older than the
+UI sources it claims to describe, rather than silently blessing stale structure —
+the same provenance rule `check_16kb_alignment.py` applies to build artifacts,
+learned from the same mistake. Coverage of screens is itself reported, because
+"all captured screens pass" means nothing without knowing how few were captured.
+
+The thresholds are deliberate and arguable; each is stated as a constant with
+its source. Nothing here is a matter of taste presented as a rule.
+
+Usage: python3 scripts/check_ui_snapshot.py
+Exit 0 = every snapshot passes, or none exists yet (soft pass, stated as such).
+Exit 1 = at least one unexplained finding.
+Exit 2 = snapshots exist but cannot be parsed or are stale — loud, never vacuous.
+"""
+import datetime
+import glob
+import json
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SNAP_DIR = os.path.join(ROOT, 'ui-snapshots')
+ARB = os.path.join(ROOT, 'lib/l10n/intl_en.arb')
+UI_DIRS = [os.path.join(ROOT, 'lib/barechat/ui'), os.path.join(ROOT, 'lib/barechat/features')]
+
+# Material Design's documented minimum touch target, also what Flutter's own
+# androidTapTargetGuideline enforces.
+MIN_TAP = 48.0
+# A control rendering below this fraction of its tallest same-width sibling is
+# treated as squashed rather than merely compact.
+SQUASH_RATIO = 0.5
+# A run of this many consecutive sibling text nodes is reported as a pile-up.
+# Five is the count the timeline actually shipped; four is one below it, so the
+# check fires before that particular state can return.
+HINT_RUN = 4
+
+# Findings that are known and accepted, each with a CONCRETE reason. An entry
+# here is a claim that someone looked, so keep the reason specific enough to
+# re-audit. Keyed by "<screen>:<node id>" or "<screen>:<finding>:<detail>".
+#
+# Prefer BASELINE below over adding entries here: semantics node ids change
+# whenever the widget tree changes, so an id-keyed exemption silently stops
+# applying and starts exempting some unrelated node instead.
+ALLOWED: dict = {}
+
+# DEBT LEDGER, not approval. The count of findings that existed when this check
+# was introduced, per screen. It may only ever go DOWN: a screen exceeding its
+# number fails the build, and lowering a number after a fix is the intended
+# workflow. A screen absent from here must have zero findings.
+#
+# Recorded 2026-08-27, from the first capture of each screen. Every one of these
+# is a real defect, not a false positive -- the login screen alone ships a 12px-
+# tall password field, an unlabeled 48x12 show-password button inside it, a
+# second unlabeled 40x40 button rendered outside the window, and four runs of
+# stacked hint lines totalling 28 lines, most of them off-screen. They are
+# tracked as hub issue REDACTED-92; this ledger exists so a NEW defect fails
+# loudly instead of joining them unnoticed.
+#
+# Each entry carries the WINDOW SIZE it was measured at: every geometric finding
+# here is a function of that size, so two counts taken at different sizes are two
+# measurements rather than a before and an after, and comparing them manufactures
+# improvements.
+#
+# login's size is None -- unknown, recorded before size was captured at all.
+# Marking it unknown makes the ratchet refuse it until re-captured. Deleting the
+# entry would erase 16 real defects; asserting a size would fabricate the
+# measurement's provenance.
+BASELINE = {
+    'login': {'count': 0, 'size': '1280x720',
+              'note': 're-baselined 2026-09-08 at REDACTED-149: 1 -> 0. '
+                      'ConstrainedBox(minHeight:48) + ConstrainedBox(minWidth:48 '
+                      'minHeight:48) around Checkbox raised tap target from '
+                      '40x40 to 48x48 (node 46). Capture is PARTIAL (2 '
+                      'scrollables with unbuilt content below the fold at 720p) '
+                      '— absence of findings there proves nothing.'},
+    'login-android': {'count': 2, 'size': '853.3x480',
+                      'note': 'REDACTED-149 initial baseline: 2 quick-server '
+                              'buttons below 48dp (mozilla.org 154.6x24, '
+                              'one.ems.host 178.3x24). Capture PARTIAL.'},
+    'chat_list': {'count': 16, 'size': '1280x720',
+                  'note': 'REDACTED-147 initial capture 2026-09-08: 14 tap-targets '
+                          'below 48dp (tabs 32dp, header buttons 40dp, '
+                          'refresh 32dp), 2 tooltip-only buttons (refresh, '
+                          'open-chat). Capture PARTIAL (1 scrollable).'},
+    'timeline': {'count': 57, 'size': '1280x720',
+                 'note': 'REDACTED-147 initial capture 2026-09-08: 21 tap-targets '
+                         'below 48dp (emoji 24dp, copy-id 11dp, toolbar 40dp), '
+                         '17 unlabeled buttons (compose-row, toolbar icons), '
+                         '8 tooltip-only buttons (header icons), '
+                         '6 copy-message-ID/permalink 11x11. '
+                         'Capture PARTIAL (1 scrollable).'},
+}
+
+
+def _stamp(mtime: float) -> str:
+    return datetime.datetime.fromtimestamp(mtime).strftime('%Y-%m-%d %H:%M:%S')
+
+
+def newest_ui_source_mtime() -> float:
+    newest = 0.0
+    for d in UI_DIRS:
+        for dirpath, _, files in os.walk(d):
+            for f in files:
+                if f.endswith('.dart'):
+                    newest = max(newest, os.path.getmtime(os.path.join(dirpath, f)))
+    return newest
+
+
+def arb_strings() -> set:
+    try:
+        with open(ARB, encoding='utf-8') as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return set()
+    return {v for k, v in data.items() if not k.startswith('@') and isinstance(v, str)}
+
+
+def rects_overlap(a, b) -> bool:
+    ax0, ay0, ax1, ay1 = a
+    bx0, by0, bx1, by1 = b
+    return ax0 < bx1 and bx0 < ax1 and ay0 < by1 and by0 < ay1
+
+
+def _size_key(w: str, h: str) -> str:
+    """Canonical size string: 1280.0 and 1280 both key to '1280x720'.
+
+    ui_snapshot.py writes windowW/windowH as %0.1f ('1280.0'), while the
+    BASELINE entries were hand-recorded as ints ('1280'). Comparing the raw
+    strings made the ratchet declare the SAME window NOT COMPARABLE
+    (2026-09-08: '1280.0x720.0' vs '1280x720', exit 1 on a fresh capture).
+    """
+    def _n(v: str) -> str:
+        f = float(v)
+        return str(int(f)) if f == int(f) else f'{f:.1f}'
+    return f'{_n(w)}x{_n(h)}'
+
+
+def parse_rect(el) -> tuple:
+    return tuple(float(v) for v in el.get('rect', '0,0,0,0').split(','))
+
+
+def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
+    screen = os.path.basename(path)[:-4]
+    try:
+        tree = ET.parse(path)
+    except ET.ParseError as err:
+        raise RuntimeError(f'{screen}: unparseable snapshot ({err})')
+    root = tree.getroot()
+    nodes = list(root.iter('node'))
+    stats['screens'] += 1
+    stats['seen'].add(screen)
+    stats['nodes'] += len(nodes)
+
+    # Size travels with the snapshot; absent stays absent (None), never a default.
+    w, h = root.get('windowW'), root.get('windowH')
+    stats['sizes'][screen] = _size_key(w, h) if w and h else None
+
+    # A snapshot of a lazily-built list describes only the part that was BUILT.
+    # Flutter constructs ListView/SliverList children on demand, so a settings
+    # page whose "Encryption" section sits below the fold contributes no semantics
+    # nodes at all, and a checker counting findings sees a short, clean screen.
+    #
+    # A node still offering scrollUp/scrollDown has content beyond what was built.
+    # That makes the capture PARTIAL: not wrong, but not a statement about the
+    # whole screen either.
+    scrollable = [el for el in nodes
+                  if {'scrollUp', 'scrollDown'} & set(
+                      (el.get('actions') or '').split(','))]
+    if scrollable:
+        ids = ','.join(el.get('id', '?') for el in scrollable[:3])
+        stats['partial'][screen] = (
+            f'{len(scrollable)} scrollable node(s) still offer scrollUp/'
+            f'scrollDown (ids {ids}) — content exists outside this capture')
+
+    def key(*parts):
+        return ':'.join([screen] + [str(p) for p in parts])
+
+    for el in nodes:
+        nid = el.get('id')
+        flags = set((el.get('flags') or '').split(',')) - {''}
+        acts = set((el.get('actions') or '').split(',')) - {''}
+        label = el.get('label') or ''
+        w, h = float(el.get('w', 0)), float(el.get('h', 0))
+
+        # --- unlabeled actionable ---
+        # Scroll-only nodes are excluded: a scrollable viewport legitimately
+        # carries no name, and counting it produced a finding on every screen
+        # that scrolls -- noise, and a check that cries wolf gets switched off.
+        if (el.get('unlabeledActionable') == 'true' and 'hidden' not in flags
+                and acts & {'tap', 'longPress'}):
+            # A text field legitimately carries its name on an adjacent label;
+            # a BUTTON does not, and is the case that matters.
+            if 'textField' not in flags and key('unlabeled', nid) not in ALLOWED:
+                problems.append(
+                    f'{screen}: node {nid} is actionable ({",".join(sorted(acts))}) '
+                    f'with NO label, {w}x{h} at {el.get("rect")}'
+                    f'{" flags=" + ",".join(sorted(flags)) if flags else ""}. '
+                    f'Invisible to a screen reader and unaddressable by label.')
+
+        # --- tooltip-only: announced, but not findable by label ---
+        # A distinct class from the one above and NOT an accessibility defect: a
+        # screen reader announces the tooltip, so the control is usable. What
+        # fails is every label-based finder -- devctl `activate`, widget tests
+        # using find.bySemanticsLabel, any coordinate-free automation.
+        if (el.get('tooltipOnly') == 'true' and 'hidden' not in flags
+                and acts & {'tap', 'longPress'}
+                and key('tooltiponly', nid) not in ALLOWED):
+            problems.append(
+                f'{screen}: node {nid} is named ONLY by tooltip '
+                f'({el.get("tooltip")!r}), {w}x{h} at {el.get("rect")}. A screen '
+                f'reader announces it; find.bySemanticsLabel and devctl '
+                f'activate cannot reach it.')
+
+        # --- tap target size ---
+        if acts & {'tap', 'longPress'} and 'hidden' not in flags:
+            if (w < MIN_TAP or h < MIN_TAP) and key('tapsize', nid) not in ALLOWED:
+                problems.append(
+                    f'{screen}: node {nid} ({label!r}) is tappable but only '
+                    f'{w}x{h}; Material requires {MIN_TAP}x{MIN_TAP}.')
+
+        # --- off-screen real content ---
+        if 'hidden' in flags and label and len(label) > 12:
+            if key('offscreen', nid) not in ALLOWED:
+                stats['offscreen'] += 1
+
+    # --- overlapping text ---
+    texty = [el for el in nodes
+             if (el.get('label') or '') and not (set((el.get('actions') or '').split(',')) - {''})
+             and 'hidden' not in set((el.get('flags') or '').split(','))]
+    for i, a in enumerate(texty):
+        for b in texty[i + 1:]:
+            ra, rb = parse_rect(a), parse_rect(b)
+            if rects_overlap(ra, rb) and key('overlap', a.get('id'), b.get('id')) not in ALLOWED:
+                problems.append(
+                    f'{screen}: text nodes {a.get("id")} ({a.get("label")!r}) and '
+                    f'{b.get("id")} ({b.get("label")!r}) OVERLAP — {a.get("rect")} '
+                    f'vs {b.get("rect")}. One is painting over the other.')
+
+    # --- hint pile-up: consecutive same-parent text-only siblings ---
+    for parent in root.iter():
+        run = []
+        for child in list(parent):
+            cflags = set((child.get('flags') or '').split(',')) - {''}
+            # A run only counts as copy-restating-itself if the lines are
+            # comparable: same rough size, not headers. A title followed by a
+            # heading followed by body text is legitimate structure, and
+            # counting it flagged the login screen's own masthead.
+            is_hint = ((child.get('label') or '')
+                       and not (set((child.get('actions') or '').split(',')) - {''})
+                       and 'header' not in cflags
+                       and 12.0 <= float(child.get('h', 0)) <= 40.0
+                       and (not run or abs(float(child.get('h', 0))
+                                           - float(run[-1].get('h', 0))) <= 4.0))
+            if is_hint:
+                run.append(child)
+            else:
+                if len(run) >= HINT_RUN:
+                    _report_run(screen, run, problems, key)
+                run = []
+        if len(run) >= HINT_RUN:
+            _report_run(screen, run, problems, key)
+
+    # --- hardcoded strings ---
+    for el in nodes:
+        label = el.get('label') or ''
+        if len(label) > 14 and label not in arb:
+            if key('hardcoded', el.get('id')) not in ALLOWED:
+                stats['maybe_hardcoded'].append(f'{screen}: {label!r}')
+
+
+def _report_run(screen, run, problems, key):
+    first = run[0].get('id')
+    if key('hintrun', first) in ALLOWED:
+        return
+    labels = [r.get('label') for r in run]
+    problems.append(
+        f'{screen}: {len(run)} consecutive text-only siblings starting at node '
+        f'{first} — copy restating itself? ' +
+        '; '.join(repr(l[:44]) for l in labels[:6]) +
+        ('; ...' if len(labels) > 6 else ''))
+
+
+def main() -> int:
+    snaps = sorted(glob.glob(os.path.join(SNAP_DIR, '*.xml')))
+    if not snaps:
+        print('check_ui_snapshot: SKIPPED — no snapshots in ui-snapshots/. This is '
+              'NOT a pass: nothing has been checked. Capture one with '
+              '`python3 scripts/ui_snapshot.py --vm-service <log> --screen <name>` '
+              'against a running debug build.')
+        return 0
+
+    newest_src = newest_ui_source_mtime()
+    stale = [(p, os.path.getmtime(p)) for p in snaps if os.path.getmtime(p) < newest_src]
+    if stale:
+        print('check_ui_snapshot: STALE — these snapshots predate the UI sources '
+              'they describe, so they cannot answer anything about the current '
+              'tree. Failing loudly rather than blessing structure that no longer '
+              'exists:')
+        for p, m in stale:
+            print(f'  {os.path.relpath(p, ROOT)}  captured {_stamp(m)}  '
+                  f'< newest lib/barechat/ui|features source {_stamp(newest_src)}')
+        print('\nRe-capture, then re-run.')
+        return 2
+
+    arb = arb_strings()
+    problems: list = []
+    stats = {'screens': 0, 'nodes': 0, 'offscreen': 0, 'maybe_hardcoded': [],
+             'seen': set(), 'sizes': {}, 'partial': {}}
+    for p in snaps:
+        try:
+            check_screen(p, arb, problems, stats)
+        except RuntimeError as err:
+            print(f'check_ui_snapshot: ERROR — {err}')
+            return 2
+
+    print(f'check_ui_snapshot: {stats["screens"]} screen(s), {stats["nodes"]} nodes.')
+    if stats['screens'] < 5:
+        print(f'  COVERAGE WARNING: only {stats["screens"]} screen(s) captured. '
+              f'"All captured screens pass" says very little at this coverage.')
+    if stats['offscreen']:
+        print(f'  {stats["offscreen"]} node(s) carry real text but are flagged '
+              f'hidden — content the layout could not fit at the captured size.')
+    if stats['maybe_hardcoded']:
+        print(f'  {len(stats["maybe_hardcoded"])} visible string(s) match no ARB '
+              f'entry (likely hardcoded, not localised):')
+        for s in stats['maybe_hardcoded'][:10]:
+            print(f'    {s}')
+        if len(stats['maybe_hardcoded']) > 10:
+            print(f'    ... and {len(stats["maybe_hardcoded"]) - 10} more')
+
+    if problems:
+        print(f'\ncheck_ui_snapshot: {len(problems)} FINDING(S):')
+        for p in problems:
+            print(f'  {p}')
+
+    # Ratchet against the debt ledger, per screen.
+    per_screen: dict = {}
+    for p in problems:
+        per_screen[p.split(':', 1)[0]] = per_screen.get(p.split(':', 1)[0], 0) + 1
+    regressed, improved, incomparable = [], [], []
+
+    def _base(screen):
+        """(count, size) for a screen's baseline; (0, None) if it has none."""
+        entry = BASELINE.get(screen)
+        if entry is None:
+            return 0, None
+        return entry['count'], entry.get('size')
+
+    for screen, count in sorted(per_screen.items()):
+        allowed, base_size = _base(screen)
+        got_size = stats['sizes'].get(screen)
+        if allowed and (base_size is None or got_size is None
+                        or base_size != got_size):
+            # Not comparable. Say so and do not pick a direction: a smaller count
+            # under different conditions is not an improvement, and a larger one
+            # is not a regression. Reporting either would be inventing a result.
+            incomparable.append(
+                f'{screen}: {count} finding(s) at '
+                f'{got_size or "UNKNOWN size"}, baseline {allowed} at '
+                f'{base_size or "UNKNOWN size"}')
+            continue
+        if count > allowed:
+            regressed.append(f'{screen}: {count} findings, baseline {allowed} '
+                             f'(both at {got_size})')
+        elif count < allowed:
+            improved.append(f'{screen}: {count} findings, baseline {allowed} '
+                            f'at the same size {got_size} '
+                            f'— lower the baseline to {count} to lock the fix in')
+    # A screen with a baseline and no findings is only an improvement if it was
+    # actually CAPTURED in this run. Absent-from-the-run and clean are different
+    # facts: reading "not in per_screen" as "zero findings" invites deleting a
+    # baseline for a screen nobody snapshotted, recording a fix that never
+    # happened. Not-measured is a GAP and a hard failure -- a debt ledger nobody
+    # re-measures is decoration.
+    unmeasured = [(s, e['count']) for s, e in sorted(BASELINE.items())
+                  if s not in stats['seen']]
+    for screen, entry in sorted(BASELINE.items()):
+        allowed = entry['count']
+        if screen not in stats['seen'] or screen in per_screen or not allowed:
+            continue
+        # Captured, zero findings. Still only an improvement if the capture is
+        # comparable to the baseline AND complete: a lazily-built list whose
+        # lower half was never constructed reports zero findings for content that
+        # was never examined.
+        if entry.get('size') is None or stats['sizes'].get(screen) is None \
+                or entry['size'] != stats['sizes'].get(screen):
+            incomparable.append(
+                f'{screen}: 0 finding(s) at '
+                f'{stats["sizes"].get(screen) or "UNKNOWN size"}, baseline '
+                f'{allowed} at {entry.get("size") or "UNKNOWN size"}')
+        elif screen in stats['partial']:
+            incomparable.append(
+                f'{screen}: 0 finding(s), but the capture is PARTIAL '
+                f'({stats["partial"][screen]}) — zero here means "nothing found '
+                f'in the part that was built", not "clean"')
+        else:
+            improved.append(f'{screen}: 0 findings, baseline {allowed} '
+                            f'— captured, complete and clean at '
+                            f'{stats["sizes"][screen]}, remove it from BASELINE '
+                            f'to lock the fix in')
+
+    if improved:
+        print('\nIMPROVED — the ledger is now stricter than reality:')
+        for line in improved:
+            print(f'  {line}')
+
+    if stats['partial']:
+        print('\nPARTIAL CAPTURES — these screens were not seen whole:')
+        for screen, why in sorted(stats['partial'].items()):
+            print(f'  {screen}: {why}')
+        print('  Findings below are real; their ABSENCE proves nothing for the '
+              'unbuilt part. Scroll and re-capture to cover the rest.')
+
+    if incomparable:
+        print('\ncheck_ui_snapshot: NOT COMPARABLE — measured under different '
+              'conditions than the baseline:')
+        for line in incomparable:
+            print(f'  {line}')
+        print('\nEvery geometric finding here is a function of window size, so '
+              'these two numbers are two measurements, not a before and an after. '
+              'Re-capture at the baseline size, or re-record the baseline at a '
+              'declared size. A smaller count under different conditions is not '
+              'an improvement — it is an unknown.')
+        return 1
+
+    if unmeasured:
+        print('\ncheck_ui_snapshot: NOT MEASURED — a baseline with no snapshot '
+              'in this run:')
+        for screen, allowed in unmeasured:
+            print(f'  {screen}: baseline {allowed} finding(s), NO snapshot '
+                  f'captured — this run says NOTHING about it')
+        print('\nCapture these screens, or drop them from BASELINE with a reason. '
+              'They are not passing and they are not failing: they are unmeasured, '
+              'and an unmeasured baseline is how a ledger of real defects quietly '
+              'becomes a list of fixes nobody made.')
+        return 1
+
+    if regressed:
+        print('\ncheck_ui_snapshot: REGRESSION against the debt ledger:')
+        for line in regressed:
+            print(f'  {line}')
+        print('\nA screen above its baseline means a NEW finding. Fix it, or — if it '
+              'is genuinely not a defect — say why in ALLOWED. Raising a baseline is '
+              'a decision that needs a reason, not a way to get the build green.')
+        return 1
+
+    if problems:
+        print('\nAll findings are within the recorded debt ledger (REDACTED-92). This '
+              'is NOT approval of them: the ledger exists so a new one fails loudly '
+              'instead of joining them unnoticed.')
+        return 0
+
+    print('OK: no findings in the captured snapshots.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

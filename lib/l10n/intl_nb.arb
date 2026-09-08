@@ -663,7 +663,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} har invitert deg til FluffyChat. \n1. Installer FluffyChat: https://fluffychat.im \n2. Registrer deg eller logg inn \n3. Åpne invitasjonslenken: \n {link}",
+    "inviteText": "{username} har invitert deg til BareChat. \n1. Installer BareChat: https://barechat.im \n2. Registrer deg eller logg inn \n3. Åpne invitasjonslenken: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -810,7 +810,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "Ny melding i FluffyChat",
+    "newMessageInFluffyChat": "Ny melding i BareChat",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2497,7 +2497,7 @@
     "addChatOrSubSpace": "Legg til chat eller underområde",
     "signIn": "Logg på",
     "createNewAccount": "Opprett ny konto",
-    "signUpGreeting": "FluffyChat er desentralisert! Velg en server der du vil opprette kontoen din, så kjører vi på!",
+    "signUpGreeting": "BareChat er desentralisert! Velg en server der du vil opprette kontoen din, så kjører vi på!",
     "signInGreeting": "Har du allerede en Matrix-konto? Velkommen tilbake! Velg hjemmeserveren din og logg inn.",
     "theProcessWasCanceled": "Prosessen ble avbrutt.",
     "join": "Bli med",
@@ -2517,7 +2517,7 @@
     },
     "createNewChat": "Opprett ny chat",
     "reset": "Nullstill",
-    "supportFluffyChat": "Støtt FluffyChat",
+    "supportFluffyChat": "Støtt BareChat",
     "support": "Støtte",
     "setLowPriority": "Sett lav prioritet",
     "unsetLowPriority": "Fjern lav prioritet",
@@ -2525,5 +2525,11 @@
     "addTag": "Legg til emneknagg",
     "removeTag": "Fjern emneknagg",
     "tagName": "Navn på emneknagg",
-    "createNewTag": "Opprett ny emneknagg"
+    "createNewTag": "Opprett ny emneknagg",
+    "justNow": "akkurat nå",
+    "minutesAgo": "{count, plural, =1{for {count} min siden} other{for {count} min siden}}",
+    "hoursAgo": "{count, plural, =1{for {count} t siden} other{for {count} t siden}}",
+    "daysAgo": "{count, plural, =1{for {count} d siden} other{for {count} d siden}}",
+    "todayAt": "I dag kl. {time}",
+    "yesterdayAt": "I går kl. {time}"
 }

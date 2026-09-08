@@ -1871,5 +1871,11 @@
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "เมื่อสักครู่",
+    "minutesAgo": "{count, plural, =1{{count} นาทีที่แล้ว} other{{count} นาทีที่แล้ว}}",
+    "hoursAgo": "{count, plural, =1{{count} ชั่วโมงที่แล้ว} other{{count} ชั่วโมงที่แล้ว}}",
+    "daysAgo": "{count, plural, =1{{count} วันที่แล้ว} other{{count} วันที่แล้ว}}",
+    "todayAt": "วันนี้ เวลา {time}",
+    "yesterdayAt": "เมื่อวาน เวลา {time}"
 }

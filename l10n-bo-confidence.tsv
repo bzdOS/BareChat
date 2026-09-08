@@ -1,0 +1,144 @@
+yes	Yes	ཨིན།	medium	Tibetan has no single generic yes; using colloquial affirmative copula ཨིན (paired with མིན for no), as seen in some Tibetan software UI conventions rather than a classical yin/red distinction.
+no	No	མིན།	medium	paired with yes=ཨིན; generic negative copula for a UI no-button, not a full grammatical answer to any question
+cancel	Cancel	ཕྱིར་འཐེན།	medium	lit. withdraw/retract; seen used for Cancel in Tibetan software localisation
+delete	Delete	བསུབ།	high	standard verb for erase/delete
+send	Send	གཏོང་།	high	standard verb to send
+reply	Reply	ལན་འདེབས།	high	give an answer/reply
+search	Search	འཚོལ་ཞིབ།	high	search/investigate
+settings	Settings	སྒྲིག་འགོད།	high	standard software term for settings/configuration
+edit	Edit	ཞུ་དག	medium	correction/editing, used for text editing
+save	Save	ཉར་ཚགས།	high	store/preserve
+close	Close	ཁ་རྒྱག	medium	lit. close an opening; used for closing a dialog
+done	Done	ཟིན་པ།	medium	finished/completed
+next	Next	རྗེས་མ།	medium	the following/next
+back	Back	ཕྱིར་ལོག	high	go back/return
+retry	Retry	ཡང་བསྐྱར་འབད།	medium	try again
+copy	Copy	འདྲ་བཤུས།	high	duplicate/copy
+share	Share	མཉམ་སྤྱོད།	medium	share/use in common
+invite	Invite	སྤྱན་འདྲེན།	medium	formal invite; alternative བོས་འདེབས considered and rejected as less standard in this context
+join	Join	མཉམ་ཞུགས།	medium	join together with
+leave	Leave	ཐོན་པ།	medium	exit/leave; rejected སྤང་བ (abandon) as too strong
+block	Block	བཀག་སྡོམ།	medium	restrict/block
+archive	Archive	ཡིག་མཛོད།	medium	archive/repository of documents
+password	Password	གསང་ཨང་།	medium	lit. secret number; conventional rendering of password in Tibetan software
+login	Login	ནང་འཛུལ།	medium	enter into/log in
+logout	Logout	ཕྱིར་འཐོན།	medium	exit out/sign out
+chat	Chat	གླེང་མོལ།	high	conversation/chat
+chats	Chats	གླེང་མོལ།	medium	Tibetan does not mark plural the way English does; same word reused for plural
+messages	Messages	འཕྲིན་དོན།	medium	message(s); no plural marker used
+group	Group	ཚོགས་པ།	high	group/association
+today	Today	དེ་རིང་།	high	today
+yesterday	Yesterday	ཁ་སང་།	high	yesterday
+name	Name	མིང་།	high	name
+version	Version	ཐོན་རིམ།	medium	edition/version
+website	Website	དྲྭ་ཚིགས།	medium	website, as used on Tibetan Wikipedia
+help	Help	རོགས་རམ།	high	help/assistance
+security	Security	བདེ་འཇགས།	high	security/safety
+privacy	Privacy	སྒེར་གསང་།	medium	personal secrecy/privacy; rejected plain གསང་བ as too close to 'encryption/secret'
+status	Status	གནས་བབ།	high	condition/status
+link	Link	འབྲེལ་ཐག	medium	connecting thread/link
+select	Select	འདེམས།	high	choose/select
+open	Open	ཁ་ཕྱེ།	medium	open (a door/file/menu)
+warning	Warning!	ཉེན་བརྡ!	high	warning/alert; kept exclamation mark from English
+reason	Reason	རྒྱུ་མཚན།	high	reason/cause
+user	User	སྤྱོད་མཁན།	medium	one who uses
+users	Users	སྤྱོད་མཁན།	medium	plural not marked
+all	All	ཚང་མ།	high	all/everyone
+or	Or	ཡང་ན།	high	or
+time	Time	དུས་ཚོད།	high	time
+sender	Sender	གཏོང་མཁན།	medium	one who sends
+admin	Admin	འགན་འཛིན།	medium	administrator/one in charge
+accept	Accept	ཁས་ལེན།	high	accept/agree
+reject	Reject	དགག་པ།	medium	refuse/reject
+approve	Approve	ངོས་ལེན།	medium	acknowledge/approve
+createGroup	Create group	ཚོགས་པ་གསར་འཛུགས།	medium	newly establish a group; compound of create+group
+create	Create	གསར་འཛུགས།	medium	newly establish/create
+newChat	New chat	གླེང་མོལ་གསར་པ།	medium	new chat
+passwordForgotten	Password forgotten	གསང་ཨང་བརྗེད་སོང་ངམ།	medium	password forgotten?, phrased as a question like the English title use
+changePassword	Change password	གསང་ཨང་བརྗེ་བ།	medium	change password
+repeatPassword	Repeat password	གསང་ཨང་ཡང་བསྐྱར་འབྲི།	medium	re-enter/repeat password
+newPassword	New password	གསང་ཨང་གསར་པ།	medium	new password
+pleaseEnterYourPassword	Please enter your password	ཁྱེད་ཀྱི་གསང་ཨང་འབྲི་རོགས།	medium	please write your password
+pleaseEnterYourUsername	Please enter your username	ཁྱེད་ཀྱི་སྤྱོད་མིང་འབྲི་རོགས།	medium	please write your username
+loginUsernameFieldLabel	Username	སྤྱོད་མིང་།	medium	username, field label
+loginPasswordFieldHint	your password	ཁྱེད་ཀྱི་གསང་ཨང་།	medium	your password, field hint
+loginEmailLabel	Email	གློག་འཕྲིན།	high	email, well established as 'electric message'
+loginForgotPasswordTitle	Forgot password?	གསང་ཨང་བརྗེད་སོང་ངམ།	medium	same rendering as passwordForgotten
+signIn	Sign in	ནང་འཛུལ།	medium	same as login, since English uses both Login and Sign in as synonyms
+mute	Mute	སྒྲ་མེད་བཟོ།	medium	make silent/mute
+support	Support	རྒྱབ་སྐྱོར།	high	support/backing
+reset	Reset	བསྐྱར་སྒྲིག	medium	re-set/reconfigure
+submit	Submit	ཕུལ་བ།	high	submit/present
+continueText	Continue	མུ་མཐུད།	high	continue
+previous	Previous	སྔ་མ།	high	previous/former
+tryAgain	Try again	ཡང་བསྐྱར་འབད།	medium	try again; same rendering as retry
+notifications	Notifications	བརྡ་ཐོ།	medium	notice/notification
+encryption	Encryption	གསང་སྒྲིག	medium	secret encoding; used consistently as the root for encrypted/encrypting
+encrypted	Encrypted	གསང་སྒྲིག་བྱས་པ།	medium	past participle of encryption root
+you	You	ཁྱེད།	high	you, respectful singular
+deleteMessage	Delete message	འཕྲིན་དོན་བསུབ།	medium	delete message, compound of solid roots
+reportMessage	Report message	འཕྲིན་དོན་སྙན་ཞུ།	medium	report message
+markAsRead	Mark as read	ཀློགས་ཟིན་དུ་བརྟགས།	medium	mark as having-been-read
+markAsUnread	Mark as unread	མ་ཀློགས་པར་བརྟགས།	medium	mark as not-read
+copiedToClipboard	Copied to clipboard	འདྲ་བཤུས་བྱས་ཟིན།	medium	simplified to 'copied'; Tibetan has no settled term for 'clipboard' so that part is dropped, core meaning (a copy was made) preserved
+copyToClipboard	Copy to clipboard	འདྲ་བཤུས་བྱེད།	medium	simplified to 'copy'; clipboard concept dropped, see copiedToClipboard note
+sendAMessage	Send a message	འཕྲིན་དོན་གཏོང་།	medium	send a message
+writeAMessage	Write a message…	འཕྲིན་དོན་འབྲི་...	medium	write a message, ellipsis kept
+sendImage	Send image	པར་རིས་གཏོང་།	medium	send picture/image
+sendFile	Send file	ཡིག་ཆ་གཏོང་།	medium	send file/document
+sendAudio	Send audio	སྐད་གཏོང་།	medium	send voice/sound
+roomVersion	Room version	ཁང་མིག་གི་ཐོན་རིམ།	medium	room's version
+chatDetails	Chat details	གླེང་མོལ་ཞིབ་ཕྲ།	medium	chat details
+chatDescription	Chat description	གླེང་མོལ་འགྲེལ་བཤད།	medium	chat description
+chatBackup	Chat backup	གླེང་མོལ་ཉར་ཚགས།	medium	chat backup/preservation
+directChats	Direct Chats	ཐད་ཀར་གླེང་མོལ།	medium	direct/straight chats
+groupName	Group name	ཚོགས་པའི་མིང་།	high	group's name, both components solid
+joinRoom	Join room	ཁང་མིག་ནང་ཞུགས།	medium	enter into the room
+leftTheChat	Left the chat	གླེང་མོལ་ནས་ཐོན་པ།	medium	exited from the chat
+kickFromChat	Kick from chat	གླེང་མོལ་ནས་ཕྱིར་འབུད།	medium	expel from the chat
+banFromChat	Ban from chat	གླེང་མོལ་ནས་བཀག་སྡོམ།	medium	block/ban from the chat
+unbanFromChat	Unban from chat	བཀག་སྡོམ་ཕྱིར་འཐེན།	medium	withdraw the ban
+blockedUsers	Blocked users	བཀག་སྡོམ་བྱས་པའི་སྤྱོད་མཁན།	medium	users who have been blocked
+blockUsername	Ignore username	སྤྱོད་མིང་སྣང་མེད།	medium	English value is actually 'Ignore username', not 'Block' despite the key name -- translated the displayed English text, not the key name; flagged as a key/value mismatch in the English template
+blockDevice	Block Device	སྒྲིག་ཆས་བཀག་སྡོམ།	medium	block device; 'device'=སྒྲིག་ཆས is a moderate-confidence rendering (apparatus/equipment)
+unblockDevice	Unblock Device	སྒྲིག་ཆས་བཀག་སྡོམ་ཕྱིར་འཐེན།	medium	unblock device
+invitedUsersOnly	Invited users only	སྤྱན་དྲངས་པའི་སྤྱོད་མཁན་ཁོ་ན།	medium	only invited users
+publicRooms	Public Rooms	སྤྱི་སྤྱོད་ཁང་མིག	medium	public/common-use rooms
+discover	Discover	འཚོལ་རྙེད།	medium	search and find/discover
+participant	Participant	མཉམ་ཞུགས་པ།	medium	one who joins/participates
+roomSettingsTitle	Room Settings	ཁང་མིག་སྒྲིག་འགོད།	medium	room settings
+roomSettingsRoomName	Room Name	ཁང་མིག་གི་མིང་།	high	room's name
+roomSettingsTopicLabel	Topic	བརྗོད་གཞི།	high	topic/subject matter, standard term
+roomSettingsSaveName	Save Name	མིང་ཉར་ཚགས།	medium	save name
+roomSettingsSaveTopic	Save Topic	བརྗོད་གཞི་ཉར་ཚགས།	medium	save topic
+roomSettingsForget	Forget	བརྗེད་པ།	high	to forget
+roomSettingsForgetRoom	Forget Room	ཁང་མིག་བརྗེད་པ།	medium	forget the room
+roomSettingsDetails	Details	ཞིབ་ཕྲ།	high	details
+roomSettingsEnable	Enable	ཁ་ཕྱེ་བ།	medium	turn on/open, used for 'enable' consistent with open= ཁ་ཕྱེ
+chatViewSearchMessagesHint	Search messages...	འཕྲིན་དོན་འཚོལ་ཞིབ...	medium	search messages, ellipsis kept
+chatViewMembersItem	Members	ཚོགས་མི།	high	members of a group, standard term
+chatViewProfileItem	Profile	ངོ་སྤྲོད།	medium	introduction/profile
+chatViewGotIt	Got it	ཧ་གོ་སོང་།	high	understood/got it, standard colloquial confirmation
+chatViewNoResults	No results	གྲུབ་འབྲས་མེད།	medium	no results/outcome
+appLockLockedTitle	BareChat is locked	BareChat ལྡེ་མིག་བརྒྱབ་ཟིན།	medium	BareChat has been locked; product name kept in Latin script as other locales do
+appLockWrongPin	Wrong PIN. Try again.	PIN ནོར་སོང་། ཡང་བསྐྱར་འབད།	medium	PIN kept untranslated as a technical code, like a serial number
+appLockForgotPin	Forgot PIN?	PIN བརྗེད་སོང་ངམ།	medium	forgot PIN?
+appLockConfirmButton	Confirm	ངེས་གཏན།	high	confirm/certain
+showHidePassword	Show/hide password	གསང་ཨང་སྟོན་སྦ།	medium	show/hide password, compressed compound
+userSettingsLanguage	Language	སྐད་ཡིག	high	language
+userSettingsDisplayNameLabel	Display Name	འཆར་མིང་།	medium	shown/displayed name
+userSettingsCurrentPassword	Current password	ད་ལྟའི་གསང་ཨང་།	high	current (now's) password
+userSettingsShowPassword	Show password	གསང་ཨང་སྟོན།	medium	show password
+justNow	just now	ད་ལྟ་ཙམ།	high	just now
+sending	Sending	གཏོང་བཞིན།	medium	in the process of sending
+encrypting	Encrypting	གསང་སྒྲིག་བཞིན།	medium	in the process of encrypting, same root as encryption
+edited	(edited)	(ཞུ་དག་བྱས།)	medium	(edited), parentheses kept, same root as edit
+couldNotBeSent	Could not be sent	གཏོང་མ་ཐུབ།	medium	could not send
+noMessagesYet	No messages yet	ད་བར་འཕྲིན་དོན་མེད།	medium	no messages up to now
+isTyping	is typing…	ཡི་གེ་འབྲི་བཞིན...	medium	is writing letters, rendering of 'typing', ellipsis kept
+chatViewTypingEllipsis	Typing…	ཡི་གེ་འབྲི་བཞིན...	medium	same rendering as isTyping
+notificationRuleMessage	Message	འཕྲིན་དོན།	medium	message, same root
+roomDirectoryFallbackName	Room	ཁང་མིག	medium	room, fallback display name
+roomSettingsRoomLabel	Room	ཁང་མིག	medium	room
+verified	Verified	ངེས་གཏན་བྱས་པ།	medium	confirmed/certain, used for 'verified'
+unverified	Unverified	ངེས་གཏན་མ་བྱས་པ།	medium	not confirmed, negation of verified

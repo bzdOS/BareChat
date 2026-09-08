@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8'?>
+<screen name="chat_list" buildId="unknown" capturedAt="2026-09-08T15:34:21" nodeCount="44" windowW="1280.0" windowH="720.0" devicePixelRatio="1.0">
+  <node id="7" depth="1" rect="0.0,0.0,1280.0,720.0" w="1280.0" h="720.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
+    <node id="62" depth="2" rect="1222.0,662.0,1270.0,710.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
+      <node id="63" depth="3" rect="1222.0,662.0,1270.0,710.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
+    </node>
+  </node>
+  <node id="83" depth="3" rect="0.0,0.0,1280.0,720.0" w="1280.0" h="720.0" unlabeledActionable="true" actions="focus" />
+  <node id="89" depth="6" rect="252.0,523.5,383.5,540.5" w="131.5" h="17.0" label="Synced just now · 15:34" tooltip="Last successful sync" />
+  <node id="90" depth="6" rect="383.5,516.0,415.5,548.0" w="32.0" h="32.0" tooltip="Refresh" tooltipOnly="true" actions="tap,focus" flags="button" />
+  <node id="91" depth="6" rect="252.0,487.0,1028.0,504.0" w="776.0" h="17.0" label="Synced rooms update live" tooltip="Rooms update in real time while syncing" />
+  <node id="92" depth="6" rect="240.0,347.0,1040.0,415.0" w="800.0" h="68.0" tooltip="Open chat" tooltipOnly="true" actions="tap">
+    <node id="93" depth="7" rect="240.0,347.0,1040.0,415.0" w="800.0" h="68.0" label="Dev&#10;12:20 PM&#10;Dev update 3: working on REDACTED-143" tooltip="Open chat" actions="tap,longPress,focus" />
+  </node>
+  <node id="94" depth="6" rect="240.0,415.0,1040.0,483.0" w="800.0" h="68.0" tooltip="Open chat" tooltipOnly="true" actions="tap">
+    <node id="95" depth="7" rect="240.0,415.0,1040.0,483.0" w="800.0" h="68.0" label="General&#10;12:20 PM&#10;Hello message 5 from snapdev1" tooltip="Open chat" actions="tap,longPress,focus" />
+  </node>
+  <node id="96" depth="6" rect="252.0,330.0,297.8,347.0" w="45.8" h="17.0" label="2 rooms" />
+  <node id="97" depth="6" rect="252.0,292.0,1028.0,324.0" w="776.0" h="32.0" unlabeledActionable="true" actions="scrollLeft,scrollToOffset">
+    <node id="98" depth="7" rect="252.0,292.0,374.7,324.0" w="122.7" h="32.0" label="All (2 total)" actions="tap,focus" flags="button" />
+    <node id="99" depth="7" rect="380.7,292.0,478.0,324.0" w="97.3" h="32.0" tooltip="Show chats with unread messages">
+      <node id="100" depth="8" rect="380.7,292.0,478.0,324.0" w="97.3" h="32.0" label="Unread" actions="tap,focus" flags="button" />
+    </node>
+    <node id="101" depth="7" rect="484.0,292.0,578.4,324.0" w="94.4" h="32.0" tooltip="Show pending invites">
+      <node id="102" depth="8" rect="484.0,292.0,578.4,324.0" w="94.4" h="32.0" label="Invites" tooltip="Rooms waiting for your reply" actions="tap,focus" flags="button" />
+    </node>
+    <node id="103" depth="7" rect="584.4,292.0,682.9,324.0" w="98.5" h="32.0" tooltip="Rooms grouped in a space">
+      <node id="104" depth="8" rect="584.4,292.0,682.9,324.0" w="98.5" h="32.0" label="Spaces" actions="tap,focus" flags="button" />
+    </node>
+    <node id="105" depth="7" rect="688.9,292.0,778.5,324.0" w="89.6" h="32.0" tooltip="Show only direct messages (1:1 chats)">
+      <node id="106" depth="8" rect="688.9,292.0,778.5,324.0" w="89.6" h="32.0" label="Direct" actions="tap,focus" flags="button" />
+    </node>
+    <node id="107" depth="7" rect="784.5,292.0,903.9,324.0" w="119.4" h="32.0" tooltip="Show only group rooms">
+      <node id="108" depth="8" rect="784.5,292.0,903.9,324.0" w="119.4" h="32.0" label="Groups (2)" actions="tap,focus" flags="button" />
+    </node>
+    <node id="109" depth="7" rect="909.9,292.0,1021.4,324.0" w="111.5" h="32.0" tooltip="Show chats where you were mentioned">
+      <node id="110" depth="8" rect="909.9,292.0,1021.4,324.0" w="111.5" h="32.0" label="Mentions" actions="tap,focus" flags="button" />
+    </node>
+    <node id="111" depth="7" rect="1027.4,292.0,1028.0,324.0" w="0.6" h="32.0" tooltip="Show muted chats">
+      <node id="112" depth="8" rect="1027.4,292.0,1028.0,324.0" w="0.6" h="32.0" label="Muted" actions="tap,focus" flags="button" />
+    </node>
+    <node id="113" depth="7" rect="1126.0,292.0,1200.2,324.0" w="74.2" h="32.0" tooltip="Show favourite chats" flags="hidden">
+      <node id="114" depth="8" rect="1126.0,292.0,1200.2,324.0" w="74.2" h="32.0" label="Fav" actions="tap,focus" flags="button,hidden" />
+    </node>
+    <node id="115" depth="7" rect="1206.2,292.0,1314.0,324.0" w="107.8" h="32.0" tooltip="Show archived chats" flags="hidden">
+      <node id="116" depth="8" rect="1206.2,292.0,1314.0,324.0" w="107.8" h="32.0" label="Archived" actions="tap,focus" flags="button,hidden" />
+    </node>
+    <node id="117" depth="7" rect="1320.0,292.0,1444.5,324.0" w="124.5" h="32.0" tooltip="Hide quiet empty spaces" flags="hidden">
+      <node id="118" depth="8" rect="1320.0,292.0,1444.5,324.0" w="124.5" h="32.0" label="Hide empty" actions="tap,focus" flags="button,hidden" />
+    </node>
+    <node id="119" depth="7" rect="1450.5,292.0,1586.8,324.0" w="136.3" h="32.0" tooltip="Drag rooms to set a custom order" flags="hidden">
+      <node id="120" depth="8" rect="1450.5,292.0,1586.8,324.0" w="136.3" h="32.0" label="Manual order" actions="tap,focus" flags="button,hidden" />
+    </node>
+  </node>
+  <node id="121" depth="6" rect="252.0,267.0,714.5,284.0" w="462.5" h="17.0" label="Search finds rooms and messages — long-press a chat to mute it or mark it unread." />
+  <node id="128" depth="8" rect="248.0,153.0,332.0,265.0" w="84.0" h="112.0" label="Add your story" actions="tap,focus" flags="button" />
+  <node id="123" depth="6" rect="252.0,105.0,1028.0,153.0" w="776.0" h="48.0" label="Search rooms…" actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField" />
+  <node id="124" depth="6" rect="252.0,105.0,300.0,153.0" w="48.0" h="48.0" tooltip="Search chats (Ctrl+F)" />
+  <node id="125" depth="6" rect="252.0,80.0,422.8,97.0" w="170.8" h="17.0" label="Find and open your chats here." tooltip="Your conversations" />
+  <node id="85" depth="5" rect="16.0,22.0,125.9,50.0" w="109.9" h="28.0" label="Chats (2)" tooltip="Your conversations" flags="header" />
+  <node id="86" depth="5" rect="1184.0,16.0,1224.0,56.0" w="40.0" h="40.0" tooltip="Switch account" tooltipOnly="true" actions="tap,focus" flags="button" />
+  <node id="87" depth="5" rect="1224.0,16.0,1264.0,56.0" w="40.0" h="40.0" tooltip="Room options" tooltipOnly="true" actions="tap,focus" flags="button" />
+</screen>

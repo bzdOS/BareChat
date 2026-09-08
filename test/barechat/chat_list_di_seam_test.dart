@@ -1,0 +1,376 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// REQ-ROOM-018 (issue #229): "The chat window returns to its normal size and
+// layout after backgrounding — not collapsed, oversized, or distorted —
+// regardless of the orientation at the time."
+//
+// chat_list_layout_lifecycle_test.dart already proved the underlying
+// reactive-sizing MECHANISM sound (a live `MediaQuery.of(context).size` read
+// inside build() survives backgrounding + rotation with no staleness/
+// overflow bug), but only against a harness that reproduces chat_list.dart's
+// empty-state code verbatim — not the real, fully-wired-up `BCChatList`
+// widget, because `BCChatList.initState` early-returns to `/bc/login`
+// whenever `BareChatBackend().isLoggedIn` is false, and the real backend has
+// no in-memory fake/demo-login seam (see that file's own doc comment, and
+// this requirement's audit gap in requirements/audit/spaces_rooms.xml).
+//
+// chat_list.dart now exposes a DI seam for exactly this: `BCChatList(rooms:
+// ..., isLoggedIn: ...)` (same shape as spaces_sidebar.dart's `BCSpacesSidebar
+// (rooms: ...)` seam) lets a test supply a fixed room list and bypass the
+// real backend's login check entirely, while every internal room-list read
+// in chat_list.dart (filtering, counts, badges — not just the list body)
+// consistently honors the injected list. This file exercises the REAL widget
+// through that seam:
+//  - the real empty-state UI (zero rooms),
+//  - the real populated list (real BCChatListItem rows, not stand-ins),
+//  - backgrounding + rotation on the REAL widget in both states, confirming
+//    the same reactive-sizing guarantee chat_list_layout_lifecycle_test.dart
+//    already proved for the harness now also holds for the actual screen.
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    // SharedPreferences MUST be mocked before `BareChatBackend().init()`
+    // below, not after: the real backend init transitively touches
+    // SharedPreferences itself, and calling it with no mock registered at
+    // all doesn't throw (as one might expect from a plain missing-plugin
+    // error) — it HANGS indefinitely, waiting on a real platform channel
+    // that will never answer in a widget test. Same ordering precedent as
+    // spaces_sidebar_test.dart/chat_list_item_test.dart's own setUpAll
+    // (prefs mock, then backend init, in that order, in the SAME callback —
+    // splitting them across setUpAll/setUp is exactly the trap: setUpAll
+    // runs to completion before the first setUp ever runs, so the backend
+    // init would still see no mock at all on its very first, defining call).
+    //
+    // PackageInfo.setMockInitialValues (same precedent as
+    // app_settings_page_test.dart) pins exactly what
+    // PlatformInfos.getVersion() resolves to, and `whats_new_seen_version`
+    // is pre-seeded to the SAME value — otherwise
+    // BCChatListController._maybeShowWhatsNew would treat this as a version
+    // bump and `context.push('/bc/whatsnew')` out from under every test
+    // below.
+    PackageInfo.setMockInitialValues(
+      appName: 'BareChat',
+      packageName: 'chat.barechat.barechat',
+      version: 'test-version',
+      buildNumber: '1',
+      buildSignature: '',
+    );
+    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    // Ephemeral (no dbPath) init — enough for chat_list.dart's/
+    // BCChatListItem's own `BareChatBackend().userId`/`.resolveMxc` calls to
+    // be safe (not logged in, but not uninitialized either), same precedent
+    // as spaces_sidebar_test.dart and chat_list_item_test.dart. The seam
+    // under test (`isLoggedIn: true`) never actually reads
+    // `BareChatBackend().isLoggedIn` itself (Dart's `??` short-circuits once
+    // the widget-supplied value is non-null), so this is purely for the
+    // OTHER backend calls chat_list.dart's body makes regardless of login
+    // state.
+    await BareChatBackend().init();
+  });
+
+  setUp(() async {
+    // Real chat-list settings (room-list filter, manual order) reset to
+    // their fresh-singleton defaults on every test, since AppState() is a
+    // process-wide singleton and could otherwise carry state between the
+    // testWidgets blocks in this file. Re-seeding the SharedPreferences
+    // mock here too (harmless — the backend is already initialized by now)
+    // keeps `whats_new_seen_version` pinned even though nothing in these
+    // tests actually changes it.
+    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    await AppState().setRoomListFilter(BCChatFilter.all.name);
+    await AppState().setManualOrder(false);
+  });
+
+  BCRoom room(String id, {String? name, bool hasNewMessages = false, int notificationCount = 0}) =>
+      BCRoom(id, name: name ?? id, hasNewMessages: hasNewMessages, notificationCount: notificationCount);
+
+  /// Wraps the real [BCChatList] (via its DI seam) in a minimal router, the
+  /// same shape spaces_sidebar_test.dart uses — chat_list.dart's own button
+  /// handlers/postFrameCallbacks reference `/bc/login`, `/bc/rooms/:roomid`,
+  /// and `/bc/whatsnew`, so all three are registered even though this file's
+  /// tests don't expect to land on them (the login route is bypassed by
+  /// `isLoggedIn: true`; the whatsnew route is avoided by the seeded
+  /// SharedPreferences value above; `/bc/rooms/:roomid` exists in case a
+  /// stray in-app notification or similar fires during a pump).
+  Widget chatListOf(List<BCRoom> rooms) {
+    final router = GoRouter(initialLocation: '/', routes: [
+      GoRoute(path: '/', builder: (context, state) => BCChatList(rooms: rooms, isLoggedIn: true)),
+      GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('fake login screen'))),
+      GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('fake room screen'))),
+      GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('fake whatsnew screen'))),
+    ]);
+    return MaterialApp.router(
+      // chat_list.dart's build() calls `L10n.of(context)` directly (not
+      // optional) for its app-bar title — needs the app's own generated
+      // localizations delegate registered, same precedent as
+      // app_settings_page_test.dart's PlatformInfos.showDialog case.
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      routerConfig: router,
+    );
+  }
+
+  Future<void> pumpChatList(WidgetTester tester, List<BCRoom> rooms, {Size size = const Size(400, 800)}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(chatListOf(rooms));
+    // `pumpAndSettle()`, not a bare pump(): L10n uses deferred loading (see
+    // message_bubble_test.dart's own doc comment on the same point) and a
+    // few plain pump() calls are not reliably enough to let that finish —
+    // this needs to actually settle. That's normally impossible here
+    // because the real app bar shows an indeterminate "Syncing"
+    // CircularProgressIndicator whenever `_initialLoading` is false, and an
+    // indeterminate spinner's ticker reschedules a frame forever; the DI
+    // seam (chat_list.dart) deliberately suppresses that spinner for an
+    // injected room list specifically so a test using this seam has
+    // something to settle to.
+    await tester.pumpAndSettle();
+  }
+
+  // covers: REQ-ROOM-022
+  group('REQ-ROOM-022: spaces collapse/expand', () {
+    testWidgets('tapping collapse on spaces filter shows collapsed placeholder, tapping expand restores', (tester) async {
+      await AppState().setRoomListFilter(BCChatFilter.spaces.name);
+      await pumpChatList(tester, const []);
+
+      // Spaces filter is active; the collapse button is visible even with an empty list.
+      expect(find.byTooltip('Collapse spaces'), findsOneWidget);
+      // The "Spaces group your rooms" header text is visible.
+      expect(find.text('Spaces group your rooms'), findsOneWidget);
+
+      // Tap collapse.
+      await tester.tap(find.byTooltip('Collapse spaces'));
+      await tester.pumpAndSettle();
+
+      // Collapsed placeholder text appears.
+      expect(find.textContaining('Spaces collapsed'), findsOneWidget);
+      // The "Spaces group your rooms" header is still visible.
+      expect(find.text('Spaces group your rooms'), findsOneWidget);
+      // Button tooltip flipped to expand.
+      expect(find.byTooltip('Expand spaces'), findsOneWidget);
+
+      // Tap expand.
+      await tester.tap(find.byTooltip('Expand spaces'));
+      await tester.pumpAndSettle();
+
+      // Collapsed placeholder is gone.
+      expect(find.textContaining('Spaces collapsed'), findsNothing);
+      // Button tooltip flipped back to collapse.
+      expect(find.byTooltip('Collapse spaces'), findsOneWidget);
+    });
+
+    testWidgets('collapse works with an empty spaces list', (tester) async {
+      await AppState().setRoomListFilter(BCChatFilter.spaces.name);
+      await pumpChatList(tester, const []);
+
+      // The collapse button is rendered even with zero rooms.
+      expect(find.byTooltip('Collapse spaces'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Collapse spaces'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Spaces collapsed'), findsOneWidget);
+      expect(find.byTooltip('Expand spaces'), findsOneWidget);
+    });
+  });
+
+  group('BCChatList DI seam: real empty-state UI', () {
+    testWidgets('zero rooms renders the real "No rooms yet" empty state, not the login screen', (tester) async {
+      await pumpChatList(tester, const []);
+
+      // Bypassing isLoggedIn worked: we're on the real chat list, not
+      // redirected to /bc/login.
+      expect(find.text('fake login screen'), findsNothing);
+      // The real empty-state text/icon/buttons from chat_list.dart's "all"
+      // filter empty branch — not the standalone harness.
+      expect(find.text('No rooms yet — join one from the directory'), findsOneWidget);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Join a Room'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Start a Direct Chat'), findsOneWidget);
+      // App bar reflects the injected (empty) list, not some other count.
+      expect(find.text('Chats (0)'), findsOneWidget);
+    });
+  });
+
+  group('BCChatList DI seam: real populated list', () {
+    testWidgets('a small injected room list renders real BCChatListItem rows', (tester) async {
+      final rooms = [
+        room('!a:s.org', name: 'Alpha Room'),
+        room('!b:s.org', name: 'Beta Room', hasNewMessages: true, notificationCount: 3),
+        room('!c:s.org', name: 'Gamma Room'),
+      ];
+      await pumpChatList(tester, rooms);
+
+      expect(find.text('fake login screen'), findsNothing);
+      // No empty-state placeholder — the real populated body renders instead.
+      expect(find.text('No rooms yet — join one from the directory'), findsNothing);
+      expect(find.text('Alpha Room'), findsOneWidget);
+      expect(find.text('Beta Room'), findsOneWidget);
+      expect(find.text('Gamma Room'), findsOneWidget);
+      // App bar and filter-chip counts are driven by the SAME injected list
+      // (the DI seam's `rooms` getter, not a stale/separate real-backend
+      // read) — 3 total, 1 unread (Beta).
+      expect(find.text('Chats (3 total · 1 unread)'), findsOneWidget);
+    });
+  });
+
+  group('BCChatList DI seam: backgrounding + rotation on the REAL widget', () {
+    /// Same real `flutter/lifecycle` platform message
+    /// chat_list_layout_lifecycle_test.dart uses — the exact channel
+    /// ServicesBinding listens on, not a protected binding method.
+    Future<void> setLifecycleState(WidgetTester tester, AppLifecycleState state) async {
+      final byteData = const StringCodec().encodeMessage('AppLifecycleState.${state.name}');
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/lifecycle',
+        byteData,
+        (_) {},
+      );
+    }
+
+    // Landscape target has plenty of height (550) — no particular reason to
+    // pick a short one for THIS group, since the tests below now exercise
+    // that short-height case directly and separately. (Historical note: this
+    // used to be pinned at 550 specifically to stay clear of a then-unfixed
+    // bug — chat_list.dart's always-visible header chrome (search bar, hint
+    // lines, filter chips, room-count summary) plus the room list together
+    // overflowed the outer `Column` on a short landscape height like a plain
+    // 800x400 rotation, regardless of which empty/populated branch was
+    // showing. That's now fixed by restructuring `BCChatList`'s body into a
+    // `CustomScrollView` of slivers — see the
+    // "REQ-ROOM-018: short-landscape-height header+list overflow" group
+    // below, which pins the fix directly at the exact 800x400/640x360 sizes
+    // that used to overflow, and requirements/audit/spaces_rooms.xml's
+    // REQ-ROOM-018 entry for the full account.)
+    const landscapeSize = Size(900, 550);
+
+    testWidgets('empty state survives backgrounding + rotation with no overflow/exception, '
+        'sized reactively to the new orientation', (tester) async {
+      await pumpChatList(tester, const [], size: const Size(400, 800));
+      expect(tester.takeException(), isNull);
+      expect(find.text('No rooms yet — join one from the directory'), findsOneWidget);
+
+      await setLifecycleState(tester, AppLifecycleState.inactive);
+      await setLifecycleState(tester, AppLifecycleState.paused);
+      // Rotate while backgrounded (#229's exact scenario) — deliberately no
+      // pump here, mirroring the harness test: a paused app produces no
+      // frames.
+      tester.view.physicalSize = landscapeSize;
+      await setLifecycleState(tester, AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      // Still the real empty state, correctly laid out (no
+      // RenderFlex-overflow exception above), at the NEW size — not
+      // collapsed, oversized, or distorted, and not a stale portrait layout.
+      expect(find.text('No rooms yet — join one from the directory'), findsOneWidget);
+      expect(tester.getSize(find.byType(Scaffold)), landscapeSize);
+    });
+
+    testWidgets('populated list survives backgrounding + rotation with no overflow/exception, '
+        'rows still render at the new orientation', (tester) async {
+      final rooms = List.generate(5, (i) => room('!r$i:s.org', name: 'Room $i'));
+      await pumpChatList(tester, rooms, size: const Size(400, 800));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Room 0'), findsOneWidget);
+
+      await setLifecycleState(tester, AppLifecycleState.inactive);
+      await setLifecycleState(tester, AppLifecycleState.paused);
+      tester.view.physicalSize = landscapeSize;
+      await setLifecycleState(tester, AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Room 0'), findsOneWidget);
+      expect(tester.getSize(find.byType(Scaffold)), landscapeSize);
+
+      // Several rapid background/foreground cycles across multiple
+      // orientation flips (same scenario chat_list_layout_lifecycle_test
+      // .dart's harness-based regression test covers) never leave a stale
+      // or overflowed layout on the real widget either.
+      for (final size in [const Size(400, 800), landscapeSize, const Size(500, 950)]) {
+        tester.view.physicalSize = size;
+        await setLifecycleState(tester, AppLifecycleState.inactive);
+        await setLifecycleState(tester, AppLifecycleState.paused);
+        await setLifecycleState(tester, AppLifecycleState.resumed);
+        await tester.pump();
+
+        expect(tester.takeException(), isNull, reason: 'exception after cycling through $size');
+        expect(find.text('Room 0'), findsOneWidget);
+        expect(tester.getSize(find.byType(Scaffold)), size);
+      }
+    });
+  });
+
+  // covers: REQ-ROOM-018
+  group('REQ-ROOM-018: short-landscape-height header+list overflow (now fixed)', () {
+    // These are the exact two sizes a prior audit pass found to overflow:
+    // BCChatList's always-visible header chrome (hint text, search bar,
+    // StoriesBar, more hint lines, filter chips, room-count summary) was
+    // already taller than the viewport on its own at these heights, so the
+    // outer Column overflowed regardless of whether the room list was empty
+    // or populated — confirmed at 800x400 (8px overflow) and 640x360 (48px
+    // overflow); see requirements/audit/spaces_rooms.xml's prior
+    // REQ-ROOM-018 gap for the full account. Restructuring BCChatList's body
+    // into a CustomScrollView of slivers (header chrome + list sharing one
+    // scroll position, instead of a fixed-header Column with a bounded
+    // Expanded list) means the whole page scrolls on a short viewport
+    // instead of overflowing, so pumping at these exact sizes should now
+    // produce zero RenderFlex-overflow (or any other) exceptions.
+    for (final size in [const Size(800, 400), const Size(640, 360)]) {
+      testWidgets('empty state at $size does not overflow', (tester) async {
+        await pumpChatList(tester, const [], size: size);
+        expect(tester.takeException(), isNull);
+        expect(find.text('No rooms yet — join one from the directory'), findsOneWidget);
+      });
+
+      testWidgets('populated state at $size does not overflow, and rooms are '
+          'reachable by scrolling', (tester) async {
+        final rooms = List.generate(10, (i) => room('!r$i:s.org', name: 'Room $i'));
+        await pumpChatList(tester, rooms, size: size);
+        expect(tester.takeException(), isNull);
+
+        // The header chrome alone may already fill (or exceed) a viewport
+        // this short, so a room row isn't necessarily on-screen without
+        // scrolling first — that's the whole point of the fix (the page
+        // scrolls instead of overflowing, rather than every row being
+        // guaranteed visible at this height). Dragging the scrollable down
+        // reveals the list without throwing, proving the list content is
+        // still actually reachable, not just silently absent.
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Room 9'), findsOneWidget);
+      });
+    }
+
+    testWidgets('manual-order (drag-to-reorder) list at 800x400 does not overflow',
+        (tester) async {
+      await AppState().setManualOrder(true);
+      addTearDown(() => AppState().setManualOrder(false));
+      final rooms = List.generate(5, (i) => room('!r$i:s.org', name: 'Room $i'));
+      await pumpChatList(tester, rooms, size: const Size(800, 400));
+      expect(tester.takeException(), isNull);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Room 4'), findsOneWidget);
+    });
+  });
+}

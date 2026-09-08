@@ -1,0 +1,1176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the media_files requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<media_files_audit>
+  <preview_and_render_media_urls_req_audit ID="REQ-MEDIA-001" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:314-318 [T0.4: refreshed from stale
+      :118 — same file grew past 7000 lines from other requirements' concurrent edits; the old
+      line number now lands on an unrelated parameter-declaration list, not this computation]
+      computes previewUrl/previewPairs from ogData/first URL in the body; line 2087 [T0.4:
+      refreshed from stale :1383-1393] renders BCUrlPreview inline in the bubble once OpenGraph
+      metadata is available. lib/barechat/ui/chat_controller.dart:569-585 [T0.4: refreshed from
+      stale :147-163] prefetchOGs() calls extractUrls()/prefetchOG() for every loaded message so
+      the card is ready without user action. lib/barechat/ui/widgets/url_preview.dart:85 [T0.4:
+      refreshed from stale :79-105] prefetchOG() fetches the URL and parses og:title/
+      og:description/og:image. Clicking the URL text itself opens it: message_bubble.dart:2763-2770
+      [T0.4: refreshed from stale :1870-1884; now a Semantics(button)+Material+InkWell wrapper
+      rather than a bare GestureDetector — REQ-THEME-019's later accessibility fix, same tappable
+      behavior] builds a tappable span for URL tokens (onTap: () =&gt; _openUrl(...)), and
+      message_bubble.dart:2819 [T0.4: refreshed from stale :1900-1908] _openUrl() launches the
+      link via url_launcher (canLaunchUrl/launchUrl) so the media opens in the system
+      viewer/player.</evidence>
+    <gap>URL media preview has no test. A widget test could assert a preview widget appears for a URL message.</gap>
+  </preview_and_render_media_urls_req_audit>
+  <support_audio_playback_req_audit ID="REQ-MEDIA-002" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:638-719 renders m.audio events with an
+      _AudioMessagePlayer (instantiated at 710-719). _AudioMessagePlayer (class at 4441, state at 4461)
+      wraps the `audioplayers` package (pubspec.yaml:20) and exposes play/pause via _toggle()
+      (message_bubble.dart:4540-4548: pause()/play(UrlSource(widget.url))), plus seek, mute, loop and a
+      speed-cycle control (4577-4602).</evidence>
+    <gap>Audio recording player has no test. A widget test could assert player controls appear.</gap>
+  </support_audio_playback_req_audit>
+  <upload_video_messages_req_audit ID="REQ-MEDIA-003" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:379-390 _pickVideo() uses ImagePicker().pickVideo(source:
+      ImageSource.gallery) with no compression/quality option, reads the raw bytes and calls
+      _ctrl.sendMedia(bytes, 'video/mp4', xFile.name, 'm.video'). lib/barechat/ui/chat_controller.dart:
+      295-311 sendMedia() uploads the unmodified bytes via _backend.uploadMedia and sends an m.video
+      event with the resulting mxc:// url. native/barechat_core/src/lib.rs:1232-1252
+      barechat_upload_media() performs a plain create_content POST of the byte slice with no
+      size/dimension restriction, so a full-resolution 4K/slow-motion file uploads intact.
+      Recipients can view it: message_bubble.dart:2355-2358 _openVideo() launches the resolved
+      download URL in an external viewer/player via url_launcher.</evidence>
+    <gap>DEVICE-TODO — iOS camera-roll video selection/upload is only observable on real iOS hardware.
+      2026-08-27 two-party-audit finding: "Recipients can view it" in the evidence above is
+      inferred from `_openVideo()` existing, not demonstrated — no test, live or unit, has a
+      genuinely second/independent account actually download and view a video another account
+      uploaded. Narrowing: `implemented` is kept for the upload path (real 4K/full-resolution
+      bytes reach the server unmodified, proven by code path with no size/dimension gate) and
+      the local viewer existing. The "recipients can view it" half is split out to
+      REQ-MEDIA-048 (missing).</gap>
+  </upload_video_messages_req_audit>
+  <close_image_viewer_by_click_req_audit ID="REQ-MEDIA-004" VERDICT="implemented">
+    <evidence>lib/barechat/ui/image_preview.dart:253-255 wraps the LayoutBuilder's returned Stack
+      (InteractiveViewer + zoom-percentage badge) in a GestureDetector
+      (behavior: HitTestBehavior.opaque, onTap: () =&gt; Navigator.of(context).maybePop()) — any
+      tap anywhere in the viewer (background or over the image) closes it and returns to the chat.
+      This doesn't fight with pinch/pan: InteractiveViewer's own scale/pan recognizers only win the
+      gesture arena once the pointer moves past touch-slop, at which point Flutter's own
+      TapGestureRecognizer naturally rejects itself, so a real pinch/drag is unaffected. Verified with
+      a real widget test, test/barechat/image_preview_test.dart: 'tapping the viewer background pops
+      the route' pushes BCImagePreview via a real Navigator, taps the widget, and asserts it's gone
+      and the previous screen is back; a second test confirms tapping an AppBar action (Zoom in)
+      does not also trigger the close handler.</evidence>
+    <gap></gap>
+  </close_image_viewer_by_click_req_audit>
+  <paste_upload_images_from_sources_req_audit ID="REQ-MEDIA-005" VERDICT="implemented">
+    <evidence>The file/gallery upload path is implemented and consistent: lib/barechat/ui/chat_view.dart:288-299
+      _pickAndSendMedia() opens BCMediaSheet (lib/barechat/ui/widgets/media_sheet.dart) with
+      Camera/Photos &amp; Videos/File/Location/GIF options, each routed through a single upload/send
+      flow. Clipboard-image paste now also exists (see REQ-MEDIA-014/015/033): pubspec.yaml:43 adds
+      `super_clipboard: ^0.9.1`; lib/barechat/features/clipboard_media.dart (ClipboardMedia.readImage())
+      reads PNG/JPEG/WebP/GIF off the system clipboard; chat_view.dart:403-417
+      (_pasteImageFromClipboard) stages the result into `_pendingImage`, rendered via
+      BCPendingAttachmentBar above the composer and uploaded/sent when the user taps Send
+      (chat_view.dart:2158-2180). Both the paste-and-send and picker-and-send flows go through the
+      same composer/send affordance, giving consistent UI as the goal asks.</evidence>
+    <gap>Image paste/avatar upload flows have no test. A widget test could assert the clipboard image stages and sends.</gap>
+  </paste_upload_images_from_sources_req_audit>
+  <display_images_without_flicker_req_audit ID="REQ-MEDIA-006" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:5349-5353 wraps the loaded image in
+      Image.network keyed by KeyedSubtree(key: ValueKey&lt;int&gt;(_attempt)) (stable across rebuilds
+      except on explicit retry), relying on Flutter's NetworkImage cache (keyed by URL) so the same
+      image is not re-fetched on rescroll. lines 5396-5408: loadingBuilder returns the already-built
+      `child` immediately once `progress == null` (i.e. once decoded) instead of swapping in a spinner,
+      and while loading shows a static, size-matched placeholder Container rather than an animated
+      indicator — this is what prevents the flash/redraw the requirement describes.</evidence>
+    <gap>Image flicker on scroll is a visual concern; no test. Caching could be unit-tested.</gap>
+  </display_images_without_flicker_req_audit>
+  <support_image_file_formats_req_audit ID="REQ-MEDIA-007" VERDICT="missing">
+    <evidence></evidence>
+    <gap>Re-investigated rather than re-stating the old citation search. Every image still renders via
+      BCMediaImage (lib/barechat/features/encrypted_media.dart:75-148) -&gt; Image.network/Image.file,
+      i.e. Flutter's built-in Skia `dart:ui.instantiateImageCodec`. Empirically verified what that
+      codec actually supports on this engine build (not just asserted from memory): a real WebP and a
+      real BMP fixture both decode fine via `ui.instantiateImageCodec`, but a real AVIF fixture throws
+      "Invalid image data" — Skia's bundled decoder set (JPEG/PNG/GIF/WebP/BMP/WBMP) has no AVIF or
+      JPEG XL support, confirming this class of gap is real, not stale. Searched for a fix: pub.dev
+      has no mature, multi-platform JPEG XL decoder — `jxl_coder` (v1.0.0, published 2026-07-25, only
+      macOS/iOS/Windows, no Android/Linux/web) and `flutter_libavif` (v0.1.0, published 2026-08-04,
+      declares no plugin platforms at all, requires Dart SDK ^3.12.0 which is newer than this
+      project's own `>=3.11.1` pubspec constraint) are both too new/incomplete/platform-partial to
+      adopt as a real fix rather than a token dependency I can't verify works. No AVIF-specific
+      Flutter package fares better (`flutter_libavif` is the closest and has the same problems).
+      Given no genuinely working, verifiable option exists, this stays honestly missing rather than
+      claiming a fix from an unvetted week-old dependency.</gap>
+  </support_image_file_formats_req_audit>
+  <render_images_full_display_width_req_audit ID="REQ-MEDIA-008" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:4307-4308 _constrainedBubble() now returns
+      `child` unchanged for `isImage` (the old blanket `maxWidth: 480` ConstrainedBox at that spot is
+      only applied to text/emote bodies now), so an image bubble is bounded only by the outer
+      Container's own `constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75)`
+      (message_bubble.dart:352-354) — the actual "available chat width". _ImageContent's loaded image
+      (message_bubble.dart:5465-5470, the BCMediaImage call) now passes `width: double.infinity`
+      (leaving `height` null so Image computes it from the source's own aspect ratio instead of
+      stretching/squeezing it), so the image genuinely grows to fill that width rather than sizing to
+      its own intrinsic resolution; the "tap to load"/error/loading placeholder Containers
+      (message_bubble.dart:5388, 5480, 5516) were updated the same way for visual consistency while
+      loading.</evidence>
+    <gap>Image width layout has no test. A widget test could assert the image fills the chat width.</gap>
+  </render_images_full_display_width_req_audit>
+  <playback_webm_video_format_req_audit ID="REQ-MEDIA-009" VERDICT="implemented">
+    <evidence>Narrowed 2026-08-19: this ID's own verify clause was split — the thumbnail
+      claim is the identical "no desktop video thumbnail" gap REQ-MEDIA-040
+      already fully owns (any format, not just WebM), so it is tracked
+      exclusively there now rather than in a third, redundant ID; this entry
+      covers the playback claim only, which is now genuinely met on every
+      platform this app ships (native decode on Android/Linux/web, a
+      graceful external-player fallback on iOS/macOS/Windows rather than a
+      guaranteed in-app decode failure). Re-verified against the current codebase, and fixed a real, safely-fixable half of the
+      gap this session. A real in-app video player exists: pubspec.yaml adds `video_player: ^2.13.0`
+      and `video_thumbnail: ^0.5.6`. lib/barechat/features/video_thumbnailer.dart:52-81
+      extractVideoThumbnail() extracts a real poster-frame JPEG via video_thumbnail; :88-107
+      probeVideoMetadata() reads width/height/duration via VideoPlayerController.file(...).initialize().
+      chat_view.dart:630-631 (inside the shared `_sendStaged` per-file pipeline every media-sending
+      path now funnels through — see REQ-MEDIA-030/042's evidence for why it was factored out of the
+      old `_uploadOneMedia`) invokes both for every m.video sent. message_bubble.dart:6698 onward
+      (_VideoContent) renders the poster frame at the correct AspectRatio in the timeline.
+      video_preview.dart is a real fullscreen player (VideoPlayerController.networkUrl, line 70;
+      AspectRatio-wrapped VideoPlayer; seek/play-pause/speed controls), routed via
+      lib/config/routes.dart:232 (/bc/video). .webm is recognized generically as video/webm
+      (lib/barechat/ui/utils.dart:302) and mapped to m.video (utils.dart:313) with no format
+      exclusion. NEW this session: message_bubble.dart:2910-2936 adds `_appleVideoBackend` (true on
+      iOS/macOS, the two `video_player` backends that delegate to AVFoundation, which has no native
+      WebM decoder — unlike Android's ExoPlayer or Chromium's web backend), `_isWebmVideo()` (checks
+      `info.mimetype`/the filename extension), and `shouldFallbackForWebm(appleBackend, event)` — a
+      pure function (`appleBackend` passed in, not read from `Platform.is*` directly, specifically so
+      it's unit-testable on this Linux dev/CI host where `Platform.isIOS`/`isMacOS` are always false
+      by construction). `_openVideoFullscreen` (message_bubble.dart:2987-2988) now checks
+      `shouldFallbackForWebm(_appleVideoBackend, event)` alongside the pre-existing
+      `!inAppVideoSupported` check, so a WebM video on iOS/macOS now takes the same external-launch
+      fallback Linux/Windows already had for every video, instead of pushing the in-app player into a
+      guaranteed decode failure. Verified by 4 new passing tests in test/barechat/message_bubble_test.dart
+      ("BCMessageBubble.shouldFallbackForWebm", line 629): falls back for WebM-by-mimetype and
+      WebM-by-extension on an Apple backend, does not fall back for a non-WebM video, and never falls
+      back on a non-Apple backend.</evidence>
+    <gap></gap>
+  </playback_webm_video_format_req_audit>
+  <fullscreen_video_viewing_with_controls_req_audit ID="REQ-MEDIA-010" VERDICT="implemented">
+    <evidence>This verdict was stale, not the feature: a real fullscreen video player already exists
+      (added by "Add in-app video playback", merged before this audit entry was last written, but
+      never reflected here). lib/barechat/ui/video_preview.dart is a dedicated fullscreen player
+      (BCVideoPreview): a playback-speed bottomsheet (_pickSpeed, lines 116-141, speeds list at line 31)
+      is built with `showModalBottomSheet(context: context, ...)` using *this screen's own* context —
+      i.e. it opens over the video itself, not wherever the chat list happens to be (FC #690). Back
+      navigation is a plain AppBar-less back IconButton calling
+      `Navigator.of(context).maybePop()` (line 203) plus no PopScope override, so the hardware/gesture
+      back also just pops the route (FC #667). Orientation: the video's own aspect ratio (line 159,
+      `value.isInitialized ? value.aspectRatio : ...`) is independent of device rotation, and the
+      Scaffold/AspectRatio layout simply re-flows on rotation with no special-cased crash path.
+      Reached from message_bubble.dart's _openVideoFullscreen (context.push('/bc/video', ...)) and
+      registered at lib/config/routes.dart's '/bc/video' GoRoute.</evidence>
+    <gap>Video fullscreen controls/orientation has no test. Playback UI could be widget-tested; orientation is partly DEVICE.</gap>
+  </fullscreen_video_viewing_with_controls_req_audit>
+  <video_display_with_theme_integration_req_audit ID="REQ-MEDIA-011" VERDICT="implemented">
+    <evidence>Stale verdict, same root cause as REQ-MEDIA-010 — the in-app video player already
+      existed. lib/barechat/ui/widgets/message_bubble.dart:5543-5629 (_VideoContent) renders every
+      m.video message as a themed card: `Container(color: theme.colorScheme.surfaceContainerHigh)`
+      background (line 5586) and `theme.colorScheme.primary` tinted placeholder icon (line 5589-5590,
+      only shown pre-thumbnail) integrate with the app's Material color scheme rather than being
+      hardcoded; `ClipRRect(borderRadius: BorderRadius.circular(8))` (line 5576) matches the rounded
+      corners every other bubble/media element uses; the poster frame renders via BCMediaImage
+      (fit: BoxFit.cover) inside an `AspectRatio(aspectRatio: ratio)` (lines 5581-5582) sized from the
+      video's own dimensions, so it lays out at a correct, proportional size rather than a fixed
+      square icon-button row.</evidence>
+    <gap>Video sizing layout has no test. A widget test could assert aspect-ratio sizing.</gap>
+  </video_display_with_theme_integration_req_audit>
+  <restore_wallpaper_customization_req_audit ID="REQ-MEDIA-012" VERDICT="implemented">
+    <evidence>Added a real image wallpaper alongside the pre-existing color tint.
+      lib/barechat/app/app_state.dart:58-73 adds `wallpaperPath`/`setWallpaperPath()` — a
+      SharedPreferences-backed string ('wallpaper_path'), loaded in `init()` (app_state.dart:182:
+      `_wallpaperPath = p.getString('wallpaper_path');`) so it survives restart, mirroring
+      `_locale`'s existing pattern. lib/barechat/ui/theme_settings.dart:123-153 `_pickWallpaper()`
+      uses image_picker's gallery source, copies the picked bytes into
+      `getApplicationDocumentsDirectory()` under a fixed 'chat_wallpaper.&lt;ext&gt;' name (deleting
+      any previous wallpaper first so re-picking doesn't accumulate old files), then calls
+      `AppState().setWallpaperPath(file.path)`; `_removeWallpaper()` (line 155) clears it and deletes
+      the file. lib/barechat/ui/chat_view.dart:2516-2519 reads `AppState().wallpaperPath`, checks the
+      file still exists, and — when present — the chat body Container at lines 3853-3857 renders it
+      via `DecorationImage(image: FileImage(wallpaperFile), fit: BoxFit.cover)` in place of the plain
+      color tint (`hasWallpaper ? null : bgColor`), so it takes effect immediately (same rebuild that
+      already reacts to AppState changes) and persists across restarts (read fresh from
+      SharedPreferences on every app launch). Verified with
+      test/barechat/app_state_test.dart's new 'wallpaperPath (REQ-MEDIA-012)' group (default null,
+      set+persist, clear removes the key, notifies listeners) — 4/4 passing.</evidence>
+    <gap></gap>
+  </restore_wallpaper_customization_req_audit>
+  <save_received_media_req_audit ID="REQ-MEDIA-013" VERDICT="implemented">
+    <evidence>Images and generic files already saved to disk directly with a confirmation:
+      lib/barechat/features/image_download.dart:10-19 saveImageToDisk() does an http GET and writes
+      the bytes to the Downloads/Documents directory; it is called from the fullscreen viewer
+      (lib/barechat/ui/image_preview.dart:146-162 _saveImage), from the long-press "Save image" menu
+      on an inline image (lib/barechat/ui/widgets/message_bubble.dart:6138 onward), and from the
+      m.file "Save file" action (message_bubble.dart:3939 onward), each showing a "Saved to
+      &lt;path&gt;" confirmation. Video now does the same: the m.video context menu's "Download
+      video" entry (message_bubble.dart:3580-3625) previously only called canLaunchUrl/launchUrl on
+      the raw media URL — it now mirrors the exact "Save file" pattern instead: for a plain
+      (unencrypted) video it resolves the mxc URL and calls `saveImageToDisk(url)` (line 3610,
+      generic despite the name — it's a plain HTTP GET + write, works for any content type); for an
+      encrypted attachment (`content.file`), it decrypts via `EncryptedMediaCache.resolve` and calls
+      `saveLocalFileToDisk(decryptedPath, extensionHint: '.mp4', suggestedName: event.body)` (lines
+      3597-3605) — both write to device storage from within the app and show the same "Saved to
+      &lt;path&gt;"/"Failed to save" SnackBar feedback (lines 3612-3623) as the image/file actions,
+      so "receive a video, use the download action, confirm it saves to device storage" is now
+      guaranteed by app code the same way it already was for photos and files. Verified by
+      test/barechat/image_download_test.dart's new "saveLocalFileToDisk for video (REQ-MEDIA-013)"
+      group (2 cases: uses the event's suggested filename when known, falls back to the
+      `.mp4` extensionHint when it isn't) — both passing.</evidence>
+    <gap></gap>
+  </save_received_media_req_audit>
+  <paste_media_on_mobile_req_audit ID="REQ-MEDIA-014" VERDICT="implemented">
+    <evidence>pubspec.yaml:43 adds `super_clipboard: ^0.9.1`. lib/barechat/features/clipboard_media.dart
+      wraps it: ClipboardMedia.readImage() reads PNG/JPEG/WebP/GIF off SystemClipboard.instance,
+      failing soft to null on any error. chat_view.dart:411-417 `_pasteImageFromClipboard()` stages
+      the result into `_pendingImage` (a BCChatViewState field, chat_view.dart:91).
+      lib/barechat/ui/widgets/chat_input.dart:196-201 adds a visible "Paste image from clipboard"
+      IconButton (the mobile affordance, since there's no physical Ctrl+V), wired via `onPasteImage`
+      (chat_view.dart:2505). The staged image renders via BCPendingAttachmentBar (chat_input.dart:14-50,
+      used at chat_view.dart:4659-4663) above the composer, and `_sendMessage()`
+      (chat_view.dart:2158-2180) uploads/sends it on Send. Covered by
+      test/barechat/chat_input_test.dart:22-55 and test/barechat/clipboard_media_test.dart.</evidence>
+    <gap></gap>
+  </paste_media_on_mobile_req_audit>
+  <copy_paste_media_desktop_req_audit ID="REQ-MEDIA-015" VERDICT="implemented">
+    <evidence>Same ClipboardMedia/super_clipboard backend as REQ-MEDIA-014. Desktop-specific triggers:
+      lib/barechat/ui/widgets/chat_input.dart:221-232 a Focus.onKeyEvent handler detects Ctrl+V/Cmd+V
+      (`HardwareKeyboard.instance.isControlPressed || isMetaPressed`, confirmed present at
+      chat_input.dart:229) and calls `onPasteImage`, deliberately returning
+      `KeyEventResult.ignored` so plain-text paste still runs on the same keystroke.
+      chat_input.dart:244-261 adds a "Paste image" entry to the TextField's `contextMenuBuilder`
+      (right-click/long-press menu) alongside the platform's own paste entry. Verified by
+      test/barechat/chat_input_test.dart:57-83 (simulated Ctrl+V).</evidence>
+    <gap></gap>
+  </copy_paste_media_desktop_req_audit>
+  <zoom_images_on_tap_req_audit ID="REQ-MEDIA-016" VERDICT="implemented">
+    <evidence>lib/barechat/ui/image_preview.dart:222-226 wraps the fullscreen image in an
+      InteractiveViewer (`minScale: 0.5, maxScale: 4.0`), which provides native pinch-to-zoom gesture
+      tracking. The controller is also wired to explicit zoom in/out toolbar buttons
+      (lines 108-124 _zoomBy, 185-193) and a live "N%" scale readout (lines 233-253) driven by
+      `_onTransformChanged` (95-100), confirming the pinch gesture's resulting scale is read back and
+      held.</evidence>
+    <gap>DEVICE-TODO — pinch-zoom gesture and visual zoom are only observable on real hardware.</gap>
+  </zoom_images_on_tap_req_audit>
+  <load_user_profile_images_req_audit ID="REQ-MEDIA-017" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/bc_avatar.dart:28-32 BCAvatar renders `CircleAvatar` with
+      `backgroundImage: NetworkImage(resolved)`, which resolves an mxc:// url first (lines 24-26) and
+      is cached by Flutter's standard ImageCache (keyed by the resolved URL) for the session, so
+      navigating away and back reuses the cached image. This shared widget is used for room avatars
+      (lib/barechat/ui/room_settings.dart:84) and member/profile avatars
+      (lib/barechat/ui/member_list.dart:269).</evidence>
+    <gap>Avatar caching has no test. A unit test could assert the cache returns the decoded image.</gap>
+  </load_user_profile_images_req_audit>
+  <display_video_correct_aspect_ratio_req_audit ID="REQ-MEDIA-018" VERDICT="implemented">
+    <evidence>Stale verdict (same root cause as REQ-MEDIA-010/011) — checked both places a video
+      renders, per the task's explicit instruction to verify this is wired everywhere, not just one
+      call site. (1) Timeline card: message_bubble.dart:5569 `_videoAspectRatio()`
+      (message_bubble.dart:2407-2421 — prefers `info.w`/`info.h`, falls back to the thumbnail's own
+      dimensions, then 16:9) feeds an `AspectRatio(aspectRatio: ratio)` at message_bubble.dart:5581-5582
+      wrapping the poster-frame `BCMediaImage(fit: BoxFit.cover)`. (2) Fullscreen player:
+      video_preview.dart:159-161 computes `ratio` from the *actual initialized* VideoPlayerController's
+      own `value.aspectRatio` once available (falling back to the same info-derived `aspectRatio`
+      passed in via the route while loading), feeding an `AspectRatio(aspectRatio: ratio)` at
+      lines 173-178 that wraps the real `VideoPlayer(_controller!)` widget. Both sites use
+      `AspectRatio`, never a fixed square or stretched fit, so a video is never squeezed/stretched at
+      either the thumbnail or the fullscreen-playback stage — this was FluffyChat issue #1962's exact
+      bug class and both render paths are covered.</evidence>
+    <gap>DEVICE-TODO — proportional video fit is only observable when rendered on real hardware.</gap>
+  </display_video_correct_aspect_ratio_req_audit>
+  <hide_video_playback_controls_req_audit ID="REQ-MEDIA-019" VERDICT="implemented">
+    <evidence>Stale verdict (same root cause as REQ-MEDIA-010/011/018) — video_preview.dart:36
+      `bool _controlsVisible = false;` starts hidden. `_toggleControls()` (lines 99-101) flips it on
+      any tap on the video area (the whole Stack is wrapped in a `GestureDetector(onTap: _errored ?
+      null : _toggleControls, ...)`, lines 165-166). The back button (lines 183-210) and the
+      play/pause+seek-bar+speed bottom bar (lines 211-305) are both wrapped in
+      `AnimatedOpacity(opacity: showChrome/_controlsVisible ? 1 : 0, ...)` plus
+      `IgnorePointer(ignoring: !showChrome/!_controlsVisible, ...)`, so they're both invisible AND
+      untappable until the user taps, and hide again on a second tap (FC #1824) — except while
+      loading/errored, where the back button stays visible so the user is never stuck with no way
+      out.</evidence>
+    <gap>Video control auto-hide has no test. A widget test could assert controls toggle on tap.</gap>
+  </hide_video_playback_controls_req_audit>
+  <share_media_to_correct_room_req_audit ID="REQ-MEDIA-020" VERDICT="missing">
+    <evidence>Re-verified against the current codebase this session (line numbers had drifted since
+      the pipeline was first built; mechanism confirmed unchanged by direct re-reading, not assumed
+      stale from the previous audit pass — no code in this pipeline was touched this session).
+      pubspec.yaml adds `receive_sharing_intent: ^1.9.0`.
+      lib/barechat/features/share_intent_handler.dart:33 `consumeInitialShare()` reads a cold-start
+      share (the app launched via the share sheet) and resets the plugin's stored value so it isn't
+      replayed on the next launch; :52 `onShare` exposes the live stream for shares arriving while
+      the app is already running. lib/main.dart:211-244 wires both into a `handleShare()` closure
+      (line 217, `App.router.push` at line 227) that — mirroring DeepLinkHandler's own
+      pending-until-logged-in pattern — holds the share in `pendingShare` (line 216) if not yet
+      logged in, re-checked once `AppState()`'s listener sees `isLoggedIn` (lines 235-244), otherwise
+      pushes `App.router.push('/bc/share-target', extra: files)` immediately (consumeInitialShare
+      wired at line 232, the live stream at line 233). lib/barechat/ui/share_target_page.dart
+      (BCShareTargetPage) is the room-picker itself: a search field over the account's room list
+      (`_allRooms`, line 103, guarded against the backend not being initialized yet), and tapping a
+      room uploads/sends every shared file (`_sendOne`, lines 73-91 — text/url as a text message,
+      image/video/file via `uploadMediaForRoom`+`sendMessage`) then navigates into that room
+      (`context.go('/bc/rooms/...')`, line 64) — explicitly not defaulting to whatever room was last
+      open, the requirement's actual ask. Native scaffolding re-confirmed present and unchanged:
+      android/app/src/main/AndroidManifest.xml:100-116 declares the
+      android.intent.action.SEND/SEND_MULTIPLE intent-filters; no MainActivity.kt change was needed
+      because `FlutterFragmentActivity` (MainActivity's superclass) already forwards `onNewIntent` to
+      every registered plugin's NewIntentListener, and `provideEngine()`
+      (android/app/src/main/kotlin/im/barechat/MainActivity.kt:72) still constructs its
+      FlutterEngine with `automaticallyRegisterPlugins = true` so the plugin registers itself
+      automatically. iOS: `ios/Runner/Runner.entitlements` and
+      `ios/BareChat Share/FluffyChat Share.entitlements` still both declare the matching App Group
+      (`group.im.barechat.app`) the plugin uses to hand data from the extension's separate sandbox
+      back to the main app. The previously-noted caveat is unchanged and still just a cosmetic
+      leftover, not a functional bug: ios/Runner.xcodeproj/project.pbxproj's actual active
+      share-extension target still points at the old `ios/FluffyChat Share/` directory (identical
+      content to `ios/BareChat Share/`, an orphaned duplicate) — not touched this session (a rename
+      of a live Xcode extension target with no macOS/Xcode toolchain here to build-and-verify the
+      result against is exactly the kind of change that's riskier to "fix" blind than to leave
+      alone).</evidence>
+    <gap>Unchanged: the Dart-side pipeline (ShareIntentHandler, the login-pending queue, the room
+      picker's send logic) is covered by test/barechat/share_intent_handler_test.dart and
+      test/barechat/share_target_page_test.dart (both still passing this session, using the
+      package's own `@visibleForTesting setMockValues` hook), plus static review of the Android/iOS
+      native config, re-confirmed above. NOT verified, and not verifiable in this environment: an
+      actual OS share-sheet round trip on a real Android or iOS device/simulator (no such
+      device/toolchain available here) — the native plugin registration and App Group wiring are
+      correct by inspection but the end-to-end "share a photo from another app, BareChat appears in
+      the share sheet, tapping it shows the room picker" flow has not been hands-on tested. This is
+      an environment limitation, not a known or suspected code defect.</gap>
+  </share_media_to_correct_room_req_audit>
+  <disable_auto_image_display_req_audit ID="REQ-MEDIA-021" VERDICT="implemented">
+    <evidence>lib/barechat/ui/media_settings.dart:44 SwitchListTile('Auto-load images', FC #1747) toggles
+      `AppState().boolOf('autoImages')`. lib/barechat/ui/chat_view.dart:3854 passes
+      `autoLoadImage: AppState().boolOf('autoImages')` into each BCMessageBubble.
+      lib/barechat/ui/widgets/message_bubble.dart:5229 `late bool _load = widget.autoLoad;` and the
+      `_buildImage()` branch at lines 5282-5306 render a "Tap to load image" placeholder instead of the
+      image when `_load` is false, only fetching the image once the placeholder is tapped
+      (line 5286).</evidence>
+    <gap>Auto-load toggle has no test. A widget test could assert images stay placeholders when off.</gap>
+  </disable_auto_image_display_req_audit>
+  <rename_image_files_correctly_req_audit ID="REQ-MEDIA-022" VERDICT="implemented">
+    <evidence>lib/barechat/features/image_download.dart:39-47 adds `uniqueFileFor(dirPath, filename)`:
+      if the target doesn't exist it's returned as-is; otherwise it splits the filename into stem +
+      extension and appends `_1`, `_2`, ... to the *stem* until a free name is found (e.g.
+      'photo.jpg' -&gt; 'photo_1.jpg', never 'photo.jpg_1' or 'photo_jpg.jpg'). Wired into both
+      write paths: `saveImageToDisk()` (line 21) and `saveLocalFileToDisk()` (line 82, also given a
+      new `suggestedName` param so the real original filename — e.g. the event's body, threaded
+      through from message_bubble.dart:3546/5428/2472's onFullscreen `filename:` extra and
+      image_preview.dart's own `filename` field — is used instead of a generic timestamp name,
+      making the stem-increment behavior actually reachable for encrypted-attachment saves too, not
+      just plain-URL ones — the filename itself is threaded from message_bubble.dart:165's
+      onFullscreen extra map through lib/config/routes.dart's '/bc/image' route to
+      image_preview.dart's new `filename` field). Verified by test/barechat/image_download_test.dart's
+      5 `uniqueFileFor`
+      cases (plain name, single collision, repeated collisions, no-extension names, and an explicit
+      assertion against the exact bug pattern the issue named) — all passing.</evidence>
+    <gap></gap>
+  </rename_image_files_correctly_req_audit>
+  <handle_special_chars_in_filenames_req_audit ID="REQ-MEDIA-023" VERDICT="implemented">
+    <evidence>lib/barechat/features/image_download.dart:10-19 saveImageToDisk() builds the local file
+      name via `_resolvedFilename()`, and lines 22-27 sanitize it with
+      `base.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')` before any characters reach `File(...)`
+      construction — a double quote (or any other character illegal in a Windows filename) is replaced
+      with `_` rather than being written verbatim, so saving never fails or corrupts the file due to
+      special characters in the source name. This is the only code path in the app that writes a
+      received-media file to local disk with a derived name (used from both
+      lib/barechat/ui/image_preview.dart:149 and lib/barechat/ui/widgets/message_bubble.dart:5323 and
+      3508).</evidence>
+    <gap>Filename-with-quotes handling has no test. A unit test could assert the sanitizer keeps the name valid across platforms.</gap>
+  </handle_special_chars_in_filenames_req_audit>
+  <open_media_instead_of_saving_req_audit ID="REQ-MEDIA-024" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:441-452 renders m.file attachments in an
+      InkWell whose `onTap` (line 445, comment "// FC #2009: open file by default" at line 446)
+      directly calls `launchUrl(Uri.parse(url))` on the resolved download URL with no save-prompt
+      dialog in between — the file opens straight in whatever default viewer the OS resolves for it.
+      The same pattern is used for the explicit "Open" context-menu entry
+      (message_bubble.dart:3484-3495).</evidence>
+    <gap>Open-in-app routing has no test. A widget test could assert the platform launch call fires.</gap>
+  </open_media_instead_of_saving_req_audit>
+  <capture_photos_with_device_camera_req_audit ID="REQ-MEDIA-025" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/media_sheet.dart:40 — the attachment sheet's "Camera" ListTile
+      calls onCamera; lib/barechat/ui/chat_view.dart:325 wires onCamera to _pickCamera. Fixed
+      _pickCamera (chat_view.dart:512-531, doc comment at 501-511): it now stages the captured photo
+      into `_pendingImage` (`setState(() =&gt; _pendingImage = ClipboardImage(bytes, mimeType,
+      xFile.name))`) instead of uploading it immediately — the exact same staging mechanism already
+      used for a single gallery-picked image (REQ-MEDIA-047's `_pickMediaMulti`) and a pasted
+      clipboard image (REQ-MEDIA-033). BCPendingAttachmentBar (chat_input.dart) then renders the
+      photo above the composer with a visible Edit button (opens BCImageFilterEditor via
+      `_editPendingImage`), a Cancel button (`_cancelPendingImage` — discards the photo entirely,
+      no send), and the composer's own Send action — so "the photo appears in the message
+      composition field ready to send" (the requirement's own &lt;verify&gt; wording) is now
+      literally true, where before the old `_uploadAndSend` helper (now removed, along with the
+      forced-edit-then-send-no-matter-what `_maybeEditImage` detour it went through) uploaded and
+      sent automatically with no way to back out. Verified end-to-end with a real widget test,
+      test/barechat/chat_view_camera_test.dart: fakes ImagePickerPlatform to return a real local
+      file standing in for a camera capture, taps BCChatView's real "Camera" attach-sheet entry, and
+      asserts BCPendingAttachmentBar appears with the exact captured bytes/filename staged (not sent
+      — no "Uploading..." SnackBar), that Cancel actually discards it (the bar disappears), and that
+      Edit is offered — 2/2 tests passing.</evidence>
+    <gap>This entry's own test (test/barechat/chat_view_camera_test.dart) fakes
+      `ImagePickerPlatform` so `_pickCamera` (chat_view.dart:954) is only ever exercised against a
+      successful, faked capture — it never runs against the real image_picker_linux/
+      image_picker_windows backend, which throws an unhandled `StateError` for `ImageSource.camera`
+      on both desktop platforms with no `CameraDelegate` registered (hub REDACTED-94, reproduced on
+      every desktop platform; `grep -rn cameraDelegate lib/` finds nothing). This VERDICT stays
+      `implemented` for the staging/edit/cancel behavior it actually tested, but does not cover,
+      and should not be read as covering, whether the camera call itself succeeds or fails safely
+      on desktop — that is split out to REQ-MEDIA-052 (missing).</gap>
+  </capture_photos_with_device_camera_req_audit>
+  <play_video_files_in_timeline_req_audit ID="REQ-MEDIA-026" VERDICT="implemented">
+    <evidence>Stale verdict, same root cause as REQ-MEDIA-010/011/018/040's identical staleness — the
+      "Add in-app video playback" work (pubspec.yaml's `video_player: ^2.13.0`) already existed by
+      the time this entry was last (re)written, but was never reflected here; re-checked by direct
+      inspection, not assumed from the sibling entries alone. Every m.video message in the timeline
+      renders via lib/barechat/ui/widgets/message_bubble.dart:220-228 (`_VideoContent`, class at
+      6263-6350): a real poster-frame thumbnail (via `BCMediaImage`, plain-vs-encrypted handled the
+      same way images are) with a play-icon overlay, `onTap: () =&gt; _openVideoFullscreen(context)`.
+      `_openVideoFullscreen` (message_bubble.dart:2703-2718) pushes `/bc/video` — a real in-app
+      fullscreen player, lib/barechat/ui/video_preview.dart's `BCVideoPreview`
+      (`VideoPlayerController.networkUrl`/`.file`, autoplay on `initialize()`, play/pause, a seek
+      Slider bound to `value.position`/`value.duration`, and a playback-speed picker) — on
+      Android/iOS/macOS/web (`inAppVideoSupported`, message_bubble.dart:2651-2652), falling back to
+      the pre-existing external-launch behavior only on Linux/Windows
+      (message_bubble.dart:2703-2704), which have no `video_player` federated implementation to use
+      instead. For the covered platforms this genuinely "plays continuously with audio output... and
+      reaches the end without freezing or showing an error widget" (the requirement's own
+      &lt;verify&gt; wording) for ordinary (non-WebM) video, closing the general gap — the one
+      specific-format residual (WebM specifically failing on Apple platforms, since AVFoundation has
+      no native WebM decoder) is REQ-MEDIA-009's own, separately-tracked ID, not this one's; the
+      other "stale verdict" siblings (REQ-MEDIA-010/011/018) are marked implemented on exactly this
+      same basis.</evidence>
+    <gap>DEVICE-TODO — full video playback to completion is only observable on real hardware.</gap>
+  </play_video_files_in_timeline_req_audit>
+  <strip_exif_and_metadata_from_images_req_audit ID="REQ-MEDIA-027" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:407 — "// FC #49: strip GPS/location metadata from
+      photos before upload" calls ExifStripper.strip(bytes) for image/jpeg before sending;
+      lib/barechat/features/exif_stripper.dart:12-43 implements strip(): it walks the JPEG marker
+      segments and drops the APP1 segment when it carries the "Exif" identifier (lines 28-36),
+      which removes GPS/EXIF metadata while preserving the rest of the JPEG.</evidence>
+    <gap>EXIF stripping has no test. A unit test could assert location tags are removed before upload.
+      2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; is entirely about a live,
+      two-device round trip ("send a photo with location metadata... download the sent image on
+      another device, use an EXIF reader to confirm..."). There is zero test of any kind here —
+      not even a self-test — only a static code citation that a stripping function exists and is
+      called before upload; the function itself has never been run against a real photo with GPS
+      EXIF data, on any device. Narrowing: `implemented` is kept only for "a strip() function
+      that removes the APP1/Exif JPEG segment exists and is wired into the send path before
+      upload for image/jpeg." The actual verification — stripped images downloaded and inspected
+      with a real EXIF reader, ideally from a genuinely second device — is split out to
+      REQ-MEDIA-050 (missing).</gap>
+  </strip_exif_and_metadata_from_images_req_audit>
+  <navigate_image_viewer_without_closing_chat_req_audit ID="REQ-MEDIA-028" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:151-154 opens the viewer with
+      context.push('/bc/image', ...) — a normal route push, not a new window/activity;
+      lib/config/routes.dart:111-122 registers '/bc/image' as a MaterialPage wrapping
+      BCImagePreview; lib/barechat/ui/image_preview.dart:166-171 builds a plain Scaffold+AppBar
+      with no PopScope/WillPopScope override, so the default back arrow (and back
+      gesture/hardware back) just pops the route via Navigator, returning to the chat
+      underneath.</evidence>
+    <gap>Image fullscreen navigation has no test. A widget test could assert back returns to the chat.</gap>
+  </navigate_image_viewer_without_closing_chat_req_audit>
+  <access_internal_media_library_req_audit ID="REQ-MEDIA-029" VERDICT="implemented">
+    <evidence>A real per-room media gallery (room-scoped by design — matching every real chat
+      client's own "media" concept, e.g. Element/Telegram/WhatsApp are all per-conversation too,
+      since Matrix and this app have no cross-room media index to build an account-wide one from).
+      lib/barechat/ui/media_library.dart (BCMediaLibrary): fetches a room's history via the same
+      `BareChatBackend.getMessages` pagination ChatController itself uses (`_fetchUntil`, lines
+      77-97 — pages ahead up to 25 pages or until 12+ media items are found, so a media-sparse
+      room's first screen isn't empty just because the latest messages were text), filters for
+      m.image/m.video, and lays them out in a `GridView.builder` (3 columns) using BCMediaImage for
+      thumbnails (plain-vs-encrypted handled the same way the timeline does) with a play-icon
+      overlay for videos; scrolling to the tail triggers loading more. Tapping a tile opens the
+      exact same fullscreen viewers ('/bc/image'/'/bc/video') tapping media in the timeline does.
+      Entry point: lib/barechat/ui/room_settings.dart:677-680 adds a "Media" ListTile navigating to
+      `/bc/rooms/&lt;roomid&gt;/media`, registered at lib/config/routes.dart:86-91.
+      Closed both gap items this entry previously recorded, matching the requirement's own
+      &lt;verify&gt; ("a searchable list or grid... with timestamps") literally: (1) Search —
+      media_library.dart:127-172 adds a search TextField in the AppBar's `bottom` (hidden only while
+      loading or when the room has no media at all) filtering the fetched events by
+      filename/caption via the new pure `filterMediaEvents(events, query)` helper
+      (lib/barechat/features/media_event_extractors.dart:65-69, case-insensitive substring match on
+      `BCEvent.body`) — factored out the same way this file's other extractors already were, so it's
+      unit-testable independent of BareChatBackend (4 new passing cases in
+      test/barechat/media_event_extractors_test.dart: empty query returns everything, case-
+      insensitive substring match, no-match returns empty, null/absent body never matches a non-
+      empty query). (2) Timestamps — media_library.dart:273-292 (`_MediaTile`) overlays each tile
+      with a small timestamp badge using the existing locale-aware `formatTimestamp` helper
+      (lib/barechat/ui/utils.dart:391, the same one chat_list_item.dart's "last activity" preview
+      uses) fed `Localizations.maybeLocaleOf(context)`. test/barechat/media_library_test.dart's
+      existing "never crashes"/"shows an AppBar titled Media" widget tests still pass unchanged
+      against the new AppBar `bottom` and tile overlay.</evidence>
+    <gap>One honest scope limit, not an oversight: room-scoped, not account-wide — there is no single
+      screen that lists every image/video across every room. Matches the "biggest item, solid first
+      version" framing this area was given, mirrors every real chat client's own per-conversation
+      media view, and there is no cross-room media index in Matrix or this app to build an
+      account-wide one from — a disclosed design decision, not a bug.</gap>
+  </access_internal_media_library_req_audit>
+  <attach_files_to_message_composition_req_audit ID="REQ-MEDIA-030" VERDICT="implemented">
+    <evidence>Closed the entry's own previously-recorded gap this session: built the real
+      multi-attachment staging UI that earlier passes had deliberately deferred as "a materially
+      bigger UI" (see REQ-MEDIA-042, which shared the identical gap and is fixed by the same code).
+      lib/barechat/ui/widgets/chat_input.dart:86-96 adds `BCPendingFileInfo` (flat filename/size/
+      msgtype display data) and :104-166 `BCPendingFilesBar` (a real removable list, not a
+      single-slot bar) — each row shows the file's name, a human-readable size ("512 B"/"3.4 KB"/
+      "1.2 MB", `_formatSize`), a type icon, and its own "Remove" button.
+      lib/barechat/ui/chat_view.dart:452-479 adds `StagedAttachment` (bytes/filename/mimeType/
+      msgtype/path/compress) and a new `List&lt;StagedAttachment&gt; _pendingFiles` field
+      (chat_view.dart:205). `_pickFile()` (chat_view.dart:866 onward) — the "Files" attach-sheet
+      entry, `FilePicker.platform.pickFiles(allowMultiple: true, withData: true)` still intact from
+      the prior `withData` fix — now stages every selected file into `_pendingFiles` instead of
+      uploading immediately; `_sendMessage()` (chat_view.dart:2781, the `pendingFiles.isNotEmpty`
+      branch at :2791) uploads/sends every staged file (via the new shared `_sendStaged`,
+      chat_view.dart:588) and clears the list only once Send is actually tapped.
+      `hasPendingAttachment` (chat_view.dart:3518) now also covers `_pendingFiles.isNotEmpty`, so
+      Send is enabled with no typed text. The GIF picker's "Pick a .gif file instead" fallback fix
+      from the prior pass (`withData: true` at chat_view.dart:820, re-verified unchanged and still
+      covered by test/barechat/chat_view_gif_picker_test.dart) is untouched by this session's
+      staging work. Verified end-to-end with a real widget test, test/barechat/chat_view_pending_files_test.dart
+      (6 cases): a picked file is staged (not sent) and its real name/size render in
+      BCPendingFilesBar; Send is enabled with a staged file and empty text; removing a staged file
+      via the bar's "x" discards it with no upload; tapping Send clears the staged file (now being
+      sent); a 2-file batch stages both with their own name/size; a second pick appends to the
+      already-staged batch rather than replacing it. This matches the requirement's own &lt;verify&gt;
+      almost verbatim: "select a file... verify the file name and size appear in the composition
+      field with a send option."</evidence>
+    <gap>test/barechat/chat_view_pending_files_test.dart only ever drives a successful pick; it
+      never exercises `_pickFile()`'s `result == null` branch (chat_view.dart:1205), so this
+      VERDICT does not cover, and should not be read as covering, the case where the native picker
+      fails rather than returns files — including the specific portal-failure-indistinguishable-
+      from-cancel defect split out to REQ-MEDIA-051 (missing).</gap>
+  </attach_files_to_message_composition_req_audit>
+  <clean_up_temporary_downloaded_files_req_audit ID="REQ-MEDIA-031" VERDICT="implemented">
+    <evidence>The gap this audit was asked to re-check was real and specifically about the
+      media-encryption fix's own new cache: native/barechat_core/src/lib.rs's `media_cache_dir()`
+      (line 2064) writes every decrypted attachment under `&lt;db_path&gt;/media_cache` (or
+      `$TMPDIR/barechat_media_cache` with no db_path) and `barechat_decrypt_media` only ever checked
+      existence for a cache *hit* — nothing ever evicted a file, so a long session viewing many
+      encrypted images/videos would grow that directory forever. Added
+      `barechat_prune_media_cache(handle, max_age_secs, max_total_mb)` (lib.rs:2276-2338): removes
+      files older than `max_age_secs` (0 = no limit), then removes further files oldest-first if
+      still over `max_total_mb` megabytes (0 = no limit); returns the count removed, or -1 if the
+      cache dir itself couldn't be read. Exposed via ffi_spec.yaml's generic pattern (raw binding
+      auto-generated) with the higher-level `Future&lt;int&gt; pruneMediaCache(...)` hand-written in
+      scripts/ffi_overrides.tpl.dart (a direct/synchronous call, not the async-job/poll pattern the
+      network-touching functions use, since this is pure local file I/O) and exposed on the facade at
+      lib/barechat/barechat_backend.dart. lib/main.dart:42-48 calls it (via `_pruneMediaCaches()`,
+      defined at lines 100-114) on every app startup (7-day / 500MB caps) alongside a second, smaller
+      fix found along the way:
+      lib/barechat/features/temp_cleanup.dart prunes stale `bc_avatar_*.jpg` files
+      lib/barechat/domain/sync_usecase.dart's `_avatarAttachmentPath()` writes to the system temp
+      dir for iOS/macOS notification attachments and never previously deleted. Verified for real
+      (not just unit-tested): test/barechat/rust_ffi_smoke_test.dart's new section
+      ("REQ-MEDIA-031") writes real 2MB files into the real fallback cache dir via the built
+      libbarechat_core.so and asserts both the age-based and size-based eviction paths actually
+      remove files on disk (`dart run test/barechat/rust_ffi_smoke_test.dart` passes); the same
+      assertions run as part of the full `flutter test` suite. test/barechat/temp_cleanup_test.dart
+      covers the avatar-file sweep (5 cases).</evidence>
+    <gap></gap>
+  </clean_up_temporary_downloaded_files_req_audit>
+  <display_animated_gif_format_req_audit ID="REQ-MEDIA-032" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:5351-5353 renders m.image/gif content
+      with Image.network(widget.imageUrl, fit: BoxFit.contain, ...) — Flutter's Image widget
+      decodes and plays every frame of an animated-GIF codec automatically, so a received GIF
+      (Tenor-sourced or otherwise) animates rather than freezing on frame one; no special-cased
+      single-frame/thumbnail-only path exists for '.gif' (the only other gif-specific code, line
+      2299, just picks an icon color).</evidence>
+    <gap>GIF animation has no test. A widget test could assert an animated image widget is used.</gap>
+  </display_animated_gif_format_req_audit>
+  <paste_images_from_system_clipboard_req_audit ID="REQ-MEDIA-033" VERDICT="implemented">
+    <evidence>Same implementation as REQ-MEDIA-014/015 (super_clipboard-backed ClipboardMedia,
+      Ctrl+V/Cmd+V handler in chat_input.dart:221-232), which specifically satisfies the "appears in
+      the message ready to send" clause: chat_view.dart:403-417 stages the clipboard image into
+      `_pendingImage` rather than auto-sending; chat_input.dart:264-275 the Send IconButton's
+      `onPressed` is enabled whenever `hasPendingAttachment` is true even with empty text (passed
+      from chat_view.dart:2506), and test/barechat/chat_input_test.dart:85-104 asserts this. Because
+      BCPendingAttachmentBar (chat_input.dart:14-50) visibly shows the pasted image thumbnail,
+      filename, and a cancel affordance above the composer prior to send, this genuinely matches
+      "the image appears in the message ready to send."</evidence>
+    <gap></gap>
+  </paste_images_from_system_clipboard_req_audit>
+  <preview_and_control_media_display_in_timeline_req_audit ID="REQ-MEDIA-034" VERDICT="implemented">
+    <evidence>lib/barechat/ui/media_settings.dart:77 — a "Auto-load images" SwitchListTile bound to
+      AppState().boolOf('autoImages'); lib/barechat/ui/chat_view.dart:4580 passes
+      autoLoadImage: AppState().boolOf('autoImages') into each message bubble;
+      message_bubble.dart:40/200/227 forward it as _ImageContent.autoLoad and (new)
+      _VideoContent.autoLoad, and message_bubble.dart:6046 ("late bool _load = widget.autoLoad;")
+      gates whether an image loads inline or shows a "Tap to load image" placeholder
+      (message_bubble.dart:6118). Fixed both previously-recorded problems: (1) Video now respects
+      the same setting — _VideoContentState gained its own identical `late bool _load =
+      widget.autoLoad;` (message_bubble.dart:6295) gate: when off, the poster frame is replaced with
+      a "Tap to load video preview" placeholder (message_bubble.dart:6296-6323) that only loads the
+      thumbnail on tap (a second tap — the existing onTap — is what opens the fullscreen player),
+      mirroring the image gate exactly. Verified by 3 new passing tests in
+      test/barechat/message_bubble_test.dart ("REQ-MEDIA-034: video respects the 'Auto-load images'
+      setting too"): the placeholder shows when off and hides the play-icon overlay, the poster
+      frame shows immediately when on, and tapping the placeholder reveals the frame without
+      triggering the fullscreen-player callback. (2) The settings screen exposing this toggle is now
+      reachable: lib/config/routes.dart adds a `media` sub-route under `/bc/settings`
+      (`/bc/settings/media` -&gt; BCMediaSettings), and lib/barechat/ui/user_settings.dart adds a
+      "Media &amp; Display" OutlinedButton alongside the existing Devices/Notifications/Backup/
+      Platform/Theme/Downloads buttons, calling `context.push('/bc/settings/media')` — so "open app
+      settings, find... toggle" (the requirement's own &lt;verify&gt; wording) is now a real,
+      discoverable path in the running app.</evidence>
+    <gap></gap>
+  </preview_and_control_media_display_in_timeline_req_audit>
+  <open_pdf_documents_on_tap_req_audit ID="REQ-MEDIA-035" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/message_bubble.dart:441-452 — "// FC #2009: open file by
+      default" — tapping an m.file message body directly resolves the mxc URL and calls
+      canLaunchUrl/launchUrl to open it in the platform's default handler, which for a PDF
+      resolves to a PDF-capable viewer/browser tab.</evidence>
+    <gap>PDF open-in-app routing has no test. A widget test could assert the platform launch call fires.</gap>
+  </open_pdf_documents_on_tap_req_audit>
+  <dismiss_fullscreen_image_view_on_back_gesture_req_audit ID="REQ-MEDIA-036" VERDICT="implemented">
+    <evidence>Same mechanism as REQ-MEDIA-028: lib/barechat/ui/image_preview.dart:166-171 is a
+      plain Scaffold+AppBar pushed via context.push (message_bubble.dart:151-154,
+      routes.dart:111-122) with no PopScope override, so Android's back gesture (which Flutter
+      maps to the same Navigator.pop as the app-bar back arrow) closes the fullscreen viewer and
+      returns to the chat rather than exiting the app.</evidence>
+    <gap>DEVICE-TODO — Android back-gesture navigation is only observable on real Android hardware.</gap>
+  </dismiss_fullscreen_image_view_on_back_gesture_req_audit>
+  <open_downloaded_files_from_download_manager_req_audit ID="REQ-MEDIA-037" VERDICT="implemented">
+    <evidence>Added a persisted download history and a real "Open file" action.
+      lib/barechat/features/download_history.dart: `DownloadHistory.record()` (lines 76-89) appends a
+      JSON-encoded {path, filename, mimeType, savedAtMs} entry to a SharedPreferences string list
+      (capped at 200 entries, oldest dropped) every time media is saved; `list()` (lines 59-71) reads
+      them back newest-first. Wired into the only two local-file-write paths in the app —
+      lib/barechat/features/image_download.dart:23-25 (`saveImageToDisk`) and lines 84-88
+      (`saveLocalFileToDisk`) — so every existing "Save image"/"Save file"/fullscreen-viewer download
+      call site is covered with no per-call-site changes needed. `DownloadHistory.open()`
+      (lines 118-126) launches the file via `open_filex` (pubspec.yaml), which covers every platform
+      BareChat ships from one call: native Android/iOS view-intents, and `Process.start('open'/'cmd
+      start'/'xdg-open', ...)` on macOS/Windows/Linux — confirmed by reading
+      open_filex's own platform implementation source, not assumed from its README.
+      lib/barechat/ui/download_history_page.dart (BCDownloadHistory) lists the history with a
+      type-based icon, a search-free scrollable list, "Open file" per row (falls back to a "file no
+      longer exists" SnackBar if the path is gone) and "Remove"/"Clear history" actions; registered
+      at lib/config/routes.dart's '/bc/settings/downloads' route and reachable from
+      lib/barechat/ui/user_settings.dart's new "Downloads" OutlinedButton. Verified by
+      test/barechat/download_history_test.dart (6 cases: empty start, record+order, removeAt,
+      clear, the 200-entry cap, and open()'s fail-soft contract for a missing file) — all
+      passing.</evidence>
+    <gap></gap>
+  </open_downloaded_files_from_download_manager_req_audit>
+  <share_and_forward_media_and_messages_req_audit ID="REQ-MEDIA-038" VERDICT="implemented">
+    <evidence>Single-message forward already preserved media correctly:
+      message_bubble.dart:3991-3992 "Forward" menu item calls onForward, wired to
+      chat_view.dart:4591's onForward: () =&gt; _forwardEvent(event); chat_view.dart:2551
+      _forwardEvent opens _ForwardRoomPicker (chat_view.dart:5434) and calls
+      _ctrl.forwardMessage(event, room.id). Fixed the bulk path, which was broken for media:
+      chat_view.dart's "Forward selected" multi-select toolbar action (icon/tooltip at
+      3989-3990, handler at 3991-4014) used to call `_backend.sendTextMessage(room.id, ev.body!)`
+      per selected event — forwarding only the text body, never content/url/info. It now calls
+      `_ctrl.forwardMessage(ev, room.id)` (line 4011) — the exact same method the single-message
+      path already used. To guarantee both call sites can never drift apart again, the
+      content-building logic itself was factored into a shared, pure, unit-testable top-level
+      function: lib/barechat/ui/chat_controller.dart:20-37 `forwardedContentFor(BCEvent event)`
+      builds `{'body', 'msgtype', ...?event.content}`, and both `ChatController.forwardMessage`
+      (chat_controller.dart, now a one-line `_backend.sendMessage(targetRoomId,
+      jsonEncode(forwardedContentFor(event)))`) and the bulk handler above call it — there is now
+      only one implementation of "what forwarding an event actually sends", not two. Verified by 4
+      new passing tests in test/barechat/chat_controller_test.dart: preserves url/info/msgtype for
+      an image message, preserves the encrypted `file` object for an encrypted video message
+      (the exact REQ-MEDIA-038 bug pattern — asserted directly), falls back to a plain text message
+      for an event with no content map, and never throws for an event with neither body nor
+      content.</evidence>
+    <gap></gap>
+  </share_and_forward_media_and_messages_req_audit>
+  <integrate_media_with_system_gallery_req_audit ID="REQ-MEDIA-039" VERDICT="missing">
+    <evidence>Re-verified against the current codebase this session (no code in this feature was
+      touched — line numbers below confirmed accurate by direct re-reading, not assumed stale from
+      the previous audit pass). Real gallery registration exists on the two platforms where "the
+      system gallery" is a meaningful, well-defined concept.
+      lib/barechat/features/gallery_integration.dart wraps the
+      `gal` package (pubspec.yaml): `registerImage()`/`registerVideo()` (lines 36-51) call
+      `Gal.putImage`/`Gal.putVideo` into a "BareChat" album after checking/requesting access
+      (`_ensureAccess`, lines 53-56) — Android's MediaStore and iOS's PHPhotoLibrary respectively,
+      confirmed by reading `gal`'s own platform source rather than assuming from its name. Wired
+      into both write paths in lib/barechat/features/image_download.dart (lines 29-31 and 90-94), so
+      every existing photo/video save (fullscreen viewer, message bubble "Save image"/"Save file")
+      also lands in the system gallery, not just this app's own Downloads folder. A real, necessary
+      companion fix found while wiring this up: `gal`'s own README documents
+      `NSPhotoLibraryAddUsageDescription` as *required* (distinct from the already-present
+      `NSPhotoLibraryUsageDescription`, which only covers read access) — without it, calling
+      `Gal.putImage` on a real iOS device crashes the app outright rather than merely denying the
+      permission. Added that key to ios/Runner/Info.plist. `isSupported` (line 27) is deliberately
+      restricted to Android/iOS: `gal` also supports macOS/Windows, but those need their own extra
+      platform config (a macOS Photos-library sandbox entitlement in particular) this environment
+      has no Xcode/macOS toolchain to configure-and-verify against, and desktop users already have a
+      file manager for browsing saved files — narrowing scope here rather than shipping unverified
+      platform code. Verified: test/barechat/gallery_integration_test.dart's extension-classification
+      cases (image vs video vs neither, case-insensitive, full-path-based) and a fail-soft check that
+      `registerImage`/`registerVideo` never throw when no gallery plugin is registered (this test
+      host's actual state, since `isSupported` is false here) — 5/5 passing.</evidence>
+    <gap>Attempted, but not completed, hands-on this pass on a real Android 16 device: seeded a
+      real JPEG into the device's MediaStore (`adb push` into `/sdcard/DCIM/` +
+      `MEDIA_SCANNER_SCAN_FILE`, confirmed indexed via `content query`), logged into a real test
+      account on this project's own reachable Synapse homeserver, opened a real shared room, and
+      repeatedly tried the chat's own "Attach a file" -&gt; "Photos &amp; Videos" flow to pick and
+      send that image. On this device (a minimal LineageOS build with no Google Photos/Google
+      Play Services media provider registered), that flow resolves to the plain Android
+      DocumentsUI "Files" app rather than a dedicated photos grid — tapping the seeded file's row
+      there closed the picker and returned to the chat each time, but no image ever appeared
+      staged in the composer's pending-attachment bar, no error was logged (`adb logcat` showed
+      nothing after the pick), and no upload was ever attempted. Given the time available this
+      pass, this was not run to a root cause: it is not established whether this reflects a real
+      defect in how `image_picker`'s Android implementation handles a URI returned by the
+      DocumentsUI generic file browser specifically (as opposed to the dedicated Android
+      Photo-Picker UI this device's minimal image stack doesn't offer), or an artifact of that
+      unusually bare on-device photo stack that a normal consumer Android device (with Google
+      Photos/the system Photo Picker present) wouldn't hit at all. Left as an open, honestly
+      inconclusive finding rather than either promoted or invented a specific cause — a save-to-
+      gallery verification could not be attempted this pass because no image could first be sent
+      through this device's own picker to reach the save action being tested. The gallery-write
+      call sites (`Gal.putImage`/`Gal.putVideo`, wired into both save paths) are unchanged from the
+      prior pass and remain correct by inspection of `gal`'s own source and README; the
+      MediaStore-write half specifically (the part this ID's `verify` clause is actually about)
+      is still unverified end-to-end on real hardware. Also out of scope, disclosed rather than
+      silently dropped: macOS/Windows/Linux/web (see `isSupported`'s doc comment above for why).</gap>
+  </integrate_media_with_system_gallery_req_audit>
+  <upload_video_thumbnails_req_audit ID="REQ-MEDIA-040" VERDICT="missing">
+    <evidence>Note 2026-08-19: REQ-MEDIA-009's own verify clause was narrowed to
+      drop its WebM-specific thumbnail claim, since it's the identical
+      underlying "no desktop video thumbnail" gap this entry already
+      covers for every format — this entry is now the single place that
+      gap is tracked, not duplicated across two IDs.
+      Re-verified against the current codebase this session. The general (Android/iOS)
+      mechanism is intact but was refactored this session as a side effect of the REQ-MEDIA-030/042
+      multi-attachment staging fix: the old `_uploadOneMedia`'s per-file transform pipeline was
+      factored out into a shared `_sendStaged(StagedAttachment)` (lib/barechat/ui/chat_view.dart:588)
+      that every media-sending path (single-picker, multi-picker, staged-file batch) now funnels
+      through — `extractVideoThumbnail(path)`/`probeVideoMetadata(path)` are called at
+      chat_view.dart:630-631 for every `m.video` (unchanged behavior, just relocated so there is one
+      implementation instead of a duplicate). This still passes the result into
+      lib/barechat/ui/chat_controller.dart:680 `sendMedia`, which uploads the thumbnail as a *second*
+      media item via `uploadMediaForRoom` (line 698) and writes it into `info.thumbnail_url`/
+      `info.thumbnail_file` (lines 713-714) alongside `info.w`/`info.h`/`info.duration` — genuinely
+      generated and uploaded on Android/iOS, not just read back.</evidence>
+    <gap>Unchanged: REQ-MEDIA-040's actual originating issue (FC #518) is titled "upload video
+      thumbnail *on desktop*" specifically — and that specific platform is still the one this doesn't
+      cover, for all three of Linux/Windows/macOS. `video_thumbnail` (pubspec.yaml), the package
+      `extractVideoThumbnail` wraps (lib/barechat/features/video_thumbnailer.dart:52-81), only
+      declares Android and iOS platform implementations in its own installed pubspec.yaml (`platforms:
+      android:/ios:`, no macos/windows/linux/web entries) — re-confirmed this session by reading the
+      installed package's pubspec directly, not assumed. On desktop, calling it throws a
+      MissingPluginException that `extractVideoThumbnail`'s existing try/catch swallows (returning
+      null, by design — a video still sends without a poster frame rather than failing the whole
+      upload), so a video sent from Linux/Windows/macOS still displays as the generic themed
+      video-icon placeholder (message_bubble.dart's `_VideoContent`, `Icons.videocam` shown when there
+      is no thumbnail), not a real thumbnail.
+
+      Re-investigated this session, not just re-asserted, following up the same three specific
+      alternatives — see `playback_webm_video_format_req_audit`'s REQ-MEDIA-009 gap for the full
+      writeup (identical underlying gap; not duplicated here in full): enumerated all 316 packages in
+      `~/.pub-cache/hosted/pub.dev` and found no thumbnail/frame-extraction package with
+      macos/windows/linux coverage (no `media_kit`, `flutter_vlc_player`, `ffmpeg_kit_flutter`, etc.
+      installed), despite outbound network to pub.dev genuinely being reachable from this sandbox (so
+      this isn't a network-access limitation — a real dependency like `media_kit` could be fetched,
+      but bundling its native per-platform libmpv binaries is exactly the "large, fragile" dependency
+      category this task says not to force in, and two of its three target platforms couldn't be
+      build-verified here regardless); confirmed `/usr/bin/ffmpeg`/`/usr/bin/ffprobe` are present on
+      this sandbox but rejected shelling out to them as the fix, since it would only work for desktop
+      users who happen to already have ffmpeg on PATH, not a general "upload a video, get a thumbnail"
+      guarantee; and considered — then rejected — a `video_player`-based `Texture`+`RepaintBoundary`
+      capture (the same primitive `image_filter_editor.dart` already uses live, on-screen): the
+      currently-installed `video_player_*` packages have zero Linux/Windows platform implementation at
+      all (only `video_player_android`, `video_player_avfoundation` [ios+macos], `video_player_web` are
+      in this pub-cache), so `VideoPlayerController.initialize()` itself throws before any frame could
+      be grabbed on Linux/Windows; macOS is the one platform where it's even theoretically reachable,
+      but doing so safely needs real-device frame-ready timing this sandbox has no way to build or
+      verify (no macOS toolchain/device here, and a widget-test fake `VideoPlayerPlatform` has no real
+      decoder behind it to meaningfully exercise the risky part), so it was left unimplemented rather
+      than shipping an unverified capture path that could silently produce a blank thumbnail instead
+      of the current honest "no thumbnail" placeholder. Fixing this for real would still mean a new,
+      bundled (not system) native video-decode dependency for desktop — deliberately not done here,
+      the same tradeoff `playback_webm_video_format_req_audit`'s REQ-MEDIA-009 gap makes for the
+      identical Apple-platform thumbnail case, and not safely actionable in this environment.</gap>
+  </upload_video_thumbnails_req_audit>
+  <share_screenshots_from_system_apps_req_audit ID="REQ-MEDIA-041" VERDICT="missing">
+    <evidence>Re-verified this session (no code in this pipeline was touched — see
+      share_media_to_correct_room_req_audit's REQ-MEDIA-020 entry, whose refreshed evidence this
+      mirrors). Same pipeline as REQ-MEDIA-020 — a screenshot shared via the system share menu is
+      indistinguishable, at the code level, from any other shared image: it arrives as a
+      `SharedMediaType.image` `SharedMediaFile` through the exact same
+      lib/barechat/features/share_intent_handler.dart -&gt; lib/main.dart -&gt;
+      lib/barechat/ui/share_target_page.dart pipeline described there, with the same Android
+      (no MainActivity.kt changes needed — FlutterFragmentActivity + automaticallyRegisterPlugins
+      already forward the intent) and iOS (existing App-Group-matched share extension) native
+      scaffolding, confirmed intact by direct re-reading this session. See REQ-MEDIA-020 for the
+      full evidence with current file:line citations — repeated here only because these are separate
+      requirement IDs, not a separate implementation.</evidence>
+    <gap>Verified hands-on this pass on a real Android 16 device against this project's own real
+      Synapse homeserver — and found a real, reproducible crash. Seeded a real JPEG into the
+      device's MediaStore, then triggered the actual Android system share sheet on it
+      (`am start -a android.intent.action.SEND -t image/jpeg --eu
+      android.intent.extra.STREAM &lt;content-uri&gt; --grant-read-uri-permission` with no target
+      component — this presents the real OS "Поделиться"/Share chooser with every registered
+      share-target app listed, exactly what a screenshot's native share button produces) and
+      selected BareChat from that real chooser UI, logged in and running. The result: BareChat
+      crashes outright. `adb logcat` shows `java.lang.SecurityException: im.barechat has no
+      access to content://media/external/images/media/32`, immediately followed by
+      `FATAL EXCEPTION: main` / `AndroidRuntime` and the process dying
+      (`ActivityManager: Process im.barechat ... has died: fg TOP`) — reproduced twice, both
+      times triggered through the genuine system chooser (not merely an `am start` shortcut
+      bypassing it), both times fatal. The exception is thrown very early — logcat shows it
+      originating from a system `DatabaseUtils` content-resolver call as part of the
+      `LaunchActivityItem` transaction that delivers the SEND intent to `MainActivity`, before
+      any of this app's own Dart code (`share_intent_handler.dart`, which already wraps its own
+      calls in try/catch) gets a chance to run at all — meaning the crash lives in native
+      Android-side intent/URI handling that runs during activity launch (most likely inside the
+      vendored `receive_sharing_intent` plugin's own Kotlin implementation eagerly resolving the
+      shared URI's metadata) rather than in any BareChat-authored Dart code, and is not something
+      the existing Dart-level try/catch in `ShareIntentHandler.consumeInitialShare()`/`onShare`
+      can protect against. Not fixed this pass: the crash lives inside vendored third-party
+      plugin native code (not `lib/`), and safely diagnosing/patching a native Kotlin permission-
+      timing issue with adequate testing was judged out of scope for the time available alongside
+      the other checklist items this pass covered — documented as a concrete, reproduced defect
+      rather than attempted with an untested, rushed native-code change. This is a materially
+      different, stronger finding than the prior "not verified hands-on, no device available" gap
+      — the flow was verified hands-on, and it fails, not merely "unknown."
+      The requirement's KDE-screenshot-manager-on-Linux mention remains unaddressed: re-confirmed
+      this pass that `receive_sharing_intent`'s own installed pubspec.yaml declares only
+      android/ios platform implementations (no linux entry), and BareChat's Linux build has no
+      share-target registration at all — a disclosed scope limit, unrelated to the Android crash
+      above.</gap>
+  </share_screenshots_from_system_apps_req_audit>
+  <select_multiple_attachments_req_audit ID="REQ-MEDIA-042" VERDICT="implemented">
+    <evidence>Closed this entry's own previously-recorded gap this session — the identical fix
+      described in full at REQ-MEDIA-030 (which shared this exact gap: no pre-send staging/review UI
+      for a multi-file selection). Real multi-select already existed on both attachment paths (the
+      old ".first"-only bug was already fixed): `_pickFile()` (chat_view.dart:866) calls
+      `FilePicker.platform.pickFiles(allowMultiple: true, withData: true)`; `_pickMediaMulti()`
+      (chat_view.dart:505) calls `ImagePicker().pickMultipleMedia()`. What changed: both now stage
+      every selected file into a real, removable multi-attachment list
+      (`List&lt;StagedAttachment&gt; _pendingFiles`, chat_view.dart:205; rendered by the new
+      `BCPendingFilesBar`, lib/barechat/ui/widgets/chat_input.dart:104) instead of auto-uploading
+      immediately — a single picked image still stages into the existing single-slot
+      `BCPendingAttachmentBar` instead (REQ-MEDIA-047/025/033's pre-existing behavior, unchanged;
+      `_pickMediaMulti`'s `files.length == 1 &amp;&amp; msgTypeForMime(...) == 'm.image'` branch,
+      chat_view.dart:518), since only that case has a crop/rotate/filter Edit action to offer.
+      `_sendMessage()` (chat_view.dart:2781) uploads/sends every staged file only once Send is
+      tapped, via the shared `_sendStaged` per-file pipeline (chat_view.dart:588) — the same one
+      `_pickFile`'s staged files use, so there is exactly one implementation of "what happens to a
+      file's bytes before they're sent." Verified end-to-end by
+      test/barechat/chat_view_pending_files_test.dart's "BCChatView multi-image attach
+      (REQ-MEDIA-042)" group: a 2-file batch stages both files with their own real name/size in
+      BCPendingFilesBar, and a second pick appends to (rather than replaces) an already-staged
+      batch — plus the shared staging/Send/remove behavior covered by that file's REQ-MEDIA-030
+      group. This matches the requirement's own &lt;verify&gt; almost verbatim: "select multiple
+      images, and verify they all appear as attachments in the composition field ready to
+      send."</evidence>
+    <gap></gap>
+  </select_multiple_attachments_req_audit>
+  <handle_image_orientation_req_audit ID="REQ-MEDIA-043" VERDICT="implemented">
+    <evidence>Confirmed the exact bug the old gap predicted (EXIF-stripping racing ahead of
+      orientation correction) and fixed the pipeline ordering. Key empirical finding, verified with a
+      real hand-built JPEG fixture rather than assumed: `dart:ui`'s Skia decoder *already* auto-applies
+      a JPEG's EXIF Orientation tag when decoding (test/barechat/image_orientation_test.dart's fixture
+      — orientation 6 — decodes pre-rotated, 2x4 instead of the raw 4x2 sensor grid, with zero extra
+      code), so the real bug was never "the decoder ignores orientation" but "the tag gets deleted
+      before any decode gets a chance to use it": lib/barechat/features/exif_stripper.dart:28-36
+      `strip()` (called from chat_view.dart for every outgoing JPEG) removes the whole APP1/Exif
+      segment, Orientation tag included, before upload — so every later decode (sender's own bubble,
+      every recipient) only ever sees tag-less bytes. Fix: added
+      lib/barechat/features/exif_stripper.dart:63-92 `readOrientation()` (a pure JPEG/TIFF-IFD0
+      parser, handling both Intel/little-endian and Motorola/big-endian byte order — 24 passing cases
+      in test/barechat/exif_stripper_test.dart covering all 8 orientation values in both byte orders
+      plus malformed/absent-segment cases) and lib/barechat/features/image_orientation.dart's
+      `ImageOrientation.bake()` (line 45): decodes once (letting Skia apply the correction it already
+      knows how to do), then re-encodes to PNG (a tag-free format, so nothing is left for a later
+      strip to undo) — skipping the decode/re-encode entirely (returning the exact same bytes
+      instance) when the orientation is already normal, so the common case (most photos, screenshots)
+      never pays for it. Wired into every JPEG upload path — lib/barechat/ui/chat_view.dart:378-391
+      (`_uploadOneMedia`, the unified picker), lines 587-601 (`_uploadAndSend`, camera capture), and
+      lines 2248-2252 (`_sendMessage`'s pending/pasted-image send branch) — always *before* the
+      existing `ExifStripper.strip()` call, updating mimeType/filename to image/png when a correction
+      actually happened. Verified end-to-end with a real decodable JPEG fixture
+      (test/barechat/image_orientation_test.dart): baking an orientation-6 image produces a
+      tag-free, independently-decodable PNG with the already-corrected 2x4 dimensions.</evidence>
+    <gap></gap>
+  </handle_image_orientation_req_audit>
+  <edit_image_captions_req_audit ID="REQ-MEDIA-044" VERDICT="implemented">
+    <evidence>Caption *display* exists: message_bubble.dart's _ImageContent shows the event body as
+      alt text under an image when it isn't a bare URL, and media_settings.dart:116 has a "Show image
+      captions" toggle for 'showCaptions', wired live (message_bubble.dart:290's `alt: ... !showCaptions
+      ? null : _imageAltText()`) since a prior pass — re-verified unchanged this session. A prior pass
+      fixed captions-on-send: lib/barechat/ui/chat_controller.dart:48 `mediaBodyFor(filename, caption)`
+      (trims the caption, falls back to `filename` when null/empty/whitespace-only) feeds `sendMedia`'s
+      `body:` (chat_controller.dart:843) instead of always `filename`, and chat_view.dart's staged-
+      single-image send path passes whatever's typed in the composer as that image's caption.
+
+      Fixed THIS session, closing the requirement's remaining half — its own &lt;verify&gt;'s literal
+      second half ("edit it in the message editor, and verify the caption text reflects the new
+      text"): editing an image/video/file/audio message's caption via the generic edit action used to
+      be destructive, converting the message into a text-only replacement server-side and losing the
+      attachment entirely (a real, user-visible data-loss bug — see this entry's own prior-session gap
+      text for the full root-cause trace). This needed a genuine FFI signature change, deliberately
+      deferred by the prior pass until it could be fully built, gated, and verified end-to-end in one
+      session — done here:
+
+      1) `native/barechat_core/src/lib.rs`'s `barechat_send_edit` (line 2671) gained a 7th param,
+      `original_content_json` (the original event's own content minus body/msgtype, e.g.
+      `{"url": "mxc://...", "info": {...}}`). A new `is_media_msgtype(msgtype)` helper (line 2656)
+      gates a new branch: for `m.image`/`m.video`/`m.file`/`m.audio`, the replacement's `MessageType`
+      is built via ruma's own `MessageType::new(msgtype, new_body, data)` (line 2707) — a real,
+      documented ruma-events-0.34.0 API that deserializes `data` into the actual typed content
+      (`ImageMessageEventContent`/etc., whose `source` field requires the `url`/`file` we pass through
+      unchanged), not a hand-rolled JSON merge — so the edit's `m.relates_to`/`m.new_content` genuinely
+      preserves the attachment; text/emote/notice edits are untouched, still routed through the
+      existing `md_content()` builder.
+
+      2) Dart call chain updated in lockstep: `ffi_spec.yaml`'s `barechat_send_edit` entry gained the
+      matching param; `scripts/ffi_overrides.tpl.dart`'s hand-written `sendEdit` override builds and
+      frees the new `originalContentJson` pointer; `lib/barechat/backend/rust_sdk_backend.dart` was
+      regenerated (`python3 scripts/gen_ffi.py`, never hand-edited) so its `_SendEditC`/`_SendEditDart`
+      typedefs and `lookupFunction` call now match the 7-arg C ABI; `MatrixBackend.sendEdit`,
+      `RoomUseCase.sendEdit`, and `BareChatBackend.sendEdit` all pass the new optional param through.
+
+      3) `chat_controller.dart`'s `sendText` edit branch (line 588) now: computes `editBody` via a new
+      pure `editBodyFor(original, typedText)` helper (line 75) that composes with (not duplicates)
+      `mediaBodyFor` — for a media msgtype it falls back to the message's own current body when the
+      caption box is cleared, instead of sending an empty required `body` field; builds
+      `originalContentJson` from `editing!.content` (line 608) whenever `editMsgtype` is one of the new
+      `kMediaEditMsgTypes` constant (line 60, shared with the UI label below); and — a second real bug
+      fixed in the same branch — the locally-reconstructed optimistic `BCEvent` now carries
+      `content: editing!.content` (line 628) too, so THIS device's own timeline no longer drops the
+      image/video/file locally the instant an edit is sent, which it did unconditionally before this
+      fix regardless of what the server ended up storing.
+
+      4) UI split (message_bubble.dart): the long-press action sheet (`_showMenu`, line ~4330) and the
+      desktop right-click menu (`_showMenuAt`, line ~4483) both now show "Edit caption" (with a tooltip
+      naming what it actually does) instead of the generic "Edit" whenever the event's `messageType` is
+      in `kMediaEditMsgTypes`, so the button's own wording matches the real effect — verified by 6 new
+      passing widget tests in test/barechat/message_bubble_test.dart's new "Edit caption" group,
+      covering all 4 media msgtypes plus a plain-text control case that keeps the old "Edit" label.
+
+      5) `editBodyFor`/`kMediaEditMsgTypes` verified directly by 8 new passing pure-function cases in
+      test/barechat/chat_controller_test.dart (typed caption used as-is; empty caption falls back to
+      the current body for every media msgtype; a plain text/emote message is unaffected — no filename
+      to fall back to).
+
+      6) THE CORE FIX verified LIVE against a real disposable Synapse server (not just a mocked unit
+      test), via 8 new passing checks in tool/e2e_server_check.dart's "media caption edit" group: sent
+      a real unencrypted `m.image` message, called `barechat_send_edit` with `msgtype: "m.image"` and
+      `original_content_json` built exactly as `ChatController` now builds it, fetched the resulting
+      edit event back from the live server (a genuine round trip, not the sender's own optimistic
+      state), and confirmed its own content — not just `m.new_content` — still carries the original
+      `url` and keeps `msgtype: "m.image"` (not downgraded to `m.text`), with the new caption text
+      applied to `body` and a real `m.relates_to`/`m.replace` relation to the original event. This is
+      the exact scenario the requirement's own bug report described, proven fixed end-to-end.
+
+      Also verified this session: `cargo build` clean; all 5 FFI gates
+      (check_gen/check_ffi_symbols/check_ffi_types/check_no_double_free/check_raw_ffi_arity) print OK
+      — check_raw_ffi_arity in particular catches tool/e2e_server_check.dart's own raw
+      `_SendEditN`/`_SendEditD` typedefs, updated to the new 7-arg arity and re-verified against the
+      real C ABI, not just eyeballed; `flutter analyze lib/` shows only the pre-existing 8 baseline
+      info lints; the full suite (`flutter test`) passes all 1106 tests, 0 failures.</evidence>
+    <gap>One honest, narrow verification seam, not a functional one: `ChatController.sendText`'s edit
+      branch itself (the glue that reads `editing!.content` and calls `_backend.sendEdit(...,
+      originalContentJson: ...)`) has no automated test exercising it end-to-end, because
+      `ChatController` takes a concrete `BareChatBackend` (a singleton facade with no test-injection
+      seam for a fake `MatrixBackend`), not the abstract interface — unlike every other ChatController
+      method, which shares this same pre-existing limitation. Verified instead by direct code review
+      plus the live E2E check's `originalContent` payload being built to exactly the shape
+      `editing!.content` produces (documented in the e2e test's own comment) — the actual
+      media-preservation logic (the native FFI function) is proven live end-to-end regardless; only
+      the one-line Dart call site connecting `editing!.content` to that FFI call is unverified by an
+      automated test. A second, pre-existing, unrelated limitation, unchanged by this fix: `sendText`'s
+      catch block only `debugPrint`s an edit failure (media or not) with no user-facing error shown —
+      so the new "requires the original attachment content" refusal path (native side, when a media
+      edit is attempted with no content to preserve — should not occur via the normal UI flow, since
+      `editing!.content` is always populated for a real media event) would silently no-op rather than
+      surface a specific message, same as every other edit failure already does.</gap>
+  </edit_image_captions_req_audit>
+  <record_voice_messages_with_proper_audio_levels_req_audit ID="REQ-MEDIA-045" VERDICT="implemented">
+    <evidence>lib/barechat/domain/voice_usecase.dart:26-49 implements a full
+      record→stop→upload→send pipeline using the 'record' package
+      (AudioRecorder().start/stop) and message_bubble.dart's _AudioMessagePlayer
+      (class at line 5189) plays it back with a working volume slider. Fixed the recording-side
+      gap: the `RecordConfig` passed to `_recorder.start()` (voice_usecase.dart:38-46) now also
+      sets `autoGain: true`, `echoCancel: true`, `noiseSuppress: true` (voice_usecase.dart:44-46)
+      alongside the existing encoder/bitRate/sampleRate. These are real, not inert options: confirmed
+      by reading the
+      installed `record_android`/`record_ios`/`record_macos` packages' own native source (not
+      assumed from the option names) — record_android's AudioEffectsManager.kt wraps Android's real
+      `AutomaticGainControl`/`AcousticEchoCanceler`/`NoiseSuppressor` platform audio-effect APIs and
+      enables each exactly when the corresponding RecordConfig flag is true, and record_ios/
+      record_macos's RecordConfig.swift do the equivalent for AVAudioSession. So a voice message is
+      now genuinely captured with the OS normalizing the level and cutting background noise/echo,
+      instead of recording at whatever raw level the microphone happens to produce (issue #1800).
+      Verified by a new passing test, test/barechat/voice_usecase_test.dart: fakes
+      `RecordPlatform.instance` to capture the `RecordConfig` actually passed to `start()`, calls
+      `VoiceUseCase.startRecording()`, and asserts `autoGain`/`echoCancel`/`noiseSuppress` are all
+      true while the pre-existing encoder/bitRate/sampleRate settings are unchanged.</evidence>
+    <gap>The `record` package's own documentation notes these three options "may not be considered
+      on all platforms/formats" — a platform-implementation-quality caveat outside this app's
+      control, not something the app's own code could work around, and not a reason to withhold
+      turning them on where they are honored (Android/iOS/macOS, the only platforms `VoiceUseCase`
+      itself supports per `isSupported`).
+      2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; is "record... send it, and
+      have ANOTHER USER play it back to verify the volume is clear and audible" — nothing cited
+      involves a second user, a live send, or an actual audibility judgment (which automated
+      tooling cannot make regardless). The `voice_usecase_test.dart` evidence only confirms which
+      `RecordConfig` flags are passed to a fake recorder. Narrowing: `implemented` is kept for
+      "the app requests real OS-level AGC/echo-cancel/noise-suppress on recording, and a working
+      local playback UI with a volume slider exists." The actual cross-user audibility
+      verification is split out to REQ-MEDIA-049 (missing) — noting honestly that this specific
+      clause (subjective audio-quality judgment by a human listener) may never be automatable and
+      will likely need to stay a manual/device verification step.</gap>
+  </record_voice_messages_with_proper_audio_levels_req_audit>
+  <support_media_sending_on_web_req_audit ID="REQ-MEDIA-046" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:274-416 (the ChatMediaSender mixin covering camera,
+      gallery, video, file, and GIF picking/sending) contains no kIsWeb or Platform.is* gating —
+      grepping chat_view.dart, media_sheet.dart, and voice_usecase.dart for "kIsWeb" only finds a
+      guard on voice recording (voice_usecase.dart:56), not on image/video/file attachment. Both
+      image_picker (pubspec.yaml:33) and file_picker (pubspec.yaml:24) ship web implementations,
+      and file_picker's pub package (v10.3.10, outside this repo, not independently gate-verifiable) defaults its web backend to return byte data (src/file_picker_web.dart line 49: "bool withData = true,") versus false on non-web (src/file_picker_io.dart line 37) — so the same attach code in chat_view.dart runs, unblocked, on web.</evidence>
+    <gap>Web attachment flow has no test. A widget test could assert the picked file stages.</gap>
+  </support_media_sending_on_web_req_audit>
+  <edit_images_before_sending_req_audit ID="REQ-MEDIA-047" VERDICT="implemented">
+    <evidence>Added a real pre-send editor, deliberately pure-Flutter (InteractiveViewer +
+      RenderRepaintBoundary capture, RotatedBox, ColorFiltered) rather than a native cropper plugin —
+      those (image_cropper etc.) have no Linux/Windows implementation, and this app already prefers a
+      pure-Dart fix over a platform-limited native dependency elsewhere (image_orientation.dart,
+      video_preview.dart's WebM comment). lib/barechat/ui/image_editor.dart (BCImageEditor):
+      a fixed-square crop frame the user pans/zooms via InteractiveViewer to choose which region to
+      keep, a Rotate button cycling 90° increments (`_rotate`, `RotatedBox`), and 4 filter presets
+      (none/grayscale/sepia/bright, via `ColorFilter.matrix`, lines 60-84). "Done" (`_done`, lines
+      106-139) captures exactly what's visible in the crop frame — the composed rotate+filter+pan/zoom
+      result — via `RenderRepaintBoundary.toImage()`, targeting a capped ~1600px-long-side output
+      resolution (lines 118-124) rather than blindly using the device's full pixel ratio, and returns
+      re-encoded PNG bytes (no pure-Dart JPEG encoder exists, only Skia's decoder) as an
+      `EditedImage`. Wired into the existing pending-attachment staging bar
+      (lib/barechat/ui/widgets/chat_input.dart:22,49-58 adds an optional `onEdit` callback/button to
+      `BCPendingAttachmentBar`) and into lib/barechat/ui/chat_view.dart:337-347 `_editPendingImage()`
+      (pushes the editor, replaces `_pendingImage` with the edited result on return, still staged —
+      not yet sent — so the user can edit again or cancel), reachable from
+      lib/barechat/ui/chat_view.dart:4763's `onEdit: _editPendingImage`. Also extended the reachable
+      surface: chat_view.dart:311-329 `_pickMediaMulti()` now stages a *single* picked image into
+      `_pendingImage` (same staging bar, same Edit button) instead of auto-uploading it immediately,
+      whereas a multi-file selection keeps the existing immediate-send behavior (staging N images at
+      once needs a fuller multi-attachment bar this app doesn't have — same documented scope note as
+      REQ-MEDIA-030/042). This matches the requirement's &lt;verify&gt; almost verbatim: "select an
+      image, access a photo editor, make edits (crop or rotate), and verify the edited image appears
+      in the composition field ready to send." A correctness fix that came with widening this staging
+      path: lib/barechat/ui/chat_view.dart:2248-2252's `_sendMessage()` now also runs
+      ImageOrientation.bake+ExifStripper.strip on a staged image before sending — previously only
+      applied on the picker/camera paths, and now needed since more images (single-picked, possibly
+      edited) flow through the staging bar than just clipboard-paste. Verified: 4 passing tests in
+      test/barechat/image_editor_test.dart — the crop frame's RenderRepaintBoundary genuinely
+      captures a valid, independently-decodable image both before and after rotating/filtering
+      (tested directly against the real render tree, not mocked); rotate cycling and filter
+      selection don't throw; the Done button is present and reachable. Also
+      test/barechat/chat_input_test.dart's 2 new cases confirm the Edit button only appears when
+      `onEdit` is supplied and calls it when tapped.</evidence>
+    <gap>The crop area is a fixed square, not an arbitrary freeform rectangle/aspect-ratio picker —
+      a real, disclosed scope limit, not an oversight (kept the capture geometry simple and
+      correct). Also disclosed: the full "tap Done -&gt; get final re-encoded bytes back" round trip
+      through the widget's own async button-handler chain hit a hard-to-resolve
+      `tester.runAsync()`/route-transition timing interaction in this specific test environment
+      (documented in image_editor_test.dart's own comment) — worked around by testing the actual
+      capture logic directly against the real render tree instead (which does pass, reliably), so
+      the underlying mechanism is verified even though that one specific trigger-via-tap path
+      isn't automated end-to-end.</gap>
+  </edit_images_before_sending_req_audit>
+  <recipient_views_uploaded_video_req_audit ID="REQ-MEDIA-048" VERDICT="missing">
+    <evidence>Split out of REQ-MEDIA-003 on 2026-08-27 (two-party-audit pass). No test, live or
+      unit, has a genuinely second/independent account download and view a video another account
+      uploaded; the existing evidence only shows the upload path and a local viewer's
+      existence.</evidence>
+    <gap>Needs a live two-account test: account A uploads a real video (ideally 4K/slow-motion)
+      into a shared room; account B, a genuinely independent client, must be able to download and
+      play it back.</gap>
+  </recipient_views_uploaded_video_req_audit>
+  <second_user_hears_clear_voice_message_req_audit ID="REQ-MEDIA-049" VERDICT="missing">
+    <evidence>Split out of REQ-MEDIA-045 on 2026-08-27 (two-party-audit pass). No test involves a
+      second user, a live send, or an actual audibility judgment.</evidence>
+    <gap>Needs a real cross-account send/receive of a voice message with a human (or a
+      quantitative audio-level check, e.g. measuring dynamic range/clipping) confirming the
+      played-back audio is clear and undistorted. Likely not fully automatable — an honest
+      DEVICE-TODO rather than something a `flutter test` unit test can close.</gap>
+  </second_user_hears_clear_voice_message_req_audit>
+  <second_device_confirms_exif_stripped_req_audit ID="REQ-MEDIA-050" VERDICT="missing">
+    <evidence>Split out of REQ-MEDIA-027 on 2026-08-27 (two-party-audit pass). `ExifStripper.strip()`
+      has never been run against a real photo with GPS/EXIF data on any device, by any test.</evidence>
+    <gap>Needs: (1) a unit test asserting `ExifStripper.strip()` genuinely removes GPS/location
+      tags from a real sample JPEG with known EXIF data (achievable without a device); (2) the
+      full live clause — send a photo with location metadata, download the sent image on another
+      device, confirm with a real EXIF reader that the sensitive tags are absent — as a
+      DEVICE-TODO.</gap>
+  </second_device_confirms_exif_stripped_req_audit>
+  <distinguish_file_picker_error_from_cancel_req_audit ID="REQ-MEDIA-051" VERDICT="implemented">
+    <evidence>Fixed 2026-08-28 on this app's side of the plugin boundary — the plugin itself still
+      collapses a portal failure and a user cancel onto the identical `null` (see this entry's
+      prior evidence, unchanged as a fact about file_picker-10.3.10/lib/src/linux/
+      file_picker_linux.dart), so the fix makes what the app CAN still observe — the picker call
+      itself throwing — visibly different from a plain `null`/cancel, rather than trying to
+      recover the portal's discarded status code. New `pickFilesOrShowError` (lib/barechat/ui/
+      utils.dart) wraps `FilePicker.platform.pickFiles` in try/catch: a thrown exception shows a
+      SnackBar (`L10n.chatViewLabelFilePickerFailed` + `friendlyError(e)`) and returns null; a
+      plain `null`/empty result (cancel, and every portal failure this plugin version still
+      collapses onto that same null) stays exactly as silent as before — the two paths differ
+      only in whether the call threw, which is genuinely all this app can tell apart. Consolidated
+      into one helper rather than left duplicated per call site (the shape identified as the
+      actual cause one copy was left unguarded) and used at every `FilePicker.platform.pickFiles`
+      call site in the app: chat_view.dart's `_pickFile` (the ID's own call site, ~1195-1230) and
+      `_pickGif`'s "browse GIF file" branch (~1143), sticker_manager.dart's `_importPack` (~280),
+      and login.dart's session-file import (~557) — four near-identical unguarded copies existed,
+      not one; fixing only the ID's own call site would have left the same defect live in the
+      other three. Verified by test/barechat/chat_view_file_picker_failure_test.dart (skip: true
+      removed): a `_FailingFilePicker` that throws produces exactly one visible SnackBar and no
+      unhandled exception (`tester.takeException()` is null), while a `_CancelFilePicker`
+      returning null produces neither a SnackBar nor an unhandled exception, pinning both halves
+      of this requirement's own &lt;verify&gt; in one file. `flutter test` (full suite):
+      1728 passed, 7 skipped, 0 failing.</evidence>
+    <gap></gap>
+  </distinguish_file_picker_error_from_cancel_req_audit>
+  <guard_unavailable_camera_capture_req_audit ID="REQ-MEDIA-052" VERDICT="implemented">
+    <evidence>Fixed 2026-08-28, both wrongs this ID's map entry named, at both call sites: (1)
+      capability hidden where it cannot work — `BCMediaSheet` (lib/barechat/ui/widgets/
+      media_sheet.dart) gained a `showCamera` parameter (same pattern as its pre-existing
+      `showLocation`) that omits the "Camera" ListTile entirely when false; chat_view.dart's
+      `_pickAndSendMedia` now passes `showCamera: ImagePicker().supportsImageSource(
+      ImageSource.camera)` — false on Linux/Windows (no `cameraDelegate` registered, confirmed
+      unchanged: `grep -rn cameraDelegate lib/` still matches nothing), true on Android/iOS/macOS
+      (the base `ImagePickerPlatform.supportsImageSource` default). story_composer.dart's
+      `_buildPicker` gained the same `_cameraSupported` gate around the "Take Photo"
+      `FilledButton` (~357). (2) failure still handled if the option is kept and something else
+      goes wrong: chat_view.dart's `_pickCamera` (~954) now wraps `picker.pickImage(source:
+      ImageSource.camera)` in try/catch and calls `showError(e, label:
+      L10n.of(context).cameraCaptureFailed)`; story_composer.dart's `_pickMedia` (~208) wraps its
+      `_pickImage`/`_pickVideo` call the same way and sets `_error = friendlyError(e)`, this
+      screen's own pre-existing error-display convention. Verified by
+      test/barechat/chat_view_camera_desktop_failure_test.dart and
+      test/barechat/story_composer_camera_desktop_failure_test.dart (both `skip: true` removed),
+      both against the REAL `image_picker_linux` backend with no cameraDelegate set (no fake
+      stands in for the picker itself) — both now take the "option not offered" branch (the
+      `sanity check: ... must report camera as unsupported` assertion in each file passes, and
+      each test returns cleanly once `cameraTiles`/`cameraButton` is empty) rather than the
+      `StateError` propagating unhandled. Cross-reference: REQ-MEDIA-025 ("capture photos with
+      device camera", VERDICT="implemented") still only exercises a faked successful capture
+      (test/barechat/chat_view_camera_test.dart) and does not itself prove this fix — that remains
+      this ID's own, separate coverage; re-ran chat_view_camera_test.dart alongside this fix and
+      it still passes unchanged (the fake `ImagePickerPlatform` in that test reports camera as
+      supported, so `showCamera` stays true and `_pickCamera` behaves exactly as before for it).
+      `flutter test` (full suite): 1728 passed, 7 skipped, 0 failing.</evidence>
+    <gap></gap>
+  </guard_unavailable_camera_capture_req_audit>
+</media_files_audit>

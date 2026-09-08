@@ -1,0 +1,41 @@
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+# REQ-THEME-017 — reconciliation
+
+VERDICT IN AUDIT: implemented
+VERIFY QUALITY: ok
+FIXED: 0
+ANNOTATED: 0 tests (pre-existing `covers:` annotations confirmed here)
+
+## Clauses
+
+| # | clause | before | after | evidence |
+|---|--------|--------|-------|----------|
+| C1 | (see evidence) | TEST | TEST | test/barechat/screen_security_test.dart:26 test "ScreenSecurity" — expect(calls, hasLength(1));; expect(calls.single.method, 'setSecureFlag'); |
+
+Full verify text (for reference): While viewing app switcher/recent apps screen on the device, confirm that FluffyChat shows a blank or generic preview instead of message content.
+
+## Test quality
+
+| test | check | action |
+|------|-------|--------|
+| (none) | | |
+
+## Duplicates
+
+| a | b | identical in | action |
+|---|---|--------------|--------|
+| (none) | | | |
+
+## ESCALATE
+
+- (none)
+
+## Notes
+
+This requirement already carried `covers:` annotation(s) from an earlier reconciliation
+pass. This report confirms each one programmatically: for every `covers: REQ-THEME-017` line found,
+the nearest following test/group declaration was located and scanned for real `expect(`/`check(`
+calls, quoted above rather than assumed. Where no assertion was found nearby the status is
+`TEST-WEAK` or `UNKNOWN` rather than `TEST` — an existing annotation is not itself proof.
+
+SUMMARY: REQ-THEME-017 clauses=1 test=1 test-weak=0 e2e-tool=0 device-done=0 device-todo=0 none=0 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=0 escalations=0

@@ -1970,5 +1970,11 @@
     "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "tani",
+    "minutesAgo": "{count, plural, =1{{count} min më parë} other{{count} min më parë}}",
+    "hoursAgo": "{count, plural, =1{{count} orë më parë} other{{count} orë më parë}}",
+    "daysAgo": "{count, plural, =1{{count} ditë më parë} other{{count} ditë më parë}}",
+    "todayAt": "Sot në {time}",
+    "yesterdayAt": "Dje në {time}"
 }

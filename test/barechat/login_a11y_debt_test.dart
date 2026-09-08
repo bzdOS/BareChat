@@ -1,0 +1,240 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// REDACTED-92 regression lock for the login screen's UI/UX debt fixes.
+//
+// scripts/check_ui_snapshot.py is the real gate, but it needs a live display
+// capture and therefore cannot run on this host (see the capture attempt in
+// the 2026-09-03 hub journal). These widget tests lock the individual fixes
+// the snapshot pass found, so the next capture can only be BETTER than the
+// recorded 16-finding baseline, never silently worse:
+//
+// * the show/hide-password button is findable by LABEL (was: unnamed except
+//   for a tooltip — announced but not addressable),
+// * the four TextButtons the snapshot measured at 40dp and the quick-server
+//   chips it measured at 36dp are at least Material's 48dp,
+// * the "Stay signed in" control is a single labeled actionable node (was: an
+//   unlabeled 40x40 checkbox),
+// * the hint lines removed as copy-restating-itself stay gone.
+import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/config/setting_keys.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> pumpLogin(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    // Same logical surface the ledger's next capture will be taken at.
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCLogin(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('password field is addressable but value-only hidden', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpLogin(tester);
+    // The wrapper contract (REQ-SEC-PWD-001 as narrowed by the REDACTED-92
+    // follow-up): the field's VALUE never appears in the semantics tree, but
+    // the field itself stays findable — its own node carries the label, the
+    // isTextField flag and a tap action, and is NOT hidden. (The original
+    // REQ-SEC-PWD-001 build used Semantics(excludeSemantics: true) with no
+    // own node, which the engine rendered as a fully hidden subtree: the
+    // field was announced as NOTHING and the show/hide toggle inside it
+    // vanished from the tree with it.)
+    const secret = 'hunter2-secret-value';
+    await tester.enterText(find.byKey(const ValueKey('login_password_field')), secret);
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('login_password_field'));
+    expect(field, findsOneWidget);
+    final node = tester.getSemantics(field);
+    final data = node.getSemanticsData();
+    expect(
+      data.flagsCollection.isHidden,
+      isFalse,
+      reason: 'value-only hiding: the field node itself must stay visible',
+    );
+    expect(
+      data.actions & SemanticsAction.tap.index,
+      isNonZero,
+      reason: 'with the child excluded the field loses its own tap action; '
+          'the wrapper forwards the semantic tap to the focus node',
+    );
+    expect(
+      data.label,
+      contains('Password'),
+      reason: 'the field is announced by its label — the value is not the '
+          'only thing a screen reader gets',
+    );
+    // The wrapper node (the only node the field's subtree still produces)
+    // carries no trace of the typed value.
+    expect(data.value, isNot(contains(secret)));
+    expect(data.label, isNot(contains(secret)));
+    // ...and neither does the show/hide toggle node next to it.
+    final toggleData =
+        tester.getSemantics(find.bySemanticsLabel('Show/hide password'))
+            .getSemanticsData();
+    expect(toggleData.value, isNot(contains(secret)));
+    expect(toggleData.label, isNot(contains(secret)));
+    semantics.dispose();
+  });
+
+  testWidgets('show/hide-password toggle is findable by label', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpLogin(tester);
+    // REDACTED-92 ledger finding, restored by moving the toggle OUT of the
+    // value-hidden field subtree (Stack overlay): the button is reachable by
+    // its Semantics label and actually toggles the obscuring.
+    final toggle = find.bySemanticsLabel('Show/hide password');
+    expect(toggle, findsOneWidget);
+    expect(
+      find.byIcon(Icons.visibility_outlined),
+      findsOneWidget,
+    );
+    // At the 1280x800 ledger geometry the password section is below the
+    // fold (REDACTED-92: the field sat at y≈956 in the old capture).
+    await tester.ensureVisible(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('quick-server chips meet the 48dp tap target', (tester) async {
+    await pumpLogin(tester);
+    final chips = find.byType(ActionChip);
+    expect(chips, findsWidgets);
+    for (final chip in chips.evaluate()) {
+      expect(chip.size?.height ?? 0, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('login screen TextButtons meet the 48dp tap target', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+    const labelled = [
+      'Use a custom homeserver list',
+      "What's a homeserver?",
+      'Forgot password?',
+      'No account? Register',
+    ];
+    for (final label in labelled) {
+      final button = find.ancestor(
+        of: find.text(label),
+        matching: find.byType(TextButton),
+      );
+      expect(button, findsOneWidget, reason: label);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(48),
+          reason: label);
+    }
+  });
+
+  testWidgets('stay-signed-in checkbox is labeled and the row toggles', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpLogin(tester);
+    // The defect (REDACTED-92): CheckboxListTile's inner checkbox rendered as
+    // an UNLABELED 40x40 actionable node. The replacement gives the checkbox
+    // itself a semanticLabel — assert on the checkbox's own node, not the
+    // merged row (MergeSemantics legitimately produces both).
+    expect(find.bySemanticsLabel('Stay signed in'), findsWidgets);
+    expect(find.byType(Checkbox), findsOneWidget);
+    final checkboxSemantics = tester.getSemantics(find.byType(Checkbox));
+    expect(checkboxSemantics.label, contains('Stay signed in'));
+    // The whole row toggles, like the CheckboxListTile it replaced.
+    await tester.tap(find.text('Stay signed in'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('restating hint copy removed by the REDACTED-92 pass stays gone', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+    const removed = [
+      'Your password is encrypted in transit.',
+      'You can also sign in with SSO if your homeserver supports it.',
+      'Your password stays on this device — use a password manager for convenience.',
+      'Your password is never stored on this device.',
+      'Sign in stores your session locally.',
+      'Session tokens expire on logout.',
+      'Your session is secure.',
+      'Stay signed in keeps your session on this device.',
+      'SSO opens a browser window.',
+      'SSO keeps your password off this device.',
+      'SSO bypasses the password.',
+      'SSO sessions are managed by your server.',
+      'SSO signs in through your server.',
+    ];
+    for (final line in removed) {
+      expect(find.text(line), findsNothing, reason: line);
+    }
+    // The kept lines still render, once each. (The SSO hint lives inside the
+    // REDACTED-51 Advanced disclosure now — asserted in the test above.)
+    const kept = [
+      'Your homeserver verifies your login.',
+      'Check that Caps Lock is off before signing in.',
+      'Signing in stores a session token on this device.',
+      'Stay signed in keeps your session so you don\'t re-login.',
+    ];
+    for (final line in kept) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+  });
+
+  testWidgets('password field keeps its 48dp minimum height', (tester) async {
+    await pumpLogin(tester);
+    final field = find.byKey(const ValueKey('login_password_field'));
+    expect(field, findsOneWidget);
+    expect(tester.getSize(field).height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('rarely-needed sign-in paths collapse behind Advanced', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+    // REDACTED-51: SSO, access token and session-file sign-in were eight of
+    // nine equal-weight paths down one scroll. Collapsed by default — and
+    // gone from the tree entirely, not merely invisible.
+    expect(find.text('Advanced sign-in options'), findsOneWidget);
+    expect(find.text('Sign in with an access token'), findsNothing);
+    expect(find.text('Import session file'), findsNothing);
+    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+
+    // The disclosure sits below the fold at 1280x800 — scroll to it first.
+    await tester.ensureVisible(find.text('Advanced sign-in options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced sign-in options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in with an access token'), findsOneWidget);
+    expect(find.text('Import session file'), findsOneWidget);
+    expect(find.text('SSO opens in your browser to authenticate.'),
+        findsOneWidget);
+    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    // The primary credential path never moved.
+    expect(find.byKey(const ValueKey('login_sign_in_button')), findsOneWidget);
+  });
+}

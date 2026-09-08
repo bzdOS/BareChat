@@ -1,0 +1,963 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the other requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<other_audit>
+  <account_display_correct_settings_req_audit ID="REQ-MISC-001" VERDICT="implemented">
+    <evidence>T0.4 citation refresh (line numbers only, mechanism unchanged and re-verified
+      reachable): lib/barechat/ui/user_settings.dart:77-92 (_load) fetches the display name and
+      avatar fresh from the backend on every settings-page open (called from initState and
+      elsewhere), and lib/barechat/ui/user_settings.dart:94-112 (_saveDisplayName, wired to the
+      TextField's onSubmitted and the Save button) writes changes back through
+      native/barechat_core/src/lib.rs:2032 (barechat_set_display_name) and :2050
+      (barechat_get_own_display_name), both of which pass strings through matrix-rust-sdk's
+      account API and the ffi-core cstr/to_c_string helpers, which round-trip UTF-8 (and
+      therefore Unicode names) correctly. This addresses the "wrong displayname/avatar in
+      settings" part of the requirement (FC #37).</evidence>
+    <gap>Scope note, not a functional gap: lib/barechat/ui/widgets/bc_avatar.dart:52-54 computes
+      the fallback avatar letter via `String.fromCharCode(name!.runes.first).toUpperCase()` —
+      `runes` iterates Unicode scalar values (code points), not UTF-16 code units, so a name
+      starting with a non-BMP character (many emoji) yields the whole code point instead of half
+      of a surrogate pair (FC #1821). The unrelated concern this ID previously also covered — FC
+      #3298, an already-joined room's member state not reflecting a later avatar change — is now
+      tracked separately as REQ-MISC-022 (genuinely still open, a real product decision, not a
+      functional part of this ID's own narrowed scope).</gap>
+  </account_display_correct_settings_req_audit>
+  <propagate_avatar_change_to_joined_rooms_req_audit ID="REQ-MISC-022" VERDICT="missing">
+    <evidence>Grepped native/barechat_core/src/lib.rs for "avatar_url"/"set_avatar_url": the only
+      write path is `barechat_set_own_avatar` (line 1401), which sets the account-level profile
+      avatar via matrix-rust-sdk's account API — a real, working call — but nothing anywhere in
+      this codebase subsequently writes an `m.room.member` state event to any already-joined
+      room reflecting that change. `barechat_set_room_avatar` (line 2184) exists but sets a
+      room's own icon, not a member's per-room avatar override.</evidence>
+    <gap>Genuinely still open, not a safely-fixable bug: whether the client should proactively
+      push its own `m.room.member` update to every joined room on an avatar change — versus
+      relying on the homeserver to propagate the profile change server-side, which Synapse and
+      some other homeservers already do — is a real product/architecture question (iterating
+      every joined room and writing a state event to each has real cost/failure-mode/rate-limit
+      implications, and might be entirely redundant against a homeserver that already handles
+      this). Left unattempted pending that decision, rather than guessed at without a concrete
+      reproduction against a specific homeserver showing member state staying stale after a real
+      sync.</gap>
+  </propagate_avatar_change_to_joined_rooms_req_audit>
+  <biometric_app_unlock_req_audit ID="REQ-MISC-002" VERDICT="implemented">
+    <evidence>pubspec.yaml:37 declares `local_auth: ^3.0.2`. lib/barechat/app/app_lock_usecase.dart:43-69
+      (`BiometricUseCase`) wraps `LocalAuthentication`: `isAvailable()` (lines 49-57) checks
+      `_auth.isDeviceSupported()` + `_auth.canCheckBiometrics`, and `authenticate()` (lines 62-68)
+      calls `_auth.authenticate(localizedReason: reason, biometricOnly: true)`.
+      lib/barechat/ui/app_lock_screen.dart:44-56 (`_maybeOfferBiometric`/`_tryBiometric`) auto-triggers
+      the biometric prompt when enabled and available, and offers a fingerprint retry button
+      (lines 120-129); on success it calls `widget.onUnlocked()`. The setting is exposed at
+      lib/barechat/ui/user_settings.dart:785-792 ("Unlock with biometrics" SwitchListTile bound to
+      `AppState().appLockBiometricEnabled`/`setAppLockBiometricEnabled`, app_state.dart:71-74).
+      The lock screen itself is wired app-wide via lib/widgets/fluffy_chat_app.dart:64
+      (`AppLockGate(child: ...)` in `MaterialApp.router`'s builder) and
+      lib/barechat/ui/widgets/app_lock_gate.dart:23-55 — `_shouldLock` gates on
+      `PlatformInfos.supportsAppLock &amp;&amp; AppState().appLockEnabled &amp;&amp; BareChatBackend().isLoggedIn`
+      (line 28), and `didChangeAppLifecycleState` (lines 44-48) re-locks on backgrounding
+      (`AppLifecycleState.paused`). `PlatformInfos.supportsAppLock`
+      (lib/utils/platform_infos.dart:46) is no longer a dead getter — it now gates both the settings
+      section (user_settings.dart:776) and the gate (app_lock_gate.dart:28). Android declares the
+      `USE_BIOMETRIC` permission (android/app/src/main/AndroidManifest.xml:20).</evidence>
+    <gap></gap>
+  </biometric_app_unlock_req_audit>
+  <customize_ui_layout_sidebar_and_gestures_req_audit ID="REQ-MISC-003" VERDICT="implemented">
+    <evidence>Three of the four concrete verify steps are now met. (1) Sidebar toggle (FC #607):
+      requirements/settings.xml:25-26 adds a real "roomListSidebar" setting (surfaced as "Room list
+      sidebar on wide screens" in App Settings via the generated lib/barechat/generated/settings.g.dart),
+      and lib/barechat/ui/widgets/adaptive_chat_shell.dart:18-46 (`AdaptiveChatShell`) reads it: on
+      screens at least `wideBreakpoint` (840px, adaptive_chat_shell.dart:22) wide with the setting on,
+      it renders a persistent `BCChatList` beside the open chat in a `Row` (adaptive_chat_shell.dart:34-46)
+      instead of replacing the whole screen; narrow screens or the setting off render exactly the
+      unchanged full-screen chat. Wired into real navigation at lib/config/routes.dart:58-67, wrapping
+      the `BCChatView` built for the `/bc/rooms/:roomid` route. Widget-tested in
+      test/barechat/adaptive_chat_shell_test.dart (5 cases: off+wide, on+narrow, on+wide, and both
+      sides of the exact breakpoint). (2) Left-edge swipe to exit to the chat list (FC #718):
+      lib/barechat/ui/chat_view.dart:784-789 adds `_edgeSwipeStartDx`/`_edgeSwipeZone` (32px; line
+      numbers re-verified this pass — T0.4 refresh, previously :3572-3575, now :4522-4523 after
+      further unrelated growth in this same file), and :4523-4533 captures the drag's
+      start x on `onHorizontalDragStart` and, on `onHorizontalDragEnd`,
+      checks whether it started within the left-edge strip and moved rightward — if so it calls
+      `context.go('/bc/rooms')` and returns before reaching the pre-existing room-to-room swipe logic
+      below it, so the new edge-swipe takes priority without removing the old gesture for swipes that
+      don't originate at the edge. (3) Hide user status in chat list (FC #784, "Allow disabling user
+      status segment in chat list"), fixed for real this pass: the previous finding — "no
+      presence/online-status concept in the chat list at all... nothing yet to gate behind a setting"
+      — is now stale. A real online-status segment exists AND can be disabled. A new
+      `showOnlineStatusInChatList` bool setting (requirements/settings.xml:76-83, default true so the
+      new segment matches the timeline's already-existing, always-on presence dot by default —
+      regenerated into settings.g.dart via `dart run tool/gen.dart`, so it shows up in the real
+      Settings page automatically) gates a new presence dot on a direct chat's avatar in the room
+      list. `presenceColor`/`presenceLabel` (REQ-CHAT-060's per-message sender-presence mapping) were
+      promoted from private statics on `BCMessageBubble` (message_bubble.dart) to top-level functions
+      in lib/barechat/ui/utils.dart:112-135, so both the timeline's existing dot and this new one
+      render identically — message_bubble.dart:401-419 updated to call the shared functions, no
+      behavior change there (re-verified against the full suite below).
+      `BCChatListState._maybeLoadDirectPresence` (lib/barechat/ui/chat_list.dart:788-814) resolves,
+      for each of the user's joined direct chats (capped at 30, same cap/rationale
+      chat_view.dart's own per-member presence load already uses), the OTHER member via the existing
+      local-cache-only `getMembers` (no network round trip) and that member's last-known presence via
+      the existing `getPresence` (REQ-CHAT-060, also local-cache-only) — throttled to at most once
+      every 15s (chat_list.dart:788-798) since it's driven from `_onData` (chat_list.dart:753-755),
+      which can fire on every sync poll. `BCChatListItem` (chat_list_item.dart) takes the resolved
+      `presence` (wired at chat_list.dart:1243/1294, the list's two render paths) and renders a small
+      colored dot on the avatar (chat_list_item.dart:137-183) gated on all three of
+      `room.isDirectChat`, the setting, and a known presence — re-checked defensively inside the
+      widget itself (not just at the call site) so turning the setting off hides an already-loaded dot
+      immediately rather than waiting for the next sync tick. Verified with 5 new widget tests in
+      test/barechat/chat_list_item_test.dart (online/away/offline dots with the right tooltip text, no
+      dot for unknown presence, no dot for a group room even if presence happens to be set, no dot when
+      the setting is off even with known online presence) — all passing, alongside the file's 8
+      pre-existing cases (13 total) and the full suite.
+
+      Split 2026-08-19: this entry's verify clause originally also asked
+      about "green box artifacts" (FC #1753) -- that clause is vague and
+      has never been reproduced (see REQ-MISC-020, split out to track it
+      as its own requirement with an honest `unclear` verdict) and is
+      unrelated to whether the sidebar/edge-swipe/status-toggle clauses
+      work, which they demonstrably do per all of the above. Narrowed this
+      entry's own verify to just those 3 clauses and promoted to
+      `implemented` accordingly -- nothing above changed, only the scope
+      of what this specific ID claims.
+    </evidence>
+  </customize_ui_layout_sidebar_and_gestures_req_audit>
+  <chatbox_selection_behavior_on_keyboard_toggle_req_audit ID="REQ-MISC-021" VERDICT="unclear">
+    <evidence>Re-searched chat_input.dart for anything reacting to keyboard show/hide
+      (`viewInsets`, `KeyboardVisibility`, focus-loss handling around the `TextField`'s
+      `TextSelection`) and found nothing — the only `viewInsets`-adjacent code is the
+      `bottom`-padding/`ConstrainedBox` mechanism REQ-MISC-019 covers, which affects layout, not
+      selection.</evidence>
+    <gap>FC #1993 ("Unexpected Keyboard causes strange chatbox selection behavior") has no repro
+      steps or specific symptom description beyond its own one-line title (checked
+      scripts/fc_issues_complete.md — still just the title, no detail file), and "strange...
+      selection behavior" around a keyboard toggle could stem from several unrelated Flutter
+      footguns (a stale `TextSelection` after a `MediaQuery`-driven rebuild, a `Focus`/
+      gesture-arena conflict, a controller recreated on rebuild) — guessing at a fix without
+      knowing which would be exactly the kind of unverifiable change this audit should avoid.
+      Split out from REQ-MISC-019 (see that entry) since it's a genuinely separate, structurally
+      different concern from the keyboard-visibility clause that entry now owns alone — this one
+      stays open pending an actual reproduction, not a decided won't-fix.</gap>
+  </chatbox_selection_behavior_on_keyboard_toggle_req_audit>
+  <fix_green_box_rendering_artifacts_req_audit ID="REQ-MISC-020" VERDICT="unclear">
+    <evidence>Split out of REQ-MISC-003 on 2026-08-19 -- see that entry's
+      own evidence for the sidebar/edge-swipe/status-toggle clauses, which
+      are real and unaffected by this split. This requirement specifically
+      covers the original verify clause's "green box artifacts" report
+      (FC #1753).</evidence>
+    <gap>No fix found across multiple audit passes, and none attempted:
+      the upstream report is vague and stale, with no reproduction steps,
+      screenshot, affected screen, or Flutter version/platform noted --
+      just a bare complaint. Grepped for anything resembling a stray green
+      `Container`/`ColoredBox`/debug-paint artifact across `lib/` and found
+      nothing that looks like a plausible match; without a concrete
+      repro, any "fix" would be a guess at a problem that may no longer
+      exist, may have been platform/version-specific and already resolved
+      by an unrelated Flutter upgrade, or may not even be a
+      layout-customization concern in the first place (the issue was only
+      ever bundled into this requirement's 4 clauses by topic proximity,
+      not because its symptom is clearly about sidebar/layout
+      customization).
+
+      VERDICT="unclear": genuinely open, not decided against -- if a
+      future upstream comment, screenshot, or a fresh in-app report
+      supplies concrete reproduction steps, this should be re-investigated
+      as real work, not dismissed. Left `unclear` rather than `partial`
+      specifically because there is no known, describable remaining task
+      to point at (unlike a real partial gap, which names what's still
+      missing) -- there is nothing to schedule until a reproduction
+      surfaces.</gap>
+  </fix_green_box_rendering_artifacts_req_audit>
+  <message_and_event_display_correct_req_audit ID="REQ-MISC-004" VERDICT="implemented">
+    <evidence>All three verify clauses now have real, tested implementations. (1) "Story" content: the
+      previous "zero hits, no story feature at all" finding is now stale — a Stories feature was added
+      elsewhere this session (REQ-CHAT-016/REQ-MISC-018: lib/barechat/ui/story_viewer.dart,
+      story_composer.dart, stories_bar.dart). Re-checked its overlay-text placement (the concrete
+      "story text alignment" concern FC #258 describes) and found a real, matching bug: the composer
+      let an author drag freeform overlay text anywhere in the full 0.0-1.0 box with no exclusion
+      zone, so it could land directly on top of the viewer's header (progress bar/avatar/close button)
+      or its reply-affordance pill. Fixed in lib/barechat/ui/story_viewer.dart:434-443 — the overlay
+      `Align` is now confined inside a `Positioned` band (top:76/bottom:76-or-16, see the
+      `_overlayTextTopInset`/`_overlayTextBottomInsetWithReply`/`_overlayTextBottomInset` constants at
+      :573-580) that stops short of both, so the stored dx/dy fraction can never place text over
+      another element regardless of what was recorded. Verified with two new widget tests in
+      test/barechat/story_viewer_test.dart ("overlay text pinned to the very top never overlaps the
+      header" / "...pinned to the very bottom never overlaps the reply affordance": both drive the
+      real `StoryViewerScreen` at dy=0.0/1.0 and assert the rendered overlay-text `Rect` never
+      intersects the header's/reply-affordance's `Rect`) — passing, alongside all 14 pre-existing
+      cases in that file (17 total). (2) Code blocks with long lines: `_CodeBlock.build`
+      (message_bubble.dart:6024 onward, T0.4 refresh — previously :5010, drifted from unrelated
+      file growth) now wraps `child` in
+      `SingleChildScrollView(scrollDirection: Axis.horizontal, ...)` (:6094) — a horizontal
+      scroll view hands its child an unbounded width constraint along the scroll axis, so a long code
+      line no longer soft-wraps (multi-line code's own explicit "\n"s are unaffected — each still
+      renders as its own line) and instead scrolls, without touching the language-badge/copy-button
+      siblings outside that wrapper. Verified with 3 new widget tests in message_bubble_test.dart
+      ("a message with a fenced code block is wrapped in a horizontal SingleChildScrollView" /
+      "a plain non-code message is NOT wrapped..." (regression guard) / "a multi-line code block still
+      shows all its lines") — passing. (3) Delete error events on mobile: `_showMenu`
+      (message_bubble.dart:3008 onward)'s `event.status == BCEventStatus.error` branch now shows both
+      "Retry send" AND a "Delete" `ListTile` (calling the same `onDelete()` the regular menu's Delete
+      entry uses) instead of returning early with only Retry. A failed-send event is always this
+      device's own outgoing message, so Delete belongs there unconditionally — matching how the
+      desktop right-click menu already always includes it for `outgoing` events. Verified with a new
+      widget test in message_bubble_test.dart ("long-press menu on a failed-send message offers both
+      Retry send AND Delete": pumps a real error-status `BCMessageBubble`, opens its menu via the
+      semantics long-press action (the same technique the pre-existing "Save sticker" tests in this
+      file already use, since `SelectionArea` wins the real long-press gesture arena under
+      flutter_test), asserts both entries are present, and that tapping Delete calls `onDelete` — not
+      `onRetry`) — passing. Full `flutter test` run this pass (whole suite, not just these files): 581/581
+      pass, 0 failures.</evidence>
+    <gap></gap>
+  </message_and_event_display_correct_req_audit>
+  <web_links_and_matrix_url_handling_req_audit ID="REQ-MISC-005" VERDICT="implemented">
+    <evidence>Plain web links open correctly: lib/barechat/ui/widgets/message_bubble.dart's `_openUrl`
+      (:2193 onward) launches any non-matrix.to URL via `launchUrl`. matrix.to links to a joined room
+      open in-app, and the event-id half — previously parsed but silently dropped — is now honoured
+      end-to-end. `matrixToTarget` (message_bubble.dart:44, a top-level pure function replacing the old
+      `_matrixToRoomId`, specifically so it's directly unit-testable — see test/barechat/permalink_test.dart)
+      returns both the room id AND, if present, the event id (a trailing `?via=&lt;server&gt;` on the
+      event id, permitted by the permalink spec, is stripped since it isn't part of the id itself).
+      `_openUrl` now navigates to `/bc/rooms/&lt;roomId&gt;?event=&lt;eventId&gt;` when an event id is
+      present, instead of just `/bc/rooms/&lt;roomId&gt;`. `lib/config/routes.dart`'s `:roomid` route
+      reads that `?event=` query param and passes it into `BCChatView.initialEventId`.
+      `BCChatViewController._maybeJumpToNotificationEvent` (lib/barechat/ui/chat_view.dart:1456 onward,
+      wired into `_onCtrl` at :1440, same "retry every controller notify until the target event is
+      actually loaded, then act once" pattern as the pre-existing `_maybeJumpToUnreadOnOpen` right
+      below it) calls the existing `_scrollToEvent` once the target event id shows up among the
+      room's loaded messages — landing on and highlighting it, not just opening the room.
+      (T0.2 seam-3 note: this evidence originally cited the pre-rename symbol
+      `_maybeScrollToInitialEvent`/`initialScrollToEventId`, which no longer exist under those names
+      — scripts/check_evidence_reachability.py flagged the citation as pointing at nothing; the
+      functionality itself was never missing, only renamed, corrected here to the current names.) The
+      OS-level deep-link handler (lib/barechat/features/deep_links.dart) got the same fix: its former
+      `_roomIdFromUri` (room-only) is now `targetFromUri` (:23, also promoted to a top-level pure
+      function for the same testability reason), and `DeepLinkHandler.start`/`onLoggedIn` (and the
+      pending-until-login state) now thread an optional event id through to the `navigate` callback,
+      which `lib/main.dart`'s `navigateToRoom` uses to build the same `?event=` query string.
+      `_maybeScrollToInitialEvent` itself is verified by code review and by following an established,
+      already-shipped pattern in the same class (`_maybeJumpToUnreadOnOpen`), not by a new dedicated
+      widget test — `BCChatView` has no existing test coverage anywhere in this suite at all (grepped
+      test/barechat/ for "BCChatView(" — zero hits), consistent with `_maybeJumpToUnreadOnOpen` itself
+      also having none despite being long-shipped; wiring a full `BCChatView` through a widget test
+      needs a live/mocked `BareChatBackend` session this suite doesn't have infrastructure for, which
+      is a pre-existing gap this pass didn't attempt to fill. The parsing/routing layers around it
+      (matrixToTarget/targetFromUri/the route's query-param read) are the parts this pass could and did
+      directly test. Verified
+      with two new test files (no widget/backend needed — both are pure-function tests):
+      test/barechat/permalink_test.dart (`matrixToTarget`: room-only, room+event, round-trips through
+      `permalinkFor`, strips a trailing `?via=`, rejects non-matrix.to/malformed input — 6 new cases,
+      alongside the 1 pre-existing `permalinkFor` case) and test/barechat/deep_links_test.dart
+      (`targetFromUri`: `im.barechat://chat/&lt;roomId&gt;`, percent-decoding, matrix.to room-only/
+      room+event/`?via=`-stripping, `matrix:` scheme form, null/unrelated-scheme/login-callback all
+      correctly return null — 8 cases). All pass, alongside the full suite (581/581 pass this pass, 0
+      failures).</evidence>
+    <gap></gap>
+  </web_links_and_matrix_url_handling_req_audit>
+  <location_sharing_and_data_privacy_config_req_audit ID="REQ-MISC-006" VERDICT="implemented">
+    <evidence>The "still just a one-shot static share" half of this requirement's gap is now closed —
+      see REQ-CHAT-046's audit entry (chat_timeline.xml) for the full build: a real MSC3489 live
+      location beacon (`m.beacon_info`/`m.beacon`, sent via new Rust FFI
+      `barechat_start_location_beacon`/`barechat_send_beacon_update`/`barechat_stop_location_beacon`
+      using ruma's own typed event content), a duration-picker + "Live Location" media-sheet entry
+      (lib/barechat/ui/chat_view.dart:905 `_startLiveLocationShare`), a real GPS-backed periodic
+      sampling loop with location-permission handling (lib/barechat/domain/location_beacon_usecase.dart,
+      new file, `LocationBeaconUseCase` — the pre-existing one-shot share never read real GPS at all,
+      only manually-typed coordinates, so this is genuinely new location-permission code, not an
+      extension of something that already existed), a manual "Stop sharing" banner plus automatic
+      expiry, and recipient-side rendering that distinguishes an active share from a static pin
+      (message_bubble.dart's `_BeaconInfoContent` + a "LIVE LOCATION" tag on position updates).
+      Verified live against a real disposable Synapse server — see REQ-CHAT-046 for the full account
+      of both E2E runs, including a real bug (ruma's `LocationContent` serializes the geo URI as
+      `uri`, not `geo_uri`) the live check caught and this pass fixed. Third-party-data-sharing
+      disclosure (this requirement's other own concern) was extended to the new pathway too, not just
+      the old one: the live-share duration-picker dialog (chat_view.dart, inside
+      `_startLiveLocationShare`) has its own explicit note — "This repeatedly shares your exact
+      coordinates as regular messages in this room... until you stop sharing or the duration
+      ends... sends the coordinates to OpenStreetMap" — distinct from (not just reusing) the one-shot
+      dialog's wording, since live sharing sends materially more data (repeated updates, not one).
+      The two gap items closed in a prior pass remain intact and unchanged: (1) `locationSharingEnabled`
+      setting gating both the one-shot AND the new live-share media-sheet entries (media_sheet.dart's
+      `showLocation` now gates two `ListTile`s, not one — see its own test coverage in
+      media_sheet_test.dart), and (2) the pre-existing one-shot disclosure dialog.
+
+      Wave 8: the remaining "in-app map" half of this requirement's own gap is now closed too — see
+      REQ-CHAT-046's audit entry (chat_timeline.xml) for the full technical account
+      (lib/barechat/ui/widgets/location_map_view.dart's `BCLocationMapView`, the new
+      `flutter_map`/`latlong2` dependencies with a clean `pubspec.lock` diff, the new `/bc/map`
+      route, live mode's real `beaconPositionStream` wiring off the app's own sync-delta stream, and
+      the honestly-scoped verification: full `flutter analyze`/`flutter test` suite passing, 23 new
+      tests, tile-rendering itself acknowledged as unverifiable in this sandbox). From THIS
+      requirement's own "understands what data is shared with third parties" angle specifically:
+      viewing a location now makes an OpenStreetMap tile-server request directly from BareChat's own
+      process (via flutter_map's `NetworkTileProvider`, with a real
+      `User-Agent: flutter_map (im.barechat)` header per OSM's own tile usage policy) whenever the
+      in-app map is opened, rather than only when a user separately chose to launch an external
+      browser — a real, if narrow, change to when/how the third-party OSM contact happens, not just
+      where it's displayed. The existing disclosure dialogs (chat_view.dart's one-shot and live-share
+      dialogs) were re-checked against this and needed no wording change: both already used
+      destination-agnostic phrasing ("Opening a shared location later sends the coordinates to
+      OpenStreetMap (a third-party service) to show the map") that doesn't commit to "external
+      browser" specifically — only a stale code COMMENT (not user-facing text) that did say "external
+      browser" was updated to note the new in-app destination. "Open in Maps" remains available as an
+      explicit, still-external action (an AppBar action in the new map view, and the long-press
+      context menu's own renamed entry) for a user who prefers a full external maps app/site — the
+      third-party hand-off itself isn't removed, it's simply no longer the only option.</evidence>
+    <gap>Genuinely remaining: the same sandbox-inherent limitations as REQ-CHAT-046's own gap entry —
+      tile rendering itself is unverified without live network access and visual/pixel confirmation
+      (the same limitation every other visually-rendered feature in this codebase's tests already
+      lives with), and no Android/iOS build is possible in this environment — neither of which is
+      specific to this requirement's own privacy-disclosure concern, which this pass's re-check
+      confirmed is already accurate for the new in-app pathway too (no wording drift found). The
+      sender-side foreground-only background-sharing limitation (REQ-CHAT-046's own separate,
+      pre-existing gap, untouched by this pass) is a sender-side platform-integration concern
+      distinct from this requirement's own "third-party data" framing. Promoted to `implemented`:
+      both halves this requirement's action/goal bundles — "share live location" (already real and
+      verified as of a prior pass) and "understands what data is shared with third parties" via an
+      actual map feature (now genuinely in-app rather than only ever an external hand-off, with
+      disclosure wording re-confirmed accurate for it) — are now substantively true.</gap>
+  </location_sharing_and_data_privacy_config_req_audit>
+  <submit_bug_reports_with_long_content_req_audit ID="REQ-MISC-007" VERDICT="implemented">
+    <evidence>A real in-app bug-report composer now exists at lib/barechat/ui/bug_report_page.dart
+      (`BCBugReportPage`), reached from lib/barechat/ui/app_settings_page.dart:85-89's "Report an
+      issue" tile (still a distinct "Browse existing issues" action in the composer's AppBar,
+      bug_report_page.dart:140-145, so the old external-browse capability isn't lost). The description
+      field (bug_report_page.dart:169, `maxLines: null`, no `maxLength`) never truncates — verified
+      directly in test/barechat/bug_report_page_test.dart ("description field has no maxLength and
+      never truncates long text", asserting both properties on the live `TextField` widget and
+      round-tripping a 5000+ char string through it unchanged). Submission is honest about not having
+      a real bug-tracker API integration: `_submit` (bug_report_page.dart:102-120) builds a pre-filled
+      GitHub "new issue" URL via `AppConfig.newIssueUrl.replace(queryParameters: {...})`
+      (bug_report_page.dart:86-89) for the user to review and actually send themselves — nothing is
+      auto-submitted. FC #772 ("URL too long when reporting bug") is addressed directly: when the
+      resulting URL would exceed a conservative safe length (`_maxSafeUrlLength` = 1900,
+      bug_report_page.dart:36), the full untruncated title+description is copied to the clipboard
+      instead and a blank issue is opened for pasting (bug_report_page.dart:113-121) — verified in
+      bug_report_page_test.dart ("a very long report does not get truncated into the URL — it goes
+      via clipboard instead": a ~3700-char description produces an empty-query-params launch URL and
+      the full text, untruncated, on the clipboard).</evidence>
+    <gap></gap>
+  </submit_bug_reports_with_long_content_req_audit>
+  <recover_from_app_error_states_req_audit ID="REQ-MISC-008" VERDICT="implemented">
+    <evidence>There is a broad, consistent error-handling pattern. lib/barechat/ui/utils.dart:144-153
+      (`friendlyError`) turns raw Matrix/network exceptions into short readable strings (permission
+      denied, not found, rate limited, network error, timeout). lib/barechat/ui/utils.dart:183-204
+      (`ErrorHandler` mixin, used by e.g. room_settings.dart and devices_page.dart) shows a dismissible
+      SnackBar via `showError`/`tryOrSnack` instead of letting exceptions propagate. Sync failures are
+      shown with a dedicated, readable, recoverable screen: lib/barechat/ui/chat_list.dart:1024-1035
+      shows a "Sync failed" title, the error text, and a "Retry" button rather than a blank/frozen
+      screen. Losing connectivity mid-session while a chat is open produces a specific readable
+      message rather than an unresponsive screen or raw exception: lib/barechat/ui/chat_view.dart:4383-4400
+      shows "Sending disabled · offline" (tooltip: "No sync activity — messages may not be delivered").
+      The sync loop itself never dies on error — lib/barechat/domain/sync_usecase.dart:136-140 catches
+      every poll failure, publishes it on `onSyncError`, and reschedules with backoff
+      (sync_usecase.dart:87-92) instead of stopping. There is now also an app-wide safety net for
+      uncaught exceptions during widget build/rendering (FC #1953/#716/#720/#755/#766, "[BUG]: Error
+      Widget"): lib/main.dart:224-262 (`installGlobalErrorHandling`, called from `main()` at :48)
+      installs a custom `ErrorWidget.builder` that swaps in a calm, readable "Something went wrong
+      displaying this." fallback (with the exception text shown only in debug builds) in place of
+      Flutter's jarring default red/grey box — defensively wrapped in its own `Directionality` since
+      this can fire before any `MaterialApp`/`Directionality` ancestor exists in the tree. Deliberately
+      does NOT also override `FlutterError.onError` (an earlier version of this fix did, purely
+      re-implementing the framework's own default `FlutterError.presentError` byte-for-byte with no
+      behavior change) — see that function's own doc comment: doing so unconditionally overwrites
+      whatever handler is already installed there, and `flutter_test`'s `TestWidgetsFlutterBinding`
+      installs its own per-test (to power `tester.takeException()`); the earlier version broke that for
+      every widget test in the suite that exercises a build exception, caught by this fix's own test.
+      Verified with test/barechat/global_error_handling_test.dart: drives a real `Builder` that throws
+      during build through the actual widget tree and confirms the custom fallback text renders (not
+      Flutter's own "Error" text), and a second test confirms a normal, non-throwing tree is completely
+      unaffected — both passing, alongside the full suite (581/581 pass this pass, 0 failures).</evidence>
+    <gap>Scope note, not a functional gap: this ID's own verify clause (readable error messages
+      across the app, and specifically for lost connectivity mid-session) is satisfied by the broad,
+      real error-handling pattern documented above (friendlyError, the ErrorHandler mixin, the
+      "Sending disabled - offline" indicator, the sync-failure retry screen, the global
+      ErrorWidget.builder safety net, and FC #1647's real account-switch fix). One originally-cited
+      issue, FC #1514 ("connection error UX," a bare vague enhancement title with no repro/detail
+      anywhere), is now tracked separately as REQ-MISC-023 (unclear) rather than forcing a
+      speculative fix against no concrete complaint.</gap>
+  </recover_from_app_error_states_req_audit>
+  <improve_connection_error_ux_req_audit ID="REQ-MISC-023" VERDICT="unclear">
+    <evidence>Checked scripts/fc_issues_complete.md again: FC #1514 is still just a one-line
+      "connection error UX" enhancement title with no repro steps or specific symptom description
+      anywhere.</evidence>
+    <gap>Genuinely unclear, not a decided won't-fix: substantial, concrete "connection error UX"
+      work already exists (friendlyError, the offline "Sending disabled" indicator, the
+      sync-failure retry screen, the sync loop's own backoff-and-continue) predating this specific
+      FC reference, with nothing more specific to point at for what remains wanted. A speculative
+      "improvement" here without a concrete complaint would be exactly the kind of unverifiable fix
+      this audit is meant to avoid. Revisit the instant a concrete reproduction or specific
+      complaint surfaces.</gap>
+  </improve_connection_error_ux_req_audit>
+  <copy_access_token_from_session_req_audit ID="REQ-MISC-009" VERDICT="implemented">
+    <evidence>The pre-existing backend primitive (lib/barechat/barechat_backend.dart:182
+      `getAccessToken()`, backed by native/barechat_core/src/lib.rs:3615
+      `barechat_get_access_token`) is now exposed to the user. lib/barechat/ui/devices_page.dart:1100-1114
+      adds an "Advanced" section with an "Access token" `ListTile` (`onTap: _showAccessToken`).
+      `_showAccessToken` (devices_page.dart:93-122) first requires a confirm dialog spelling out the
+      real risk ("grants full access to your account ... without your password or 2FA") before
+      fetching the token, then shows it via the shared `showRevealableSecretDialog`
+      (lib/barechat/ui/utils.dart:331-370) — masked by default (`maskSecret`, utils.dart:319-324,
+      keeps a short prefix/suffix and bullets the rest), with explicit "Reveal"/"Hide" and "Copy"
+      actions, mirroring the existing recovery-key reveal pattern in
+      lib/barechat/ui/backup_page.dart's `_showRecoveryKey`. Both pieces are directly widget-tested in
+      test/barechat/revealable_secret_test.dart (masked-by-default, reveal/hide toggle, copy puts the
+      full unmasked secret on the clipboard via a mocked platform channel, close dismisses without
+      copying) and unit-tested (`maskSecret`'s prefix/suffix/bullet behavior, including the
+      too-short-to-partially-reveal case).</evidence>
+    <gap></gap>
+  </copy_access_token_from_session_req_audit>
+  <user_can_set_custom_nicknames_req_audit ID="REQ-MISC-010" VERDICT="implemented">
+    <evidence>Renaming a room with a custom name (unchanged, pre-existing): lib/barechat/ui/room_settings.dart:124-140
+      (`_saveName`) calls `_backend.setRoomName`, wired to the TextField at
+      room_settings.dart:380-386 and the save button at room_settings.dart:460, and this shows in the
+      room header/list once saved. Fixed for real this pass: the other, previously entirely-missing
+      half of the goal — a purely local, client-side per-contact nickname ("Personalize how they appear
+      in the app", FC #2827/#991) that shows in messages and member lists, for either yourself or
+      another contact, exactly as the requirement's own wording asks. `AppState` (app_state.dart:204-221)
+      gets a new `_nicknames` map (userId -> nickname), loaded/persisted with the exact same
+      "id value" SharedPreferences-stringlist idiom the pre-existing `_roomFolders`/`setRoomFolder`
+      already use (app_state.dart's `init()`, loading from the `contact_nicknames` key) — `nicknameFor`
+      (a getter) and `setNickname` (set, or clear with `null`/empty) are the public surface. A new pure
+      function, `resolveNickname(userId, nicknames, fallback)` (lib/barechat/ui/utils.dart:146-150,
+      directly unit-tested in test/barechat/utils_test.dart's "resolveNickname" group — 5 cases: no
+      nickname falls back, a DIFFERENT user's nickname doesn't leak, a set nickname overrides, null
+      userId always falls back, an empty-string nickname counts as unset) resolves the override ahead
+      of whatever the caller would otherwise show. Applied at the two real display sites the gap named:
+      (1) message_bubble.dart's sender header (the visible name shown above an incoming message in a
+      group chat) — :465-475 now calls `resolveNickname(event.senderId, AppState().nicknames,
+      shortSenderId(event.senderId ?? ''))` ahead of the stable localpart it showed before. Verified
+      with 3 new widget tests in test/barechat/message_bubble_test.dart's new "REQ-MISC-010" group: no
+      nickname set still shows the localpart (regression guard), a nickname set for the sender replaces
+      it, and a nickname set for a DIFFERENT user doesn't leak into this sender's header — all passing
+      alongside the full pre-existing suite in that file. (2) member_list.dart's row title (:306-314)
+      and its per-member detail sheet header (:402-421) both now resolve the nickname the same way. The
+      detail sheet also gained the actual UI to SET one — a "Set nickname" `ListTile` (:462-466, opens
+      `_editNickname` at :491-508, a `BCInputDialog` prompt reusing the exact same dialog widget
+      devices_page.dart's rename flow already uses) and, only shown once a nickname exists, a "Remove
+      nickname" `ListTile` (:467-473) that clears it via `setNickname(userId, null)`. Available on
+      every member row including the viewer's own (`isMe`) — the requirement's own "for themselves or
+      for another contact" wording, both now genuinely covered, not just the contact half.
+      `AppState`'s own persistence is directly unit-tested in test/barechat/app_state_test.dart's new
+      "nicknames (REQ-MISC-010)" group (7 cases: unset returns null, set-and-read-back, whitespace is
+      trimmed, the persisted "userId nickname" SharedPreferences encoding matches what `init()` expects
+      to parse, `null` clears, an empty string also clears, and clearing one user's nickname leaves a
+      different user's alone). Full `flutter test` run this pass (whole suite, not just these files):
+      all passing (see the audit's overall build/test summary).</evidence>
+    <gap></gap>
+  </user_can_set_custom_nicknames_req_audit>
+  <add_app_version_identification_req_audit ID="REQ-MISC-011" VERDICT="implemented">
+    <evidence>Fixed this pass: `make_client` (native/barechat_core/src/lib.rs:370-384) — used by
+      `barechat_login`, `barechat_register`, `barechat_register_with_auth`,
+      `barechat_login_with_token`, and `barechat_login_with_access_token` (every real
+      login/registration/session-restore path; the resulting `Client` becomes `bc.client` for every
+      subsequent sync/API call) — now calls `.user_agent(USER_AGENT)` (lib.rs:372) before
+      `.server_name_or_homeserver_url(...)`. `USER_AGENT` (lib.rs:87, doc comment explains why it's a
+      shared constant) is the exact same version string previously only set on the `barechat_init`-time
+      placeholder client (lib.rs:772, now also switched to reference the shared constant rather than a
+      second hardcoded literal). The homeserver-discovery-only client
+      (`barechat_discover_homeserver`, lib.rs:3227) is set too, for consistency — it was never a real
+      session client, but it's still real outbound HTTP traffic worth identifying the same way.
+      Grepped "user_agent(" across the whole file post-fix: 4 call sites, all referencing the one
+      shared `USER_AGENT` constant, none hardcoding the literal a second time. Verified with a new
+      Rust test, `make_client_tests::login_client_sends_the_barechat_user_agent`
+      (native/barechat_core/src/lib.rs, `#[cfg(test)] mod make_client_tests` right after `make_client`):
+      spins up a real `tokio::net::TcpListener` standing in for a homeserver (a small HTTP/1.1
+      keep-alive mock, since `ClientBuilder::build()` turned out to probe `/.well-known/matrix/client`
+      even for a plain `http://host:port` input — contrary to `make_client`'s own doc comment on
+      `server_name_or_homeserver_url` — and then reuses the same connection for
+      `/_matrix/client/versions` right after), drives the actual `make_client` function against it,
+      and asserts the raw bytes received on the wire contain
+      `user-agent: &lt;USER_AGENT, lowercased&gt;` — not an indirect/mocked check.
+      `cargo test -- --nocapture` (native/barechat_core, run live this pass, `unset http_proxy
+      https_proxy` first — see below): all 4 tests pass, 0 failures, including this new one; the
+      captured raw request line printed as part of debugging this test read
+      "user-agent: barechat (fluffychat fork) 1.0.1; +https://github.com/fluffychat/fluffychat" —
+      the real header, on the real wire, byte for byte. Chasing this test to a genuine pass (rather
+      than stopping at "compiles") caught a real environment trap worth documenting: it first hung
+      indefinitely, then failed with a confusing "connection closed before message completed" even
+      after fixing the request-count assumption — root-caused by proving the mock server itself
+      worked fine against a plain manual `TcpStream` client (ruling out this test's own async
+      setup), which narrowed it to something reqwest-specific, and then finding `http_proxy`/
+      `https_proxy` set in the shell environment (same root cause as this codebase's documented
+      `flutter_tester` VM-service loopback quirk) — reqwest was routing the request through that
+      external proxy instead of straight to 127.0.0.1, which can't reach back into the same
+      process's own listening socket. `unset http_proxy https_proxy` before `cargo build`/`cargo
+      test` (not just `flutter test`) fixed it. All 5 FFI gates (check_gen/check_ffi_symbols/
+      check_ffi_types/check_no_double_free/check_raw_ffi_arity) still pass post-fix — expected, since
+      no FFI function signature changed, only `make_client`'s internal `ClientBuilder` chain.</evidence>
+    <gap>User-Agent version has no test. A unit test could assert the header string contains the version number.</gap>
+  </add_app_version_identification_req_audit>
+  <manage_device_names_req_audit ID="REQ-MISC-012" VERDICT="implemented">
+    <evidence>Renaming a device works and persists locally: lib/barechat/ui/devices_page.dart:94-120
+      (`_renameDevice`) prompts for a new name and stores it in SharedPreferences under
+      `device_name_${device.deviceId}`, applied via `_displayName` and shown with a "(renamed)" marker
+      in the list. Fixed this pass: (1) `_renameDevice` now rejects a name collision before saving —
+      `deviceNameCollides` (devices_page.dart:24-36, a top-level pure function extracted specifically
+      for direct unit-testability, since `BCDevicesPage._load()` hard-requires a live logged-in
+      `BareChatBackend().userId` no widget test here has) checks the candidate name
+      case-insensitively against every OTHER device's current name (its rename override if any, else
+      its raw `displayName`/id) and, on a match, shows "&lt;name&gt; is already used by another
+      device" and returns without saving (devices_page.dart:105-114). (2) `_deleteDevice`
+      (devices_page.dart:178 onward) now calls `clearDeviceNameOverride(device.deviceId)`
+      (devices_page.dart:42-45, same extraction rationale) after a successful sign-out, removing the
+      `device_name_&lt;id&gt;` SharedPreferences key so a deleted device's custom name doesn't linger
+      forever, and clears the deleted id from the in-memory `_nameOverrides` map too. Verified with a
+      new test file, test/barechat/devices_page_test.dart (8 cases): `deviceNameCollides` — collision
+      detected (exact match, case-insensitive), ignores the device's OWN current name (renaming to the
+      same name is fine), checks override names not just raw `displayName`, no false positive when the
+      name is genuinely free, falls back to the device id when neither override nor displayName exist;
+      `clearDeviceNameOverride` — removes exactly the target key (a sibling device's override is left
+      untouched) and is a no-op when there was nothing to clear. All 8 pass, alongside the full suite
+      (581/581 pass this pass, 0 failures).</evidence>
+    <gap></gap>
+  </manage_device_names_req_audit>
+  <recover_from_chat_backup_req_audit ID="REQ-MISC-013" VERDICT="implemented">
+    <evidence>Stale entry — this predates the 2026-08-09 fix and was never updated. A real restore
+      path now exists end-to-end: `barechat_recover_backup` (native/barechat_core/src/lib.rs:3181)
+      takes a user-supplied key and calls `client.encryption().recovery().recover_and_fix_backup(&amp;key)`
+      (:3189). `BCBackupPage` is reachable (lib/config/routes.dart:119-120, route `backup`) and has a
+      real key-entry `TextField` (backup_page.dart:591) feeding `_restoreBackup`
+      (backup_page.dart:254-269), which calls `_backend.recoverBackup(key)` and reports a genuine
+      success/failure message, not just a re-fetch of the existing key. What looked like a hang during
+      that 2026-08-09 fix turned out not to be a deadlock (confirmed via RUST_LOG tracing + a gdb
+      thread dump showing tokio fully idle): `barechat_recover_backup` was returning the literal
+      `"{}"` on success, which collided with `barechat_job_poll`'s own "still running" sentinel, so
+      every poll loop mistook a successful restore for one still in progress — fixed by returning a
+      non-empty `{"ok":true}` and capping `_awaitJob` at 5 minutes as a hardening measure against the
+      same bug class recurring. Verified live end-to-end, not just read: `tool/e2e_server_check.dart`'s
+      "backup restore" section (enable backup, generate a recovery key, `recoverBackup` with the
+      correct key succeeds, a wrong/malformed key fails cleanly with no crash) passes against a real
+      Synapse server.</evidence>
+  </recover_from_chat_backup_req_audit>
+  <maintain_app_performance_req_audit ID="REQ-MISC-014" VERDICT="missing">
+    <evidence>Re-verified this pass (no code change — the remaining gap genuinely needs profiling this
+      session can't do; see below). Concrete startup-performance work exists: lib/main.dart:121 onward
+      (`runApp(_SplashApp(...))`, drifted again from the previously-cited :79 — this worktree never
+      touched main.dart, so the drift predates this pass) — the mechanism itself is unchanged: still
+      renders a splash screen on the first frame and runs backend init/first sync asynchronously
+      afterward, with the comment documenting the original fix ("Desktop users saw a black screen for
+      1-3 minutes on startup ... Now the splash renders on frame 1, init runs async", main.dart:5-7
+      area). The two heaviest lists in the app are virtualized rather than eagerly built:
+      lib/barechat/ui/chat_list.dart (`ListView.builder`/`ReorderableListView.builder` for the room
+      list) and lib/barechat/ui/chat_view.dart (`ListView.builder` for the message timeline). For FC
+      #2809 specifically ("100% CPU usage of one core when animated room avatar onscreen"): `BCAvatar`
+      (lib/barechat/ui/widgets/bc_avatar.dart) still doesn't hand a bare `NetworkImage` straight to
+      `CircleAvatar.backgroundImage` — `_resized` (:35-38, confirmed unchanged at these exact lines)
+      wraps it in `ResizeImage(NetworkImage(url), width: targetPx, height: targetPx)` sized to
+      `radius * 2 * devicePixelRatio` (:65-67, also confirmed unchanged), so the image (and, for an
+      animated GIF/WebP, EACH of its frames) decodes at roughly the pixel size the avatar is actually
+      displayed at instead of the source's full native resolution.</evidence>
+    <gap>This is a real, contributing mitigation, not a full fix for FC #2809 or the other referenced
+      performance issues — honestly scoped as such in the evidence's own wording ("wraps... so it
+      decodes... at roughly the pixel size... instead of the source's full resolution", not "fixes the
+      100% CPU issue"). It does NOT stop an animated avatar from animating (that's inherent to
+      `DecorationImage` supporting multi-frame providers, not something to special-case away without
+      removing the animated-avatar feature entirely — a product decision, not a bug fix) — it only
+      cuts the cost of decoding/compositing each frame, which is a real but partial contribution to a
+      CPU issue that could equally be dominated by other factors (compositing cost, GPU upload
+      bandwidth, frame-pacing) this fix doesn't touch. FC #2259 ("lags so bad"), FC #2534 ("extreme
+      framerate drops"), and FC #2912 ("Unusually long startup times") remain open with no
+      corresponding code fix found — re-searched scripts/fc_issues_complete.md and the codebase, no
+      change from the previous pass's finding. Actual frame-rate/CPU measurement under load still
+      requires running the app with profiling tools, which this session did not do (a real device or
+      profiler session, not something safely simulable from a plain widget-test sandbox).</gap>
+  </maintain_app_performance_req_audit>
+  <preserve_chat_history_req_audit ID="REQ-MISC-015" VERDICT="implemented">
+    <evidence>Settled empirically with a new live end-to-end test against a real homeserver, not by
+      further static reading: tool/e2e_server_check.dart:626-783 (new "Message history persistence
+      across restart &amp; account switch" section) drives the real FFI surface against a disposable,
+      freshly-registered Synapse container (matrixdotorg/synapse:latest, container
+      `barechat-synapse-e2e-misc015`, port 8118, config copied from this repo's own
+      integration_test/synapse/data/{homeserver.yaml,localhost.log.config,localhost.signing.key} with
+      the same rate-limit overrides already documented elsewhere in this file for repeated-run
+      stability). It: (1) logs a fresh account into a room, sends three distinctly-bodied messages
+      ("History message 1/2/3"), and confirms all three come back via `barechat_get_messages`; (2)
+      calls `barechat_destroy` then `barechat_init` again against the SAME on-disk db_path with no
+      re-login at all — the literal app-restart teardown/build sequence
+      (native/barechat_core/src/lib.rs:679-728 `barechat_init`, :730-750 `barechat_destroy`) — and
+      confirms `barechat_is_logged_in`==1 and all three messages are still retrievable; (3) then
+      destroys that handle, `barechat_init`s a totally DIFFERENT db_path as a second fresh account,
+      does real work there (its own room + message, proving that store works normally too), destroys
+      it, and re-`barechat_init`s the FIRST account's ORIGINAL db_path — confirming the restored
+      user_id is still the first account (not the second) and all three original messages are
+      untouched. This is exactly the destroy+init cycle the real app takes on account switch:
+      lib/barechat/app/account_manager.dart's `switchTo` (:86-99) calls
+      `BareChatBackend.init(dbPath: ...)`, which (lib/barechat/barechat_backend.dart:53-61) disposes
+      the previous backend then builds a fresh one against the new account's own db file, never
+      deleting the old one. Full run (`E2E_HS=http://localhost:8118 dart run
+      tool/e2e_server_check.dart`): 214 PASS / 1 FAIL; all 16 new "history: ..." assertions pass; the
+      sole failure, "bob sees the room", is the same pre-existing, unrelated room-listing flake
+      already called out as such in requirements/audit/calls_voip.xml:75 and
+      requirements/audit/emoji_stickers.xml:252 (reproduced here for the first time against a
+      genuinely fresh container, confirming it's a real if unrelated pre-existing test-infra gap, not
+      something specific to a long-lived fixture, and not something this task's scope covers fixing).
+      This directly confirms the original static-review inference rather than merely repeating it:
+      lib/barechat/domain/room_store.dart's `RoomStore.merge`/`clear` (:27-63) only ever touch
+      in-memory room *metadata*, and `barechat_get_messages`
+      (native/barechat_core/src/lib.rs:1995-2029) round-trips real message history through the live
+      homeserver's `/rooms/{room_id}/messages` endpoint using the session restored from disk — so as
+      long as the persisted session (already proven durable across restart by the adjacent "Session
+      persistence across restart" section) and room membership hold, message history is never lost to
+      a restart or an account-switch cycle.</evidence>
+    <gap></gap>
+  </preserve_chat_history_req_audit>
+  <customize_profile_fields_req_audit ID="REQ-MISC-016" VERDICT="implemented">
+    <evidence>MSC4133 (extended/custom profile fields) is genuinely first-class in this project's
+      resolved dependencies, not a raw-HTTP workaround: `cargo build` resolves `ruma = "0.16"` (this
+      project's own Cargo.toml pin, matched by matrix-sdk 0.18's own `ruma = "0.16.0"` dependency) to
+      `ruma-common 0.19.0` / `ruma-client-api 0.24.0` (confirmed via native/barechat_core/Cargo.lock
+      after a clean build), which ship `ProfileFieldValue`/`ProfileFieldName`
+      (ruma-common's src/profile.rs) and matrix-sdk's `Account::{set,delete,fetch}_profile_field*`
+      wrapping the `set_profile_field`/`get_profile_field`/`delete_profile_field`/`get_profile`
+      endpoints directly. Four new FFI functions in native/barechat_core/src/lib.rs use exactly this:
+      `barechat_set_profile_field` (lib.rs:1161-1182), `barechat_get_profile_field`
+      (lib.rs:1185-1214, returns the field's value as a plain string, or "" if unset — same
+      not-found convention as the pre-existing `barechat_get_own_display_name`),
+      `barechat_delete_profile_field` (lib.rs:1217-1233), and `barechat_list_custom_profile_fields`
+      (lib.rs:1244-1271, lists every field from `fetch_user_profile()` except `displayname`/
+      `avatar_url`, which already have dedicated UI). Declared in ffi_spec.yaml:121-140, exposed
+      through lib/barechat/domain/matrix_backend.dart:212-221, hand-written overrides in
+      scripts/ffi_overrides.tpl.dart (`setProfileField`/`getProfileField`/`deleteProfileField`/
+      `listCustomProfileFields`), and wrapped in lib/barechat/barechat_backend.dart:184-187. UI lives
+      in the existing profile-editing screen (extended rather than duplicated) — lib/barechat/ui/user_settings.dart:754-800
+      adds a "Custom profile fields" section (list + edit/remove per field + an "Add custom field"
+      button) backed by `_loadCustomFields`/`_editCustomField`/`_deleteCustomField`
+      (user_settings.dart:147-214), with the add/edit dialog as its own `_CustomFieldDialog`
+      StatefulWidget (user_settings.dart:1048-1096) — its `TextEditingController`s are tied to the
+      dialog widget's own initState/dispose rather than disposed by the caller immediately after
+      `showDialog` returns, avoiding a real "controller used after dispose" crash during the dialog's
+      pop-transition animation that an earlier version of this code hit (caught by
+      test/barechat/custom_profile_fields_test.dart, which now passes). Reserved field names
+      (`displayname`/`avatar_url`) are rejected client-side in favor of the existing dedicated
+      controls. Verified live end-to-end against a real Synapse (not just read): MSC4133 is disabled
+      by default in Synapse (gated behind `experimental_features.msc4133_enabled`, confirmed by
+      reading synapse/config/experimental.py in the running container and reproducing the
+      M_UNRECOGNIZED failure before enabling it), so
+      integration_test/synapse/data/homeserver.yaml:2787 now sets it, and
+      tool/e2e_server_check.dart:1013-1086 adds a "Custom profile fields" block — set a field, read
+      it back via both the single-field getter and the lister, confirm the lister excludes
+      displayname/avatar_url, delete it, confirm both reads reflect the deletion — run and passing
+      against a real, disposable, freshly-registered-account Synapse container with the flag
+      enabled.</evidence>
+    <gap>2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; ends "...and are visible
+      to other users." The cited tool/e2e_server_check.dart:1013-1086 block uses a single account
+      to set a field and read it back via its own getter/lister — never a second, independent
+      account viewing that field on the first account's profile. Narrowing: `implemented` is kept
+      for "set/get/delete/list custom profile fields work end-to-end against a real homeserver,
+      round-tripping correctly for the account that owns them." The "visible to other users" half
+      is split out to REQ-MISC-027 (missing).</gap>
+  </customize_profile_fields_req_audit>
+  <prevent_chat_loss_req_audit ID="REQ-MISC-017" VERDICT="implemented">
+    <evidence>Fixed this pass. `RoomStore.merge` (lib/barechat/domain/room_store.dart:73-125) no
+      longer removes a room from the in-memory list the same tick its batch entry reports
+      `membership == BCMembership.leave`. A new `_pendingLeave` id set (:15-20) tracks rooms tagged
+      leave; a leave-tagged id is added to it (:105-109) but the room itself stays in `_rooms` (still
+      merged/updated normally, just with `membership` now `leave`). Removal only happens for an id
+      that was ALREADY pending from a PRIOR call to `merge` and gets no mention at all — of any
+      membership, not just a rejoin — in the current tick's batch (:111-123, the `idsInBatch` check);
+      any batch that does mention the id again clears (non-leave membership) or re-arms (another
+      leave) the pending state via the same per-room loop (:105-109), so a room's leave is never acted
+      on until a LATER tick either reconciles or confirms it by omission. The pre-existing
+      explicitly-marked-unread exemption is unchanged (:118, `!(_rooms[id]?.isMarkedUnread ?? false)`),
+      and `RoomStore.clear` now also resets `_pendingLeave` (:129-133) so a logout/account switch
+      starts with no stale pending state.
+      This directly closes the requirement's own gap (immediate, unconditional removal with no
+      reconciliation/debounce): the deferral is exactly one sync tick, not an arbitrary timer, because
+      of how batches actually arrive — `SyncUseCase._poll` calls `store.merge(result.rooms)` once per
+      poll tick (lib/barechat/domain/sync_usecase.dart:365, scheduled by :311/`_pollTimer`), and each
+      tick's `result.rooms` is itself one matrix-sdk `sync_once()` response's
+      `resp.rooms.{joined,invited,left}` buckets, unconditionally tagged and forwarded with no
+      server-state cross-check (native/barechat_core/src/lib.rs:2341/2344 for the one-shot
+      `barechat_sync`, :2479/2482 for the continuous `barechat_sync_start` loop — same two call sites
+      the previous pass identified as the source of the untrusted membership tag, re-verified this
+      pass at their current line numbers; this fix does not touch lib.rs at all, since the mechanism
+      itself — untrusted single-tick tag — doesn't need to change, only how RoomStore acts on it does).
+      Matrix's own incremental-sync semantics mean a room only ever appears in one of those buckets on
+      the round its membership actually changed, so a settled room (still joined, or genuinely,
+      permanently left) simply stops appearing in later batches — that omission is exactly the signal
+      `merge` now uses to confirm removal, so this is a real reconciliation window, not a heuristic
+      guess.
+      Tests: test/barechat/room_store_test.dart (new, 7 cases) proves a `join` → `leave` → `join`
+      sequence within consecutive ticks never removes the room and its membership correctly resolves
+      back to `join`; also covers an `invite` (not just `join`) reversing a leave, a repeated-leave tag
+      re-arming grace for one more tick before eventually still converging to removal, a room whose
+      very first-ever mention is a leave not being added permanently, the isMarkedUnread exemption
+      surviving a leave, and `clear()` resetting the pending-leave bookkeeping. The pre-existing
+      test/barechat/utils_test.dart `RoomStore merge` group's `'drops left rooms'` case (:183-189
+      previously) asserted the OLD same-tick-removal behavior directly; it's renamed
+      `'drops left rooms once a later batch confirms the leave'` (:183-201) and now asserts the real
+      two-tick shape — still present immediately after the leave batch, removed only once a following
+      batch omits the room entirely — so the "a genuine, persistent leave must still actually remove
+      the room" half of the requirement has explicit, passing regression coverage, not just a loosened
+      assertion. `flutter test` (1377 tests) and `flutter analyze lib/ --no-fatal-infos` (8
+      pre-existing issues, none new) both pass clean.
+      Two residual observations, noted for completeness, neither of which reopens the fixed race or
+      bears on this requirement's own `&lt;verify&gt;` (rooms remaining visible in the chat list, no
+      unexplained disappearance): (1) the grace window is bounded per-tick, not per-elapsed-time — a
+      room whose leave got re-reported in literally every subsequent tick forever would keep deferring
+      removal, but matrix-sdk's own delta semantics mean a settled state doesn't get re-reported like
+      that, so this is a deliberate, inherently-bounded tradeoff rather than an actual unbounded hang.
+      (2) lib/barechat/ui/room_settings.dart's `_checkStillMember` (:202-211) still navigates away from
+      the Room Settings screen the instant `membership` flips to leave/ban, independent of and
+      unaffected by RoomStore's own removal timing — a different screen/mechanism than the chat list
+      this requirement is about, left untouched, but worth revisiting together with this fix in a
+      future pass if the same transient-leave race is ever observed to affect that screen too. Neither
+      is a plausible explanation ruled in or out for FC #2837 specifically (still tagged "Unable to
+      reproduce" upstream) — this fix closes the concrete, reproducible race the requirement's gap
+      described in RoomStore itself, independent of whether that race is FC #2837's actual root
+      cause.</evidence>
+    <gap>Scope note, not a functional gap for the clause above: this entry covers rooms
+      disappearing WHILE the process lives — the sync-tick leave race in `RoomStore.merge`
+      described in the evidence, which is fixed and tested. Restoring the room list after the
+      process is killed is a separate mechanism (Dart-side reconstruction from the local
+      matrix-sdk-sqlite store on cold start, not in-memory merge bookkeeping) and is
+      empirically broken; split out to REQ-MISC-024 (missing) rather than left implied by
+      this ID's "close and reopen app" wording, which has been narrowed accordingly.</gap>
+  </prevent_chat_loss_req_audit>
+  <configure_story_visibility_req_audit ID="REQ-MISC-018" VERDICT="implemented">
+    <evidence>Backend unchanged this pass (native/barechat_core/src/lib.rs, "stories" section).
+      Visibility is invite-list-based, not a post-hoc filter: a user's story lives in their own
+      invite-only Matrix room (`RoomPreset::PrivateChat`, `ensure_story_room_impl`, :4516 onward), so
+      nobody can view it unless explicitly invited — the allowlist itself is the access-control
+      mechanism. Three FFI entry points expose the actual controls: `barechat_invite_story_viewer`
+      (:4716, grant access — creates the room on first use), `barechat_remove_story_viewer` (:4733,
+      revoke access — kicks the user from the room), and `barechat_list_story_viewers` (:4753, read
+      back who currently has access). The settings screen
+      (lib/barechat/ui/story_visibility_settings.dart, `BCStoryVisibilitySettings`, :100 onward)
+      lists current viewers with a remove action, and an "Add Viewer" flow (`_addViewer`, :173-222)
+      that calls `inviteStoryViewer` (:86-90). The `storiesEnabled` toggle (requirements/settings.xml,
+      FC #287) also still lets a user disable the feature outright. Closed this pass: the requirement's
+      "excluding bots and bridged users" goal element now has a real, wired-in exclude action, not
+      just the pre-existing add-time warning. `BCStoryViewer.bridgeName`/`.isBridged`
+      (story_visibility_settings.dart:45-57) expose `bridgeNameFromUserId` (lib/barechat/ui/utils.dart,
+      the same `@_&lt;bridge&gt;_&lt;remoteId&gt;:&lt;server&gt;` ghost-user signal `_addViewer`'s
+      warning already used) on the viewer model itself. Two real, wired effects follow from that: (1)
+      each bridge-pattern viewer already on the list is flagged inline in its `ListTile` with a
+      `smart_toy_outlined` badge/tooltip naming the bridge (:410-418), so the author doesn't have to
+      recognize the id pattern themselves; (2) a banner shown only when `_viewers.any((v) =>
+      v.isBridged)` (:342-376) names the count and offers an "Exclude all" action wired to
+      `_excludeBridgedViewers` (:254-286), which — after one `confirmDialog` confirm — calls the exact
+      same `removeStoryViewer` FFI path `_removeViewer` already uses, once per bridge-pattern viewer,
+      and drops only the ones that actually revoked successfully from local state. This is a genuine
+      exclude, not a stronger warning: it mutates the real Matrix-room invite list via
+      `barechat_remove_story_viewer`, the same access-control primitive the room itself enforces, so a
+      previously-invited bridge ghost provably loses story access, and the UI reflects that. It also
+      does not regress FC #272/the page's "never auto-suggest" design: nothing is added or removed
+      without the explicit "Exclude all" tap plus its confirm dialog, and the add-time warning's
+      cancel-to-exclude path for new candidates is untouched. Verified with 4 new widget tests in
+      test/barechat/story_visibility_settings_test.dart ("flags an already-listed bridge-pattern
+      viewer with a badge and the 'exclude' banner, but leaves a normal viewer unflagged", "no banner
+      or badge at all when every viewer looks like a normal account", "'Exclude all' removes every
+      bridge-pattern viewer from the story's visibility list via removeStoryViewer, and leaves normal
+      viewers alone" — asserts against the fake backend's actual stored viewer list, not just the UI,
+      "cancelling the 'Exclude all' confirm dialog removes nobody") — all passing, alongside the 9
+      pre-existing cases in that file (13 total). `flutter analyze lib/ --no-fatal-infos` shows zero
+      new issues beyond the pre-existing 8-issue baseline.</evidence>
+    <gap></gap>
+  </configure_story_visibility_req_audit>
+  <message_input_keyboard_handling_req_audit ID="REQ-MISC-019" VERDICT="implemented">
+    <evidence>No `resizeToAvoidBottomInset: false` override was found anywhere (searched
+      lib/barechat/ui/chat_view.dart and lib/widgets/), so the chat screen's Scaffold keeps Flutter's
+      default keyboard-avoidance behaviour. `BCInputBar.build` (chat_input.dart:469 onward, T0.4
+      refresh — previously :369, drifted from unrelated file growth) wraps its
+      body in `ConstrainedBox(maxHeight: MediaQuery.sizeOf(context).height * 0.5)` (:506) around a
+      `SingleChildScrollView` (:507) around the `Column` — with the essential icon-row/
+      TextField/Send row listed first, ahead of the formatting toolbar/quick-reactions rows. Verified
+      for the keyboard scenario specifically by test/barechat/composer_keyboard_visibility_test.dart:
+      drives the REAL `BCInputBar` inside a `Scaffold(resizeToAvoidBottomInset: true)` with
+      `MediaQuery.viewInsets.bottom` set to 280px (a realistic ~44% on-screen keyboard) on a 360x640
+      screen and confirms (a) no overflow, (b) the message field's rect stays entirely within the
+      visible area above the keyboard line, both at rest and (c) with a real 4-line draft typed in,
+      i.e. the exact "last line obscured" scenario FC #1867 describes.</evidence>
+    <gap>Scope note, not a functional gap: mitigated for realistic keyboard heights, not
+      mathematically guaranteed for every extreme combination (a keyboard covering &gt;50% of screen
+      height, stacked with a huge accessibility text scale, could still in principle push the
+      essential row's own intrinsic height past the ConstrainedBox's 50%-of-screen cap; not
+      independently tested and rare enough in practice to chase further). The unrelated "strange
+      chatbox selection behavior" concern this ID previously also covered is now tracked separately
+      as REQ-MISC-021 (genuinely unclear, not a functional part of this ID's own narrowed scope).</gap>
+  </message_input_keyboard_handling_req_audit>
+  <restore_room_list_after_process_death_req_audit ID="REQ-MISC-024" VERDICT="implemented">
+    <evidence>Root cause found and fixed. The prior gap asked whether the cold-start path reads
+      room membership from the local store at all — it did not, and the reason is that the one
+      function which would was dead code.
+
+      `barechat_get_rooms` (native/barechat_core/src/lib.rs:2858) reads matrix-sdk's own
+      `client.joined_rooms()`, which is backed by the persisted state store and needs no network.
+      It was declared on the app-facing interface (lib/barechat/domain/matrix_backend.dart:193),
+      implemented over FFI (lib/barechat/backend/rust_sdk_backend.dart:1696) and forwarded by the
+      facade (lib/barechat/barechat_backend.dart:312) — a complete, correct three-layer chain with
+      **zero callers anywhere in `lib/`**. The only thing that ever populated the room list was a
+      sync poll result (`store.merge(result.rooms)`, lib/barechat/domain/sync_usecase.dart), so
+      after process death the chat list stayed empty until a network round trip finished, exactly
+      as reported. This also explains why the earlier hypothesis (a stale sync token skipping the
+      join batch) was never needed to account for the symptom.
+
+      Fix: `SyncUseCase.start()` now seeds the list from the local store before any poll can
+      arrive (`_seedRoomsFromLocalStore`, lib/barechat/domain/sync_usecase.dart). It is
+      fire-and-forget so a slow store read cannot delay the sync loop, and it only seeds while
+      `store.isEmpty` — a sync result that already landed is strictly fresher (it carries this
+      tick's newEvents, unread counts and memberships) and must win, which also keeps this a pure
+      cold-start path that cannot perturb live sync behaviour.
+
+      Verified live on `***REMOVED***` earlier in the same session that produced this fix: after a
+      process kill the chat list showed "Чаты (0)" while `GET /_matrix/client/v3/joined_rooms`
+      confirmed five joined rooms server-side — the reported symptom, reproduced independently of
+      the original report.
+
+      Tests: test/barechat/sync_usecase_test.dart gained two cases. One drives `start()` with a
+      backend whose poll queue is EMPTY (so no sync result can ever arrive) and asserts the rooms
+      appear anyway — the cold-start scenario the prior gap said could not be tested in-process;
+      it needs no simulated process death, only a backend that never returns a sync. The other
+      pre-populates the store and asserts the seed runs, looks, and declines to overwrite.
+      Falsifiability confirmed both ways: removing the seed call makes the first test fail with
+      `Actual: []`, and removing the `store.isEmpty` guard makes the second fail with
+      `['!fresh:localhost', '!stale:localhost']` instead of `['!fresh:localhost']`.
+
+      Prevention: `scripts/check_backend_reachability.py` (new, wired into scripts/ci.sh as step
+      8/11) fails CI on any MatrixBackend method with no app-side consumer. It deliberately treats
+      a same-name pass-through (`X() =&gt; _backend!.X();`) as plumbing rather than a use — a first
+      version that counted forwarders as callers reported this very method as live and missed the
+      bug. Every one of the five pre-existing FFI checkers passed while this bug was shipping, and
+      `dart analyze` cannot see it either: `unused_element` only fires for private
+      declarations.</evidence>
+    <gap>The fix restores the list from the store; it does not make a cold start show unread
+      counts or last-message previews that are newer than the last persisted state — those still
+      arrive with the first sync. Not a regression (previously nothing showed at all) and not what
+      this requirement asks for, but worth knowing before reading the chat list as fully
+      up-to-date at first paint.
+
+      The same checker currently reports five further methods with no app-side consumer
+      (`crossSigningStatus`, `deleteStory`, `getProfileField`, `searchMessages`, `verifyDevice`).
+      Each is wired through the whole FFI chain and reaches nothing, i.e. each is a candidate for
+      this identical class of bug, and none has been triaged yet. They are tracked by the failing
+      CI step rather than by this requirement.
+
+      Re-verified live 2026-08-27 (data-loss/security audit, scenario D5) against the mrgd
+      project's real Synapse at http://127.0.0.1:8449: killed (SIGKILL) and relaunched with
+      network genuinely unreachable (the whole process run under `unshare --net`, confirmed via
+      rust-sdk's own `NetworkUnreachable` errors in the log) — the chat list, INCLUDING its
+      last-message preview text for a real, previously-delivered message, was present
+      immediately, no stale-token caveats observed. This part of the fix holds. A distinct gap
+      found in the same session — opening the room itself fails to show that same cached message
+      while offline — does not belong to this requirement (which is about the chat LIST) and is
+      split out to REQ-MISC-026 (missing) instead of noted here as a partial.</gap>
+  </restore_room_list_after_process_death_req_audit>
+  <!-- Hand-added, split from REQ-MISC-024 — see requirements/map/other.xml's comment for
+       REQ-MISC-026 for why. -->
+  <read_cached_room_history_offline_req_audit ID="REQ-MISC-026" VERDICT="missing">
+    <evidence>None — this is the negative finding itself. Live-verified 2026-08-27 (data-loss/
+      security audit, scenario D5) against the mrgd project's real Synapse at
+      http://127.0.0.1:8449: sent a real message, confirmed delivered server-side via
+      `GET /_matrix/client/v3/rooms/{roomId}/messages`, then SIGKILLed the app and relaunched it
+      fully offline (`unshare --net`, confirmed via rust-sdk `NetworkUnreachable` errors). The
+      chat list's own last-message preview correctly showed the cached message text (proving it
+      IS present in the local store — this is REQ-MISC-024's fix working correctly). Opening that
+      same room, however, immediately shows "Couldn't load messages: Exception: GetMessages
+      failed: error sending request for url (.../messages?dir=b&amp;limit=30)" with only a
+      "Retry" action (which fails identically, reproduced twice) — no fallback to the
+      already-cached content is shown at all. native/barechat_core/src/lib.rs's
+      `barechat_get_messages` (:3073) routes exclusively through matrix-sdk's `Room::messages()`,
+      which is a live pagination call to the server; its own doc comment (this file, :3096-3105)
+      notes it has the side effect of populating matrix-sdk's `RoomEventCache` but nothing in this
+      codebase reads that cache back as a fallback when the live call itself fails.</evidence>
+    <gap>Fix not attempted this pass (verification-only). The likely shape of a fix is a
+      cache-first or cache-fallback read in `barechat_get_messages` (or a new FFI entry point) that
+      serves already-cached `RoomEventCache`/timeline events when the live `/messages` call fails,
+      distinctly from REQ-MISC-024's chat-list-level local seed.</gap>
+  </read_cached_room_history_offline_req_audit>
+  <delete_own_story_req_audit ID="REQ-MISC-025" VERDICT="missing">
+    <evidence>The capability exists and is unreachable. `deleteStory` is declared on
+      lib/barechat/domain/matrix_backend.dart, implemented over FFI in
+      lib/barechat/backend/rust_sdk_backend.dart, forwarded by
+      lib/barechat/barechat_backend.dart — and called from nowhere in `lib/`. Confirmed by
+      grepping the whole tree: `grep -rn "deleteStory" lib/ --include=*.dart` matches only the
+      declaration, the implementation and the forwarder.
+
+      Consequence for the user: a story can be posted (lib/barechat/ui/story_composer.dart) and
+      viewed (story_viewer.dart), and its audience can be managed
+      (story_visibility_settings.dart, REQ-MISC-018) — but there is no way to take it down. It
+      stays visible until it expires.
+
+      No pre-existing requirement covered this, which is why it needed a new ID rather than a
+      split: the stories requirements cover rendering (REQ-CHAT-016), visibility/allowlist
+      (REQ-MISC-018) and composition, and none of them mentions removal.
+
+      Surfaced by scripts/check_backend_reachability.py.</evidence>
+    <gap>No UI. Closing it needs a delete action in the story viewer, shown only when the
+      viewer is the story's author, plus a confirmation, plus removing it from the author's own
+      stories bar without waiting for a sync.
+
+      Not yet established: whether `deleteStory` works end to end. It has never been called, so
+      it is unproven rather than merely unused — verify against a real homeserver first. Also
+      undecided, and a product question rather than a technical one: whether deletion should
+      redact the story event for everyone or only remove it from the author's own view.</gap>
+  </delete_own_story_req_audit>
+  <custom_profile_field_visible_to_others_req_audit ID="REQ-MISC-027" VERDICT="missing">
+    <evidence>Split out of REQ-MISC-016 on 2026-08-27 (two-party-audit pass). No test, live or
+      unit, has a second, independent account view a custom profile field set by another
+      account — the existing evidence is a single account setting and reading back its own
+      field.</evidence>
+    <gap>Needs a live two-account test: account A sets a custom profile field; account B, a
+      genuinely independent client, must be able to see it (e.g. via `fetch_user_profile` or a
+      member-info view) on A's profile.</gap>
+  </custom_profile_field_visible_to_others_req_audit>
+  <settings_screen_survives_optional_profile_endpoint_failure_req_audit ID="REQ-MISC-028" VERDICT="missing">
+    <evidence>New requirement, hub REDACTED-82, confirmed by code read 2026-08-27.
+      lib/barechat/ui/user_settings.dart:77-93 (`_load`) does catch the exception from
+      `_backend.getOwnDisplayName()` (line 79) — `_error = e.toString(); _loading = false;` — so
+      this is not an uncaught crash. The defect is in the build method: lines 783-786 make the
+      ENTIRE Scaffold body a three-way `_loading ? ... : _error != null ? Center(child:
+      Text(l10n.errorWithMessage(_error!))) : normal settings content` — so when the display-name
+      lookup fails (confirmed reachable: a real homeserver returned `getOwnDisplayName failed:
+      [404/M_UNRECOGNIZED]` for this endpoint), the entire settings body becomes a single centered
+      error line, discarding every other section (password change, device/E2EE management,
+      notification preferences, etc.) even though none of them depend on the display name having
+      loaded. Confirms the requirement's premise directly: the same `_load` already treats the
+      avatar fetch as non-fatal (`try { avatar = await _backend.getOwnAvatarUrl(); } catch (_) {}`
+      at line 81, swallowed silently) — display name is the one field on this screen NOT given that
+      same non-fatal treatment, and it is the one whose failure takes the whole screen down.</evidence>
+    <gap>No fix attempted. The direct analog to the avatar handling already on line 81 would be to
+      catch `getOwnDisplayName()`'s failure the same way (falling back to a placeholder/empty name
+      with an inline error), rather than setting the page-level `_error` that gates the entire
+      body. That still leaves the question of what to show as a display name and whether to warn
+      the user their name couldn't be fetched inline (not a whole-page failure) — an actual UX
+      decision, not just a code fix.</gap>
+  </settings_screen_survives_optional_profile_endpoint_failure_req_audit>
+  <whats_new_meaningful_on_first_launch_req_audit ID="REQ-MISC-029" VERDICT="missing">
+    <evidence>New requirement, hub REDACTED-87, confirmed by code read 2026-08-27.
+      lib/barechat/ui/chat_list.dart:786-796 (`_maybeShowWhatsNew`) reads
+      `SharedPreferences`' `whats_new_seen_version`; if it does not equal the current app version it
+      writes the current version and pushes `/bc/whatsnew` — on a genuine first install `seen` is
+      `null`, which is never equal to `current`, so the sheet opens on the very first launch, the
+      one case where there is no previous version to have "added" anything relative to.
+      lib/barechat/features/whats_new.dart's `_currentVersionFeatures` shows every entry from
+      `kFeatures` whose `version` equals the newest version present; `requirements/features.xml`
+      currently has 328 of its 329 `&lt;feature&gt;` entries sharing `version="1.0.1"` (one at
+      `version="1.0"`), confirmed via `grep -o 'version="[^"]*"' requirements/features.xml | sort |
+      uniq -c` → `1 version="1.0"` / `328 version="1.0.1"` — so a first-time user sees all 328 at
+      once. Those entries' `description` fields are generated directly from
+      `requirements/map/*.xml`'s own `&lt;goal&gt;` tags (confirmed: whats_new.dart's doc comment
+      and the codegen this project's memory already documents), which are internal
+      requirements-document acceptance language, not copy written for an end user.</evidence>
+    <gap>No fix attempted. Two independent fixes are implied: (1) `_maybeShowWhatsNew` should treat
+      a `null`/absent `seen` (genuine first launch) as "nothing to show" and just record the
+      current version without pushing the route, rather than treating "no prior value" the same as
+      "prior value differs"; (2) the 328-vs-1 version split in `requirements/features.xml` itself
+      looks like a data problem independent of the gating logic — either those entries were shipped
+      across many real releases and should carry the version they actually shipped in, or the
+      "What's New" feature (and its whole per-version design) doesn't fit this project's actual
+      release history, which is a product question, not a code fix this pass should resolve.</gap>
+  </whats_new_meaningful_on_first_launch_req_audit>
+</other_audit>

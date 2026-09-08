@@ -61,3 +61,136 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2017-Present Fabiyamada"
 SPDX-License-Identifier = "CC-BY-4.0"
+
+# The license text itself, duplicated at the repository root the way GitHub
+# expects to find it. LICENSES/AGPL-3.0-or-later.txt is the REUSE copy.
+[[annotations]]
+path = [
+    "LICENSE"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2019-Present Christian Kußowski"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Generated files. Annotated here rather than carrying an inline header,
+# because the generator that produces them would drop that header on its next
+# run — scripts/regen_features.py for requirements/features.xml, tool/gen.dart
+# for lib/barechat/generated/**, and scripts/ffi_autogen.py for autogen.rs.
+[[annotations]]
+path = [
+    "lib/barechat/generated/**",
+    "native/barechat_core/src/autogen.rs",
+    "requirements/features.xml"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Binary golden images, and the configuration of the throwaway containers a
+# few one-off verification rigs under scripts/ stand up (Synapse/Dex configs,
+# their log configs, and the localhost signing keys those containers generate
+# for themselves — test fixtures, not credentials for anything real).
+[[annotations]]
+path = [
+    "test/barechat/goldens/**",
+    "scripts/authtest/dex/**",
+    "scripts/authtest/synapse-email/**",
+    "scripts/authtest/synapse-oidc/**",
+    "scripts/emojitiming/synapse/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Reconciliation reports, one per requirement, written by workers following
+# requirements/reconcile-prompt.md. Annotated here rather than requiring each
+# report to carry a header: they are generated output, and a fleet producing
+# hundreds of them would otherwise silently break this repository's REUSE
+# compliance one file at a time.
+[[annotations]]
+path = [
+    "requirements/reconcile/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Roboto, bundled so every platform renders the same face rather than only
+# Android (where the OS already ships it). Copied from the Flutter SDK's own
+# material_fonts cache; the license text travels with them in
+# assets/fonts/Roboto/Roboto_LICENSE.txt.
+[[annotations]]
+path = [
+    "assets/fonts/Roboto/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Vendored verbatim from flutter_secure_storage_linux's linux/include/ so the
+# REQ-PLAT-007 keyring-corruption harness links against exactly the code the
+# app's own secure-storage plugin uses. BSD-3-Clause requires the copyright
+# notice to be reproduced, and these two files carry no inline header
+# upstream either, so it is reproduced here. json.hpp in the same directory
+# keeps its own MIT header and is deliberately not annotated.
+[[annotations]]
+path = [
+    "scripts/verify-req-plat-007-keyring-corruption/vendor/Secret.hpp",
+    "scripts/verify-req-plat-007-keyring-corruption/vendor/FHashTable.hpp"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2017 German Saprykin"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+# Vendored cargokit build system (flutter_rust_bridge dependency).
+[[annotations]]
+path = [
+    "native/cargokit/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2024-Present JuBanCo"
+SPDX-License-Identifier = "MIT"
+
+# L10N confidence data and triage documents.
+[[annotations]]
+path = [
+    "l10n-bo-confidence.tsv",
+    "requirements/TRIAGE-missing.md"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Temporary developer scripts and scratch files (not part of the release).
+[[annotations]]
+path = [
+    "_check2.sh",
+    "_clean_login.sh",
+    "_drive_login.sh",
+    "_find_check.sh",
+    "_login_try.py",
+    "_pmclear_login.sh",
+    "_submit3.sh",
+    "_submit_login.sh",
+    "login_retry.sh",
+    "devctl-shot.png",
+    "l10n-bo-confidence.tsv",
+    "_st.db",
+    "_st7.db",
+    "_state.db",
+    "_state2.db",
+    "_state3.db",
+    "_state4.db"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
+# Tool configuration (not part of the release).
+[[annotations]]
+path = [
+    ".commandcode/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

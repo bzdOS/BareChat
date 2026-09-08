@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<!--
+  BareChat module requirements: settings.
+
+  One <setting> element per user-facing setting. The codegen (tool/gen.dart)
+  reads this file and generates:
+    * AppState fields + getters + init() reads + setBool cases (settings.g.dart)
+    * the Settings page rows (settings_page.g.dart)
+
+  Adding a setting = adding one <setting> here, then re-running the generator.
+  Issue numbers reference the upstream FluffyChat issue a setting addresses.
+-->
+<module name="settings" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <section id="display" title="Display">
+    <setting key="fontSize" type="double" default="14.5" min="11" max="22"
+      label="Message font size" icon="format_size" />
+    <setting key="compactMode" type="bool" default="false"
+      label="Compact mode" icon="space_dashboard" issue="FC #241" />
+    <setting key="autoImages" type="bool" default="true"
+      label="Auto-load images" icon="image" issue="FC #1747" />
+    <setting key="showCaptions" type="bool" default="true"
+      label="Show image captions" icon="subtitles" issue="REQ-MEDIA-044" />
+    <!-- T0.2 seam-1 fix: was read/written via AppState.boolOf/setBool under
+         this exact key from media_settings.dart's "Show link previews"
+         toggle for a long time, but was never registered here — same
+         REQ-THEME-015 bug class as reduceAnimations/chatBackground below:
+         AppState.init()'s kSettings loop never restored a persisted value
+         on a fresh cold start, so the toggle silently reset to off on every
+         relaunch no matter what the user chose. default="false" preserves
+         the exact effective behavior the missing-registration bug produced
+         (boolOf() always fell back to its hardcoded false) — only the
+         persistence is fixed here, not the out-of-box default, since this
+         checker's job is reachability, not product defaults.
+         page="media": no generic-settings-page row, the hand-crafted
+         SwitchListTile in media_settings.dart is the only UI (matches the
+         page="platform" precedent for reduceAnimations/chatBackground). -->
+    <setting key="linkPreviews" type="bool" default="false" page="media"
+      label="Show link previews" icon="link" />
+    <!-- T0.2 seam-1 fix: identical never-registered-in-kSettings bug as
+         linkPreviews above, for media_settings.dart's "Message preview
+         lines" slider (message_bubble.dart's _ExpandableText truncation
+         line count). The slider UI worked around the bug by special-casing
+         doubleOf('previewLines') == 0 (the only value it could ever
+         silently reset to) to display 2 — default="2" here makes that
+         guard correct instead of load-bearing, and min="1" means doubleOf
+         can never legitimately return 0 again. -->
+    <setting key="previewLines" type="double" default="2" min="1" max="5" divisions="4"
+      page="media" label="Message preview lines" icon="subject" />
+    <!-- T0.2 seam-1 fix: identical never-registered-in-kSettings bug as
+         linkPreviews/previewLines above, for media_settings.dart's "Bubble
+         radius" slider (message bubble corner radius, read at
+         message_bubble.dart via AppState().doubleOf('bubbleRadius')).
+         default="12" matches the == 0 ? 12 : ... fallback the UI used to
+         paper over the bug; min="4" means it can never come back. -->
+    <setting key="bubbleRadius" type="double" default="12" min="4" max="20" divisions="8"
+      page="media" label="Bubble radius" icon="rounded_corner" />
+    <setting key="stickerSize" type="double" default="100" min="50" max="150" divisions="10"
+      label="Sticker size" icon="auto_awesome" issue="FC #2491" />
+    <setting key="chatAvatarSize" type="double" default="16" min="12" max="28" divisions="4"
+      label="Chat avatar size" icon="aspect_ratio" issue="FC #3299" />
+    <setting key="roomListSidebar" type="bool" default="false"
+      label="Room list sidebar on wide screens" icon="view_sidebar" issue="FC #607" />
+    <setting key="sidebarWidth" type="double" default="340" min="260" max="560" divisions="30"
+      label="Room list sidebar width" icon="border_vertical" issue="REQ-THEME-006" />
+    <setting key="spacesSidebar" type="bool" default="false"
+      label="Spaces sidebar (sub-spaces) on wide screens" icon="account_tree" issue="REQ-ROOM-020" />
+  </section>
+
+  <section id="chat" title="Chat">
+    <setting key="hideRead" type="bool" default="false"
+      label="Hide read rooms" icon="mark_email_read" issue="FC #576" />
+    <setting key="hideLowPrio" type="bool" default="false"
+      label="Hide low priority" icon="low_priority" issue="FC #692" />
+    <setting key="publicGroups" type="bool" default="true"
+      label="Public group browsing" icon="group" issue="FC #243" />
+    <setting key="emojiAutocomplete" type="bool" default="true"
+      label="Emoji autocomplete" icon="emoji_emotions" issue="FC #2500" />
+    <setting key="sendReadReceipts" type="bool" default="true"
+      label="Send read receipts" icon="done_all" issue="FC #2563" />
+    <setting key="sendOnEnter" type="bool" default="true"
+      label="Send on enter" icon="keyboard_return" issue="FC #2983" />
+    <setting key="sendTyping" type="bool" default="true"
+      label="Send typing notifications" icon="keyboard" issue="FC #2871" />
+    <setting key="hideStateEvents" type="bool" default="false"
+      label="Hide unimportant state events" icon="visibility_off" issue="FC #615" />
+    <setting key="hideMyAvatar" type="bool" default="false"
+      label="Hide my profile picture" icon="account_box" issue="FC #618" />
+    <setting key="hapticFeedback" type="bool" default="true"
+      label="Haptic feedback" icon="vibration" issue="FC #785" />
+    <setting key="hideAccountEvents" type="bool" default="false"
+      label="Hide account events" icon="visibility_off" issue="FC #765" />
+    <setting key="discordTimestamps" type="bool" default="false"
+      label="Discord-style timestamps" icon="schedule" issue="FC #2680" />
+    <setting key="storiesEnabled" type="bool" default="true"
+      label="Stories" icon="auto_stories" issue="FC #287" />
+    <!-- REQ-CHAT-027 (FC #1590): default true matches the always-visible
+         per-message timestamp BareChat already shows unconditionally today
+         (see message_bubble.dart's timeStr) — registering this at true
+         keeps that behavior for every existing install, and gives the
+         pre-existing "Show timestamps"/"Hide timestamps" chat-menu item
+         (which already read/wrote this exact key, previously a no-op) a
+         real, generated Settings-page counterpart too. Turning it off
+         hides the inline label, only revealing it on hover/tap. -->
+    <setting key="showTimestamps" type="bool" default="true"
+      label="Always show timestamps" icon="schedule" issue="FC #1590" />
+    <!-- REQ-MISC-003 (FC #784, "Allow disabling user status segment in
+         chat list"): default true so the new online-status dot on a direct
+         chat's avatar (chat_list_item.dart) matches the always-on presence
+         dot message_bubble.dart already shows in the timeline
+         (REQ-CHAT-060) — this just lets a user turn the chat-list one back
+         off if they'd rather not see it there. -->
+    <setting key="showOnlineStatusInChatList" type="bool" default="true"
+      label="Show online status in chat list" icon="circle" issue="FC #784" />
+    <!-- REQ-CHAT-042: double-tapping a message currently toggles a 👍
+         reaction (FC #3314, a deliberate, separately-shipped feature) —
+         this requirement's own verify clause instead wants double-tap to
+         offer Edit. Both are real, wanted behaviors that can't share the
+         same unconditional gesture, so this is opt-in: default false keeps
+         FC #3314's react-on-double-tap for every existing install
+         unchanged, and turning it on retargets double-tap to Edit instead
+         (message_bubble.dart's onDoubleTap, still outgoing-only — same as
+         the long-press menu's own Edit entry — so double-tapping someone
+         else's message still just reacts even with this on). -->
+    <setting key="doubleTapToEdit" type="bool" default="false"
+      label="Double-tap to edit instead of react" icon="edit" issue="REQ-CHAT-042" />
+    <!-- REQ-ROOM-032 (FC #2892, "Option to Disable Auto-Accepting Invites"):
+         default false preserves today's always-explicit-Accept/Decline
+         behavior for every existing install. When turned on, a room
+         invitation is silently joined the moment it's seen on sync
+         (SyncUseCase._autoAcceptInvites in sync_usecase.dart) — the same
+         join path _acceptInvite already calls (BareChatBackend.joinRoom) —
+         instead of the invite ever needing a manual tap in chat_list.dart.
+         One blanket toggle for all invites (DMs and group rooms alike): the
+         upstream issue title/history gives no signal that trusted-DM vs.
+         unsolicited-group invites should behave differently, so this
+         doesn't invent an unrequested per-invite-kind distinction. -->
+    <setting key="autoAcceptInvites" type="bool" default="false"
+      label="Automatically accept room invitations" icon="how_to_reg" issue="FC #2892" />
+  </section>
+
+  <section id="privacy" title="Privacy">
+    <setting key="hideRecentsPreview" type="bool" default="true"
+      label="Hide app content in recents" icon="privacy_tip" issue="FC #2453" />
+    <setting key="transparentNavBar" type="bool" default="false"
+      label="Transparent navigation bar (Android)" icon="palette" issue="FC #56" />
+    <!-- REQ-E2EE-005: when on, newly created DMs and rooms are automatically
+         encrypted right after creation (read from SharedPreferences by
+         RustSdkBackend.createRoom's override in ffi_overrides.tpl.dart, which
+         passes it as barechat_create_room's new `encrypt` param) instead of
+         requiring a manual per-room opt-in via Room Settings > Encryption
+         every time. -->
+    <setting key="encryptNewRoomsByDefault" type="bool" default="false"
+      label="Encrypt new direct messages and rooms by default" icon="lock" issue="FC #1796, #2717, #2718, #2857, #2872" />
+    <setting key="locationSharingEnabled" type="bool" default="true"
+      label="Location sharing" icon="location_on" issue="FC #64" />
+  </section>
+
+  <section id="notifications" title="Notifications">
+    <setting key="notifyReactions" type="bool" default="true" page="notifications"
+      label="Notify on reactions" icon="emoji_emotions" issue="FC #2220" />
+    <setting key="showContent" type="bool" default="true" page="notifications"
+      label="Show message content" icon="visibility" issue="FC #49, #1588" />
+    <setting key="badgeCount" type="bool" default="true" page="notifications"
+      label="Badge count" icon="badge" issue="FC #3296" />
+    <setting key="notifyAvatarChanges" type="bool" default="true" page="notifications"
+      label="Notify on avatar changes" icon="wallpaper" issue="FC #2251" />
+    <setting key="notifyEdits" type="bool" default="true" page="notifications"
+      label="Notify on message edits" icon="edit" issue="FC #3130" />
+    <setting key="notifyRedactions" type="bool" default="true" page="notifications"
+      label="Notify on deleted messages" icon="delete" issue="FC #566, #2914" />
+    <setting key="notifyDirectMessages" type="bool" default="true" page="notifications"
+      label="Notify for direct messages" icon="person" issue="FC #2764" />
+    <setting key="notifyGroupRooms" type="bool" default="true" page="notifications"
+      label="Notify for group rooms" icon="forum" issue="FC #2878" />
+    <setting key="notifyFirstUnreadOnly" type="bool" default="false" page="notifications"
+      label="Notify for first unread message only" icon="mark_email_unread" issue="FC #2548" />
+    <setting key="pollIntervalSeconds" type="double" default="1" min="1" max="10" divisions="9" page="notifications"
+      label="Sync check interval (seconds)" icon="schedule" issue="FC #2919" />
+    <setting key="showUnverifiedDevicesWarning" type="bool" default="true"
+      label="Warn about unverified devices" icon="verified_user" issue="FC #3185" />
+    <!-- REQ-E2EE-012: a middle ground between the full sentence-length
+         warning above and hiding it outright via showUnverifiedDevicesWarning
+         — collapses it to a small badge (still visible, still says how many
+         devices are unverified) instead of removing the security signal
+         entirely. -->
+    <setting key="compactUnverifiedDevicesWarning" type="bool" default="false"
+      label="Show unverified devices as a subtle badge" icon="shield" />
+  </section>
+
+  <setting key="oledMode" type="bool" default="false"
+    label="OLED dark mode" icon="dark_mode" page="platform"
+    issue="FC #3289" />
+
+  <!-- REQ-PLAT-005 (#3319): "system"|"dark"|"light" — applied to the Linux
+       GTK window chrome via WindowTheme.apply (im.barechat/window_theme
+       MethodChannel, handled natively in linux/my_application.cc). No-op on
+       every other platform. -->
+  <setting key="windowTheme" type="string" default="system"
+    label="Window theme" icon="palette" page="platform"
+    issue="FC #3319" />
+
+  <!-- REQ-PLAT-005 (#3319 remainder): convergent/mobile-Linux mode — hides
+       the GTK header bar (or, on the traditional-titlebar fallback path,
+       disables server-side window decorations) via AutoHideTitlebar.apply
+       (im.barechat/auto_hide_titlebar MethodChannel, handled natively in
+       linux/my_application.cc). No-op on every other platform. -->
+  <setting key="autoHideTitlebar" type="bool" default="false"
+    label="Auto-hide title bar" icon="fullscreen" page="platform"
+    issue="REQ-PLAT-005" />
+
+  <!-- REQ-THEME-015: was previously read/written via AppState.boolOf/setBool
+       under this exact key from theme_settings.dart's "Reduce animations"
+       toggle, but was never registered here — meaning AppState.init()'s
+       kSettings loop never restored a persisted value on a fresh cold
+       start (boolOf() silently fell back to its hardcoded `false` default
+       every launch, even after the user turned it on and it was written to
+       SharedPreferences). page="platform" matches oledMode above: no
+       generic-settings-page row (the hand-crafted SwitchListTile in
+       theme_settings.dart is the only UI), just correct persistence. -->
+  <setting key="reduceAnimations" type="bool" default="false"
+    label="Reduce animations" icon="motion_photos_off" page="platform"
+    issue="REQ-THEME-015" />
+
+  <!-- Incidental fix, same bug class discovered while investigating
+       REQ-THEME-015's settings-persistence gap: "chatBackground" (the chat
+       background color preset index, set/read via AppState.setDouble/
+       doubleOf from theme_settings.dart's background swatches and consumed
+       at chat_view.dart's `AppState().doubleOf('chatBackground')`) had the
+       identical never-registered-in-kSettings bug — a chosen custom chat
+       background silently reset to default (0) on every cold start. Same
+       page="platform" treatment: persisted correctly now, still only
+       exposed via the existing hand-crafted swatches, no new generic row. -->
+  <setting key="chatBackground" type="double" default="0" min="0" max="6"
+    label="Chat background" icon="wallpaper" page="platform" />
+
+  <!-- REQ-CALL-003: Jitsi server domain + TURN server settings for group
+       calls and firewall traversal. "string" is a codegen type added
+       alongside "bool"/"double" specifically for these (tool/gen.dart's
+       _genSettings, BcSettingRow.stringDefault, bcReadString) — every prior
+       setting in this file was bool/double, but a homeserver domain or a
+       turn: URL is inherently free text. -->
+  <section id="calls" title="Calls">
+    <setting key="jitsiDomain" type="string" default="meet.element.io"
+      label="Jitsi server domain" icon="video_call" issue="FC #232, #233, #521" />
+    <setting key="turnServerUrl" type="string" default=""
+      label="TURN server URL (e.g. turn:example.org:3478)" icon="dns" issue="FC #1685" />
+    <setting key="turnServerUsername" type="string" default=""
+      label="TURN server username" icon="person" issue="FC #1685" />
+    <setting key="turnServerCredential" type="string" default=""
+      label="TURN server credential" icon="key" issue="FC #1685" />
+  </section>
+</module>

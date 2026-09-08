@@ -1,0 +1,222 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#!/usr/bin/env python3
+"""Refuse to publish a tree that names a private deployment.
+
+Adapted for BareChat from the same gate in a sibling repository. This one is
+published, so the sweep runs before a push rather than after a leak.
+
+Not a secret scanner: no key, token or password value has ever been committed
+here. This guards a different and easier-to-miss class -- a *current map of a
+running deployment*. Host addresses, the port layout, the paths and modes of
+the files that hold secrets, and the internal layout of the operator's hub are
+worth more to an attacker than to a reader, and they leak by being written down
+next to the code they describe.
+
+Two things this exists because of, both real:
+  * "which files are withheld" was mistaken for "where the private content is",
+    so a scrub driven by a file-list diff missed the most sensitive file in the
+    repository and left the same content alive in a staying file's history;
+  * deleting a file does not remove its content from history.
+So this checks CONTENT, and `--history` checks every commit, not just the tree.
+
+Modes and their limits, stated because a gate trusted beyond its reach is worse
+than none:
+  * default -- scans TRACKED files in the working tree. An untracked file is
+    invisible to it, which is correct for a pre-push gate (untracked files are
+    not pushed) and wrong if you expect a general scanner. Verified in both
+    directions: it reports a staged offender and passes a clean tree.
+  * --history -- scans every commit reachable from HEAD via git ls-tree.
+
+Exit 0 clean, 1 on a finding, 2 on a usage error.
+"""
+import re, subprocess, sys
+
+# Structural rules, deliberately not a list of literals we have already leaked.
+# A gate whose patterns name the specific host, file and account it is guarding
+# publishes a map of them the moment the gate itself is published -- and it can
+# only ever catch the mistakes already made. These describe SHAPES instead, so a
+# new host or a new credential trips them without anyone updating this file.
+# Paths whose content is not ours to judge. Third-party server configuration ships
+# with reserved-range blocklists (RFC 1918, RFC 6598, RFC 5737, 192.88.99.0/24 …)
+# and with the vendor's own placeholder secrets; flagging those is the checker
+# reporting its input format as a defect, which is how a checker gets deleted.
+# Test fixtures use deliberately fake home directories for the same reason.
+SKIP_PREFIXES = (
+    'target/', 'build/', '.dart_tool/', 'ios/Pods/', 'android/.gradle/',
+    'integration_test/synapse/', 'scripts/authtest/', 'scripts/emojitiming/',
+    'scripts/verify-req-plat-007-keyring-corruption/',
+)
+# Fake-by-design values: a throwaway local Synapse's password is not a
+# credential, and /home/me is not anyone's home directory.
+FIXTURE_VALUES = (
+    'provided-by-your-issuer', '/home/me/', 'e2ee-race-diag', 'EmojiTiming123',
+    'REPLACE_ME', 'changeme', 'your-', 'example.com',
+    '8.8.8.8',   # Google's public resolver: a well-known service, not a machine
+    'e2ee-rootcause-diag',
+    '/org/freedesktop/',   # a D-Bus object path, not a filesystem location
+    # REQ-CHAT-064/065 regression tests' throwaway accounts against the same
+    # disposable mrgd homeserver the e2ee diagnostics above already use.
+    'repro-pw',
+    # REQ-E2EE-017/018/019's two-process acceptance harnesses
+    # (native/barechat_core/examples/racefix_*.rs). Same disposable homeserver,
+    # same `bc_`-prefixed throwaway accounts created and abandoned by the test
+    # itself. Listed individually rather than allowlisting the whole examples/
+    # directory, because a directory-wide exemption would also hide a REAL
+    # credential someone pastes there later — which is the only thing this
+    # check exists to catch.
+    'e2ee-backup-race-pw-1!',
+    'e2ee-sas-race-pw-1!',
+)
+
+SAFE_IPV4 = re.compile(
+    r'^(?:127\.|0\.0\.0\.0|255\.|224\.|239\.|169\.254\.'
+    r'|192\.0\.2\.|198\.51\.100\.|203\.0\.113\.'      # RFC 5737 examples
+    r'|10\.0\.0\.|192\.168\.1\.|172\.16\.0\.)'          # generic doc LANs
+)
+PATTERNS = [
+    # any absolute path under a user's home on a specific machine
+    (r'/root/(?!\.\.\.)[A-Za-z0-9_.-]+', 'host-local path under /root'),
+    (r'/home/[A-Za-z0-9_.-]+/', 'host-local path under /home'),
+    # an agent session scratchpad -- always machine- and session-specific
+    (r'/tmp/(?:claude|opencode)-?\d*/[A-Za-z0-9_./-]+', 'agent session path'),
+    # A credential assigned a QUOTED literal. The value must be quoted and must
+    # not start with $ or a call: `let token = headers.get(..)` is a variable
+    # binding, not a secret, and an earlier version of this rule flagged
+    # eighteen of those. A checker that cries wolf gets switched off, so the
+    # rule is narrow on purpose and OBVIOUS_DUMMY below carves out fixtures.
+    (r'(?i)\b(?:pass(?:word)?|secret|token|api[_-]?key)\s*[:=]\s*'
+     r'["\'][^"\'$<>{}\n]{6,}["\']', 'literal credential'),
+    # An ABSOLUTE path into a directory that exists to hold credentials. Relative
+    # or bare filenames are excluded: `node_ed25519.key` in the data directory is
+    # a name in code, not a location on someone's disk.
+    (r'/(?:[A-Za-z0-9_.-]+/)*(?:secrets?|artefacts?)/[A-Za-z0-9_.-]+',
+     'absolute path into a secret store'),
+    # A path under notes/ names a record kept outside this repository. Harmless
+    # on its own and still worth refusing: it is how the naming of the private
+    # records ends up published, one incidental mention at a time.
+    (r'\bnotes/[A-Za-z0-9_.-]+\.md\b', 'reference to a record kept outside this repository'),
+]
+
+# Fixture values: present on purpose and not a disclosure.
+OBVIOUS_DUMMY = re.compile(r'(?i)test|example|dummy|changeme|placeholder|xxxx|redacted')
+# A literal credential inside a test is a fixture. This narrows the credential
+# rule only -- every other rule still applies to test files, because a real host
+# address in a test is exactly as published as one in main.rs.
+TEST_FILE = re.compile(r'(?:^|/)tests?/|_test\.[a-z]+$|(?:^|/)test_')
+COMPILED = [(re.compile(p), why) for p, why in PATTERNS]
+IPV4 = re.compile(r'\b\d{1,3}(?:\.\d{1,3}){3}\b')
+# Ranges that cannot be a specific machine anywhere: private, CGNAT, link-local,
+# multicast, benchmarking, 6to4 relay, documentation. Kept separate from
+# SAFE_IPV4's short allow-list so the reason for each exemption stays readable.
+RESERVED_IPV4 = re.compile(
+    r'^(?:10\.|127\.|0\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.'
+    r'|192\.168\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.'
+    r'|198\.1[89]\.|192\.88\.99\.|192\.0\.[02]\.|198\.51\.100\.'
+    r'|203\.0\.113\.|22[4-9]\.|23\d\.|24\d\.|25[0-5]\.)')
+# A four-part version is shaped exactly like an address. `version: 1.0.1.0` in a
+# pubspec is not a host, and treating it as one is the checker mistaking its own
+# input format for a defect again.
+VERSION_CTX = re.compile(r'(?i)version|build|sdk|ndk|agp|gradle|\+\d')
+
+# A path inside a container image or a CI runner definition is not a path on
+# anyone's machine: `/root/.cargo` in a Dockerfile is the IMAGE's cargo home, and
+# rewriting it broke PATH in the image the first time this gate was run here.
+IMAGE_FILE = re.compile(r'(?:^|/)(?:Dockerfile[^/]*|.*\.dockerfile)$|^\.github/')
+
+
+def scan_tree(rev=None):
+    if rev:
+        files = subprocess.run(['git','ls-tree','-r','--name-only',rev],
+                               capture_output=True, text=True).stdout.split('\n')
+    else:
+        files = subprocess.run(['git','ls-files'], capture_output=True, text=True).stdout.split('\n')
+    bad = []
+    for f in files:
+        # This file lists the patterns, so it matches every one of them. An
+        # earlier tool in this project reported itself as a finding for exactly
+        # this reason; a checker that cries wolf about itself gets switched off.
+        if (not f or f.endswith('check_no_private.py')
+                or f.startswith(SKIP_PREFIXES)):
+            continue
+        if rev:
+            r = subprocess.run(['git','show',f'{rev}:{f}'], capture_output=True)
+            if r.returncode: continue
+            try: t = r.stdout.decode()
+            except UnicodeDecodeError: continue
+        else:
+            try: t = open(f, encoding='utf-8').read()
+            except (OSError, UnicodeDecodeError): continue
+        is_test = bool(TEST_FILE.search(f))
+        is_image = bool(IMAGE_FILE.search(f))
+        for rx, why in COMPILED:
+            if why == 'literal credential' and is_test:
+                continue
+            if why.startswith('host-local path') and is_image:
+                continue
+            for m in rx.finditer(t):
+                hit = m.group(0)
+                if OBVIOUS_DUMMY.search(hit):
+                    continue
+                # A fixture value is fake by design. Checked against the hit AND
+                # its surrounding text, because the pattern often matches only
+                # part of what makes it obviously fake: the rule for a
+                # /home/<user>/ path matches "/home/me/" without seeing the test
+                # that owns it, and the credential rule matches the assignment
+                # without seeing the throwaway server it is for.
+                ctx = t[max(0, m.start() - 80):m.end() + 80]
+                if any(v in hit or v in ctx for v in FIXTURE_VALUES):
+                    continue
+                line = t[:m.start()].count('\n') + 1
+                bad.append((f, line, hit, why))
+                break
+        # Any IPv4 that is not loopback, a documentation range or a generic
+        # private example is an address of a real machine.
+        for m in IPV4.finditer(t):
+            if SAFE_IPV4.match(m.group(0)):
+                continue
+            # A reserved/documentation range in any file: not a machine.
+            if RESERVED_IPV4.match(m.group(0)):
+                continue
+            ctx = t[max(0, m.start() - 60):m.end() + 30]
+            if VERSION_CTX.search(ctx):
+                continue
+            if any(v in m.group(0) or v in ctx for v in FIXTURE_VALUES):
+                continue
+            line = t[:m.start()].count('\n') + 1
+            bad.append((f, line, m.group(0), 'address of a specific machine'))
+    return bad
+
+def main(argv):
+    if len(argv) > 1 and argv[1] not in ('--history',):
+        print(__doc__); return 2
+    if len(argv) > 1:
+        revs = subprocess.run(['git','rev-list','HEAD'], capture_output=True, text=True).stdout.split()
+        total = 0
+        for rev in revs:
+            for f, line, hit, why in scan_tree(rev):
+                print(f'{rev[:9]} {f}:{line}: {why}: {hit}'); total += 1
+            # Commit messages are published with the tree. Three of them here
+            # named a private path while every file in every tree was clean, so
+            # a file-only scan reported a clean history that was not one.
+            msg = subprocess.run(['git','log','-1','--format=%B',rev],
+                                 capture_output=True, text=True).stdout
+            for rx, why in COMPILED:
+                m = rx.search(msg)
+                if m and not OBVIOUS_DUMMY.search(m.group(0)):
+                    print(f'{rev[:9]} (commit message): {why}: {m.group(0)}'); total += 1
+            for m in IPV4.finditer(msg):
+                if SAFE_IPV4.match(m.group(0)):
+                    continue
+                print(f'{rev[:9]} (commit message): address of a specific machine: '
+                      f'{m.group(0)}'); total += 1
+        print(f'\ncheck_no_private: {len(revs)} commit(s) scanned, {total} finding(s)')
+        return 1 if total else 0
+    bad = scan_tree()
+    for f, line, hit, why in bad:
+        print(f'{f}:{line}: {why}: {hit}')
+    print(f'\ncheck_no_private: {len(bad)} finding(s) in the working tree')
+    return 1 if bad else 0
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))

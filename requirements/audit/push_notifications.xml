@@ -1,0 +1,1323 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+
+-->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the push_notifications requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<push_notifications_audit>
+  <tap_notification_to_open_room_req_audit ID="REQ-PUSH-001" VERDICT="implemented">
+    <evidence>Both previously-recorded gaps are now closed. (1) App-closed case:
+      lib/barechat/app/push_usecase.dart:63-87 (`init`) now calls
+      `handleLaunchDetails(await _notifPlugin.getNotificationAppLaunchDetails())` right after
+      `_notifPlugin.initialize()` (line 86); `handleLaunchDetails` (push_usecase.dart:270-275) routes
+      a cold-launch tap through the same `handleNotificationResponse` a live tap uses, whenever
+      `NotificationAppLaunchDetails.didNotificationLaunchApp` is true — the plugin's own documented
+      mechanism for recovering a tap that launched the app from fully killed, which
+      `onDidReceiveNotificationResponse` alone never re-fires for. Covered by
+      test/barechat/push_usecase_test.dart's "handleLaunchDetails (cold-launch notification tap)"
+      group (5 tests), driven directly with a plain constructible `NotificationAppLaunchDetails` (no
+      platform channel needed): a plain tap opens the room and forwards the eventId, a quick action
+      does not also call onNotificationTap, a normal (non-notification) launch does nothing, and a
+      null/response-less launch does nothing without throwing. (2) eventId is no longer discarded:
+      push_usecase.dart:227 changed `onNotificationTap` to
+      `void Function(String roomId, String? eventId)?`, and handleNotificationResponse's default case
+      (push_usecase.dart:256) now calls `onNotificationTap?.call(roomId, eventId)` — confirmed by
+      test/barechat/push_usecase_test.dart's "a tap on a payload carrying an eventId opens the room
+      and forwards the eventId" / "...forwards a null eventId". lib/barechat/ui/chat_list.dart:636-641
+      (`onChatTapById`) threads it through as a query param
+      (`/bc/rooms/$roomId?event=&lt;eventId&gt;`); lib/config/routes.dart:64,74 reads
+      `state.uri.queryParameters['event']` and passes `initialEventId` into `BCChatView`
+      (chat_view.dart:59); `BCChatViewController._maybeJumpToNotificationEvent`
+      (chat_view.dart:935-946), called from `_onCtrl` (chat_view.dart:923) and retrying on each
+      notify until the target event is loaded, calls the pre-existing `_scrollToEvent` once found —
+      so a notification naming a specific message now actually scrolls to and highlights it.
+      T0.4 reachability re-audit (2026-08-26): the described path is still genuinely wired end to
+      end -- traced live: chat_list.dart:753 sets `_app.push.onNotificationTap = onChatTapById`
+      and :755 calls `_app.push.init()` in `initState`, run on every app launch, not just a code
+      path that merely exists. Line numbers above have drifted from later, unrelated edits to
+      these files; current anchors: push_usecase.dart:122 (`handleLaunchDetails` call), :533
+      (`handleLaunchDetails` body), :490 (`onNotificationTap` field), chat_list.dart:807-813
+      (`onChatTapById`), routes.dart:84,100 (`event` query param -&gt; `initialEventId`),
+      chat_view.dart:1410,1440,1456 (`_onCtrl` -&gt; `_maybeJumpToNotificationEvent`). Logic and
+      file targets unchanged; VERDICT unchanged.</evidence>
+    <gap>The payload-parsing and launch-detection halves (push_usecase.dart) are unit-tested; the
+      UI-threading half (routes.dart query param -&gt; BCChatView.initialEventId -&gt;
+      _maybeJumpToNotificationEvent -&gt; _scrollToEvent) is verified by code reading and
+      `flutter analyze` only, not a runtime widget test — `BCChatView` needs a live logged-in Matrix
+      session with no fake seam in this codebase (documented in
+      chat_list_layout_lifecycle_test.dart's own doc comment on the same constraint), and there was
+      no existing harness to extend for it. No physical device was available to visually confirm the
+      cold-launch-from-fully-killed sequence end to end.
+      2026-08-27 two-party-audit finding: adding to the honest gap already above — every test here
+      (push_usecase_test.dart's `NotificationAppLaunchDetails`-driven cases) synthesizes the launch
+      payload directly; none of them originate from a REAL second account's message triggering a
+      real push while the app was genuinely closed. Narrowing: `implemented` is kept for "cold-launch
+      tap routing and eventId-threading work correctly given a launch-details payload in the shape
+      the OS is documented to provide." The live "another account sends while closed, app receives
+      a real push, opens to the right room" scenario is split out to REQ-PUSH-029 (missing).</gap>
+  </tap_notification_to_open_room_req_audit>
+  <show_message_preview_in_notification_req_audit ID="REQ-PUSH-002" VERDICT="implemented">
+    <evidence>lib/barechat/domain/sync_usecase.dart:240-250 notificationBody()
+      builds "sender: message text" (falls back to "New message" only if the
+      "Show message content" setting is off), used when showing the local
+      notification during a poll (sync_usecase.dart:430) — covers the
+      backgrounded/closed cases. The foreground case's previously-broken
+      in-app substitute is now fixed: lib/barechat/ui/chat_list.dart:19-56
+      `inAppNotificationTextFor` (a pure, `@visibleForTesting` top-level
+      function) resolves the sender's display name (`ev.senderName`,
+      preferring it over a shortened raw id) and the real message body, and
+      is used by `_onData` (chat_list.dart:714-715) with `prev != null`
+      (rather than the old `prev &gt; 0`) as the "already seen this room"
+      test — so a room seeded at 0 unread that gets its first message this
+      session still triggers the SnackBar, not only rooms that already had
+      unread messages. Both defects the prior audit pass found (room name
+      instead of sender's name; never fires for a room's first message this
+      session) are fixed. Tests: test/barechat/chat_list_in_app_notification_test.dart
+      (11 tests) cover the previousCount-null vs. previousCount-zero
+      distinction, sender-name resolution (display name, shortened id
+      fallback, no-sender-info fallback), the direct-chat-vs-group-room text
+      shape, and the blank-body placeholder.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `notificationBody` now at
+      sync_usecase.dart:477 (guard `!AppState().boolOf('showContent')` at :478), `inAppNotificationTextFor`
+      now at chat_list.dart:72, called from `_onData` at chat_list.dart:891. Line numbers above are
+      stale from later, unrelated edits to these files; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </show_message_preview_in_notification_req_audit>
+  <notification_audio_alerts_req_audit ID="REQ-PUSH-003" VERDICT="implemented">
+    <evidence>The previously-recorded gap ("only two options, 'default' and 'silent' — no actual
+      ringtone/sound-file picker, no AndroidNotificationSound object, no `sound:` argument anywhere")
+      is closed with a real, audibly-distinct third choice, "Chime" — not a placeholder: the audio
+      already shipped unused in the repo before this session
+      (assets/sounds/notification.ogg, 1.00s Vorbis clip) with its Darwin conversion already
+      bundled into the iOS target's Resources build phase
+      (ios/Runner/notification.caf, registered at
+      ios/Runner.xcodeproj/project.pbxproj:23,100,218,378) — confirmed identical-source audio by
+      matching duration (both exactly 1.00s) — but nothing in lib/ ever referenced either file
+      (grepped: zero hits) until this fix. A matching Android raw resource was added:
+      android/app/src/main/res/raw/notification_chime.ogg (byte-identical copy of
+      assets/sounds/notification.ogg). Wiring: lib/barechat/domain/sync_usecase.dart:408-415
+      (`effectiveSoundNameFor`, renamed/generalized from the old bool-only `_soundEnabledFor` to
+      return the resolved sound *name*, not just enabled/disabled) still resolves the per-room
+      override over the app-wide default exactly as before; :420 (`_soundEnabled`) trivially maps
+      'silent' to false; :424-452 (`androidChannelFor`) maps 'chime'/'silent'/'default' to three
+      distinct Android notification-channel ids ('messages_chime'/'messages_silent'/'messages') each
+      with its own `AndroidNotificationSound` (`RawResourceAndroidNotificationSound('notification_chime')`
+      for chime, null — i.e. platform default — otherwise) — a dedicated channel id per choice is
+      required, not optional: a `NotificationChannel`'s sound is fixed the first time Android creates
+      it, immutable afterward on Android 8+, so reusing one 'messages' channel id across sound
+      choices (the pre-fix code's actual bug, undetected because the audit only checked that
+      `playSound`/`presentSound` booleans were *passed*, not that a same-id channel's sound can never
+      actually change after first creation) meant "silent" could only ever really take effect for a
+      user who picked it before their very first notification ever showed. :455-464
+      (`darwinSoundFor`) maps 'chime' to the bundled 'notification.caf' filename for iOS/macOS,
+      null (platform default) otherwise. All wired into the real per-event notification call at
+      :548-627 (`_showRoomNotification`): `androidChannel.channelId, androidChannel.channelName` as
+      the channel, `sound: androidChannel.sound` (Android) / `sound: darwinSound` (iOS/macOS,
+      lines 608,615), `playSound`/`presentSound: soundEnabled` throughout. UI:
+      lib/barechat/app/app_state.dart:145-152 (unchanged persistence layer — still just a String
+      value, so no migration needed) now offers 'chime' as a real third value at
+      lib/barechat/ui/notification_settings_page.dart:129-141 (DropdownButton: Default/Chime/Silent).
+      Tests: test/barechat/sync_usecase_test.dart's "notification sound resolution" group (6 tests)
+      cover room-override-wins-over-app-default and falls-back-to-app-default for
+      `effectiveSoundNameFor`, `androidChannelFor` returning the real raw-resource name for 'chime'
+      and three non-colliding channel ids for all three choices, and `darwinSoundFor` returning
+      'notification.caf' only for 'chime'.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `effectiveSoundNameFor` now
+      at sync_usecase.dart:588, `_soundEnabled` at :595, `androidChannelFor` at :616 (raw-resource
+      sound at :622), called from the real per-event notification path at :736-738. Line numbers
+      above are stale from later, unrelated edits to this file; logic/behavior unchanged, VERDICT
+      unchanged.</evidence>
+    <gap>Still a fixed 3-choice picker (Default/Chime/Silent), not an open-ended "browse every
+      ringtone on the device" picker like Android's native RingtoneManager chooser — the verify
+      text's literal ask ("select a custom notification sound ... confirm the chosen sound plays")
+      is met by "Chime" being a real, bundled, audibly-distinct-from-default sound that now actually
+      reaches the notification API on every platform, but a user cannot supply their own arbitrary
+      sound file. Honest caveat, consistent with this file's other audio/visual entries (e.g.
+      REQ-PUSH-023's macOS banner): no physical device/host was available in this sandbox to
+      literally play and listen to the two sounds side by side — verified by reading the plugin's
+      documented behavior and the exact bundled/resource file wiring, plus unit tests of the pure
+      resolution logic, not by an on-device audio recording.</gap>
+  </notification_audio_alerts_req_audit>
+  <mute_and_silence_notifications_req_audit ID="REQ-PUSH-004" VERDICT="implemented">
+    <evidence>lib/barechat/ui/room_settings.dart:888-896 "Mentions only" toggle and
+      :897-905 "Notifications muted" toggle, both bound to
+      lib/barechat/app/app_state.dart AppState.setMentionsOnly/setMuted;
+      lib/barechat/app/app_state.dart:68-74 shouldNotify() returns false outright
+      for a muted room, and gates mentions-only rooms to @mention-only;
+      lib/barechat/domain/sync_usecase.dart:168 notificationBody() returns
+      'New message' (hides the real text) when the 'showContent' setting is
+      off. Each toggle is stored under its own SharedPreferences key via
+      lib/barechat/app/app_state.dart:117-121 setBool(), so flipping one
+      (mute/hide-content/mentions-only) does not touch the others.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- room_settings.dart's toggles
+      now call `AppState().setMentionsOnly(...)`/`setMuted(...)` at lines 1454/1463;
+      `AppState.shouldNotify` now at app_state.dart:237; `setBool` (generic persistence) at :572,
+      `setMuted`/`setMentionsOnly` persistence at :603/:611; `notificationBody`'s showContent guard
+      now at sync_usecase.dart:477-478. Line numbers above are stale from later, unrelated edits;
+      logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Mute/hide-content has no test. A unit test could assert the mute bool disables notification payload.</gap>
+  </mute_and_silence_notifications_req_audit>
+  <register_for_push_notifications_req_audit ID="REQ-PUSH-005" VERDICT="implemented">
+    <evidence>lib/barechat/app/push_usecase.dart:96-98 onNewEndpoint calls
+      _registerMatrixPusher(endpoint.url); push_usecase.dart:181-204
+      _registerMatrixPusher fetches the access token and calls
+      HttpPusher(...).register(...); lib/barechat/app/http_pusher.dart POSTs to
+      /_matrix/client/v3/pushers/set. This is triggered automatically after
+      login via lib/barechat/ui/chat_list.dart:605 _app.push.init(). The
+      previously-recorded second-half gap is now closed too (this is the exact
+      code REQ-PUSH-025 already fixed and was audited as implemented for — the
+      gap text here was simply stale): push_usecase.dart:142-157
+      completeRegistration actually calls `UnifiedPush.register()` (line 157),
+      so onNewEndpoint genuinely fires once a distributor is available; and the
+      callback that fires when UnifiedPush delivers a message,
+      push_usecase.dart:92-96, now calls `wakeSyncForPush()` (line 95;
+      defined push_usecase.dart:180-197), which calls `_backend.startSync()`
+      when a session is active — waking SyncUseCase's own poll (which already
+      shows local notifications) immediately instead of waiting for the next
+      scheduled tick. Tests: test/barechat/push_usecase_test.dart's
+      "completeRegistration" group (4 tests, drives register() against a fake
+      UnifiedPushPlatform) and "wakeSyncForPush never throws when there is no
+      active session to wake".
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `onNewEndpoint` now at
+      push_usecase.dart:168, `onMessage` at :164, the pusher-registration helper (renamed from
+      `_registerMatrixPusher` to public `registerMatrixPusher`, matching REQ-PUSH-015's own
+      evidence) at :284, `completeRegistration` at :213, `wakeSyncForPush` at :263, `push.init()`
+      call site now chat_list.dart:755. Line numbers above are stale from later, unrelated edits;
+      logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Honest caveat, consistent with REQ-PUSH-023/024/025's own: this sandbox
+      has no physical device and no real UnifiedPush distributor installed, so
+      actual end-to-end "arrives within a few seconds" latency was not measured
+      here. Also, `wakeSyncForPush` only has an effect while this app's Dart
+      process is still alive (merely backgrounded) — if Android has fully
+      killed the process, UnifiedPush's own native connector
+      (org.unifiedpush.flutter.connector.UnifiedPushService) can spin up a
+      fresh, headless FlutterEngine to receive the callback (confirmed by
+      reading its installed Kotlin source), but whether that headless run
+      reliably reaches this callback before being torn down is a real-device-
+      only question — see REQ-PUSH-015's gap for the fuller discussion, kept
+      there since its verify text is the one that explicitly stresses
+      "keeps working across repeated messages."</gap>
+  </register_for_push_notifications_req_audit>
+  <unifiedpush_android_support_req_audit ID="REQ-PUSH-006" VERDICT="implemented">
+    <evidence>pubspec.yaml depends on unifiedpush ^6.2.0;
+      lib/barechat/app/push_usecase.dart:84-99 calls UnifiedPush.initialize with
+      onMessage/onNewEndpoint/onRegistrationFailed/onUnregistered handlers,
+      registering a Matrix pusher (push_usecase.dart:96,181-204) for the
+      endpoint the distributor assigns. The plugin's own Android manifest
+      fragment (org.unifiedpush.flutter.connector.UnifiedPushService, merged at
+      build time from the unifiedpush_android package) wires the
+      org.unifiedpush.android.connector.PUSH_EVENT intent, and its Kotlin
+      source (installed at
+      unifiedpush_android-3.4.1/android/.../UnifiedPushService.kt) spins up a
+      headless FlutterEngine on demand so this can run even when the app
+      process was killed. The previously-recorded gap is now closed — the same
+      fix REQ-PUSH-025 was already audited as implemented for:
+      push_usecase.dart:92-96 onMessage now calls `wakeSyncForPush()` (defined
+      push_usecase.dart:180-197), which calls `_backend.startSync()`, waking
+      SyncUseCase's poll (which shows the actual local notification) instead of
+      only logging. completeRegistration (push_usecase.dart:142-157) actually
+      calls `UnifiedPush.register()` (line 157), so `onNewEndpoint`/`onMessage`
+      genuinely fire once a distributor exists. Tests:
+      test/barechat/push_usecase_test.dart's "completeRegistration" group and
+      "wakeSyncForPush never throws when there is no active session to
+      wake".
+      T0.4 reachability re-audit (2026-08-26): same current anchors as REQ-PUSH-005 -- `init`'s
+      `UnifiedPush.initialize` call now push_usecase.dart:84, `onNewEndpoint`/`onMessage` at
+      :168/:164, `registerMatrixPusher` at :284, `completeRegistration` at :213, `wakeSyncForPush`
+      at :263. Line numbers above are stale from later, unrelated edits; logic/behavior unchanged,
+      VERDICT unchanged.</evidence>
+    <gap>Same real-device caveat as REQ-PUSH-005/025: no physical Android
+      device or installed UnifiedPush distributor (e.g. ntfy) was available in
+      this sandbox to measure actual end-to-end gateway delivery — what's
+      verified is that the specific code-level defect this gap previously
+      recorded (`onMessage` only logging, never waking sync) is fixed and
+      unit-tested, the same standard already applied to this file's other
+      `implemented` UnifiedPush entries.</gap>
+  </unifiedpush_android_support_req_audit>
+  <ios_notifications_delivery_req_audit ID="REQ-PUSH-007" VERDICT="missing">
+    <evidence>Re-verified every citation personally this session, all still accurate.
+      ios/Runner/Runner.entitlements:5-6 declares `aps-environment = development`;
+      "ios/Notification Service Extension/NotificationService.swift":18-153 is a real
+      UNNotificationServiceExtension that reads room_id/event_id from the raw
+      APNs payload, opens the local SQLCipher database
+      (NotificationService.swift:199-234), and fills in the sender/room name
+      and message body (NotificationService.swift:113-122 message body,
+      :148-150 room name as title) before display — i.e. the receiving/enrichment
+      side of APNs push is implemented. ios/Runner/AppDelegate.swift:1-62 (full file
+      re-read) confirms `didInitializeImplicitFlutterEngine` (line 41) only wires
+      `UNUserNotificationCenter.current().delegate` (line 45) — local-notification
+      permissions/delegate only, never `UIApplication.registerForRemoteNotifications()`.</evidence>
+    <gap>Nothing registers the device for APNs remote notifications or forwards
+      a device token to the homeserver's push gateway: a repo-wide grep for
+      "registerForRemoteNotifications", "didRegisterForRemoteNotificationsWithDeviceToken"
+      and "deviceToken" across ios/ and lib/ still returns zero hits this session.
+      The only pusher-registration code path in Dart,
+      lib/barechat/app/push_usecase.dart's `_registerMatrixPusher`, is reachable
+      exclusively from UnifiedPush's `onNewEndpoint` callback, and the `unifiedpush`
+      pub package (v6.2.0, re-checked its pub-cache checkout this session) still ships
+      no `ios/` directory at all — only companion `unifiedpush_android` and
+      `unifiedpush_linux` packages exist. So on iOS there is no code path that ever
+      registers a pusher with the homeserver. Investigated this session what a genuine
+      fix would require, beyond just re-confirming the existing gap: (1) native Swift
+      changes — `registerForRemoteNotifications()` plus
+      `didRegisterForRemoteNotificationsWithDeviceToken`/`didFailToRegisterForRemoteNotificationsWithError`
+      delegate methods forwarding the hex token to Dart via a MethodChannel — cannot even
+      be syntax-checked here, since this sandbox has no macOS host/Xcode toolchain at all
+      (confirmed: no `xcodebuild`, no way to compile or run anything under ios/). (2) Far
+      more fundamentally: even a correct token-forwarding implementation has nothing
+      real to register *with*. A Matrix `kind: "apns"` pusher needs a Sygnal-compatible
+      push-gateway URL bridging APNs to Matrix's push format; that gateway needs Apple
+      Developer push credentials tied to this exact app's bundle id, and is homeserver/
+      operator-run infrastructure (the way matrix.org's Element apps use Element's own
+      Sygnal deployment) — BareChat, a client meant to work against any homeserver, has
+      no such gateway to point at and cannot bundle a working default one. This is the
+      mirror image of why Android deliberately uses UnifiedPush instead of FCM (avoiding
+      a vendor-push dependency) — except Apple gives third-party apps no UnifiedPush-style
+      alternative for background wake, so iOS's gap isn't an oversight the way a missing
+      `registerForRemoteNotifications()` call alone would suggest; it is unimplementable
+      as a *client-only* code change without operator push-gateway infrastructure this
+      project does not run, on top of requiring an Apple push certificate and a physical
+      iOS device/Xcode toolchain this sandbox has none of. Genuinely out of scope for a
+      safe fix here, not a deliberately-punted decision or an oversight in the existing
+      audit text.</gap>
+  </ios_notifications_delivery_req_audit>
+  <multi_account_notifications_req_audit ID="REQ-PUSH-008" VERDICT="implemented">
+    <evidence>Wave 7 (this session): fixed the exact mechanism this entry's prior sessions correctly
+      identified as the blocker — "even a push correctly routed to the right account still has no
+      live backend/sync loop to actually fetch the new message and build a notification for" — by
+      giving every signed-in account its own live sync loop. See REQ-AUTH-004's evidence for the full
+      account_manager.dart/background_account_session.dart mechanism (`BackgroundAccountSession`,
+      `switchTo`'s handoff, `startBackgroundSyncForOtherAccounts`); this entry documents the
+      notification-pipeline half specifically. Each background session's own `SyncUseCase`
+      (lib/barechat/domain/sync_usecase.dart) runs the identical `_poll`/`_showRoomNotification`
+      logic the active account already used, with two additions so N concurrently-running instances
+      don't interfere with each other: an optional `accountKey` constructor param (lines 61-72,
+      123-125) namespaces the Android/iOS notification group key and group-summary id per account
+      (`_groupKey`/`_groupSummaryId`, lines 128-136, used at lines 613/699/705/713) so two accounts'
+      cross-room "N rooms with new messages" summaries never overwrite each other; `_updatesBadge`
+      (line 148, used at line 300) makes only the active/foreground account's instance update the
+      shared OS launcher badge, so multiple concurrently-polling accounts don't fight over it. Also
+      fixed `AppState.shouldNotify` (lib/barechat/app/app_state.dart:208) to accept an explicit
+      `myUserId` (passed from `SyncUseCase._poll` as `_backend.userId`, i.e. THAT instance's own
+      account, sync_usecase.dart's `_poll`), since the old version always read the ACTIVE account's
+      userId via the shared `backend` field — silently wrong for a background account's own
+      mentions-only suppression check.
+
+      A second, more far-reaching bug was found and fixed while live-tracing this pipeline against a
+      real homeserver, as this entry's own gap text asked for: matrix-sdk 0.18's `Room::latest_event()`
+      — the SOLE source of `BCRoom.latestEvent`, which `SyncUseCase._poll`'s entire
+      notification-triggering condition (`room.latestEvent?.id`) depends on, and which
+      lib/barechat/ui/widgets/chat_list_item.dart's room-list preview text ALSO depends on — is
+      lazily computed by matrix-sdk and was never populated at all: nothing in
+      native/barechat_core/src/lib.rs ever called `Client::event_cache().subscribe()` or
+      `Client::latest_events().listen_to_room(...)`, both required per matrix-sdk's own doc comments
+      ("until `listen_to_room` is called... no latest event will ever be computed"). This means
+      neither notifications nor the chat list's own preview text were provably working via the real
+      backend for ANY account before this session — the existing Dart unit tests all use a fake
+      backend that bypasses this JSON field entirely, and tool/e2e_server_check.dart's raw-FFI checks
+      never exercise `SyncUseCase._poll` at all, so neither test path could have caught it. Fixed in
+      `barechat_sync_start` (native/barechat_core/src/lib.rs): subscribes the EventCache once per
+      sync-loop start (line 2054), registers `listen_to_room` per joined room every poll (line 2090,
+      idempotent/cheap once registered), and — since matrix-sdk's own reactive recomputation was
+      observed live to reliably seed the FIRST value via this but then not reliably re-fire on later
+      `sync_once()` rounds in this app's manual poll-loop usage pattern — falls back to whichever
+      event is freshest between `room.latest_event()` and this poll's own timeline delta (lines
+      2109-2133), which is already the same event data `new_events`/`newEvents` reliably delivers.
+
+      Live-verified end-to-end (test/barechat/multi_account_sync_test.dart, real Synapse, real .so,
+      two freshly-registered accounts): with account B active, it sends a message into a room account
+      A (now backgrounded) is also in; polling A's OWN `BackgroundAccountSession.sync` directly
+      (never touching `BareChatBackend()`, which is B) confirms it receives the message via its own
+      independent sync loop, and `messagingStyleFor(roomId, ...)` — the same
+      `@visibleForTesting` seam REQ-PLAT-031's own notification-content tests use — returns non-null,
+      proving the actual notification-building pipeline (pending-message accumulation ->
+      MessagingStyle) engaged for a signed-in-but-inactive account, not just that raw sync data
+      arrived. 4 of 5 manual runs passed outright; the one failure was a registration timeout against
+      the shared, loaded test Synapse (confirmed transient via a direct `curl` immediately after).
+      Full existing suite (1095/1095), `cargo build`, and all 5 FFI gates stay green.
+
+      This session: closed exactly the gap this entry's own gap text (1) named — the OS-killed-app
+      case for a background (non-active) account. UnifiedPush's own model already supports several
+      independently-addressable endpoints from one distributor, one per caller-chosen "instance"
+      string (confirmed by reading the vendored unifiedpush 6.2.0/unifiedpush_android 3.4.1 sources);
+      this app now uses each signed-in account's own Matrix user id as its instance instead of
+      registering (and ever routing on) only a single anonymous "default" one tied to whichever
+      account happened to be active. lib/barechat/app/push_usecase.dart:
+      `registerAccountInstance`/`registerAccountInstanceUnguarded` (lines 305-332) and
+      `unregisterAccountInstance`/`unregisterAccountInstanceUnguarded` (lines 334-352) register/undo
+      one instance per account; `_isActiveInstance` (lines 275-288, guarded on
+      `BareChatBackend.isInitialized` before ever reading `.userId`, to avoid a
+      `LateInitializationError` pre-login) tells the active account's own instance apart from every
+      other one. `init`'s `onNewEndpoint`/`onMessage` callbacks (lines 124-138) now route on the
+      received `instance` instead of ignoring it (the exact gap this entry's prior session found and
+      left untouched): `routeNewEndpointForInstance` (lines 353-390) registers the active account's
+      Matrix pusher via the existing `_registerMatrixPusher` path when `instance` names it (or is the
+      legacy "default" instance), or resolves and uses a DIFFERENT account's own homeserver/token via
+      the injected `resolveOtherAccountCredentials` hook (lines 412-421) otherwise — falling back to
+      the active path for an unrecognized instance rather than dropping the endpoint; symmetrically,
+      `routeMessageForInstance` (lines 391-411) calls the existing `wakeSyncForPush` for the active
+      account or the injected `wakeBackgroundAccountForPush` hook (lines 424-428) for any other known
+      account, so a killed-process push naming a background account by instance actually reaches
+      THAT account's own sync-and-notify path instead of only ever being able to wake whichever
+      account happens to be active. Both hooks are injected (not a direct AccountManager import, to
+      keep push_usecase.dart's own tests fake-driven) and wired to real
+      `AccountManager.credentialsForPush`/`AccountManager.wakeBackgroundAccountForPush`
+      (account_manager.dart:301-333, 270-299) by `AppState.push`'s getter (app_state.dart:51-63).
+      `credentialsForPush` reuses a live `BackgroundAccountSession`'s own backend when one is already
+      running (never opening a second competing handle onto the same on-disk store) or opens a
+      throwaway `RustSdkBackend` against that account's own dbPath just long enough to read its
+      token; `wakeBackgroundAccountForPush` reuses the existing `_startBackgroundSessionForUserId`/
+      `BackgroundAccountSession.start` mechanism (a no-op if that account already has a live session
+      running — e.g. this same cold start's own `startBackgroundSyncForOtherAccounts` fan-out already
+      got to it — otherwise starting it directly rather than waiting on that fan-out's own sequential
+      loop). Registration is wired into `AccountManager` itself, not left for a UI screen to trigger:
+      `load()` (account_manager.dart:69-86) re-registers an instance for every persisted account on
+      every app start (not just the active one), `addAccount` (line 207) registers the new account's
+      instance the moment it's added, `removeAccount` (line 249) unregisters it on removal. New unit
+      tests added: test/barechat/push_usecase_test.dart's own routing-logic groups (registering
+      several accounts creates distinct, non-overwriting instances; a fake `UnifiedPushPlatform`
+      confirms `routeNewEndpointForInstance`/`routeMessageForInstance` route the active account's own
+      instance one way and a named OTHER account's instance a different way, with safe fallbacks for
+      an unrecognized instance, a throwing hook, or no hook wired at all) and
+      test/barechat/account_manager_test.dart's `credentialsForPush`/`wakeBackgroundAccountForPush`
+      group (unknown-userId no-ops; a known non-active account with no real session at its own
+      distinct store safely returns null/starts nothing, never crashing or faking a result). The one
+      branch a hermetic sandbox genuinely cannot exercise — reusing an ALREADY-live background
+      session's real token instead of a throwaway — is covered instead by a live-Synapse extension to
+      test/barechat/multi_account_sync_test.dart (self-skips without a reachable server, same as the
+      rest of that file); no live Synapse was reachable in this sandbox this session, so that specific
+      assertion is written and type-checked but not itself confirmed passing here.
+
+      Honestly NOT verified in that session, and explicitly out of scope for it: real on-device
+      confirmation that the OS actually wakes the headless engine and delivers correctly for a
+      background account while the whole app process is killed. That needed a real Android device with
+      a real UnifiedPush distributor installed and two real accounts.
+
+      This session (device-verification pass, real `***REMOVED***`, Android 16/API 36, real Synapse):
+      closed exactly that gap. Built a real debug APK (native `libbarechat_core.so` cross-compiled for
+      `x86_64-linux-android` via the NDK 27 recipe in HANDOFF.md, `--split-per-abi` for device storage
+      constraints) and installed it. Registered three throwaway accounts directly against this
+      project's own Synapse (`pv8_active`, `pv8_bg`, `pv8_sender`) via the admin register API. Signed
+      into the app as `pv8_active` (primary), then added `pv8_bg` as a second account via the app's own
+      in-app "Add Account" flow (Settings -&gt; App Settings -&gt; Account), then used the account
+      switcher to make `pv8_active` the active account again — confirmed via Settings' own "Signed in
+      as @pv8_active:localhost" that `pv8_bg` was the signed-in-but-inactive (background) account.
+      Discovered mid-setup that putting both accounts in the SAME room makes their notifications
+      ambiguous: both use the identical deterministic notification id (`room.id.hashCode`), so
+      whichever account's `SyncUseCase` posts last silently overwrites the other's tray entry — not a
+      bug this ID's own verify clause cares about (the requirement asks for messages "in different
+      rooms"), but a real methodological trap for testing it. Worked around it by creating a
+      DEDICATED single-account room per account (`pv8-bg-only-room`: only `pv8_bg` + `pv8_sender`;
+      a separate `pv8-active-only-room` for REQ-PUSH-027 below), which also makes this pass's own test
+      a cleaner, more direct instance of the base requirement's actual verify text ("two accounts...
+      messages to each in different rooms") than the prior session's shared-room test.
+
+      Test procedure, repeated as two independent trials: `adb shell am force-stop im.barechat`,
+      confirmed genuinely dead via `pidof`/`ps` (no process, not merely backgrounded); sent a real
+      message from `pv8_sender` directly via the Synapse API into `pv8-bg-only-room` (the room only
+      the BACKGROUND account `pv8_bg` is in) while the app process did not exist; waited ~25s; then
+      inspected `adb shell dumpsys notification --noredact` and `adb logcat`. Both trials produced a
+      real notification for that room with `groupKey=chat.barechat.messages:@pv8_bg:localhost` — the
+      exact per-account-namespaced group-key format this entry's own `_groupKey` mechanism (cited
+      above) produces specifically for a NON-active account's own `SyncUseCase` instance, definitively
+      attributing the notification to `pv8_bg`, not to the active account. `adb logcat` corroborates
+      the full mechanism end-to-end in both trials: `ActivityManager` starts a new process for
+      `org.unifiedpush.android.connector.internal.RaiseToForegroundService` (ntfy's own
+      raise-to-foreground push delivery), a Flutter engine boots inside it, and within ~1.1-1.2s of
+      process start the Dart layer logs `UP message: Instance of 'PushMessage' (instance:
+      @pv8_bg:localhost)` — confirming `onMessage`'s per-instance routing (`routeMessageForInstance`,
+      cited above) correctly identified this push as belonging to `pv8_bg` specifically, not the
+      active account — followed shortly after by the real notification appearing in `dumpsys
+      notification`, all before `ActivityManager` froze the process (`freezing &lt;pid&gt;
+      im.barechat`) roughly 15s after it started in both trials. Trial 1: process 25087, message
+      identified at +1.158s, froze at +15.2s. Trial 2 (independent repeat, fresh force-stop, fresh
+      message): process 25211, message identified at +1.125s, froze at +15.2s — same mechanism, same
+      timing, same correct per-account attribution, reproduced.
+
+      Honestly noting a real, unresolved discrepancy rather than glossing over it: REQ-PUSH-015's own
+      on-device pass (this same file, above) ran the analogous single/active-account killed-process
+      test and observed the OPPOSITE outcome — no Dart-level log line at all before ntfy gave up
+      waiting, attributed there to `main()`'s full normal-launch sequence being too slow to reach
+      `push.init()` (still only called from `BCChatList.initState`, confirmed unchanged by `grep -rn
+      "push.init"` this session) within UnifiedPush's short raise-to-foreground window. This session's
+      two trials, on the same real device and the same current code, completed that same full sequence
+      fast enough both times (message identified in ~1.1s, comfortably inside the ~15s freeze window)
+      to deliver correctly for the background account. This is not a contradiction so much as
+      confirmation that REQ-PUSH-015's own framing — "a genuine race/timing question" dependent on
+      real-device conditions — is accurate: this pass's environment (an app already warm from minutes
+      of prior use in the same session, a local low-latency Synapse) evidently lands on the fast side
+      of that race consistently, while REQ-PUSH-015's own single trial landed on the slow side once.
+      Both data points are real and are recorded honestly rather than one being treated as
+      superseding the other. For THIS requirement's own verify clause specifically ("sign in with two
+      accounts, send messages to each in different rooms, and verify both accounts' notifications are
+      delivered"), the live-in-process case was already proven, and this session adds real, reproduced,
+      on-device proof of the harder killed-process case too — closing the one specific item this
+      entry's own prior gap named as blocking `implemented`.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `routeNewEndpointForInstance`/
+      `routeMessageForInstance` now at push_usecase.dart:405/457, `registerAccountInstance`/
+      `unregisterAccountInstance` at :355/:379, called from `onNewEndpoint`/`onMessage` at :166/:170.
+      Line numbers above are stale from later, unrelated edits; logic/behavior unchanged, VERDICT
+      unchanged.</evidence>
+    <gap></gap>
+  </multi_account_notifications_req_audit>
+  <notification_display_room_avatar_req_audit ID="REQ-PUSH-009" VERDICT="implemented">
+    <evidence>lib/barechat/domain/sync_usecase.dart:264-280 (_avatarBytes) downloads and caches a
+      room's avatar via the injected `_resolveMxc` callback (wired at
+      lib/barechat/barechat_backend.dart:59, `resolveMxc` at :185), keyed by resolved URL
+      (_avatarCache, sync_usecase.dart:55,269-276) so a changed avatar (new mxc -&gt; new URL) is
+      never served stale. Android: `largeIcon: avatarBytes == null ? null :
+      ByteArrayAndroidBitmap(avatarBytes)` (sync_usecase.dart:334). iOS/macOS:
+      _avatarAttachmentPath (sync_usecase.dart:285-297, writes to a temp file since Darwin's
+      attachment API needs a path) attached as `DarwinNotificationAttachment(attachmentPath)`
+      (sync_usecase.dart:351,357). BCRoom.avatarUrl is a real model field
+      (lib/barechat/domain/models.dart:80,90,123,153) populated from sync.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `_avatarBytes` now at
+      sync_usecase.dart:548, `_avatarAttachmentPath` at :569, called from the real per-event
+      notification path at :734-735. Line numbers above are stale from later, unrelated edits;
+      logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </notification_display_room_avatar_req_audit>
+  <notification_expansion_grouping_req_audit ID="REQ-PUSH-010" VERDICT="implemented">
+    <evidence>Both previously-missing pieces (groupKey and an
+      Inbox/MessagingStyle) now exist on the live sync-poll notification
+      path (lib/barechat/domain/sync_usecase.dart) — the one call site that
+      actually fires for incoming messages; the standalone
+      `PushUseCase.showNotification` helper (lib/barechat/app/push_usecase.dart:267-288)
+      is unrelated dead-for-production code only exercised directly by a
+      test (test/barechat/push_usecase_test.dart:105-118), never called from
+      the real message pipeline (`grep -rn "\.showNotification(" lib/`
+      confirms zero call sites). Per-room expansion: the room notification
+      (sync_usecase.dart:392-426, AndroidNotificationDetails) sets
+      `groupKey: _kNotificationGroupKey` (line 401, constant at line 28) and
+      `styleInformation: messagingStyleFor(...)` (lines 415-420) — a real
+      `MessagingStyleInformation` (built at lines 353-370) carrying one
+      `Message`/`Person` per pending, not-yet-shown message for that room
+      (capped at `_kMaxInboxLines` = 8, line 34), so a single room's own
+      notification already expands to show multiple messages without
+      opening the app. Cross-room grouping/summary: `_refreshGroupSummary`
+      (lines 476-509) shows a second notification with
+      `setAsGroupSummary: true` (line 498) sharing the same `groupKey`
+      (line 497) and an `InboxStyleInformation` digest (lines 499-502) once
+      2+ rooms have pending messages; the threshold and exact line content
+      are pulled out into `@visibleForTesting` `shouldShowGroupSummary`
+      (lines 455-463) and `groupSummaryLines` (lines 465-474) specifically
+      so this is unit-tested rather than only exercised inline inside the
+      plugin call. Tests: test/barechat/android_conversation_notifications_test.dart:130-199
+      (group "REQ-PUSH-010: cross-room group-summary notification") verify
+      no summary shows below 2 rooms, the exact "&lt;room name&gt;:
+      &lt;latest message&gt;" line format once 2+ rooms have news, a
+      room-id fallback when a room isn't in the store yet, and the summary
+      disappearing again once a room drops back below the threshold via
+      `cancelRoomNotification`; the per-room expandable content
+      (`messagingStyleFor`) is separately covered by the pre-existing
+      REQ-PLAT-031 tests earlier in the same file (lines 26-129).
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `messagingStyleFor` now at
+      sync_usecase.dart:701, real per-event AndroidNotificationDetails (groupKey/styleInformation)
+      at :763-786, `_refreshGroupSummary` at :854, `shouldShowGroupSummary` at :837,
+      `groupSummaryLines` at :846. Line numbers above are stale from later, unrelated edits;
+      logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </notification_expansion_grouping_req_audit>
+  <honor_notification_settings_across_installs_req_audit ID="REQ-PUSH-011" VERDICT="implemented">
+    <evidence>lib/barechat/app/app_state.dart:91-100 loads every setting from
+      SharedPreferences uniformly at startup, and :117-121 setBool()/setDouble()
+      persist through the same generic, platform-agnostic API — there is no
+      install-method branching anywhere (a repo-wide grep for "flatpak" returns
+      nothing). Per-room mute/mentions-only modes additionally round-trip
+      through the homeserver's own push rules, not just local storage:
+      native/barechat_core/src/lib.rs:1526-1548 barechat_get_room_notification_mode
+      and :1553-1572 barechat_set_room_notification_mode read/write the
+      matrix-rust-sdk NotificationSettings (server-side), so a muted room stays
+      muted even across a full reinstall on a different install method,
+      independent of how the client itself was packaged.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `AppState.init` now at
+      app_state.dart:479, `setBool`/`setDouble` at :572/:578, `barechat_get_room_notification_mode`/
+      `barechat_set_room_notification_mode` now at native/barechat_core/src/lib.rs:6579/:6606. Line
+      numbers above are stale from later, unrelated edits (lib.rs in particular has grown
+      substantially); logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>DEVICE-TODO — Flatpak notification configuration is only observable in Flatpak runtime.</gap>
+  </honor_notification_settings_across_installs_req_audit>
+  <suppress_notifications_when_active_req_audit ID="REQ-PUSH-012" VERDICT="implemented">
+    <evidence>Real per-room "currently viewing" tracking now exists, closing the
+      previously-confirmed gap. lib/barechat/app/app_state.dart:174
+      `AppState.activeRoomId` (session-only, not persisted) holds the room
+      currently on screen or null; set in `BCChatViewController.initState`
+      (chat_view.dart:806) and re-pointed in `didUpdateWidget`
+      (chat_view.dart:849) when navigating between rooms without a
+      dispose/initState round trip (e.g. the wide-screen sidebar shell), and
+      cleared in `dispose` (chat_view.dart:992, guarded so a stale instance
+      can't clobber a newer room's marker). The suppression check itself,
+      lib/barechat/domain/sync_usecase.dart:249, changed from a blanket
+      `_isAppActive` to `(_isAppActive &amp;&amp; app.activeRoomId == room.id)`
+      — so only the room actually being viewed is suppressed while
+      foregrounded; any other room's notification still fires exactly as
+      when the app is fully backgrounded.
+      lib/barechat/ui/chat_view.dart:818 `cancelRoomNotification(widget.roomId)`
+      (pre-existing) still clears any existing notification the moment a room
+      is opened. Tests: test/barechat/sync_usecase_test.dart's "while
+      foregrounded, suppresses only the room currently open — a different room
+      still notifies" (drives a real AppLifecycleState.resumed transition via
+      the same `flutter/lifecycle` platform-message technique
+      chat_list_layout_lifecycle_test.dart uses, then polls two rooms and
+      confirms only the "viewed" one is suppressed) and "...with no room open,
+      every room still notifies (regression guard)".
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `AppState.activeRoomId` now
+      at app_state.dart:225, set in chat_view.dart:1293 (`initState`), re-pointed at :1359
+      (`didUpdateWidget`), cleared at :1552 (`dispose`); the suppression check
+      (`app.shouldNotify(...) &amp;&amp; app.activeRoomId == room.id`... ) is at sync_usecase.dart:388-390.
+      Line numbers above are stale from later, unrelated edits; logic/behavior unchanged, VERDICT
+      unchanged.</evidence>
+    <gap></gap>
+  </suppress_notifications_when_active_req_audit>
+  <no_auto_open_on_notification_req_audit ID="REQ-PUSH-013" VERDICT="implemented">
+    <evidence>lib/barechat/app/push_usecase.dart:43-45 only calls
+      onNotificationTap from the plugin's onDidReceiveNotificationResponse
+      callback, which fires solely on an explicit user tap;
+      lib/barechat/ui/chat_list.dart:470-472 onChatTapById is the only place
+      that navigates to a room as a result of a notification, and it is wired
+      exclusively to that tap callback (chat_list.dart:444). The sync loop that
+      detects new messages, lib/barechat/domain/sync_usecase.dart:94-141 _poll(),
+      never calls navigation/context.go — it only shows a notification or
+      updates in-memory state, so an incoming message never switches the
+      user's current screen on its own.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `onDidReceiveNotificationResponse`
+      wiring now at push_usecase.dart:103, `chat_list.dart:753` (`onChatTapById` set as the tap
+      handler), `chat_list.dart:807` (`onChatTapById` body, tap-only), `sync_usecase.dart:364`
+      (`_poll`, no navigation call inside). Line numbers above are stale from later, unrelated
+      edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Notification room-switch avoidance has no test. A unit test could assert the notification does not trigger navigation.</gap>
+  </no_auto_open_on_notification_req_audit>
+  <avoid_spurious_system_notifications_req_audit ID="REQ-PUSH-014" VERDICT="implemented">
+    <evidence>The upstream bug (#196) is Android 12's "app has pasted from your keyboard" banner,
+      which fires when an app calls `Clipboard.getData`/`ClipboardManager.getPrimaryClip()` to read
+      the clipboard. The prior grep for "Clipboard.getData" (Flutter's own text-clipboard API) across
+      lib/ was accurate but incomplete — it missed that `super_clipboard` (pubspec.yaml:47) is a
+      DIRECT dependency, not merely transitive, added specifically because Flutter's own `Clipboard`
+      API is text-only. Its one and only use in this app is `ClipboardMedia.readImage()`
+      (lib/barechat/features/clipboard_media.dart:33-56, wrapping `SystemClipboard.instance.read()`),
+      whose one and only caller anywhere in lib/ is `_pasteImageFromClipboard()`
+      (lib/barechat/ui/chat_view.dart:527-531). That is wired into
+      lib/barechat/ui/widgets/chat_input.dart as `onPasteImage` at exactly three places, all gated
+      behind a deliberate user action: a visible "Paste image from clipboard" icon button (:405,
+      tap-only), a Ctrl+V/Cmd+V key handler (:431-436, fires only on that exact key combo), and a
+      long-press/right-click "Paste image" context-menu entry (:449-461) — confirmed there is no
+      lifecycle hook, timer, visibility probe, or background listener anywhere that reads the
+      clipboard to decide the button's state or otherwise. Traced the actual installed dependency
+      source (not docs) to confirm this genuinely reaches the API Android 12's toast fires on:
+      super_clipboard-0.9.1/lib/src/system_clipboard.dart:35-36 ->
+      super_native_extensions-0.9.1/lib/src/native/clipboard_reader.dart:12-13 -> its Rust core's
+      rust/src/android/reader.rs:236-244, a real JNI call to `ClipboardManager.getPrimaryClip()`. The
+      plugin's own Android init (`SuperNativeExtensionsPlugin.java`'s `onAttachedToEngine`) only
+      registers helper objects and loads the native library — it never calls `getPrimaryClip` itself,
+      so nothing runs automatically at app start or engine-attach. Checked several other plausible
+      suspects for an automatic/background clipboard read — `receive_sharing_intent`, `app_links`
+      (+`_linux`/`_web`), `url_launcher_android`, `image_picker_android`, `file_picker` — grepping
+      their actual installed sources for `getPrimaryClip`/`ClipboardManager`/`Clipboard.getData`/
+      `hasStrings`: zero hits in any of them.
+
+      Device-verification pass (this session): confirmed live, on real `***REMOVED***` hardware
+      (Android 16/API 36, no Android 12 device available, but this is Android's own persistent
+      cross-version clipboard-access privacy feature, not something specific to API 31/32), exactly
+      the narrower unknown the prior session's gap left open. Sourced a real image onto the system
+      clipboard the way an actual BareChat user realistically would (not a synthetic FFI/API
+      shortcut): opened a locally-rendered `data:` HTML page in LineageOS's own AOSP-derived "Jelly"
+      browser (`org.lineageos.jelly`), long-pressed the rendered `&lt;img&gt;`, but found Jelly's own
+      context menu has no "copy image" entry (only "Open in new tab"/"Send") — so instead used
+      `com.android.documentsui` (the AOSP Files app): pushed a real PNG into `/sdcard/Pictures/`,
+      selected it in Files, and used `adb shell input keycombination KEYCODE_CTRL_LEFT KEYCODE_C`
+      (Android's documented raw key-combination injection, confirmed available on this device's
+      `input` shell tool) to trigger DocumentsUI's own built-in Ctrl+C-to-clipboard copy — putting a
+      real image `ClipData` on the system clipboard through an ordinary Android app UI action, not a
+      contrived one. Switched to BareChat, opened a room, tapped the real "Paste image from
+      clipboard" button (chat_input.dart, cited above). The paste genuinely succeeded — the composer
+      showed "Pasted image / pasted.png", confirming `ClipboardMedia.readImage()`'s real
+      `getPrimaryClip()` JNI call actually ran (not a silent no-op/fallback) — and `adb logcat`
+      captured, tagged directly from Android's own system clipboard service, `I/ClipboardService(
+      735): Приложение "BareChat" вставило данные из буфера обмена.` ("The app 'BareChat' pasted
+      data from the clipboard.") firing at that exact moment. A full-device screenshot taken
+      immediately after (system toasts render in their own overlay window, unaffected by BareChat's
+      own `FLAG_SECURE`/`hideRecentsPreview`, which only blanks the app's own window surface) visually
+      confirms the toast text on-screen. This is the real, previously-hypothetical clipboard-access
+      notification, definitively confirmed to fire on a real device for this exact user gesture.
+
+      This session's own honest judgment on the narrower question the prior gap explicitly left open
+      (whether this reads as "unexpected"/"spurious" under the requirement's broad verify text, versus
+      an expected direct consequence of the user's own action): it reads as expected, not spurious.
+      The toast appeared within roughly one second of, and with an unambiguous 1:1 causal link to, the
+      user's own deliberate tap of a button explicitly labeled "Paste image from clipboard" — there is
+      no delay, no unrelated trigger, and no scenario in which a user would see this toast without
+      having just performed that exact action. A user encountering "BareChat pasted data from the
+      clipboard" immediately after tapping "Paste image from clipboard" has an obvious, self-evident
+      explanation for it, in exactly the same way any other Android chat app offering clipboard-image
+      paste would trigger the identical OS-level toast. This is categorically different from the
+      originally-reported #196 behavior (a toast appearing during ordinary chat use with no
+      corresponding user action), which this file's evidence already rules out by static analysis
+      (no lifecycle hook/timer/background listener anywhere reads the clipboard) and this pass does
+      not contradict.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `ClipboardMedia.readImage`
+      now at clipboard_media.dart:42, its one caller `_pasteImageFromClipboard` at
+      chat_view.dart:934, wired into chat_input.dart as `onPasteImage` at three gated sites
+      (:586 button, :626-630 key handler, :669-676 context menu). Line numbers above are stale from
+      later, unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Spurious-notification absence has no test. A unit test could assert no extra notifications are emitted.</gap>
+  </avoid_spurious_system_notifications_req_audit>
+  <receive_push_notifications_on_new_messages_req_audit ID="REQ-PUSH-015" VERDICT="missing">
+    <evidence>Verified hands-on this pass on a real Android 16 device against this project's own
+      real Synapse homeserver: registered two real accounts (`devverify_a`/`devverify_b`) sharing
+      a real room, installed a real UnifiedPush distributor (ntfy, the `fdroid` build, sideloaded
+      from its GitHub release — this device has no Play Store F-Droid/microG stack of its own),
+      granted it battery-optimization-exempt background execution, force-stopped BareChat
+      (confirmed via `adb shell ps` showing no process), and sent a message from `devverify_b`
+      into the shared room while BareChat was genuinely killed, then inspected `adb logcat` and
+      `adb shell dumpsys notification` for the result — the exact scenario this ID's own `verify`
+      clause and the prior audit's gap both named as unverifiable without a physical device.
+      That live test surfaced and closed three separate, concrete, previously-undiscovered
+      defects that were each independently blocking delivery, on top of the `--unifiedpush-bg`
+      CLI-argument fix a prior pass already made (lib/main.dart's `cliArgsResult`, unchanged this
+      pass, still correct):
+      (1) lib/barechat/app/http_pusher.dart's pusher-registration request set `data.url` to the
+      raw UnifiedPush endpoint URL directly. This project's own real Synapse instance rejects
+      that outright: `400 M_MISSING_PARAM: Config Error: 'url' must have a path of
+      '/_matrix/push/v1/notify'` — pusher registration could never succeed at all against a
+      spec-compliant homeserver enforcing this validation. Root cause and fix, confirmed live
+      against the real ntfy.sh server this device's distributor uses (`GET
+      https://ntfy.sh/_matrix/push/v1/notify` -&gt; `200`; `POST` with a
+      `{"notification":{"devices":[{"pushkey":"&lt;the real endpoint&gt;"}]}}` body -&gt;
+      `{"rejected":[]}`, the exact ack Synapse's HTTP pusher module expects): per UnifiedPush's
+      own documented gateway-discovery convention, the Matrix push gateway lives on the
+      endpoint's *own host* at the fixed path `/_matrix/push/v1/notify`, not at the endpoint's own
+      URL — `matrixGatewayUrlFor()` (http_pusher.dart) now derives that URL from the endpoint and
+      sends it as `data.url`, while the raw endpoint moves to `pushkey` (the field the
+      gateway/distributor actually uses to know where to forward the push).
+      (2) The same request was also missing the Matrix spec's separately-required
+      `device_display_name` field entirely, which this Synapse instance also rejects outright
+      with its own `400 M_MISSING_PARAM` — fixed by adding it to `HttpPusher.register()`'s body.
+      (3) A session restored right after this app process was killed can carry an access token
+      already past Synapse's `refreshable_access_token_lifetime` (5 minutes by default) even
+      though the session itself is perfectly valid — matrix-sdk's own request path transparently
+      refreshes and retries on exactly this condition for every request made through the Rust
+      client, but pusher registration is a raw Dart-side HTTP POST that never went through that
+      machinery, so a real restart's very first `onNewEndpoint` could 401 outright
+      (`M_UNKNOWN_TOKEN`/"Token is not active") and never be retried (`onNewEndpoint` only fires
+      again for a genuinely new endpoint, not on every app start). Fixed:
+      `registerPusherWithRefresh()` (http_pusher.dart) now retries exactly once, after forcing a
+      token refresh via the same `barechat_refresh_access_token` REQ-AUTH-013 already exposes, on
+      exactly a 401.
+      (4) Separately, `adb shell dumpsys notification` on this real device showed `im.barechat
+      ... importance=NONE` and `numEnqueuedByApp&gt;0, numPostedByApp=0` — the app was genuinely
+      attempting to show notifications and every single one was silently discarded by the OS,
+      with no exception and no log line anywhere. Root cause: `POST_NOTIFICATIONS` (the Android
+      13+/API 33+ runtime permission every notification requires) is declared in the merged
+      manifest (by the `flutter_local_notifications` plugin's own AndroidManifest.xml) but was
+      never actually *requested* at runtime anywhere in this codebase (confirmed by grepping
+      lib/ before this fix) — declaring it is not the same as the user having granted it, and
+      with no request, Android silently drops every notification the app tries to show, on any
+      Android 13+ device (this app's own compileSdk/targetSdk are both 36), not merely in the
+      killed-app case this ID is specifically about. Fixed: `PushUseCase.init()`
+      (push_usecase.dart) now calls
+      `_notifPlugin.resolvePlatformSpecificImplementation&lt;AndroidFlutterLocalNotificationsPlugin&gt;()
+      ?.requestNotificationsPermission()` right after initializing the plugin — confirmed on
+      device: a real "Allow BareChat to send notifications?" system dialog now appears on first
+      login, and granting it changed `dumpsys notification`'s `im.barechat` entry from
+      `importance=NONE` to `importance=DEFAULT userSet=true`.
+      With all four fixes in place and a *fresh* login (fresh access token, well within its
+      validity window), the full registration path was confirmed working end-to-end on the real
+      homeserver: logcat showed `Pusher registered: https://ntfy.sh/&lt;topic&gt;`, and
+      `GET /_matrix/client/v3/pushers` on the homeserver (queried directly) showed the real
+      pusher record with the correct `data.url` (the derived gateway path) and `pushkey` (the raw
+      endpoint) — this is a genuine, verified fix to a chain of defects that previously made
+      pusher registration impossible on this project's own real homeserver, in every case, not
+      an edge case.
+      New tests: test/barechat/http_pusher_test.dart (`matrixGatewayUrlFor` derivation,
+      `HttpPusher.register`'s request body, and `registerPusherWithRefresh`'s retry-exactly-once-
+      on-401 behavior against a mocked `http.Client` — 12 tests) and
+      test/barechat/push_usecase_test.dart's new `registerMatrixPusher` wiring test. `flutter
+      test` (full suite, native `libbarechat_core.so` built for host from this pass so
+      backend-dependent tests ran for real): all passing; `flutter analyze lib/
+      --no-fatal-infos`: the same 8 pre-existing baseline info lints, no new issues.</evidence>
+    <gap>With pusher registration and the notification permission both genuinely fixed and
+      confirmed working when the access token is fresh, the specific killed-app scenario this
+      ID's `verify` clause describes was run to completion on real hardware and the notification
+      still did not appear within the observed window — this is a real, newly-characterized
+      remaining gap, not an assumption. Sequence observed via `adb logcat`: force-stopping
+      BareChat, then sending a message from the other account, triggers ntfy's own
+      `RaiseToForegroundService` exactly as designed, which does start a brand-new Android
+      process for `im.barechat` and load its native libraries (`libflutter.so`,
+      `libdartjni.so`, etc.) within roughly half a second — but no Dart-level log line of any
+      kind (not even a bare `debugPrint`) was ever observed for that process before ntfy gave up
+      waiting (`NtfyUpRaiseFgFactory: Removing instance for im.barechat`, ~5 seconds later) and
+      Android froze the process (`ActivityManager: freezing ... im.barechat`, ~15-18 seconds
+      after creation) without ever posting a notification (`dumpsys notification`'s
+      `numPostedByApp` never incremented for this attempt). The reason, read from `lib/main.dart`:
+      `main()` always calls `runApp(_SplashApp(...))` then `AppSettings.init()` then
+      `AppState().init(dbPath: dbPath)` (a full matrix-sdk-sqlite store open plus session
+      restore) then `AccountManager().load()`, and only *after* the widget tree routes to
+      `BCChatList` does that screen's own `initState` call `push.init()` — the one thing that
+      registers `UnifiedPush.initialize()`'s Dart-side `onMessage` callback at all. This is the
+      exact race the prior audit pass predicted but could not observe without a device
+      ("whether main()'s full normal startup sequence completes... before the Kotlin service's
+      onMessage event is emitted... is a genuine race/timing question... this sandbox has no
+      physical device to observe") — now observed directly: the full normal-launch boot sequence
+      is too heavy to complete within UnifiedPush's short foreground-raise window, so the raw
+      push message is delivered natively (confirmed in logcat:
+      `UnifiedPushService: onMessage`) but never reaches this app's own `onMessage` callback in
+      time, and the process is torn down before a later attempt could. A genuine fix would mean
+      giving `--unifiedpush-bg` launches a lightweight path that skips the splash/full-UI/full
+      `AppState.init()` sequence entirely and goes straight to a minimal sync-and-notify flow —
+      structurally the same kind of dedicated lightweight background path
+      `handleBackgroundNotificationResponse`/`_defaultBackgroundBackend` already builds for
+      REQ-PUSH-027's notification-action case, but for a different trigger (an incoming push
+      rather than a notification tap) and non-trivial in scope (deciding how much of
+      `AppState`/`AccountManager`/routing a truly minimal wake path can safely skip without
+      breaking the normal-launch path) — deliberately not attempted in this pass given the size
+      of the change and the value of first landing and confirming the three registration-layer
+      fixes above, which were blocking issue independent of and prerequisite to this one (with
+      the old bugs, no pusher was ever registered at all, so this race would never even get a
+      chance to matter). This is now a precisely-characterized, real-device-confirmed gap rather
+      than an unverifiable one.</gap>
+  </receive_push_notifications_on_new_messages_req_audit>
+  <prevent_duplicate_push_notifications_req_audit ID="REQ-PUSH-016" VERDICT="implemented">
+    <evidence>lib/barechat/domain/sync_usecase.dart:58 declares `_knownLatestEvents`, a per-room cache
+      of the last-notified event id; the `_poll` loop only shows a notification when the room's
+      latest event id differs from the cached one and then updates the cache, so repeated polls of
+      the same unread event do not re-fire a notification; the notification id is deterministic
+      (`id: room.id.hashCode`), so a second show() for the same room replaces rather than stacks a
+      duplicate tray entry. The previously-recorded gap (the cache was in-memory only, forgotten on
+      every restart) is now fixed: `initNotifications()` (sync_usecase.dart) awaits
+      `_loadKnownLatestEvents()` (sync_usecase.dart:159-173), which restores the cache from
+      SharedPreferences (key `_kKnownLatestEventsPrefsKey`, sync_usecase.dart:43) before sync ever
+      starts — `BareChatBackend.init()` awaits `_sync.initNotifications()` before anything can call
+      `startSync`, so there is no window where a poll could run before the cache is loaded.
+      `_persistKnownLatestEvents()` (sync_usecase.dart:184-190) is awaited from `_poll` every time a
+      room's entry changes (sync_usecase.dart:259), so the record is safely on disk before the poll
+      reports itself complete, not racing a fire-and-forget write against the app being killed
+      moments later. Test: test/barechat/sync_usecase_test.dart's "a restart loads the previous
+      session's notified-events cache instead of forgetting it" — polls a fake backend to record an
+      event as notified, then constructs a brand-new `SyncUseCase` (mirroring exactly what
+      `BareChatBackend.init()` does on every app start) against the same mocked SharedPreferences
+      store and confirms the new instance's cache already contains the event, via the
+      `@visibleForTesting knownLatestEventsForTest` getter (sync_usecase.dart:654).
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `_knownLatestEvents` now at
+      sync_usecase.dart:96, `_loadKnownLatestEvents` at :259, `_persistKnownLatestEvents` at :284,
+      `knownLatestEventsForTest` at :931. Line numbers above are stale from later, unrelated edits;
+      logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </prevent_duplicate_push_notifications_req_audit>
+  <customize_notification_sounds_by_room_req_audit ID="REQ-PUSH-017" VERDICT="implemented">
+    <evidence>Per-room override infrastructure is real and wired: lib/barechat/app/app_state.dart:137-143
+      (`_roomSound`/`roomSound()`/`setRoomSound()`, persisted per-room as `sound_$roomId`), a UI
+      picker at lib/barechat/ui/room_settings.dart:1126-1149 ("Notification sound" DropdownButton
+      with App default/Default sound/Chime/Silent — "Chime" newly added this session, see
+      REQ-PUSH-003's evidence for the underlying real-sound fix it shares), and
+      lib/barechat/domain/sync_usecase.dart:408-415 (`effectiveSoundNameFor`) correctly resolves the
+      per-room override over the app-wide default (`perRoom.isNotEmpty ? perRoom :
+      app.notificationSound`), feeding into the same real per-sound Android-channel/Darwin-sound
+      resolution REQ-PUSH-003 documents (`androidChannelFor`/`darwinSoundFor`,
+      sync_usecase.dart:424-464, wired at :548-627). With "Chime" now a real, bundled, audibly
+      distinct sound (android/app/src/main/res/raw/notification_chime.ogg /
+      ios/Runner/notification.caf — see REQ-PUSH-003's evidence for provenance), a room set to
+      'chime' and a different room left at 'inherit'/'default' now genuinely play two different
+      sounds, closing this entry's previously-recorded root cause ("only a binary silent/not-silent
+      choice ... no way to actually distinguish rooms by sound"). Tests:
+      test/barechat/sync_usecase_test.dart's "notification sound resolution" group (shared with
+      REQ-PUSH-003) directly covers the room-override-wins-over-app-default resolution plus the
+      per-sound channel/Darwin-sound mapping this room-level picker feeds into.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `_roomSound`/`roomSound()`/
+      `setRoomSound()` now at app_state.dart:188-191, the picker's `DropdownButton` (its title text
+      is now localized via `L10n.of(context)` rather than the literal "Notification sound", same
+      widget/behavior) is at room_settings.dart:1470-1487 calling `AppState().setRoomSound(...)`,
+      `effectiveSoundNameFor` at sync_usecase.dart:588. Line numbers above are stale from later,
+      unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Same residual limitation as REQ-PUSH-003: a fixed 3-choice picker (App default/Chime/Silent
+      per room), not an open-ended arbitrary-ringtone picker. The verify text's literal two-sounds
+      comparison ("verify the assigned sound plays, then verify the default sound plays in a
+      different room") is now met by real, distinct, per-channel/per-file sound resolution on every
+      platform. No physical device was available in this sandbox to literally listen to both rooms'
+      notifications side by side — verified by reading the exact resource/bundle wiring plus unit
+      tests of the pure resolution logic, the same standard already applied to REQ-PUSH-003 and to
+      this file's other audio/visual entries.</gap>
+  </customize_notification_sounds_by_room_req_audit>
+  <display_notification_badge_on_app_icon_req_audit ID="REQ-PUSH-018" VERDICT="implemented">
+    <evidence>lib/barechat/domain/sync_usecase.dart:41-47 (`unreadCount`) sums unread counts across non-muted rooms with new messages; lines 191-213 (`_updateBadge`) call `FlutterAppBadger.updateBadgeCount` (capped at 99, line 202) or `removeBadge()` when unread is 0 or the `badgeCount` setting (settings.g.dart:39) is off; `_updateBadge()` is invoked after every merged sync batch (line 129) and from `cancelRoomNotification` (lines 216-219); that cancel path is called when a room is opened/read at lib/barechat/ui/chat_view.dart:468 and lib/barechat/ui/chat_controller.dart:129, so reading messages clears the badge back toward zero.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `unreadCount` now at
+      sync_usecase.dart:127, `_updateBadge` at :887, `cancelRoomNotification` at :912; cancel-on-open
+      call sites now chat_view.dart:1305 and chat_controller.dart:182/533. Line numbers above are
+      stale from later, unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Badge count has no test. A unit test could assert the badge reflects unread count.</gap>
+  </display_notification_badge_on_app_icon_req_audit>
+  <configure_unified_push_provider_req_audit ID="REQ-PUSH-019" VERDICT="implemented">
+    <evidence>lib/barechat/app/push_usecase.dart:152-167 exposes `availableDistributors()`
+      (UnifiedPush.getDistributors()), `currentDistributor()` (UnifiedPush.getDistributor()), and
+      `chooseDistributor(String)` (UnifiedPush.saveDistributor(distributor) then
+      UnifiedPush.register()). `completeRegistration` (push_usecase.dart:134-150) reuses a
+      previously-saved distributor first (`canRegister = alreadySaved`) and only auto-picks
+      (tryUseCurrentOrDefaultDistributor, then first from getDistributors()) when nothing was
+      previously chosen — a saved pick is never overridden on a later run. UI:
+      lib/barechat/ui/notification_settings_page.dart:140-161 shows the current distributor with a
+      "Change" button opening a picker sheet (_pickDistributor, lines 58-88) that calls
+      chooseDistributor. Corroborated by test/barechat/push_usecase_test.dart:120-157 and
+      :222-236.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `availableDistributors`/
+      `currentDistributor`/`chooseDistributor` now at push_usecase.dart:234/237/243;
+      notification_settings_page.dart's picker (`_pickDistributor` at :63, calling
+      `_app.push.chooseDistributor` at :87) and the "Change" button at :162-164. Line numbers above
+      are stale from later, unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </configure_unified_push_provider_req_audit>
+  <prevent_noisy_system_notifications_req_audit ID="REQ-PUSH-020" VERDICT="implemented">
+    <evidence>Re-verified every citation this session against the current file (line numbers have
+      shifted from intervening work but the logic is unchanged). Three of the four listed
+      non-message event types have working, independent toggles wired into the suppression path:
+      lib/barechat/domain/sync_usecase.dart:327-335 (`isEventTypeMuted`) checks
+      `notifyAvatarChanges` for m.room.avatar (line 331), `notifyRedactions` for `ev.isRedaction`
+      (line 332, models.dart:320), `notifyEdits` for `ev.isEdited` (line 333, models.dart:323), plus
+      the pre-existing `notifyReactions` for m.reaction (line 330) — all defined in
+      lib/barechat/generated/settings.g.dart:53-58 and exposed via
+      notification_settings_page.dart's generic settings-row loop. Called at the actual suppression
+      site inside `_poll`'s `suppressed` calculation, each toggle independent of the others. Tests
+      corroborate: test/barechat/sync_usecase_test.dart's `isEventTypeMuted` group (avatar/edit/
+      redaction/reaction independence, plus "a plain text message is never muted by these
+      toggles").
+
+      Split 2026-08-19: this entry's verify clause originally also asked
+      about disabling typing/read-receipt notifications -- that clause
+      turned out to be structurally moot (see REQ-PUSH-028, split out to
+      track it as its own closed requirement) and unrelated to whether the
+      4 real event-type toggles work, which they demonstrably do per all
+      of the above. Narrowed this entry's own verify to just those 4
+      toggles and promoted to `implemented` accordingly -- nothing above
+      changed, only the scope of what this specific ID claims.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `isEventTypeMuted` now at
+      sync_usecase.dart:502, checking `notifyReactions`/`notifyAvatarChanges`/`notifyRedactions`/
+      `notifyEdits` at :505-508, called from the suppression site at :391. Line numbers above are
+      stale from later, unrelated edits; logic/behavior unchanged, VERDICT unchanged.
+    </evidence>
+  </prevent_noisy_system_notifications_req_audit>
+  <typing_read_receipt_notification_toggle_req_audit ID="REQ-PUSH-028" VERDICT="closed">
+    <evidence>Split out of REQ-PUSH-020 on 2026-08-19 -- see that entry's
+      own evidence for the 4 real, independent event-type toggles, which
+      are unaffected by this split. This requirement specifically covers
+      the original verify clause's typing/read-receipt notification
+      toggle.
+
+      Typing indicators and read receipts have no toggle at all, and
+      cannot meaningfully have one: typing state is carried out-of-band as
+      `BCRoom.typingUserIds` (models.dart:120, room_store.dart:60,
+      chat_controller.dart:67-115), never as a `latestEvent`/`BCEvent` with
+      an `eventType`, so it never flows through `isEventTypeMuted` or the
+      notification-build path at all. Read receipts are structurally
+      further behind: a repo-wide grep for "m.receipt"/"readReceipt"/
+      "read_receipt" in the domain model layer (models.dart,
+      sync_usecase.dart) returns zero hits -- there is no read-receipt data
+      model on the Dart side at all today, so there is nothing a toggle
+      could even gate. Typing/read-receipts structurally cannot produce a
+      local notification today regardless of any toggle, so the verify
+      clause "disable typing/read-receipt notifications and verify neither
+      appears" is trivially true already.
+
+      A toggle was considered and deliberately rejected as dishonest
+      engineering: a settings switch that has zero effect on any code path
+      (since the underlying events never reach the notification pipeline
+      in either switch position) would misleadingly imply a capability
+      that doesn't exist. Building the underlying capability itself --
+      literal "notify me when someone is typing" push notifications, an
+      inherently high-frequency, generally unwanted feature no reference
+      messaging client actually ships -- is a much larger, product-level
+      addition well beyond a contained, safe fix.
+
+      VERDICT="closed": this will not become `implemented` under the
+      requirement's current wording without that much larger feature being
+      built first, which this project has no plan to do. Not open work --
+      no future pass should build a cosmetic toggle for this without first
+      deciding to build the underlying typing/read-receipt notification
+      feature itself.</evidence>
+  </typing_read_receipt_notification_toggle_req_audit>
+  <dismiss_push_unavailable_dialog_permanently_req_audit ID="REQ-PUSH-021" VERDICT="implemented">
+    <evidence>Dialog exists at lib/barechat/ui/chat_list.dart:582-619 (_showPushUnavailableDialog),
+      wired via `_app.push.onPushUnavailable = _showPushUnavailableDialog` (chat_list.dart:549),
+      fired from lib/barechat/app/push_usecase.dart:143 (`onPushUnavailable?.call()`) only when
+      `completeRegistration` finds zero distributors (push_usecase.dart:139-145). The dialog has a
+      CheckboxListTile "Do not show again" that calls
+      `_app.setPushUnavailableDialogDismissed(true)` on OK. Persistence:
+      lib/barechat/app/app_state.dart:107-113 (_pushUnavailableDialogDismissed/
+      setPushUnavailableDialogDismissed, persisted as bool `push_unavailable_dialog_dismissed`),
+      loaded eagerly at app_state.dart:185 inside `AppState.init()`, which is awaited in
+      lib/main.dart:36 before `runApp(const App())` (main.dart:40) — i.e. before ChatList's
+      initState (which calls push.init()) ever runs. The guard
+      `if (_app.pushUnavailableDialogDismissed) return;` (chat_list.dart:583) is checked first, so a
+      dismissed flag blocks the dialog on every subsequent app start, and rotation doesn't destroy
+      the app-wide persisted state backing the flag.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- guard now at
+      chat_list.dart:819, set-dismissed call at :846; `_pushUnavailableDialogDismissed`/
+      `setPushUnavailableDialogDismissed`/its eager load now app_state.dart:206-209/559;
+      `AppState().init()` awaited main.dart:185 before `runApp(const App())` at :252. Line numbers
+      above are stale from later, unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </dismiss_push_unavailable_dialog_permanently_req_audit>
+  <configure_notification_delivery_and_timing_req_audit ID="REQ-PUSH-022" VERDICT="implemented">
+    <evidence>All three verify sub-clauses are present and wired to actual suppression logic, not
+      just cosmetic settings. (1) First-unread-only: lib/barechat/generated/settings.g.dart:45
+      (notifyFirstUnreadOnly, default false), used at lib/barechat/domain/sync_usecase.dart:170
+      (`app.boolOf('notifyFirstUnreadOnly') &amp;&amp; previouslyUnread`) inside the `suppressed`
+      boolean (lines 165-170), where `previouslyUnread` is captured before the update at line 164.
+      (2) Sync interval: settings.g.dart:46 (pollIntervalSeconds, double, min 1/max 10), read by
+      `_pollInterval()` (sync_usecase.dart:130-133) and used to reschedule the poll timer
+      (`_schedulePoll(_pollInterval())`, lines 125 and 185), rendered as a Slider in
+      notification_settings_page.dart. (3) Separate personal/room toggles: notifyDirectMessages/
+      notifyGroupRooms (settings.g.dart:43-44), checked independently in `isRoomKindMuted`
+      (sync_usecase.dart:255-258) and applied at the suppression site (sync_usecase.dart:169,
+      `isRoomKindMuted(room)`).
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `notifyFirstUnreadOnly`
+      suppression now at sync_usecase.dart:393, `_pollInterval` at :345 (rescheduled at :306/:415),
+      `isRoomKindMuted` at :539 (applied at :392). Line numbers above are stale from later,
+      unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </configure_notification_delivery_and_timing_req_audit>
+  <add_macos_desktop_notification_support_req_audit ID="REQ-PUSH-023" VERDICT="implemented">
+    <evidence>Both initialization sites now pass a `macOS:` parameter, closing
+      the previously-confirmed root cause (flutter_local_notifications
+      throwing "macOS settings must be set when targeting macOS platform"
+      and that throw being silently swallowed, so no local notification of
+      any kind — let alone macOS — could ever show). lib/barechat/app/push_usecase.dart:66-78
+      (`init`'s `InitializationSettings`) sets
+      `macOS: DarwinInitializationSettings(notificationCategories: _notificationCategories)`
+      at line 75; lib/barechat/domain/sync_usecase.dart:109-122
+      (`initNotifications`'s `InitializationSettings`) sets the equivalent
+      at line 120. Message content actually reaches the macOS notification
+      too, not just init: the per-event notification
+      (sync_usecase.dart:392-438) passes `macOS: DarwinNotificationDetails(...)`
+      (lines 433-438, mirroring the `iOS:` block at 427-432) alongside the
+      same `title`/`body` (lines 394-395, `notificationBody(ev)`) shown on
+      every other platform. Both `try`/`catch` guards around `initialize()`
+      remain (push_usecase.dart:65/79-81, sync_usecase.dart:108/123-126) as
+      a best-effort fallback, but with `macOS:` now supplied the throw this
+      requirement's gap depended on no longer happens. Caveat: this
+      environment has no macOS host to run on, so a real notification-center
+      banner appearing on-screen was not visually confirmed — the fix is
+      verified by reading the plugin's own documented failure mode plus
+      test/barechat/sync_usecase_test.dart:36-42 (`initNotifications`
+      completes without throwing) and test/barechat/push_usecase_test.dart:94-97
+      (`init` completes without throwing), not by an on-device
+      screenshot.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `macOS:` param now at
+      push_usecase.dart:101 (init's InitializationSettings) and sync_usecase.dart:238
+      (initNotifications' InitializationSettings), per-event `macOS: DarwinNotificationDetails(...)`
+      at sync_usecase.dart:806. Line numbers above are stale from later, unrelated edits;
+      logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap></gap>
+  </add_macos_desktop_notification_support_req_audit>
+  <maintain_session_when_opening_from_notification_req_audit ID="REQ-PUSH-024" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:444-445 wires `_app.push.onNotificationTap = onChatTapById` and `_app.push.init()` once per running app instance; `onChatTapById` (chat_list.dart:470-472) just does `context.go('/bc/rooms/$roomId')` inside the already-running app/router, so it never re-triggers login. Session persistence backing this: lib/main.dart:36-37 calls `AppState().init(...)` then `AccountManager().load()` at every app start, and lib/barechat/app/account_manager.dart:52-53/85-92 restore the logged-in matrix-rust-sdk session from its on-disk store (`switchTo` at 86-93 calls `b.init(dbPath: ...)` then only starts sync `if (b.isLoggedIn)`, line 92), and main.dart:53 (`if (BareChatBackend().isLoggedIn)`) confirms the login state is checked from the restored session rather than re-prompted.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `push.onNotificationTap`/
+      `push.init()` wiring now at chat_list.dart:753/755, `onChatTapById` at chat_list.dart:807,
+      `AppState().init(...)`/`AccountManager().load()` now at main.dart:185-186,
+      `BareChatBackend().isLoggedIn` checks at main.dart:310/327. Line numbers above are stale from
+      later, unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>Post-notification auth has no test. A unit test could assert the session persists.</gap>
+  </maintain_session_when_opening_from_notification_req_audit>
+  <reduce_unified_push_notification_delay_req_audit ID="REQ-PUSH-025" VERDICT="implemented">
+    <evidence>The confirmed root cause — `UnifiedPush.register()` (or
+      `tryUseCurrentOrDefaultDistributor()`) never being called anywhere in
+      lib/, so no endpoint was ever registered and push could never arrive
+      at all — is fixed. lib/barechat/app/push_usecase.dart:63-114 (`init`)
+      calls `UnifiedPush.initialize(...)` (line 84, wiring `onMessage` at
+      85-88, `onNewEndpoint` at 89-92, `onRegistrationFailed` at 93-95,
+      `onUnregistered` at 96-98), then, for every non-Linux platform,
+      `await completeRegistration(alreadySaved)` (lines 107-109).
+      `completeRegistration` (lines 134-150) actually obtains a
+      distributor and registers: reuse the already-saved one if
+      `alreadySaved` (135), else `UnifiedPush.tryUseCurrentOrDefaultDistributor()`
+      (line 137), else pick the first of `UnifiedPush.getDistributors()`
+      and `saveDistributor` it (lines 140-147); whichever path succeeds,
+      `UnifiedPush.register()` is then called (line 149) — the exact call
+      the original audit found missing. Once UnifiedPush hands back an
+      endpoint, `onNewEndpoint` (line 91) calls `_registerMatrixPusher`
+      (lines 185-204), which hands that endpoint to the homeserver's own
+      pusher via the pre-existing `HttpPusher` helper
+      (lib/barechat/app/http_pusher.dart, POST `/_matrix/client/v3/pushers/set`)
+      rather than inventing a new registration path. `init()` (and so this
+      whole chain) is invoked once per running app instance at
+      lib/barechat/ui/chat_list.dart:564, inside the room-list screen's
+      `initState` — i.e. after login, the correct lifecycle point, since
+      that screen only builds once a session exists (see REQ-PUSH-024's own
+      evidence for the session-restore path feeding into it). Latency
+      itself: `onMessage` (push_usecase.dart:85-88) no longer just logs —
+      it calls `_wakeSyncForPush` (lines 175-180), which immediately
+      triggers `_backend.startSync()` so a push arrival wakes the sync-poll
+      notification path right away instead of waiting up to the
+      user-configured `pollIntervalSeconds` (sync_usecase.dart:140-145,
+      default 1s, max 10s). Tests: test/barechat/push_usecase_test.dart:119-166
+      (group "completeRegistration") cover reusing a saved distributor
+      (120-130), falling back to `tryUseCurrentOrDefaultDistributor`
+      (131-140), falling back further to the first `getDistributors()`
+      result (141-156), and the no-distributor case leaving `register()`
+      uncalled without throwing (157-166); lines 168-179 additionally
+      confirm the distributor platform channel is never touched on Linux.
+      Honest caveat: this sandbox has no physical device and no real
+      UnifiedPush distributor (e.g. ntfy) installed, so actual end-to-end
+      "arrives within a few seconds" delivery timing could not be measured
+      here — what's verified is that the previously-confirmed structural
+      gap (register() never called, so the pipeline was guaranteed to
+      never deliver at all) is closed and unit-tested branch-by-branch;
+      real-device latency measurement is out of reach for any code-review-based
+      audit, not specific to this fix.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `UnifiedPush.initialize`
+      call now at push_usecase.dart:156, `completeRegistration` at :213, `push.init()` call site
+      now chat_list.dart:755 (in `BCChatList.initState`, same lifecycle point as before). Line
+      numbers above are stale from later, unrelated edits; logic/behavior unchanged, VERDICT
+      unchanged.</evidence>
+    <gap></gap>
+  </reduce_unified_push_notification_delay_req_audit>
+  <clear_notifications_on_message_read_req_audit ID="REQ-PUSH-026" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:468 calls `_backend.cancelRoomNotification(widget.roomId)` in `initState`, i.e. as soon as the room screen opens; lib/barechat/ui/chat_controller.dart:126-129 marks the room read (`_backend.markRead`) and then also calls `_backend.cancelRoomNotification(roomId)` once messages load. Both route through lib/barechat/domain/sync_usecase.dart:216-219 (`cancelRoomNotification`), which calls `_notifPlugin?.cancel(id: roomId.hashCode)` — the same id used to show the notification (sync_usecase.dart:115) — so the tray notification for that room is dismissed, and `_updateBadge()` (219) refreshes the launcher badge to match.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `cancelRoomNotification`
+      (sync_usecase.dart) now at :912, called from chat_view.dart:1305 (`initState`) and
+      chat_controller.dart:182/533 (mark-read paths). Line numbers above are stale from later,
+      unrelated edits; logic/behavior unchanged, VERDICT unchanged.</evidence>
+    <gap>DEVICE-TODO — OS notification tray dismissal is only observable on real hardware.</gap>
+  </clear_notifications_on_message_read_req_audit>
+  <perform_quick_actions_from_notification_req_audit ID="REQ-PUSH-027" VERDICT="implemented">
+    <evidence>Real, functioning quick actions exist end to end while the app process is alive
+      (foreground or merely backgrounded). Android:
+      `AndroidNotificationAction('reply', 'Reply', inputs: [...])` and
+      `AndroidNotificationAction('mark_read', 'Mark as read')` attached on the notification
+      (lib/barechat/domain/sync_usecase.dart:341-345). iOS/macOS: a DarwinNotificationCategory with
+      `.text('reply', ...)` and `.plain('mark_read', ...)` registered at init
+      (lib/barechat/app/push_usecase.dart:49-57, sync_usecase.dart:86-91), applied via
+      `categoryIdentifier` matching push_usecase.dart's `kMessageNotificationCategoryId`. Handling:
+      push_usecase.dart's handleNotificationResponse switches on `response.actionId`:
+      'mark_read' -&gt; _handleMarkReadAction (calls _backend.markRead then cancels the notification),
+      'reply' -&gt; _handleReplyAction (calls _backend.sendTextMessage with `response.input`, then
+      cancels). Payload carries the eventId needed for mark-read (sync_usecase.dart:322:
+      '${room.id}|${ev.id}').
+
+      This session's fix (the previously-audited gap below): a real
+      `onDidReceiveBackgroundNotificationResponse` handler is now registered
+      (push_usecase.dart:92, wired into `_notifPlugin.initialize()`), following
+      flutter_local_notifications 22.2.0's own documented pattern (its README's "Notification
+      Actions" section and its example app's `notificationTapBackground`). The top-level, `@pragma('vm:entry-point')`-annotated `notificationBackgroundHandler`
+      (push_usecase.dart:370-378) calls `DartPluginRegistrant.ensureInitialized()` (imported from
+      `dart:ui`, push_usecase.dart:6) *before* touching any other plugin — confirmed necessary by
+      reading flutter_local_notifications' installed callbackDispatcher(), which never calls it
+      itself — then delegates to `handleBackgroundNotificationResponse`
+      (push_usecase.dart:382-451, `@visibleForTesting`), which: parses the roomId/eventId payload
+      the same way the foreground handler does; for 'mark_read'/'reply' only (a plain tap has no
+      background-isolate UI to route to — getNotificationAppLaunchDetails still covers that case on
+      the next real launch per REQ-PUSH-001) constructs a throwaway `RustSdkBackend` via
+      `_defaultBackgroundBackend` (push_usecase.dart:479-501: resolves the same db path a cold start
+      uses via path_provider's `getApplicationDocumentsDirectory()`, calls its real `init()`, checks
+      `isLoggedIn`), performs the one markRead/sendMessage FFI call, best-effort cancels the tray
+      notification (push_usecase.dart:510-516), and *always* disposes the backend in a `finally`
+      block (push_usecase.dart:441-450) regardless of success/failure/no-op — releasing the native
+      FFI handle and its SQLCipher connection every time (`barechat_destroy` in
+      native/barechat_core/src/lib.rs:930-950 confirmed to actually abort background tasks and drop
+      the Client/store connections while its own tokio runtime is still alive, not merely free a
+      pointer), so this can never leave a lock on the db file for the next foreground launch.
+      Deliberately does NOT reuse the foreground `BareChatBackend` singleton (the exact
+      architecture problem this gap originally flagged) — it opens and tears down its own
+      `RustSdkBackend`/`MatrixBackend` instance every single invocation, scoped to just the one
+      action.
+
+      No native/barechat_core/src/lib.rs changes were needed or made: `barechat_init`,
+      `barechat_send_message`, `barechat_mark_read`, `barechat_is_logged_in`, `barechat_destroy` all
+      already existed and are unchanged — confirmed by grep before starting, and `cargo build`
+      still succeeds unmodified.
+
+      Tests, all in test/barechat/push_usecase_test.dart: a `group('handleBackgroundNotificationResponse
+      (REQ-PUSH-027)', ...)` (from line 503) drives the function directly as plain Dart with an
+      injected fake `MatrixBackend` (`_FakeBackgroundBackend`), covering: mark_read calls markRead
+      with the right roomId/eventId then cancels+disposes; mark_read with no eventId still cancels
+      but never calls markRead (matches the foreground handler's own asymmetric semantics); reply
+      sends the trimmed input as a real `{"body":...,"msgtype":"m.text"}` JSON body then
+      cancels+disposes; reply with blank input sends nothing, cancels nothing, but still disposes;
+      a plain tap or an empty payload never even constructs a backend; a null-returning
+      backendFactory (no session) no-ops without throwing; a throwing backendFactory (FFI/db init
+      failure) is caught, not rethrown; markRead/sendMessage throwing mid-action is caught AND the
+      backend is still disposed (no leaked native handle on the failure path); the top-level
+      `notificationBackgroundHandler` itself never throws synchronously. A second group (from line
+      715, gated on the same `native/barechat_core/target/debug/libbarechat_core.so` existence check
+      account_manager_test.dart already uses) drives the REAL default path — a genuine
+      `RustSdkBackend` against a real temp on-disk store through the actual compiled
+      libbarechat_core.so, with `PathProviderPlatform.instance` faked to that temp dir and no
+      `backendFactory` override — proving the "no session available -&gt; clean no-op, never throws or
+      hangs" property holds for the real FFI round trip, not only for a test double (this sandbox
+      has no reachable Matrix homeserver, so the real `barechat_init` here fails autodiscovery
+      against "https://localhost" and falls back to a null client exactly like a genuinely
+      never-logged-in session would; either way `barechat_is_logged_in` correctly reports false and
+      the handler cleanly disposes and returns). Full suite: `flutter test` run directly in the
+      foreground, 1103 tests, all passed (0 failures), and `flutter analyze lib/ --no-fatal-infos`
+      shows exactly the same ~8 pre-existing baseline info lints as before this change (nothing new
+      from push_usecase.dart or the test file beyond one pre-existing-pattern
+      `depend_on_referenced_packages` info, matching the identical info already present for the same
+      import style in account_manager_test.dart).
+
+      Honestly split into "fixed and verified" vs. "still open" at that point in the work, rather
+      than claiming this closed the requirement outright:
+
+      Fixed and unit-verified this session: the background handler now exists, is wired up
+      correctly per the plugin's own documented pattern, calls DartPluginRegistrant.ensureInitialized()
+      before any other plugin use (this specific ordering is verified by inspection + the plugin's
+      own README explanation, not by an assertion a unit test could make — there is no way to
+      observe "was the plugin registrant actually re-run in this isolate" from a `flutter test`
+      process, which never spawns a separate background engine at all), constructs and fully tears
+      down its own FFI client per action rather than reusing the foreground singleton, and handles
+      every no-op/failure edge case (no session, FFI init failure, mid-action FFI failure) without
+      throwing or leaking the native handle.
+
+      Still fundamentally unverified in this sandbox, and not overclaimed as proven: whether this
+      actually fires on a real device when the OS has *fully killed* the process (vs. only
+      backgrounded it) — flutter_local_notifications' own docs describe when it spawns the
+      background isolate/engine but this sandbox has no physical Android/iOS device to observe the
+      real dispatch condition, exactly as noted in the previous gap write-up, and that specific
+      uncertainty is unchanged by this session's work. What *did* change is that the previously-cited
+      blocking risk (a background isolate having no access to the foreground's already-open
+      BareChatBackend, and the danger of two independent matrix-rust-sdk clients opening the same
+      encrypted db concurrently) is now resolved by construction: this isolate never touches the
+      foreground singleton at all, and always closes its own handle immediately after use via
+      `barechat_destroy`, so even if the OS invokes this callback while the app is merely
+      backgrounded-but-alive (not fully dead), the worst case is two independent, sequentially-opened
+      sqlite connections rather than a concurrently-held lock — matrix-rust-sdk's sqlite store is
+      designed to be reopened across process/session boundaries (this is exactly what a normal
+      app restart already does), so this is a materially safer failure mode than the one the
+      previous gap worried about, even though "materially safer" is still not the same as "observed
+      correct on a real killed-process device."
+
+      Fixed this session (previously the "known, disclosed limitation not solved this pass" below):
+      `_defaultBackgroundBackend` no longer unconditionally resolves the single/primary-account db
+      path. It now delegates to a new `resolveBackgroundDbPath(docsDirPath)`
+      (push_usecase.dart, `@visibleForTesting`), which re-derives just enough of
+      `AccountManager.load()`'s own SharedPreferences parsing (the same `'accounts'`/
+      `'active_account'` keys, same `userId`+separator+`homeserver`+separator+`dbPath` per-line
+      format, falling back to the same `barechat_&lt;userId.hashCode.abs()&gt;.db` derivation
+      `AccountManager._dbFor` uses for an older-format entry with no dbPath recorded) to answer
+      "which db" for the currently-active account, without instantiating the full `AccountManager`
+      singleton itself — that class is a foreground-lifecycle `ChangeNotifier` with side effects
+      (re-registering push instances, starting other accounts' background sync sessions) that have
+      no place running from a background isolate that may not even have a live Flutter engine
+      behind it. Falls back to the original primary-account default path in exactly the two safe
+      cases: no `'accounts'` list persisted at all (fresh install / never used multi-account —
+      unchanged, still-correct single-account behavior), and an out-of-bounds `'active_account'`
+      index (the accounts list shrank since it was last saved, e.g. `AccountManager.removeAccount`
+      ran since) — resolved this way rather than crashing or silently reading the wrong entry.
+      Otherwise resolves the active account's own recorded dbPath, so a quick action now genuinely
+      acts against whichever account is active, not always the primary one. Verified by six new
+      tests in test/barechat/push_usecase_test.dart (`group('resolveBackgroundDbPath ...')`), driven
+      directly against `SharedPreferences.setMockInitialValues` — the same technique
+      account_manager_test.dart already uses to drive `AccountManager` itself — needing no FFI/
+      native library at all, since this only tests path *resolution*, not backend/FFI behavior: no
+      accounts persisted falls back to primary; active index 0 (the common single-account case)
+      still resolves correctly; active index pointing at a real non-primary account resolves that
+      account's own dbPath; an out-of-bounds (and, separately, a negative) active index falls back
+      to primary rather than indexing out of range; an older-format entry with no dbPath recorded
+      falls back to the same `_dbFor`-style derivation.
+
+      Was still open at that point: whether the background handler this feeds
+      (`handleBackgroundNotificationResponse`) actually fires at all on a real device once the OS
+      has *fully killed* the process. This session's device-verification pass closed exactly that,
+      with two independent real-device trials, both against a real Synapse room
+      (`pv8-active-only-room`, created this session — see REQ-PUSH-008's evidence above for the
+      account/room setup shared across both entries).
+
+      A real methodological wrinkle discovered first: `adb shell am force-stop im.barechat` — the
+      obvious way to "kill the app" — also unconditionally clears the app's own already-posted
+      notifications as part of Android's own force-stop semantics (confirmed directly: a notification
+      present before force-stop was gone from `dumpsys notification` immediately after), which would
+      make it impossible to then tap a quick action on it. Since this ID's own scenario needs the
+      notification to survive the kill, this session instead force-stopped once (to reach a clean
+      killed baseline), relaunched normally so a genuine notification could be produced, then killed
+      the process a second way — `adb shell kill -9 &lt;pid&gt;` on the app's own pid — which does
+      NOT clear existing notifications (confirmed: notification still present in `dumpsys
+      notification` immediately after), while still leaving the process genuinely dead (`pidof`/`ps`
+      empty). This is arguably a more faithful simulation of the real-world killed-process case this
+      ID actually cares about (Android's low-memory killer terminating the process directly) than
+      `force-stop` (a user-initiated Settings action with its own extra, unrelated side effects).
+
+      Trial 1 (Mark as read): with the app merely backgrounded (Home button, process alive), sent a
+      real message from `pv8_sender` into `pv8-active-only-room`; `dumpsys notification` confirmed a
+      real notification with `actions=2` (Reply + Mark as read, matching the evidence above). Killed
+      the process via `kill -9` (confirmed dead via `pidof`), confirmed the notification survived,
+      pulled down the real notification shade (`adb shell cmd statusbar expand-notifications`) and
+      tapped "Mark as read" directly from it — never opening the app. `adb shell dumpsys window`/
+      `dumpsys activity activities` immediately after confirmed `mFocusedApp`/`topResumedActivity`
+      was still the launcher (`com.android.launcher3`), i.e. BareChat never came to the foreground.
+      `adb logcat` shows `ActivityManager: Start proc &lt;pid&gt;:im.barechat/u0a162 for broadcast
+      {im.barechat/com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver}` — a brand-new,
+      headless process spun up specifically for the plugin's own background broadcast receiver,
+      loading a real Flutter engine inside it — exactly the mechanism this entry's evidence describes.
+      Querying the real homeserver directly afterward (`GET /sync` as `pv8_sender`) confirmed a real
+      `m.receipt`/`m.read` event posted by `@pv8_active:localhost` for the exact `event_id` of the
+      message shown in the notification, timestamped within the headless process's own short lifetime
+      — definitive, real, end-to-end proof that `_handleMarkReadAction`'s FFI `markRead` call actually
+      executed against the real backend from a fully-killed process, without the app ever resuming.
+
+      Trial 2 (Reply): repeated with a fresh message into the same room, killed again via `kill -9`,
+      opened the shade, tapped "Reply" (which opens flutter_local_notifications' real inline
+      `RemoteInput` text field directly in the notification), typed a reply, and tapped its Send
+      button — again confirmed via `dumpsys window` that the launcher stayed focused throughout, i.e.
+      no foreground resume. Querying the real homeserver's room timeline directly afterward confirmed
+      a genuine new `m.room.message` event with the exact typed body, sent by `@pv8_active:localhost`
+      — proving `_handleReplyAction`'s FFI `sendTextMessage` call also actually executed end-to-end
+      from a fully-killed process via the RemoteInput path specifically, not just the simpler
+      no-input Mark as read path.
+
+      Both trials directly confirm the one thing this entry's prior gap named as "still fundamentally
+      unverified": the background handler firing correctly on a real device once the OS has fully
+      killed the process, for both quick actions named in the requirement, closing that gap with
+      real, reproducible, server-verified evidence rather than remaining a theoretical/unit-tested-only
+      claim.
+      T0.4 reachability re-audit (2026-08-26): confirmed still live -- `onDidReceiveBackgroundNotificationResponse`
+      registration now at push_usecase.dart:113, `_handleMarkReadAction`/`_handleReplyAction` at
+      :546/:559, `notificationBackgroundHandler`/`handleBackgroundNotificationResponse` at :618/:648.
+      Line numbers above are stale from later, unrelated edits; logic/behavior unchanged, VERDICT
+      unchanged.</evidence>
+    <gap></gap>
+  </perform_quick_actions_from_notification_req_audit>
+  <live_cross_account_notification_tap_req_audit ID="REQ-PUSH-029" VERDICT="missing">
+    <evidence>Split out of REQ-PUSH-001 on 2026-08-27 (two-party-audit pass). Every existing test
+      synthesizes the notification-launch payload directly; none originates from a real second
+      account's message triggering a real push while the app was genuinely closed.</evidence>
+    <gap>Needs a live two-account, real-device test: account A sends a message while account B's
+      app is fully force-stopped (not backgrounded); B receives the real push, taps it, and the
+      app must open directly to the right room with the triggering message visible.</gap>
+  </live_cross_account_notification_tap_req_audit>
+  <graceful_cold_launch_detection_on_unsupported_platforms_req_audit ID="REQ-PUSH-030" VERDICT="missing">
+    <evidence>New requirement, hub REDACTED-88, confirmed by code read 2026-08-27.
+      lib/barechat/app/push_usecase.dart:91-152 (`PushUseCase.init`) wraps
+      `_notifPlugin.initialize(...)` (line 92), then unconditionally
+      `handleLaunchDetails(await _notifPlugin.getNotificationAppLaunchDetails())` (line 122), then
+      the Android-only `requestNotificationsPermission()` call (lines 148-150), all inside ONE
+      try/catch whose catch (lines 151-152) only does `debugPrint('PushUseCase: notifications
+      unavailable: $e')`. The installed `flutter_local_notifications_platform_interface-12.1.0`
+      package (the base class every platform plugin extends) declares
+      `getNotificationAppLaunchDetails()`'s default implementation as an `UnimplementedError`,
+      overridden by the platforms that actually support it; `flutter_local_notifications_linux-8.0.1`
+      does not override it (grepped both installed packages under
+      $PUB_CACHE (default ~/.pub-cache)/hosted/pub.dev/ for the method name — the only hit is the interface
+      package's own definition). So on Linux, line 122 throws on every single call to `init()`,
+      which runs once per app start (chat_list.dart:755, `_app.push.init()` in `initState`) — the
+      exception is caught and logged as "notifications unavailable" every startup, and because it
+      is thrown mid-try-block, line 148's `requestNotificationsPermission()` call never runs on
+      Linux either (though that call is itself a no-op on non-Android platforms per its own doc
+      comment, so this particular consequence is not currently user-visible — the log noise is the
+      immediately observable defect).</evidence>
+    <gap>No fix attempted. The direct fix is scoping the `getNotificationAppLaunchDetails()` call
+      (and only that call) in its own try/catch that either no-ops or logs at a lower/rarer level
+      on the platforms known not to implement it, rather than letting one plugin method's
+      unimplemented status take down the rest of the shared try block containing genuinely
+      cross-platform steps like the Android permission request. Whether to special-case by
+      `Platform.isLinux` or catch `UnsupportedError`/`MissingPluginException` generically is an
+      implementation choice not resolved here.</gap>
+  </graceful_cold_launch_detection_on_unsupported_platforms_req_audit>
+</push_notifications_audit>

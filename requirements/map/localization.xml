@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the localization area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<localization_area>
+  <provide_language_selection_req ID="REQ-L10N-001" ISSUES="8" OPEN="3">
+    <actor>End user</actor>
+    <action>Select preferred app language and view all UI text translated</action>
+    <goal>User can choose their preferred language and see the entire UI translated without hard-coded strings</goal>
+    <verify>Open Settings &gt; Language and select a different language; verify all UI text (buttons, menus, dialogs, sign-in screens) appears in that language without requiring app restart</verify>
+    <issues>#253, #946, #1994, #2147, #2134, #2135, #3150, #3059</issues>
+  </provide_language_selection_req>
+  <support_rtl_text_rendering_req ID="REQ-L10N-002" ISSUES="4" OPEN="1">
+    <actor>End user in right-to-left language region</actor>
+    <action>Use app in Arabic, Hebrew, or other RTL language</action>
+    <goal>Text direction, alignment, and UI layout automatically adapt to RTL rendering requirements</goal>
+    <verify>Switch app language to Arabic or Hebrew; verify message text flows right-to-left, the timestamp sits at the left end of each message row and the sender name at the right, the back arrow points right, and the chat list slides in from the right edge</verify>
+    <issues>#63, #132, #157, #930</issues>
+  </support_rtl_text_rendering_req>
+  <format_dates_times_per_locale_req ID="REQ-L10N-003" ISSUES="2" OPEN="1">
+    <actor>End user</actor>
+    <action>View dates and times in messages and UI</action>
+    <goal>Dates, times, and clock formats display in the format appropriate for user's locale and region</goal>
+    <verify>Change device locale to a different region (e.g., from US to Germany to France); open chat history and verify timestamps display in regional format (e.g., DD.MM.YYYY vs MM/DD/YYYY), and clock display respects 12/24-hour format preference</verify>
+    <issues>#94, #2148</issues>
+  </format_dates_times_per_locale_req>
+  <support_multiscript_input_and_rendering_req ID="REQ-L10N-004" ISSUES="5" OPEN="2">
+    <actor>End user in non-Latin script regions</actor>
+    <action>Type messages using native keyboard input and view text in their script</action>
+    <goal>Keyboard input methods accept native character input, characters render without corruption, and spellcheck respects the user's language</goal>
+    <verify>Enable Japanese keyboard on Android and type hiragana; verify characters appear as input (not oversized or corrupted). Switch to Chinese and Hangul input and send messages; verify text displays in conversation without oversized or corrupted characters. Check that spellcheck does not interfere with non-Latin scripts</verify>
+    <issues>#130, #1567, #2164, #2602, #2008</issues>
+  </support_multiscript_input_and_rendering_req>
+  <offered_locale_completeness_disclosed_req ID="REQ-L10N-005" ISSUES="0" OPEN="0">
+    <actor>User choosing a language in Settings &gt; Language</actor>
+    <action>Selects a locale from the picker that is not fully translated</action>
+    <goal>An offered locale is either genuinely complete, or the app makes clear it is a partial translation before or as the user selects it — no locale is presented identically to a fully-translated one while most of its strings silently fall back to English</goal>
+    <verify>Run `flutter gen-l10n` and check its own "N untranslated message(s)" summary for a locale (e.g. one currently well under a defined completeness bar); open the Language picker for that locale; verify it is either absent from the list, or shown with a visible partial-translation indicator distinguishing it from a fully-translated entry — not rendered as an equally-complete option with no signal to the user.</verify>
+    <issues>BareChat</issues>
+  </offered_locale_completeness_disclosed_req>
+</localization_area>

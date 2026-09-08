@@ -1988,5 +1988,11 @@
     "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "justo ora",
+    "minutesAgo": "{count, plural, =1{ante {count} min} other{ante {count} min}}",
+    "hoursAgo": "{count, plural, =1{ante {count} h} other{ante {count} h}}",
+    "daysAgo": "{count, plural, =1{ante {count} d} other{ante {count} d}}",
+    "todayAt": "Hodie a {time}",
+    "yesterdayAt": "Heri a {time}"
 }

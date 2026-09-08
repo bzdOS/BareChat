@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+
+-->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the misc_small requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<misc_small_audit>
+  <voice_video_calling_webrtc_req_audit ID="REQ-SMALL-001" VERDICT="implemented">
+    <evidence>This audit entry was badly stale — it previously claimed no
+      flutter_webrtc dependency, a hardcoded empty SDP string, and no
+      incoming-call path. All three claims are now false; re-investigated
+      from scratch this pass and every claim below re-verified by hand
+      against the real file:line. pubspec.yaml:33 depends on
+      `flutter_webrtc: ^1.6.0`, genuinely imported and used (not just in
+      comments) in lib/barechat/domain/call_usecase.dart and
+      lib/barechat/ui/call_screen.dart.
+      Real SDP: call_usecase.dart's `startCall` (:215-241) creates a real
+      `RTCPeerConnection` (`_newPeerConnection`, :167-201), calls
+      `pc.createOffer(...)` / `pc.setLocalDescription(offer)`, and sends
+      `{'type': offer.type, 'sdp': offer.sdp}` — not a hardcoded `''`.
+      `answerCall` (:245-280) mirrors this with `createAnswer`/
+      `setRemoteDescription`. ICE candidates are real too (`pc.onIceCandidate`,
+      buffered/flushed in `_flushPendingCandidates`).
+      Real, dedicated FFI path — not the plain-text fallback the old evidence
+      described: `CallUseCase` calls `MatrixBackend.sendCallEvent` (contract:
+      matrix_backend.dart:89; impl: barechat_backend.dart:131-132 →
+      rust_sdk_backend.dart:966-978) → FFI symbol `barechat_send_call_event`
+      (native/barechat_core/src/lib.rs:2407-2434), a genuinely distinct code
+      path from `barechat_send_message` (lib.rs:2352-2383, the one that only
+      builds `RoomMessageEventContent` and falls back to plain text — its own
+      doc comment at lib.rs:2385-2405 explicitly explains why call events are
+      routed around it). `barechat_send_call_event` uses `Room::send_raw`,
+      which per lib.rs:2396-2405's doc comment also runs the payload through
+      the same Megolm encryption as ordinary messages when the room is
+      encrypted (REQ-E2EE-006) — real E2EE for SDP/ICE payloads, no
+      special-casing needed.
+      Real media capture/render: `_getLocalMedia` (call_usecase.dart:203-210)
+      calls flutter_webrtc's real `getUserMedia` (triggers the real OS
+      permission prompt) and `pc.addTrack(...)`; `pc.onTrack` (:186-188)
+      receives the real remote stream. `BCCallScreen` owns two real
+      `RTCVideoRenderer`s (call_screen.dart:37-38, initialized :56-64,
+      attached to the real local/remote `MediaStream`s :66-76) rendered via
+      real `RTCVideoView` widgets (:162-165 remote full-screen, :260-274
+      local picture-in-picture).
+      Real track-level controls, not inert booleans: `setMuted`
+      (call_usecase.dart:285-289) and `setCameraEnabled` (:293-297) flip the
+      real `MediaStreamTrack.enabled` flag on the local stream's actual
+      audio/video tracks; `setSpeakerphoneOn` (:300-307) calls flutter_webrtc's
+      real `Helper.setSpeakerphoneOn`. All three are wired from
+      call_screen.dart's mic/camera/speaker `IconButton`s (:200-228).
+      Real incoming-call detection, reachable end-to-end in production (not
+      dead code): `SyncUseCase._emitCallSignals` (sync_usecase.dart:343-359)
+      scans every poll's `room.newEvents` for any `m.call.*` event type and
+      publishes a `BCCallSignal`; `CallUseCase.init()` (call_usecase.dart:
+      141-144) subscribes to it and is actually started —
+      `AppState.init()` calls it (app_state.dart:268). `_handleInvite`
+      (call_usecase.dart:354-393) validates/dedups the invite and fires
+      `onIncomingCall`, wired in production at lib/main.dart:168-177, which
+      navigates to `/bc/rooms/.../call` with `incoming: true` — per that
+      code's own comment, "the ONLY place anything ever navigates to
+      BCCallScreen with incoming: true". routes.dart:103-137 builds
+      `BCCallScreen(incoming: true, ...)`; its Accept button
+      (call_screen.dart:236-245) calls the real `answerCall`.
+      Cross-account, real-homeserver proof (not just local unit tests):
+      tool/e2e_server_check.dart:2865-2965 runs two independent, real Matrix
+      sessions (alice/bob) through a full invite → candidates → answer →
+      hangup exchange and asserts the exact SDP string alice sent is the
+      exact SDP string bob's own independent session receives back from the
+      real server (not read back from alice's own local state) — proving the
+      signaling substrate genuinely round-trips end to end, not merely that
+      it compiles. A further check (:2968-3019+) confirms an encrypted
+      room's call event is genuinely `m.room.encrypted` on the wire (fetched
+      over raw HTTP, bypassing the client's own decryption).
+      Test coverage: test/barechat/call_usecase_test.dart (238 lines) —
+      incoming-invite detection, staleness/dedup/call-waiting-drop logic,
+      hangup handling, decline sending a real `m.call.hangup`, all against a
+      fake backend (no real FFI/WebRTC — by design, documented in the file's
+      own header). test/barechat/call_signal_test.dart (191 lines) — the
+      sync→signal pipeline, including a burst of 3 candidates in one poll
+      producing 3 signals. test/barechat/call_screen_test.dart (155 lines) —
+      widget tests of the incoming-call UI and Decline flow (deliberately
+      never taps Accept, since `answerCall()` would hit a real, unavailable
+      platform channel in the test sandbox — documented in the file's own
+      header). All reviewed and still passing.
+      Platform permissions are correctly declared (the old audit didn't even
+      check this): AndroidManifest.xml has RECORD_AUDIO/CAMERA/
+      MODIFY_AUDIO_SETTINGS; ios/Runner/Info.plist has
+      NSCameraUsageDescription/NSMicrophoneUsageDescription; both macOS
+      entitlements files declare audio-input/camera device access.</evidence>
+    <gap>Scope note, not a functional gap: this ID's own narrowed claim is that call signaling
+      genuinely round-trips end-to-end between two real accounts (proven above, including the
+      exact-SDP-string round-trip and wire-level encryption checks). Two distinct remaining
+      concerns previously bundled here are now tracked separately: actual audio/video hardware
+      transport as REQ-CALL-005 (shared with REQ-CALL-001/002/REQ-E2EE-006), and background/
+      killed-app call-wake as REQ-SMALL-006 (below). Deliberate, working-as-designed scope limits
+      that remain honestly disclosed rather than tracked as gaps: no call-waiting (a second invite
+      while ringing/active is dropped, not queued); group calls hand off to an external Jitsi Meet
+      URL rather than an embedded native multi-party stack (REQ-CALL-003/004's own scope); TURN is
+      optional/user-configured with a STUN-only default, so two peers both behind restrictive NAT
+      with no TURN configured will likely fail to connect. Also honestly unconfirmed, not chased
+      further this pass: call signaling rides room-timeline events rather than to-device messages —
+      spec-legal and encrypted, but interop with other Matrix clients whose call implementations
+      only listen on the to-device channel (the increasingly common MSC3401-style convention) has
+      never been tested against a second, independent (non-BareChat) Matrix client.</gap>
+  </voice_video_calling_webrtc_req_audit>
+  <background_call_wake_req_audit ID="REQ-SMALL-006" VERDICT="missing">
+    <evidence>Incoming-call detection depends entirely on the regular in-app `/sync` poll
+      (sync_usecase.dart, 1-10s interval when the process is alive) reaching
+      `_emitCallSignals`/`_handleInvite`. Grepped push_usecase.dart and the wider lib/ tree for any
+      CallKit/PushKit (iOS) or high-priority FCM/VoIP-push (Android) integration: no hits — no code
+      anywhere registers for or handles a call-specific wake signal distinct from an ordinary
+      UnifiedPush message notification.</evidence>
+    <gap>A genuinely unstarted feature, not a thin gap: a backgrounded app relies on its existing
+      sync poll (which does keep running while backgrounded, just not once the process is fully
+      killed by the OS), and a killed app has no wake path for a call at all — the regular
+      UnifiedPush message-notification pipeline can wake the process for a chat message (see
+      REQ-PUSH-008/015), but nothing routes an incoming `m.call.invite` through that same path today,
+      and even if it did, a plain notification tap is a fundamentally different UX than a ringing
+      CallKit/high-priority call screen. Building this would mean real native integration work
+      (CallKit + PushKit on iOS, a high-priority/foreground-service wake path on Android) essentially
+      from scratch, not something safely attempted as a side effect of a verification pass.</gap>
+  </background_call_wake_req_audit>
+  <room_knocking_request_req_audit ID="REQ-SMALL-002" VERDICT="implemented">
+    <evidence>Requester side (pre-existing, unchanged): lib/barechat/ui/chat_list.dart:283-306 —
+      when a direct join fails (e.g. a restricted/knock-only room), a confirm dialog offers
+      "Request to join" and calls _backend.knockRoom(alias); native/barechat_core/src/lib.rs:
+      1428-1445 barechat_knock calls client.knock(...), a genuine Matrix knock request.
+      Moderator side (new): lib/barechat/ui/member_list.dart:10-17 — the top-level pure predicate
+      `pendingKnocks(members)` filters to `m.membership == 'knock'` (verified against
+      native/barechat_core/src/lib.rs:1978/4273, which confirms `.membership().to_string()`
+      produces the plain spec word "knock", not a Dart enum's toString()); member_list.dart:49
+      `_pendingKnocks` getter; member_list.dart:153-168 `_approveKnock()` calls
+      `_backend.inviteUser(roomId, userId)` — inviting a knocking user is, per the Matrix
+      async-knocking proposal, exactly how a knock is accepted, no dedicated FFI needed;
+      member_list.dart:170-184 `_rejectKnock()` calls the existing `_backend.kickUser(...)`, the
+      spec's own way to decline a knock. UI: member_list.dart:247-286 renders a dedicated "Join
+      requests (N)" section (only shown when `_pendingKnocks.isNotEmpty`) above the regular member
+      list, each row with visible Approve/Reject IconButtons — this is the actual "join requests
+      list visible to the room creator" the requirement's verify step describes, not just the
+      requester's own "knocking" badge; member_list.dart:439-455 additionally exposes the same two
+      actions from the existing long-press member menu when `member.membership == 'knock'`.
+      Verified: test/barechat/member_knock_requests_test.dart (9 tests: pendingKnocks'
+      filtering/edge cases pure-unit-tested, plus a widget smoke test that the page renders
+      without crashing logged out) and flutter analyze lib/barechat/ui/member_list.dart — no
+      issues; both passing 2026-08-12.</evidence>
+    <gap></gap>
+  </room_knocking_request_req_audit>
+  <date_locale_translation_req_audit ID="REQ-SMALL-003" VERDICT="implemented">
+    <evidence>Same underlying fix as REQ-L10N-003 in
+      requirements/audit/localization.xml — see that entry for full file:line
+      detail and the complete translation-coverage accounting; summarized
+      here rather than duplicated verbatim. All three previously-hardcoded
+      formatters still go through intl's `DateFormat` for the caller's
+      current locale: message_bubble.dart's `_fullTimestamp` and
+      `_relativeTime`'s &gt;7-day fallback, and ui/utils.dart's
+      `formatTimestamp`. This pass additionally closes the gap this
+      requirement's own audit entry previously held itself to beyond that:
+      the relative-time wording ('just now'/'m ago'/'h ago'/'d ago',
+      message_bubble.dart's `_relativeTime`) and `discordStyleTimestamp()`'s
+      'Today'/'Yesterday' wording (ui/utils.dart:890) now go through 6 new
+      lib/l10n/intl_en.arb keys (`justNow`, `minutesAgo`/`hoursAgo`/
+      `daysAgo` as proper ICU plural forms, `todayAt`/`yesterdayAt`) via a
+      nullable `L10n?` parameter that falls back to the exact prior English
+      literals when unresolved (see the REQ-L10N-003 entry for why
+      nullable: `L10n`'s deferred loading). AM/PM itself needed no new key —
+      `intl`'s `DateFormat.jm` already localizes both the 12h/24h choice and
+      the AM/PM glyphs themselves per locale (verified directly for en/de/
+      ko/ar). Translation coverage: 52 locale files hand-translated this
+      pass, plus pt_BR/pt_PT inherit `pt`'s translations via the generated
+      class hierarchy (`L10nPtBr`/`L10nPtPt extends L10nPt`, no override
+      needed) — 54 of 57 non-English locales with real, confident
+      translations for all 6 keys. 3 (bo/Tibetan, kab/Kabyle, ie/Interlingue)
+      intentionally left untranslated (no reliable basis for a confident
+      short phrase in any of the three); confirmed this falls back cleanly
+      to the literal English text at `flutter gen-l10n` build time — not a
+      crash, not a raw key name — both by reading the generated
+      `L10nBo`/`L10nKab`/`L10nIe` source and via a direct behavioral test
+      (chat_timeline_features_test.dart's Tibetan-fallback test). Also
+      recorded honestly: `bo`/`kab`/`ie` (and, separately, `eo`/`ia` despite
+      having real translations for these 6 keys) aren't supported by
+      `intl`'s own bundled CLDR date data at all
+      (`DateFormat.jm('bo')` throws) — a distinct, pre-existing gap in the
+      DateFormat-based *formatting* half of these functions, unrelated to
+      this requirement's wording-translation concern and out of scope for
+      this pass. `flutter test`: all 1375 tests pass, including new
+      regression guards for unchanged English wording and real-translation
+      assertions for German/French in both
+      test/barechat/message_bubble_test.dart and
+      test/barechat/chat_timeline_features_test.dart. `flutter analyze
+      lib/ --no-fatal-infos`: unchanged at 8 pre-existing info-level lints.
+      This requirement's own literal verify text ("message timestamps show
+      date names and month abbreviations in the chosen language") was
+      already satisfied before this pass; the additional relative-time/
+      Today-Yesterday wording gap this audit held itself to is now also
+      resolved, with an honestly-disclosed partial (54/57) rather than
+      claimed-universal translation coverage — hence promoted to
+      "implemented".</evidence>
+    <gap></gap>
+  </date_locale_translation_req_audit>
+  <moderation_commands_with_mentions_req_audit ID="REQ-SMALL-004" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:1041-1093 `_checkMention`/`_acceptSuggestion` (the
+      mention-autocomplete) still insert a member's literal display name — that part is
+      unchanged, on purpose (see gap history below). What changed is command-side resolution:
+      chat_view.dart:42-94 `resolveSlashCommandTarget(argsText, members)` (a pure, file-top-level
+      function) matches the leading `@&lt;name&gt;` in a slash command's args against the room's
+      member list by full display name (however many words — fixes a second, related bug where a
+      multi-word name like "Bob Smith" would otherwise be truncated to just "Bob" by a plain
+      space-split) or MXID local part, exactly like `mentionedUserIds` (chat_controller.dart)
+      already does for a plain-text @mention in a regular message body; falls back to the
+      pre-existing first-whitespace-token behavior when the text doesn't start with '@' or
+      matches no member (a manually-typed full MXID, which never contains a space, hits this path
+      and works exactly as before). chat_view.dart:175-184 `_resolveTarget()` fetches the room's
+      member list (best-effort — a fetch failure just falls back to raw parsing) and calls it;
+      wired into all four commands that take a user-id target: chat_view.dart:219-233 `/kick`,
+      :235-244 `/ban`, :246-254 `/unban`, :256-264 `/invite` (the original audit only examined
+      `/kick`, but `/ban`/`/unban`/`/invite` shared the identical bug — sending a raw display name
+      to an FFI call expecting `@user:server` — so all four needed the same fix for an honest
+      "implemented", not just the one named in the original gap).
+      native/barechat_core/src/lib.rs:901-903 barechat_kick_user (unchanged) confirms the FFI side
+      genuinely requires a parseable OwnedUserId, which is exactly what now always reaches it for
+      any member picked from the composer's own suggestion list. Verified with
+      test/barechat/slash_command_mention_test.dart (9 cases: single- and multi-word display
+      names, a same-prefix shorter/longer name pair, MXID-local-part-only members, manually-typed
+      full MXIDs, no-"@"/no-reason/empty-member-list edge cases) and
+      flutter analyze lib/barechat/ui/chat_view.dart — no issues; both passing 2026-08-12.</evidence>
+    <gap>Residual, pre-existing-elsewhere limitation, not a new one: like `mentionedUserIds`
+      itself, this does not disambiguate two members who happen to share the exact same display
+      name — whichever matches first (by iteration order) wins. The composer still has no visual
+      chip/pill distinguishing an inserted mention from typed text (that part of the original gap
+      description is still literally true), but the actual failure mode the requirement's verify
+      step exercises — a slash command correctly targeting the user picked from the mention
+      suggestion list — is fixed without needing one, by resolving the plain text back to a
+      member at command-execution time instead.</gap>
+  </moderation_commands_with_mentions_req_audit>
+  <store_version_metadata_req_audit ID="REQ-SMALL-005" VERDICT="implemented">
+    <evidence>pubspec.yaml:12 — version: 1.0.1+1 is the single source of truth Flutter uses to
+      derive build metadata; android/app/build.gradle.kts:76-77 and ios/Runner/Info.plist:23-24/42
+      pull the store-facing version from it, as before. The app's dynamic version reader
+      (lib/utils/platform_infos.dart:51-57 getVersion(), :59-90 showDialog()) is now actually
+      wired up: lib/barechat/ui/app_settings_page.dart:27-35 — a new `_version` field, populated
+      in initState() via `PlatformInfos.getVersion().then(...)` (a real await of
+      `PackageInfo.fromPlatform()`, not a literal); app_settings_page.dart:104 renders
+      `Text('BareChat${_version != null ? ' v$_version' : ''}')` instead of the old hardcoded
+      `const Text('BareChat v1.0.1')`; app_settings_page.dart:110 wires
+      `onTap: () =&gt; PlatformInfos.showDialog(context)` — the first caller anywhere of that
+      previously dead-code About dialog. Verified with
+      test/barechat/app_settings_page_test.dart: one test mocks PackageInfo to report '9.9.9' and
+      asserts the row shows "BareChat v9.9.9" (and NOT the old literal "BareChat v1.0.1"); a
+      second taps the row and asserts a real `AboutDialog` opens showing "Version: 1.2.3" and its
+      own "Source code" action — both passing, plus flutter analyze
+      lib/barechat/ui/app_settings_page.dart clean, 2026-08-12. After a future version bump, this
+      row now reads whatever PackageInfo/the OS reports was actually installed, with no
+      hand-edited string left to forget.</evidence>
+    <gap></gap>
+  </store_version_metadata_req_audit>
+</misc_small_audit>

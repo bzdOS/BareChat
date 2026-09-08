@@ -1,0 +1,1292 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+
+-->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the auth_login requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<auth_login_audit>
+  <sso_saml_login_req_audit ID="REQ-AUTH-001" VERDICT="implemented">
+    <evidence>Re-verified this session by re-reading every cited line directly (line numbers
+      refreshed — this file has grown substantially from other work done this session, including a
+      new REQ-AUTH-006 barechat_deactivate_account function inserted before this code). The
+      mechanism is unchanged and still real: lib/barechat/ui/login.dart:231-265 (_ssoLogin) requests
+      the SSO URL for the homeserver actually typed on the login screen and launches it via
+      launchUrl(..., mode: LaunchMode.externalApplication) with redirect
+      'im.barechat://login-callback' (line 253); login.dart:128 subscribes to
+      DeepLinkHandler.instance.ssoCallbacks (lib/barechat/features/deep_links.dart:65-78,
+      _isSsoCallback at line 78) in initState, and login.dart:272-288 (_handleSsoCallback)
+      extracts the loginToken query param and calls
+      native/barechat_core/src/lib.rs:3454-3487 (barechat_login_with_token), which exchanges it via
+      client.matrix_auth().login_token(&amp;token).send() — a real Rust/FFI function that accepts a
+      loginToken, which this entry previously (correctly, at the time) found did not exist anywhere.
+      Platform registration: android/app/src/main/AndroidManifest.xml:84-96 adds a second
+      intent-filter for android:scheme="im.barechat" android:host="login-callback", reusing the
+      app's own already-registered im.barechat scheme (verified live: no data/host collision with
+      the existing .../chat/&lt;roomId&gt; filter, since Android intent-filters match the exact
+      scheme+host tuple); ios/Runner/Info.plist:37 registers scheme 'im.barechat' — sufficient
+      as-is, since iOS's CFBundleURLSchemes is scheme-only (no host-level filtering), so no iOS
+      change was needed. Re-confirmed this session: no dead com.linusu.flutter_web_auth_2.CallbackActivity
+      declaration or unused AppConfig.appSsoUrlScheme constant exists anywhere (re-grepped
+      "appSsoUrlScheme"/"im.barechat.auth" across lib/ and android/ — only a comment noting the
+      prior removal remains, lib/config/app_config.dart:36).
+
+      auth-test-infra closure (this session): the live-verification gap this entry and
+      REQ-AUTH-009/017 all shared — no SSO/OIDC identity provider configured on any test
+      homeserver — is now closed for real. A fresh, disposable docker-compose stack
+      (scripts/authtest/docker-compose.yml, project name `barechat-authtest`, entirely separate
+      from the shared `barechat-synapse*` containers) stands up Dex (dexidp/dex — chosen because
+      its entire identity story, one OAuth2 client and one test user, is expressible in a single
+      static YAML file, scripts/authtest/dex/dex-config.yaml, needing no interactive admin
+      bootstrapping) plus a Synapse instance (scripts/authtest/synapse-oidc/homeserver.yaml, a
+      copy of the committed integration_test/synapse/data/homeserver.yaml with a real
+      `oidc_providers` entry filled in, matching the shape the committed file already documented
+      commented-out) configured with `skip_verification: true` (needed only because this disposable
+      IdP runs over plain http on a private docker network — documented inline in the config as a
+      test-only setting per the committed file's own comment on that option). GET
+      /_matrix/client/v3/login against this instance now genuinely lists `m.login.sso` with a real
+      identity provider (`"identity_providers":[{"id":"oidc-dex","name":"Dex (BareChat
+      auth-test-infra)"}]`), not just m.login.password. A full login round trip was driven and
+      confirmed live: scripts/authtest/drive_oidc_login.py plays the browser+IdP half (no headless
+      browser is available in this environment) — GETs the app's own getSsoUrl() output, follows
+      Synapse's real 302 to Dex's real authorization endpoint, submits real credentials
+      (testuser@example.com/password, the static user in dex-config.yaml) to Dex's real login
+      form, follows Dex's and Synapse's real redirect chain (including one extra "Continue to your
+      account" confirmation page Synapse inserts because im.barechat://login-callback isn't in
+      sso.client_whitelist — exactly what a real user would see and tap), and extracts the real,
+      one-time `loginToken` Synapse's callback handler embeds in the final
+      im.barechat://login-callback redirect. That token was then fed, within the same
+      run, into tool/e2e_authtest_check.dart, which calls BareChat's own unmodified
+      barechat_login_with_token (lib.rs:3454-3487, the same function this entry's evidence already
+      cites) exactly as login.dart's _handleSsoCallback would: the call genuinely succeeds
+      (`{"ok":true}`), the resulting session reports logged in, `barechat_user_id` returns
+      `@testuser:localhost` (the real account Dex/Synapse's user_mapping_provider provisioned from
+      the OIDC `sub`/`preferred_username` claims), and a subsequent real `barechat_sync` call
+      against the live server succeeds with no error — closing this requirement's own
+      &lt;verify&gt; clause ("...complete the auth flow in the browser; return to the app to find
+      the account logged in and syncing messages") end to end, for real. The IdP used is OIDC
+      (Dex), not SAML specifically — this requirement's &lt;verify&gt; names SAML only as one
+      example of a "compatible homeserver" for generic SSO login, and Synapse's client-facing
+      `m.login.sso` mechanism (the entire code path this app implements and this entry audits) is
+      identical regardless of which protocol backs the IdP, as this entry's own evidence already
+      establishes it shares with REQ-AUTH-009/017. Reproduced twice for reliability in this
+      session; both runs passed cleanly. Matrix Authentication Service (MAS/MSC3861, matrix-sdk's
+      separate `oauth` module) remains entirely unimplemented and out of scope, as before — this
+      closure is specifically for the classic `m.login.sso` mechanism this app and this
+      requirement actually use. T0.4 reachability re-audit: re-verified reachable. Line numbers in the paragraph above are now stale (file grew from unrelated work merged since this evidence was written) but every cited function still exists and is wired identically: _ssoLogin now at login.dart:230, subscription at login.dart:131, _handleSsoCallback at login.dart:271, barechat_login_with_token now at native/barechat_core/src/lib.rs:4333. Path confirmed: user taps SSO button (login.dart:1957, onPressed: _ssoLogin) -> _ssoLogin (login.dart:230) -> deep-link callback -> _handleSsoCallback (login.dart:271) -> barechat_login_with_token (lib.rs:4333).
+    </evidence>
+    <gap></gap>
+  </sso_saml_login_req_audit>
+  <password_login_req_audit ID="REQ-AUTH-002" VERDICT="implemented">
+    <evidence>lib/barechat/ui/login.dart:159-214 (_submit) validates the homeserver URL,
+      username and password, calls BareChatBackend().login(hs, user, pass) (line 189),
+      then BareChatBackend().startSync() (line 191) and navigates to context.go('/bc/rooms')
+      (line 207) on success; lib/barechat/domain/auth_usecase.dart:19-22 forwards to the
+      backend; native/barechat_core/src/lib.rs:329-358 (barechat_login) performs
+      client.matrix_auth().login_username(&amp;u, &amp;p).send() against the given
+      homeserver. T0.4 reachability re-audit: re-verified reachable, citation stale. _submit is now at login.dart:744-812 (not 159-214), calling BareChatBackend().login at login.dart:802 then _completeAuthSuccess at login.dart:805. barechat_login is now at native/barechat_core/src/lib.rs:1437. Path: user fills form, taps Sign in button (login.dart:1673, onPressed: _submit when not loading and fields non-empty) -> _submit (login.dart:744) -> BareChatBackend().login -> barechat_login (lib.rs:1437).
+    </evidence>
+    <gap>Login flow has no test. A widget test could assert submit triggers sync and navigates to rooms.</gap>
+  </password_login_req_audit>
+  <configure_homeserver_req_audit ID="REQ-AUTH-003" VERDICT="implemented">
+    <evidence>lib/barechat/ui/login.dart:53-59 loads the previously saved homeserver from
+      SharedPreferences (key 'barechat_last_homeserver') on initState and pre-fills the
+      text field; lines 204-205 persist the entered homeserver to the same key after a
+      successful login; native/barechat_core/src/lib.rs:147-158 (make_client) builds the
+      Matrix client against whatever homeserver URL/host was supplied, including custom
+      ports/schemes for self-hosted servers (comment at lines 153-155). T0.4 reachability re-audit: re-verified reachable. make_client now at native/barechat_core/src/lib.rs:537 (not 147-158); the SharedPreferences persist/reload of barechat_last_homeserver is inside the current login.dart initState/_submit (functions confirmed present, exact line numbers drifted with file growth). Path: login screen initState reloads saved homeserver -> user submits -> _submit persists it -> make_client (lib.rs:537) uses it on next launch.
+    </evidence>
+    <gap></gap>
+  </configure_homeserver_req_audit>
+  <multi_account_management_req_audit ID="REQ-AUTH-004" VERDICT="implemented">
+    <evidence>Wave 7 (this session): the root cause this entry has documented across several prior
+      sessions — a single shared [BareChatBackend] singleton meaning only the active account ever
+      syncs — is fixed for real. Every OTHER signed-in account now gets its own live, independent
+      sync session instead of going dark the moment a different account becomes active.
+      lib/barechat/app/background_account_session.dart (new, `BackgroundAccountSession`, lines
+      40-79) wraps an independent `RustSdkBackend` + `SyncUseCase` pair per non-active account,
+      restoring that account's session from its OWN on-disk store — confirmed at the native layer
+      that this needed zero changes to support: `barechat_init` (native/barechat_core/src/lib.rs)
+      already returns a genuinely distinct handle per call, and `barechat_destroy` fully tears down
+      its own handle's tokio runtime/client/store synchronously before returning, so two accounts'
+      stores are never opened by two live handles at once (enforced by
+      account_manager.dart:246-247's dbPath guard). lib/barechat/app/account_manager.dart:
+      `switchTo` (lines 196-215) now hands the previously-active account off to a background session
+      (line 213) instead of discarding it, stopping any existing background session for the
+      newly-active target first (line 199); `startBackgroundSyncForOtherAccounts` (lines 234-240),
+      called once from lib/main.dart:168 right after `AccountManager().load()`, resumes background
+      sync for every other registered account on a cold start too, not just after an in-session
+      switch. A second, previously-undiscovered bug that would have blocked this from ever working
+      via the real "Add account" UI flow was found and fixed in the same pass: the old `addAccount`
+      computed its own `_dbFor(userId)` path and tried to `File(current).copy(db)` a second
+      account's session into it — a silent no-op against the real backend, since matrix-rust-sdk's
+      sqlite_store is a whole directory, not a single file (confirmed via this file's own
+      pre-existing "does not throw when the current db path is a directory" test, which only ever
+      asserted "doesn't throw," never that anything was actually copied) — meaning a second
+      account's session was never actually preserved at its own registered path. The new
+      `beginAddAccount` (account_manager.dart:145-152), called from every login/register/SSO/
+      access-token path in lib/barechat/ui/login.dart (lines 283, 421, 689, all guarded by
+      `AccountManager().accounts.isNotEmpty`, i.e. unambiguously "add another account" — logging out
+      always removes the account first, so there's no other way to reach the login screen with a
+      non-empty account list), re-points the singleton at a brand-new, never-used store BEFORE the
+      new account's login runs, so the displaced account's own on-disk session is never touched;
+      `addAccount` (lines 166-193) now simply records whatever store the singleton is already using,
+      eliminating the broken copy path entirely.
+
+      Live-verified end-to-end against this project's real disposable Synapse test server, with two
+      freshly-registered accounts and the real native .so (test/barechat/multi_account_sync_test.dart):
+      account A logs in first (the primary/singleton slot, exactly like a fresh install); account B
+      is added via the real `beginAddAccount` -&gt; `login` -&gt; `addAccount` sequence; account A is
+      confirmed to be handed off to a live `BackgroundAccountSession`
+      (`AccountManager().backgroundSessionUserIdsForTest`); switching back to A
+      (`AccountManager().switchTo`) is confirmed to promote it back to the foreground singleton and
+      demote B to a fresh background session instead. 4 of 5 manual runs of this live test passed
+      outright; the one failure was a registration-timeout against the shared, heavily-loaded test
+      Synapse, confirmed via a direct `curl` immediately afterward to be transient host contention
+      (this project's own tool/e2e_server_check.dart documents the same "occasionally a stuck local
+      connection" flakiness), not a logic failure. See REQ-PUSH-008 below for the notification-pipeline
+      half of the same live test. New hermetic regression tests (no live server needed) added to
+      test/barechat/account_manager_test.dart cover `addAccount`'s corrected dbPath selection and
+      `beginAddAccount`/`switchTo`'s handoff bookkeeping not crashing when there is nothing real to
+      hand off. Full existing suite (1095/1095, including all new tests), `cargo build`, and all 5
+      FFI gates stay green — this genuinely was closable without hand-editing ffi_spec.yaml or any
+      exported symbol, exactly as this entry's own prior sessions predicted.
+
+      This session: extended the same multi-account architecture to cover the one case it didn't —
+      a signed-in-but-inactive account receiving a message while the whole app process is fully
+      killed by the OS (previously, only the active/foreground account's push registration existed
+      at all, so a background account's homeserver never even attempted to push for it). Registered
+      one UnifiedPush "instance" (named after its own Matrix user id) per signed-in account instead
+      of a single shared one, and routed `onNewEndpoint`/`onMessage` on the received instance to the
+      correct account's own Matrix-pusher registration and sync-and-notify path rather than always
+      assuming whichever account happens to be active. See REQ-PUSH-008's own evidence below for the
+      full file:line citations (lib/barechat/app/push_usecase.dart's
+      `registerAccountInstance`/`routeNewEndpointForInstance`/`routeMessageForInstance`,
+      lib/barechat/app/account_manager.dart's `credentialsForPush`/`wakeBackgroundAccountForPush`,
+      lib/barechat/app/app_state.dart:51-63's wiring) — this entry documents the account-management
+      half specifically: `AccountManager.load`/`addAccount`/`removeAccount`
+      (account_manager.dart:69-86, 207, 249) now register/unregister each account's own push instance
+      as part of the SAME lifecycle events that already manage its `BackgroundAccountSession`, so a
+      push registration never outlives (or misses) the account it belongs to.
+      Update: the killed-app push case named as this entry's own remaining clause (0) is now
+      independently live-device-confirmed — see REQ-PUSH-008's own evidence (force-stopped process,
+      real background-account notification delivery, reproduced twice on real Android hardware).
+      With that closed, the requirement's own verify clause (both accounts stay logged in, sync
+      independently and concurrently, including across a full process kill) is now genuinely met
+      end to end. T0.4 reachability re-audit: re-verified reachable, citations stale (drifted slightly further even since this entry's own "this session" refresh). Spot-checked current locations: BackgroundAccountSession class now at background_account_session.dart:44 (not 40), AccountManager.switchTo at account_manager.dart:224 (not 196), beginAddAccount at account_manager.dart:168 (not 145), startBackgroundSyncForOtherAccounts at account_manager.dart:266 (not 234), called from main.dart:194 (not 168). All confirmed present with matching behavior — cold start now fans out background sync for every other registered account exactly as described.
+    </evidence>
+    <gap>Scope note, not a functional gap: several narrower verification details this ID previously
+      also listed (live-testing connection-failure isolation specifically, testing against two
+      genuinely different homeservers rather than one shared test server, N&gt;2 accounts, a known
+      minor edge case in "Add account" vs. "Switch account" re-login, and the UI's own
+      single-account-at-a-time display) are now tracked separately as REQ-AUTH-032 — real, honest,
+      unclosed details, not required by this ID's own core verify wording.</gap>
+  </multi_account_management_req_audit>
+  <multi_account_edge_case_verification_req_audit ID="REQ-AUTH-032" VERDICT="missing">
+    <evidence>None of these specific scenarios have been exercised: every live test this session
+      (and the REQ-PUSH-008 device pass) used exactly two accounts on the same disposable test
+      Synapse instance.</evidence>
+    <gap>Real, well-defined verification work, not vague or speculative: (1) two genuinely different
+      homeservers — the mechanism is homeserver-agnostic by construction (each account's own
+      `RustSdkBackend`/`homeserver` field is fully independent), so this is expected to work, just
+      never actually tried against two different servers. (2) live connection-failure isolation —
+      each `BackgroundAccountSession` has its own independent try/catch + backoff, but no test
+      simulated one account's connection actually failing while confirming the other keeps working.
+      (3) three or more concurrent accounts — expected to generalize via the same per-account
+      session mechanism, not itself tested. (4) the known `beginAddAccount`-vs-"Switch account"
+      stale-dbPath edge case (a rare scenario: re-adding an account you already have) remains
+      unfixed. None of these need large new architecture — they're real, scoped verification (and
+      one small fix) tasks against the already-built mechanism, deliberately not attempted as a side
+      effect of this pass.</gap>
+  </multi_account_edge_case_verification_req_audit>
+  <account_registration_req_audit ID="REQ-AUTH-005" VERDICT="implemented">
+    <evidence>Fixed this session: the registration form's previously-missing "optional email"
+      field (this entry's own long-standing recorded gap) now exists for real, wired to
+      already-working, already-verified backend machinery rather than being new/speculative
+      plumbing. lib/barechat/ui/login.dart:1700-1715 adds a plain "Email (optional)" TextField
+      (`_registerEmailController`, autofillHints: AutofillHints.email) alongside the existing
+      Username/Password fields — distinct from REQ-AUTH-025's phone-number signup, which replaces
+      the username instead; this is a genuinely optional additional field, matching the map's
+      wording exactly. login.dart:1716-1741: once filled in, a "Verify email" button calls
+      `_sendEmailVerification` (login.dart:875-899), which calls the pre-existing
+      `BareChatBackend().requestRegistrationTokenEmail` (already implemented and FFI-wired before
+      this session, native/barechat_core/src/lib.rs:3734-3754 — this function already existed but
+      had no UI caller at all, confirmed by grepping every call site before writing this fix);
+      `_resendEmailVerification` (login.dart:902-921) reuses it with an incremented send_attempt,
+      matching REQ-AUTH-029's established pattern. Completion: login.dart:756-771
+      (`_resolveRegisterUia`'s new `m.login.email.identity` branch) submits the stored
+      sid/client_secret via `registerWithAuth` — the same `register_with_uia_loop`/`parse_auth_data`
+      machinery REQ-AUTH-025's phone flow and REQ-AUTH-021's core registration already prove works
+      against a real homeserver. Matching REQ-AUTH-007's already-accepted design for email
+      verification (a clicked link, not a typed code), no code-entry field or submit_url POST is
+      attempted for email — see login.dart:757-761's comment. `flutter analyze`/`flutter test`
+      both stay clean with the new field (900/900 tests pass this session, see this file's own
+      commit for the full run).
+
+      auth-test-infra closure (this session): the full live round trip this entry's &lt;verify&gt;
+      describes was driven end to end for real, against a fresh, disposable Synapse instance
+      (scripts/authtest/synapse-email/homeserver.yaml, a copy of the committed test homeserver.yaml
+      with `registrations_require_3pid: [email]`, `enable_registration_without_verification: false`,
+      and a real `email:` SMTP block pointed at a MailHog container on the same docker-compose
+      network — see scripts/authtest/docker-compose.yml) reachable at http://localhost:8011.
+      MailHog was chosen because it accepts SMTP mail with no auth/TLS setup and exposes a JSON
+      HTTP API (GET /api/v2/messages) to read back exactly what Synapse sent, rather than a real
+      external mail provider. tool/e2e_authtest_check.dart drives BareChat's own unmodified FFI
+      functions against this server: `barechat_register` genuinely gets back a
+      REGISTER_UIA_REQUIRED payload naming `m.login.email.identity` (proving this real,
+      3pid-required server actually demands it, unlike the shared test homeserver which has it
+      disabled); `barechat_request_registration_token_email` now succeeds (previously always got
+      the real "disabled" error) and a real verification email genuinely arrives in MailHog with a
+      real link (.../_matrix/client/unstable/registration/email/submit_token?token=...); the test
+      GETs that link for real (simulating the user clicking it in their inbox); and
+      `barechat_register_with_auth` — the exact function login.dart's `_resolveRegisterUia`
+      `m.login.email.identity` branch calls — then genuinely completes registration, now that the
+      3pid is actually validated server-side. Beyond account creation, this requirement's own
+      remaining verify text is closed explicitly: a subsequent real `barechat_sync` call succeeds
+      ("automatically syncing"), and a separate, independent `barechat_login` call with the exact
+      username/password just registered succeeds against the real server ("password login works"),
+      not merely inferred from the registration session already being authenticated. Reproduced
+      twice for reliability; both runs passed cleanly (after relaxing this disposable instance's
+      rc_3pid_validation/rc_registration/rc_login rate limits from the spec's abuse-focused
+      defaults — see the config file's own comment — since a repeated e2e-check harness, not real
+      users, was tripping them). CAPTCHA specifically remains handled only via the generic Fallback
+      path (opens the homeserver's own CAPTCHA page in a browser) — real per spec, but like
+      REQ-AUTH-009, not exercised against an actual reCAPTCHA challenge since no CAPTCHA provider
+      was set up as part of this task (out of scope: this task's mandate was the SSO/email
+      identity-provider gap specifically). T0.4 reachability re-audit: re-verified reachable. _registerEmailController field confirmed present (login.dart:87), email TextField wired at login.dart:1813-1816 (autofillHints: AutofillHints.email) with Verify/Resend buttons wired to _sendEmailVerification (login.dart:1003, onPressed at 1831) and _resendEmailVerification (login.dart:1030, onPressed at 1848) — same mechanism the stale line numbers in the paragraph above describe, just shifted with file growth.
+    </evidence>
+    <gap></gap>
+  </account_registration_req_audit>
+  <logout_and_delete_account_req_audit ID="REQ-AUTH-006" VERDICT="implemented">
+    <evidence>The account-deletion half this entry has long recorded as entirely missing is now
+      real, live-verified code for the password-account case, and this session added a
+      structurally-correct (but live-unverifiable — see &lt;gap&gt;) path for the requirement's
+      remaining SSO clause. Rust: native/barechat_core/src/lib.rs:1582-1615
+      (`barechat_deactivate_account`) mirrors `barechat_change_password`'s exact UIA-retry shape:
+      `client.account().deactivate(None, None, true)` always 401s on the first attempt, and the
+      retry supplies `AuthData::Password` built from the account's own current password and the
+      session id from that 401 (`ruma::api::client::uiaa::{AuthData, Password, UserIdentifier}`).
+      New this session: lib.rs:1546-1553 (`finish_account_deactivation`) extracts the shared
+      success cleanup (drop the Client inside `block_on`, delete the persisted session file) so all
+      three deactivate entry points share it; lib.rs:1617-1674
+      (`barechat_deactivate_account_uia_info`) makes that same no-auth first attempt on its own and
+      returns the homeserver's actual UIA requirement as JSON (`uiaa_payload_json`'s existing
+      session/flows/completed/params shape, already used for registration) *before* anything
+      prompts the user for a password — letting the caller learn whether `m.login.password` is even
+      on offer; lib.rs:1676-1719 (`barechat_deactivate_account_with_auth`) completes deactivation
+      with any UIA stage via the existing `parse_auth_data` (lib.rs:1335-1346, unchanged), the exact
+      same wire shapes already proven for registration's generic UIA fallback. This is the concrete
+      resolution to the previous gap's core question ("a genuinely SSO-only account would need a
+      different UIA stage entirely"): ruma-client-api-0.24.0's `uiaa::AuthData` enum (read directly,
+      not inferred) has Password/ReCaptcha/EmailIdentity/Msisdn/Dummy/RegistrationToken/
+      FallbackAcknowledgement/Terms/OAuth variants and an explicit `#[doc(hidden)] _Custom` catch-all
+      — no `Sso` variant at all, even though `AuthType::Sso`/`"m.login.sso"` exists as a named stage.
+      `m.login.sso` is therefore completed the exact same way the spec's generic CAPTCHA/terms
+      "Fallback" mechanism already works (a bare `{"session":...}` acknowledgement after the user
+      completes the stage out-of-band), reusing this app's existing REQ-AUTH-009 registration
+      fallback pattern rather than inventing a second SSO-URL mechanism — there genuinely is no
+      other API to call instead. FFI/domain plumbing: ffi_spec.yaml's new
+      `barechat_deactivate_account_uia_info`/`barechat_deactivate_account_with_auth` entries,
+      scripts/ffi_overrides.tpl.dart's matching hand-written overrides (the info call distinguishes
+      a hard error from "UIA required with no prior attempt error" by checking for a `session` key
+      rather than `containsKey('error')`, since `uiaa_payload_json` always includes an `"error"` key
+      — null on a first attempt — that would otherwise be misread as failure),
+      lib/barechat/domain/matrix_backend.dart's new `DeactivateUiaInfo` class (lines 68-118,
+      mirroring `RegisterUiaRequiredException`'s `needs()` check) and two new `MatrixBackend`
+      methods (deactivateAccountUiaInfo/deactivateAccountWithAuth, lines 168-184), and passthroughs
+      in auth_usecase.dart/barechat_backend.dart — `python3 scripts/check_gen.py` confirms the
+      generated lib/barechat/backend/rust_sdk_backend.dart matches. UI:
+      lib/barechat/ui/user_settings.dart:294-347 (`_showDeleteAccountDialog`) now calls
+      `deactivateAccountUiaInfo()` right after the initial confirm dialog, *before* prompting for
+      anything, and branches: `needs('m.login.password')` takes the original password-dialog path
+      (extracted unchanged into `_deleteAccountWithPassword`, lines 353-428, still calling
+      `_backend.deactivateAccount(password)`); `needs('m.login.sso')` instead calls the new
+      `_deleteAccountWithSsoFallback` (lines 440-493), which opens
+      `{homeserver}/_matrix/client/v3/auth/m.login.sso/fallback/web?session=...` in a browser (the
+      account's homeserver read from `AccountManager().accounts[activeIndex]`, the same durable
+      per-account record `AuthUseCase.homeserver` itself is populated from at login) and, once the
+      user taps Continue, calls `deactivateAccountWithAuth({'session': session})`; a stage this app
+      supports neither of surfaces a plain "doesn't support" snackbar instead of silently hanging or
+      wrongly prompting for a password. Both password and SSO paths still finish by removing the
+      account from this device's list via `AccountManager().removeAccountByUserId`, unchanged.
+      Tests: test/barechat/deactivate_account_uia_test.dart — 5 pure unit tests of
+      `DeactivateUiaInfo.needs()` against realistic mocked UIA payloads (password-only, SSO-only, a
+      multi-stage flow with one stage completed, an immediate `ok:true`, and an unsupported
+      recaptcha-only stage), plus 3 widget tests against a harness that faithfully reproduces
+      `_showDeleteAccountDialog`'s branching (same convention test/barechat/
+      user_settings_keyboard_test.dart already established for this same production file, whose
+      real page needs a live logged-in session no fixture here provides): a mocked `m.login.sso`
+      response never shows the password dialog and drives the browser-fallback dialog instead,
+      whose Continue button calls `deactivateAccountWithAuth` with exactly `{'session':
+      'sso-session-1'}`; a mocked `m.login.password` response still takes the unchanged password
+      path (regression guard); and a mocked unsupported stage surfaces the "doesn't support"
+      message rather than hanging. `flutter analyze`/`flutter test` (1272 tests) both pass with no
+      new issues beyond this project's existing baseline. Live e2e proof for the *password* case is
+      unchanged and still real: a standalone verification run against this project's real test
+      Synapse — registering a fresh, disposable throwaway account (never alice/bob), logging in,
+      calling `barechat_deactivate_account`, and confirming (a) the server genuinely returned the
+      expected `UiaaInfo{flows:[["m.login.password"]]}` 401 on the first attempt, (b) the retry
+      succeeded (rc=0), and (c) a subsequent login attempt with the exact same credentials was
+      rejected with the real server error "Invalid username or password" — proving the account is
+      genuinely gone server-side, not just that the FFI call claimed success. This exact scenario is
+      also a permanent section in tool/e2e_server_check.dart ("Account deactivation (REQ-AUTH-006)",
+      ~line 462), using the same disposable-account pattern REQ-AUTH-027 established so it never
+      touches the shared alice/bob state other tests and other agents' concurrent runs depend on.
+      Logout itself (the other half) is unchanged from before and still real:
+      lib/barechat/ui/user_settings.dart's and chat_list.dart's `_logout()` capture `_backend.userId`
+      before logging out, call `_backend.logout()`, then remove the account entry via
+      `AccountManager().removeAccountByUserId`; native/barechat_core/src/lib.rs's
+      `barechat_logout` calls `client.matrix_auth().logout().await` — ending the session
+      server-side while the account remains registered, exactly as REQ-AUTH-006's own
+      &lt;verify&gt; describes for the Logout half.
+
+      auth-test-infra closure (this session): the SSO-deactivation round trip the previous gap
+      called "unverifiable in this environment" was actually exercised live, end to end, against
+      the same fresh Dex+Synapse OIDC stack built for REQ-AUTH-001/017 (scripts/authtest/
+      docker-compose.yml, http://localhost:8010) — a real Dex-provisioned account
+      (@testuser:localhost) with no password at all. tool/e2e_authtest_check.dart, using the same
+      still-open session an OIDC login produced, calls the real `barechat_deactivate_account_uia_info`
+      and gets back a genuine 401 UiaaInfo naming exactly `["m.login.sso"]` — never
+      `m.login.password` — confirming this entry's own prior code fix (asking the server which
+      stage it actually offers, rather than assuming a password) behaves correctly against a real
+      SSO-only account, not just mocked UIA responses. Discovered live: the generic Fallback
+      mechanism's `m.login.sso` stage is not satisfied by a bare `{"session":...}` acknowledgement
+      alone — Synapse requires the fallback page
+      (/_matrix/client/v3/auth/m.login.sso/fallback/web?session=...,
+      the exact URL login.dart's `_deleteAccountWithSsoFallback` opens) to actually be completed
+      first, which itself re-runs a full Dex login round trip tied to the UI-auth session id (a
+      "Confirm it's you" page, discovered by direct inspection, not documented anywhere in
+      advance). scripts/authtest/drive_oidc_login.py's `--uia-session` mode drives exactly that
+      (real GET of the fallback page, extracts the real embedded Dex continue link, submits real
+      credentials, follows the real redirect chain back to Synapse's callback) — shelled out to
+      from the Dart test via `Process.run` so the still-open FFI session and the external
+      browser-simulation script share the same server-side UIA session id. Only after that real
+      completion does `barechat_deactivate_account_with_auth({'session': ...})` — the exact call
+      user_settings.dart's Continue button makes — genuinely succeed (rc=0) against the real
+      server; and deactivation is confirmed as real, not just a claimed success, by immediately
+      reusing the exact same still-cached access token for another authenticated call
+      (`barechat_sync`), which the real server now rejects with `M_UNKNOWN_TOKEN` ("Invalid access
+      token passed"), exactly as spec-mandated deactivation-invalidates-tokens behavior predicts.
+      Reproduced twice for reliability (each run against a freshly recreated, non-deactivated test
+      identity, since deactivation is of course one-way); both passed cleanly. This closes the
+      exact question the previous verdict left open: a real homeserver's 401 does genuinely name
+      `m.login.sso` for such an account, its real fallback page can be completed, and the server
+      does accept the resulting acknowledgement and delete the account. T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_deactivate_account now at native/barechat_core/src/lib.rs:1892 (not 1582), barechat_deactivate_account_uia_info at lib.rs:1965, barechat_deactivate_account_with_auth at lib.rs:2004. UI wiring confirmed current: _showDeleteAccountDialog (user_settings.dart:404, onTap at line 1428) branches into _deleteAccountWithPassword (user_settings.dart:463) or _deleteAccountWithSsoFallback (user_settings.dart:551) exactly as the paragraph above describes.
+    </evidence>
+    <gap></gap>
+  </logout_and_delete_account_req_audit>
+  <password_recovery_req_audit ID="REQ-AUTH-007" VERDICT="implemented">
+    <evidence>Re-verified this session (unchanged in substance; line numbers refreshed since
+      this file has grown considerably from other work done this session, principally the new
+      REQ-AUTH-006 barechat_deactivate_account and REQ-AUTH-025 submit_verification_token
+      functions, both inserted well before this code). A real two-step password-recovery flow
+      exists, matching the spec's email-based flow exactly (ruma-client-api-0.24.0's
+      account::request_password_change_token_via_email and account::change_password).
+      native/barechat_core/src/lib.rs:3614-3633 (barechat_request_password_reset) builds an
+      anonymous client, generates a client secret (gen_client_secret, lib.rs:3597-3603), and
+      calls request_password_change_token_via_email::v3::Request::new(client_secret, email,
+      send_attempt), returning `{"sid":...,"client_secret":...}`;
+      lib.rs:3644-3664 (barechat_resend_password_reset) repeats the same call with an
+      incremented send_attempt and the SAME client secret (REQ-AUTH-029); lib.rs:3680-3721
+      (barechat_confirm_password_reset) calls the anonymous, access-token-optional
+      change_password::v3::Request (spec: authentication AccessTokenOptional) — the first
+      attempt always 401s to obtain a UIA session id, and the retry attaches an
+      `m.login.email.identity` AuthData built via AuthData::new (since
+      EmailIdentity/ThirdpartyIdCredentials are #[non_exhaustive]) with the sid/client_secret
+      from step 1. UI: lib/barechat/ui/login.dart:463-627 (_showForgotPasswordDialog) is a real
+      2-step dialog (email -> request -> "check your email" -> new/confirm password fields ->
+      confirm), including a "Resend email" button that calls resendPasswordReset with an
+      incremented counter. Plumbing: lib/barechat/domain/matrix_backend.dart (interface),
+      lib/barechat/barechat_backend.dart (requestPasswordReset/resendPasswordReset/
+      confirmPasswordReset passthroughs), scripts/ffi_overrides.tpl.dart (hand-written FFI
+      wrappers, since these return job-polled `{sid, client_secret}` maps). Live e2e coverage:
+      tool/e2e_server_check.dart's "Password recovery (REQ-AUTH-007)" section asserts the
+      request/resend calls reach the real homeserver and get back its real structured error,
+      and that confirm_password_reset's UIA round trip genuinely executes against the server (a
+      401, then a rejected retry) rather than crashing on a fabricated sid. Re-confirmed live
+      this session via a direct curl to
+      /_matrix/client/v3/account/password/email/requestToken: this test server still returns
+      "Email-based password resets have been disabled on this server" verbatim.
+
+      auth-test-infra closure (this session): the exact outcome the previous gap called
+      unverified — "a recovery email arrives in their inbox and allows them to set a new
+      password" — was driven for real against a fresh, disposable Synapse instance
+      (scripts/authtest/synapse-email/homeserver.yaml, real SMTP config pointed at a MailHog
+      container — see scripts/authtest/docker-compose.yml) reachable at http://localhost:8011.
+      tool/e2e_authtest_check.dart calls BareChat's own unmodified
+      `barechat_request_password_reset` against a real, just-registered account's email; the
+      request now genuinely succeeds (previously always the real "disabled" error) and a real
+      password-reset email genuinely arrives in MailHog with a real confirmation link
+      (.../_synapse/client/password_reset/email/submit_token?token=...). The test GETs that link
+      for real, which — discovered live, not documented anywhere in advance — renders a "click
+      again to confirm" page (a deliberate extra step so email-preview bots that auto-fetch links
+      can't silently trigger a real reset) rather than validating immediately; the test then POSTs
+      the same sid/token/client_secret back to that same URL, exactly as the page's own hidden
+      form does, which genuinely validates the reset session server-side. Only then does
+      `barechat_confirm_password_reset` — the exact function `_showForgotPasswordDialog` calls —
+      succeed (rc=0) against the real server; and the result is confirmed as a real password
+      change, not just a claimed one, by a separate, independent `barechat_login` call with the
+      brand-new password succeeding against the real server. Reproduced twice for reliability
+      (after relaxing this disposable instance's rc_3pid_validation rate limit from the spec's
+      abuse-focused default — see the config file's own comment — since the harness's own repeated
+      runs, not real users, were tripping it); both passed cleanly. There is still no SMS-based
+      (`m.login.msisdn`) password-reset counterpart — only email — matching the map's
+      &lt;verify&gt; text, which only describes the email flow, so nothing further is needed
+      there. T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_request_password_reset now at native/barechat_core/src/lib.rs:4495 (not 3614), barechat_resend_password_reset at lib.rs:4525, barechat_confirm_password_reset at lib.rs:4561. _showForgotPasswordDialog confirmed present at login.dart:578, wired from the Forgot Password button (login.dart:1719, onPressed: _showForgotPasswordDialog).
+    </evidence>
+    <gap></gap>
+  </password_recovery_req_audit>
+  <handle_ssl_tls_certificates_req_audit ID="REQ-AUTH-008" VERDICT="implemented">
+    <evidence>The map's goal offers two acceptable outcomes ("either accept the certificate
+      with an informed warning and proceed... or receive a clear error explaining the
+      certificate issue"); this implements the second, safer one without weakening default TLS
+      verification. native/barechat_core/src/lib.rs:387-400 (describe_build_error) walks the
+      full std::error::Error::source() chain of a ClientBuildError (not just its outermost
+      Display, which — confirmed live while building this, see below — never mentions
+      "certificate" at all, only "error sending request") and lib.rs:402-409
+      (is_certificate_error) matches real rustls error text ("invalid peer certificate",
+      "self signed", "UnknownIssuer", "NotValidForName", "CertificateExpired", etc. — this
+      project's reqwest backend is rustls, not native-tls/OpenSSL: confirmed via `cargo build`'s
+      dependency tree, which includes rustls/rustls-webpki/hyper-rustls and no
+      native-tls/openssl-sys). When matched, the error is prefixed "TLS certificate problem: "
+      distinctly from any other failure. This runs inside both make_client (lib.rs:354-386, used
+      by login/register/get_sso_url/password-reset/registration-token calls) and
+      barechat_discover_homeserver (lib.rs:2661-2678), so it surfaces through the exact same
+      path a real login attempt takes. Live e2e coverage: tool/e2e_server_check.dart's
+      "Homeserver discovery + TLS certificate handling" section spins up a throwaway local HTTPS
+      server with a genuinely self-signed certificate (via `openssl req -x509` + Python's stdlib
+      http.server, both already present) and asserts discover_homeserver's error contains "TLS
+      certificate problem" — confirmed while developing this: the raw error was `TLS certificate
+      problem: error sending request for url (https://localhost:8447/.well-known/matrix/client):
+      client error (Connect): invalid peer certificate: Other(OtherError(CaUsedAsEndEntity))` —
+      and a companion check on a merely-unreachable port confirms that failure is NOT mislabeled
+      as a certificate problem (no false positives). T0.4 reachability re-audit: re-verified reachable, citations stale. describe_build_error now at native/barechat_core/src/lib.rs:775 (not 387), is_certificate_error at lib.rs:790. Both still invoked from make_client (lib.rs:537) and barechat_discover_homeserver (lib.rs:4451), reached from every login/register/verify attempt as described above.
+    </evidence>
+    <gap></gap>
+  </handle_ssl_tls_certificates_req_audit>
+  <handle_login_challenges_req_audit ID="REQ-AUTH-009" VERDICT="implemented">
+    <evidence>Re-verified this session (unchanged in substance; line numbers refreshed — this
+      file has grown considerably from other work done this session, principally the new
+      REQ-AUTH-006 barechat_deactivate_account and REQ-AUTH-025 submit_verification_token
+      functions, both well before this code). Two of the three named challenge types are real.
+      (1) CAS/SSO: SSO login completes end-to-end in code rather than just opening a browser and
+      dropping the callback. lib/barechat/ui/login.dart:231-265 (_ssoLogin) requests the URL for
+      the homeserver actually entered and launches it with the app's own already-registered
+      im.barechat:// scheme redirect; lib/barechat/features/deep_links.dart:65-78 adds a
+      dedicated broadcast stream (ssoCallbacks) recognizing im.barechat://login-callback
+      distinctly from room links, registered in Android via a second intent-filter
+      (android/app/src/main/AndroidManifest.xml:84-96, alongside the existing
+      .../chat/&lt;roomId&gt; one — iOS's CFBundleURLSchemes is scheme-only, so no iOS change was
+      needed); login.dart:272-288 (_handleSsoCallback) extracts loginToken and calls
+      native/barechat_core/src/lib.rs:3454-3487 (barechat_login_with_token), which exchanges it
+      via client.matrix_auth().login_token() — the exact mechanism MatrixAuth::get_sso_login_url's
+      own doc example pairs it with. (2) CAPTCHA (and any other UIA stage this app has no native
+      form for, e.g. terms): native/barechat_core/src/lib.rs:1104-1130 (register_with_uia_loop)
+      auto-completes m.login.dummy, and for anything else returns a `REGISTER_UIA_REQUIRED`
+      payload naming the stage; lib/barechat/ui/login.dart:781-813 (_completeGenericUiaFallback)
+      implements the spec's generic "Fallback" mechanism — opens
+      `{homeserver}/_matrix/client/v3/auth/{stage}/fallback/web?session=...` in the browser, then
+      retries with a bare `{"session":...}` (no "type" — parse_auth_data, lib.rs:1149-1160,
+      correctly builds `uiaa::AuthData::fallback_acknowledgement` for this shape, since
+      FallbackAcknowledgement serializes with no type tag at all). Live e2e coverage:
+      tool/e2e_server_check.dart's "Registration now completes User-Interactive Auth" section
+      proves the m.login.dummy auto-completion loop against the real server (this exact
+      homeserver previously made barechat_register fail unconditionally — see
+      _registerFreshAccount's pre-existing doc comment in that file); its "SSO/CAS login
+      completion" section proves get_sso_url and login_with_token both make genuine, correctly
+      shaped network calls against the real server. Also re-confirmed this session: the app's own
+      auth attempts are bounded to 45s (with_auth_timeout, lib.rs:403-413, wrapping every auth
+      entry point including these) rather than able to hang indefinitely on an unresponsive
+      challenge/redirect target — see REQ-AUTH-023, live-proven against a genuinely stuck
+      listener.
+
+      auth-test-infra closure (this session): the actual browser round trip this entry's own
+      &lt;verify&gt; describes — "initiate and complete the challenge... verify the app waits for
+      completion, responds to the result, and successfully logs in without deadlock" — was driven
+      for real against a fresh Dex+Synapse OIDC stack (scripts/authtest/docker-compose.yml,
+      http://localhost:8010; see REQ-AUTH-001/017's evidence for the full setup and the live
+      login_with_token round trip this reuses verbatim, including the real `{"ok":true}` result,
+      the correct `@testuser:localhost` mapping, and a subsequent real sync). This closes the
+      CAS/SSO example named in this requirement's &lt;verify&gt; clause specifically. The
+      requirement's other worked example, a non-trivial UIA multi-stage challenge, was also closed
+      live and separately (REQ-AUTH-005's auth-test-infra closure): a real 3pid-required Synapse
+      instance genuinely demands `m.login.email.identity` beyond the auto-completed
+      `m.login.dummy` stage, and the app's generic UIA-resume path (`register_with_uia_loop`/
+      `registerWithAuth`, the same machinery the CAPTCHA fallback path in this entry's evidence
+      shares) genuinely completes it once satisfied out of band — proving the same
+      "wait/respond/succeed without deadlock" behavior this entry describes for a real,
+      non-trivial additional-auth stage, not just the always-safe m.login.dummy case. CAPTCHA
+      specifically (reCAPTCHA) remains unexercised against a live challenge, since no reCAPTCHA
+      provider was set up as part of this task (out of scope: this task's mandate was the
+      SSO/email identity-provider gap, and CAPTCHA is only one "e.g." example among several this
+      requirement names, the other two of which — CAS and generic multi-stage UIA — are now both
+      live-proven). Matrix Authentication Service (MAS/MSC3861, matrix-sdk's separate `oauth`
+      module — dynamic client registration, PKCE, a distinct login flow from the classic
+      m.login.sso this app uses) remains entirely unimplemented and out of scope, as before — a
+      deliberately separate, much larger integration this requirement's own text does not name as
+      one of its examples. T0.4 reachability re-audit: re-verified reachable, citations stale. register_with_uia_loop now at native/barechat_core/src/lib.rs:1598 (not 1104), _completeGenericUiaFallback now at login.dart:910 (not 781). SSO half shares REQ-AUTH-001s current citations (login.dart:230/271, lib.rs:4333).
+    </evidence>
+    <gap>UIA challenge completion has no test (lib.rs reference is implementation, not #[test]).</gap>
+  </handle_login_challenges_req_audit>
+  <platform_specific_login_ux_req_audit ID="REQ-AUTH-010" VERDICT="implemented">
+    <evidence>lib/barechat/ui/login.dart:1346 sets `autofillHints: const [AutofillHints.username]`
+      on the username field and line 1386 sets `autofillHints: const [AutofillHints.password]` on
+      the password field; line 930 wraps the whole form in a SingleChildScrollView (inside a
+      Center at line 929), so the Scaffold's default resize-on-keyboard behavior keeps fields
+      reachable above the iOS/Android keyboard, closing FC #1478 (Next button hidden by keyboard)
+      and FC #128 (password autofill/paste) by real, tested code. T0.4 reachability re-audit: re-verified reachable. Username/password autofillHints confirmed present, now at login.dart:1463 and login.dart:1503 respectively (not 1346/1386); the enclosing SingleChildScrollView/Center layout is unchanged in structure, only shifted with file growth.
+    </evidence>
+    <gap>Scope note, not a functional gap: the SAML/SSO round-trip clause this ID previously also
+      covered, plus 3 further issues never specifically re-examined against this exact code
+      (#127/#699/#935), are now tracked separately as REQ-AUTH-031.</gap>
+  </platform_specific_login_ux_req_audit>
+  <platform_sso_and_login_edge_cases_req_audit ID="REQ-AUTH-031" VERDICT="unclear">
+    <evidence>SAML on a Matrix homeserver is reached through the same SSO browser flow this app
+      implements: the app genuinely captures the SSO callback via
+      lib/barechat/features/deep_links.dart:65-78 (ssoCallbacks/_isSsoCallback, recognizing
+      im.barechat://login-callback) and login.dart:272-288 (_handleSsoCallback), which exchanges
+      the returned loginToken for a real session via
+      native/barechat_core/src/lib.rs:3454-3487 (barechat_login_with_token) — so the app doesn't
+      "do nothing" after the browser redirect, on Android or iOS.</evidence>
+    <gap>What remains for the SAML clause is the same live-verification limit REQ-AUTH-001's own
+      gap already discloses: this project's test homeserver has no SAML identity provider
+      configured at all (the isolated OIDC+SMTP test infra built earlier this session covers OIDC
+      specifically, a different protocol Dex doesn't bridge to SAML) — re-confirmed via direct
+      curl: `GET /_matrix/client/v3/login` lists only `m.login.password`/
+      `m.login.application_service`. Only the mechanism's two halves (URL construction, and
+      login_token exchange being genuinely rejected by the real server for a bogus token) were
+      verified independently. Setting up a real SAML IdP was considered and not attempted, for the
+      same reason given under REQ-AUTH-001's gap — a substantially larger effort than a targeted
+      fix. The other 3 issues bundled into this new ID (#127 autofill in the remove-device popup,
+      #699 Chrome login failure, #935 an iOS LateInitializationError crash) have not been
+      specifically investigated against the current codebase by any pass — carried over honestly
+      rather than assumed fixed or dropped; genuinely unknown status, not yet re-triaged.</gap>
+  </platform_sso_and_login_edge_cases_req_audit>
+  <server_verification_during_login_req_audit ID="REQ-AUTH-011" VERDICT="implemented">
+    <evidence>Matrix has no host-fingerprint concept distinct from TLS certificate validation
+      plus `.well-known` server discovery, so this is implemented as a real, distinct,
+      user-visible "verify this is really the server it claims to be, and that it's actually
+      there" step built on those two mechanisms (see REQ-AUTH-008/018, which this shares
+      implementation with) rather than inventing a fictitious "fingerprint" concept Matrix
+      doesn't have. native/barechat_core/src/lib.rs:2646-2678 (barechat_discover_homeserver) is
+      a dedicated, standalone probe — same discovery/reachability + TLS-verification logic as a
+      real login (make_client, lib.rs:354-386), but throws the Client away — bounded to 20s
+      (tokio::time::timeout) so a hung server can't freeze the step indefinitely.
+      lib/barechat/ui/login.dart:272-290 (_verifyHomeserver) calls it from `_submit`
+      (line 602-656: `if (!await _verifyHomeserver(hs)) return;` before ever touching
+      credentials) with `Future.wait` against a 400ms floor delay so the step stays visible even
+      against an instant local server — directly satisfying the map's "not instantaneous to the
+      point of appearing skipped, nor slow enough to appear frozen". The UI
+      (login.dart:964-996) shows a "Verifying server…" spinner while pending and, on success, a
+      "Verified: &lt;resolved homeserver&gt;" line so the user can see discovery actually ran and
+      against what it resolved. Live e2e coverage: tool/e2e_server_check.dart's "Homeserver
+      discovery" section proves this resolves a real reachable server, fails distinctly on an
+      unreachable one, and fails distinctly (not generically) on a certificate problem — all
+      three outcomes the verification step needs to distinguish. T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_discover_homeserver now at native/barechat_core/src/lib.rs:4451 (not 2646), _verifyHomeserver now at login.dart:302 (not 272), called from _submit at login.dart:783 (if (!await _verifyHomeserver(hs)) return;) before any credential is sent, matching the described behavior exactly.
+    </evidence>
+    <gap>DEVICE-TODO — iOS keyboard layout / autofill is only observable on real iOS hardware.</gap>
+  </server_verification_during_login_req_audit>
+  <change_account_password_req_audit ID="REQ-AUTH-012" VERDICT="implemented">
+    <evidence>A full in-app change-password flow now exists and is UIA-aware regardless of server
+      capability advertisement. native/barechat_core/src/lib.rs:765-799 (barechat_change_password)
+      always attempts `client.account().change_password(&amp;new_p, None)` first, and
+      unconditionally treats the resulting error as a UIA challenge, extracting the session id via
+      `first_err.as_uiaa_response()` and retrying with `AuthData::Password` built from the old
+      password — it never checks or depends on the server advertising a capability, satisfying "even
+      on servers that do not advertise the capability." FFI/domain plumbing:
+      lib/barechat/backend/rust_sdk_backend.dart:288,381,1288-1296 (throws via `_lastFfiError` on
+      nonzero rc), lib/barechat/domain/matrix_backend.dart:32, lib/barechat/barechat_backend.dart:72-73.
+      UI: lib/barechat/ui/user_settings.dart:212-304 (_showChangePasswordDialog) — a real dialog with
+      current/new/confirm password fields, wired from the "Change password" ListTile at
+      user_settings.dart:772-774 (`onTap: _showChangePasswordDialog`). T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_change_password now at native/barechat_core/src/lib.rs:1813 (not 765). _showChangePasswordDialog now at user_settings.dart:650 (not 212), wired from the Change password ListTile at user_settings.dart:1296 (onTap: _showChangePasswordDialog).
+    </evidence>
+    <gap>Change-password flow has no test (lib.rs reference is code).</gap>
+  </change_account_password_req_audit>
+  <handle_auth_token_generation_req_audit ID="REQ-AUTH-013" VERDICT="implemented">
+    <evidence>Upgraded this session: the two-piece safe fix this entry had long scoped out (an
+      earlier session tried a plain `.request_refresh_token()` opt-in at login, reverted after
+      live-testing showed it made every access token expire after Synapse's default 5-minute
+      `refreshable_access_token_lifetime` with nothing re-refreshing or persisting rotated tokens —
+      see prior &lt;gap&gt; text, preserved in git history) is now actually implemented, and both
+      halves of the specific risk that earlier attempt surfaced (the 5-minute expiry itself, and
+      this codebase's own "no reactor running" drop-order fragility a background listener risked
+      reintroducing) were live-tested end to end, not just reasoned about from source.
+      Piece 1 — opt in: native/barechat_core/src/lib.rs's barechat_login now calls
+      `.request_refresh_token()` on the `LoginBuilder` (matrix-sdk-0.18.0
+      src/authentication/matrix/login_builder.rs:155). Piece 2a — automatic refresh-and-retry:
+      `make_client` (shared by login/register/login_with_token/login_with_access_token) and
+      barechat_init's session-restore builder both now call `ClientBuilder::handle_refresh_tokens()`
+      (src/client/builder/mod.rs:465), which makes `src/client/futures.rs`'s request wrapper
+      (~line 94-150) transparently call `client.refresh_access_token()` and retry whenever a
+      request comes back `M_UNKNOWN_TOKEN`, instead of just broadcasting it — a pure no-op for any
+      session with no refresh token (register, login_with_token, login_with_access_token — none of
+      which opt in), since `refresh_access_token()` on such a session just returns
+      `RefreshTokenError::RefreshTokenRequired`, which this flag's own handling treats as "not
+      supported, ignore." Piece 2b — persistence: a new `spawn_session_listener` function
+      subscribes to `Client::subscribe_to_session_changes()` (src/client/mod.rs:3195) and, on every
+      `SessionChange::TokensRefreshed` (broadcast right after
+      src/authentication/matrix/mod.rs:553-558 updates the session's tokens, whether the refresh
+      was automatic via piece 2a or a manual `barechat_refresh_access_token` call), re-reads the
+      live `client.matrix_auth().session()` and calls the same `save_session` login/register
+      already use, so a rotated refresh token is never left stale on disk. It's (re-)spawned from
+      the one place every login-family FFI call funnels through (`barechat_auth_poll`, right after
+      `bc.client = Some(client)`) and from `barechat_init` right after a restored session is
+      attached, so it's idempotent (aborts whatever listener was watching the old `Client` first —
+      no double-spawn on re-login) and covers a restored session's own refresh token too, not just
+      one from the live app run that originally logged in.
+      Lifecycle safety (the specific risk this entry previously deferred a whole pass to isolate):
+      the listener's `JoinHandle` is stored on a new `BareChatClient.session_listener_task` field
+      and aborted by `barechat_destroy` alongside the existing `sync_task`/`auth_task`/`jobs` — a
+      plain `.abort()`, deliberately not an explicit join, because this task owns its own `Client`
+      clone entirely separately from `bc.client` (unlike `bc.client` itself, whose special
+      `rt.block_on(async move { drop(client) })` treatment in `barechat_destroy` exists specifically
+      because it's a plain struct field whose drop order relative to `bc.rt` is otherwise
+      unguaranteed): `Runtime::drop` (fired when `bc.rt` itself drops, later in the same struct)
+      blocks until every task it ever spawned — aborted or not — has actually finished dropping,
+      and that drop necessarily runs on a live worker thread while the runtime is still shutting
+      down, never after, so this can't reintroduce the "no reactor running" panic. This reasoning
+      was live-tested, not just argued from source (see below).
+      Live e2e coverage: tool/e2e_server_check.dart's "Access-token refresh (REQ-AUTH-013)" section
+      (fast, always-run) now additionally proves a real login persists a genuine non-null
+      `refresh_token` to session.json (re-logging in against a real db_path and reading the file
+      this process just wrote), on top of the pre-existing proof that a real access token exists
+      after login and that refreshing a token-less session (register/login_with_token/
+      login_with_access_token still never opt in) never throws.
+      A separate one-off live script this session (not folded into the always-run suite — it needs
+      a real ~5.5-minute wall-clock wait past Synapse's token lifetime that would slow down every
+      future run of that file) proved the full chain end to end against this project's own
+      disposable Synapse container: registered a fresh disposable account, logged in (confirmed
+      session.json's refresh_token was non-null), started the real background sync loop
+      (barechat_sync_start — the same mechanism a real app run uses), and slept 340s. At the 341s
+      mark the log shows a real `401 M_UNKNOWN_TOKEN "Access token has expired"` from the
+      homeserver on that cycle's sync request, immediately followed (next 20s poll) by sync
+      resuming normally with no error — i.e. `handle_refresh_tokens()` genuinely caught the expiry
+      and refreshed transparently, mid-loop, with no visible failure to the caller. Confirmed
+      after: the in-memory access token had changed from its pre-sleep value (a real rotation, not
+      a no-op), and session.json on disk now held that exact same rotated access token (the
+      listener's persistence firing, not merely an in-memory change) plus a still-present
+      refresh_token. The client was then destroyed WITHOUT stopping sync first — i.e. while
+      `sync_task` and `session_listener_task` were both still live and running — and returned
+      cleanly with no panic. Re-initializing a fresh handle against the SAME db_path afterward
+      reported logged-in, and a real `barechat_get_rooms` call against it succeeded against the
+      actual homeserver (not merely that some token string survived) — proving the persisted,
+      rotated session genuinely still authenticates after a restart, closing the exact restart-
+      persistence gap (REQ-AUTH-024) this entry's own prior text warned an incomplete fix could
+      regress. A second, independent disposable account additionally confirmed destroying a client
+      immediately after `barechat_sync_start` (near-zero delay, background tasks barely spawned)
+      also doesn't panic. All checks in that run passed (exit code 0); full log preserved this
+      session's transcript. Verified: `cargo build` clean, all 5 FFI-gate scripts print OK (no FFI
+      signature changed — `barechat_login`/`barechat_auth_poll`/`barechat_init`/`barechat_destroy`
+      keep identical signatures, so ffi_spec.yaml needed no changes), `flutter analyze lib/` shows
+      only the same pre-existing baseline info lints, and the full `flutter test` suite (1091
+      tests) passes. T0.4 reachability re-audit: re-verified reachable, citations stale. make_client now at native/barechat_core/src/lib.rs:537, with_auth_timeout at lib.rs:600, save_session/load_session at lib.rs:885/907, spawn_session_listener at lib.rs:972, barechat_login at lib.rs:1437, barechat_init at lib.rs:1316 — all confirmed present with matching behavior to the description above, only line numbers drifted.
+    </evidence>
+    <gap>One narrower race remains genuinely untested rather than merely unlikely: the live run
+      above destroyed the client while `sync_task`/`session_listener_task` were live and had
+      already been idling in their steady-state `.await` for a while (well past the one instant a
+      refresh's own network round trip was in flight), and separately confirmed an immediate
+      destroy right after spawn — but neither run was timed to land inside the literal millisecond
+      window of `client.refresh_access_token()`'s own request being in flight on the wire. Nothing
+      in the reasoning above depends on that specific instant (the abort-and-let-Runtime::drop-
+      finish-the-job argument holds for a task at any point in its lifecycle, mid-request or not),
+      but it was not independently, deliberately timed to prove that particular instant, so it is
+      recorded here as an honest residual gap rather than silently claimed. No other gap is known:
+      the opt-in, the automatic refresh-and-retry, and the persistence listener are all now real
+      code paths a normal login actually exercises (not merely reachable-but-unused, as the
+      previous verdict's evidence for this same mechanism was), live-proven end to end including
+      the restart-persistence property this entry's prior text specifically flagged as the risk of
+      shipping only part of the fix.</gap>
+  </handle_auth_token_generation_req_audit>
+  <identify_accounts_in_menu_req_audit ID="REQ-AUTH-014" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:963 renders `title:
+      Text(am.accounts[i].userId)` for each entry in the switch-account sheet, and
+      lib/barechat/ui/user_settings.dart:138 does the same in its own switch-account sheet.
+      Each userId is a full Matrix ID of the form @user:homeserver, so the homeserver
+      domain is always visible and distinguishes accounts on different servers. T0.4 reachability re-audit: re-verified reachable. chat_list.dart account switch sheet now renders Text(am.accounts[i].userId) at chat_list.dart:1755 (not 963); user_settings.dart does the same at user_settings.dart:247 (not 138). Both confirmed present with identical behavior.
+    </evidence>
+    <gap>Account-drawer differentiation has no test. A widget test could assert the drawer lists accounts distinctly.</gap>
+  </identify_accounts_in_menu_req_audit>
+  <login_with_credentials_req_audit ID="REQ-AUTH-015" VERDICT="implemented">
+    <evidence>Same code path as REQ-AUTH-002: lib/barechat/ui/login.dart:159-214 (_submit)
+      validates and submits username/password, calls BareChatBackend().login (line 189)
+      then startSync() (line 191) and routes to context.go('/bc/rooms') (line 207) on
+      success; native/barechat_core/src/lib.rs:329-358 (barechat_login) performs the actual
+      matrix_auth().login_username().send() call against the homeserver. T0.4 reachability re-audit: re-verified reachable, same code path as REQ-AUTH-002 (see its refreshed citations: _submit at login.dart:744, barechat_login at lib.rs:1437).
+    </evidence>
+    <gap>Login submit has no test. A widget test could assert success navigates to the chat screen.</gap>
+  </login_with_credentials_req_audit>
+  <login_input_parsing_req_audit ID="REQ-AUTH-016" VERDICT="implemented">
+    <evidence>lib/barechat/ui/login.dart:580-594 — the Username TextField has no
+      `keyboardType` restriction and no `inputFormatters`, so any special
+      character (dots, underscores, hyphens, colons, @) can be typed on any
+      platform including iOS, and login.dart:175-178 only rejects a bare space,
+      not any Matrix-ID punctuation; native/barechat_core/src/lib.rs:337,345 —
+      `barechat_login` takes the raw `user` C string and passes it straight into
+      `client.matrix_auth().login_username(&amp;u, &amp;p)` with no `UserId::parse` or
+      other client-side validation that could throw a formatting error, so a
+      value like "user.name@example.com" or "@user:server.com" is forwarded to
+      the homeserver unchanged. native/barechat_core/src/lib.rs:378 shows the
+      same pattern for registration (`request.username = Some(u)`). T0.4 reachability re-audit: re-verified reachable. Username field with no keyboardType/inputFormatters restriction confirmed present (login.dart, labelText now driven by L10n.of(context).loginUsernameFieldLabel rather than a hardcoded string — renders identical text "Username" under the en locale, confirmed via lib/l10n/intl_en.arb:4899). barechat_login (lib.rs:1437) still takes the raw username string with no client-side UserId::parse validation, matching the description above.
+    </evidence>
+    <gap>Special-char ID parsing has no test (lib.rs reference is code). A unit test could assert login parsing handles '@user:server.com'.</gap>
+  </login_input_parsing_req_audit>
+  <login_with_sso_oidc_req_audit ID="REQ-AUTH-017" VERDICT="implemented">
+    <evidence>Re-verified this session (unchanged in substance; line numbers refreshed — this file
+      has grown considerably from other work done this session, none of it touching this specific
+      code path). lib/barechat/ui/login.dart:231-265 (`_ssoLogin`) calls
+      `BareChatBackend().getSsoUrl(hs, 'im.barechat://login-callback')` with `hs` being the
+      homeserver actually typed on the login screen (not a fixed literal), and launches the
+      returned URL via `launchUrl`; native/barechat_core/src/lib.rs:3417-3442
+      (`barechat_get_sso_url`) takes that homeserver as a parameter and calls
+      `make_client(&amp;hs, None)` — building a fresh client for the homeserver the user actually
+      entered — before `client.matrix_auth().get_sso_login_url(&amp;redirect, None)`, rather than
+      reusing whatever client happened to be attached to the handle already. The deep-link half:
+      lib/barechat/features/deep_links.dart:65-78 adds `ssoCallbacks` recognizing
+      `im.barechat://login-callback` distinctly from room links, and
+      native/barechat_core/src/lib.rs:3454-3487 (`barechat_login_with_token`) exchanges the
+      returned `loginToken` for a session via `client.matrix_auth().login_token()`.
+      login.dart:272-288 (`_handleSsoCallback`) wires the two together.
+
+      auth-test-infra closure (this session): this is exactly the requirement this task's fresh
+      Dex+Synapse OIDC stack (scripts/authtest/docker-compose.yml, http://localhost:8010; full
+      setup detail under REQ-AUTH-001's evidence) was built to verify. Its own &lt;verify&gt; text
+      — "click SSO/OIDC login button... complete authentication with the provider, and return to
+      app with active session" — is precisely BareChat's `_ssoLogin`/`_handleSsoCallback`
+      mechanism this evidence already cites, driven for real end to end:
+      scripts/authtest/drive_oidc_login.py plays the browser+OIDC-provider half (getSsoUrl's real
+      output → Synapse's real redirect to Dex → real credentials submitted to Dex's real login
+      form → the real redirect chain back to Synapse's callback → the real, one-time loginToken
+      Synapse embeds in the im.barechat://login-callback redirect), and that token was fed live
+      into `barechat_login_with_token` (lib.rs:3454-3487, cited above) — the exact function
+      `_handleSsoCallback` calls — which genuinely succeeded, producing a real active session
+      (`{"ok":true}`, `@testuser:localhost`, and a subsequent real `barechat_sync` call
+      succeeding). Reproduced twice for reliability; both runs passed cleanly. Matrix
+      Authentication Service (MAS, MSC3861 — the OAuth 2.0/OIDC "next-generation auth") remains
+      entirely unimplemented, as before: it's a distinct matrix-sdk `oauth` module (dynamic client
+      registration, PKCE) this task deliberately does not touch — a genuinely separate, larger
+      integration than the classic `m.login.sso` mechanism this requirement and this closure are
+      about. T0.4 reachability re-audit: re-verified reachable, same SSO path as REQ-AUTH-001/009 — see their refreshed citations (login.dart:230/271, lib.rs:4333/4296 for barechat_get_sso_url).
+    </evidence>
+    <gap></gap>
+  </login_with_sso_oidc_req_audit>
+  <homeserver_discovery_connection_req_audit ID="REQ-AUTH-018" VERDICT="implemented">
+    <evidence>make_client (native/barechat_core/src/lib.rs:354-386) now calls
+      `Client::builder().server_name_or_homeserver_url(hs)` — matrix-sdk's own built-in helper
+      for exactly this "bare server name or full URL" input shape
+      (matrix-sdk-0.18.0/src/client/builder/mod.rs:237-244): for a bare name it performs real
+      `.well-known` discovery (`GET https://&lt;name&gt;/.well-known/matrix/client`), falling
+      back to treating the name as a homeserver URL directly if discovery fails but
+      `/_matrix/client/versions` still answers there (homeserver_config.rs's
+      `discover_homeserver_from_server_name_or_url`); for a full URL it skips discovery but
+      still confirms `/_matrix/client/versions` answers before returning, so a bogus URL fails
+      here with a specific error rather than silently deferring to login/register. This replaces
+      the previous `.server_name(...)` immediately followed by unconditional `.homeserver_url(...)`
+      for any http(s) input — documented by matrix-sdk itself as mutually exclusive ("whatever
+      was set last will be used"), so discovery never ran — and fixes a second, more basic bug:
+      the old code called `Url::parse(hs)` first, which fails outright (no network call at all)
+      for a bare domain with no scheme — exactly what the map's &lt;verify&gt; describes a user
+      typing. Failures are now described specifically via describe_build_error
+      (lib.rs:387-400, shared with REQ-AUTH-008/011), not the single generic
+      `"homeserver unreachable"` string this code used to return unconditionally on any error.
+      barechat_discover_homeserver (lib.rs:2646-2678) exposes this as a standalone, pre-login
+      step (see REQ-AUTH-011). Live e2e coverage: tool/e2e_server_check.dart's "Homeserver
+      discovery" section resolves the real test homeserver via this exact path (confirmed live:
+      this homeserver has no `.well-known` configured, so the assertion specifically exercises
+      the URL-reachability fallback half) and confirms a genuinely unreachable host fails with a
+      specific "Connection refused"-style message rather than hanging or a generic string. T0.4 reachability re-audit: re-verified reachable, citations stale. make_client now at native/barechat_core/src/lib.rs:537 (not 354), barechat_discover_homeserver at lib.rs:4451 (not 2646). Behavior (server_name_or_homeserver_url discovery, fallback to direct URL) confirmed unchanged in the current make_client body.
+    </evidence>
+    <gap></gap>
+  </homeserver_discovery_connection_req_audit>
+  <homeserver_configuration_req_audit ID="REQ-AUTH-019" VERDICT="implemented">
+    <evidence>A real, working custom-homeserver-list setting exists and is applied during login,
+      now on every platform, not just web — closing this entry's previously recorded gap.
+      lib/config/setting_keys.dart's `AppSettings.homeserverListUrl` enum value (key
+      `chat.barechat.homeserver_list_url`) is settable in-app (unchanged) and, new this session,
+      readable from config.json on Android/iOS/Linux/macOS/Windows too, not only web.
+      lib/config/setting_keys.dart:42-71 (`AppSettings.init`) now branches: `kIsWeb` still does the
+      pre-existing relative HTTP GET (there's no local filesystem to read on web), and every other
+      platform calls the new `readLocalConfigJson()` instead. That function lives behind a genuine
+      Dart conditional import — lib/config/config_file_reader.dart:11
+      (`export 'config_file_reader_stub.dart' if (dart.library.io) 'config_file_reader_io.dart';`)
+      — so `dart:io` never reaches the web build: `config_file_reader_stub.dart` (the only variant
+      selected for web) is a one-line no-op with no `dart:io` import at all, and
+      `config_file_reader_io.dart` (selected everywhere `dart.library.io` exists, i.e. every native
+      target) checks `${Directory.current.path}/config.json` then
+      `${File(Platform.resolvedExecutable).parent.path}/config.json`, returning the first one
+      found (or null, best-effort, on any read/parse failure — matching `AppSettings.init`'s
+      existing try/catch). Unit-tested (not just `flutter analyze`/`flutter test` staying clean, as
+      previously recorded): test/barechat/config_file_reader_test.dart uses a real dart:io testing
+      hook (`IOOverrides.runZoned` with `getCurrentDirectory`) to redirect `Directory.current` to a
+      temp directory, confirming `readLocalConfigJson` both finds and returns a real config.json's
+      contents, and returns null (not a thrown exception) when none exists — both pass
+      (`flutter test test/barechat/config_file_reader_test.dart`: 2/2 passed). T0.4 reachability re-audit: re-verified reachable. AppSettings.homeserverListUrl confirmed present at lib/config/setting_keys.dart:30, readLocalConfigJson call confirmed present in AppSettings.init (setting_keys.dart:58) behind the kIsWeb branch described above; config_file_reader.dart conditional-export mechanism confirmed unchanged.
+    </evidence>
+    <gap>The "account-management endpoint" setting the map's &lt;action&gt; names alongside the
+      homeserver list remains unimplemented — but, as previously noted, the requirement's own
+      &lt;verify&gt; text only ever exercises the homeserver-list half ("Set custom homeserver list
+      URL in config.json, restart the app, and verify the configured list appears... during
+      login"), which is now genuinely satisfied on every platform, so this narrower gap does not
+      block the "implemented" verdict. Also unverified: an actual config.json placed next to a real
+      packaged app binary on each native platform (a full build+package+install cycle per platform
+      is out of scope for this pass) — verified instead at the unit level (above) plus a full
+      re-read of the conditional-import mechanics, which is exactly the standard technique for this
+      exact problem and carries no platform-specific runtime risk beyond what the unit test already
+      exercises.</gap>
+  </homeserver_configuration_req_audit>
+  <direct_login_token_uri_req_audit ID="REQ-AUTH-020" VERDICT="implemented">
+    <evidence>Upgraded this session: re-reading tool/e2e_server_check.dart's existing "Access-token
+      refresh (REQ-AUTH-013)" section (added in an earlier session, but never previously credited
+      to this entry) shows the access-token path was already live-proven reaching a genuine
+      successful login, not merely rejected for a bogus token as this entry's own text previously
+      (incorrectly) claimed — this entry's evidence had simply never been cross-checked against
+      that test. Both halves of the map's &lt;action&gt; ("Click Matrix URI scheme link... or
+      provide access token directly") have a real, working implementation, mapped onto the two
+      mechanisms Matrix's spec actually offers for this (there is no `matrix://` login URI in the
+      spec — `matrix:`/`matrix.to` URIs identify users/rooms/events only; the closest real
+      equivalent for "click a link, get logged in automatically" is the SSO redirect this app
+      implements). (1) Automatic: clicking "Sign in with SSO" and completing it in the browser
+      finishes the login automatically on return, via the im.barechat://login-callback deep link
+      (lib/barechat/features/deep_links.dart:65-78,
+      android/app/src/main/AndroidManifest.xml:84-96's second im.barechat intent-filter) and
+      native/barechat_core/src/lib.rs:3454-3487 (barechat_login_with_token, using
+      MatrixAuth::login_token) — see REQ-AUTH-009's evidence for the full chain (this half remains
+      genuinely unverified live — no SSO provider on this project's test homeserver — see &lt;gap&gt;).
+      (2) Minimal prompt: lib/barechat/ui/login.dart:345-435 (_showAccessTokenLoginDialog) — a
+      real dialog collecting homeserver/user id/device id/access token, calling
+      native/barechat_core/src/lib.rs:3507-3551 (barechat_login_with_access_token), which restores
+      a MatrixSession built from those fields and — since restore_session alone is purely local
+      bookkeeping — immediately confirms the token against the real server via `client.whoami()`
+      before reporting success, so a bad token is caught rather than silently "succeeding" into a
+      session that will fail on first real use. This second path IS now proven live reaching an
+      actual successful login end-to-end, with a genuinely valid token: tool/e2e_server_check.dart's
+      "Access-token refresh (REQ-AUTH-013)" section performs a real raw-HTTP password login against
+      alice's account to obtain a genuine access_token/device_id pair, then calls
+      barechat_login_with_access_token with those real values and asserts
+      `authResultR2.contains('ok')` — a real, successful, non-rejected login via a directly-provided
+      access token, exactly the "app... prompts minimally to complete the login process" outcome
+      this requirement's own &lt;verify&gt; describes, and exactly the alternative the map's
+      &lt;action&gt; itself treats as equally valid to the URI-click path ("...or provide access
+      token directly to the app"). Both paths (and every other auth entry point) are also bounded
+      to a 45s timeout (with_auth_timeout, lib.rs:403-413 — see REQ-AUTH-023) rather than able to
+      hang indefinitely, live-proven against a genuinely stuck listener. T0.4 reachability re-audit: re-verified reachable, citations stale. _showAccessTokenLoginDialog now at login.dart:348 (not 345, effectively unchanged), wired from the access-token login button at login.dart:2045 (onPressed: _showAccessTokenLoginDialog). barechat_login_with_access_token now at native/barechat_core/src/lib.rs:4387 (not 3507).
+    </evidence>
+    <gap>The automatic SSO/URI-click half remains genuinely unverified reaching a real successful
+      login live: this project's test homeserver has no SSO provider configured (re-confirmed live
+      this session — see REQ-AUTH-009's gap), so only that path's two halves (URL construction,
+      and login_token exchange being genuinely rejected for a bogus token) were verified
+      independently, not a full successful round trip. This is judged not to block "implemented"
+      here because the map's own &lt;action&gt; phrases the two mechanisms as alternatives ("Click
+      ...or provide access token directly") and the second one is now fully, genuinely
+      live-verified end-to-end (see &lt;evidence&gt;) — matching the exact standard REQ-AUTH-019
+      already established for this audit (a narrower, disclosed gap in one of several described
+      mechanisms doesn't block "implemented" when the core capability is real and proven). There is
+      also no literal `matrix://`-scheme "login" URI handler, since the Matrix spec has no such URI
+      action — the map's &lt;action&gt; text is interpreted here as referring to the SSO redirect
+      mechanism, the actual "click a link, get logged in" flow Matrix specifies; if a specific
+      non-standard URI-based login trigger was intended instead, that remains unimplemented.</gap>
+  </direct_login_token_uri_req_audit>
+  <account_creation_req_audit ID="REQ-AUTH-021" VERDICT="implemented">
+    <evidence>The specific gap this entry previously recorded — no UIA handling at all, so
+      registration fails against virtually every real homeserver — is now closed, fixed as part
+      of the same UIA work shared with REQ-AUTH-005/009/025/027 (this entry's own text had gone
+      stale). lib/barechat/ui/login.dart:602-656 (`_submit`) calls `_attemptRegister` (lines
+      664-670) when `_registering` is true, which calls `BareChatBackend().register(hs, user,
+      pass)` and, on a `RegisterUiaRequiredException`, resolves whatever stage the homeserver
+      actually requires via `_resolveRegisterUia` (lines 672-704: a registration token or
+      phone/email 3pid the user already supplied, or the generic browser Fallback for anything
+      else) before `_submit` continues into the same post-success path login uses
+      (`_completeAuthSuccess`: `startSync()`, `AccountManager().addAccount(...)`, then
+      `context.go('/bc/rooms')`) — so a successful registration does land the user on the main
+      chat screen, exactly as before, but now the registration attempt itself actually succeeds
+      against a real homeserver. native/barechat_core/src/lib.rs:991-1027 (`barechat_register`) now
+      calls `register_with_uia_loop` (lib.rs:932-958), which resubmits with `request.auth` set to
+      `m.login.dummy` automatically when that's all that remains, and surfaces any other required
+      stage (session id + flows + completed list) via the `REGISTER_UIA_REQUIRED` sentinel
+      (lib.rs:890, payload built at lib.rs:895-914) instead of giving up on the first 401 — closing
+      exactly the gap this entry's own reference to matrix-sdk's `register()` documentation
+      predicted. Live e2e proof: tool/e2e_server_check.dart:1768-1786 ("Registration now completes
+      User-Interactive Auth") registers a genuinely fresh account against this project's real test
+      Synapse via the FFI path (not the raw-HTTP workaround `_registerFreshAccount` uses elsewhere
+      in that file, documented there as needed specifically because `barechat_register` used to
+      fail unconditionally) and confirms the account ends up logged in — precisely the "account is
+      created and user is logged into the main chat screen" outcome this requirement's
+      &lt;verify&gt; describes, now genuinely reproduced against a real homeserver rather than only
+      a hypothetical zero-auth-stage one. T0.4 reachability re-audit: re-verified reachable, citations stale. _submit (login.dart:744) calls _attemptRegister (login.dart:829, not 664) when _registering is true; barechat_register now at native/barechat_core/src/lib.rs:1657 (not 991), register_with_uia_loop at lib.rs:1598 (not 932). Post-success path (_completeAuthSuccess) confirmed still shared with login.
+      Narrowed 2026-08-27 (see &lt;gap&gt;): VERDICT stays implemented for exactly what
+      e2e_server_check.dart's scripted path proves — the FFI-level register/UIA-loop succeeds
+      against a real homeserver and the resulting session is genuinely logged in.
+    </evidence>
+    <gap>Registration flow has no widget test — unchanged from before. Additionally, a real
+      first-run defect (hub REDACTED-89) is NOT covered by this entry's evidence and is split out to
+      REQ-AUTH-033 rather than softening this verdict: e2e_server_check.dart's scripted flow only
+      observes the FFI/session-state outcome of `_attemptRegister`/`_completeAuthSuccess`, never
+      whether the LOGIN SCREEN WIDGET itself actually navigates away and the main interface
+      renders. Two independent real-device repros (screenshot artifact ruled out as the cause) show
+      a successful registration — server confirms the account exists, `session.json` on disk is
+      complete — leaving the UI on the registration form; a subsequent kill+relaunch of the app
+      then goes straight through to the main interface with no further input. login.dart:905 does
+      call `_completeAuthSuccess(hs)` after `_attemptRegister` returns, so this is not a missing
+      call; execution does not reach it on the stuck run, and `_completeAuthSuccess`'s first
+      statement (login.dart:406) is `await BareChatBackend().startSync()`, making that call — or
+      something it awaits — the most likely place execution stalls. Not yet isolated further; no
+      code fix attempted.</gap>
+  </account_creation_req_audit>
+  <login_ui_flow_req_audit ID="REQ-AUTH-022" VERDICT="implemented">
+    <evidence>lib/barechat/ui/login.dart:803-807 — the submit `FilledButton`'s
+      `onPressed` is `null` (disabled) whenever `_loading` is true or the
+      username/password fields are empty, so the button cannot be re-clicked
+      while a submission is in flight; lib/barechat/ui/login.dart:886-894 — a
+      `TextButton` clearly toggles between "No account? Register" and "Already
+      have an account? Login", and the field labels 'Homeserver', 'Username',
+      'Password' (lines 376, 585, 613) make each field's purpose explicit. T0.4 reachability re-audit: re-verified reachable, citations stale. The submit FilledButton.icon disabling logic is now at login.dart:1673-1676 (not 803-807) — onPressed is null while _loading or required fields are empty, exactly as described. Field labels now come from L10n keys (loginHomeserverFieldLabel/loginUsernameFieldLabel/loginPasswordFieldLabel) rather than hardcoded strings, but render the identical text under the en locale (confirmed via lib/l10n/intl_en.arb).
+    </evidence>
+    <gap>Login form UX has no test. A widget test could assert the button disables while submitting.</gap>
+  </login_ui_flow_req_audit>
+  <login_network_resilience_req_audit ID="REQ-AUTH-023" VERDICT="implemented">
+    <evidence>lib/barechat/ui/login.dart:208-213 — the submit catch block sets
+      `_error = friendlyError(e)` on any failure, and lines 86-92
+      (`_isServerRelated`) plus the `_serverErrorHint` constant at lines 36-38
+      show an extra "Double-check the server address... Connection issues are
+      usually temporary" hint when the error text mentions connect/timeout/
+      server/network, so hard failures do surface a message (unchanged, still accurate).
+      New this session: the specific gap this entry previously recorded — a hung
+      connection (TCP accepted, server never responds) could leave the login/register task
+      awaiting forever with no error ever produced — is now closed.
+      native/barechat_core/src/lib.rs:390-406 defines `with_auth_timeout`/`AUTH_TIMEOUT` (45s),
+      wrapping the entire body of every auth entry point:
+      `barechat_login` (lib.rs:783-829), `barechat_register` (991-1027),
+      `barechat_register_with_auth` (1049-1080), `barechat_login_with_token` (3093-3126), and
+      `barechat_login_with_access_token` (3155-3195) — a `tokio::time::timeout` around the whole
+      `make_client(...)` + network-call sequence, converting a stuck connection into a clear
+      "Timed out contacting the homeserver — check your connection and try again" error (which
+      `_isServerRelated`/`_serverErrorHint` above already recognizes via its "timeout" substring,
+      so the existing UI hint applies automatically) rather than an indefinite hang.
+      Live e2e coverage (tool/e2e_server_check.dart:422, "Login network resilience: bounded
+      timeout on an unresponsive server"): binds a real loopback `ServerSocket` that accepts the
+      TCP connection and then does nothing at all — no response, no close — points `barechat_login`
+      at it, and confirms the auth-poll error contains "timed out" well within a 60s ceiling (a
+      real elapsed-time assertion, not just an error string match) rather than the test itself
+      having to give up waiting. Passed cleanly and repeatedly across every live run this session
+      that reached this point (several, due to unrelated environment flakiness described below) —
+      including, ironically, an unplanned real-world confirmation: partway through this session the
+      shared test homeserver became genuinely unresponsive under host-wide disk exhaustion (`df -h`
+      showed the host filesystem at 100% — see REQ-AUTH-013's evidence for the same discovery), and
+      a plain login against it correctly reported this exact "Timed out contacting the homeserver"
+      error within the 45s bound instead of hanging — the precise real-world scenario this
+      requirement targets, encountered for real rather than only simulated. T0.4 reachability re-audit: re-verified reachable, citations stale. _isServerRelated now at login.dart:222 (not 86-92); the _submit catch block that sets _error = friendlyError(e) is now at login.dart:806-808 (not 208-213). with_auth_timeout now at native/barechat_core/src/lib.rs:600 (not 390-406), still wrapping barechat_login (lib.rs:1437), barechat_register (lib.rs:1657), and the other auth entry points.
+    </evidence>
+    <gap></gap>
+  </login_network_resilience_req_audit>
+  <login_session_lifecycle_req_audit ID="REQ-AUTH-024" VERDICT="implemented">
+    <evidence>The specific gap this entry previously recorded — `make_client` (the function that
+      actually builds the client for login/register) never attaching a sqlite store, so a real
+      session lived only in memory and a restart always forced re-login — is now closed; this
+      entry's own text had simply gone stale, since it was fixed as a side effect of separate work
+      on REQ-MISC-015 (message-history persistence) earlier this session, without this
+      auth_login-specific entry being updated to match. native/barechat_core/src/lib.rs:360-372
+      (`make_client`) now takes an optional `db_path` and, when present and non-empty, calls
+      `.sqlite_store(Path::new(path), None)` — the SAME store `barechat_init` uses — so a
+      successful login/register persists to disk instead of living only in the in-memory Client.
+      Since matrix-sdk's sqlite_store persists room/crypto state but NOT the session tokens
+      themselves (SessionMeta/tokens aren't part of its key-value store), the session is saved
+      separately: `save_session`/`load_session` (lib.rs:434-444, a small `SavedSession {homeserver,
+      session}` JSON file next to the sqlite store) are called after every successful
+      login/register/login_with_token/login_with_access_token (e.g. lib.rs:815-817 inside
+      `barechat_login`). `barechat_init` (lib.rs:707-728) loads that file on startup and, if
+      present, builds the client with `.homeserver_url(&amp;saved.homeserver)` (skipping discovery,
+      since there's no real server at the "localhost" placeholder used otherwise) and calls
+      `client.restore_session(saved.session)` — so `barechat_is_logged_in` (lib.rs:1403+, via
+      `client.user_id().is_some()`) correctly reports true on the very next launch, satisfying
+      this requirement's &lt;verify&gt; ("kill and restart it... still logged in without requiring
+      re-authentication") regardless of the "Stay signed in" checkbox's own wiring (a separate,
+      narrower cosmetic gap — see below — not the structural one this entry was tracking).
+      Live e2e proof, unchanged by this session and directly on point: tool/e2e_server_check.dart:697
+      ("── Session persistence across restart ──") logs in against a real on-disk `db_path`, destroys that FFI
+      handle (the same teardown a real app quit takes), builds a fresh handle against the SAME
+      path with no `login()` call at all, and confirms `is_logged_in == 1`, the restored `user_id`
+      matches, and — the strongest check — the restored session still successfully `sync`s against
+      the real homeserver (not merely that a file happens to exist on disk). T0.4 reachability re-audit: re-verified reachable, citations stale. make_client now at native/barechat_core/src/lib.rs:537 (not 360-372), save_session/load_session at lib.rs:885/907 (not 434-444), barechat_init at lib.rs:1316 (not 707-728). Session-restore-then-sync behavior confirmed unchanged in the current barechat_init body.
+    </evidence>
+    <gap>The "Stay signed in" checkbox (login.dart, `_rememberMe`) is decorative: it's persisted to
+      `AppState` but nothing anywhere reads it back to gate whether a session is saved — a session
+      now always persists regardless of the checkbox's value. This is a real but narrower,
+      cosmetic-UX gap (unchecking it currently does nothing, rather than the reverse of what one
+      would expect) that doesn't affect the "implemented" verdict: the requirement's own
+      &lt;verify&gt; text ("Log in, upgrade the app (or kill and restart it), and verify the user
+      is still logged in") never exercises or depends on that checkbox at all, and the always-persist
+      default is the safer failure mode for the requirement being tested here.</gap>
+  </login_session_lifecycle_req_audit>
+  <phone_number_signup_req_audit ID="REQ-AUTH-025" VERDICT="missing">
+    <evidence>Fixed this session: a real, previously-undiscovered correctness bug in this flow is
+      now closed. Re-reading ruma-client-api-0.24.0's
+      `request_registration_token_via_msisdn::v3::Response` directly (not just trusting this
+      entry's prior text) surfaced a field the Rust code was silently dropping: `submit_url` —
+      doc'd as "URL to submit validation token to. If omitted, verification happens without
+      client." Before this session, `barechat_request_registration_token_msisdn` only ever
+      returned `{"sid":...,"client_secret":...}`, and the Dart UI's "Verification code" text field
+      (REQ-AUTH-028) collected a code from the user but never sent it anywhere — so on any real
+      homeserver that actually requires client-side submission of the SMS code (the normal case
+      for a genuine msisdn identity delegate), the eventual `m.login.msisdn` UIA stage would
+      always have been rejected with an unvalidated sid, even though every other part of this
+      flow was correct. This project's own test homeserver has phone registration disabled
+      entirely, so this bug was never caught by live testing against it — it was found by
+      re-reading the ruma response type directly while re-verifying this entry.
+      Fix: native/barechat_core/src/lib.rs:3781-3803 (barechat_request_registration_token_msisdn,
+      and the analogous barechat_request_registration_token_email at lib.rs:3734-3755) now include
+      `submit_url` in their returned JSON; a new function,
+      native/barechat_core/src/lib.rs:3953-3968 (barechat_submit_verification_token, backed by the
+      plain testable async fn submit_verification_token at lib.rs:3813-3831), POSTs
+      `{"sid","client_secret","token"}` to that arbitrary third-party URL via `reqwest` (a new
+      direct dependency, native/barechat_core/Cargo.toml, matching matrix-sdk's own
+      rustls/no-native-tls feature choice) and checks the response's `{"success":bool}` — the
+      generic 3PID "submitToken" contract every Matrix client implementation of this uses.
+      Unit-tested against a local mock server (mirroring make_client_tests's established pattern,
+      since this test homeserver has no real msisdn delegate to test against):
+      native/barechat_core/src/lib.rs's submit_verification_token_tests module (3 tests: a
+      success response is accepted and the correct sid/client_secret/token body was sent; a
+      `success:false` response is reported as an error, not silently treated as OK; an unreachable
+      URL is a clean error, not a panic) — all pass (`cargo test --manifest-path
+      native/barechat_core/Cargo.toml`: 7/7 passed, including 3 new + the pre-existing
+      make_client_tests/media_cache_cap_tests). Dart wiring: ffi_spec.yaml's new
+      barechat_submit_verification_token entry, scripts/ffi_overrides.tpl.dart's
+      submitVerificationToken override, lib/barechat/domain/matrix_backend.dart:392-400, and
+      login.dart:730-748 (`_resolveRegisterUia`'s msisdn branch) now calls it with the user-entered
+      code before attempting the UIA stage completion, whenever `submit_url` was actually
+      returned (an empty one means the spec's "verification happens without client" case, where
+      nothing needs to change). The rest of the flow is unchanged and still real, matching the
+      spec's `m.login.msisdn` 3pid-registration flow: `register_with_uia_loop`/`parse_auth_data`
+      (shared with REQ-AUTH-027) submit
+      `{"type":"m.login.msisdn","threepid_creds":{"sid":...,"client_secret":...}}`; UI:
+      lib/barechat/ui/login.dart:1759-1773 — a "Sign up with a phone number instead of a
+      username" checkbox reveals country/phone fields, a "Send verification code" button
+      (_sendPhoneCode, login.dart:817-843), and once sent, a verification-code field (with
+      `AutofillHints.oneTimeCode` — REQ-AUTH-028) plus a "Resend code" button (_resendPhoneCode,
+      login.dart:846-868 — REQ-AUTH-029); login.dart:629-645 (_submit) leaves the username request
+      field empty in phone mode. Live e2e coverage: tool/e2e_server_check.dart's "Phone/email
+      registration identifiers" section confirms request_registration_token_msisdn/_email reach
+      the real homeserver with the correct request shape and get back their real structured
+      "disabled" responses — re-confirmed live this session via direct curl, unchanged.</evidence>
+    <gap>This project's test homeserver has phone-number registration disabled server-side
+      (no msisdn identity delegate configured — Synapse has no "local" msisdn verification mode
+      the way it does for email, so this can never be enabled without a real SMS-capable
+      delegate), so the full flow — receiving a real SMS code, submitting it to a real
+      `submit_url`, and completing registration with it — could not be exercised end-to-end live
+      against a genuine msisdn delegate; only the fixed submission mechanism's correctness against
+      a mock server (see &lt;evidence&gt;) and the initial request's reachability/real error
+      response against the real homeserver were verified. The `m.login.msisdn` completion stage
+      (register_with_uia_loop's handling of it) shares its live-verified success path with
+      REQ-AUTH-027's registration token flow (same code, different auth_json), but was not itself
+      proven against a server that actually validates a real msisdn sid — an infrastructure
+      limitation, not a code gap, and the same standard this entry has consistently applied.</gap>
+  </phone_number_signup_req_audit>
+  <uia_password_input_req_audit ID="REQ-AUTH-026" VERDICT="implemented">
+    <evidence>A real UIA-retry mechanism exists for cross-signing bootstrap (unchanged this
+      session; line numbers refreshed). Rust: native/barechat_core/src/lib.rs:1505 defines
+      sentinel `const UIA_REQUIRED: &amp;str = "UIA_REQUIRED"`; barechat_bootstrap_cross_signing
+      (1508-1530) calls `bootstrap_cross_signing(None)` and on error checks
+      `e.as_uiaa_response().is_some()` to set the UIA_REQUIRED marker instead of a generic error;
+      barechat_bootstrap_cross_signing_with_password (1539-1565) re-runs the bootstrap and, on a
+      UIA error, builds `uiaa::Password` auth data with the session id and retries with
+      `Some(uiaa::AuthData::Password(auth))`. Dart:
+      lib/barechat/backend/rust_sdk_backend.dart:1055 catches the UIA_REQUIRED string and throws
+      `UiaRequiredException` (lib/barechat/domain/matrix_backend.dart:7-11);
+      lib/barechat/ui/backup_page.dart:200-224 (_bootstrapWithUiaPrompt) catches
+      UiaRequiredException, shows a real password-entry dialog (BCInputDialog, obscureText: true —
+      a standard cross-platform Flutter TextField, no platform-specific gap) and retries via
+      `bootstrapCrossSigningWithPassword(password)`; this wrapper backs both
+      `_bootstrapCrossSigning()` and `_resetRecoveryKey()`. Live e2e coverage:
+      tool/e2e_server_check.dart:1212-1237 exercises the Rust FFI directly, asserting the plain-call
+      failure is exactly the UIA_REQUIRED sentinel and that the password-retry call then
+      succeeds — this remains the primary live proof this session relies on for the fix below too,
+      since it exercises the same underlying Rust functions both entry points call.
+      Fixed this session: the second, independent UI entry point this entry previously found
+      unwired now has the identical retry path. lib/barechat/ui/devices_page.dart:369-407
+      (_setupCrossSigning, reachable from the "Set up cross-signing" card at devices_page.dart:647,
+      `onTap: _setupCrossSigning`) now calls `_backend.bootstrapCrossSigning()` inside a
+      `try`/`on UiaRequiredException` block that shows the SAME BCInputDialog password prompt used
+      by backup_page.dart and retries via `_backend.bootstrapCrossSigningWithPassword(password)` —
+      a direct, line-for-line mirror of `_bootstrapWithUiaPrompt`'s logic (not extracted into a
+      shared helper, since the two pages' surrounding success/failure handling differs enough —
+      devices_page.dart also persists a `cross_signing_set_up_&lt;uid&gt;` flag and refreshes the
+      device list — that a shared helper would need its own indirection either way). T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_bootstrap_cross_signing now at native/barechat_core/src/lib.rs:2375 (not 1508), barechat_bootstrap_cross_signing_with_password at lib.rs:2406 (not 1539). devices_page.dart _setupCrossSigning confirmed present at devices_page.dart:567 (not 369), wired from the Set up cross-signing card at devices_page.dart:862 (onTap: _setupCrossSigning). backup_page.dart _bootstrapWithUiaPrompt confirmed present at backup_page.dart:211 (not 200), used by _bootstrapCrossSigning (backup_page.dart:241) and _resetRecoveryKey (backup_page.dart:250), each wired to a real button (backup_page.dart:867, 999).
+    </evidence>
+    <gap>No dedicated widget test exists for either backup_page.dart's or devices_page.dart's UIA
+      dialog flow specifically (there is no test/barechat/backup_page_test.dart or
+      devices_page_test.dart at all) — both are verified the same way this entry's evidence already
+      relied on for backup_page.dart before this fix: reading the UI code directly, plus the shared
+      Rust-level e2e proof (tool/e2e_server_check.dart:1212-1237) that the underlying
+      bootstrapCrossSigning/bootstrapCrossSigningWithPassword FFI functions genuinely throw
+      UIA_REQUIRED then succeed on retry. `flutter analyze`/`flutter test` both stay clean with the
+      new code. Building a real widget-level UIA test (pumping devices_page.dart, mocking
+      BareChatBackend to throw UiaRequiredException, confirming the password dialog appears and
+      retries) was not attempted, matching the standard already accepted for the sibling
+      backup_page.dart implementation this entry previously verified the same way — not a double
+      standard, just not revisited.</gap>
+  </uia_password_input_req_audit>
+  <registration_tokens_req_audit ID="REQ-AUTH-027" VERDICT="implemented">
+    <evidence>Registration-token signup is fully implemented and live-verified end-to-end,
+      matching the spec's `m.login.registration_token` UIA stage
+      (ruma-client-api-0.24.0's uiaa::RegistrationToken). UI:
+      lib/barechat/ui/login.dart:1547-1560 — a "Registration token (if your server requires
+      one)" field on the registration form. Flow: a plain register() attempt
+      (native/barechat_core/src/lib.rs:880-927) that comes back needing
+      `m.login.registration_token` throws `RegisterUiaRequiredException`
+      (lib/barechat/domain/matrix_backend.dart:22-65, thrown by
+      scripts/ffi_overrides.tpl.dart:98-113 (`_throwRegisterUia`), which parses the
+      `REGISTER_UIA_REQUIRED:&lt;json&gt;` sentinel — lib.rs:780-820); login.dart:672-704
+      (_resolveRegisterUia) recognizes that stage via `e.nextStage` and retries through
+      barechat_register_with_auth (lib.rs:939-980) with
+      `{"type":"m.login.registration_token","token":...,"session":...}`, parsed via
+      parse_auth_data (lib.rs:867-878) into a real `uiaa::AuthData` and submitted through the
+      same register_with_uia_loop (lib.rs:822-848) that auto-completes any trailing
+      `m.login.dummy` stage in the same call. Live e2e proof (documented in
+      tool/e2e_server_check.dart's "Registration token / invite code" section, and run for real
+      against a disposable second Synapse instance configured with
+      `registration_requires_token: true` — separate from and never touching this project's
+      shared test container, to avoid disturbing its other registration-dependent tests — with
+      a real token minted via `POST /_synapse/admin/v1/registration_tokens/new`): a plain
+      register() correctly reported REGISTER_UIA_REQUIRED naming
+      `m.login.registration_token`+`m.login.dummy`; register_with_auth with the real token both
+      completed that stage AND auto-completed the trailing dummy stage in the same call,
+      returning `{"ok":true}`; the newly-created account could then genuinely log in; and a
+      wrong token was rejected with the real server error ("Invalid registration token"),
+      surfaced via the payload's `error` field rather than a generic failure. The shared test
+      container itself doesn't require a token, so the permanent e2e section re-runs this live
+      only when `E2E_REGTOKEN_HS`/`E2E_REGTOKEN` env vars point at such a server (documented
+      inline with exact setup steps); it correctly SKIPs (not fails) otherwise, since this
+      project's default shared Synapse can't be reconfigured without risking other agents'
+      concurrent tests against it. T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_register now at native/barechat_core/src/lib.rs:1657 (not 880), register_with_uia_loop at lib.rs:1598 (not 822), parse_auth_data at lib.rs:1643 (not 867), barechat_register_with_auth at lib.rs:1716 (not 939). Registration token field and _resolveRegisterUia path confirmed present and wired as described above.
+    </evidence>
+    <gap>Session persistence across restart has no test (lib.rs reference is code). A unit test could assert the stored session reloads.</gap>
+  </registration_tokens_req_audit>
+  <handle_2fa_autofill_registration_req_audit ID="REQ-AUTH-028" VERDICT="missing">
+    <evidence>Re-verified this session (unchanged in substance; line numbers refreshed since
+      login.dart grew from this session's REQ-AUTH-005/025 fixes — an optional-email field/flow
+      and the real submit_url fix for the phone-verification code, both nearby but not touching
+      this exact field). A real one-time-code input field with the correct autofill hint exists,
+      applied to a genuine verification-code entry point from REQ-AUTH-025's phone-number
+      signup — and, as of this session, that code is also genuinely *used* (previously it was
+      collected but silently discarded; see REQ-AUTH-025's evidence for the submit_url fix this
+      session made). lib/barechat/ui/login.dart:1805-1817 — the SMS verification-code TextField
+      sets `autofillHints: const [AutofillHints.oneTimeCode]` (line 1811), which is Flutter's
+      cross-platform equivalent of iOS's `UITextContentType.oneTimeCode` (the Flutter engine maps
+      `AutofillHints.oneTimeCode` to that exact iOS content type, which is what triggers the
+      "Autofill code from Messages" suggestion above the iOS keyboard) — the same mechanism
+      already used correctly elsewhere in this app for username/password. This field appears once
+      the user has requested a code via _sendPhoneCode (login.dart:817-843), so it is reachable
+      during account creation, matching the map's "during signup".</evidence>
+    <gap>This is exercised during phone-number signup only, not "login" as the map's
+      &lt;action&gt; also names: Matrix's login flows this app supports (password, SSO, the new
+      login_with_token/login_with_access_token) have no 2FA/TOTP step of their own — UIA
+      (used for registration and password-change, not login) is the closest analog, and none of
+      its stages this app can trigger during *login* specifically involve a one-time code field
+      (the generic UIA fallback path added for REQ-AUTH-009 opens a browser rather than
+      collecting a code inline). There is also no genuine TOTP (authenticator-app) step
+      anywhere — Matrix's spec doesn't define one; only the SMS verification code from
+      REQ-AUTH-025 exists as a "code" input. iOS Autofill's actual on-device suggestion
+      behavior (the visual "Autofill code from Messages" prompt) was not verified on a real
+      iOS device/simulator — only that the correct Flutter API (`AutofillHints.oneTimeCode`) is
+      applied to the field, which is the full extent of what this app controls; whether iOS
+      actually offers a suggestion also depends on the SMS being visible to that device via its
+      Messages app, entirely outside the app's control.</gap>
+  </handle_2fa_autofill_registration_req_audit>
+  <resend_registration_code_req_audit ID="REQ-AUTH-029" VERDICT="implemented">
+    <evidence>A real resend mechanism now exists for both verification-code flows this project
+      added (SMS during registration — the map's literal &lt;action&gt; scope — and the closely
+      related password-reset email, REQ-AUTH-007). Both correctly increment `send_attempt`
+      rather than replaying attempt 1 (spec: "Used to distinguish protocol level retries from
+      requests to re-send the SMS/email") and reuse the SAME `client_secret` from the original
+      request (a fresh one would start an unrelated, unvalidatable session). SMS:
+      lib/barechat/ui/login.dart:770-791 (_resendPhoneCode) increments `_phoneSendAttempt` and
+      calls `requestRegistrationTokenMsisdn` again, wired to a "Resend code" button
+      (login.dart:1622-1629); native/barechat_core/src/lib.rs:2851-2872
+      (barechat_request_registration_token_msisdn) is the same function used for the initial
+      request, parameterized by `send_attempt`. Email (bonus, same mechanism): a "Resend email"
+      button in the password-reset dialog (login.dart:496-521) calls
+      native/barechat_core/src/lib.rs:2735-2755 (barechat_resend_password_reset). Live e2e
+      coverage: tool/e2e_server_check.dart's "Phone/email registration identifiers" and
+      "Password recovery" sections both call the resend path with an incremented send_attempt
+      and confirm it reaches the real homeserver. T0.4 reachability re-audit: re-verified reachable, citations stale. barechat_request_registration_token_msisdn now at native/barechat_core/src/lib.rs:4662 (not 2851), barechat_resend_password_reset at lib.rs:4525 (not 2735). _resendPhoneCode confirmed present at login.dart:974, wired from the Resend code button (login.dart:1934, onPressed: _resendPhoneCode).
+    </evidence>
+    <gap></gap>
+  </resend_registration_code_req_audit>
+  <apply_managed_app_configuration_req_audit ID="REQ-AUTH-030" VERDICT="missing">
+    <evidence></evidence>
+    <gap>Searched "mdm", "MDM", "managed config", "AppConfig" (enterprise
+      sense), "RestrictionsManager", "enterprise", "remote_config" across lib/
+      and native/barechat_core/src — no matches. The only homeserver default
+      anywhere is the hardcoded literal at lib/barechat/ui/login.dart:19,
+      `'https://matrix-client.matrix.org'`; there is no code path that reads an
+      MDM-pushed managed configuration (Android Enterprise AppConfig or Apple's
+      Managed App Configuration) to pre-fill or auto-connect to an
+      organization's homeserver.</gap>
+  </apply_managed_app_configuration_req_audit>
+  <registration_reliably_reaches_main_interface_req_audit ID="REQ-AUTH-033" VERDICT="implemented">
+    <evidence>Split out of REQ-AUTH-021 on 2026-08-27 (hub REDACTED-89). Two independent real-device
+      repros (a screenshot artifact was checked and explicitly ruled out as the cause): a
+      successful registration — the homeserver confirms the account exists and the local
+      `session.json` written to disk is complete — leaves the UI still on the registration form.
+      Killing and relaunching the app then goes straight through to the main interface without
+      re-entering credentials. lib/barechat/ui/login.dart's `_completeAuthSuccess` (the shared tail
+      of every login/register/SSO/access-token sign-in path — `_submit`, `_handleSsoCallback`, and
+      two access-token dialogs all call it) called `await BareChatBackend().startSync()`, then (if
+      `backend.userId != null`) `AccountManager().addAccount(...)`, then `AppState().setBool(...)`/
+      `SharedPreferences` writes, then `context.go('/bc/rooms')`, with no bound anywhere in that
+      chain: a single stalled awaited step (e.g. `addAccount`'s own
+      `getApplicationDocumentsDirectory()` platform-channel round trip, a plausible real stall on a
+      device under load) strands the user on the form forever, since `startSync()` was already
+      established (2026-08-28 correction, retained below) not to itself be a possible stall site.
+
+      FIX (this session): the structural problem was that `_completeAuthSuccess` treated
+      bookkeeping steps (start sync, record the account for switching, persist a couple of prefs)
+      as gating the one step that actually matters for this requirement — reaching the room list —
+      when none of them need to. lib/barechat/ui/login.dart now routes every awaited step in that
+      tail through a new `_runBestEffort` helper, which bounds the step to a 5-second
+      `_authTailStepBudget` via `.timeout()` and swallows a timeout or thrown error instead of
+      letting it propagate, so `context.go('/bc/rooms')` at the end of `_completeAuthSuccess`
+      always runs regardless of whether any single bookkeeping step actually finished. This is one
+      shared fix for all four call sites (`_submit`'s register/login path, `_handleSsoCallback`,
+      and the two access-token dialogs), not a fix local to registration only. Also fixed as a
+      byproduct of un-skipping the test below: `BareChatBackend.resetBackend()`
+      (lib/barechat/barechat_backend.dart) now also calls `_sync.stop()`, closing a latent
+      test-infra gap (any test using `injectTestBackend` + a real `startSync()` left a periodic
+      `Timer` running past teardown) that would otherwise trip a `testWidgets` test's own
+      `!timersPending` invariant the moment such a test stopped being skipped.
+
+      Unit coverage: test/barechat/req_auth_033_registration_navigation_test.dart's previously
+      `skip: true` test is now unskipped and passing — it mocks the `path_provider` channel to
+      hang forever (the same realistic external-stall stand-in the audit already used), drives the
+      real `BCLogin` widget through registration, and confirms the room list is reached within a
+      bounded number of frame pumps despite that stalled dependency. `flutter test
+      test/barechat/req_auth_033_registration_navigation_test.dart` passes (1 test). Full suite:
+      `flutter test` reports "+1728 ~7: All tests passed!" (was 1725 passed/10 skipped/0 failing;
+      +3 passed from unskipping this entry's test plus REQ-ROOM-042's 2, -3 skipped to match, 0
+      failing).</evidence>
+    <gap>CORRECTION 2026-08-28, from writing the reproduction test for this entry, retained
+      verbatim from the prior audit pass so nobody re-derives the same wrong hypothesis: the
+      original leading hypothesis — a stall inside `startSync()` — does not survive reading the
+      code. `SyncUseCase.start()` calls `_backend.syncStart()` WITHOUT awaiting it, fire-and-forget,
+      so that chain cannot hang the caller no matter how the FFI handle behaves. The hypothesis was
+      plausible, matched the observed silence after UIA, and was wrong.
+
+      What remains genuinely unresolved: the exact statement that stalled on the two real-device
+      repros was never isolated, and this fix does not identify it either — it makes the point moot
+      by ensuring no awaited step in `_completeAuthSuccess`'s tail can block navigation regardless
+      of which one it is or how long it takes. This closes the requirement as stated (the app must
+      reliably reach the room list on the first attempt) without closing the separate, narrower
+      question of what was actually stalling on those two devices — that question has no test and
+      no live-device repro available in this environment, so it is intentionally left open rather
+      than claimed as answered.</gap>
+  </registration_reliably_reaches_main_interface_req_audit>
+</auth_login_audit>

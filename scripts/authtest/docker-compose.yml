@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# BareChat auth-test-infra (REQ-AUTH-001/005/006/007/009/010/017)
+#
+# A fresh, throwaway docker-compose stack — entirely separate from the
+# shared `barechat-synapse*` containers used by other work on this host —
+# that stands up:
+#   - a real OIDC identity provider (Dex) + a Synapse instance configured
+#     with a matching `oidc_providers` entry, so BareChat's existing SSO
+#     login code path can be exercised against a real IdP end to end; and
+#   - a real mail sink (MailHog) + a second Synapse instance configured to
+#     send real verification/password-reset email through it, so
+#     BareChat's existing email-registration and password-reset code paths
+#     can be driven against genuine, readable emails.
+#
+# All container names are prefixed `barechat-authtest-` and everything runs
+# on its own project/network, so this can never collide with or be mistaken
+# for the pre-existing shared `barechat-synapse` test instances.
+#
+# Usage (run from this directory):
+#   docker compose -p barechat-authtest up -d
+#   docker compose -p barechat-authtest down -v
+#
+# See ../authtest_README.md (if present) or the task's final report for the
+# scripts that drive the actual OIDC/email flows once this stack is up.
+
+name: barechat-authtest
+
+networks:
+  default:
+    name: barechat-authtest-net
+
+services:
+  dex:
+    image: dexidp/dex:latest
+    container_name: barechat-authtest-dex
+    hostname: dex
+    ports:
+      - "5556:5556"
+    volumes:
+      - ./dex/dex-config.yaml:/etc/dex/config.yaml:ro
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+
+  synapse-oidc:
+    image: matrixdotorg/synapse:latest
+    container_name: barechat-authtest-synapse-oidc
+    hostname: synapse-oidc
+    tmpfs:
+      - /data
+    volumes:
+      - ./synapse-oidc/homeserver.yaml:/data/homeserver.yaml:rw
+      - ./synapse-oidc/localhost.log.config:/data/localhost.log.config:rw
+      - ./synapse-oidc/localhost.signing.key:/data/localhost.signing.key:rw
+    ports:
+      - "8010:80"
+    depends_on:
+      - dex
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: barechat-authtest-mailhog
+    hostname: mailhog
+    ports:
+      - "1025:1025" # SMTP (Synapse sends here)
+      - "8025:8025" # HTTP API/UI (we read captured mail here)
+
+  synapse-email:
+    image: matrixdotorg/synapse:latest
+    container_name: barechat-authtest-synapse-email
+    hostname: synapse-email
+    tmpfs:
+      - /data
+    volumes:
+      - ./synapse-email/homeserver.yaml:/data/homeserver.yaml:rw
+      - ./synapse-email/localhost.log.config:/data/localhost.log.config:rw
+      - ./synapse-email/localhost.signing.key:/data/localhost.signing.key:rw
+    ports:
+      - "8011:80"
+    depends_on:
+      - mailhog

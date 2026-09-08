@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the calls_voip area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<calls_voip_area>
+  <place_voice_video_calls_req ID="REQ-CALL-001" ISSUES="6" OPEN="0">
+    <actor>User</actor>
+    <action>Initiate a voice or video call to a contact</action>
+    <goal>The call signals correctly and connects without crashing</goal>
+    <verify>Open a direct message room, find the call initiation button (phone or video icon), tap it, and confirm the call signals (real SDP offer/ICE candidates sent, no crash) and reaches a connected state.</verify>
+    <issues>#680, #1743, #2122, #653, #2329, #2772</issues>
+  </place_voice_video_calls_req>
+  <answer_incoming_calls_req ID="REQ-CALL-002" ISSUES="2" OPEN="0">
+    <actor>User</actor>
+    <action>Answer an incoming voice or video call from another user</action>
+    <goal>Accept and join a call initiated by someone else, with signaling connecting correctly</goal>
+    <verify>Receive an incoming call notification, see answer and decline buttons, tap answer, and confirm the call signals correctly (real SDP answer/ICE candidates exchanged) and reaches a connected state.</verify>
+    <issues>#1580, #1922</issues>
+  </answer_incoming_calls_req>
+  <!-- REQ-CALL-005 split out of REQ-CALL-001/002 and cross-referenced from
+       REQ-E2EE-006/REQ-SMALL-001 (2026-08-20): all four of those entries'
+       own evidence explicitly separates "signaling/UI/state-machine,
+       proven live end-to-end against a real homeserver" (now each
+       promoted for exactly that clause) from "actual audio/video hardware
+       I/O" (never exercised — this sandbox has no microphone/speaker/
+       camera hardware, real or virtual). Consolidated into one shared ID
+       here rather than minting 4 near-identical hardware-blocked siblings
+       repeating the same evidence. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <verify_real_call_audio_video_io_req ID="REQ-CALL-005" ISSUES="0" OPEN="0">
+    <actor>User on a real voice or video call</actor>
+    <action>Speaks and listens, or shows/views video, during an active WebRTC call</action>
+    <goal>Real audio is captured, transmitted, and heard by the other party (and real video shown, for video calls), not merely that signaling completed</goal>
+    <verify>During a real two-device call, confirm the calling party's spoken audio is actually heard by the answering party (and vice versa), and that video frames are actually rendered on each side, using real microphone/speaker/camera hardware.</verify>
+    <issues></issues>
+  </verify_real_call_audio_video_io_req>
+  <configure_calling_servers_req ID="REQ-CALL-003" ISSUES="4" OPEN="1">
+    <actor>User</actor>
+    <action>Configure Jitsi server domain and TURN server settings for group calls and firewall traversal</action>
+    <goal>Enable group video calls and ensure calls work on networks with restrictive firewalls</goal>
+    <verify>Settings include Jitsi domain preference option, group calls load the Jitsi widget, and calls succeed on restricted networks through TURN server configuration</verify>
+    <issues>#232, #233, #521, #1685</issues>
+  </configure_calling_servers_req>
+  <!-- REQ-CALL-004 (2026-08-19): whether "group calls load the Jitsi
+       widget" (REQ-CALL-003's own verify text, satisfied by a real
+       external-browser handoff) should instead mean a natively embedded
+       widget was a separate, considered architecture question earlier
+       audit passes folded into REQ-CALL-003's own gap — carved out as
+       its own tracked requirement. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <embed_native_jitsi_widget_req ID="REQ-CALL-004" ISSUES="1" OPEN="1">
+    <actor>User on a group call</actor>
+    <action>Join a Jitsi group call without leaving the app</action>
+    <goal>Group calls render inside a native, embedded Jitsi widget rather than an external browser tab</goal>
+    <verify>Start a group call and verify the Jitsi meeting renders inside BareChat's own UI, not a separate browser window/tab</verify>
+    <issues>#521</issues>
+  </embed_native_jitsi_widget_req>
+</calls_voip_area>

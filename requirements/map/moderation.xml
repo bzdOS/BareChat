@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the moderation area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<moderation_area>
+  <manage_admin_permissions_req ID="REQ-MOD-001" ISSUES="3" OPEN="1">
+    <actor>A room moderator or administrator</actor>
+    <action>Grant admin capability to members and manage server access control rules</action>
+    <goal>Assign admin roles to trusted members and control which servers can participate in the room</goal>
+    <verify>Open room settings, grant admin status to a member, and verify the status persists after reload; configure server ACL rules to block a server and verify users from that server cannot join the room</verify>
+    <issues>#656, #761, #1843</issues>
+  </manage_admin_permissions_req>
+  <block_and_ignore_users_req ID="REQ-MOD-002" ISSUES="4" OPEN="2">
+    <actor>A room member or moderator</actor>
+    <action>Block, ignore, and ban users from participating in the room</action>
+    <goal>Prevent unwanted users from seeing messages and participating</goal>
+    <verify>Ignore a user in the app, ban a user from a room, and verify the ignored user's messages are hidden</verify>
+    <issues>#688, #1761, #1967, #2708</issues>
+  </block_and_ignore_users_req>
+  <!-- REQ-MOD-004 split out of REQ-MOD-002 (2026-08-19): the original
+       verify clause's "and banned users cannot see they were banned" is a
+       structurally different, permanently-unresolvable concern (see its
+       own audit entry) from the ignore/ban mechanics above, which are
+       real and fully working. Hand-added since the original map-generation
+       pipeline (scratchpad/map/{merge,promote}.py) no longer exists in
+       this repo — see HANDOFF.md. -->
+  <hide_ban_status_from_banned_user_req ID="REQ-MOD-004" ISSUES="1" OPEN="1">
+    <actor>A room moderator</actor>
+    <action>Ban a user from a room</action>
+    <goal>The banned user's own client does not indicate they were banned, controlling visibility of moderation actions</goal>
+    <verify>Ban a user from a room and confirm the banned user's own client shows no indication that they were banned</verify>
+    <issues>#2708</issues>
+  </hide_ban_status_from_banned_user_req>
+  <redact_and_clean_room_messages_req ID="REQ-MOD-003" ISSUES="3" OPEN="0">
+    <actor>A room moderator or administrator</actor>
+    <action>Redact individual messages and delete all messages from a room</action>
+    <goal>Remove inappropriate or off-topic content and clean up room message history</goal>
+    <verify>Delete a message in a room, clean an entire room's messages, and observe that removed messages are no longer visible and moderation actions are consistent</verify>
+    <issues>#678, #1648, #1649</issues>
+  </redact_and_clean_room_messages_req>
+</moderation_area>

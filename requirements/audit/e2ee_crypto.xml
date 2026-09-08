@@ -1,0 +1,1220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+
+-->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the e2ee_crypto requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<e2ee_crypto_audit>
+  <verify_device_with_peer_req_audit ID="REQ-E2EE-001" VERDICT="unclear">
+    <evidence>A full interactive SAS device-verification flow now exists on both sides. Rust:
+      native/barechat_core/src/lib.rs:112-133 defines `VerificationFlow`
+      (Request/Sas)/`VerificationState`; FFI exports barechat_verification_incoming (1084),
+      barechat_verification_start (1098, device.request_verification()),
+      barechat_verification_accept (1125), barechat_verification_status (1155, maps
+      SasState::KeysExchanged{emojis,decimals} to {"phase":"emoji","emojis":[...]}),
+      barechat_verification_confirm (1164, sas.confirm()), barechat_verification_mismatch
+      (1178, sas.mismatch() -&gt; CancelCode::MismatchedSas), barechat_verification_cancel
+      (1192). Dart UI: lib/barechat/ui/devices_page.dart:126-164 (_verifyDevice/
+      _acceptIncoming) start/accept the flow (polling incoming requests every 3s), and
+      devices_page.dart:1069-1212 BCSasVerificationDialog polls status every 500ms, renders
+      the emoji grid on phase=='emoji' (devices_page.dart:1151-1170) with "They match"/"They
+      don't match" actions wired to verificationConfirm/verificationMismatch. The verified
+      badge reflects real crypto (d.is_verified(), lib.rs:953), not a local flag. A live
+      end-to-end test against a real Synapse server exists at tool/e2e_server_check.dart:400-575
+      — two real device logins of the SAME account (two `barechat_init` handles sharing one
+      set of credentials, per that file's own comment at line 1203), full
+      request-&gt;accept-&gt;ready-&gt;SAS start-&gt;accept-&gt;emoji-&gt;confirm-both-&gt;done,
+      asserting emojisA.join(',') == emojisB.join(',') (line 541-543) and that device B ends up
+      is_verified==true from A's own get_devices (lines 567-568); a second block
+      (lines 577-694) covers cancellation. Unlike the megolm-decrypt bug this audit pass
+      exists to catch, this test genuinely exercises two independent `OlmMachine` instances
+      running the real SAS protocol against each other over the live server (there is no
+      privileged shortcut by which one side's confirm() can succeed without the other side's
+      cooperation) — so it is not the same class of vacuous self-test REQ-E2EE-003 was.</evidence>
+    <gap>Two-party-audit pass, 2026-08-27: marked unclear rather than left implemented, for two
+      separate reasons. (1) This entry's own &lt;actor&gt; is "User verifying another person's
+      device" but the only live evidence is SAME-account, two-device verification (own-device
+      self-verification) — the cross-USER case (verifying a genuinely different person's device)
+      has never been exercised by this or any other evidence in this file. (2) This test has not
+      been re-run since REQ-E2EE-016 found that this app's client never issues `/keys/claim`
+      against a room member the local state store doesn't yet know about
+      (matrix-sdk-base-0.18.0's `share_room_key` picks recipients from `self.state_store.get_user_ids`
+      only, no network call — see REQ-E2EE-016's evidence) — a bug in exactly the
+      device/membership-tracking area SAS device verification (`device.request_verification()`,
+      which needs the peer's device already tracked) also depends on. Own-device SAS looked at
+      here may be unaffected (a user's own devices are tracked differently from a just-joined
+      room member's), but that is reasoning, not a re-measurement: e2e_server_check.dart's SAS
+      block has not been re-run since the regression was found, and a live cross-USER SAS attempt
+      (matching this entry's own stated actor) has never been attempted at all in this project's
+      history. Needs: a live re-run of the existing same-account SAS block on the current tree,
+      plus a genuinely new cross-user SAS test with two independent accounts, before this can
+      honestly return to implemented or move to missing.
+
+      2026-08-28 update, now that REQ-E2EE-016's floor fix is in: built and ran a genuinely
+      two-OS-process cross-user SAS test (native/barechat_core/examples/racefix_sas_alice.rs and
+      racefix_sas_bob.rs, own account/store/process each, real homeserver at 127.0.0.1:8449 -- the
+      strictly stronger bar this project's own rules ask for over e2e_server_check.dart's
+      same-Dart-process, two-`barechat_init`-handle shape). This found and root-caused a genuine,
+      previously undocumented defect, distinct from but in the same family as REQ-E2EE-016: an
+      incoming `m.key.verification.request` to-device event is SILENTLY DROPPED by the receiving
+      side if the receiver's OlmMachine does not already have the sender's DEVICE data (not just
+      "the room member exists locally", the same distinction REQ-E2EE-016 drew) at the exact
+      moment the event is processed during sync. Root cause, read directly in the vendored crate:
+      matrix-sdk-crypto-0.18.0's src/verification/machine.rs (~line 367,
+      `self.store.get_device(event.sender(), r.from_device()).await?`) returns `None` and the
+      handler logs only `warn!("Could not retrieve the device data for the incoming verification
+      request, ignoring it")` and returns -- the event is not retried once device data later
+      becomes available, so once dropped it is gone. Given REQ-E2EE-022's own finding (default
+      `RUST_LOG` passes ERROR only), this warning is invisible in a real running app: a user who
+      receives a verification request from someone whose device they have not separately viewed/
+      queried first would see NOTHING happen at all, with no error surfaced anywhere. Falsified in
+      one direction directly: with bob's process NOT pre-fetching alice's device identity before
+      her request could arrive (the default, unmodified flow), `get_verification_request` stayed
+      `None` for the full 30-attempt poll window and the test failed with "bob never saw alice's
+      incoming verification request" -- reproduced across repeated runs, ruling out a one-off
+      timing fluke. With bob's process modified to call
+      `client.encryption().request_user_identity(&amp;alice_id)` once, explicitly, before alice's
+      request could arrive (a diagnostic env-gated step, `RACEFIX_SKIP_PREFETCH`, left in the
+      file), the request WAS found, bob accepted it, and alice's own side genuinely reached
+      `Ready` (with bob's real `other_device_data` populated) and then `KeysExchanged` with a real
+      7-emoji sequence -- direct, positive confirmation that the core SAS mechanism itself
+      functions correctly once this specific precondition is met, isolating the defect to that one
+      precondition rather than the ceremony being broken wholesale. However, full completion
+      end-to-end (both sides independently reaching `Done` and each showing the other's device as
+      `is_verified`) was NOT observed in this pass even with the prefetch workaround: bob's own
+      process did not reach `KeysExchanged`/`Done` within this test's own polling budget before
+      alice's side auto-cancelled with `m.timeout`. Not further isolated given time constraints --
+      candidates not yet distinguished: a second, narrower device-freshness gate specific to the
+      `m.key.verification.start` transition (separate from the request-level one just found), or
+      simply this test harness's own sync/poll cadence being too slow relative to SAS's internal
+      timeout, which would be a test-harness question rather than a product one. VERDICT stays
+      `unclear`: the existing same-Dart-process e2e_server_check.dart evidence was not re-run this
+      pass (out of scope for the time available; nothing suggests it has regressed, since the
+      newly-found device-lookup gate is a PRECONDITION issue, not a break in the ceremony itself,
+      and that evidence's own scenario already has device data on both sides by construction
+      before verification starts). Needs, before this can honestly move to implemented: (1) either
+      wiring a fresh-device-check into the verification-request-receive path the way
+      `ensure_recipient_devices_fresh` was wired into every send path for REQ-E2EE-016, or
+      confirming BareChat's own UI flow (opening the peer's device list before verifying) already
+      avoids the precondition gap in practice; (2) finishing the two-process SAS ceremony through
+      to a genuine `Done`/`is_verified` result on both sides, with the incomplete run above
+      resolved rather than left as a known gap.</gap>
+  </verify_device_with_peer_req_audit>
+  <restore_encrypted_chat_from_backup_or_recovery_key_req_audit ID="REQ-E2EE-002" VERDICT="implemented">
+    <evidence>Re-investigated 2026-08-11: this entry's previous "missing restore" finding is
+      stale — a real restore path exists in the current tree (added under REQ-MISC-013, an
+      overlapping requirement covering the same "restore encrypted chat from a recovery key on a
+      new device" behavior; this audit had simply not been refreshed since). Backup/recovery-key
+      creation, unchanged from before: native/barechat_core/src/lib.rs:barechat_enable_backup and
+      barechat_get_recovery_key (:3457-3467, client.encryption().recovery().enable()).
+      Restore: native/barechat_core/src/lib.rs:3442-3450 barechat_recover_backup — an async job
+      (barechat_job_poll(handle,"recover_backup")) calling
+      client.encryption().recovery().recover_and_fix_backup(&amp;key) (line 3450 — the more robust
+      superset of plain recover(), also fixing an inconsistent/missing backup decryption key).
+      Real UI: lib/barechat/ui/backup_page.dart:31 declares a real
+      `_restoreKeyController = TextEditingController()` (contrary to the prior finding of "no
+      TextField/TextEditingController"); :591-602 renders a real TextField bound to it inside a
+      "Restore on this device" card (:576-630); :604-615 a FilledButton ("Restore") calling
+      :254-269 `_restoreBackup()`, which calls `_backend.recoverBackup(key)`
+      (lib/barechat/barechat_backend.dart → rust_sdk_backend.dart:1061-1068, awaiting the
+      "recover_backup" job) and shows a real success/failure message (:261/:265). Live proof
+      against a real, disposable Synapse: tool/e2e_server_check.dart:1132-1180 — a fresh account
+      enables backup, generates a real recovery key, restores with it successfully
+      ("recover with the correct key succeeds"), and a syntactically-plausible wrong key fails
+      cleanly with a real `{"error":...}` job result, not a crash/hang. Re-run 2026-08-11 against
+      a freshly generated Synapse (docker run matrixdotorg/synapse:latest): both checks passed
+      (see this session's "Verification" notes for the full run's pass count).</evidence>
+    <gap>2026-08-27 two-party-audit finding: the cited tool/e2e_server_check.dart:1739-1804
+      evidence uses a SINGLE `barechat_init` handle (`c`) for the whole sequence — the same
+      client enables backup, generates the recovery key, and immediately calls
+      `barechat_recover_backup` on itself. It never involves a second device, and it never
+      checks that any actual previously-encrypted MESSAGE CONTENT becomes readable — only that
+      the `recover_backup` job result does not contain the string "error". This is the same
+      shape of self-test that REQ-E2EE-003 turned out to be: a client trivially "recovering" a
+      backup it itself just created, using keys it already holds, proves nothing about the
+      "switch to second device... previously encrypted messages... become readable with correct
+      content" half of this clause. This entry's VERDICT stays `implemented` only for the
+      narrower claim its evidence actually supports: the recovery-key generation/enable/restore
+      RPC plumbing exists, is wired to real UI, and a real `recover_and_fix_backup(key)` call
+      against a live server returns success for the right key and a real error for a wrong one.
+      The unproven half — a genuinely different device, with no local copy of the room keys,
+      using the recovery key to decrypt real historical message content — is split out to
+      REQ-E2EE-017. 2026-08-28 update: REQ-E2EE-017 has since been proven with a genuine
+      two-device, two-OS-process test (see that entry, now VERDICT="implemented") — together the
+      two entries now cover both halves of this clause: RPC/UI plumbing here, and genuine
+      second-device content recovery there.</gap>
+  </restore_encrypted_chat_from_backup_or_recovery_key_req_audit>
+  <send_receive_encrypted_messages_req_audit ID="REQ-E2EE-003" VERDICT="implemented">
+    <evidence>Sending: native/barechat_core/src/lib.rs:barechat_send_message —
+      room.send(content) uses the matrix-sdk Room object, which encrypts outgoing
+      content automatically for encrypted rooms (Cargo.toml enables the
+      "e2e-encryption" feature). Sending is genuinely E2EE (unchanged from the previous pass).
+      Receiving/displaying: fixed this pass. barechat_get_messages
+      (native/barechat_core/src/lib.rs:1995-2065) is still the only history-fetch path
+      (lib/barechat/ui/chat_controller.dart's loadMessages calls _backend.getMessages, reached
+      from chat_view.dart's timeline refresh) and still issues a raw
+      get_message_events::v3::Request over client.send(req) (line 2037) — bypassing
+      matrix-sdk's own timeline/event-cache decrypt pipeline, exactly as the prior audit found.
+      What's new: each raw chunk event is now decrypted before being handed to
+      raw_timeline_to_json (lib.rs:2039-2060) — mirroring fetch_story_items' already-proven
+      technique (native/barechat_core/src/lib.rs, the "stories" feature, which hit and fixed this
+      exact class of bug earlier for story items): if the outer envelope's wire `type` is
+      "m.room.encrypted" and it isn't redacted (checked on the OUTER envelope first, since a
+      redacted envelope's ciphertext is already stripped), it's cast to
+      `Raw&lt;OriginalSyncRoomEncryptedEvent&gt;` and run through the real
+      `Room::decrypt_event()` (matrix-sdk 0.18.0's OlmMachine-backed primitive, the same one
+      `Room::decrypt_event` uses internally) — the resulting plaintext JSON (or, for a genuine
+      UTD/no-room-key case, the original ciphertext JSON unchanged — same empty-body rendering as
+      before, not a regression) is what raw_timeline_to_json's body/msgtype/formatted_body reads
+      come from. Live proof against a real, disposable Synapse
+      (tool/e2e_server_check.dart:1224-1258, part of the REQ-E2EE-005 "encrypt-by-default" block):
+      a real message is sent into a real encrypted room, then read back specifically through
+      barechat_get_messages (not sync/latest_event, which already worked via a separate code path)
+      — check "REQ-E2EE-003: barechat_get_messages decrypts history in an encrypted room" passed,
+      confirming the decrypted plaintext body comes through rather than an empty string. Run
+      2026-08-11 against a freshly generated Synapse.
+      Updated 2026-08-18 (REQ-E2EE-007 pass): the decrypt MECHANISM described above changed.
+      barechat_get_messages (native/barechat_core/src/lib.rs:2386-2493) now fetches via
+      `Room::messages()` (matrix-sdk-0.18.0) instead of the raw client.send(get_message_events) +
+      hand-rolled "is the outer envelope m.room.encrypted?" heuristic this evidence originally
+      described. `Room::messages()` runs every event through the SDK's own `try_decrypt_event`
+      (the same push-context-aware decrypt path live-synced events already used, via
+      timeline_event_to_json), reusing that exact same conversion function instead of a second,
+      subtly-different one. The OUTCOME this entry verifies (a real message in a real encrypted
+      room round-trips through barechat_get_messages with its correct decrypted body) is unchanged
+      and re-confirmed passing (see REQ-E2EE-007's own evidence for the fresh live run). A room the
+      local client has no Room object for at all still falls back to the original raw client.send()
+      path unchanged (barechat_get_messages' own doc comment) so this is a strict superset, not a
+      narrowing, of the previous fix.
+      Updated 2026-08-20: additionally confirmed under a real release-mode build (R8 minification
+      `isMinifyEnabled=true` + resource shrinking `isShrinkResources=true` enabled via
+      android/app/build.gradle.kts's release buildType), not just debug — every prior debug-build
+      live-verification of this app's core chat/E2EE had only ever exercised
+      `flutter build apk --debug`, which skips R8 entirely. Built a genuine
+      `flutter build apk --release --split-per-abi` x86_64 APK, installed it on `***REMOVED***`
+      (replacing the existing debug install), logged in against a real disposable Synapse
+      (`http://REDACTED122.1:8008`) as a real registered user, and sent a text message from the
+      release build's own UI into a room created with `m.room.encryption`
+      (`m.megolm.v1.aes-sha2`). Fetched the room's raw timeline directly from Synapse via
+      `GET /_matrix/client/v3/rooms/{roomId}/messages` as a second, independent account (bob) and
+      confirmed the event stored server-side is genuinely `"type": "m.room.encrypted"` with a
+      megolm `ciphertext` blob, `sender_key`, `device_id` and `session_id` — not a plaintext
+      `m.room.message` — proving R8 did not silently downgrade or bypass encryption on send.
+      Separately sent a plaintext message from that same second account directly via the
+      homeserver's API and confirmed it displayed correctly (sender name + body) in the release
+      build's chat timeline and room-list preview, proving the receive/decrypt/render path also
+      survives minification. Watched `adb logcat` throughout for R8-crash signatures
+      (`NoSuchMethodError`, `ClassNotFoundException`, `UnsatisfiedLinkError`, `FATAL EXCEPTION`) —
+      zero occurrences for the im.barechat process across the whole session (login, send, receive,
+      room list, multi-room navigation). One real, pre-existing (not release-specific) issue was
+      found and ruled out as unrelated to R8 during this pass: a previously-joined/invited room can
+      fail to reappear in the room list after the app process is fully killed and relaunched while
+      the local sync token has already advanced past the point where that room's join/invite state
+      was delivered (local matrix-sdk-sqlite store on disk was independently confirmed to already
+      have the correct `"room_state":"Joined"` row in this exact scenario, so the gap is in
+      Dart-side room-list restoration from the local store on cold start, not in the Rust/E2EE
+      layer) — reproduced identically on an unmodified debug build of the same worktree, so this is
+      not an R8/minification regression and is not covered by this ID.</evidence>
+    <gap>2026-08-27 real two-client finding: the SEND half of this clause is re-confirmed
+      true — `GET /_matrix/client/v3/rooms/{id}/messages` as the receiving account's own
+      token showed a genuine `"type":"m.room.encrypted"` event with `algorithm`,
+      `ciphertext`, `sender_key`, `session_id` for a message sent from a second, fully
+      independent BareChat process (own HOME, own sqlite store, own X display, verified
+      separate via devctl's per-instance "watching" dir). The RECEIVE+DECRYPT half of this
+      same clause — "User B ... receives, decrypts, and reads identical content" — did NOT
+      hold in this run: both directions (Alice-&gt;Bob and Bob-&gt;Alice) rendered as a bare
+      "Unsupported message type" placeholder (lib/barechat/ui/widgets/message_bubble.dart's
+      `_isUnsupported`/`_unsupportedBody`, triggered because a failed-to-decrypt event's
+      `eventType` stays `m.room.encrypted`/no `messageType`, neither of which is in
+      `_knownMessageTypes`/`_knownEventTypes` — this app has no dedicated "Unable to
+      decrypt" UI at all, grep for that phrase across lib/barechat/ finds nothing). Root
+      cause isolated server-side: `POST /keys/upload` (empty body, to read back
+      `one_time_key_counts`) for BOTH accounts still showed the full un-claimed count
+      (50/50) after two message sends in both directions, one full app restart of the
+      receiving client (forcing a fresh, non-incremental initial sync), and confirmed-healthy
+      ongoing `/sync` traffic (no timeouts in the log around the time of either send) — i.e.
+      neither client's Olm machine ever performed a `/keys/claim` against the other's
+      device, so no megolm session key was ever shared and decryption was never possible
+      even in principle. This was tracked as its own requirement, REQ-E2EE-016, since it is
+      the half of this clause that was disproven, not merely unverified; this entry
+      (REQ-E2EE-003) keeps VERDICT="implemented" only for the send-side/on-the-wire-encryption
+      claim, which is what its evidence above actually demonstrates. REQ-E2EE-016 itself was
+      root-caused and fixed 2026-08-28 (see that entry) — the receive-side half this note
+      originally split out is implemented there now, with genuinely-separate-process
+      acceptance evidence.</gap>
+  </send_receive_encrypted_messages_req_audit>
+  <display_encryption_status_req_audit ID="REQ-E2EE-004" VERDICT="implemented">
+    <evidence>Room-level indicators (unchanged from before): lib/barechat/ui/widgets/chat_list_item.dart
+      — shows a lock_outline icon on room-list rows when room.isEncrypted.
+      lib/barechat/ui/chat_view.dart — shows a lock icon + "End-to-end encrypted" tooltip in the
+      room app bar when c.isEncrypted, and a dismissible "This room is not end-to-end encrypted"
+      banner when !c.isEncrypted.
+      Per-message indicator — fixed this pass: message_bubble.dart:83 declares
+      `final bool encrypted;` (default false, :122), and the lock icon + "Encrypted" tooltip that
+      reads it lives at message_bubble.dart:1253-1264. The single place BCMessageBubble is
+      constructed in the app, chat_view.dart:4605-4643, now passes `encrypted: c.isEncrypted`
+      (chat_view.dart:4609, added this pass) — `c.isEncrypted` is the same room-level encryption
+      flag the app bar/banner indicators above already read, confirmed already in scope at that
+      call site (used again 3 lines later at :4612's `if (!outgoing &amp;&amp; c.isEncrypted)` sibling
+      check). Test coverage: test/barechat/message_bubble_test.dart's new "REQ-E2EE-004:
+      per-message encryption indicator" group (:266-281) — asserts the lock icon + "Encrypted"
+      text render when `encrypted: true` and render as findsNothing for the `encrypted: false`
+      default. `flutter test test/barechat/message_bubble_test.dart` → 21/21 passed (2026-08-11).
+      Narrowed 2026-08-27 (see &lt;gap&gt;): this evidence proves the three indicators above are wired
+      to `room.isEncrypted`/`c.isEncrypted` and re-render correctly when that flag is true/false in
+      a widget test — VERDICT stays implemented for exactly that: the three indicators exist and
+      read the correct state variable.</evidence>
+    <gap>What this entry's evidence never checked is whether the encryption claim is TRUE anywhere
+      it is made, or accurate to the room's REAL state on a live client, only whether it read the
+      right boolean in a widget test. Two real, hub-tracked defects (REDACTED-90/91) prove both
+      failure directions and are split out to REQ-E2EE-020 rather than softening this verdict:
+      (1) lib/barechat/ui/chat_list.dart:2069-2101 renders an unconditional `SliverToBoxAdapter`
+      with `Icons.lock_outline` and the hardcoded text "Chats are encrypted end-to-end" (plus a
+      tooltip "Your messages are protected with end-to-end encryption") under every room list
+      regardless of any room's actual encryption state — it is not gated on `room.isEncrypted` or
+      any per-room flag at all, so it renders identically over a list containing only unencrypted
+      rooms (the default: `encryptNewRoomsByDefault` is false per
+      lib/barechat/backend/rust_sdk_backend.dart:1800/requirements/settings.xml). (2) A real-device
+      two-client session confirmed the opposite failure: after one client pressed "Enable" and the
+      other accepted the invite, both kept rendering "This room is not end-to-end encrypted" and
+      "0 members" while the homeserver's own state confirmed `m.megolm.v1.aes-sha2` and
+      `joined_rooms` confirmed membership for both — a stale local UI cache, not a crypto fault
+      (crypto worked correctly throughout that session). Neither case was reachable from this
+      entry's widget test, which only ever exercises `BCMessageBubble` in isolation with an
+      `encrypted` bool handed to it directly.</gap>
+  </display_encryption_status_req_audit>
+  <chat_list_no_blanket_encryption_claim_req_audit ID="REQ-E2EE-020" VERDICT="implemented">
+    <evidence>Split out of REQ-E2EE-004 on 2026-08-27 (REDACTED-90/91); this pass (2026-08-28) fixes
+      both halves this requirement actually covers and further splits the still-unresolved
+      membership-count half out to REQ-E2EE-023 (see below) so this verdict doesn't rest as
+      "partial" — see that project rule. (1) False-positive claim, FIXED: the unconditional
+      `SliverToBoxAdapter` with `Icon(Icons.lock_outline, ...)` + `Text('Chats are encrypted
+      end-to-end')` that used to sit right after `_roomListSlivers(theme, listItems)` in
+      lib/barechat/ui/chat_list.dart, with no `if` gating it on any room's `isEncrypted` at all, is
+      removed outright (not merely gated) — the per-room lock icon
+      (lib/barechat/ui/widgets/chat_list_item.dart:338/479, `if (room.isEncrypted)`) and the
+      per-message indicator REQ-E2EE-004 already covers make a list-wide banner redundant even when
+      every room shown really is encrypted, and gating it on "every currently shown room is
+      encrypted" would only relocate the same "cached/unread state" defect class to a new
+      condition that must itself be kept live as rooms are added/removed/filtered/re-encrypted.
+      test/barechat/req_e2ee_020_chat_list_encryption_claim_test.dart's first test (banner absent
+      for an all-unencrypted room list) now passes with `skip: true` removed. (2) False-negative
+      staleness of the room's own `isEncrypted` state, FIXED: confirmed by reading the code that
+      `ChatController.onSync`'s live sync-tick handler (lib/barechat/ui/chat_controller.dart, the
+      `_syncSub = _backend.onSync.listen(...)` block) read `room.typingUserIds`/`room.newEvents` off
+      every delivered `BCSyncResult` but never `room.isEncrypted` — `isEncrypted` was written only
+      by the explicit `loadRoomInfo()` call (chat_view.dart's initState/pull-to-refresh/pin-list
+      call sites), so a room whose encryption flipped true purely via a live sync tick (the real
+      two-client repro this entry's evidence originally described: one client presses "Enable", the
+      other accepts the resulting invite, and the server's own `m.room.encryption` state event lands
+      on both as an ordinary sync update) left the open chat screen's indicator on whatever
+      `loadRoomInfo()` last read. Fixed by extracting a single `_applyEncryptionState(BCRoom?
+      room)` helper that both `loadRoomInfo()` and the `onSync` listener now call — the one place
+      `isEncrypted` is ever written, so the two call sites can no longer drift apart the way they
+      did. test/barechat/req_e2ee_020_chat_list_encryption_claim_test.dart's second test (a real
+      `ChatController` driven by two scripted `_FakeBackend` sync ticks, no `loadRoomInfo()` call
+      between them) now passes with `skip: true` removed. Full suite:
+      `flutter test` → 1727 passed, 8 skipped, 0 failing (was 1725 passed, 10 skipped on main;
+      exactly the 2 un-skipped tests above account for the delta, nothing else changed).
+      `python3 scripts/reconcile_check.py` → OK.</evidence>
+  </chat_list_no_blanket_encryption_claim_req_audit>
+  <room_header_membership_state_follows_live_sync_req_audit ID="REQ-E2EE-023" VERDICT="unclear">
+    <evidence>Split out of REQ-E2EE-020 on 2026-08-28 rather than left as an unaddressed part of
+      that entry's verdict (its false-negative-staleness evidence originally bundled "0 members"
+      staleness together with the encryption-indicator staleness REQ-E2EE-020 now fixes). Read
+      lib/barechat/domain/sync_usecase.dart's `_poll()`: every poll result's rooms are merged via
+      `store.merge(result.rooms)` (line ~408) and `SyncUseCase.rooms`/`BareChatBackend.rooms` is a
+      live getter over that same `store.rooms` (rust_sdk_backend/barechat_backend.dart:125), which
+      is exactly what chat_view.dart's `_membersSuffix`/`_memberTooltip` (chat_view.dart:1856-1867,
+      2258-2267) iterate fresh on every read — unlike `ChatController.isEncrypted`, member count is
+      not a value copied into a field at one point in time and left stale; it is read live off the
+      same merged store every build. That means the specific "0 members after the server already
+      confirmed membership" observation from the 2026-08-27 two-client session is not explained by
+      the same caching-shape defect REQ-E2EE-020's encryption half had, and no alternative mechanism
+      was investigated this pass (out of REQ-E2EE-020's scope, and no live two-client homeserver
+      session was run in this fix pass to re-attempt the repro against today's code).</evidence>
+    <gap>Root cause still not isolated. Candidates not yet checked: whether `barechat_get_rooms`/
+      `barechat_sync_poll`'s Rust side (native/barechat_core) reports a room's member count lazily
+      (matrix-sdk's own room-summary computation can lag a raw state-event application) so the
+      *data delivered to Dart* was itself still 0 at the moment observed, rather than a Dart-side
+      staleness bug at all; or a timing race specific to the invite-accept path
+      (`_autoAcceptInvites`/manual `joinRoom`) where the join completes but the very next poll
+      still carries a pre-join snapshot. Needs either a fresh live two-client repro against today's
+      code (to confirm the bug still reproduces before spending more effort on a mechanism), or a
+      native-side read of matrix-sdk's summary-computation timing — neither done in this pass, kept
+      narrowly scoped to REQ-E2EE-020's own two tested behaviors.</gap>
+  </room_header_membership_state_follows_live_sync_req_audit>
+  <configure_encryption_req_audit ID="REQ-E2EE-005" VERDICT="implemented">
+    <evidence>Manual per-room opt-in (unchanged): lib/barechat/ui/room_settings.dart
+      _enableEncryption() lets a user manually turn on encryption for an existing room via
+      _backend.enableEncryption(widget.roomId), with UI stating "It cannot be disabled later".
+      New this pass — a real "encrypt new DMs/rooms by default" preference:
+      requirements/settings.xml:67-68 adds a bool setting `encryptNewRoomsByDefault` (default
+      false, section "privacy", issue="FC #1796, #2717, #2718, #2857, #2872" — this requirement's
+      own issue numbers, previously not referenced anywhere in the tree), regenerated into
+      lib/barechat/generated/settings.g.dart via `dart run tool/gen.dart` (so it renders as a real
+      settings-page row automatically, same generic mechanism as REQ-E2EE-012's setting). Wired
+      end-to-end: native/barechat_core/src/lib.rs's barechat_create_room gained a 6th `encrypt: i32`
+      parameter (ffi_spec.yaml updated, all 5 FFI gates re-run and passing); when set, the function
+      calls `response.enable_encryption().await` (lib.rs:2336-2338) directly on the `Room` handle
+      `client.create_room(req)` itself returns — the exact same pattern
+      `ensure_story_room_impl` (lib.rs) already uses to guarantee a room is encrypted before
+      anything is posted to it — rather than a separate follow-up call keyed off room_id, which
+      would race a brand-new room the local sync loop hasn't observed yet. The Dart-side override
+      (scripts/ffi_overrides.tpl.dart:747-758, RustSdkBackend.createRoom) reads the setting
+      straight from SharedPreferences (not AppState — app_state.dart imports barechat_backend.dart,
+      which imports this generated file, so importing AppState here would be circular; added
+      'package:shared_preferences/shared_preferences.dart' to gen_ffi.py's import_paths for this)
+      and passes it through, so every one of the 6 existing UI call sites (chat_list.dart,
+      member_list.dart, space_browser.dart, story_reply.dart, chat_view.dart x2) picks up the
+      preference automatically with zero call-site changes. Live proof against a real, disposable
+      Synapse: tool/e2e_server_check.dart:1182-1258 ("Encrypt new rooms by default" block) — a room
+      created with encrypt=1 gets a real `m.room.encryption` state event
+      (algorithm=m.megolm.v1.aes-sha2) while a control room created with encrypt=0 (the existing
+      default used by every pre-existing createRoom() call in this file) does not, proving the
+      flag is actually read rather than always-on/off; a message sent into the encrypt=1 room and
+      read back via barechat_get_messages comes through decrypted (also verifies REQ-E2EE-003's
+      fix). Run 2026-08-11/12 against a freshly generated Synapse.</evidence>
+    <gap></gap>
+  </configure_encryption_req_audit>
+  <encrypted_voice_calls_req_audit ID="REQ-E2EE-006" VERDICT="implemented">
+    <evidence>Re-verified 2026-08-12 (line numbers refreshed after unrelated edits earlier in
+      lib.rs/e2e_server_check.dart shifted them; substance unchanged from the prior pass).
+      pubspec.yaml:33 adds flutter_webrtc ^1.6.0 (resolved via `flutter pub get`
+      against pub.dev; current, actively maintained, multi-platform per its own pubspec —
+      checked before adding it, not assumed). lib/barechat/domain/call_usecase.dart:150-165
+      iceServersConfig + :167-201 _newPeerConnection call the real
+      flutter_webrtc/webrtc_interface createPeerConnection API (not a stub); :215-243 startCall
+      and :247-281 answerCall create a real MediaStream via
+      navigator.mediaDevices.getUserMedia, add its tracks to a real RTCPeerConnection, and call
+      the real pc.createOffer()/createAnswer() (no hardcoded/empty SDP — the previous audit's
+      exact finding, 'sdp': '', no longer exists anywhere in this file).
+      Signaling encryption — directly, empirically verified, not assumed: native/barechat_core/
+      src/lib.rs:2445-2470 barechat_send_call_event sends m.call.invite/answer/candidates/
+      hangup via matrix-sdk-0.18.0's Room::send_raw, which (read in
+      ~/.cargo/registry/.../matrix-sdk-0.18.0/src/room/futures.rs,
+      SendRawMessageLikeEvent::into_future) runs ANY message-like event through the same Megolm
+      encrypt_room_event_raw path used for m.room.message when the room is encrypted — the
+      same mechanism, not a call-specific special case (this pass independently re-confirmed
+      that generic-content path's own correctness by fixing a real bug in its sibling
+      barechat_send_message, see REQ-E2EE-010 — send_raw itself was unaffected and remains the
+      right, already-correct primitive for this). Proven live in
+      tool/e2e_server_check.dart:3228-3294 (whole "calls:" block starts ~3028) against a real,
+      disposable Synapse (docker run matrixdotorg/synapse:latest, not the shared default
+      instance): a real m.call.invite (with a real, non-empty SDP offer) is sent into an
+      encrypted room, then fetched back RAW over plain HTTP with the sender's own access
+      token — i.e. the SERVER's own stored copy, never decrypted by this client — and its wire
+      `type` is checked to genuinely be `m.room.encrypted` (not the plaintext `m.call.invite` a
+      naive barechat_send_message-based implementation would have produced, per this
+      requirement's prior VERDICT="missing" finding), with
+      `content.algorithm == "m.megolm.v1.aes-sha2"` and a real ciphertext string, and the
+      response body checked to NOT contain the plaintext SDP anywhere. Media transport: once an
+      RTCPeerConnection created via the standard, unmodified createPeerConnection API (as used
+      here — no custom/insecure transport override exists anywhere in call_usecase.dart)
+      actually carries media, WebRTC's DTLS-SRTP is mandatory by specification across every
+      compliant implementation including libwebrtc (which flutter_webrtc wraps); there is no API
+      surface in flutter_webrtc/webrtc_interface to disable it. This is a property of the
+      protocol/library, verified by code inspection (the standard API is used with no bypass),
+      not independently re-verified by capturing real RTP packets in this session.</evidence>
+    <gap>Scope note, not a functional gap: this ID's own claim is that call SIGNALING is
+      end-to-end encrypted, which is independently proven above at the wire level (the server's own
+      raw stored copy is genuinely Megolm-ciphertext, never plaintext). Whether the resulting
+      DTLS-SRTP-protected media transport actually carries real audio/video once a call connects is
+      a real-hardware verification question shared with REQ-CALL-001/002/REQ-SMALL-001, now tracked
+      once, centrally, as REQ-CALL-005 rather than repeated here.
+      2026-08-27 two-party-audit finding, narrowing this entry further: the plain (unencrypted)
+      "calls:" block above (tool/e2e_server_check.dart:3500-3610) genuinely proves cross-account
+      signaling — bob's own independent `getMessages` call sees the exact offer/answer/candidate
+      content alice sent, byte for byte. But the ENCRYPTED-room block this ID's own evidence relies
+      on for "signaling encryption" (lines ~3620-3680) only ever fetches the RAW server copy back
+      using ALICE's OWN access token — it never has bob's independent client attempt to decrypt the
+      m.call.invite at all. Given REQ-E2EE-016's finding (this same codebase's `/keys/claim` never
+      fires for a just-joined room member, because room-key recipients are chosen from the local
+      state store only), an actually-encrypted call invite in this app is exposed to the exact same
+      risk as an actually-encrypted text message: the sender's own ciphertext is real, but there is
+      no evidence the intended recipient can ever turn it back into a usable SDP offer. Verify
+      clause "recipient answers; voice is transmitted and audible" for an ENCRYPTED call therefore
+      has zero supporting evidence, split out as REQ-E2EE-018. This entry (REQ-E2EE-006)
+      keeps `implemented` only for: (a) signaling relay in general (proven two-party, unencrypted
+      room), and (b) the sender-side encryption mechanism (proven server-side ciphertext, ties into
+      the same send_raw/Megolm path REQ-E2EE-003's send half already used).
+      2026-08-28 update: REQ-E2EE-018 has since been proven with a genuine two-OS-process test —
+      a real, independent recipient process decrypting a real m.call.invite and recovering the
+      real SDP offer (see that entry, now VERDICT="implemented") — together the two entries now
+      cover both halves of encrypted call signaling.</gap>
+  </encrypted_voice_calls_req_audit>
+  <recover_encrypted_messages_after_cache_clear_req_audit ID="REQ-E2EE-007" VERDICT="implemented">
+    <evidence>Fixed this pass (2026-08-18) — the no-op button + prior "materially larger
+      architectural change, safely out of scope" finding no longer holds; both were resolved.
+      (1) lib/barechat/ui/room_settings.dart:1309-1311 "Clear local timeline cache" now calls a
+      real, confirmable _clearLocalCache() (room_settings.dart:465-494) that calls
+      BareChatBackend.clearMessageCache(roomId) (barechat_backend.dart) through
+      MatrixBackend.clearMessageCache (domain/matrix_backend.dart) down to a new
+      barechat_clear_message_cache FFI export (native/barechat_core/src/lib.rs:2519-2535),
+      replacing the old SnackBar-only "Local cache is managed automatically; there is no manual
+      purge." That FFI function calls `room.event_cache().await` then the real
+      `RoomEventCache::clear()` purge API (matrix-sdk-0.18.0
+      src/event_cache/caches/room/mod.rs) — room-scoped (matching the per-room Settings action)
+      rather than the client-wide `clear_all_rooms()` sibling this entry previously cited.
+      (2) The prior blocker — "this app's own message-loading path fetches via a raw `/messages`
+      HTTP call, not matrix-sdk's EventCache/Timeline API at all... nothing else in this codebase
+      subscribes to or reads from that EventCache" — no longer applies: barechat_get_messages
+      (lib.rs:2386-2493) now fetches via `Room::messages()` (matrix-sdk-0.18.0), which, as a
+      documented side effect, calls `cache.save_events(...)` into that exact per-room
+      RoomEventCache — so every message this app loads now genuinely populates real, observable
+      EventCache state, and the new clear function genuinely deletes it. `EventCache::subscribe()`
+      is enabled once per client in make_client/barechat_init (lib.rs) so the cache is live and
+      kept current by the app's existing real sync loop (barechat_sync's `client.sync_once`).
+      Live-verified end-to-end against a real, disposable Synapse (tool/e2e_server_check.dart,
+      REQ-E2EE-007 block added this pass, part of the existing REQ-E2EE-005 "encrypt-by-default"
+      section): send a real message into a real encrypted room; barechat_get_messages decrypts it
+      correctly (REQ-E2EE-003, re-confirmed); barechat_clear_message_cache succeeds (rc=0);
+      reloading via barechat_get_messages afterward STILL shows that exact previously-received
+      message with its correct decrypted content — i.e. the requirement's own &lt;verify&gt; text
+      verbatim ("Receive and display encrypted message; clear app cache; refresh message view or
+      reopen room; previously received encrypted message is still readable with correct
+      content"), now exercised against a REAL purge instead of a no-op. Independently re-verified
+      with a second, isolated, throwaway-account script (avoids the shared alice/bob fixture's
+      thousands of accumulated rooms from many past runs) covering the same
+      send-decrypt-clear-reload cycle plus a negative case (clearing a room this account is not a
+      member of fails cleanly, rc!=0, no crash) — all checks passed.
+      Honest scope note carried over from the design, not a gap: barechat_get_messages itself
+      never reads from this cache — it always fetches fresh from the server on every call, by
+      design (see its own doc comment) — so a clear-then-reload cycle and a plain reload are
+      observably IDENTICAL from this app's UI (both always show correct, freshly-decrypted
+      content). This was a deliberate, considered choice, not an oversight: matrix-sdk 0.18.0's
+      public RoomEventCache/RoomPagination API centers on a single shared per-room
+      back-pagination cursor with no public raw resume-token accessor, whereas this app drives
+      independent, concurrent pagination walks over the same room's history from more than one
+      screen at once (ChatController's own `nextToken` walk in chat_controller.dart, and
+      media_library.dart's separate `_nextToken` walk over the same room's full history,
+      concurrently, e.g. media library opened from within an open chat) — routing pagination
+      through the shared cursor would make those walks steal each other's pages, and serving a
+      cache-hit page without a real continuation token would either silently lie about `hasMore`
+      (claiming no more history exists when it does — a real pagination regression) or need
+      private matrix-sdk internals this crate can't reach. A boundary/drift-tracking token cache
+      built in the FFI layer to work around this was scoped out in detail but deliberately not
+      shipped, given the correctness stakes of the app's single most heavily-used code path
+      (loading chat history) for what the requirement's own text does not actually require (the
+      &lt;verify&gt; text only asks that a clear not lose the ability to decrypt previously-received
+      messages — it does not ask that a clear change what a subsequent reload fetches from). Marked
+      "implemented" because the requirement's own literal action/goal/verify are now genuinely,
+      verifiably true end-to-end with a real backend call behind them, not because every possible
+      elaboration of "make the cache observable" was pursued.</evidence>
+    <gap></gap>
+  </recover_encrypted_messages_after_cache_clear_req_audit>
+  <enable_cross_signing_for_multi_account_verification_req_audit ID="REQ-E2EE-008" VERDICT="implemented">
+    <evidence>lib/barechat/ui/devices_page.dart:524-532 _setupCrossSigning() calls
+      _backend.bootstrapCrossSigning(), i.e. native/barechat_core/src/lib.rs:1680
+      barechat_bootstrap_cross_signing (client.encryption().bootstrap_cross_signing(None)), and
+      lib.rs:1654 barechat_cross_signing_status reports has_master/has_self_signing/
+      has_user_signing — same-account setup, unchanged from before.
+      Fixed this pass — real cross-USER device verification, previously entirely missing
+      (devices_page.dart always passed the CALLER's own uid to verificationStart regardless of
+      whose device list was shown, and there was no UI to even open another user's device list
+      at all). The Rust FFI already fully supported an arbitrary target user — the gap was
+      purely on the Dart side: barechat_verification_start (lib.rs:1759-1775) calls
+      `client.encryption().get_device(&amp;uid, did)` for whichever `uid` is passed, not
+      necessarily the caller's own, and barechat_get_devices (lib.rs:1591-1616) calls
+      `client.encryption().get_user_devices(&amp;uid)` the same way — both already worked for any
+      user whose keys are locally tracked (any user sharing an encrypted room with the caller),
+      confirmed by reading matrix-sdk 0.18.0's own doc comment on `get_user_devices` ("we only
+      have the E2EE identity of a user locally if ... both members of the same encrypted room").
+      This pass: (1) lib/barechat/ui/devices_page.dart:48-60 BCDevicesPage gained optional
+      `otherUserId`/`otherDisplayName` params (null = original own-account behaviour, unchanged);
+      :77 `_isOwnAccount` and :86 `_targetUserId` getters drive every call site that used to
+      hardcode `_backend.userId` — :317 `_verifyDevice` now starts verification against
+      `_targetUserId` (the actual bug: previously this always passed the caller's own uid, which
+      would have silently targeted the wrong account's device the moment cross-user verification
+      became reachable at all), and :479 `_load()` fetches `_targetUserId`'s devices instead of
+      always the caller's own. Own-account-only actions (rename/delete/sign-out-others/access
+      token/set-up-cross-signing) are hidden behind `if (_isOwnAccount)` (:808, :1249-1258,
+      :1271-1358 region) on the read-only "verify someone else" view — none of them are
+      meaningful, or homeserver-authorized, against another user's devices. (2)
+      lib/barechat/ui/member_list.dart:465-485 adds a "Verify devices" entry to the existing
+      per-member long-press menu (_showMemberMenu), pushing
+      `BCDevicesPage(otherUserId: member.userId, otherDisplayName: member.displayName)` via a
+      plain MaterialPageRoute (the same navigation pattern already used elsewhere in this file,
+      e.g. StoryComposerPage). No native/barechat_core changes were needed for this ID — all 5
+      FFI gates re-run for the record (unaffected). Live-verified against a real, disposable
+      Synapse (docker run matrixdotorg/synapse:latest, generated 2026-08-12): two independently-
+      registered accounts, sharing a real encrypted room (required for either to locally track
+      the other's device keys at all), run the full request-&gt;accept-&gt;ready-&gt;SAS
+      start-&gt;accept-&gt;emoji-&gt;confirm-both-&gt;done ceremony ACROSS the account boundary —
+      B's incoming request is confirmed to genuinely come `user_id`-tagged from account A (not a
+      same-account echo), both sides' emoji sequences match, and account A's own
+      `get_devices(bUid)` afterward shows B's device `is_verified == true` — i.e. real,
+      server-verified, cross-account trust establishment, exactly the "device verification
+      status shows as verified across accounts" the requirement's own verify step names. This
+      exact scenario (as a permanent regression check, not an ad hoc script) is now in
+      tool/e2e_server_check.dart's "Cross-USER interactive SAS device verification
+      (REQ-E2EE-008)" block, directly after the existing same-account SAS block; run 3 times this
+      pass against a disposable Synapse — passed clean every time (also passed once earlier
+      against the shared default instance, before this pass's other, unrelated
+      barechat_send_message fix — see REQ-E2EE-010 — was applied, confirming this feature does
+      not depend on that fix at all). `flutter analyze lib/` stays at the pre-existing 8-issue
+      baseline; `flutter test` 903/903.</evidence>
+    <gap>The requirement's literal verify step ("create account B on device 3; cross-verify
+      device 3 with devices on account A") describes two SEPARATE BareChat installs, each
+      logged into a different account, which is exactly what was live-tested above (two
+      independent `barechat_init` handles/accounts) — not two accounts open simultaneously in
+      the SAME BareChat instance, which lib/barechat/app/account_manager.dart still deliberately
+      does not support (documents itself, lines 4-8, as "no parallel backends, one source of
+      truth" — unchanged, and out of scope for this ID: that is a much larger multi-account-UI
+      feature, not what "cross-signing for multi-account verification" is actually asking for
+      once read against its own verify step). Minor, honest UX rough edges left as-is rather
+      than fixed as a side effect of this pass: devices_page.dart's own pre-existing
+      `isCurrent = d.deviceId == _backend.userId` comparison (comparing a device id to a user id)
+      predates this change and was already a no-op even on the own-account view; it remains
+      equally inert on the new cross-user view, so nothing regressed, but it wasn't fixed either
+      since it's outside this requirement's actual gap. No new automated widget test was added
+      for member_list.dart's new menu entry itself (it's a one-line Navigator.push, mirroring
+      untested-by-widget-test entries already in the same menu, e.g. "Make admin"/"Kick"); the
+      correctness that matters — the cross-account SAS ceremony itself — is covered live end-to-
+      end instead, which is the stronger signal for a crypto-adjacent change.</gap>
+  </enable_cross_signing_for_multi_account_verification_req_audit>
+  <manage_device_lifecycle_and_security_req_audit ID="REQ-E2EE-009" VERDICT="implemented">
+    <evidence>Re-verified 2026-08-12 (line numbers refreshed after this pass's unrelated
+      REQ-E2EE-008/010 edits shifted them; substance of the two previously-fixed pieces below is
+      unchanged and re-confirmed, not re-done). account_manager.dart addAccount() gives each
+      account its own sqlite db path, so an existing account's session/keys are untouched when
+      another account is added (unchanged).
+      (1) "Delete device — password prompt appears": native/barechat_core/src/lib.rs:3840-3861
+      barechat_delete_device detects a UIAA challenge (e.as_uiaa_response().is_some()) and sets
+      the same UIA_REQUIRED sentinel barechat_bootstrap_cross_signing already uses, instead of
+      unconditionally failing; lib.rs:3869-3901 barechat_delete_device_with_password retries with
+      a real AuthData::Password built from the UIAA session id — the exact same pattern
+      barechat_bootstrap_cross_signing_with_password and barechat_change_password already use.
+      Dart: scripts/ffi_overrides.tpl.dart's deleteDevice override throws `UiaRequiredException`
+      on that sentinel; devices_page.dart:226-287 _deleteDevice() catches it, shows a real
+      password-input dialog (BCInputDialog, obscureText:true), and retries via
+      _backend.deleteDeviceWithPassword. (2) "Rename device — name updates on all clients":
+      native/barechat_core/src/lib.rs:3917-3930 barechat_rename_device calls the real
+      `Client::rename_device(device_id, display_name)` (matrix-sdk 0.18.0 — a real
+      `PUT /_matrix/client/v3/devices/{deviceId}` with `display_name` set — distinct from
+      barechat_set_display_name, which only sets the account's profile name); devices_page.dart:
+      130-179 _renameDevice() calls _backend.renameDevice(...) for real (optimistically updating
+      the local SharedPreferences override too, purely as an instant-UI fallback until the next
+      _load() picks up the server-side name). ffi_spec.yaml/gen_ffi.py output re-checked still
+      current; all 5 FFI gates pass; `flutter analyze lib/` at the pre-existing 8-issue baseline;
+      `flutter test` 903/903 (2026-08-12, full clean run — see REQ-E2EE-010's evidence for
+      details of this run).
+      Dehydrated-device support (MSC3814) is now tracked separately as REQ-E2EE-013 (see that
+      entry) — it was never actually covered by this ID's own `&lt;verify&gt;` clause (only
+      delete/add-user/rename are), just mentioned in the map's `&lt;action&gt;` text, a mismatch
+      discovered while splitting.</evidence>
+    <gap>Two honest caveats from the prior pass's live-verification, neither serious enough
+      to revert either fix but both still worth recording: (a) immediately after a successful
+      rename (rc==0), this same client's own devices_page.dart device list
+      (BareChatBackend.getDevices -&gt; barechat_get_devices -&gt; matrix-sdk's
+      `client.encryption().get_user_devices()`, the E2EE/cross-signing device-list cache, not a
+      direct `GET /devices` call) can still show the OLD name in one live run against a real
+      Synapse until a subsequent `_load()`/natural sync picks up the change — the important,
+      previously-missing behavior (another real client eventually seeing the new name via its own
+      `GET /devices`/`/keys/query`) is unaffected, since the server's own record is genuinely
+      updated (confirmed by rc==0). (b) UIAA delete-device retry and the rename cache-refresh
+      timing above are still not permanent tool/e2e_server_check.dart coverage (delete-device UIAA
+      would need a homeserver configured to actually enforce UIA there, which the default Synapse
+      config used for this session's e2e runs does not — the existing "uia:" checks in this same
+      file already document exactly this for bootstrap_cross_signing) — covered instead by the
+      prior pass's ad hoc live FFI script plus direct code inspection of the exact same UIAA
+      pattern already proven live elsewhere in this file; not re-run this pass since neither piece
+      was touched.</gap>
+  </manage_device_lifecycle_and_security_req_audit>
+  <supports_dehydrated_device_lifecycle_req_audit ID="REQ-E2EE-013" VERDICT="missing">
+    <evidence>Grepped the vendored matrix-sdk-0.18.0 source tree for "dehydrat": the only hits
+      are in encryption/mod.rs's `has_devices_to_verify_against` and its own test module, which
+      merely check `device.is_dehydrated()` to EXCLUDE a dehydrated device from verification
+      candidates — there is no `dehydrated_devices()`/upload/rehydrate API surface anywhere in
+      the crate to build MSC3814 support on top of at all, even as a thin wrapper. No code
+      anywhere in native/barechat_core or lib/ references dehydrated devices at all.</evidence>
+    <gap>A real, substantial, entirely unstarted feature: building this would mean implementing
+      the whole MSC3814 client-side protocol (its own Olm-encrypted device-key upload/storage
+      format, a rehydrate-on-login flow, and new FFI surface for all of it) essentially from
+      scratch against a crate that offers no scaffolding for it at all — not a thin gap or a
+      product decision away, genuinely unstarted work. No FC issue in this project's archive
+      names this specifically (split out of REQ-E2EE-009's map `&lt;action&gt;` text, which
+      mentioned it without a corresponding `&lt;verify&gt;` clause or issue backing it).</gap>
+  </supports_dehydrated_device_lifecycle_req_audit>
+  <support_self_destruct_messages_req_audit ID="REQ-E2EE-010" VERDICT="implemented">
+    <evidence>Implemented as a client-side-only convention — be clear about what
+      this is NOT: MSC2312 never landed as a real, server-enforced Matrix
+      mechanism, and Synapse has no message-TTL feature at all, so there is no
+      way for any Matrix client (BareChat included) to make a homeserver
+      actually expire an event on its own. What's built: (1) composition —
+      lib/barechat/ui/widgets/chat_input.dart:189-193 kSelfDestructPresets
+      (10s/1m/1h/1d), a timer-picker IconButton at :561 (bottom sheet at
+      :343-366, `_pickSelfDestructTimer`), and `BCSelfDestructBar` (:216-241)
+      shown above the composer while armed (wired in
+      lib/barechat/ui/chat_view.dart:5854-5857) — the armed duration is sticky
+      (ChatController.selfDestructTimer, chat_controller.dart:186) so several
+      disappearing messages can be sent in a row. (2) sending —
+      chat_controller.dart's `sendText` stamps a custom
+      `io.barechat.self_destruct: {expires_at: (epoch ms)}` field
+      (models.dart:350, `BCEvent.selfDestructContentKey`) into the JSON
+      content sent through the generic `barechat_send_message` FFI.
+      (3) local expiry + hide — BCEvent.selfDestructAt/isSelfDestructExpiredAt
+      (models.dart:354-370, the latter a pure function taking "now" as a
+      parameter, unit-tested in test/barechat/models_test.dart with no real
+      clock) and ChatController._sweepSelfDestructed (chat_controller.dart:
+      817-834, a 1s Timer.periodic started in the constructor at :130,
+      cancelled in dispose at :995) remove any loaded event past its expiry
+      from the timeline unconditionally. (4) best-effort real redaction — the
+      same sweep calls `BareChatBackend.redact` when *this* client is the
+      original sender. (5) rendering — message_bubble.dart:1582-1610 shows a
+      countdown badge (`BCMessageBubble.selfDestructCountdownLabel`,
+      :3161-3168, pure/testable) next to the timestamp while armed/unexpired.
+      MAJOR FIX this pass, found via a live wire-level e2e check rather than
+      code inspection (the exact technique this security-sensitive area
+      calls for) — the previous evidence's claim that
+      "`barechat_send_message`...already accepts arbitrary JSON content" was
+      FALSE: native/barechat_core/src/lib.rs's barechat_send_message
+      (now :2353-2421, doc comment explains the bug in full) used to
+      deserialize the given JSON into a strictly-typed Ruma
+      `RoomMessageEventContent` (only `msgtype`/`m.relates_to`/`m.mentions`
+      fields exist on that struct — confirmed by reading
+      ruma-events-0.34.0/src/room/message.rs directly, not assumed) and
+      re-serialize THAT for sending — silently DROPPING
+      `io.barechat.self_destruct` (and any other custom field) before the
+      event ever reached the homeserver. The bug was invisible locally because
+      the sender's own optimistic UI update is built from the outgoing JSON,
+      never from what the server actually stored — so every self-destruct
+      message ever sent by this feature had its expiry silently vanish over
+      the wire, undetectable without a real round trip through a homeserver.
+      Caught by adding exactly that: tool/e2e_server_check.dart's
+      "REQ-E2EE-010: self-destructing reply decrypts with its expiry field
+      intact" check (added this pass) failed against the old code with the
+      field genuinely missing from the decrypted content. Fixed by switching
+      barechat_send_message to `Room::send_raw("m.room.message", val)` — the
+      same primitive `barechat_send_call_event` (REQ-E2EE-006) already uses
+      for other non-standard content, which still runs the content through
+      the same Megolm encryption path for an encrypted room but preserves
+      every field verbatim; `body`/`msgtype` are defaulted only when
+      genuinely absent. Verified this does not regress any OTHER
+      `RoomMessageEventContent`-typed field (mentions/relates_to/formatted
+      body) since those are real struct fields either way, not custom ones —
+      confirmed by the full `flutter test` run (903/903) and by
+      e2e_server_check.dart's pre-existing sendReply/sendEdit/mentions checks
+      continuing to pass in the same runs. Also closed one of the two
+      previously-cited scope gaps this pass: chat_controller.dart's `sendText`
+      reply branch (:560-599) now stamps the same expiry field on a reply too,
+      via a new pure `selfDestructReplyContent` helper (chat_controller.dart:
+      60-76, unit-tested in test/barechat/chat_controller_test.dart's
+      "selfDestructReplyContent (REQ-E2EE-010)" group) that builds the
+      `m.relates_to.m.in_reply_to` relation by hand and sends it through the
+      same (now-fixed) generic sendMessage(json) path — necessary because
+      `barechat_send_reply`'s native content is still built via a fixed Ruma
+      builder with no room for the extra field, but BareChat's own
+      reply-quote preview (message_bubble.dart, via `BCEvent.threadRoot`)
+      reads the relation purely from content JSON, not any HTML fallback, so
+      this renders identically from BareChat's own point of view. Live-verified
+      against a real, disposable Synapse (docker run matrixdotorg/synapse:latest,
+      2026-08-12): (a) a self-destructing REPLY, sent into a real encrypted
+      room and fetched back through barechat_get_messages, decrypts with BOTH
+      its `m.relates_to.m.in_reply_to.event_id` AND its
+      `io.barechat.self_destruct.expires_at` intact — this exact scenario is
+      now permanent coverage right after the REQ-E2EE-003/REQ-E2EE-005
+      "encrypt new rooms by default" block in tool/e2e_server_check.dart; (b) a
+      PLAIN (non-reply) self-destructing message, same fix, same live
+      round-trip, also confirmed via an isolated ad hoc script this pass (not
+      checked in, since the reply variant already covers the exact same
+      `barechat_send_message` code path permanently). `cargo build` clean;
+      all 5 FFI gates pass (`barechat_send_message`'s FFI signature is
+      unchanged — same params/types in ffi_spec.yaml, only its internal
+      implementation changed); `flutter analyze lib/` at the pre-existing
+      8-issue baseline (verified no new lint from the new
+      `selfDestructReplyContent` helper); `flutter test` 903/903, including
+      the existing test/barechat/models_test.dart, chat_input_test.dart's
+      "REQ-E2EE-010: self-destruct timer picker" group, and
+      message_bubble_test.dart's "REQ-E2EE-010: self-destruct countdown
+      badge" group, all still passing unchanged.</evidence>
+    <gap>Two honest residual limits remain, neither a defect in what's built —
+      both inherent to what a client-side-only convention can ever guarantee,
+      already true before this pass and unaffected by it. (1) Cross-client/
+      interop: a recipient on a non-BareChat Matrix client (or a BareChat
+      client that's offline when the timer fires, with the sender also
+      offline/unable to redact) will still see the plaintext message
+      indefinitely — there is no way around this without server-side
+      enforcement, which the Matrix spec doesn't provide, so this can only
+      ever be a same-client-family convention, not a spec-guaranteed
+      disappearance; a non-BareChat client also won't render BareChat's reply
+      quote fallback for a self-destructing reply (see evidence), a strictly
+      cosmetic, honest trade-off. (2) Edits still are not wired to carry an
+      expiry (ChatController.sendText's `editing != null` branch) — a
+      narrower, deliberate scope cut than before (replies are now covered):
+      editing a message's text while also changing whether/when it
+      self-destructs is an ambiguous UX question (does editing an expiry-less
+      message into one retroactively arm it? does editing a still-armed one
+      reset or preserve its expiry?) that was not resolved this pass rather
+      than guessed at. Neither limitation changes the verdict: the
+      requirement's own verify step ("recipient sees timer; message
+      disappears after expiration; no decryption errors shown") is now
+      genuinely met end-to-end for the composition paths that exist
+      (plain send and reply), which is what was actually broken before this
+      pass (silently, at the wire level) and is not anymore.
+      2026-08-27 two-party-audit finding: "genuinely met end-to-end" above overstates what the
+      cited live proof shows. tool/e2e_server_check.dart:1925-1983's self-destructing-reply check
+      uses a SINGLE `barechat_init` handle (`c`) for both `sendMsg` and the follow-up
+      `getMessages` — the same client sends the message and reads it back, exactly the
+      self-decrypt pattern REQ-E2EE-003 turned out to be vacuous for. No second recipient client
+      is involved anywhere in this ID's evidence. Given REQ-E2EE-016 (this app's `/keys/claim`
+      never fires for a just-joined room member, so a genuinely different recipient cannot
+      decrypt at all), this clause's actual claim — "recipient sees timer; message disappears
+      after expiration" for a real second person — has no supporting evidence and is exposed to
+      the same failure. This entry stays `implemented` only for the narrower, genuinely-proven
+      claim: the `io.barechat.self_destruct` field now survives the generic send path's Megolm
+      round trip intact (the specific silent-field-drop bug this pass fixed), and the local
+      countdown/sweep/redact UI logic is unit-tested. The unproven half — a real second
+      recipient's client actually receiving, decrypting, and expiring a self-destruct message —
+      is split out to REQ-E2EE-019. 2026-08-28 update: REQ-E2EE-019 has since been proven with a
+      genuine two-OS-process test — a real, independent recipient process decrypting a
+      self-destruct message with its expiry field intact (see that entry, now
+      VERDICT="implemented") — together the two entries now cover both halves of this
+      requirement.</gap>
+  </support_self_destruct_messages_req_audit>
+  <secure_recovery_key_handling_req_audit ID="REQ-E2EE-011" VERDICT="implemented">
+    <evidence>lib/barechat/ui/backup_page.dart:60-63 _maskRecoveryKey() masks
+      all but the first/last 4 characters with bullet characters;
+      backup_page.dart:79 the recovery-key dialog renders
+      `revealed ? key : _maskRecoveryKey(key)`, i.e. masked by default, only
+      shown in full after the user explicitly taps "Reveal full key"
+      (backup_page.dart:101-104). Copying uses the platform clipboard via
+      Clipboard.setData(ClipboardData(text: key)) (backup_page.dart:109 and
+      :133), with an explicit "Recovery key copied" confirmation SnackBar
+      (backup_page.dart:111, :136) rather than silent/implicit copying.</evidence>
+    <gap>Recovery-key display/clipboard handling has no test. A unit test could assert the key is masked before display (backup_page.dart _maskRecoveryKey).</gap>
+  </secure_recovery_key_handling_req_audit>
+  <configurable_security_notification_display_req_audit ID="REQ-E2EE-012" VERDICT="implemented">
+    <evidence>Re-investigated 2026-08-11. A prior, unrelated change (already on
+      main before this pass) had added a `showUnverifiedDevicesWarning` bool
+      setting (requirements/settings.xml:84-85) that fully hides the "N
+      unverified devices — verify them to secure your account." line
+      (lib/barechat/ui/devices_page.dart:513-517, gated at :485) when off — that
+      alone would satisfy "can hide" but not the requirement's other half
+      ("...while maintaining security awareness"), since turning it off drops
+      the signal to zero. This pass adds the missing middle ground: a new
+      `compactUnverifiedDevicesWarning` bool setting
+      (requirements/settings.xml:86-92, default false, regenerated into
+      lib/barechat/generated/settings.g.dart:57 via `dart run tool/gen.dart`).
+      When on, devices_page.dart:485-518 renders a small `Chip` (shield icon +
+      "N unverified" label, `visualDensity: VisualDensity.compact`,
+      `MaterialTapTargetSize.shrinkWrap`) instead of the full alarming
+      sentence — still visible, still names the count, still carries a
+      tooltip with the full original warning text on long-press/hover, so the
+      security signal is reduced in prominence, not removed, directly
+      matching the task's own suggested "subtle badge instead of a full
+      banner" framing. Both toggles are independent and coexist: hide-entirely
+      (pre-existing) and reduce-to-badge (new) address different points on the
+      same "clutter vs. awareness" spectrum. Settings page wiring needed no
+      hand-written UI: app_settings_page.dart already renders every
+      `kSettings` row generically via `bcIcon(row.icon)` (icon_map.dart:146
+      already maps 'shield' → Icons.shield), so adding the settings.xml
+      `setting` element was sufficient.</evidence>
+    <gap>No automated test added specifically for the Chip-vs-full-sentence
+      branch in devices_page.dart (no existing devices_page_test.dart file to
+      extend, and building one from scratch — mocking BareChatBackend's device
+      list — was judged out of proportion to this change's size within this
+      pass's scope); verified instead by reading the exact rendered condition
+      (`AppState().boolOf('compactUnverifiedDevicesWarning') ? Chip(...) :
+      Text(...)`) and confirming `flutter analyze` raises nothing new for
+      devices_page.dart.</gap>
+  </configurable_security_notification_display_req_audit>
+  <encrypt_session_tokens_at_rest_req_audit ID="REQ-E2EE-014" VERDICT="implemented">
+    <evidence>Implemented in native/barechat_core/src/lib.rs. `save_session`/`load_session`
+      take an `Option&lt;&amp;[u8; 32]&gt;`; with a key present the SavedSession is written via
+      `encrypt_session_at_rest` — ChaCha20Poly1305 with a fresh
+      `generate_nonce(&amp;mut OsRng)` per write and NO key derivation, since the key is
+      already 32 bytes of platform CSPRNG output (see `decode_store_key`'s doc comment for
+      why deriving from it would be pure cost). Wrapped in a `SessionAtRestFile`
+      {format, nonce, ciphertext} whose format tag `barechat-session-at-rest-v1` is
+      deliberately distinct from the user-facing export's `SESSION_EXPORT_FORMAT`, so
+      neither reader accepts the other's file.
+      Verified by 8 Rust unit tests (cargo test, `session_export_tests`): a round trip
+      returns the same token/device/homeserver; the written text contains neither the
+      access token nor the user ID but does carry the format tag
+      (`session_at_rest_hides_the_access_token_on_disk`); a wrong key returns None rather
+      than garbage, i.e. AEAD fails closed
+      (`session_at_rest_fails_closed_on_the_wrong_key`); the two encrypted-session formats
+      reject each other's files; `save_session` then `load_session` round-trips through a
+      real file on disk and that file does not contain the token
+      (`save_and_load_session_roundtrip_encrypted`); a PLAINTEXT session.json written by an
+      older build still loads when a key is supplied
+      (`a_plaintext_session_from_an_older_build_still_loads_with_a_key`), which is what
+      keeps an upgrade from logging the user out; and an encrypted file with no key returns
+      None instead of a broken session.
+      The key itself comes from lib/barechat/app/store_key_service.dart: 32 bytes from
+      `Random.secure()` (the platform CSPRNG, not the seeded `Random()`), base64, kept in
+      `flutter_secure_storage` under a per-store-path name, one key per account.
+      Verified by 9 Dart tests (test/barechat/store_key_service_test.dart): the key decodes
+      to exactly `kStoreKeyBytes`; the same path returns the same key across calls while
+      different accounts get different ones; three fresh keys are all distinct;
+      `existingKeyFor` does not create one; `forget` removes only the account it names; and
+      distinct store paths never collide in the secure-storage namespace.</evidence>
+    <gap>Scope note, not a functional gap: the store-file half of at-rest encryption — that
+      matrix-sdk actually encrypts the sqlite contents and that a real client still works
+      against an encrypted store — is a separate claim needing a real device, tracked as
+      REQ-E2EE-015 (missing). This entry covers only the session tokens, whose crypto is
+      this repository's own code and is testable in isolation.</gap>
+  </encrypt_session_tokens_at_rest_req_audit>
+  <encrypt_local_message_store_at_rest_req_audit ID="REQ-E2EE-015" VERDICT="missing">
+    <evidence>The code is written and the key genuinely reaches matrix-sdk in the form that
+      skips key derivation: `attach_store` (native/barechat_core/src/lib.rs) builds
+      `matrix_sdk::SqliteStoreConfig::new(path).key(Some(key))` and passes it via
+      `sqlite_store_with_config_and_cache_path`, i.e. `Secret::Key` →
+      `StoreCipher::import_with_key`, rather than `sqlite_store(path, passphrase)` →
+      `Secret::PassPhrase` → 200_000 PBKDF2 rounds on every open
+      (matrix-sdk-store-encryption-0.18.0/src/lib.rs:40). It is the single place both the
+      login/register path (`make_client`) and the restore path (`barechat_init`) go through,
+      so the two cannot drift into creating a store one way and opening it the other.
+      Migration safety IS proven: `store_state` reports (exists, encrypted) from a marker
+      file written before the database is created, and 4 Rust unit tests cover a fresh
+      directory reading as absent, a marked store as encrypted, a database with no marker
+      as needing migration
+      (`store_state_flags_a_pre_encryption_store_as_needing_migration` — the case that
+      matters, since opening such a store WITH a key would make matrix-sdk's
+      `get_or_create_store_cipher` mint a new cipher and then hash/encrypt around rows
+      written without one), and an unknown marker scheme as not-current.
+      All 1619 Dart tests and 32 Rust tests pass with encryption wired in, and the five FFI
+      checkers agree the ABI is consistent, so nothing is visibly broken.</evidence>
+    <gap>Nothing has actually been run end to end. No real device has created an encrypted
+      store, logged in against a live homeserver, synced history, sent and received, and
+      then had its `matrix-sdk-state.sqlite3` / `matrix-sdk-crypto.sqlite3` examined to
+      confirm message bodies and user IDs are not sitting there as readable strings. The
+      unit tests deliberately stop at this boundary: whether `StoreCipher` encrypts what it
+      says it does is matrix-sdk-store-encryption's own guarantee, but whether THIS app
+      passes the key correctly, whether an encrypted store survives a restart with the
+      session restored from secure storage, and whether encrypted-room decryption still
+      works when the crypto store is itself encrypted are all this app's claims and none of
+      them has been observed once. Per this project's standard — implemented means
+      verified, not merely written — that keeps this `missing` rather than `implemented`,
+      exactly as REQ-PLAT-010 stood before a real Windows run closed it.
+      A second, smaller unverified clause: the fallback paths. That a fresh store created
+      while the platform secure storage is unreachable really does come up unencrypted and
+      usable (rather than half-initialized), and that an already-encrypted store whose key
+      has vanished produces the intended clear error rather than an opaque SDK failure,
+      are both only reasoned about from the code.</gap>
+  </encrypt_local_message_store_at_rest_req_audit>
+  <receive_and_decrypt_message_on_peer_device_req_audit ID="REQ-E2EE-016" VERDICT="implemented">
+    <evidence>2026-08-28: root-caused and fixed. Reproduced the prior "missing" finding first
+      (both directions falsified before touching anything, per this project's own
+      verification rules — an instrument must be proven to see a real defect, not just stay
+      silent): `native/barechat_core/src/lib.rs`'s `e2ee_rootcause_diagnostic` test module
+      (added this pass, kept in the tree) drives two entirely separate `matrix_sdk::Client`
+      objects with separate sqlite stores against the real homeserver at 127.0.0.1:8449.
+      `keys_query_and_decryption_across_two_real_accounts` (with ordinary sync headroom
+      between one side observing the other's join and the first send) shows a genuine
+      `/keys/query` -> `/keys/claim` -> megolm-share -> decrypt round trip succeeding (RUST_LOG
+      trace captured in this session's run: `Created a /keys/query request`, then
+      `POST .../keys/claim` returning real one-time keys, then Frank's
+      `Room::messages()` returning the real plaintext body). Its sibling,
+      `send_immediately_after_join_without_sync_headroom`, removes exactly the one thing the
+      hypothesis says matters — Erin's own opportunity to sync past the moment Bob/Frank
+      actually joined before she sends — and reproduces the original defect exactly: her
+      local `RoomMemberships::ACTIVE` state store already lists Frank (he was invited when
+      the room was created, so an "active" membership already existed) but her crypto
+      machine's device list for him is `Ok(0)` at send time, `share_room_key` logs "The room
+      key doesn't need to be shared with anyone. Marking as shared." (no `/keys/claim` at
+      all), the send still returns success, and Frank's `messages()` shows only the raw
+      `m.room.encrypted` envelope, undecryptable ("Can't find the room key to decrypt the
+      event"). Root cause: matrix-sdk-base-0.18.0's `share_room_key` (client.rs:1001-1035)
+      always picks recipients from the LOCAL state store's room membership, which is fresh
+      the moment a member's `m.room.member` event is processed — but matrix-sdk-crypto's
+      DEVICE LIST for that member is only ever populated by a `/keys/query` round-trip, and
+      that round-trip is only ever triggered by `OlmMachine::update_tracked_users` being
+      called for them (matrix-sdk-base-0.18.0/src/response_processors/e2ee/tracked_users.rs),
+      which itself only happens as a side effect of the SENDER's own client processing a
+      `/sync` response that shows that member's membership as newly changed in THAT sync
+      round. If the sender already knew about the member from an earlier sync (e.g. as an
+      invite) and never separately synced past the exact round in which they actually
+      joined and uploaded their own device keys, nothing ever marks them for tracking, no
+      `/keys/query` ever fires, their device list stays empty, and
+      `Room::preshare_room_key`'s own `client.claim_one_time_keys(members)` call
+      (room/mod.rs:2412) has zero devices to claim against — exactly the "no `/keys/claim`
+      from either side" symptom the original finding measured. This is a real, live race in
+      this app's own usage pattern (create room -> invite -> peer joins asynchronously ->
+      user hits send), not a permanent SDK defect: matrix-sdk itself does the right thing
+      once its device list is fresh.
+      THE FIX: `native/barechat_core/src/lib.rs`'s new `ensure_recipient_devices_fresh(room)`
+      (added just above `encryption_settings()`) forces a live, synchronous `/keys/query` for
+      an active room member via the PUBLIC `Encryption::request_user_identity` API
+      (matrix-sdk-0.18.0 encryption/mod.rs:1252 — calls `olm.query_keys_for_users` then awaits
+      `client.keys_query(...)`, a genuine round trip, not a queued background request)
+      immediately before any message-like send into that room. Wired into every real send
+      path that constructs user-facing content in this file:
+      `barechat_send_message` (covers plain text AND `io.barechat.self_destruct` messages,
+      which reuse this same function), `barechat_send_call_event`
+      (REQ-CALL/REQ-E2EE-006/018), `barechat_send_reaction`, `barechat_edit_message`, and
+      `barechat_send_reply`.
+      GAP CLOSED, 2026-08-28 (second pass): the three paths noted above as scoped out —
+      `barechat_send_beacon_update` (real message-like `m.beacon` content via `room.send`),
+      `barechat_send_poll_response` (raw `"m.poll.response"` via `room.send_raw`, near
+      lib.rs:6693) and `barechat_post_story` (an `im.barechat.story`-typed
+      `RoomMessageEventContent` via `room.send`, always into an always-encrypted story room) —
+      each now calls `ensure_recipient_devices_fresh(&amp;room)` immediately before its send,
+      identically to the five paths above. The FFI surface was re-grepped in full for every
+      remaining room-scoped send (`room.send(`/`room.send_raw(`/`.send_queue().send_raw`/
+      `room.redact(`/`send_state_event*`) to confirm this is now the complete set: state
+      events (`barechat_send_state_event`, `barechat_start_location_beacon`/
+      `barechat_stop_location_beacon`'s `m.beacon_info`, `barechat_set_room_name`/
+      `_topic`, space child/parent state) are never Megolm-encrypted by the Matrix spec, so
+      they genuinely don't need this call; redactions (`barechat_redact`,
+      `barechat_delete_story`) go through `Room::redact` which the vendored matrix-sdk 0.18.0
+      crate's `room/mod.rs` sends as a plain, never-encrypted `redact_event::v3::Request` — no
+      Megolm path at all, so no fix needed there either; ephemeral events (typing, receipts)
+      are likewise never encrypted. Poll creation (`m.poll.start`) was checked too:
+      chat_controller.dart's `createPoll` already routes through
+      `_backend.sendCallEvent`/`barechat_send_call_event`, which already had the fix from the
+      first pass — no separate gap there. New regression coverage,
+      `e2ee_rootcause_diagnostic::fix_beacon_poll_story_sends_after_join_without_sync_headroom`
+      (native/barechat_core/src/lib.rs), reproduces the exact zero-sync-headroom race the
+      original fix's own test does, against the real mrgd homeserver, for all three newly
+      covered content shapes in one room; falsified in both directions per this project's own
+      verification rule — with the three new `ensure_recipient_devices_fresh` calls
+      temporarily removed, Frank saw only undecrypted `m.room.encrypted` envelopes for all
+      three sends and the test failed loudly as expected (the exact original defect,
+      reproduced); restored, all three (`org.matrix.msc3672.beacon`, `m.poll.response`, and
+      the story's `m.room.message`) decrypted correctly and the test passed. `cargo test --lib
+      e2ee_rootcause_diagnostic::fix_beacon_poll_story_sends_after_join_without_sync_headroom
+      -- --nocapture` against 127.0.0.1:8449.
+      COST REVIEW, 2026-08-28 (caught before merge): the first version of this fix called
+      `request_user_identity` unconditionally for every active member on every single send —
+      `Client::keys_query` has no cache check inside it, so a 50-member encrypted room would
+      have cost 50 sequential (the loop awaits inside a `for`, not concurrently) `/keys/query`
+      round trips before every message, a serious latency regression and exactly the kind of
+      load this project's own rules say not to put on the shared homeserver. Fixed by gating
+      the network call on a LOCAL-only check first: `Encryption::get_user_devices`
+      (encryption/mod.rs:1156 — reads the crypto store directly, no network) is checked per
+      member, and `request_user_identity` is only called when that comes back with zero known
+      devices. Batching was considered and rejected: `OlmMachine::query_keys_for_users` takes
+      an iterator and could cover every unknown member in one request, but reaching it needs
+      `Encryption::olm_machine()`, which is `pub(crate)` in matrix-sdk-0.18.0 — the only public
+      accessor is `olm_machine_for_testing()`, and a `_for_testing` API has no place on a
+      production send path. Per-member calls, each gated on the free local check, is what
+      shipped. MEASURED COST, live against the real homeserver
+      (`native/barechat_core/examples/racefix_cost.rs`, a single process — this measurement is
+      an objective network-traffic count via matrix-sdk-crypto's own tracing output, not a
+      two-party decrypt claim, so same-process is the right tool here): with Erin's sync
+      deliberately withheld past Frank's join (so his devices start genuinely unknown to her,
+      the exact bug case), three consecutive sends to the same room were run with the gate in
+      place. Between send 1 and send 2: exactly one `Handling a \`/keys/query\` response` for
+      Frank (the gated first-time query; his known-device count went from 0 to 1 as a direct
+      result). Between send 2 and send 3, and after send 3: zero. Steady-state cost of the fix
+      is therefore zero extra requests per send once a member has been seen once — the
+      regression is closed.
+      KNOWN RESIDUAL GAP, stated plainly per the coordinator's request: this gate does not
+      force a refresh for a member already known to have AT LEAST ONE device who has since
+      added a NEW device never seen before — `get_user_devices` returning non-empty
+      short-circuits the local check, so a second device added after the first query is not
+      re-queried by this function. Not re-measured live this pass. Reasoned (not measured):
+      once a user is tracked at all (which happens as a side effect of the first
+      `request_user_identity` call, or of ordinary sync processing their join), matrix-sdk's
+      ordinary tracked-user/sync path is what notices a NEW device for an already-tracked
+      user — and tracking-in-general is exactly what the ORIGINAL bug prevented from ever
+      starting for a just-joined member. Whether that ordinary path notices a same-user
+      new-device addition promptly enough in practice has not been measured live; if it
+      turns out not to, that would be a new, narrower requirement (a genuinely different
+      bug — an already-tracked user's late second device — from the one this entry fixes,
+      which is a member with ZERO known devices).
+      ACCEPTANCE EVIDENCE, both halves, genuinely separate OS processes (not the in-process
+      diagnostic above, which the project's own verification rules single out as
+      insufficient on its own for a two-party protocol): two new example binaries,
+      `native/barechat_core/examples/racefix_alice.rs` and `racefix_bob.rs`, each a
+      standalone `cargo run --example` process with its own store, coordinating only through
+      a small handoff file (room id + a "ready"/"sent" marker) — no shared process memory.
+      Run as two real, separate OS processes against the real homeserver, reproducing the
+      EXACT race (Alice invites Bob at room creation, Bob joins+syncs in his own process,
+      Alice does NOT sync again before sending): Alice's log shows
+      "devices known for bob BEFORE calling the fix: Ok(0)" then, after calling the real
+      `ensure_recipient_devices_fresh` (imported from the crate, not reimplemented — the
+      crate's `[lib]` target gained `"rlib"` alongside `"cdylib"` in Cargo.toml solely so the
+      example can link against the real function), "devices known for bob AFTER calling the
+      fix: Ok(1)"; the send succeeds; Bob's separately-running process's log shows
+      "DECRYPTED real plaintext via Room::messages(): \"two-process racefix probe\"" and,
+      from a RAW (undecrypted) `get_message_events` request bypassing matrix-sdk's own decrypt
+      pipeline, "server's raw copy is genuine megolm ciphertext: true" — both halves of the
+      acceptance bar (recipient renders real plaintext; the server's own stored copy is still
+      genuine ciphertext, proving the fix didn't weaken anything). A negative control was run
+      the same way with the fix call removed from a throwaway copy of Alice's binary: devices
+      known stayed `Ok(0)` before and after, and Bob's separate process asserted
+      "decrypted real plaintext: false" (its own process panicked on that assertion, captured
+      in this session's run) while the server's raw copy was still confirmed ciphertext —
+      i.e. the exact original defect, reproduced in a genuinely two-process harness, with the
+      fix line as the only difference. The in-process `fix_send_immediately_after_join_without_sync_headroom`
+      test in `native/barechat_core/src/lib.rs` keeps this as a fast regression check
+      (`cargo test --lib e2ee_rootcause_diagnostic::fix_send_immediately_after_join_without_sync_headroom`)
+      with hard `assert!`s rather than only `eprintln!`s, so a future regression fails loudly.
+      Compounding, separately reportable UX defect (unchanged this pass, still real): this
+      app has no "Unable to decrypt" state at all — a failed-to-decrypt `m.room.encrypted`
+      event and an event of a genuinely unsupported type still fall through to the same
+      `_unsupportedBody`/"Unsupported message type" placeholder in message_bubble.dart. Left
+      alone deliberately: fixing the crypto race was this pass's scope; the UX gap is already
+      tracked at REQ-E2EE-021.</evidence>
+  </receive_and_decrypt_message_on_peer_device_req_audit>
+  <restore_backup_on_second_device_req_audit ID="REQ-E2EE-017" VERDICT="implemented">
+    <evidence>2026-08-28: genuinely two-device, two-OS-process live test against the real
+      homeserver at 127.0.0.1:8449 (native/barechat_core/examples/racefix_backup_a.rs and
+      racefix_backup_b.rs). Device A registers, creates a real encrypted room, sends three real
+      messages, then calls `client.encryption().recovery().enable()` (the same call
+      `barechat_get_recovery_key` makes in production) to get a real recovery key, handed off via
+      a small file. Device B is a genuinely SEPARATE process with its OWN, fresh sqlite store that
+      LOGS IN (not session-restores) to the SAME account — minting a brand-new device that never
+      held any of A's megolm sessions. Both halves of the acceptance bar, in one run: (1) NEGATIVE
+      CONTROL — before calling recovery, device B's own `Room::messages()` read back ZERO of the
+      three real historical bodies (confirmed empty), proving B genuinely starts with no access,
+      so a pass afterward means something; (2) POSITIVE — after calling
+      `client.encryption().recovery().recover_and_fix_backup(&amp;recovery_key)` (the same call
+      `barechat_recover_backup` makes in production), device B's `Room::messages()` read back ALL
+      THREE real historical message bodies verbatim ("backup-racefix message one/two/three"), and a
+      raw `get_message_events` fetch confirmed the server's own stored copy of those same events is
+      still genuine `m.megolm.v1.aes-sha2` ciphertext (recovery did not depend on or expose any
+      server-side plaintext). This directly answers REQ-E2EE-017's own prior gap: not a non-error
+      job result, but the actual previously-encrypted message CONTENT becoming readable on a
+      device that never held the keys. One environment quirk noted, not a BareChat defect: the
+      test homeserver (mrgd's, not ours) assigned the identical device_id string ("DEVICE1") to
+      both device A's initial registration and device B's later, independent login — this does not
+      undermine the result, since B's OlmMachine is a freshly-generated cryptographic identity
+      regardless of the label the server chose to display, and the negative-control read (zero
+      bodies) before recovery already proves B started with no access under that same identity.</evidence>
+    <gap></gap>
+  </restore_backup_on_second_device_req_audit>
+  <receiver_decrypts_encrypted_call_signal_req_audit ID="REQ-E2EE-018" VERDICT="implemented">
+    <evidence>2026-08-28, re-verified now that REQ-E2EE-016's floor fix is in: two genuinely
+      separate OS processes (native/barechat_core/examples/racefix_call_alice.rs and
+      racefix_call_bob.rs, own account/store/process each, against the real homeserver at
+      127.0.0.1:8449). Alice reproduces the REQ-E2EE-016 race window (invites bob, does not sync
+      again after his join before sending) and calls the real `ensure_recipient_devices_fresh` —
+      the same call `barechat_send_call_event` makes in production before every call-signaling
+      send — then sends a real `m.call.invite` with a non-empty SDP offer via `Room::send_raw`,
+      the same primitive `barechat_send_call_event` uses. Bob's own, separate process decrypts the
+      event via `Room::messages()` and confirms the real SDP offer matches byte-for-byte, while a
+      raw `get_message_events` fetch made with BOB's OWN access token (not alice's, which is what
+      the prior/narrower evidence used) confirms the server's stored copy is genuine
+      `m.megolm.v1.aes-sha2` ciphertext with no SDP leaking into the raw JSON. Falsified in both
+      directions: with the fix skipped (`RACEFIX_SKIP_FIX=1`, a negative-control env gate left in
+      the file), alice's devices-known-for-bob count stayed `Ok(0)` and bob's process asserted
+      `decrypted real call-invite SDP: false` while the server's raw copy (fetched with bob's own
+      token) was still confirmed ciphertext; with the fix present (default), bob's process printed
+      "TWO-PROCESS ACCEPTANCE CONFIRMED (REQ-E2EE-018)". This closes the half REQ-E2EE-006's
+      original evidence could not: a genuinely independent recipient, not the sender's own handle,
+      decrypting the call invite.</evidence>
+    <gap></gap>
+  </receiver_decrypts_encrypted_call_signal_req_audit>
+  <second_recipient_sees_self_destruct_message_req_audit ID="REQ-E2EE-019" VERDICT="implemented">
+    <evidence>2026-08-28, re-verified now that REQ-E2EE-016's floor fix is in: two genuinely
+      separate OS processes (native/barechat_core/examples/racefix_selfdestruct_alice.rs and
+      racefix_selfdestruct_bob.rs, each its own account, sqlite store and process, coordinating
+      only through a small handoff file, run against the real homeserver at 127.0.0.1:8449).
+      Alice reproduces the exact REQ-E2EE-016 race (invites bob, does not sync again after his
+      join before sending) and calls the real `ensure_recipient_devices_fresh` (imported from the
+      crate, the same function `barechat_send_message` calls before every real self-destruct send
+      in production) then sends a message via `Room::send_raw` carrying a real
+      `io.barechat.self_destruct.expires_at` field. Bob's separate process decrypts the event via
+      `Room::messages()` and confirms BOTH the real plaintext body AND the `expires_at` field
+      survived the round trip intact, while a raw (undecrypted) `get_message_events` fetch
+      confirms the server's own stored copy is genuine `m.megolm.v1.aes-sha2` ciphertext with no
+      plaintext leak. Falsified in both directions in the same session: with the fix call skipped
+      (`RACEFIX_SKIP_FIX=1`, a negative-control env gate left in the file), alice's own devices-
+      known-for-bob count stayed `Ok(0)` before and after (the original defect, exactly
+      reproduced), and bob's process asserted `decrypted real plaintext body: false` /
+      `expiry field present: false` while the server's raw copy was still confirmed ciphertext —
+      the same shape of failure REQ-E2EE-016 originally found, now shown to apply identically to a
+      self-destruct message. With the fix present (the default), bob's process printed
+      "TWO-PROCESS ACCEPTANCE CONFIRMED (REQ-E2EE-019)": decrypted body true, expiry field true,
+      server ciphertext true. The local countdown/sweep/redact UI logic this clause also touches
+      is unchanged and remains covered by REQ-E2EE-010's own unit tests
+      (models_test.dart/chat_controller_test.dart) — this entry closes specifically the
+      previously-unproven "does a genuinely separate recipient ever receive/decrypt a
+      self-destruct message at all" half.</evidence>
+    <gap></gap>
+  </second_recipient_sees_self_destruct_message_req_audit>
+  <distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req_audit ID="REQ-E2EE-021" VERDICT="missing">
+    <evidence>New requirement, hub REDACTED-79, code-read confirmed 2026-08-27.
+      lib/barechat/ui/widgets/message_bubble.dart's `_isUnsupported` and `_unsupportedBody` (this
+      file's own "Unsupported message type" placeholder, cited already by REQ-E2EE-016's
+      compounding-defect note) are the single rendering path for both a genuinely unrecognized
+      event type AND a failed decrypt — grepped `lib/barechat/` for "unable to decrypt" and its
+      usual variants ("failed to decrypt", "decryption failed"): zero hits anywhere in the tree, so
+      no distinct state exists to render even if the underlying FFI layer distinguished the two
+      cases. Send-side: no code path in lib/barechat/backend/rust_sdk_backend.dart's send methods
+      or native/barechat_core/src/lib.rs's send/share_room_key path reports a job failure back to
+      the UI specifically for "shared with zero recipients" — REQ-E2EE-016's own evidence already
+      established that `share_room_key` can succeed with zero known devices and the send completes
+      normally with no error, no warning, at the protocol level; nothing downstream in the Dart
+      send path adds a check the FFI layer omits.</evidence>
+    <gap>Needs, in order: (1) the FFI/Rust layer to report decrypt failures as a distinct
+      result/error variant rather than surfacing them identically to an unrecognized event type,
+      so the Dart layer has something to render differently; (2) message_bubble.dart to gain a
+      second placeholder state for that variant, distinguishable from `_unsupportedBody` in both
+      icon and copy; (3) the send path to treat "0 recipients received the key" as a failure
+      condition it actively checks for and surfaces, not merely a state a caller could inspect if
+      it thought to. None of the three exist today. Blocked on REQ-E2EE-016/REQ-E2EE-020 for a
+      live repro of the failing-decrypt case; the silent-send-success case is independently
+      reproducible today per REQ-E2EE-016's own device-discovery-race finding.</gap>
+  </distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req_audit>
+  <surface_crypto_diagnostics_by_default_req_audit ID="REQ-E2EE-022" VERDICT="missing">
+    <evidence>New requirement, hub REDACTED-80, confirmed empirically 2026-08-27.
+      native/barechat_core/src/lib.rs:1262 (`init_logging`) configures
+      `tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env())`
+      — `EnvFilter::from_default_env()` with `RUST_LOG` unset resolves to the crate's own default
+      filter, which passes ERROR-level events only. matrix-sdk logs crypto-request failures (the
+      exact class REQ-E2EE-016 root-caused) at `warn!`, one level below what reaches the log with
+      no environment variable set. Confirmed by direct observation: hours of GUI-driven session
+      logs collected during today's E2EE investigation contain zero INFO/WARN/DEBUG lines from any
+      target, only the ERROR-level output the default filter allows through.</evidence>
+    <gap>No fix attempted — this entry records the defect, not a proposed patch, per this project's
+      instruction not to write code fixes in a reconciliation pass. A plausible direction: a
+      per-target default (e.g. `matrix_sdk_crypto=warn,matrix_sdk::encryption=warn`) folded into
+      `EnvFilter::from_default_env()`'s fallback via `EnvFilter::try_new(...).unwrap_or_else(...)`
+      instead of the bare crate default, so RUST_LOG remains an override rather than the only way
+      to see anything above ERROR.</gap>
+  </surface_crypto_diagnostics_by_default_req_audit>
+  <no_silent_send_to_zero_recipients_req_audit ID="REQ-E2EE-024" VERDICT="missing">
+    <evidence>Split out of REQ-E2EE-016 on 2026-08-28 rather than reopening it. REQ-E2EE-016's own
+      verify text is about two real clients exchanging decryptable messages, and that is proven with
+      two separate OS processes and both halves of the evidence; this entry carries the case its fix
+      deliberately does not cover, so that neither claim overstates the other.
+
+      OBSERVED in native/barechat_core/src/lib.rs: ensure_recipient_devices_fresh() forces a
+      /keys/query for any member with zero locally-known devices, and then RETURNS regardless of the
+      outcome — the query result is discarded (`let _ = ...`) and the send proceeds. That is correct
+      for the race the fix targets, where the query populates the device list and the subsequent
+      claim succeeds. It is not correct for the state where the recipient genuinely has no usable
+      keys: the message is then encrypted, accepted by the server, shown to the sender as sent, and
+      decryptable by nobody. The sender is told a successful send happened.
+
+      Two independent ways to reach that state, both reported by the homeserver's own author after
+      reading their server source, and recorded here as their statements rather than as our
+      measurements: (1) device_keys and one_time_keys are stored in SEPARATE maps, so a device can
+      be visible to /keys/query while /keys/claim returns nothing for it — a freshly registered
+      client that has published device_keys but not yet one-time keys is exactly that. The
+      sufficient signal is therefore not "query returned a device" but "query returned a device AND
+      claim returned a one-time key". (2) On that homeserver, device_keys and device_otks are
+      node-local and not replicated across its mesh, so /keys/query against a node that did not
+      receive the upload answers empty while the keys exist elsewhere. The second does not bite the
+      current single-node test setup and is recorded as a boundary, not a defect in this client.
+
+      NOT YET MEASURED by this project: neither case has been reproduced here. They are credible,
+      specific, and come from the code that would produce them, but this entry stays `missing` on
+      that basis rather than on our own evidence, and says so.</evidence>
+    <gap>Needs (1) a reproduction of each case against the real homeserver — a recipient that never
+      uploaded device keys, and one whose one-time keys are absent; (2) a decision about what the
+      sender is told, which is a UI surface this app does not have at all today: "the recipient's
+      keys are not ready" is a different fact from "sending failed" and from "sent". Not sending is
+      not automatically right either — Matrix's own m.room_key_request lets a recipient ask for the
+      key after the fact, so an honest "sent, not yet readable by them" state may be better than
+      refusing. That is a product decision, not a code one, and it should be made before the code
+      is written.</gap>
+  </no_silent_send_to_zero_recipients_req_audit>
+</e2ee_crypto_audit>

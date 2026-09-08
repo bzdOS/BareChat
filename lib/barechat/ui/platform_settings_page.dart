@@ -1,0 +1,151 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_PLATFORM_SETTINGS
+/// purpose: Desktop platform settings — cursor blink, window appearance.
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
+import 'package:barechat/barechat/features/window_theme.dart';
+import 'package:barechat/config/app_config.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/utils/platform_infos.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class BCPlatformSettings extends StatefulWidget {
+  const BCPlatformSettings({super.key});
+  @override
+  State<BCPlatformSettings> createState() => _BCPlatformSettingsState();
+}
+
+class _BCPlatformSettingsState extends State<BCPlatformSettings> {
+  final AppState _app = AppState();
+  // REQ-PLAT-036: real, dynamically-derived version instead of a hardcoded
+  // literal that would silently go stale on every version bump (FC
+  // #2493/#2509) — see app_settings_page.dart for the identical pattern.
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    _app.addListener(_onChanged);
+    PlatformInfos.getVersion().then((v) {
+      if (mounted) setState(() => _version = v);
+    });
+  }
+
+  @override
+  void dispose() {
+    _app.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Scaffold(
+      appBar: AppBar(title: Tooltip(message: l10n.platformSettingsTooltip, child: Text(l10n.desktopSettings))),
+      body: ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text(l10n.settingsSpecificToThisDevice, style: TextStyle(fontSize: 13, color: muted)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Text(l10n.changesApplyImmediately, style: TextStyle(fontSize: 13, color: muted)),
+          ),
+          const Divider(),
+          SwitchListTile(
+            title: Text(l10n.oledDarkMode),
+            subtitle: Text(l10n.oledDarkModeDescription),
+            value: _app.boolOf('oledMode'),
+            onChanged: (v) => _app.setBool('oledMode', v),
+            secondary: const Icon(Icons.dark_mode),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.palette),
+            title: Text(l10n.windowTheme),
+            subtitle: Text(l10n.windowThemeDescription),
+            // REQ-PLAT-005: real, not a no-op — persists the choice and
+            // applies it immediately to the native GTK window chrome (see
+            // WindowTheme.apply's doc for exactly what "applies" means).
+            trailing: DropdownButton<String>(
+              value: _app.stringOf('windowTheme'),
+              items: [
+                DropdownMenuItem(value: 'system', child: Text(l10n.systemTheme)),
+                DropdownMenuItem(value: 'dark', child: Text(l10n.darkTheme)),
+                DropdownMenuItem(value: 'light', child: Text(l10n.lightTheme)),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                _app.setString('windowTheme', v);
+                WindowTheme.apply(v);
+              },
+            ),
+          ),
+          const Divider(),
+          SwitchListTile(
+            title: Text(l10n.autoHideTitleBar),
+            subtitle: Text(l10n.autoHideTitleBarDescription),
+            // REQ-PLAT-005: real, not a no-op — persists the choice and
+            // applies it immediately to the native GTK window chrome (see
+            // AutoHideTitlebar.apply's doc for exactly what "applies" means).
+            value: _app.boolOf('autoHideTitlebar'),
+            onChanged: (v) {
+              _app.setBool('autoHideTitlebar', v);
+              AutoHideTitlebar.apply(v);
+            },
+            secondary: const Icon(Icons.fullscreen),
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(l10n.someChangesRequireRestart),
+            subtitle: Text(l10n.restartToApplyChanges),
+          ),
+          ListTile(
+            leading: const Icon(Icons.folder_outlined),
+            title: Text(l10n.settingsStoredPerAccount),
+            subtitle: Text(l10n.changesApplyToActiveAccountOnly),
+          ),
+          ListTile(
+            leading: const Icon(Icons.bug_report),
+            title: Text(l10n.reportDesktopIssue),
+            onTap: () => _openUrl(AppConfig.supportUrl),
+          ),
+          const Divider(),
+          Tooltip(
+            message: l10n.aboutBareChatTooltip,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(l10n.about, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+            ),
+          ),
+          Tooltip(
+            message: l10n.appVersionTooltip,
+            child: ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(l10n.appVersionLabel(_version ?? '…')),
+              subtitle: Text(l10n.basedOnFluffyChat),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openUrl(String url) async {
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+}

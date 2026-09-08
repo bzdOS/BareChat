@@ -1857,5 +1857,11 @@
     "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "lige nu",
+    "minutesAgo": "{count, plural, =1{for {count} min siden} other{for {count} min siden}}",
+    "hoursAgo": "{count, plural, =1{for {count} t siden} other{for {count} t siden}}",
+    "daysAgo": "{count, plural, =1{for {count} d siden} other{for {count} d siden}}",
+    "todayAt": "I dag kl. {time}",
+    "yesterdayAt": "I går kl. {time}"
 }

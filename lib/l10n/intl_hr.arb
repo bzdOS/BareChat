@@ -800,7 +800,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} te je pozvao/la u FluffyChat. \n1. Posjeti strnicu fluffychat.im i instaliraj aplikaciju \n2. Registriraj ili prijavi se \n3. Otvori poveznicu poziva: \n {link}",
+    "inviteText": "{username} te je pozvao/la u BareChat. \n1. Posjeti strnicu barechat.im i instaliraj aplikaciju \n2. Registriraj ili prijavi se \n3. Otvori poveznicu poziva: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -947,7 +947,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Nova poruka u FluffyChatu",
+    "newMessageInFluffyChat": "💬 Nova poruka u BareChatu",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2490,5 +2490,11 @@
     "advancedConfigurations": "Napredne konfiguracije",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    }
+    },
+    "justNow": "upravo sada",
+    "minutesAgo": "{count, plural, =1{prije {count} min} other{prije {count} min}}",
+    "hoursAgo": "{count, plural, =1{prije {count} h} other{prije {count} h}}",
+    "daysAgo": "{count, plural, =1{prije {count} d} other{prije {count} d}}",
+    "todayAt": "Danas u {time}",
+    "yesterdayAt": "Jučer u {time}"
 }

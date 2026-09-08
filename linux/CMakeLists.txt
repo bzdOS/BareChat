@@ -137,6 +137,50 @@ install(FILES "${FLUTTER_ICU_DATA_FILE}" DESTINATION "${INSTALL_BUNDLE_DATA_DIR}
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
+# === Rust/Matrix backend (native/barechat_core) ===
+# The chat backend is a Rust cdylib loaded at runtime through dart:ffi (see
+# lib/barechat/backend/rust_sdk_backend.dart's `_tryLoadLibrary`), not linked
+# against this executable. Until now nothing put it into the bundle: CI built it
+# with its own `cargo build` step and the Dart loader found it through a path
+# RELATIVE TO THE WORKING DIRECTORY — `native/barechat_core/target/{debug,release}`
+# — which resolves in a developer checkout and nowhere else. A user who installed
+# the tar.gz or the .deb got an application with no backend.
+#
+# It failed quietly, which is why it lasted: every candidate path is tried inside
+# `try { } catch (_) {}`, so `isAvailable` simply became false and the UI settled
+# into a permanent "offline" sync label. A missing backend and an unreachable
+# homeserver look identical from the outside.
+#
+# The bundle already loads its libraries from `$ORIGIN/lib` (CMAKE_INSTALL_RPATH
+# above), and the loader's FIRST candidate is the bare name `libbarechat_core.so`
+# — so installing it beside libflutter_linux_gtk.so is all that is needed for the
+# bare name to resolve. Same arrangement windows/CMakeLists.txt already uses for
+# barechat_core.dll, for the same reason.
+set(BARECHAT_CORE_DIR "${CMAKE_SOURCE_DIR}/../native/barechat_core")
+# Profile and Release both build with --release, matching the AOT-library
+# convention below; Debug does not, for fast local iteration.
+set(BARECHAT_CORE_CARGO_RELEASE_FLAG "$<$<NOT:$<CONFIG:Debug>>:--release>")
+set(BARECHAT_CORE_SO
+  "$<IF:$<CONFIG:Debug>,${BARECHAT_CORE_DIR}/target/debug/libbarechat_core.so,${BARECHAT_CORE_DIR}/target/release/libbarechat_core.so>")
+
+# No OUTPUT, so this re-runs every build; cargo's own incremental cache is what
+# keeps that cheap, exactly as when `cargo build` is invoked directly in CI.
+add_custom_target(barechat_core_rust ALL
+  COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
+  WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
+  COMMENT "cargo build: barechat_core (Rust Matrix backend, Linux)"
+  VERBATIM
+  # On Debug the release flag expands to an EMPTY STRING rather than to no
+  # argument, and without COMMAND_EXPAND_LISTS that empty string still occupies
+  # its own slot — cargo then receives a literal `""` and fails with
+  # "unexpected argument '' found". The Windows build hit exactly this.
+  COMMAND_EXPAND_LISTS
+)
+add_dependencies(${BINARY_NAME} barechat_core_rust)
+
+install(FILES "${BARECHAT_CORE_SO}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
   install(FILES "${bundled_library}"
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

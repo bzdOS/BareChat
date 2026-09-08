@@ -844,7 +844,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} sizni FluffyChat’ga taklif qildi.\n1. fluffychat.im saytiga tashrif buyuring va ilovani oʻrnating.\n2. Roʻyxatdan oʻting yoki tizimga kiring.\n3. Taklif havolasini oching:\n{link}",
+    "inviteText": "{username} sizni BareChat’ga taklif qildi.\n1. barechat.im saytiga tashrif buyuring va ilovani oʻrnating.\n2. Roʻyxatdan oʻting yoki tizimga kiring.\n3. Taklif havolasini oching:\n{link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -1084,7 +1084,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 FluffyChat yangi xabarlar",
+    "newMessageInFluffyChat": "💬 BareChat yangi xabarlar",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2477,5 +2477,11 @@
     "advancedConfigurations": "Kengaytirilgan sozlamalar",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
-    }
+    },
+    "justNow": "hozirgina",
+    "minutesAgo": "{count, plural, =1{{count} daq oldin} other{{count} daq oldin}}",
+    "hoursAgo": "{count, plural, =1{{count} soat oldin} other{{count} soat oldin}}",
+    "daysAgo": "{count, plural, =1{{count} kun oldin} other{{count} kun oldin}}",
+    "todayAt": "Bugun {time}",
+    "yesterdayAt": "Kecha {time}"
 }

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: Release Workflow
 
 on:
@@ -14,65 +17,14 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  build_web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: .tool_versions.yaml
-          cache: true
-      - uses: dtolnay/rust-toolchain@stable
-      - run: rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
-      - run: flutter pub get
-      - name: Prepare web
-        run: ./scripts/prepare-web.sh
-      - run: rm ./assets/vodozemac/.gitignore
-      - name: Build Release Web
-        run: flutter build web --dart-define=FLUTTER_WEB_CANVASKIT_URL=canvaskit/ --release --source-maps --base-href "/web/"
-      - name: Create archive
-        run: tar -czf fluffychat-web.tar.gz build/web/
-      - name: Upload Web Build
-        uses: actions/upload-artifact@v7
-        with:
-          name: Web Build
-          path: fluffychat-web.tar.gz
-      - name: Upload to release
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
-        with:
-          upload_url: ${{ github.event.release.upload_url }}
-          asset_path: fluffychat-web.tar.gz
-          asset_name: fluffychat-web.tar.gz
-          asset_content_type: application/gzip
-      - name: Clone fluffychat website
-        run: |
-          git clone https://github.com/krille-chan/fluffychat-website.git
-          cat CHANGELOG.md >> fluffychat-website/src/changelog.md
-          cat PRIVACY.md >> fluffychat-website/src/privacy.md
-      - name: Build website
-        working-directory: fluffychat-website
-        run: |
-          npm install tailwindcss @tailwindcss/cli
-          npx tailwindcss -i ./src/styles.css -o ./src/assets/tailwind.css --minify
-          npx @11ty/eleventy
-          mv public ../
-      - name: Copy FluffyChat web into it
-        run: |
-          mkdir public/web
-          mkdir public/nightly
-          cp -r build/web/* public/web/
-          cp -r build/web/* public/nightly/
-          echo "fluffychat.im" >> public/CNAME
-      - name: Deploy to GitHub Pages
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
-          publish_dir: ./public
-          publish_branch: gh-pages
-          cname: fluffychat.im
+  # build_web (and the website deploy steps that consumed its build/web
+  # output) was removed: it ran `flutter build web`, but BareChat's matrix
+  # backend is dart:ffi-based (matrix-rust-sdk) with no web/WASM
+  # implementation, so that build no longer compiles. It depended on the old
+  # FluffyChat pure-Dart web bridge (web/native_executor.dart + Vodozemac),
+  # which was already deleted as dead code, and on the upstream
+  # fluffychat-website repo, which is not part of BareChat. See README.md
+  # "Web (not supported)" for details.
 
   build_apk:
     runs-on: ubuntu-latest
@@ -82,10 +34,6 @@ jobs:
         with:
           flutter-version-file: .tool_versions.yaml
           cache: true
-      - name: Add Firebase Messaging
-        run: |
-          echo '${{secrets.GOOGLE_SERVICES_JSON}}' | base64 -d > android/app/google-services.json
-          ./scripts/add-firebase-messaging.sh
       - uses: ./.github/actions/free_up_space
       - uses: dtolnay/rust-toolchain@stable
       - run: flutter pub get
@@ -95,7 +43,12 @@ jobs:
           FDROID_KEY_PASS: ${{ secrets.FDROID_KEY_PASS }}
           PLAYSTORE_DEPLOY_KEY: ${{ secrets.PLAYSTORE_DEPLOY_KEY }}
         run: ./scripts/prepare-android-release.sh
-      - run: flutter build apk --release --target-platform android-arm,android-arm64
+      # Must match android/app/build.gradle.kts's `abiFilters` (armeabi-v7a,
+      # arm64-v8a, x86_64 — x86 deliberately excluded, see the comment there):
+      # a mismatch means an ABI split ships with abiFilters permitting it but
+      # cargokit never having built libbarechat_core.so for it, which crashes
+      # at load on that device.
+      - run: flutter build apk --release --target-platform android-arm,android-arm64,android-x64
       - name: Upload to release
         uses: actions/upload-release-asset@v1
         env:
@@ -103,7 +56,7 @@ jobs:
         with:
           upload_url: ${{ github.event.release.upload_url }}
           asset_path: build/app/outputs/apk/release/app-release.apk
-          asset_name: fluffychat.apk
+          asset_name: barechat.apk
           asset_content_type: application/vnd.android.package-archive
 
   build_linux:
@@ -114,7 +67,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
-        run: sudo apt-get update && sudo apt-get install curl clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 librhash0 libssl-dev libwebkit2gtk-4.1-dev -y
+        # libayatana-appindicator3-dev (REQ-PLAT-005 #3319 remainder): the
+        # close-to-tray icon (linux/my_application.cc's create_tray_indicator)
+        # — optional at CMake configure time (linux/CMakeLists.txt), but
+        # needed here so the officially-released binary actually gets one
+        # instead of silently building without it.
+        run: sudo apt-get update && sudo apt-get install curl clang cmake ninja-build pkg-config libgtk-3-dev libblkid-dev liblzma-dev libjsoncpp-dev cmake-data libsecret-1-dev libsecret-1-0 librhash0 libssl-dev libwebkit2gtk-4.1-dev dpkg-dev libayatana-appindicator3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev -y
       - run: echo "FLUTTER_VERSION=$(yq '.environment.flutter' < .tool_versions.yaml)" >> $GITHUB_ENV
       - name: Install Flutter
         run: |
@@ -124,22 +82,106 @@ jobs:
       - run: ./flutter/bin/flutter pub get
       - run: ./flutter/bin/flutter build linux --target-platform linux-${{ matrix.arch }}
       - name: Create archive
-        run: tar -czf fluffychat-linux-${{ matrix.arch }}.tar.gz -C build/linux/${{ matrix.arch }}/release/bundle/ .
+        run: tar -czf REDACTED-${{ matrix.arch }}.tar.gz -C build/linux/${{ matrix.arch }}/release/bundle/ .
       - name: Upload to release
         uses: actions/upload-release-asset@v1
         env:
           GITHUB_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
         with:
           upload_url: ${{ github.event.release.upload_url }}
-          asset_path: fluffychat-linux-${{ matrix.arch }}.tar.gz
-          asset_name: fluffychat-linux-${{ matrix.arch }}.tar.gz
+          asset_path: REDACTED-${{ matrix.arch }}.tar.gz
+          asset_name: REDACTED-${{ matrix.arch }}.tar.gz
           asset_content_type: application/gzip
+      # REQ-PLAT-011 ("Debian packages: verify .deb builds are published for
+      # both x86_64 and aarch64"): same bundle as the tar.gz above, packaged
+      # as a real, installable .deb with a Depends: line computed for real
+      # from the built binary via dpkg-shlibdeps (see scripts/build-deb.sh).
+      - name: Build .deb package
+        run: |
+          DEB_ARCH="${{ matrix.arch == 'arm64' && 'arm64' || 'amd64' }}"
+          VERSION="$(yq '.version' < pubspec.yaml | cut -d+ -f1)"
+          ./scripts/build-deb.sh "build/linux/${{ matrix.arch }}/release/bundle" "$DEB_ARCH" "$VERSION" "REDACTED-${{ matrix.arch }}.deb"
+      - name: Upload .deb to release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: REDACTED-${{ matrix.arch }}.deb
+          asset_name: REDACTED-${{ matrix.arch }}.deb
+          asset_content_type: application/vnd.debian.binary-package
+
+  build_windows:
+    # Verified working by hand on this project's own `windows11` VM (see
+    # windows/README-packaging.md): `flutter build windows` produces
+    # barechat.exe/barechat_core.dll via windows/CMakeLists.txt's
+    # barechat_core_rust custom target, and windows/installer/barechat.iss
+    # (Inno Setup) packages that bundle into BareChat-Setup-<version>.exe.
+    # This job itself has NOT been run on an actual windows-latest GitHub
+    # runner — see the release-workflow audit report for exactly which
+    # pieces of it are unverified-by-construction.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .tool_versions.yaml
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install NASM
+        # Required by vodozemac's assembly backend (pulled in transitively
+        # through matrix-sdk-crypto) -- see windows/README-packaging.md
+        # "Prerequisites for a Windows build machine". Without it the Rust
+        # build fails with an assembler-not-found error, not a Flutter one.
+        run: choco install nasm -y
+      - name: Add NASM to PATH
+        run: echo "C:\Program Files\NASM" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: flutter config --enable-windows-desktop
+      - run: flutter pub get
+      - run: flutter build windows --release
+      - name: Determine version
+        id: ver
+        run: |
+          $match = Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+'
+          $version = $match.Matches[0].Groups[1].Value
+          echo "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Create zip archive
+        # Mirrors what build_linux does with tar.gz -- a plain, relocatable
+        # copy of the release bundle directory, no installer required to run.
+        run: |
+          Compress-Archive -Path build\windows\x64\runner\Release\* `
+                            -DestinationPath "REDACTEDdows-x64-${{ steps.ver.outputs.version }}.zip"
+      - name: Upload zip to release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: REDACTEDdows-x64-${{ steps.ver.outputs.version }}.zip
+          asset_name: REDACTEDdows-x64-${{ steps.ver.outputs.version }}.zip
+          asset_content_type: application/zip
+      - name: Install Inno Setup
+        run: choco install innosetup -y
+      - name: Build Inno Setup installer
+        run: ISCC windows\installer\barechat.iss /DMyAppVersion=${{ steps.ver.outputs.version }}
+      - name: Upload installer to release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.PAGES_DEPLOY_TOKEN }}
+        with:
+          upload_url: ${{ github.event.release.upload_url }}
+          asset_path: build\windows\installer\BareChat-Setup-${{ steps.ver.outputs.version }}.exe
+          asset_name: BareChat-Setup-${{ steps.ver.outputs.version }}.exe
+          asset_content_type: application/vnd.microsoft.portable-executable
 
   deploy_playstore:
     runs-on: ubuntu-latest
     concurrency:
       group: deploy_playstore
-      queue: max
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -155,10 +197,6 @@ jobs:
       - name: Install Fastlane
         working-directory: android
         run: gem install fastlane -NV
-      - name: Add Firebase Messaging
-        run: |
-          echo '${{secrets.GOOGLE_SERVICES_JSON}}' | base64 -d > android/app/google-services.json
-          ./scripts/add-firebase-messaging.sh
       - run: flutter pub get
       - name: Prepare Android Release Build
         env:
@@ -167,10 +205,13 @@ jobs:
           PLAYSTORE_DEPLOY_KEY: ${{ secrets.PLAYSTORE_DEPLOY_KEY }}
         run: ./scripts/prepare-android-release.sh
       - name: Build Android Release
-        run: flutter build appbundle --target-platform android-arm,android-arm64
+        # Must match android/app/build.gradle.kts's `abiFilters` (armeabi-v7a,
+        # arm64-v8a, x86_64 — x86 deliberately excluded, see the comment
+        # there).
+        run: flutter build appbundle --target-platform android-arm,android-arm64,android-x64
       - name: Get Tag Name
         id: tag_name
-        run: echo "::set-output name=tag::$(echo ${GITHUB_REF#refs/tags/})"
+        run: echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
       - name: Deploy Android Release
         run: |
           mkdir -p build/android

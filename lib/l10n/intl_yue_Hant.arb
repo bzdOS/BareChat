@@ -1885,5 +1885,11 @@
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "剛剛",
+    "minutesAgo": "{count, plural, =1{{count}分鐘前} other{{count}分鐘前}}",
+    "hoursAgo": "{count, plural, =1{{count}小時前} other{{count}小時前}}",
+    "daysAgo": "{count, plural, =1{{count}天前} other{{count}天前}}",
+    "todayAt": "今天 {time}",
+    "yesterdayAt": "昨天 {time}"
 }

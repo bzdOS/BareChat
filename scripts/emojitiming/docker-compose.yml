@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# BareChat emoji-pack-timing test infra (REQ-EMOJI-006's "packs load within
+# 2 seconds" verify sub-clause).
+#
+# A fresh, throwaway single-Synapse docker-compose stack — entirely separate
+# from the shared `barechat-synapse*` containers used by other work on this
+# host, and from the also-separate `barechat-authtest-*` stack in
+# scripts/authtest/ — that stands up one real, disposable homeserver so a
+# real client can create a room, attach a realistic `im.ponies.room_emotes`
+# custom-emoji pack to it, and measure genuine wall-clock sync/read timing
+# against it (see tool/e2e_emoji_pack_timing_check.dart).
+#
+# All container/network names are prefixed `barechat-emojitiming-`, and the
+# whole stack runs under its own compose project name, so this can never
+# collide with or be mistaken for any pre-existing shared instance.
+#
+# Usage (run from this directory):
+#   docker compose -p barechat-emojitiming up -d
+#   docker compose -p barechat-emojitiming down -v
+#
+# See tool/e2e_emoji_pack_timing_check.dart for the driver that exercises it.
+
+name: barechat-emojitiming
+
+networks:
+  default:
+    name: barechat-emojitiming-net
+
+services:
+  synapse:
+    image: matrixdotorg/synapse:latest
+    container_name: barechat-emojitiming-synapse
+    hostname: synapse
+    tmpfs:
+      - /data
+    volumes:
+      - ./synapse/homeserver.yaml:/data/homeserver.yaml:rw
+      - ./synapse/localhost.log.config:/data/localhost.log.config:rw
+      - ./synapse/localhost.signing.key:/data/localhost.signing.key:rw
+    ports:
+      - "8012:80"

@@ -1,0 +1,97 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_BC_LONG_PRESS
+/// purpose: Drop-in [GestureDetector] replacement for a message bubble's
+/// tap/long-press/double-tap area (REQ-PLAT-020) — the "long-press a
+/// message" scenario the requirement's own `verify` text names directly.
+/// intent: plain [GestureDetector] hardcodes Flutter's 500ms
+/// `kLongPressTimeout` and never vibrates. This wraps the exact same set of
+/// recognizers [GestureDetector] would build for these callbacks (a
+/// [TapGestureRecognizer], [DoubleTapGestureRecognizer] and
+/// [LongPressGestureRecognizer] all competing in the same gesture arena —
+/// mirroring GestureDetector's own internal wiring for this combination),
+/// except the long-press recognizer's duration comes from
+/// [SystemLongPress.duration] (Android's configured accessibility delay)
+/// and firing it plays haptic feedback gated by the app's own "Haptic
+/// feedback" setting (the iPhone half of this requirement).
+/// END_BC_LONG_PRESS
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/features/long_press_timeout.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+/// Vibrates on long-press, gated by the app's own "Haptic feedback" setting
+/// (REQ-PLAT-020, the iPhone half: "disable the haptic-feedback setting in
+/// app settings; long-press a message — verify no vibration occurs").
+/// Shared by [BCLongPress] and any other bespoke long-press site (e.g. the
+/// utility copy-to-clipboard long-presses in message_bubble.dart) that
+/// can't use [BCLongPress] directly.
+void bcHapticFeedback() {
+  if (AppState().boolOf('hapticFeedback')) {
+    HapticFeedback.mediumImpact();
+  }
+}
+
+class BCLongPress extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onDoubleTap;
+  final GestureTapDownCallback? onSecondaryTapDown;
+  final HitTestBehavior behavior;
+
+  const BCLongPress({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.onLongPress,
+    this.onDoubleTap,
+    this.onSecondaryTapDown,
+    this.behavior = HitTestBehavior.opaque,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final gestures = <Type, GestureRecognizerFactory>{};
+
+    if (onTap != null || onSecondaryTapDown != null) {
+      gestures[TapGestureRecognizer] = GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+        TapGestureRecognizer.new,
+        (instance) {
+          instance
+            ..onTap = onTap
+            ..onSecondaryTapDown = onSecondaryTapDown;
+        },
+      );
+    }
+
+    if (onDoubleTap != null) {
+      gestures[DoubleTapGestureRecognizer] =
+          GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(
+        DoubleTapGestureRecognizer.new,
+        (instance) => instance.onDoubleTap = onDoubleTap,
+      );
+    }
+
+    if (onLongPress != null) {
+      gestures[LongPressGestureRecognizer] =
+          GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+        () => LongPressGestureRecognizer(duration: SystemLongPress.duration),
+        (instance) => instance.onLongPress = _onLongPress,
+      );
+    }
+
+    return Semantics(
+      onLongPress: onLongPress != null ? _onLongPress : null,
+      child: RawGestureDetector(behavior: behavior, gestures: gestures, child: child),
+    );
+  }
+
+  void _onLongPress() {
+    bcHapticFeedback();
+    onLongPress!();
+  }
+}

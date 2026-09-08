@@ -5,138 +5,233 @@ SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-![Screenshot](https://github.com/krille-chan/fluffychat/blob/main/assets/banner_transparent.png?raw=true)
+# BareChat
 
-[FluffyChat](https://fluffy.chat) is an open source, nonprofit and cute [[matrix](https://matrix.org)] client written in [Flutter](https://flutter.dev). The goal of the app is to create an easy to use instant messenger which is open source and accessible for everyone.
+**The no-nonsense [Matrix](https://matrix.org) client.**
 
-### Links:
+BareChat is a Matrix client written in [Flutter](https://flutter.dev) on top of
+[`matrix-rust-sdk`](https://github.com/matrix-org/matrix-rust-sdk), reached
+through hand-written `dart:ffi` bindings. No web view, no Electron, no
+JavaScript bridge — a Flutter UI talking directly to the same Rust SDK that
+Element's own clients use.
 
-- 🌐 [[Weblate] Translate FluffyChat into your language](https://hosted.weblate.org/projects/fluffychat/)
-- 🌍 [[m] Join the community](https://matrix.to/#/#fluffy-space:matrix.org)
-- 📰 [[Mastodon] Get updates on social media](https://troet.cafe/@krille)
-- 💝 [[Liberapay] Support FluffyChat development](https://de.liberapay.com/KrilleChritzelius)
+It began as a fork of [FluffyChat](https://github.com/krille-chan/fluffychat)
+and keeps its AGPL license, its Matrix feature depth, and much of its UI
+lineage. What changed is the engine room: the pure-Dart `package:matrix` SDK was
+replaced wholesale by `matrix-rust-sdk` behind a single FFI boundary
+(`lib/barechat/backend/rust_sdk_backend.dart`), and the app layer was rebuilt
+around it in `lib/barechat/`.
 
-<a href='https://ko-fi.com/C1C86VN53' target='_blank'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi5.png?v=3' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
+---
 
-### Screenshots:
+## Privacy
 
-<img src="https://github.com/krille-chan/fluffychat-website/blob/main/src/assets/screenshots/mobile.png?raw=true" height="300">
-<img src="https://github.com/krille-chan/fluffychat-website/blob/main/src/assets/screenshots/desktop.png?raw=true" height="300">
+[PRIVACY.md](PRIVACY.md) states what the app stores, what it sends, and to whom
+— per platform, including the cases where the answer is uncomfortable. On a
+desktop with no keyring, message history is stored unencrypted; that is written
+down there rather than left for someone to discover.
 
-# Features
+## Why
 
-- 📩 Send all kinds of messages, images and files
-- 🎙️ Voice messages
-- 📍 Location sharing
-- 🔔 Push notifications
-- 💬 Unlimited private and public group chats
-- 📣 Public channels with thousands of participants
-- 🛠️ Feature rich group moderation including all matrix features
-- 🔍 Discover and join public groups
-- 🌙 Dark mode
-- 🎨 Material You design
-- 📟 Hides complexity of Matrix IDs behind simple QR codes
-- 😄 Custom emotes and stickers
-- 🌌 Spaces
-- 🔄 Compatible with Element, Nheko, NeoChat and all other Matrix apps
-- 🔐 End to end encryption
-- 🔒 Encrypted chat backup
-- 😀 Emoji verification & cross signing
+- **One Matrix implementation, in Rust.** Sync, E2EE (vodozemac), cross-signing,
+  key backup, and the sqlite store all live in `matrix-rust-sdk` — not in a
+  second, independently-maintained Dart reimplementation of the spec.
+- **Small surface.** No web target, no analytics, no telemetry, no crash
+  reporter phoning home, no Google Play Services — push goes through UnifiedPush.
+- **Every claim is checked.** The `requirements/` tree holds a machine-readable
+  requirement map and a code audit with an explicit verdict and cited evidence
+  for each entry. See [Requirements audit](#requirements-audit) below.
 
-... and much more.
+## Features
 
+- 📩 Messages, images, files, replies, edits, reactions, threads
+- 🔐 End-to-end encryption, emoji verification, cross-signing, encrypted key backup
+- 🎙️ Voice messages · 📹 video & voice calls (WebRTC)
+- 📍 One-shot location pins and live location sharing on an embedded OpenStreetMap view
+- 🔔 Push notifications via UnifiedPush — no Google Play Services dependency
+- 💬 Unlimited private/public group chats, public channels, 🌌 Spaces
+- 🛠️ Full group moderation — power levels, bans, ignores, room settings
+- 🔍 Server-side and local search, message filtering
+- 🌙 Dark mode, OLED pure-black theme, 🎨 Material You dynamic color, custom wallpapers
+- 😄 Custom emotes and sticker packs
+- 🔒 App lock with biometrics
+- 🔄 Interoperable with Element, Nheko, NeoChat, and every other Matrix client
 
-# Installation
+## Platform support
 
-Please visit the website for installation instructions:
+| Platform | State |
+| --- | --- |
+| **Android** | Supported. Primary development and test target. |
+| **Linux** | Supported (x64 + arm64; tar.gz, `.deb`, snap). |
+| **Windows** | Supported. Builds and runs; login/sync/send verified against a live homeserver. Packaging: see [`windows/README-packaging.md`](windows/README-packaging.md). |
+| **iOS / macOS** | Build scaffolding is present and the Rust core cross-compiles, but no release has been produced or verified. Treat as unsupported. |
+| **Web** | **Not supported** — the FFI backend has no web implementation. See [Web](#web-not-supported). |
 
-- https://fluffy.chat
+## Installation
 
-# How to build
+No public release channel exists yet. Build from source (below) until one does.
 
-1. To build FluffyChat you need [Flutter](https://flutter.dev) and [Rust](https://www.rust-lang.org/tools/install)
+## How to build
 
-2. Clone the repo:
+You need [Flutter](https://flutter.dev) `3.44.7` (the version pinned in
+[`.tool_versions.yaml`](.tool_versions.yaml)) and a [Rust](https://www.rust-lang.org/tools/install)
+stable toolchain. The Rust core is built automatically as part of the Flutter
+build on Android, Linux, and Windows — you do not need to run `cargo` yourself.
+
+```bash
+git clone https://github.com/bzdOS/BareChat.git
+cd BareChat
+flutter pub get
+flutter run           # debug, on whatever device is attached
 ```
-git clone https://github.com/krille-chan/fluffychat.git
-cd fluffychat
-```
-3. Choose your target platform below and enable support for it.
-3.1 If you want, enable Googles Firebase Cloud Messaging:
 
-`./scripts/add-firebase-messaging.sh`
-
-4. Debug with: `flutter run`
+Push notifications go through [UnifiedPush](https://unifiedpush.org) only.
+FluffyChat's optional Firebase Cloud Messaging path did not survive the Rust
+rewrite — `scripts/add-firebase-messaging.sh` is kept for reference but no longer
+works, and `android/app/src/main/kotlin/im/barechat/FcmPushService.kt` is
+commented out with no Dart counterpart. No Google Play Services dependency, and
+nothing to enable.
 
 ### Android
 
-* Build with: `flutter build apk`
+```bash
+flutter build apk --release
+```
+
+Release builds are minified and resource-shrunk by R8
+(`android/app/build.gradle.kts`). Signing falls back to a checked-in
+`dummy.keystore` unless you supply your own `android/key.properties`; real
+release signing happens in CI from repository secrets.
+
+### Linux
+
+```bash
+sudo apt install libjsoncpp-dev libsecret-1-dev librhash-dev libwebkit2gtk-4.1-dev lld
+flutter build linux --release
+```
+
+`scripts/build-deb.sh` turns that output into a `.deb`.
+
+### Windows
+
+Needs Visual Studio 2022 with the "Desktop development with C++" workload, plus
+[NASM](https://www.nasm.us/) on `PATH` (`choco install nasm`) — vodozemac's
+assembly backend requires it.
+
+```powershell
+flutter build windows --release
+```
+
+`windows/CMakeLists.txt` drives `cargo build` and installs `barechat_core.dll`
+next to the executable, so no separate Rust step is needed. For zip / installer
+/ MSIX packaging see [`windows/README-packaging.md`](windows/README-packaging.md).
 
 ### iOS / iPadOS
 
-* Have a Mac with Xcode installed, and set up for Xcode-managed app signing
-* If you want automatic app installation to connected devices, make sure you have Apple Configurator installed, with the Automation Tools (`cfgutil`) enabled
-* Set a few environment variables
-    * FLUFFYCHAT_NEW_TEAM: the Apple Developer team that your certificates should live under
-    * FLUFFYCHAT_NEW_GROUP: the group you want App IDs and such to live under (ie: com.example.fluffychat)
-    * FLUFFYCHAT_INSTALL_IPA: set to `1` if you want the IPA to be deployed to connected devices after building, otherwise unset
+* A Mac with Xcode, set up for Xcode-managed app signing
+* For automatic install to connected devices, Apple Configurator with the
+  Automation Tools (`cfgutil`) enabled
+* Environment variables:
+    * `FLUFFYCHAT_NEW_TEAM` — the Apple Developer team your certificates live under
+    * `FLUFFYCHAT_NEW_GROUP` — the group App IDs live under (e.g. `com.example.barechat`)
+    * `FLUFFYCHAT_INSTALL_IPA` — set to `1` to deploy the IPA to connected devices
 * Run `./scripts/build-ios.sh`
 
-### Web
+Untested on this fork — see the platform table above.
 
-* Build with:
-```bash
-./scripts/prepare-web.sh # To install Vodozemac
-flutter build web --release
+### Web (not supported)
+
+BareChat does **not** support `flutter build web`, and running that command will
+fail to compile. The Matrix backend is implemented via hand-written `dart:ffi`
+bindings to `matrix-rust-sdk` (`lib/barechat/backend/rust_sdk_backend.dart`), and
+`dart:ffi` has no implementation on Flutter's web target — nor does `dart:io`,
+which several other modules (voice messages, image download, EXIF stripping,
+account storage) also depend on unconditionally. Reaching either import while
+compiling for web is a hard compile-time failure, not a runtime bug.
+
+Upstream FluffyChat used a pure-Dart Matrix SDK with a separate web bridge
+(`web/native_executor.dart` + vodozemac WASM bindings); that bridge was removed
+as dead code when BareChat moved to the Rust/FFI backend, and was never
+replaced. Supporting web again would mean shipping a real WASM build of
+`matrix-rust-sdk` with a `package:js`-style bridge — a second backend
+implementation, not a small fix. The `web/` directory and its icons/manifest are
+left in place as harmless platform scaffolding, not wired to a working build.
+
+## Architecture
+
+```
+lib/                       Flutter app
+├─ barechat/
+│  ├─ backend/             the FFI boundary — every call into Rust goes here
+│  ├─ features/            feature-level logic (deep links, push, media, …)
+│  ├─ ui/                  BareChat's own screens and widgets
+│  └─ generated/           generated code (feature list, …) — do not hand-edit
+└─ …                       UI inherited from FluffyChat, progressively replaced
+
+native/barechat_core/      Rust crate: cdylib over matrix-rust-sdk
+requirements/              requirement map + code audit (see below)
+test/barechat/             widget/unit tests for the BareChat layer
 ```
 
-* Optionally configure by serving a `config.json` at the same path as fluffychat.
-  An example can be found at `config.sample.json`. All values there are optional.
-  **Please only the values, you really need**. If you e.g. only want
-  to change the default homeserver, then only modify the `defaultHomeserver` key.
+The FFI boundary is deliberately narrow and synchronous-plus-polling: Rust owns
+every long-running task (sync loops, sends, uploads) and Dart polls for
+completion, so no Rust code ever runs on Dart's main isolate and no Dart
+callback is ever invoked from a Rust thread. [`HANDOFF.md`](HANDOFF.md) documents
+the FFI patterns, the async-job convention, and how to add a feature.
 
-### Desktop (Linux, Windows, macOS)
+## Requirements audit
 
-* Enable Desktop support in Flutter: https://flutter.dev/desktop
+`requirements/map/*.xml` states each requirement as Actor–Action–Goal–Verify.
+`requirements/audit/*.xml` gives each one a verdict — `implemented`, `missing`,
+`closed`, or `unclear` — with quoted code evidence and, where relevant, an
+explicit gap. A requirement is only `implemented` when there is evidence it
+actually works, not merely that plausible-looking code exists; anything
+unverified stays `missing`. There is no `partial` verdict: every requirement is
+split until each half can be answered decisively.
 
-#### Install custom dependencies (Linux)
+Current state — **385 requirements: 327 implemented, 42 missing, 10 closed, 6 unclear, 0 partial.**
+
+The `implemented` set is what generates the in-app "What's New" feature list:
 
 ```bash
-sudo apt install libjsoncpp1 libsecret-1-dev libsecret-1-0 librhash0 libwebkit2gtk-4.0-dev lld
+python3 scripts/regen_features.py --write   # audit -> requirements/features.xml
+dart run tool/gen.dart                      # features.xml -> Dart
 ```
 
-* Build with one of these:
+## Tests
+
 ```bash
-flutter build linux --release
-flutter build windows --release
-flutter build macos --release
+flutter test              # unit + widget tests
+flutter analyze lib/barechat/
+cargo test --manifest-path native/barechat_core/Cargo.toml
 ```
 
-## How to run integration tests
+Integration tests need Docker (they spin up a real Synapse homeserver):
 
-You need to have docker installed locally! Run the preparation script before every test run:
-
-```sh
+```bash
 ./scripts/prepare_integration_test.sh
-```
-
-Then run all tests with:
-
-```sh
 flutter test integration_test/mobile_test.dart
 ```
 
+## Contributing
 
-# Special thanks
+See [`CONTRIBUTING.md`](CONTRIBUTING.md). Security issues: [`SECURITY.md`](SECURITY.md).
 
-* <a href="https://github.com/fabiyamada">Fabiyamada</a> is a graphics designer and has made the fluffychat logo and the banner. Big thanks for her great designs.
+## License
 
-* <a href="https://github.com/advocatux">Advocatux</a> has made the Spanish translation with great love and care. He always stands by my side and supports my work with great commitment.
+AGPL-3.0-or-later. See [`LICENSE`](LICENSE) and the per-file `SPDX-FileCopyrightText`
+headers; the repository is [REUSE](https://reuse.software/)-compliant.
 
-* Thanks to MTRNord and Sorunome for developing.
+BareChat is a fork of [FluffyChat](https://github.com/krille-chan/fluffychat) by
+Christian Kußowski and the FluffyChat contributors, and inherits their copyright
+alongside its own.
 
-* Also thanks to all translators and testers! With your help, fluffychat is now available in more than 12 languages.
+## Special thanks
 
-* <a href="https://github.com/madsrh/WoodenBeaver">WoodenBeaver</a> sound theme for the notification sound.
-
-* The Matrix Foundation for making and maintaining the [emoji translations](https://github.com/matrix-org/matrix-spec/blob/main/data-definitions/sas-emoji.json) used for emoji verification, licensed Apache 2.0
+* [Fabiyamada](https://github.com/fabiyamada) — graphics design, the original logo and banner
+* [Advocatux](https://github.com/advocatux) — Spanish translation
+* MTRNord and Sorunome — development
+* Every FluffyChat translator and tester
+* [WoodenBeaver](https://github.com/madsrh/WoodenBeaver) sound theme — notification sound
+* The Matrix Foundation, for the [SAS emoji translations](https://github.com/matrix-org/matrix-spec/blob/main/data-definitions/sas-emoji.json) used in emoji verification (Apache-2.0)
+* The `matrix-rust-sdk` team, whose SDK this app is built on

@@ -1,0 +1,2373 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_CHAT_CONTROLLER
+/// State + operations for a single chat screen.
+///
+/// Holds the message timeline, pagination, composer reply/edit targets,
+/// reactions, search filter and room metadata. The view (BCChatView) is a thin
+/// consumer: it owns TextEditingControllers/ScrollController and shows UI, but
+/// all data mutation and backend calls live here.
+///
+/// Implements ChangeNotifier so the view rebuilds on any change.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart' show MessageQueuedException;
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/voice_usecase.dart';
+import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/barechat/ui/widgets/url_preview.dart';
+import 'package:flutter/foundation.dart';
+
+/// REQ-MEDIA-038 (issue forwarding a selected media message must not drop
+/// its attachment): the outgoing content for forwarding [event] as a new
+/// message — spreads the source event's own content (so `url`/`file`/`info`/
+/// `msgtype` for an image/video/file/location survive the forward) over a
+/// `body`/`msgtype` base so a plain-text event (with no `content` map at
+/// all) still forwards correctly too. A pure function, independent of
+/// [ChatController]/[BareChatBackend], so both the single-message forward
+/// path ([ChatController.forwardMessage]) and the multi-select "Forward
+/// selected" bulk action (chat_view.dart) share exactly one implementation
+/// instead of the bulk path re-deriving (and, previously, getting wrong) its
+/// own text-only version.
+Map<String, dynamic> forwardedContentFor(BCEvent event) {
+  return {
+    'body': event.body ?? '',
+    'msgtype': event.messageType ?? 'm.text',
+    if (event.content != null) ...event.content!,
+  };
+}
+
+/// REQ-MEDIA-044: an `m.image`/`m.video`/`m.file` message's `body` is
+/// [caption] when the sender actually typed one (a real caption, not just
+/// whatever happened to be in the composer — e.g. all-whitespace text is
+/// treated the same as "no caption"), otherwise it falls back to
+/// [filename], matching every send path's pre-existing behavior for a
+/// message with no caption. A pure function so both call sites (a staged
+/// single-image send in chat_view.dart, and any future caller) share one
+/// definition of "what counts as a caption" instead of duplicating the
+/// trim-and-check logic.
+String mediaBodyFor(String filename, String? caption) {
+  final trimmed = caption?.trim();
+  return (trimmed != null && trimmed.isNotEmpty) ? trimmed : filename;
+}
+
+/// Whether the timeline may fetch OpenGraph metadata for links it sees.
+///
+/// This is the whole privacy contract behind the `linkPreviews` setting, so it
+/// is a named function rather than an inline flag read: `prefetchOG`
+/// (url_preview.dart) issues an HTTP GET directly to the linked host — there is
+/// no homeserver-side `/preview_url` indirection to hide behind — so every
+/// prefetch hands that host the user's IP address and a timestamp for a link
+/// somebody *else* chose to send them. Fetching regardless of the setting and
+/// only hiding the resulting card would leave "Show link previews: off" purely
+/// cosmetic, and would let an unsolicited link from a hostile sender confirm
+/// that the message was delivered.
+///
+/// With the setting off, [ChatController.prefetchOGs] fetches nothing at all.
+/// The per-message "Show preview" affordance in message_bubble.dart
+/// (`_CollapsedLinkHint`) does its own on-demand fetch for exactly the one URL
+/// the user tapped, so opting in one link at a time still works.
+bool shouldPrefetchLinkPreviews() => AppState().boolOf('linkPreviews');
+
+/// REQ-MEDIA-044: `msgtype`s whose outgoing content carries an attachment
+/// (`url`/`file`/`info`) that the generic "Edit" action must not silently
+/// drop. Shared by [ChatController.sendText]'s edit branch (to route into
+/// the media-preserving FFI path — see [BareChatBackend.sendEdit]'s
+/// `originalContentJson` param) and message_bubble.dart's action-sheet
+/// label ("Edit caption" vs "Edit"), so the button's own wording matches
+/// what editing that message actually does.
+const kMediaEditMsgTypes = <String>{'m.image', 'm.video', 'm.file', 'm.audio'};
+
+/// REQ-MEDIA-044: the body text to send for an edit of [original] where the
+/// composer currently holds [typedText]. For a media message ([original]'s
+/// `messageType` is one of [kMediaEditMsgTypes]) this composes with
+/// [mediaBodyFor] rather than duplicating its fallback logic: [typedText] is
+/// the caption when it's a real one, otherwise this falls back to
+/// [original]'s own current body (whatever filename or previous caption was
+/// already showing) instead of sending an empty caption — the same "no
+/// caption" convention [mediaBodyFor] already applies on a fresh send,
+/// reused here so clearing the caption box mid-edit can't blank out the
+/// message's `body` (required, non-optional, in every media msgtype's
+/// content). Any other msgtype (plain text/emote/notice) has no filename to
+/// fall back to, so [typedText] is used as-is, whitespace and all — same as
+/// before this fix.
+String editBodyFor(BCEvent original, String typedText) {
+  if (!kMediaEditMsgTypes.contains(original.messageType)) return typedText;
+  return mediaBodyFor(original.body ?? '', typedText);
+}
+
+/// REQ-E2EE-010: content JSON for a reply composed while a self-destruct
+/// timer is armed. Closes half of this requirement's previous scope-cut gap
+/// ("replies ... are not wired to carry an expiry") — sendText's plain-
+/// compose branch could already stamp `io.barechat.self_destruct` because it
+/// falls back to the generic `sendMessage(json)` FFI entry point, but
+/// `BareChatBackend.sendReply` (native `barechat_send_reply`) builds its
+/// content via a fixed Ruma `md_content()` + `.with_relation()` builder with
+/// no room for an extra custom top-level field, so a reply had no way to
+/// carry one. The fix reuses the same generic `sendMessage(json)` path for
+/// this one case, building the `m.relates_to.m.in_reply_to` relation by
+/// hand instead of relying on the native reply builder. BareChat's own
+/// reply-quote preview (widgets/message_bubble.dart, via
+/// `BCEvent.threadRoot`) reads that relation purely from content JSON — see
+/// `models.dart`'s doc comment on `threadRoot` — never from an HTML
+/// `<mx-reply>` fallback, so this renders identically to a native-path
+/// reply from BareChat's own point of view; the one honest difference is no
+/// plain-text/HTML quote fallback body for a non-BareChat client (a minor
+/// nuance on top of a feature that is already a BareChat-only convention,
+/// not a spec-guaranteed one — see `BCEvent.selfDestructAt`'s doc comment).
+/// A pure function (mirroring [forwardedContentFor] above) so it's unit-
+/// testable without a live backend.
+Map<String, dynamic> selfDestructReplyContent({
+  required String text,
+  required String replyToEventId,
+  required int expiresAtMs,
+  Map<String, dynamic>? mentions,
+}) {
+  final mentionsEntry = mentions == null ? null : {'m.mentions': mentions};
+  return {
+    'body': text,
+    'msgtype': 'm.text',
+    'm.relates_to': {
+      'm.in_reply_to': {'event_id': replyToEventId},
+    },
+    ...?mentionsEntry,
+    BCEvent.selfDestructContentKey: {'expires_at': expiresAtMs},
+  };
+}
+
+class ChatController extends ChangeNotifier {
+  final String roomId;
+  final BareChatBackend _backend;
+
+  ChatController(this.roomId, this._backend) {
+    // REQ-CHAT-001/009/019/035: this used to call loadMessages() on every
+    // sync tick, which only ever paginates BACKWARD from `nextToken`
+    // (native/barechat_core/src/lib.rs's barechat_get_messages is
+    // Direction::Backward-only) and prepends whatever page comes back to
+    // the front of `events` — the "newest" position by this file's own
+    // convention (see `lastEventId`). Once a room had more than one page
+    // of history loaded, that meant every live sync tick fetched an OLDER
+    // page of history and spliced it in as if it were the newest content,
+    // corrupting chronological order; a message from another user/device
+    // was never actually re-fetched by this path at all, so it only ever
+    // appeared after the room was closed and reopened.
+    //
+    // Fixed by using [BCRoom.newEvents] (this tick's real, already-fetched
+    // timeline delta for the room — no extra network round-trip) via
+    // [mergeIncomingEvents] instead of re-paginating. Side effects that
+    // used to run unconditionally on every tick (mark-read, cancel
+    // notification, OG prefetch) now only run when something was actually
+    // merged, which also fixes REQ-CHAT-035's "repaints every ~1s" flicker
+    // complaint: notifyListeners() only fires when typing state or the
+    // timeline itself actually changed.
+    _syncSub = _backend.onSync.listen((result) {
+      final room = result.rooms.where((r) => r.id == roomId).firstOrNull;
+      if (room == null) return;
+      final newTyping = room.typingUserIds.where((u) => u != _backend.userId).toList();
+      final typingChanged = !listEquals(typingUserIds, newTyping);
+      typingUserIds = newTyping;
+      final before = events.length;
+      events = mergeIncomingEvents(events, room.newEvents);
+      final eventsChanged = events.length != before;
+      // REQ-CHAT-064/065: every sync tick is also this app's own signal to
+      // re-check what the backend's durable send queue still has pending —
+      // see _reconcilePendingSends's own doc comment for why this can't
+      // just rely on this in-memory `events` list surviving on its own.
+      unawaited(_reconcilePendingSends());
+      if (eventsChanged) {
+        _sweepSelfDestructed(notify: false);
+        if (events.isNotEmpty) {
+          if (AppState().boolOf('sendReadReceipts')) {
+            _backend.markRead(roomId, events.first.id);
+          }
+          _backend.cancelRoomNotification(roomId);
+        }
+        prefetchOGs();
+      }
+      // REQ-E2EE-020: every sync tick already delivers this room's current
+      // `isEncrypted` — [_applyEncryptionState] is the same single place
+      // [loadRoomInfo] uses below, so this open chat screen's encryption
+      // state can no longer go stale for its entire lifetime just because
+      // no explicit loadRoomInfo() call happens to run again (the real-world
+      // case this requirement's audit found: one client enables encryption,
+      // the other accepts the resulting invite, and the server's own
+      // `m.room.encryption` state event lands on both as an ordinary sync
+      // update with no app restart or manual refresh).
+      final encryptionChanged = _applyEncryptionState(room);
+      if (typingChanged || eventsChanged || encryptionChanged) notifyListeners();
+    });
+    // REQ-E2EE-010: local expiry check for self-destruct messages — see
+    // BCEvent.selfDestructContentKey for why this has to be a client-side
+    // poll rather than a server push (Matrix has no TTL/expiry event).
+    // Ticks every second but only does any work (including notifyListeners,
+    // to refresh the visible countdown) when at least one currently-loaded
+    // event actually carries a timer, so normal chats pay nothing for this.
+    _selfDestructTicker = Timer.periodic(const Duration(seconds: 1), (_) => _sweepSelfDestructed());
+  }
+
+  StreamSubscription? _syncSub;
+  Timer? _selfDestructTicker;
+
+  // ── timeline ─────────────────────────────────────────────────────
+  List<BCEvent> events = [];
+  String? nextToken;
+  bool loading = true;
+  bool loadingMore = false;
+  bool hasMore = true;
+  String? roomName;
+  String? roomTopic;
+  String? roomAvatar;
+  String? fullyRead;
+  bool isEncrypted = false;
+  // REQ-ROOM-010: whether the room this chat screen displays is itself a
+  // space (a space has its own m.room.message-capable chat, distinct from
+  // browsing its contents via BCSpaceBrowser) — lets the view render a
+  // visible "Space" indicator so a space's own chat doesn't look identical
+  // to an ordinary room's chat once opened.
+  bool isSpace = false;
+  List<String> pinnedEventIds = [];
+  List<String> typingUserIds = [];
+
+  // REQ-ROOM-014: room upgrade / tombstone. `m.room.tombstone` (empty state
+  // key) points a superseded room at its successor via `replacement_room`.
+  String? tombstoneReplacementRoomId;
+  String? tombstoneMessage;
+
+  /// REQ-ROOM-014: set when the most recent [loadMessages] call failed —
+  /// e.g. an unknown/unsupported room version, which matrix-rust-sdk
+  /// reports by throwing rather than returning an empty page. Previously
+  /// this was only logged via `debugPrint` (invisible to the user), and the
+  /// view rendered the exact same "No messages yet" empty state for a
+  /// genuinely-empty room and one that failed to load for any reason —
+  /// this field lets the view distinguish the two and explain what
+  /// happened. Cleared on the next successful load.
+  String? loadError;
+
+  // ── composer / actions ───────────────────────────────────────────
+  BCEvent? replyTo;
+  BCEvent? editing;
+  bool selectionMode = false;
+  final Set<String> selected = {};
+  String searchQuery = '';
+  bool searchMode = false;
+
+  /// REQ-E2EE-010: self-destruct timer armed for the next outgoing plain
+  /// text message(s). Deliberately sticky rather than one-shot — like
+  /// "hold to record" or "send on Enter", it stays selected across sends
+  /// until the user explicitly turns it off from the composer, so several
+  /// disappearing messages can be sent in a row without re-arming each
+  /// time. Only applied by [sendText]'s plain-send path (not to
+  /// edits/replies — see that method for why).
+  Duration? selfDestructTimer;
+
+  void setSelfDestructTimer(Duration? timer) {
+    selfDestructTimer = timer;
+    notifyListeners();
+  }
+
+  // ── preview cache ────────────────────────────────────────────────
+  // REQ-CHAT-056: one entry per URL found in the message (not just the
+  // first) — a message with several links gets a preview per link instead
+  // of at most one overall.
+  final Map<String, List<OGData>> ogCache = {};
+
+  String? get userId => _backend.userId;
+
+  bool isOutgoing(BCEvent e) => e.senderId == _backend.userId;
+
+  // ── power levels (REQ-MOD-003) ──────────────────────────────────────
+  /// True once [_loadPowerLevels] has resolved (successfully or not) — lets
+  /// the view avoid flashing the moderator "Delete others' messages" affordance
+  /// on for a moment before this loads.
+  bool powerLevelsLoaded = false;
+
+  /// Whether this user's own room power level meets the `redact` threshold
+  /// from the room's `m.room.power_levels` state event, i.e. whether the
+  /// Matrix server will actually accept a redaction of *another* member's
+  /// event from this user — not just their own. Drives whether
+  /// [BCMessageBubble]'s "Delete" menu item is shown for messages this user
+  /// didn't send (REQ-MOD-003's "a room moderator or administrator" actor).
+  /// Deliberately not used to *hide* the option for insufficient power on
+  /// the user's own messages — that path (`isOutgoing`) is unconditional,
+  /// matching every other permission-gated action in this app
+  /// (kick/ban/setPowerLevel in member_list.dart): the UI always offers the
+  /// action and lets the homeserver's own permission check be the real
+  /// enforcement, surfacing a "Delete failed" error if it's rejected.
+  bool canRedactOthers = false;
+
+  /// Loads the room's `m.room.power_levels` content via the same generic
+  /// `getStateEvent` FFI call [_loadTombstone] already uses for
+  /// `m.room.tombstone`, and computes [canRedactOthers] from it. Matrix spec
+  /// defaults used when a key is absent: `redact` = 50, `users_default` = 0
+  /// (see the spec's m.room.power_levels event schema).
+  Future<void> loadPowerLevels() async {
+    try {
+      final raw = await _backend.getStateEvent(roomId, 'm.room.power_levels');
+      final myLevel = parseOwnPowerLevel(raw, _backend.userId);
+      final redactLevel = parseRedactPowerLevel(raw);
+      canRedactOthers = myLevel >= redactLevel;
+    } catch (e) {
+      debugPrint('Failed to load power levels: $e');
+      canRedactOthers = false;
+    }
+    powerLevelsLoaded = true;
+    notifyListeners();
+  }
+
+  // ── custom emoji (REQ-EMOJI-006/REQ-EMOJI-019) ──────────────────────
+  /// This room's MSC2545 image-pack shortcode → `mxc://` URL map (already
+  /// usage-filtered by [parseCustomEmojiPack] to entries eligible for
+  /// inline-in-text use), threaded down to every [BCMessageBubble] in this
+  /// room so a `:shortcode:` token in a message body can resolve to the
+  /// real inline image instead of only ever being literal, unrendered text.
+  /// Empty (not null) both before this loads and when the room genuinely
+  /// has no image pack — [BCMessageBubble] treats "no known custom emoji"
+  /// identically either way, so there's no separate "still loading" state
+  /// to thread through.
+  Map<String, String> customEmoji = const {};
+
+  /// Loads [customEmoji] via `getRoomImagePack`/`getUserImagePack`
+  /// (barechat_get_room_image_pack/barechat_get_user_image_pack — both local
+  /// sync-cache reads, not live network round trips, same as
+  /// [_loadTombstone]/[loadPowerLevels]'s own `getStateEvent` calls) so a
+  /// room's AND the caller's own account-wide custom emoji are both known as
+  /// soon as the room is opened, not only once the user has separately
+  /// opened the sticker/emoji picker (see StickerService.loadPacks' own doc
+  /// comment for that older, narrower on-demand-only behavior this
+  /// deliberately doesn't share). See [mergeCustomEmojiPacks] for the
+  /// room-vs-user precedence on a shortcode collision.
+  Future<void> loadCustomEmoji() async {
+    try {
+      final roomRaw = await _backend.getRoomImagePack(roomId);
+      final userRaw = await _backend.getUserImagePack();
+      customEmoji = mergeCustomEmojiPacks(roomPackRaw: roomRaw, userPackRaw: userRaw);
+    } catch (e) {
+      debugPrint('Failed to load custom emoji: $e');
+      customEmoji = const {};
+    }
+    notifyListeners();
+  }
+
+  // ── ignored users (REQ-MOD-002) ─────────────────────────────────────
+  /// The caller's current `m.ignored_user_list`, as Matrix user ids. Used by
+  /// [filteredEvents] to hide an ignored user's messages from the timeline —
+  /// previously this app tracked ignore/unignore as real account data
+  /// (member_list.dart's Ignore/Unignore actions, backed by genuine
+  /// matrix-sdk `account().ignore_user`/`unignore_user` calls) but never
+  /// actually filtered anything with it: the timeline is built from the raw
+  /// `/messages` REST response (see `barechat_get_messages`), which carries
+  /// no such filtering, unlike matrix-sdk-ui's Timeline widget (not used
+  /// here).
+  Set<String> ignoredUserIds = {};
+
+  /// Loads [ignoredUserIds] from `getIgnoredUsers()`. Called from
+  /// [loadRoomInfo], which BCChatView.initState already calls right after
+  /// constructing this controller (so a room entered after already having
+  /// ignored someone filters correctly from the first render) and which
+  /// the manual refresh button and a few other lifecycle points call again
+  /// later, so a *new* ignore/unignore made mid-session (from
+  /// member_list.dart, a different screen) is picked up without needing to
+  /// recreate this controller.
+  Future<void> loadIgnoredUsers() async {
+    try {
+      ignoredUserIds = (await _backend.getIgnoredUsers()).toSet();
+    } catch (e) {
+      debugPrint('Failed to load ignored users: $e');
+    }
+    notifyListeners();
+  }
+
+  List<BCEvent> get filteredEvents {
+    Iterable<BCEvent> result = events;
+    // REQ-MOD-002: hide messages from anyone on the ignore list. Unlike the
+    // two toggles below, this one has no setting to disable — ignoring
+    // someone is already an explicit, deliberate per-user action, unlike a
+    // blanket "hide state events" preference.
+    if (ignoredUserIds.isNotEmpty) {
+      result = result.where(
+        (e) => e.senderId == null || !ignoredUserIds.contains(e.senderId),
+      );
+    }
+    // REQ-THEME-011 (FC #615): "Hide unimportant state events" — filter room
+    // state noise (member joins/leaves, name/topic/avatar/power-level
+    // changes, ...) out of the rendered timeline. Search already excludes
+    // these unconditionally (FC #1999, see filterSearchResults), so this
+    // only changes the plain (non-search) view.
+    if (AppState().boolOf('hideStateEvents')) {
+      result = result.where((e) => !isUnimportantStateEvent(e));
+    }
+    // REQ-CHAT-057 (FC #765): a narrower, independent toggle — every event
+    // isAccountEvent matches (m.room.member/third_party_invite) is already
+    // covered by isUnimportantStateEvent above, so this only has an
+    // additional effect when hideStateEvents is off and the user wants to
+    // hide *just* join/leave/invite noise without the broader filter.
+    if (AppState().boolOf('hideAccountEvents')) {
+      result = result.where((e) => !isAccountEvent(e));
+    }
+    if (searchQuery.isNotEmpty) {
+      result = filterSearchResults(result.toList(), searchQuery);
+    }
+    return result.toList();
+  }
+
+  /// REQ-CHAT-058: currently-loaded events grouped by their real Matrix
+  /// thread root (`m.relates_to.rel_type == "m.thread"`), oldest-first
+  /// within each thread — the data source for both the "N replies" summary
+  /// under a thread root in the main timeline and the thread view itself.
+  /// Only reflects threads with at least one reply *currently loaded* in
+  /// [events] (see [BCThreadView]'s own gap note about older, not-yet-loaded
+  /// replies).
+  Map<String, List<BCEvent>> groupedThreadReplies() => groupThreadReplies(events);
+
+  /// REQ-CHAT-058: send [text] as a reply within the thread rooted at
+  /// [rootEventId]. [latestInThread] should be the most recent event
+  /// already in the thread (or the root itself, if it has no replies yet)
+  /// — carried as `m.in_reply_to` per the spec's "fallback" mechanism, so
+  /// clients with no thread support still show a sane linear reply chain.
+  Future<String?> sendThreadReply(String rootEventId, String latestInThread, String text) async {
+    // REQ-CHAT-045: a thread reply can mention someone too. This path goes
+    // through the generic sendMessage(json) call below (not the sendReply
+    // FFI helper), so `m.mentions` is just another inline content field —
+    // no native-side change needed here, unlike the sendEdit/sendReply
+    // branches in sendText above.
+    final mentions = await _buildMentions(text);
+    final content = {
+      'body': text,
+      'msgtype': 'm.text',
+      ...?(mentions != null ? {'m.mentions': mentions} : null),
+      'm.relates_to': {
+        'rel_type': 'm.thread',
+        'event_id': rootEventId,
+        'is_falling_back': true,
+        'm.in_reply_to': {'event_id': latestInThread},
+      },
+    };
+    final eventId = await _backend.sendMessage(roomId, jsonEncode(content));
+    if (eventId != null) {
+      events.insert(0, BCEvent(
+        eventId, senderId: _backend.userId,
+        body: text, messageType: 'm.text', content: content,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      ));
+      notifyListeners();
+    }
+    return eventId;
+  }
+
+  Map<String, List<BCEvent>> groupedReactions() {
+    final map = <String, List<BCEvent>>{};
+    for (final ev in events) {
+      if (ev.eventType == 'm.reaction') {
+        final relatesTo = ev.content?['m.relates_to'] as Map<String, dynamic>?;
+        final targetId = relatesTo?['event_id']?.toString();
+        if (targetId != null) map.putIfAbsent(targetId, () => []).add(ev);
+      }
+    }
+    return map;
+  }
+
+  int get loadedCount => events.length;
+
+  String? get lastEventId => events.isNotEmpty ? events.first.id : null;
+
+  int get reactionCount =>
+      events.where((e) => e.eventType == 'm.reaction').length;
+
+  bool get hasMedia => events.any((e) {
+    final t = e.messageType;
+    return t == 'm.image' || t == 'm.file' || t == 'm.audio' || t == 'm.video';
+  });
+
+  List<BCEvent> get myMessages => events.where(isOutgoing).toList();
+
+  /// REQ-E2EE-020: the single place [isEncrypted] is ever written, from
+  /// either an explicit [loadRoomInfo] read or a live sync tick's already-
+  /// delivered [BCRoom] (see the `onSync` listener above) — so the two call
+  /// sites can't drift apart the way they used to, when only [loadRoomInfo]
+  /// ever touched this field and a room's encryption state could flip true
+  /// via nothing but a sync update while the open chat screen kept showing
+  /// whatever it read at the last explicit refresh. Returns whether the
+  /// value actually changed, so callers can fold that into their own
+  /// notifyListeners() gating instead of firing on every tick unconditionally.
+  bool _applyEncryptionState(BCRoom? room) {
+    final next = room?.isEncrypted ?? false;
+    if (next == isEncrypted) return false;
+    isEncrypted = next;
+    return true;
+  }
+
+  // ── loading ──────────────────────────────────────────────────────
+  Future<void> loadRoomInfo() async {
+    try {
+      final room = await _backend.getRoom(roomId);
+      roomName = room?.name;
+      roomTopic = room?.topic;
+      roomAvatar = room?.avatarUrl;
+      fullyRead = room?.fullyRead;
+      _applyEncryptionState(room);
+      isSpace = room?.isSpace ?? false;
+      pinnedEventIds = room?.pinnedEventIds ?? [];
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to load room info: $e');
+    }
+    await _loadTombstone();
+    await loadPowerLevels();
+    await loadIgnoredUsers();
+    await loadCustomEmoji();
+  }
+
+  /// REQ-ROOM-014: read `m.room.tombstone` (if any) so the view can offer a
+  /// "follow the upgrade" banner. `getStateEvent` already merges an
+  /// event-type's content into one JSON object (see barechat_get_state_event)
+  /// — for tombstone there's at most one such event (empty state key).
+  Future<void> _loadTombstone() async {
+    try {
+      final raw = await _backend.getStateEvent(roomId, 'm.room.tombstone');
+      final tombstone = parseTombstone(raw);
+      tombstoneReplacementRoomId = tombstone.replacementRoomId;
+      tombstoneMessage = tombstone.message;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to load tombstone state: $e');
+    }
+  }
+
+  Future<void> loadMessages() async {
+    try {
+      final isInitialLoad = nextToken == null;
+      final result = await _backend.getMessages(roomId, from: nextToken, limit: 30);
+      if (isInitialLoad) {
+        events = result.events;
+      } else {
+        events = appendOlderPage(events, result.events);
+      }
+      hasMore = result.end.isNotEmpty;
+      nextToken = result.end;
+      loading = false;
+      loadingMore = false;
+      loadError = null;
+      // REQ-E2EE-010: hide (and, if we're the sender, redact) anything that
+      // already expired while it wasn't loaded — e.g. self-destructing
+      // history just paged in via loadMore(), or the 1s ticker hasn't run
+      // yet since this reload. _sweepSelfDestructed's own notifyListeners
+      // is skipped here since the call right below already covers it.
+      _sweepSelfDestructed(notify: false);
+      // REQ-CHAT-064/065: on the initial load (room just opened), restore
+      // any message that's still durably queued but wasn't confirmed sent
+      // before — `events` was JUST replaced wholesale from server history
+      // above, which is exactly the moment that used to silently drop it.
+      // Not run on a `loadMore()` older-history page: pending sends are
+      // always "now", never part of older history.
+      if (isInitialLoad) unawaited(_reconcilePendingSends());
+      notifyListeners();
+      if (events.isNotEmpty) {
+        if (AppState().boolOf('sendReadReceipts')) {
+          _backend.markRead(roomId, events.first.id);
+        }
+        _backend.cancelRoomNotification(roomId);
+      }
+      prefetchOGs();
+    } catch (e) {
+      debugPrint('Failed to load messages: $e');
+      loading = false;
+      loadingMore = false;
+      loadError = describeLoadError(e);
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadMore() async {
+    if (loadingMore || !hasMore) return;
+    loadingMore = true;
+    notifyListeners();
+    await loadMessages();
+  }
+
+  /// REQ-CHAT-056: fetches OG metadata for every URL in each message (via
+  /// [extractUrls]), not just the first — [ogCache] ends up holding one
+  /// [OGData] per successfully-fetched URL, in the order the URLs appear in
+  /// the body, so a message with several links can show a preview card per
+  /// link instead of at most one overall.
+  ///
+  /// Gated on the `linkPreviews` setting, and deliberately so: fetching OG
+  /// metadata means this client issues an HTTP GET straight to whatever host
+  /// a *received* message linked to (see `prefetchOG` in url_preview.dart —
+  /// there is no homeserver-side `/preview_url` indirection), which hands that
+  /// host the user's IP address and a timestamp. Doing that for every link in
+  /// every message that merely scrolled past, while the UI honours the setting
+  /// by hiding the card, would make "Show link previews: off" cosmetic — an
+  /// unsolicited link from a hostile sender would still phone home. With the
+  /// setting off nothing is fetched here at all; the per-message "tap to show
+  /// this one" affordance (`_CollapsedLinkHint` in message_bubble.dart) does
+  /// its own on-demand fetch, so opting in stays possible one link at a time.
+  void prefetchOGs() {
+    if (!shouldPrefetchLinkPreviews()) return;
+    for (final ev in events) {
+      final urls = extractUrls(ev.body ?? '');
+      if (urls.isEmpty) continue;
+      // Re-run per event until every URL currently in the body has at
+      // least been *attempted* — mirrors the old single-URL behavior's
+      // "only skip once we've already got something for this event".
+      final already = ogCache[ev.id] ?? const [];
+      if (already.length >= urls.length) continue;
+      for (final url in urls) {
+        if (already.any((o) => o.url == url)) continue;
+        final cached = fetchOG(url);
+        if (cached != null) {
+          ogCache.putIfAbsent(ev.id, () => []).add(cached);
+        } else {
+          prefetchOG(url).then((_) {
+            final og = fetchOG(url);
+            if (og != null) {
+              final list = ogCache.putIfAbsent(ev.id, () => []);
+              if (!list.any((o) => o.url == url)) list.add(og);
+              notifyListeners();
+            }
+          });
+        }
+      }
+    }
+  }
+
+  // ── composer operations ──────────────────────────────────────────
+  Map<String, dynamic> replyContent() {
+    if (replyTo == null) return {};
+    return {'m.relates_to': {'m.in_reply_to': {'event_id': replyTo!.id}}};
+  }
+
+  /// REQ-CHAT-025: a monotonic counter folded into every optimistic
+  /// outgoing event's temporary id, alongside the wall-clock timestamp —
+  /// belt-and-suspenders uniqueness so two rapid-fire sends (issue #1691,
+  /// "10 messages in rapid succession") can never generate the same temp
+  /// id even if the host clock's resolution isn't fine enough to tell two
+  /// back-to-back calls apart (this matters for tests, which have no real
+  /// scheduler delay between two synchronous calls).
+  int _outgoingSeq = 0;
+
+  /// Inserts a new optimistic outgoing text event and returns the actual
+  /// [BCEvent] object (not just its id), so [sendText] can find and update
+  /// *this specific* bubble once the send resolves — see [sendText]'s own
+  /// comment on why `events.first` used to be wrong for this.
+  BCEvent addOutgoing(String text, BCEventStatus status) {
+    final event = BCEvent(
+      'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
+      senderId: _backend.userId,
+      body: text, messageType: 'm.text',
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+      status: status,
+    );
+    events.insert(0, event);
+    notifyListeners();
+    return event;
+  }
+
+  /// Insert a locally-created event (e.g. location) and clear reply target.
+  void addLocalEvent(BCEvent event) {
+    events.insert(0, event);
+    replyTo = null;
+    notifyListeners();
+  }
+
+  void startReply(BCEvent e) {
+    replyTo = e;
+    editing = null;
+    notifyListeners();
+  }
+
+  void startEdit(BCEvent e) {
+    editing = e;
+    replyTo = null;
+    notifyListeners();
+  }
+
+  void cancelReply() {
+    replyTo = null;
+    notifyListeners();
+  }
+
+  void cancelEdit() {
+    editing = null;
+    notifyListeners();
+  }
+
+  Future<void> sendText(String text) async {
+    if (editing != null) {
+      // REQ-CHAT-011: preserve the original event's msgtype across the edit
+      // (e.g. m.emote/m.notice) instead of always downgrading to m.text.
+      final editMsgtype = editing!.messageType ?? 'm.text';
+      // REQ-MEDIA-044: for a media message, [text] is a caption, not the
+      // whole body — editBodyFor composes with mediaBodyFor so clearing the
+      // caption box falls back to the message's current body instead of
+      // sending an empty one.
+      final editBody = editBodyFor(editing!, text);
+      try {
+        // REQ-CHAT-045: an edit can mention someone new too, not just a
+        // freshly-composed message.
+        final editMentions = await _buildMentions(editBody);
+        // REQ-MEDIA-044: the native side needs the original event's own
+        // url/file/info to build a media-preserving replacement — without
+        // this, editing an image/video/file/audio message's caption used to
+        // silently convert it into a text-only replacement server-side,
+        // losing the attachment. Only sent (and only required) for a media
+        // msgtype; null for a plain text/emote/notice edit.
+        final originalContentJson = kMediaEditMsgTypes.contains(editMsgtype) && editing!.content != null
+            ? jsonEncode(editing!.content)
+            : null;
+        await _backend.sendEdit(
+          roomId, editing!.id, editBody,
+          msgtype: editMsgtype,
+          mentionsJson: editMentions != null ? jsonEncode(editMentions) : null,
+          originalContentJson: originalContentJson,
+        );
+        events.remove(editing);
+        events.insert(0, BCEvent(
+          editing!.id, senderId: _backend.userId,
+          body: editBody, messageType: editMsgtype,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          // REQ-MEDIA-044: keep the attachment's url/file/info in the local
+          // optimistic echo too — without this, editing a media message's
+          // caption made THIS device's own timeline immediately drop the
+          // image/video/file locally (falling back to a bare-text bubble)
+          // even before the fix above, since content: was never carried
+          // through here regardless of what the server actually stored.
+          content: editing!.content,
+        ));
+        editing = null;
+        notifyListeners();
+      } catch (e) {
+        debugPrint('Edit failed: $e');
+      }
+      return;
+    }
+
+    if (replyTo != null) {
+      try {
+        // REQ-CHAT-045: a mention inside a reply now attaches m.mentions
+        // too, not just on the plain-compose path.
+        final replyMentions = await _buildMentions(text);
+        final replyToId = replyTo!.id;
+        // REQ-E2EE-010: a reply composed while a self-destruct timer is
+        // armed now carries the same absolute-expiry field a plain message
+        // does — see selfDestructReplyContent's doc comment above for why
+        // this needs the generic sendMessage(json) path instead of
+        // sendReply for this one case.
+        final selfDestructAfter = selfDestructTimer;
+        final expiresAtMs = selfDestructAfter != null
+            ? DateTime.now().add(selfDestructAfter).millisecondsSinceEpoch
+            : null;
+        String? eventId;
+        Map<String, dynamic>? localContent;
+        if (expiresAtMs != null) {
+          localContent = selfDestructReplyContent(
+            text: text, replyToEventId: replyToId, expiresAtMs: expiresAtMs, mentions: replyMentions,
+          );
+          eventId = await _backend.sendMessage(roomId, jsonEncode(localContent));
+        } else {
+          eventId = await _backend.sendReply(
+            roomId, replyToId, text,
+            mentionsJson: replyMentions != null ? jsonEncode(replyMentions) : null,
+          );
+          // REQ-CHAT-042 fix ("the reply mention does not flicker on
+          // send"): without `m.relates_to.m.in_reply_to` here, this
+          // optimistic local echo has no `threadRoot` (see
+          // BCEvent.threadRoot), so BCMessageBubble's reply-quote block
+          // (_replyQuote) doesn't render at all on the very first frame —
+          // it only appeared once a full room reload replaced this thin
+          // local event with the real one from the server, since the
+          // sync-tick merge path (mergeIncomingEvents) dedupes by event id
+          // and never updates an already-known id's content. That pop-in
+          // (no quote, then suddenly a quote/mention once reloaded) is
+          // exactly the flicker the requirement calls out. sendThreadReply
+          // just below already builds this correctly for thread replies;
+          // this plain (non-thread) reply path was the one missing it.
+          localContent = {
+            'm.mentions': ?replyMentions,
+            'm.relates_to': {'m.in_reply_to': {'event_id': replyToId}},
+          };
+        }
+        if (eventId != null) {
+          events.insert(0, BCEvent(
+            eventId, senderId: _backend.userId,
+            body: text, messageType: 'm.text',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            content: localContent,
+          ));
+          replyTo = null;
+          notifyListeners();
+        }
+      } catch (e) {
+        debugPrint('Reply failed: $e');
+      }
+      return;
+    }
+
+    // REQ-CHAT-025 (issue #1691, "Fluffychat Hangs" under rapid-fire
+    // sends): keep a handle on THIS call's own optimistic bubble. Every
+    // status update below looks it up via `events.indexOf(outgoing)`
+    // (BCEvent's `==` is id+senderId-based, and this event's temp id is
+    // guaranteed unique — see addOutgoing) instead of blindly touching
+    // `events.first`, which broke the moment a second sendText() call
+    // could be in flight at the same time: whichever call's network
+    // round-trip happened to resolve first would find the OTHER call's
+    // more-recently-inserted bubble sitting at index 0 and overwrite it
+    // with its own (wrong) result, corrupting that other message's status/
+    // event id with no way to detect it happened.
+    final outgoing = addOutgoing(text, BCEventStatus.sending);
+    // REQ-E2EE-010: tag the content with an absolute expiry when a
+    // self-destruct timer is armed (see BCEvent.selfDestructContentKey).
+    // Forces the full sendMessage(json) path below (like html/mentions
+    // already do) instead of the plain sendTextMessage fast path, since
+    // that one has no way to carry a custom content field.
+    final selfDestructAfter = selfDestructTimer;
+    final expiresAtMs = selfDestructAfter != null
+        ? DateTime.now().add(selfDestructAfter).millisecondsSinceEpoch
+        : null;
+    final selfDestructField = expiresAtMs != null
+        ? {BCEvent.selfDestructContentKey: {'expires_at': expiresAtMs}}
+        : null;
+    try {
+      String? eventId;
+      final html = markdownToHtml(text);
+      final mentions = await _buildMentions(text);
+      if (html != null || mentions != null || selfDestructField != null) {
+        eventId = await _backend.sendMessage(roomId, jsonEncode({
+          'body': text, 'msgtype': 'm.text',
+          if (html != null) ...{
+            'format': 'org.matrix.custom.html', 'formatted_body': html,
+          },
+          'm.mentions': ?mentions,
+          ...?selfDestructField,
+        }));
+      } else {
+        eventId = await _backend.sendTextMessage(roomId, text);
+      }
+      if (eventId != null) {
+        final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+          eventId!, senderId: _backend.userId,
+          body: text, messageType: 'm.text',
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          status: BCEventStatus.sent,
+          content: selfDestructField,
+        ));
+        if (replaced) notifyListeners();
+      }
+    } catch (e) {
+      // REQ-CHAT-064/065: a message the backend could only durably queue
+      // (offline, or a recoverable send error — matrix-sdk's own persisted
+      // send queue, see MessageQueuedException's own doc comment) is NOT
+      // the same fact as one that's actually been given up on. Marking it
+      // `error` here would be exactly the bug this fix closes: the old
+      // code treated every failure identically, and that bubble had no
+      // persisted counterpart at all, so it silently vanished the moment
+      // the room was reopened. `queued` bubbles are re-discovered on the
+      // next `loadMessages()`/sync-tick reconciliation (see
+      // _reconcilePendingSends) via the backend's own durable queue, not
+      // from this in-memory list surviving.
+      final status = e is MessageQueuedException ? BCEventStatus.queued : BCEventStatus.error;
+      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+        outgoing.id, senderId: _backend.userId,
+        body: text, messageType: 'm.text',
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+        status: status,
+      ));
+      if (replaced) notifyListeners();
+      debugPrint('Send failed: $e');
+    }
+  }
+
+  /// REQ-CHAT-045: build the `m.mentions` field (the structured,
+  /// intentional-mentions metadata Matrix added alongside the legacy
+  /// display-name-in-body convention — see #2945) for [text], by matching
+  /// `@<token>` substrings against the room's current member list (by
+  /// display name or MXID local part) plus a literal `@room`. Returns null
+  /// when [text] mentions no one, so the caller can skip attaching the
+  /// field entirely rather than sending an empty one.
+  Future<Map<String, dynamic>?> _buildMentions(String text) async {
+    if (!text.contains('@')) return null;
+    final userIds = mentionedUserIds(text, await _safeMembers());
+    final roomMention = text.contains('@room');
+    if (userIds.isEmpty && !roomMention) return null;
+    return {
+      if (userIds.isNotEmpty) 'user_ids': userIds,
+      if (roomMention) 'room': true,
+    };
+  }
+
+  Future<List<BCUser>> _safeMembers() async {
+    try {
+      return await _backend.getMembers(roomId);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// REQ-CHAT-045 (#2945, "confirm mentions with invalid syntax are either
+  /// fixed or reported"): the `@token`s in [text] that [mentionedUserIds]
+  /// (via [_buildMentions]) silently drops from `m.mentions` because they
+  /// don't match any current room member — see [unmatchedMentionTokens] for
+  /// exactly what counts as one. Exposed so the composer can warn the
+  /// sender right when they send, without blocking or altering the send
+  /// itself. Returns an empty list (no members fetch at all) when [text]
+  /// has no `@` to begin with, same short-circuit as [_buildMentions].
+  Future<List<String>> unmatchedMentions(String text) async {
+    if (!text.contains('@')) return const [];
+    return unmatchedMentionTokens(text, await _safeMembers());
+  }
+
+  /// Sends a sticker (msgtype m.sticker). [mxcUrl] is the sticker's own
+  /// (plain, pack-uploaded) media — see [BareChatBackend.prepareStickerMedia]
+  /// for why an encrypted room needs it re-uploaded rather than referenced
+  /// as-is (Matrix spec "Sending encrypted attachments" — this is one of the
+  /// two confirmed unencrypted-media-in-an-encrypted-room sites, alongside
+  /// sendMedia below).
+  Future<void> sendSticker(String mxcUrl) async {
+    final media = await _backend.prepareStickerMedia(roomId, mxcUrl);
+    if (media == null) return;
+    final json = jsonEncode({'body': 'Sticker', 'msgtype': 'm.sticker', ...media, ...replyContent()});
+    final eventId = await _backend.sendMessage(roomId, json);
+    if (eventId != null) {
+      events.insert(0, BCEvent(eventId, senderId: _backend.userId, body: 'Sticker',
+        messageType: 'm.sticker', content: media, originServerTs: DateTime.now().millisecondsSinceEpoch));
+      replyTo = null;
+      notifyListeners();
+    }
+  }
+
+  /// Upload bytes then send as media of [msgtype]. Returns null on failure.
+  ///
+  /// Uploads via [BareChatBackend.uploadMediaForRoom], which transparently
+  /// sends an encrypted attachment (`content.file`) instead of a plain
+  /// `content.url` when this room is end-to-end encrypted — matrix-sdk's
+  /// room.send() below only ever E2EE's the message envelope, never
+  /// attachment bytes, so without this every photo/video/file sent into an
+  /// "encrypted" room sat in plaintext on the homeserver's media repo. See
+  /// upload_bytes_for_room in native/barechat_core/src/lib.rs.
+  ///
+  /// When [thumbnailBytes] is given (FC #518 — video poster frames), it is
+  /// uploaded as a second, separate media item and referenced from
+  /// `info.thumbnail_url`/`info.thumbnail_file` (whichever the room's
+  /// encryption state produced — see above) per the Matrix spec, so
+  /// receivers can show a poster frame without downloading the full video.
+  /// [width]/[height]/[durationMs] populate `info.w`/`info.h`/`info.duration`
+  /// when known, so the timeline and fullscreen viewer can lay the content
+  /// out at its correct aspect ratio (FC #1962) before it has loaded.
+  /// REQ-CHAT-024 (#630's image/file half — the voice half was fixed via
+  /// VoiceUseCase's own lastFailedPath/retryUpload separately): previously
+  /// this method inserted nothing into [events] until the *entire* upload
+  /// (and, for a room with a video thumbnail, a second upload) plus the
+  /// final `sendMessage` all succeeded — an offline image/file send just
+  /// silently vanished with no local timeline entry at all, unlike
+  /// [sendText]'s `addOutgoing`. It also had no try/catch, so a thrown
+  /// exception (the real shape of an offline failure — see
+  /// `RustSdkBackend._awaitJob`, which throws rather than returning null)
+  /// propagated to the caller with nothing shown in the timeline either.
+  ///
+  /// Now a "sending" bubble is inserted up front, same as text, and
+  /// [replaceOutgoing] resolves it to either the final sent bubble (full
+  /// `content` with `url`/`file`/`info`) or an `error`-status bubble on any
+  /// failure — including one from the upload step itself, not just the
+  /// final send. One real limitation, called out honestly rather than
+  /// papered over: unlike voice (which keeps the recorded file on disk),
+  /// nothing here re-uploads from scratch on retry — [bytes] only exists
+  /// for the duration of this call. [canRetrySend] reflects that: an
+  /// error bubble only offers the generic retry-the-same-content action
+  /// ([retrySend]) once its `content` already has a real `url`/`file`
+  /// (i.e. the upload itself succeeded and only the final `sendMessage`
+  /// failed) — never for an upload-stage failure, which would otherwise
+  /// silently resend a `msgtype` event with no attachment at all.
+  ///
+  /// [caption] (REQ-MEDIA-044) is the sender-typed caption to use as the
+  /// message `body` instead of [filename] — see [mediaBodyFor]. Null/absent
+  /// for every call site that has no caption UI (batch file/GIF sends), in
+  /// which case the pre-existing filename-as-body behavior is unchanged.
+  Future<String?> sendMedia(
+    List<int> bytes,
+    String mimeType,
+    String filename,
+    String msgtype, {
+    List<int>? thumbnailBytes,
+    String? thumbnailMimeType,
+    int? thumbnailWidth,
+    int? thumbnailHeight,
+    int? width,
+    int? height,
+    int? durationMs,
+    String? caption,
+  }) async {
+    // REQ-CHAT-049 (#2533/#2835/#3114): the wallpaper picker already gets a
+    // specific validation error for a bad pick (theme_settings.dart's
+    // _pickWallpaper); ordinary message attachments had no size validation
+    // at all, so a huge or corrupt file just failed obscurely deep inside
+    // the upload — a generic network/timeout error, or a bare `null`
+    // return the caller can't explain to the user — instead of a clear,
+    // specific message identifying the actual problem. Checked before even
+    // the placeholder bubble is created, so an oversized file never shows a
+    // doomed "sending" bubble at all — the thrown exception propagates
+    // straight to the caller's own showError handling (chat_view.dart's
+    // _sendStaged and friends already catch and surface it).
+    checkAttachmentSize(bytes.length);
+    final body = mediaBodyFor(filename, caption);
+    final outgoing = BCEvent(
+      'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
+      senderId: _backend.userId,
+      body: body, messageType: msgtype,
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+      status: BCEventStatus.sending,
+    );
+    events.insert(0, outgoing);
+    notifyListeners();
+    void markFailed() {
+      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+        outgoing.id, senderId: _backend.userId,
+        body: body, messageType: msgtype,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+        status: BCEventStatus.error,
+      ));
+      if (replaced) notifyListeners();
+    }
+    // REQ-CHAT-064/065's own recorded gap ("media/voice sends still go
+    // through their own upload+send path, unchanged by this fix"): this used
+    // to be two separate network steps — uploadMediaForRoom (one-shot,
+    // unpersisted) followed by sendMessage — so a kill or offline drop
+    // between them, or during the upload itself, lost the attachment
+    // outright with nothing durably on disk. Now routed through
+    // MatrixBackend.sendMedia, which durably caches the bytes to matrix-sdk's
+    // own SqliteMediaStore BEFORE any network attempt (see
+    // barechat_send_media's doc comment in native/barechat_core/src/lib.rs)
+    // — the same guarantee sendText already has via MessageQueuedException.
+    final replyId = replyTo?.id;
+    try {
+      final result = await _backend.sendMedia(
+        roomId, bytes, mimeType, filename,
+        caption: caption,
+        replyEventId: replyId,
+        width: width,
+        height: height,
+        durationMs: durationMs,
+        // sendMedia (this method) never sends a voice message — voice notes
+        // go through sendVoiceMessage/VoiceUseCase, a separate path below —
+        // so this is never MSC3245-marked here.
+        isVoice: false,
+        thumbnailBytes: thumbnailBytes,
+        thumbnailMimeType: thumbnailMimeType,
+        thumbnailWidth: thumbnailWidth,
+        thumbnailHeight: thumbnailHeight,
+      );
+      final eventId = result?['event_id']?.toString();
+      if (eventId == null) {
+        markFailed();
+        return null;
+      }
+      // `content` (the real url/file/info) comes from the send queue's own
+      // ReplacedLocalEvent update, captured server-side — see
+      // MatrixBackend.sendMedia's own doc comment for why this can't just
+      // wait for the next sync tick: mergeIncomingEvents never replaces an
+      // event id already present in [events].
+      final content = result?['content'] as Map<String, dynamic>?;
+      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+        eventId, senderId: _backend.userId, body: body,
+        messageType: msgtype, content: content,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      ));
+      if (replaced) {
+        replyTo = null;
+        notifyListeners();
+      }
+      return eventId;
+    } catch (e) {
+      // Same "durably queued is not the same fact as given up" distinction
+      // sendText's catch block already makes — see its own comment.
+      final status = e is MessageQueuedException ? BCEventStatus.queued : BCEventStatus.error;
+      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+        outgoing.id, senderId: _backend.userId,
+        body: body, messageType: msgtype,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+        status: status,
+      ));
+      if (replaced) notifyListeners();
+      debugPrint('Send media failed: $e');
+      return null;
+    }
+  }
+
+  /// REQ-CHAT-024 (closing this ID's remaining voice gap): previously a
+  /// failed voice upload was surfaced ONLY as a transient SnackBar
+  /// (chat_view.dart's old `_showVoiceUploadFailedSnackBar`) — if it was
+  /// dismissed or timed out before the user tapped Retry, there was no
+  /// persistent affordance left in the timeline to find the preserved
+  /// recording again, even though `VoiceUseCase.lastFailedPath` genuinely
+  /// still held the file on disk. Now a "sending" `m.audio` bubble is
+  /// inserted up front and resolved via [replaceOutgoing] to either the
+  /// final sent bubble or an `error`-status one — surviving a dismissed/
+  /// timed-out SnackBar exactly like [sendText]/[sendMedia] already do.
+  ///
+  /// [voice] is the caller's own [VoiceUseCase] instance (chat_view.dart
+  /// holds one per chat screen already) — passed in rather than owned
+  /// here, since it also owns the recorder itself (`startRecording`),
+  /// which stays chat_view.dart's job; this method only takes over from
+  /// the point a recording has already been stopped and is ready to
+  /// upload.
+  Future<void> sendVoiceMessage(VoiceUseCase voice, {int? durationMs}) async {
+    final outgoing = BCEvent(
+      'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
+      senderId: _backend.userId,
+      body: 'Voice message', messageType: 'm.audio',
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+      status: BCEventStatus.sending,
+    );
+    events.insert(0, outgoing);
+    notifyListeners();
+    await _uploadAndSendVoice(voice, outgoing, () => voice.stopAndUpload(roomId), durationMs);
+  }
+
+  /// REQ-CHAT-024: re-attempts a SPECIFIC failed voice bubble's upload —
+  /// [event]'s own preserved recording, found via [voiceFailedPath] —
+  /// rather than [VoiceUseCase.retryUpload] (which trusts VoiceUseCase's
+  /// single [VoiceUseCase.lastFailedPath] slot). That distinction matters
+  /// because two voice sends can fail before either is retried/discarded
+  /// (the same class of race REQ-CHAT-025 fixed for rapid-fire text
+  /// sends): a second failure would silently overwrite `lastFailedPath`,
+  /// orphaning the first bubble's file with no way back to it if retry
+  /// looked it up from VoiceUseCase's shared slot instead of from the
+  /// bubble itself. A no-op if [event] carries no failed path at all — it
+  /// may already have been retried/discarded, or it may be the rarer
+  /// post-upload send-only failure (see [_markVoiceFailed]'s doc comment)
+  /// for which there is genuinely nothing left on disk to retry.
+  Future<void> retryVoiceSend(VoiceUseCase voice, BCEvent event) async {
+    final path = voiceFailedPath(event);
+    if (path == null) return;
+    final durationMs = voiceDurationMs(event);
+    final resending = BCEvent(
+      event.id, senderId: _backend.userId, body: 'Voice message',
+      messageType: 'm.audio', originServerTs: DateTime.now().millisecondsSinceEpoch,
+      status: BCEventStatus.sending,
+    );
+    if (!replaceOutgoing(events, event, () => resending)) return;
+    notifyListeners();
+    await _uploadAndSendVoice(voice, resending, () => voice.retryUploadAt(roomId, path), durationMs);
+  }
+
+  /// REQ-CHAT-024: gives up on a failed voice bubble — deletes the
+  /// preserved recording via [VoiceUseCase.discardRecordingAt] (a no-op if
+  /// [event] has no [voiceFailedPath] at all, e.g. the post-upload
+  /// send-only failure case, which never leaves a file behind) and removes
+  /// the local-only bubble from the timeline. Deliberately does NOT go
+  /// through [deleteMessage]: [event]'s temp id was never a real server
+  /// event to begin with, so redacting it would only fail.
+  Future<void> discardVoiceSend(VoiceUseCase voice, BCEvent event) async {
+    final path = voiceFailedPath(event);
+    if (path != null) await voice.discardRecordingAt(path);
+    events.remove(event);
+    notifyListeners();
+  }
+
+  /// Shared upload-then-send-then-resolve sequence behind
+  /// [sendVoiceMessage] and [retryVoiceSend] — mirrors [sendMedia]'s exact
+  /// shape, just delegating the actual upload/send calls to [voice]
+  /// instead of calling [_backend] directly, since [VoiceUseCase] is what
+  /// owns the on-disk failed-recording state this needs to read at the
+  /// moment of failure (see [_markVoiceFailed]).
+  Future<void> _uploadAndSendVoice(
+    VoiceUseCase voice,
+    BCEvent outgoing,
+    Future<Map<String, dynamic>?> Function() upload,
+    int? durationMs,
+  ) async {
+    try {
+      final media = await upload();
+      if (media == null) {
+        _markVoiceFailed(voice, outgoing, durationMs);
+        return;
+      }
+      final content = voice.buildVoiceContent(media, durationMs: durationMs);
+      final eventId = await voice.sendVoice(roomId, media, durationMs: durationMs);
+      if (eventId == null) {
+        _markVoiceFailed(voice, outgoing, durationMs);
+        return;
+      }
+      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+        eventId, senderId: _backend.userId, body: 'Voice message',
+        messageType: 'm.audio', content: content,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      ));
+      if (replaced) notifyListeners();
+    } catch (e) {
+      _markVoiceFailed(voice, outgoing, durationMs);
+      debugPrint('Send voice failed: $e');
+    }
+  }
+
+  /// REQ-CHAT-024: resolves [outgoing] to an `error`-status bubble,
+  /// stamping [VoiceUseCase.lastFailedPath] — read right here, at the
+  /// exact moment of failure, before any other `await` gives a subsequent
+  /// recording a chance to overwrite it — onto THIS bubble's own content
+  /// (see [voiceFailedPath]), alongside [durationMs] (see
+  /// [voiceDurationMs]) so a later retry doesn't need chat_view.dart's own
+  /// (similarly single-slot) `_lastRecordingDurationMs` field at all. A
+  /// null [VoiceUseCase.lastFailedPath] here means the upload itself
+  /// already succeeded and only the final send failed (mirrors
+  /// [sendMedia]'s identical "eventId == null"/exception shape, where the
+  /// replacement bubble also carries no content) — there is genuinely no
+  /// file left on disk for that case, only the option to discard the
+  /// bubble itself.
+  void _markVoiceFailed(VoiceUseCase voice, BCEvent outgoing, int? durationMs) {
+    final path = voice.lastFailedPath;
+    final failureInfo = {
+      _voiceFailedPathKey: ?path,
+      _voiceDurationMsKey: ?durationMs,
+    };
+    final content = failureInfo.isEmpty ? null : failureInfo;
+    final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
+      outgoing.id, senderId: _backend.userId, body: 'Voice message',
+      messageType: 'm.audio', content: content,
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
+      status: BCEventStatus.error,
+    ));
+    if (replaced) notifyListeners();
+  }
+
+  final Set<String> _retryInFlight = {};
+
+  Future<void> retrySend(BCEvent event) async {
+    final id = event.id;
+    if (!_retryInFlight.add(id)) return;
+    event.status = BCEventStatus.sending;
+    notifyListeners();
+    try {
+      final json = jsonEncode({
+        'body': event.body ?? '', 'msgtype': event.messageType ?? 'm.text',
+        if (event.content != null) ...event.content!,
+        ...replyContent(),
+      });
+      final newId = await _backend.sendMessage(roomId, json);
+      if (newId != null) {
+        event.id = newId;
+        event.status = BCEventStatus.sent;
+        notifyListeners();
+      }
+    } catch (e) {
+      event.status = BCEventStatus.error;
+      notifyListeners();
+    } finally {
+      _retryInFlight.remove(id);
+    }
+  }
+
+  /// REQ-E2EE-010: local half of the self-destruct convention (see
+  /// BCEvent.selfDestructContentKey for the full picture). Removes any
+  /// currently-loaded event whose timer has elapsed from [events] — this is
+  /// what actually makes the message "disappear" for *this* viewer, and
+  /// happens unconditionally regardless of who sent it or whether the
+  /// network redaction below succeeds. Best-effort on top of that: if this
+  /// client is the one that originally sent the message, also ask the
+  /// server to redact it for real, so other participants' clients (and
+  /// anything rendering the room outside BareChat) lose it too. That second
+  /// part can silently fail (offline, lost power level, ...) without this
+  /// viewer ever seeing an error — "disappears without errors" only needs
+  /// to hold true for their own view, which the unconditional local removal
+  /// guarantees.
+  void _sweepSelfDestructed({bool notify = true}) {
+    final now = DateTime.now();
+    final active = events.where((e) => e.selfDestructAt != null).toList();
+    if (active.isEmpty) return;
+    final expired = active.where((e) => e.isSelfDestructExpiredAt(now)).toList();
+    for (final e in expired) {
+      events.remove(e);
+      if (e.senderId != null && e.senderId == _backend.userId) {
+        unawaited(
+          _backend.redact(roomId, e.id, reason: 'self-destruct-expired').catchError((error) {
+            debugPrint('ChatController: self-destruct redact($roomId, ${e.id}) failed: $error');
+          }),
+        );
+      }
+    }
+    // Even when nothing expired *this* tick, an active timer means the
+    // visible countdown badge needs to keep ticking down.
+    if (notify) notifyListeners();
+  }
+
+  /// REQ-CHAT-064/065: re-render whatever the backend's own durable send
+  /// queue still has pending for this room — the fix for the live audit's
+  /// "navigate away and back makes it vanish" finding. Before this, a
+  /// pending/failed send existed ONLY as an in-memory [BCEvent] in this
+  /// controller's own `events` list; [loadMessages] replacing `events`
+  /// wholesale from server history (on room open, or a later reload) had no
+  /// way to know it should keep it, so it silently disappeared even though
+  /// the message itself was never actually lost.
+  ///
+  /// Called once after every [loadMessages] (so reopening the room restores
+  /// any still-queued bubble) and once per sync tick (so a bubble
+  /// disappears the moment it's no longer pending — either because it was
+  /// actually sent, in which case the real event shows up separately via
+  /// the normal [mergeIncomingEvents] merge, or because it was aborted).
+  /// Deliberately tolerant of the backend call failing (e.g. an older
+  /// backend/test fake with no real queue) — this is reconciliation on top
+  /// of the timeline, never a hard dependency for it to render.
+  Future<void> _reconcilePendingSends() async {
+    List<Map<String, dynamic>> pending;
+    try {
+      pending = await _backend.getPendingSends(roomId);
+    } catch (_) {
+      return;
+    }
+    final pendingIds = pending.map((p) => 'queued-${p['transaction_id']}').toSet();
+    final before = events.length;
+    events.removeWhere((e) =>
+        (e.status == BCEventStatus.queued || (e.status == BCEventStatus.error && e.id.startsWith('queued-'))) &&
+        !pendingIds.contains(e.id));
+    var inserted = false;
+    for (final p in pending) {
+      final id = 'queued-${p['transaction_id']}';
+      if (events.any((e) => e.id == id)) continue;
+      final wedged = p['wedged'] == true;
+      events.insert(0, BCEvent(
+        id, senderId: _backend.userId,
+        body: p['body']?.toString() ?? '',
+        messageType: p['msgtype']?.toString() ?? 'm.text',
+        originServerTs: (p['created_at_ms'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+        // A wedged (non-recoverable) request will NOT be auto-retried by
+        // the backend — that's the one queued case that genuinely IS
+        // "given up", so it renders (and offers retry) like any other
+        // BCEventStatus.error bubble.
+        status: wedged ? BCEventStatus.error : BCEventStatus.queued,
+      ));
+      inserted = true;
+    }
+    if (events.length != before || inserted) notifyListeners();
+  }
+
+  /// Redacts [event] and reports whether it succeeded, instead of throwing.
+  /// REQ-MOD-003 now lets a moderator attempt this on messages they didn't
+  /// send, where the homeserver is the real permission check and may reject
+  /// it (insufficient power level) — returning a bool rather than throwing
+  /// lets the single-message flow (chat_view.dart's `_deleteMessage`) show a
+  /// "Delete failed" error on `false`, while the two fire-and-forget callers
+  /// (thread_view.dart's onDelete, chat_view.dart's bulk-selection delete)
+  /// keep their pre-existing behavior of not needing a try/catch of their
+  /// own — an unawaited/uncaught exception from here would previously have
+  /// only been logged either way.
+  Future<bool> deleteMessage(BCEvent event, {String? reason}) async {
+    try {
+      await _backend.redact(roomId, event.id, reason: reason);
+      events.remove(event);
+      // REQ-CHAT-023: redacting a pinned message left it "pinned" forever
+      // server-side — pinned_event_ids has no server-side cleanup of its
+      // own on redaction (Matrix doesn't do this automatically), so a
+      // client that deletes a pinned message is the only thing that ever
+      // would. Best-effort: a failure here (e.g. lost power level) still
+      // leaves the message itself deleted, which is the primary action.
+      if (pinnedEventIds.contains(event.id)) {
+        pinnedEventIds = List.of(pinnedEventIds)..remove(event.id);
+        unawaited(_backend.unpinEvent(roomId, event.id).catchError((error) {
+          debugPrint('ChatController: unpinEvent($roomId, ${event.id}) after delete failed: $error');
+        }));
+      }
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Delete failed: $e');
+      return false;
+    }
+  }
+
+  // ── bulk redact / "clean an entire room's messages" (REQ-MOD-003) ──────
+  //
+  // See BulkRedactRunner below for the actual implementation — pulled out
+  // as a standalone class (not a method here) so it needs no ChatController
+  // instance at all: room_settings.dart, which has no open chat timeline,
+  // is the real caller, and constructing a throwaway ChatController just to
+  // reach this would start a live sync subscription and a 1s ticker (see
+  // this class's constructor) for no reason.
+  //
+  // Known, pre-existing limitation this inherits rather than introduces: if
+  // this room's timeline happens to be open live in another screen while a
+  // bulk clear runs, that screen's own sync listener ([mergeIncomingEvents])
+  // only ever *adds* unseen event ids — it never revisits an already-loaded
+  // event's content, so an already-displayed message doesn't flip to
+  // "(redacted)" there until that screen reloads/re-paginates. The
+  // redaction itself is fully real server-side the moment each call
+  // succeeds; this is purely a "how fast does an already-open other view
+  // notice" gap, and it equally affects the single-message
+  // [deleteMessage] path above when someone else's client redacts — not
+  // something this bulk pass introduces or need fix to be honest about its
+  // own job (actually removing the messages).
+
+  Future<void> sendReaction(String eventId, String reaction) async {
+    try {
+      await _backend.sendReaction(roomId, eventId, reaction);
+    } catch (e) {
+      debugPrint('Reaction failed: $e');
+    }
+  }
+
+  /// REQ-EMOJI-005: tap-to-react is a real toggle, not a fire-and-forget
+  /// send. If the current user already has a reaction with this exact key
+  /// on this event, redact *that* reaction event (an unreact) instead of
+  /// sending a second, duplicate one. Returns true if a new reaction was
+  /// added, false if an existing one was removed.
+  Future<bool> toggleReaction(String eventId, String reaction) async {
+    final myId = _backend.userId;
+    final mine = myId == null
+        ? null
+        : findOwnReaction(groupedReactions()[eventId] ?? const <BCEvent>[], myId, reaction);
+    if (mine != null) {
+      await deleteMessage(mine);
+      return false;
+    }
+    // REQ-EMOJI-001: every genuine add feeds the usage-derived "frequent
+    // reactions" ranking (AppState.frequentReactions) — unlike the old
+    // static _commonReactions/_quickReactions lists, this one actually
+    // changes with how the user reacts. Recorded optimistically on the
+    // local action, same as addRecentEmoji already does on emoji pick.
+    unawaited(AppState().recordReactionUsed(reaction));
+    await sendReaction(eventId, reaction);
+    return true;
+  }
+
+  Future<void> votePoll(BCEvent pollEvent, String answerId) async {
+    try {
+      await _backend.sendPollResponse(roomId, pollEvent.id, [answerId]);
+    } catch (e) {
+      debugPrint('Poll vote failed: $e');
+    }
+  }
+
+  /// REQ-CHAT-055: create a new poll with [question] and [answers] (2+
+  /// non-empty options). There is no dedicated "start a poll" FFI function
+  /// — `m.poll.start` is a plain message-like event, so this reuses the
+  /// same generic raw-event send path REQ-CALL already added
+  /// (`BareChatBackend.sendCallEvent`, `room.send_raw` on the Rust side;
+  /// misleadingly named for calls, but it sends any event type). The
+  /// content shape ({question:{body}, answers:[{id,body}]}) deliberately
+  /// matches what `BCPollView`/`votePoll` above already read/write — not
+  /// full MSC3381 (no `org.matrix.msc1767.text` wrapper), since interop
+  /// with this app's own existing poll display/voting code matters more
+  /// here than spec purity for a client that doesn't otherwise implement
+  /// MSC3381 fully.
+  Future<String?> createPoll(String question, List<String> answers) async {
+    final content = buildPollStartContent(question, answers);
+    final eventId = await _backend.sendCallEvent(roomId, 'm.poll.start', jsonEncode(content));
+    if (eventId != null) {
+      events.insert(0, BCEvent(
+        eventId, senderId: _backend.userId,
+        eventType: 'm.poll.start', content: content,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      ));
+      notifyListeners();
+    }
+    return eventId;
+  }
+
+  Future<void> reportMessage(BCEvent event, String reason) async {
+    await _backend.reportContent(roomId, event.id, reason: reason.isNotEmpty ? reason : null);
+  }
+
+  Future<String?> forwardMessage(BCEvent event, String targetRoomId) async {
+    return _backend.sendMessage(targetRoomId, jsonEncode(forwardedContentFor(event)));
+  }
+
+  void toggleSelection(String id) {
+    if (selected.contains(id)) {
+      selected.remove(id);
+    } else {
+      selected.add(id);
+    }
+    notifyListeners();
+  }
+
+  void exitSelection() {
+    selectionMode = false;
+    selected.clear();
+    notifyListeners();
+  }
+
+  void setSearch(String q) {
+    searchQuery = q;
+    notifyListeners();
+  }
+
+  /// Toggle search mode (clears query when closing).
+  void toggleSearch() {
+    searchMode = !searchMode;
+    if (!searchMode) searchQuery = '';
+    notifyListeners();
+  }
+
+  void clearSearch() {
+    searchQuery = '';
+    searchMode = false;
+    notifyListeners();
+  }
+
+  void setTyping(bool typing) {
+    _backend.setTyping(roomId, typing);
+  }
+
+  /// REQ-ROOM-014: join (if needed) the successor room from a tombstone and
+  /// return its id so the view can navigate there. Join failures (e.g.
+  /// already joined) are swallowed — the caller still navigates, and the
+  /// room view itself surfaces a clear error if access truly isn't possible.
+  Future<String?> followRoomUpgrade() async {
+    final target = tombstoneReplacementRoomId;
+    if (target == null) return null;
+    try {
+      await _backend.joinRoom(target);
+    } catch (_) {}
+    return target;
+  }
+
+  @override
+  void dispose() {
+    _syncSub?.cancel();
+    _selfDestructTicker?.cancel();
+    super.dispose();
+  }
+}
+
+/// REQ-CHAT-045: pure matching logic behind [ChatController._buildMentions],
+/// pulled out so it's testable without a live backend. Returns the distinct
+/// user ids of every room [member] whose display name or MXID local part
+/// appears as an `@<token>` substring of [text] — i.e. exactly what the
+/// composer's own mention-autocomplete (`_acceptSuggestion` in chat_view.dart)
+/// inserts, so a mention picked from that list is always recognized here.
+List<String> mentionedUserIds(String text, List<BCUser> members) {
+  final userIds = <String>{};
+  for (final m in members) {
+    final name = m.displayName;
+    if (name != null && name.isNotEmpty && text.contains('@$name')) {
+      userIds.add(m.userId);
+      continue;
+    }
+    final local = m.userId.startsWith('@')
+        ? m.userId.substring(1).split(':').first
+        : m.userId;
+    if (local.isNotEmpty && text.contains('@$local')) {
+      userIds.add(m.userId);
+    }
+  }
+  return userIds.toList();
+}
+
+/// REQ-CHAT-045 (#2945, "confirm mentions with invalid syntax are either
+/// fixed or reported"): single-word `@token`s in [text] — an `@` at the
+/// start of the message or right after whitespace, followed by a run of
+/// username-shaped characters, the same trigger shape the composer's own
+/// mention-autocomplete uses (see `ChatView._checkMention`) — that don't
+/// match any current room [member]'s MXID local part or single-word
+/// display name, and aren't the literal `@room`. These are exactly the
+/// tokens [mentionedUserIds] silently drops from `m.mentions` on every send
+/// path; surfacing them lets the composer warn the sender that a mention
+/// didn't resolve, instead of it vanishing unreported.
+///
+/// Multi-word display names (e.g. "Bob Smith") are intentionally not
+/// flagged from a bare first-word token alone — `@Bob` on its own is an
+/// incomplete mention, not an invalid one, and a genuine full match
+/// elsewhere in the same text (`text.contains('@Bob Smith')`) already
+/// covers the case where the sender did type the whole name.
+List<String> unmatchedMentionTokens(String text, List<BCUser> members) {
+  final tokenPattern = RegExp(r'(?:^|(?<=\s))@([A-Za-z0-9_][A-Za-z0-9_.-]*)');
+  final unmatched = <String>[];
+  for (final match in tokenPattern.allMatches(text)) {
+    final token = match.group(1)!;
+    if (token.toLowerCase() == 'room') continue;
+    final recognized = members.any((m) {
+      final local = m.userId.startsWith('@') ? m.userId.substring(1).split(':').first : m.userId;
+      if (local.isNotEmpty && local.toLowerCase() == token.toLowerCase()) return true;
+      final name = m.displayName;
+      if (name == null || name.isEmpty) return false;
+      if (!name.contains(' ') && name.toLowerCase() == token.toLowerCase()) return true;
+      // A single-word token that's just the leading word of a multi-word
+      // display name mentioned in full elsewhere isn't a typo — it's this
+      // same mention, matched via the fuller phrase.
+      return text.contains('@$name');
+    });
+    if (!recognized && !unmatched.contains(token)) unmatched.add(token);
+  }
+  return unmatched;
+}
+
+/// REQ-CHAT-049: client-side sanity cap for a single message attachment
+/// (image/video/file), checked in [ChatController.sendMedia] before any
+/// upload is attempted. There is no existing FFI call to ask the
+/// homeserver for its own configured `m.upload.size` (see barechat_get_...
+/// in native/barechat_core/src/lib.rs — no such function exists), so this
+/// is deliberately a generous, purely-client-side ceiling rather than an
+/// attempt to mirror the server's real (and per-deployment-variable) limit:
+/// 200 MiB comfortably covers ordinary photos/videos/documents while still
+/// catching a genuinely oversized or accidental pick (e.g. a multi-GB video
+/// export) with an instant, specific error instead of a doomed multi-minute
+/// upload that eventually fails with an opaque network/timeout error.
+const int maxAttachmentBytes = 200 * 1024 * 1024;
+
+/// Pure guard behind the [maxAttachmentBytes] check in
+/// [ChatController.sendMedia] — pulled out as a plain function of the byte
+/// *count* (not the buffer itself) so the boundary condition is unit
+/// testable without allocating a real multi-hundred-MB buffer just to probe
+/// it. Throws [AttachmentTooLargeException] when [sizeBytes] exceeds
+/// [limitBytes]; a no-op otherwise, including exactly at the limit.
+void checkAttachmentSize(int sizeBytes, {int limitBytes = maxAttachmentBytes}) {
+  if (sizeBytes > limitBytes) throw AttachmentTooLargeException(sizeBytes, limitBytes);
+}
+
+/// REQ-CHAT-049 (#2533/#2835/#3114): thrown by [ChatController.sendMedia]
+/// when an attachment exceeds [maxAttachmentBytes]. Its [toString] is
+/// exactly the specific, human-readable message shown to the sender (via
+/// the existing `showError(e, label: 'Upload failed')` call sites in
+/// chat_view.dart, which format errors as `'$label: $e'`).
+class AttachmentTooLargeException implements Exception {
+  final int sizeBytes;
+  final int limitBytes;
+  const AttachmentTooLargeException(this.sizeBytes, this.limitBytes);
+
+  @override
+  String toString() {
+    final sizeMb = (sizeBytes / (1024 * 1024)).toStringAsFixed(1);
+    final limitMb = (limitBytes / (1024 * 1024)).toStringAsFixed(0);
+    return 'File is $sizeMb MB, which is over the $limitMb MB attachment limit';
+  }
+}
+
+/// REQ-CHAT-001/009/019/035: merges [incoming] (a sync poll's
+/// [BCRoom.newEvents] for this room — chronological, OLDEST first, per that
+/// field's own doc comment) into [current] (this file's newest-first
+/// convention, see [ChatController.lastEventId]), skipping any event whose
+/// id is already present in [current] — e.g. a message this client itself
+/// just sent optimistically (see [ChatController.addOutgoing]) that later
+/// round-trips back through sync with the same, already-known id.
+///
+/// Pure and allocation-only (never mutates either input) so it's testable
+/// without a live backend, mirroring [groupThreadReplies]/[mentionedUserIds]
+/// below. Returns [current] unchanged (same instance) when nothing new was
+/// found, so a cheap `events.length` comparison at the call site can tell
+/// whether anything actually changed.
+List<BCEvent> mergeIncomingEvents(List<BCEvent> current, List<BCEvent> incoming) {
+  if (incoming.isEmpty) return current;
+  final knownIds = current.map((e) => e.id).toSet();
+  final fresh = <BCEvent>[];
+  for (final ev in incoming) {
+    if (knownIds.add(ev.id)) fresh.add(ev);
+  }
+  if (fresh.isEmpty) return current;
+  // `fresh` is oldest-first; reversing puts its newest entry first, so
+  // prepending it ahead of `current` keeps the whole list newest-first.
+  return [...fresh.reversed, ...current];
+}
+
+/// REQ-CHAT-009/019/039: appends [olderPage] — a backward `/messages` page
+/// fetched by [ChatController.loadMessages] (`Direction::Backward` in
+/// `barechat_get_messages`, native/barechat_core/src/lib.rs) whenever
+/// [ChatController.loadMore] pages further into history — after [current]
+/// (this file's newest-first convention; see [mergeIncomingEvents]'s doc
+/// comment and [ChatController.lastEventId]).
+///
+/// [olderPage] is itself newest-first *within that one page* (Ruma's
+/// backward pagination returns the chunk starting right after `from` and
+/// walking further back), but every event in it is strictly OLDER than
+/// every event already in [current] — so it belongs at the END of the
+/// combined list, not the front.
+///
+/// This fixes a real, previously-shipped bug: `loadMessages` used to do
+/// `events = [...result.events, ...events]`, which put a newly-fetched
+/// OLDER page at index 0 — the position every other piece of this file
+/// (`lastEventId`, `markRead`, `addOutgoing`'s optimistic insert) treats as
+/// "the newest message". The very first "scroll up to load more" action
+/// would silently corrupt chronological order instead of extending history
+/// past the current oldest loaded message — it also broke event-id lookups
+/// used to jump to/highlight a specific message (`_scrollToEvent`'s
+/// `indexWhere`), since a target event's index would keep changing out from
+/// under a pending scroll. Pulled out as a pure function, mirroring
+/// [mergeIncomingEvents], specifically so this ordering is covered by a
+/// real regression test without needing a live backend (the bug is
+/// otherwise invisible to `check_gen`/widget tests, since it only manifests
+/// once `loadMore()` actually pages a second time). A near-identical bug in
+/// the *live sync* path was already fixed by routing through
+/// [mergeIncomingEvents] instead (see that function's regression test) —
+/// this fixes the same class of bug in the manual/backward pagination path,
+/// which [mergeIncomingEvents] does not cover.
+List<BCEvent> appendOlderPage(List<BCEvent> current, List<BCEvent> olderPage) {
+  if (olderPage.isEmpty) return current;
+  return [...current, ...olderPage];
+}
+
+/// REQ-CHAT-025 (issue #1691, "Fluffychat Hangs" — rapid-fire sends):
+/// replaces whichever position in [events] currently holds [outgoing] (an
+/// event previously returned by [ChatController.addOutgoing]) with
+/// `update()`'s result, and reports whether it actually found it.
+///
+/// [BCEvent]'s `==` is id+senderId-based, and every [addOutgoing] call
+/// mints a genuinely unique temp id (`_outgoingSeq`), so [List.indexOf]
+/// here finds THIS specific optimistic bubble regardless of how many other
+/// messages have since been sent and inserted ahead of it — unlike the old
+/// code, which always mutated `events.first`. That broke as soon as a
+/// second [ChatController.sendText] call could be in flight at once: two
+/// rapid-fire sends both insert their own "sending" bubble at index 0, and
+/// whichever call's network round-trip resolved first would find the
+/// OTHER (more recently inserted) call's bubble at `events.first` and
+/// overwrite it with its own result — silently corrupting that other
+/// message's status/event id.
+///
+/// Returns `false` (a safe no-op, matching the old code's
+/// `events.isNotEmpty` guard) when [outgoing] is no longer present at
+/// all — e.g. the room's [ChatController.events] was wholesale replaced by
+/// [ChatController.loadMessages] while this send was still in flight.
+bool replaceOutgoing(List<BCEvent> events, BCEvent outgoing, BCEvent Function() update) {
+  final idx = events.indexOf(outgoing);
+  if (idx == -1) return false;
+  events[idx] = update();
+  return true;
+}
+
+/// Message types [ChatController.sendMedia] sends — i.e. ones whose
+/// `content` MUST carry a real `url`/`file` attachment reference for
+/// [ChatController.retrySend]'s generic resend to produce a valid event at
+/// all. See [canRetrySend].
+const Set<String> _kMediaMessageTypes = {'m.image', 'm.video', 'm.audio', 'm.file', 'm.sticker'};
+
+/// REQ-CHAT-024: whether an `error`-status [event] can be safely resent via
+/// [ChatController.retrySend]'s generic "rebuild JSON from body/messageType/
+/// content and send it again" path.
+///
+/// A plain text-like message ([BCEvent.messageType] not one of
+/// [_kMediaMessageTypes] — `content` is always null there, per
+/// [ChatController.sendText]'s own failure branch) is always safe:
+/// [ChatController.retrySend] only needs `body`/`messageType` for that,
+/// both already known.
+///
+/// A media message (image/video/audio/file/sticker) is only safe once its
+/// `content` already carries a real `url`/`file` reference, meaning the
+/// upload itself already succeeded and only the final `sendMessage` call
+/// failed. If the upload step is what failed instead (the common "offline"
+/// case — see [ChatController.sendMedia]'s own doc comment), `content` is
+/// null (or has no `url`/`file`) and retrySend has no original bytes left
+/// to re-upload — blindly allowing "Retry" there would resend a `msgtype`
+/// event with no attachment at all, which every client (including this
+/// one) renders as broken. This is exactly why `content == null` can't be
+/// used alone to mean "safe": for text it means "nothing to attach", but
+/// for a media message it means "the attachment never made it".
+bool canRetrySend(BCEvent event) {
+  if (!_kMediaMessageTypes.contains(event.messageType)) return true;
+  final content = event.content;
+  if (content == null) return false;
+  return content['url'] != null || content['file'] != null;
+}
+
+/// REQ-CHAT-024 (closing this ID's remaining voice gap): content key
+/// [ChatController.sendVoiceMessage]/[ChatController._markVoiceFailed]
+/// stamp a failed voice bubble's own preserved recording path under. See
+/// [voiceFailedPath] for why this lives on the bubble itself rather than
+/// only in [VoiceUseCase.lastFailedPath].
+const String _voiceFailedPathKey = 'io.barechat.voiceFailedPath';
+
+/// REQ-CHAT-024: content key a failed voice bubble's original recording
+/// duration is stamped under, alongside [_voiceFailedPathKey]. Read back
+/// by [ChatController.retryVoiceSend] instead of chat_view.dart's own
+/// single `_lastRecordingDurationMs` field, which would have the exact
+/// same "a second failure overwrites the first's state" problem
+/// [_voiceFailedPathKey] fixes for the file path.
+const String _voiceDurationMsKey = 'io.barechat.voiceDurationMs';
+
+/// REQ-CHAT-024: the on-disk recording path an errored voice [event]'s
+/// bubble carries, or null for a non-voice event, one that hasn't failed,
+/// or one whose failure left no file behind (the post-upload send-only
+/// failure case — see [ChatController._markVoiceFailed]'s own doc
+/// comment). Stamped by [ChatController.sendVoiceMessage]/[ChatController.
+/// retryVoiceSend] at the moment of failure rather than left to a later
+/// reader of [VoiceUseCase.lastFailedPath], which is a single mutable slot
+/// a second failed voice send could have since overwritten — see
+/// [VoiceUseCase.retryUploadAt]'s doc comment for the full race this
+/// avoids (the voice counterpart of REQ-CHAT-025's rapid-fire-send fix).
+String? voiceFailedPath(BCEvent event) => event.content?[_voiceFailedPathKey]?.toString();
+
+/// REQ-CHAT-024: the original recording duration (in ms) stashed on a
+/// failed voice [event]'s bubble by [ChatController._markVoiceFailed], or
+/// null if there is none (not a voice bubble, hasn't failed, or the
+/// original send had no duration to begin with).
+int? voiceDurationMs(BCEvent event) {
+  final value = event.content?[_voiceDurationMsKey];
+  return value is int ? value : null;
+}
+
+/// REQ-CHAT-057: `m.room.member`/`m.room.third_party_invite` state events
+/// (joins, leaves, invites, kicks, bans, and profile — displayname/avatar —
+/// updates, which the Matrix spec represents as another membership event
+/// with the same `membership` value) are timeline events like any other
+/// and, with no filtering at all, render as raw "Unsupported message type"
+/// bubbles — see `_isUnsupported` in message_bubble.dart. Pulled out as a
+/// pure predicate so [ChatController.filteredEvents]'s 'hideAccountEvents'
+/// filtering is testable without a live backend.
+bool isAccountEvent(BCEvent e) =>
+    e.eventType == 'm.room.member' || e.eventType == 'm.room.third_party_invite';
+
+/// REQ-EMOJI-005: the current user's own `m.reaction` event with exactly
+/// [key] among [reactions] (an event's reaction list), if any — the target
+/// [ChatController.toggleReaction] redacts for an "unreact" tap, so a
+/// second tap on the same emoji removes it instead of sending a duplicate.
+/// Pure logic, pulled out so the toggle decision is testable without a
+/// live backend.
+BCEvent? findOwnReaction(List<BCEvent> reactions, String myId, String key) {
+  for (final r in reactions) {
+    if (r.senderId == myId &&
+        r.content?['m.relates_to']?['key']?.toString() == key) {
+      return r;
+    }
+  }
+  return null;
+}
+
+/// REQ-CHAT-055: builds the `m.poll.start` content for [ChatController.
+/// createPoll], pulled out as a pure function so the shape is testable
+/// without a live backend. Deliberately matches the simplified shape
+/// `BCPollView`/`ChatController.votePoll` already read/write
+/// (`{question:{body}, answers:[{id,body}]}`) rather than full MSC3381 —
+/// see [ChatController.createPoll]'s own doc comment for why. Each answer
+/// gets a unique id derived from its position and the current time, so two
+/// answers with identical text still get distinct, votable ids.
+Map<String, dynamic> buildPollStartContent(String question, List<String> answers) {
+  final now = DateTime.now().microsecondsSinceEpoch;
+  return {
+    'question': {'body': question},
+    'answers': [
+      for (var i = 0; i < answers.length; i++) {'id': 'ans-${i + 1}-$now', 'body': answers[i]},
+    ],
+  };
+}
+
+/// REQ-CHAT-058: groups [events] by their real Matrix thread root
+/// (`m.relates_to.rel_type == "m.thread"`), oldest-first within each
+/// thread. Pure logic behind [ChatController.groupedThreadReplies], pulled
+/// out so it's testable without a live backend.
+Map<String, List<BCEvent>> groupThreadReplies(List<BCEvent> events) {
+  final map = <String, List<BCEvent>>{};
+  for (final ev in events) {
+    final rootId = ev.threadRelationRootId;
+    if (rootId != null) map.putIfAbsent(rootId, () => []).add(ev);
+  }
+  for (final list in map.values) {
+    list.sort((a, b) => a.originServerTs.compareTo(b.originServerTs));
+  }
+  return map;
+}
+
+/// Parsed result of a `m.room.tombstone` read (REQ-ROOM-014). Pure parsing
+/// logic pulled out of [ChatController._loadTombstone] so it's testable
+/// without a live backend: `getStateEvent` (see barechat_get_state_event)
+/// returns `null` when the room itself can't be resolved, or the merged
+/// content JSON otherwise — `{}` when no such event exists.
+class TombstoneInfo {
+  final String? replacementRoomId;
+  final String? message;
+  const TombstoneInfo({this.replacementRoomId, this.message});
+  bool get hasTombstone => replacementRoomId != null;
+}
+
+/// REQ-MOD-003: [userId]'s own power level per a room's parsed
+/// `m.room.power_levels` content [raw] (as returned by
+/// `getStateEvent(roomId, 'm.room.power_levels')`) — `users[userId]` if
+/// present, else `users_default` (spec default 0). Pulled out of
+/// [ChatController.loadPowerLevels] so it's testable without a live backend.
+int parseOwnPowerLevel(String? raw, String? userId) {
+  if (raw == null || userId == null) return 0;
+  try {
+    final data = jsonDecode(raw) as Map<String, dynamic>;
+    final users = data['users'] as Map<String, dynamic>?;
+    final own = users?[userId];
+    if (own is num) return own.toInt();
+    final usersDefault = data['users_default'];
+    return usersDefault is num ? usersDefault.toInt() : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/// REQ-MOD-003: the power level required to redact *another* member's event
+/// per a room's parsed `m.room.power_levels` content [raw] — the `redact`
+/// key if present, else the spec default of 50. Pulled out of
+/// [ChatController.loadPowerLevels] so it's testable without a live backend.
+int parseRedactPowerLevel(String? raw) {
+  if (raw == null) return 50;
+  try {
+    final data = jsonDecode(raw) as Map<String, dynamic>;
+    final redact = data['redact'];
+    return redact is num ? redact.toInt() : 50;
+  } catch (_) {
+    return 50;
+  }
+}
+
+/// REQ-EMOJI-006/REQ-EMOJI-019: parses the merged MSC2545 `images` object
+/// (as returned by `getRoomImagePack`/`barechat_get_room_image_pack`) into a
+/// plain shortcode → `mxc://` URL map, ready for [customEmojiSpans]
+/// (ui/utils.dart). Pulled out of [ChatController.loadCustomEmoji] so it's
+/// testable without a live backend — same convention as
+/// [parseTombstone]/[parseOwnPowerLevel]/[parseRedactPowerLevel] above.
+///
+/// Filters out any image whose `usage` array is present, non-empty, and
+/// does NOT include `"emoticon"`: per MSC2545's `PackUsage`
+/// (ruma-events-0.34.0's image_pack.rs), an image tagged usage
+/// `["sticker"]` only is meant for full `m.sticker` messages, not inline
+/// substitution in message *text* — this requirement's own gap is about
+/// exactly that distinction. An image with no `usage` array at all (by far
+/// the common case for hand-authored packs) is spec-eligible for both, so
+/// it's kept. A malformed/incomplete entry (no `url`, wrong types) is
+/// skipped rather than thrown — one bad entry degrades to "that one emoji
+/// doesn't render inline", not a crash of the whole pack, matching every
+/// other `parse*` helper in this file.
+Map<String, String> parseCustomEmojiPack(String? raw) {
+  if (raw == null || raw.isEmpty || raw == '{}') return const {};
+  try {
+    final data = jsonDecode(raw);
+    if (data is! Map) return const {};
+    final result = <String, String>{};
+    data.forEach((shortcode, value) {
+      if (value is! Map) return;
+      final url = value['url']?.toString();
+      if (url == null || url.isEmpty) return;
+      final usage = value['usage'];
+      if (usage is List && usage.isNotEmpty && !usage.contains('emoticon')) {
+        return;
+      }
+      result[shortcode.toString()] = url;
+    });
+    return result;
+  } catch (_) {
+    return const {};
+  }
+}
+
+/// REQ-EMOJI-006: combines a room's MSC2545 image pack ([roomPackRaw], from
+/// `getRoomImagePack`) with the caller's own account-wide one ([userPackRaw],
+/// from `getUserImagePack`) into the single map [ChatController.customEmoji]
+/// exposes to [BCMessageBubble]. Both raw strings are parsed through the
+/// exact same [parseCustomEmojiPack] (same usage-filtering, same
+/// malformed-JSON-degrades-to-empty behavior) before merging — there's
+/// nothing room- or user-specific about that parsing step, only about which
+/// FFI call produced the raw JSON.
+///
+/// On a shortcode collision, the ROOM pack's entry wins. There's no
+/// MSC2545-defined tie-break for this (same "no correct answer" situation
+/// [barechat_get_room_image_pack]'s own doc comment already calls out for
+/// merging multiple room-scoped packs together) — this pass picks room-wins
+/// because a room pack is the more specific scope: it's that community's own
+/// deliberate choice of what a shortcode means *in this room*, which should
+/// take precedence over a broader, account-wide default the same way a
+/// narrower/more-specific rule generally overrides a broader one elsewhere
+/// (e.g. CSS specificity, per-directory config overriding a global default).
+/// The reverse (user-wins) would mean a room could never override a
+/// shortcode the user happens to already have defined for themselves, which
+/// seems like the less useful behavior for a room-specific pack to have.
+/// Pulled out of [ChatController.loadCustomEmoji] so the merge itself is
+/// testable without a live backend — same convention as every other parse*
+/// helper in this file.
+Map<String, String> mergeCustomEmojiPacks({
+  required String? roomPackRaw,
+  required String? userPackRaw,
+}) {
+  final userEmoji = parseCustomEmojiPack(userPackRaw);
+  final roomEmoji = parseCustomEmojiPack(roomPackRaw);
+  return {...userEmoji, ...roomEmoji};
+}
+
+// ── bulk redact / "clean an entire room's messages" (REQ-MOD-003) ────────
+//
+// [BulkRedactRunner] loops the exact same per-event `redact` FFI call the
+// single-message [ChatController.deleteMessage] flow above already uses
+// (`BareChatBackend.redact` -> `barechat_redact` in
+// native/barechat_core/src/lib.rs) over every redactable event found by
+// paginating a room's FULL history via the same mechanism
+// [ChatController.loadMore]/[ChatController.loadMessages] use
+// (`BareChatBackend.getMessages` -> `barechat_get_messages`) — there is no
+// bulk-redaction endpoint in the Matrix spec, so this is the real,
+// protocol-legal way to "clean an entire room's messages", requiring only
+// the ordinary `redact` power level [ChatController.canRedactOthers] already
+// checks for the single-message case.
+//
+// This is genuinely destructive and irreversible, so the runner itself
+// (not just the UI calling it — see room_settings.dart) builds in the
+// safety mechanisms the requirement calls out:
+//  - a two-phase scan-then-redact run, so callers can show an honest "N of
+//    M" count instead of a spinner or an ever-changing estimate;
+//  - continues past individual failures (already-redacted, insufficient
+//    power for someone else's message, a state event that doesn't behave
+//    like a plain redaction, ...) instead of aborting on the first one, and
+//    reports exactly which events failed and why;
+//  - a real backoff+retry on a rate-limited (`M_LIMIT_EXCEEDED`/429)
+//    response, plus a fixed pacing delay between every call, instead of
+//    hammering the homeserver as fast as possible;
+//  - cooperative cancellation, checked before both scanning the next page
+//    and redacting the next event, so a caller-provided "Cancel" button can
+//    stop it without leaving anything half-updated (an in-flight redact
+//    call is always allowed to finish; nothing is ever aborted mid-request).
+//
+// [getMessages]/[redact]/[sleep] are injected as plain functions rather
+// than requiring a [BareChatBackend] instance so the whole run loop —
+// multi-page pagination, partial-failure bookkeeping, retry/backoff
+// counting, cancellation — is unit-testable with fake, instant-resolving
+// closures (see redact_permissions_test.dart), the same way this file's
+// other REQ-MOD-003 logic is pure/testable without a live backend. The
+// actual server round trips are separately proven live via
+// tool/e2e_server_check.dart against a real, disposable test room.
+
+/// Function shape of [BareChatBackend.getMessages] — see [BulkRedactRunner].
+typedef BulkRedactGetMessages = Future<BCMessagesResult> Function(
+  String roomId, {
+  String? from,
+  int limit,
+});
+
+/// Function shape of [BareChatBackend.redact] — see [BulkRedactRunner].
+typedef BulkRedactRedactFn = Future<void> Function(
+  String roomId,
+  String eventId, {
+  String? reason,
+});
+
+/// Default [BulkRedactRunner.sleep] — a real, unfaked delay. Pulled out as a
+/// plain top-level function (rather than a tear-off of `Future.delayed`
+/// directly) purely so the default value's type is unambiguous.
+Future<void> _defaultBulkRedactSleep(Duration d) => Future.delayed(d);
+
+/// REQ-MOD-003: true if [e] is a candidate for the room-wide bulk redact —
+/// message-like content (`m.room.message`/`m.room.encrypted`/`m.sticker`/
+/// `m.reaction`/polls/call-signaling/etc.), not room *configuration* state
+/// (name/topic/avatar/power-levels/membership/ACL/tombstone/...) and not a
+/// redaction marker itself (nothing to redact about a redaction). Matrix
+/// technically allows redacting state events too, but doing so does not
+/// remove the state (the spec keeps a handful of protected keys on a
+/// redacted state event) — including them here would burn rate-limit
+/// budget on calls that don't accomplish "clean the room" in any visible
+/// way, and for the room's own creation/membership/power-level state could
+/// leave the room in a broken shape. Pure so it's unit-testable independent
+/// of a live room's actual history.
+bool isBulkRedactCandidate(BCEvent e) {
+  final type = e.eventType ?? '';
+  if (type.isEmpty) return false;
+  if (type == 'm.room.redaction' || type == 'm.room.redacted') return false;
+  final looksLikeRoomConfigState =
+      (type.startsWith('m.room.') || type.startsWith('m.space.')) &&
+      (e.messageType == null || e.messageType!.isEmpty) &&
+      type != 'm.room.message' &&
+      type != 'm.room.encrypted';
+  return !looksLikeRoomConfigState;
+}
+
+/// REQ-MOD-003: true if [e]'s message indicates the homeserver rate-limited
+/// the request (`M_LIMIT_EXCEEDED`) rather than a genuine, permanent
+/// rejection (e.g. `M_FORBIDDEN` for insufficient power, which should fail
+/// that one event and move on, not retry). Same string-matching technique
+/// `friendlyError` (ui/utils.dart) already uses elsewhere in this app —
+/// matrix-sdk's error `Display` for a rate-limited response reads like
+/// `"[429 / M_LIMIT_EXCEEDED] ..."` (ruma_common's
+/// `api::error::Error::fmt`), so this also matches on the bracketed "429"
+/// status prefix for robustness if the errcode text itself ever got
+/// stripped before reaching Dart. Pure.
+bool isBulkRedactRateLimited(Object error) {
+  final s = error.toString();
+  return s.contains('M_LIMIT_EXCEEDED') || s.contains('[429');
+}
+
+/// REQ-MOD-003: exponential backoff before retrying the [attempt]th
+/// (0-based) rate-limited redact call — 1s, 2s, 4s, 8s, 16s, capped at 30s.
+/// Matrix's `retry_after_ms` (when a homeserver supplies one) isn't
+/// currently threaded through the FFI error string — `barechat_redact`'s
+/// Rust side reports the error via a plain `.to_string()` of matrix-sdk's
+/// error, whose `Display` includes the errcode but not the numeric retry
+/// hint buried inside `ErrorKind::LimitExceeded` — so this uses a fixed,
+/// self-determined schedule instead of a server-tuned one. Still a real
+/// backoff: each retry waits strictly longer than the last, bounded so a
+/// long run doesn't stall forever on one stuck event. Pure.
+Duration bulkRedactBackoffDelay(int attempt) {
+  final shift = attempt.clamp(0, 10);
+  final ms = 1000 * (1 << shift);
+  return Duration(milliseconds: ms > 30000 ? 30000 : ms);
+}
+
+/// One event a [BulkRedactRunner] run could not remove, and why — the
+/// requirement's "a way to see which ones and why", not just a bare count.
+class BulkRedactFailure {
+  final String eventId;
+  final String reason;
+  const BulkRedactFailure(this.eventId, this.reason);
+}
+
+/// Which stage of a run [BulkRedactProgress] describes — lets the UI show
+/// something more honest than a spinner ("Scanning room history…" vs
+/// "Redacting message 87 of ~350…").
+enum BulkRedactPhase { scanning, redacting }
+
+/// A snapshot of a [BulkRedactRunner] run in progress.
+class BulkRedactProgress {
+  final BulkRedactPhase phase;
+  /// Raw events looked at so far (scanning phase only; includes non-
+  /// candidates, so this can be larger than the eventual candidate total).
+  final int scanned;
+  /// Total candidates found — only meaningful once scanning has finished
+  /// and the redacting phase has started.
+  final int total;
+  /// Candidates attempted so far (redacting phase only).
+  final int processed;
+  final int succeeded;
+  final int failed;
+  const BulkRedactProgress({
+    required this.phase,
+    this.scanned = 0,
+    this.total = 0,
+    this.processed = 0,
+    this.succeeded = 0,
+    this.failed = 0,
+  });
+}
+
+/// Final outcome of a [BulkRedactRunner] run.
+class BulkRedactResult {
+  final int attempted;
+  final int succeeded;
+  final List<BulkRedactFailure> failures;
+  final bool cancelled;
+  const BulkRedactResult({
+    required this.attempted,
+    required this.succeeded,
+    required this.failures,
+    required this.cancelled,
+  });
+
+  int get failedCount => failures.length;
+
+  /// A short, honest one-line summary matching the requirement's own
+  /// example: "Redacted 340 of 352 messages; 12 could not be redacted."
+  String get summary {
+    if (attempted == 0) {
+      return cancelled
+          ? 'Cancelled — no messages had been redacted yet.'
+          : 'No messages found to redact.';
+    }
+    final base = 'Redacted $succeeded of $attempted message${attempted == 1 ? '' : 's'}';
+    final tail = failedCount > 0 ? '; $failedCount could not be redacted' : '';
+    final cancelledNote = cancelled ? ' (cancelled before finishing)' : '';
+    return '$base$tail$cancelledNote.';
+  }
+}
+
+/// REQ-MOD-003: human-readable status line for a bulk-redact progress
+/// dialog — distinct scanning vs redacting phase text, per the requirement's
+/// "show real progress ... not just a spinner". Pure.
+String bulkRedactStatusText(BulkRedactProgress? p) {
+  if (p == null) return 'Starting…';
+  switch (p.phase) {
+    case BulkRedactPhase.scanning:
+      return 'Scanning room history… (${p.scanned} events checked)';
+    case BulkRedactPhase.redacting:
+      final failedNote = p.failed > 0 ? ', ${p.failed} failed' : '';
+      return 'Redacting message ${p.processed} of ${p.total}… '
+          '(${p.succeeded} done$failedNote)';
+  }
+}
+
+/// REQ-MOD-003: [p]'s fraction complete for a `LinearProgressIndicator`'s
+/// `value` — `null` (indeterminate) while still scanning, since the total
+/// isn't known yet; a real fraction once redacting starts. Pure.
+double? bulkRedactProgressFraction(BulkRedactProgress? p) {
+  if (p == null || p.phase == BulkRedactPhase.scanning || p.total == 0) return null;
+  return p.processed / p.total;
+}
+
+/// See the file-level doc comment above for the full design rationale.
+class BulkRedactRunner {
+  final String roomId;
+  final BulkRedactGetMessages getMessages;
+  final BulkRedactRedactFn redact;
+  /// Injectable so tests can skip real waiting; defaults to a real delay.
+  final Future<void> Function(Duration) sleep;
+
+  BulkRedactRunner({
+    required this.roomId,
+    required this.getMessages,
+    required this.redact,
+    this.sleep = _defaultBulkRedactSleep,
+  });
+
+  /// Safety cap on how many candidate events a single run will collect,
+  /// independent of how much history the room actually has — a very old,
+  /// very active room could otherwise make the scanning phase itself
+  /// unbounded. A room that hits this cap still gets an honest partial
+  /// result (whatever was collected before the cap gets redacted) rather
+  /// than an unbounded scan that never reaches phase 2 at all.
+  static const int maxCandidates = 20000;
+
+  /// Safety cap on how many raw events (candidates or not) the scan phase
+  /// will look at in total — separate from [maxCandidates] because a room
+  /// with a long history of mostly state-event noise (joins/leaves/topic
+  /// changes) and few actual messages could otherwise scan indefinitely
+  /// while never approaching the candidate cap.
+  static const int maxScanned = 100000;
+
+  /// Rate-limited retries per event before giving up on it and moving on —
+  /// an event whose retries are exhausted is reported as a real failure
+  /// with an honest reason, never silently skipped.
+  static const int maxRateLimitRetries = 6;
+
+  /// Fixed pacing delay between successful redact calls. The requirement's
+  /// "implement a real backoff ... between calls" applies even on the happy
+  /// path, not just after an actual 429 — looping potentially thousands of
+  /// calls back-to-back is itself what risks triggering one in the first
+  /// place.
+  static const Duration pacingDelay = Duration(milliseconds: 200);
+
+  Future<BulkRedactResult> run({
+    required String reason,
+    required bool Function() isCancelled,
+    void Function(BulkRedactProgress)? onProgress,
+  }) async {
+    // ── Phase 1: scan the FULL room history for redactable events ──
+    final candidates = <String>[];
+    String? from;
+    var scanned = 0;
+    while (true) {
+      if (isCancelled()) {
+        return const BulkRedactResult(attempted: 0, succeeded: 0, failures: [], cancelled: true);
+      }
+      final page = await getMessages(roomId, from: from, limit: 100);
+      scanned += page.events.length;
+      candidates.addAll(page.events.where(isBulkRedactCandidate).map((e) => e.id));
+      onProgress?.call(BulkRedactProgress(phase: BulkRedactPhase.scanning, scanned: scanned));
+      final reachedCap = candidates.length >= maxCandidates || scanned >= maxScanned;
+      if (page.end.isEmpty || page.events.isEmpty || reachedCap) break;
+      from = page.end;
+    }
+
+    // ── Phase 2: redact every candidate, continuing past failures ──
+    var succeeded = 0;
+    final failures = <BulkRedactFailure>[];
+    for (var i = 0; i < candidates.length; i++) {
+      if (isCancelled()) {
+        return BulkRedactResult(attempted: i, succeeded: succeeded, failures: failures, cancelled: true);
+      }
+      final eventId = candidates[i];
+      var attempt = 0;
+      while (true) {
+        try {
+          await redact(roomId, eventId, reason: reason);
+          succeeded++;
+          break;
+        } catch (e) {
+          if (isBulkRedactRateLimited(e) && attempt < maxRateLimitRetries) {
+            await sleep(bulkRedactBackoffDelay(attempt));
+            attempt++;
+            continue;
+          }
+          failures.add(BulkRedactFailure(eventId, friendlyError(e)));
+          break;
+        }
+      }
+      onProgress?.call(BulkRedactProgress(
+        phase: BulkRedactPhase.redacting,
+        total: candidates.length,
+        processed: i + 1,
+        succeeded: succeeded,
+        failed: failures.length,
+      ));
+      if (i < candidates.length - 1) {
+        await sleep(pacingDelay);
+      }
+    }
+
+    return BulkRedactResult(
+      attempted: candidates.length,
+      succeeded: succeeded,
+      failures: failures,
+      cancelled: false,
+    );
+  }
+}
+
+TombstoneInfo parseTombstone(String? raw) {
+  if (raw == null || raw == '{}') return const TombstoneInfo();
+  try {
+    final data = jsonDecode(raw) as Map<String, dynamic>;
+    return TombstoneInfo(
+      replacementRoomId: data['replacement_room']?.toString(),
+      message: data['body']?.toString(),
+    );
+  } catch (_) {
+    return const TombstoneInfo();
+  }
+}
+
+/// REQ-ROOM-014: turn a raw [ChatController.loadMessages] failure into a
+/// clear, human-readable explanation instead of a silent `debugPrint`. The
+/// requirement specifically calls out "if room version is unknown, error
+/// message should clearly explain the situation" — matrix-rust-sdk reports
+/// an unsupported/unknown room version by throwing (there is no separate
+/// success-with-a-flag return), and its error text mentions "room version"
+/// (e.g. "unsupported room version" / "unknown room version"), which this
+/// pattern-matches case-insensitively to give a specific, actionable
+/// message rather than a generic one. Pure — testable without a backend.
+String describeLoadError(Object e) {
+  final text = e.toString();
+  final lower = text.toLowerCase();
+  if (lower.contains('room version')) {
+    return 'This room uses a version of the Matrix protocol that BareChat '
+        "doesn't support, so its messages can't be loaded.";
+  }
+  return "Couldn't load messages: $text";
+}
+
+/// True for room state events considered "unimportant" by the
+/// REQ-THEME-011 / FC #615 "Hide unimportant state events" setting: member
+/// joins/leaves/invites, name/topic/avatar changes, power levels, and other
+/// `m.room.*` state with no message body. Redaction markers
+/// (`m.room.redaction`/`m.room.redacted`) are message-lifecycle events, not
+/// room-state noise, so they stay visible regardless of this setting.
+bool isUnimportantStateEvent(BCEvent e) {
+  final type = e.eventType ?? '';
+  if (!type.startsWith('m.room.')) return false;
+  if (type == 'm.room.redaction' || type == 'm.room.redacted') return false;
+  return e.body == null || e.body!.isEmpty;
+}
+
+/// REQ-FIND-006 (#2524): event IDs among [events] that have since been
+/// superseded by a later `m.replace` edit — i.e. every edit event's own
+/// `m.relates_to.event_id` target. Pulled out as pure logic so
+/// [filterSearchResults]'s "no pre-edit events in search" behaviour is
+/// testable without a live backend.
+Set<String> supersededByEdit(List<BCEvent> events) {
+  final ids = <String>{};
+  for (final e in events) {
+    final relatesTo = e.content?['m.relates_to'];
+    if (relatesTo is Map && relatesTo['rel_type'] == 'm.replace') {
+      final targetId = relatesTo['event_id']?.toString();
+      if (targetId != null) ids.add(targetId);
+    }
+  }
+  return ids;
+}
+
+/// Filter events for in-chat search. Body matches are restricted to actual
+/// message events; state events and reactions never appear (#1999). The
+/// *original* body of a message that has since been edited never appears
+/// either (#2524) — only the edit event (which carries the current body)
+/// can match, so a search can't surface stale, pre-edit text.
+List<BCEvent> filterSearchResults(List<BCEvent> events, String query) {
+  final q = query.toLowerCase();
+  final superseded = supersededByEdit(events);
+  bool isMessage(BCEvent e) =>
+      e.messageType != null && e.messageType!.isNotEmpty && e.eventType != 'm.reaction';
+  return events.where((e) {
+    final isState = (e.eventType ?? '').startsWith('m.room.') && e.body == null;
+    if (e.eventType == 'm.reaction' || isState) return false;
+    if (superseded.contains(e.id)) return false;
+    final bodyMatch = e.body?.toLowerCase().contains(q) ?? false;
+    final senderMatch = e.senderId?.toLowerCase().contains(q) ?? false;
+    return (bodyMatch || senderMatch) && isMessage(e);
+  }).toList();
+}
+
+// REQ-FIND-005 (#57): SearchTabAction/searchTabAction (what pressing Tab in
+// a search field with live results should do) now lives in ui/utils.dart,
+// shared with the chat-list/forward-room-picker searches (imported above)
+// instead of being duplicated per search surface.

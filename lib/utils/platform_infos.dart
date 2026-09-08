@@ -5,11 +5,10 @@
 
 import 'dart:io';
 
-import 'package:fluffychat/config/setting_keys.dart';
-import 'package:fluffychat/l10n/l10n.dart';
+import 'package:barechat/config/setting_keys.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -35,13 +34,13 @@ abstract class PlatformInfos {
   static bool get usesTouchscreen => !isMobile;
 
   static bool get supportsVideoPlayer =>
-      !PlatformInfos.isWindows && !PlatformInfos.isLinux;
+      PlatformInfos.isAndroid || PlatformInfos.isIOS || PlatformInfos.isWeb || PlatformInfos.isLinux;
 
   static bool get supportsCustomImageResizer =>
       PlatformInfos.isWeb || PlatformInfos.isMobile;
 
   /// Web could also record in theory but currently creates broken opus
-  static bool get platformCanRecord => (isMobile || isMacOS);
+  static bool get platformCanRecord => (isMobile || isMacOS || isLinux);
 
   static bool get supportsAppLock => (isMobile || isMacOS);
 
@@ -69,30 +68,15 @@ abstract class PlatformInfos {
           icon: const Icon(Icons.source_outlined),
           label: Text(l10n.sourceCode),
         ),
-        Builder(
-          builder: (innerContext) {
-            return TextButton.icon(
-              onPressed: () {
-                context.go('/logs');
-                Navigator.of(innerContext).pop();
-              },
-              icon: const Icon(Icons.list_outlined),
-              label: Text(l10n.logs),
-            );
-          },
-        ),
-        Builder(
-          builder: (innerContext) {
-            return TextButton.icon(
-              onPressed: () {
-                context.go('/configs');
-                Navigator.of(innerContext).pop();
-              },
-              icon: const Icon(Icons.settings_applications_outlined),
-              label: Text(l10n.advancedConfigs),
-            );
-          },
-        ),
+        // T0.2 seam-2 fix: these two buttons used to navigate (via
+        // context.go) to the paths "/logs" and "/configs" — routes
+        // inherited from upstream FluffyChat that were never ported to
+        // lib/config/routes.dart (no BareChat screen implements either).
+        // Tapping either button hit go_router's unknown-route error page.
+        // Removed rather than stubbing in routes, since there is no
+        // log-viewer/advanced-config screen in this codebase to route to —
+        // restoring the feature is a product decision, not a reachability
+        // fix.
       ],
       applicationIcon: ClipRRect(
         borderRadius: BorderRadius.circular(64),

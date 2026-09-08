@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Build
+on: [push, pull_request]
+jobs:
+  # Every scripts/check_*.py in this repository was written as a gate and none of
+  # them ran anywhere. They executed only when someone remembered to type them,
+  # which makes them documentation rather than gates -- and this project has a
+  # standing rule that a metric with no gate behind it is a fabricated metric.
+  # Found on 2026-08-28, when requirements/{map,audit}/index.xml turned out to
+  # have been wrong for weeks (the audit index claimed 145 requirements in a
+  # `partial` verdict about a tree holding zero) with every local run green,
+  # because nothing checked that file and nothing checked that anything checked it.
+  #
+  # This job is deliberately first and deliberately cheap: it needs no Android
+  # SDK, no apt packages and no Linux desktop toolchain, so a documentation drift
+  # or an l10n regression fails in about a minute instead of behind a ten-minute
+  # release build.
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44' }
+      - run: flutter pub get
+      # lib/l10n/*.dart is gitignored codegen, and check_l10n_coverage.py reads
+      # L10n.supportedLocales out of it on purpose: the question it asks is what
+      # the APP claims to support, and inferring that from the file list would
+      # answer a different question. Without this step it exits 2 rather than
+      # passing, which is the honest outcome but not a useful gate.
+      - run: flutter gen-l10n
+      # cargo build and not cargo check: check_ffi_symbols.py reads the actual
+      # symbol table of libbarechat_core.so, which only a real build produces.
+      - run: cargo build --manifest-path native/barechat_core/Cargo.toml
+      - name: Requirements documentation, l10n, FFI and privacy gates
+        run: |
+          set -euo pipefail
+          # check_ui_snapshot.py is excluded, not forgotten: it judges a captured
+          # runtime UI snapshot and refuses (exit 2) when the snapshot is older
+          # than the sources it describes. Re-capturing needs a running app on a
+          # display, which this job has not got, so including it would mean a
+          # permanently red gate that everyone learns to ignore.
+          for s in scripts/check_*.py; do
+            case "$s" in */check_ui_snapshot.py) continue ;; esac
+            echo "::group::$s"
+            python3 "$s"
+            echo "::endgroup::"
+          done
+          python3 scripts/reconcile_check.py
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.44' }
+      - run: flutter pub get
+      - run: flutter analyze lib/barechat/
+      - run: cargo build --manifest-path native/barechat_core/Cargo.toml
+      # Linux desktop build's CMake glue (linux/CMakeLists.txt) requires
+      # gtk+-3.0 via pkg_check_modules(... REQUIRED ...); two bundled plugins'
+      # own linux/CMakeLists.txt add further REQUIRED pkg-config modules on
+      # top of that: flutter_secure_storage_linux needs libsecret-1, and
+      # audioplayers_linux needs gstreamer-1.0/-app-1.0/-audio-1.0. None of
+      # these -dev packages are present on a stock ubuntu-latest runner, so
+      # `flutter build linux --release` fails at CMake configure time with
+      # "required packages were not found" before ever touching this repo's
+      # own code.
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-3-dev \
+            libsecret-1-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev
+      - run: flutter build linux --release

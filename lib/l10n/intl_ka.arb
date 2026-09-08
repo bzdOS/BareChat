@@ -1958,5 +1958,11 @@
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "ახლახან",
+    "minutesAgo": "{count, plural, =1{{count} წთ წინ} other{{count} წთ წინ}}",
+    "hoursAgo": "{count, plural, =1{{count} სთ წინ} other{{count} სთ წინ}}",
+    "daysAgo": "{count, plural, =1{{count} დღის წინ} other{{count} დღის წინ}}",
+    "todayAt": "დღეს {time}",
+    "yesterdayAt": "გუშინ {time}"
 }

@@ -363,7 +363,7 @@
     "@commandInvalid": {
         "type": "String"
     },
-    "commandMissing": "{command} is not a command.",
+    "commandMissing": "'{command}' ni ukaz.",
     "@commandMissing": {
         "type": "String",
         "placeholders": {
@@ -1922,5 +1922,11 @@
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "ravnokar",
+    "minutesAgo": "{count, plural, =1{pred {count} min} other{pred {count} min}}",
+    "hoursAgo": "{count, plural, =1{pred {count} h} other{pred {count} h}}",
+    "daysAgo": "{count, plural, =1{pred {count} d} other{pred {count} d}}",
+    "todayAt": "Danes ob {time}",
+    "yesterdayAt": "Včeraj ob {time}"
 }

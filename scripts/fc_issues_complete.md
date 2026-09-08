@@ -1,0 +1,1517 @@
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# FluffyChat Issues — Complete Archive
+
+**1453 issues** (#3 — #3334)
+**Date range:** 2023-07-14 — 2026-07-29
+
+## Summary
+
+| # | Group | Issues | Open | Closed |
+|  1 | auth_login           | 111 |  31 |  80 |
+|  2 | build_ci             |   8 |   1 |   7 |
+|  3 | calls_voip           |   9 |   2 |   7 |
+|  4 | chat_timeline        | 365 | 108 | 257 |
+|  5 | e2ee_crypto          |  58 |  17 |  41 |
+|  6 | emoji_stickers       |  82 |  29 |  53 |
+|  7 | localization         |   3 |   2 |   1 |
+|  8 | media_files          | 185 |  66 | 119 |
+|  9 | moderation           |   2 |   0 |   2 |
+| 10 | other                | 106 |  13 |  93 |
+| 11 | platform             |  81 |  18 |  63 |
+| 12 | push_notifications   | 176 |  48 | 128 |
+| 13 | search_filter        |  87 |  21 |  66 |
+| 14 | spaces_rooms         |  88 |  39 |  49 |
+| 15 | ui_theme             |  92 |  27 |  65 |
+
+---
+## All Issues
+
+
+## auth_login (111 issues, 31 open)
+- #24 ✅ 2023-07-14 [stale] Admin Api
+- #42 ✅ 2023-07-15 [stale] In explore screen, changing homeserver doesnt persist after joining room
+- #65 ✅ 2023-07-15 [stale] Last seen (presence) lost on restart
+- #72 ✅ 2023-07-15 [stale] No Homeserver configured after log in via SSO
+- #75 ✅ 2023-07-15 [stale] Provide an option to use http to connect to your homeserver
+- #83 ✅ 2023-07-15 [stale] Can't login to mozilla.org homeserver due to SSO
+- #88 ✅ 2023-07-15 [stale] Handle bad SSL cert case w/ better error thrown to user or acting like Element
+- #92 ✅ 2023-07-15 [stale] Login / Registration Challenges
+- #104 ✅ 2023-07-15 [stale] In debug builds, rapidly clicking between chanels results in red error screen
+- #106 ✅ 2023-07-15 [stale] Many hive errors in a loop
+- #108 ✅ 2023-07-15 [stale] Flatpak version now insta-freezes on start after previously getting stuck forever on sync
+- #119 ✅ 2023-07-15 [stale] HiveError during login
+- #121 ✅ 2023-07-15 [stale] Timeout on login causes fluffychat to forget about the homeserver
+- #125 ✅ 2023-07-15 [stale] Presence: Last seen seems to be wrongly calculated
+- #128 ✅ 2023-07-15 [stale] Pasting password from clipboard / autofill using password manager not possible on iOS
+- #149 ✅ 2023-07-15 [stale] The account indicator when using multiple accounts doesn't apply to redactions
+- #159 ✅ 2023-07-15 [stale] Missing login forms after (delet/logg)ing out my FluffyChat's iOS app sessions.
+- #165 ✅ 2023-07-15 [stale] Multi-account randomly makes accounts disappear and after relogging in, key backup won't work with m.invalid_message
+- #166 ✅ 2023-07-15 [stale] (Multi-account) login seems broken (on iOS at least)
+- #168 ✅ 2023-07-15 [stale] Login screen homeserver resets to null
+- #171 ✅ 2023-07-15 [stale] Android SAML login does nothing
+- #173 ✅ 2023-07-15 [stale] Server verification during login is too fast
+- #184 ✅ 2023-07-15 [stale] Adding 2nd account with SSO auth breaks multi account feature
+- #185 ✅ 2023-07-15 [stale] Cross signning is not working properly on Android
+- #190 ✅ 2023-07-15 [stale] no connection to server on android
+- #197 ✅ 2023-07-15 [stale] When one account has a connection problem, a banner is shown on all accounts
+- #204 ✅ 2023-07-15 [stale] Using SSO on 2 acccounts at the same time results in Invalid macaroon passed error on secondary account at login
+- #211 ✅ 2023-07-15 [stale] Android: Broken registration to matrix.org - Account created, password login or account recovery does not
+- #236 🔴 2023-07-15 [enhancement] Account menu should allow naming profiles and/or show homeserver address to differentiate between accounts?
+- #243 🔴 2023-07-15 [enhancement] Option to disable public group browsing
+- #267 ✅ 2023-07-15 [Needs upstream fix,stale] Inviting multiple users with PL100 to a story room merges their story into the first user
+- #274 ✅ 2023-07-15 [stale] Scroll visualization appears on stories with text if you use your phone like (me) a lunatic
+- #279 🔴 2023-07-15 [bug] Mozilla Matrix server is not working with Firefox SAML login.
+- #554 ✅ 2023-09-02 [stale] Option to change standard Homeserver
+- #569 ✅ 2023-09-14 [bug] Multi-account login with password is broken and returns to the first account
+- #656 ✅ 2023-11-07 [bug,stale] cannot grant Admin - silent failure
+- #717 ✅ 2023-12-11 [bug,stale] Password Recovery e-mails not appearing
+- #732 ✅ 2023-12-19 [bug,stale] FluffyChat requires "_matrix/client/r0/login" for SSO with MAS
+- #769 ✅ 2024-01-03 [bug,stale] segmentation fault with SQfLite on Linux
+- #775 ✅ 2024-01-06 [bug,stale] deleting multiple messages hits rate limits, handled poorly
+- #796 ✅ 2024-01-11 [bug,stale]  Impossible connection using CAS (Central Authentication Service protocol)
+- #921 🔴 2024-03-03 [bug] Wrong window decorations on Wayland KDE
+- #938 ✅ 2024-03-09 [bug,stale] On self-signed certs, the app does not want to connect
+- #948 ✅ 2024-03-19 [bug] FluffyChat should assume `m.change_password` capabilitiy is supported if not present per spec
+- #955 ✅ 2024-03-27 [bug] Cannot find account registration
+- #970 ✅ 2024-04-01 [bug] Read receipts only register from other fluffychat users
+- #973 ✅ 2024-04-02 [bug,stale] File not found 404
+- #978 ✅ 2024-04-03 [bug] Can't login google
+- #994 ✅ 2024-04-07 [] [BUG]: Error Widget
+- #996 ✅ 2024-04-07 [] [BUG]: Error Widget
+- #1473 ✅ 2024-11-12 [bug,stale] After successful Authentication - AccessToken is not returning JWT & client.refreshAccessToken() throws exception 
+- #1478 ✅ 2024-11-13 [bug,stale] Add Account on iOS - can't get to 'Next' button after entering homeserver address - hidden by keyboard
+- #1479 🔴 2024-11-13 [bug] Deleting an SSO account requires a password
+- #1538 ✅ 2024-12-29 [bug,stale] cant scroll in safari on iOS 18.2+
+- #1543 ✅ 2025-01-03 [bug] Session exporting and importing breaks encoding of room names
+- #1548 ✅ 2025-01-09 [bug,stale] No Material wiget found 
+- #1554 🔴 2025-01-11 [bug,stale] iOS keyboard missing special chars, specifically ":"
+- #1560 ✅ 2025-01-16 [bug,stale] Can't login via SSO on android
+- #1570 🔴 2025-01-25 [bug] When there is OIDC login, Fluffychat OIDC will be preferred
+- #1572 ✅ 2025-01-26 [enhancement,stale] Option to change the appearance of the application with the theme file.
+- #1579 ✅ 2025-01-31 [bug] connect with chat REDACTEDproject.org does not work
+- #1585 🔴 2025-02-03 [bug] Cannot log in to second account with username/password
+- #1603 ✅ 2025-02-11 [bug,stale] Fluffychat becomes unusable/memory leak with a lot of rooms such as bridges
+- #1629 ✅ 2025-02-17 [bug,stale] Cannot authenticate via username/password to matrix.org homeserver
+- #1630 ✅ 2025-02-17 [enhancement] Block interaction while sign up / login processing
+- #1681 🔴 2025-03-09 [bug] [BUG]: Unable to load timeline
+- #1692 ✅ 2025-03-14 [enhancement,stale] Fluffychat app features needed
+- #1712 🔴 2025-03-21 [enhancement] is there a way to directly log in with a access token?
+- #1715 🔴 2025-03-22 [bug] [BUG]: Unable to load timeline when homeserver is unavailable
+- #1837 ✅ 2025-05-07 [bug,stale] Can't log in with a userid localpart `../../../../../../../etc/passwd`
+- #1857 ✅ 2025-05-13 [bug] Well-known URI not detected
+- #1934 ✅ 2025-06-02 [bug,stale] UX issue: continuous loading when no chats
+- #2002 🔴 2025-07-07 [bug] Incompatible Homeserver
+- #2003 🔴 2025-07-07 [bug,stale] FormatException: Unexpected character when trying to log in
+- #2075 🔴 2025-07-31 [bug] Message hover highlight stays when messages move
+- #2113 ✅ 2025-08-12 [bug] Use normal keyboard for username input on iOS, so I can type a colon
+- #2114 ✅ 2025-08-12 [bug] Cannot login using Matrix ID - FormatException: Unexpected character
+- #2196 🔴 2025-09-11 [enhancement] Matrix URI scheme support
+- #2253 ✅ 2025-10-11 [] freezing
+- #2266 ✅ 2025-10-20 [bug] Password request when removing devices is not hidden
+- #2298 ✅ 2025-10-30 [bug] Weekly logout and lost recovery key
+- #2327 🔴 2025-11-08 [bug] Unnecessary join events shown
+- #2330 🔴 2025-11-10 [bug] Unable to fetch federation base uri
+- #2339 ✅ 2025-11-12 [bug] Authentification login isn't sent to Fediverse
+- #2402 ✅ 2025-12-04 [bug] Cannot connect to homeserver
+- #2413 ✅ 2025-12-10 [bug] FluffyChat should recognize the homeserver and allow login, as it works in ElementX.
+- #2424 ✅ 2025-12-13 [bug] Straight up dosnt work on linux desktop
+- #2467 ✅ 2026-01-03 [bug] This app is DELETING my chat history! Easy to test for krille-chan
+- #2584 🔴 2026-02-18 [bug] When adding a new user, key reset resets the existing user's keys
+- #2685 ✅ 2026-03-10 [bug] Android app opens "Select a chat to share with" instead of Join dialog when opening Matrix room link
+- #2724 ✅ 2026-03-17 [bug] Can’t send photos from the default camera app
+- #2798 ✅ 2026-03-30 [bug] Unable to create an account on a new homeserver
+- #2815 🔴 2026-04-03 [bug] Account management link uses issuer URL instead of account_management_uri from auth metadata (MSC2965)
+- #2819 🔴 2026-04-04 [enhancement] feat: Add configurable homeserver list URL via config.json
+- #2824 ✅ 2026-04-05 [] Fluffy chat account
+- #2845 🔴 2026-04-10 [bug] Homeserver URL changes aren't followed
+- #2868 🔴 2026-04-15 [bug,Unable to reproduce] Connecting to private services through IP and port, unable to log in
+- #2871 🔴 2026-04-16 [bug] Chat backup keys never work!
+- #2897 🔴 2026-04-26 [] A bug while accessing groups from another homeserver, while connection to my own homeserver is down
+- #2960 ✅ 2026-05-16 [bug] UI for logging in with existing account is confusing
+- #2996 🔴 2026-05-24 [bug] Login and Registration failure in restricted internet connection.
+- #3045 ✅ 2026-05-30 [enhancement] Add SSO login button support to FluffyChat Web
+- #3071 🔴 2026-06-07 [bug] GoException: no routes for location: /login
+- #3090 🔴 2026-06-11 [enhancement] Managed App Configuration for MDM integration
+- #3189 🔴 2026-06-30 [bug] Unable to decrypt redacted messages (+ issue with threads in those cases)
+- #3199 🔴 2026-07-01 [bug] Apparent crash creating passphrase on IOS
+- #3228 🔴 2026-07-08 [bug,Unable to reproduce] No text rendered with browser zoom
+- #3250 ✅ 2026-07-14 [bug] Native OIDC-only homeservers (Continuwuity v26.6.0 and above) cannot be logged into, even with enableMatrixNativeOIDC enabled
+- #3284 ✅ 2026-07-21 [] Back up error
+- #3295 ✅ 2026-07-22 [bug] User logged out after upgrade on iOS
+- #3298 🔴 2026-07-22 [bug] Global profile avatar remains stale after a successful update
+
+## build_ci (8 issues, 1 open)
+- #136 ✅ 2023-07-15 [stale] Startup consistently takes a very long time
+- #144 ✅ 2023-07-15 [stale] Please add an option to sort the channel list by name if possible.
+- #552 ✅ 2023-09-02 [] Easier copying of the matrix handle / alias / user address / identifier to clipboard
+- #765 ✅ 2024-01-02 [enhancement,stale] Hide Account Events Toggle
+- #1477 🔴 2024-11-12 [enhancement] Enhancing with Integrated PDF Viewing
+- #1596 ✅ 2025-02-08 [enhancement,stale] Feature Request: Multi-Selection for Chats
+- #1798 ✅ 2025-04-27 [] [BUG]: Error Widget
+- #3243 ✅ 2026-07-13 [] My chats are not working
+
+## calls_voip (9 issues, 2 open)
+- #10 ✅ 2023-07-14 [stale] Allow links to rooms on web
+- #182 ✅ 2023-07-15 [stale] Feature Request - Support for WebRTC
+- #186 ✅ 2023-07-15 [stale] Document supported matrix versions, and introduce compatibility modes for older ones
+- #296 ✅ 2023-07-15 [] Is it possible to use FluffyChat as a library (in another AGPL application...)?
+- #627 ✅ 2023-10-28 [] Version code not set to 1.14.5
+- #1523 ✅ 2024-12-13 [enhancement,stale] Auto cache clear or pruning of old msgs
+- #2187 ✅ 2025-09-04 [bug] no widget when call incoming
+- #2677 🔴 2026-03-09 [enhancement] Support for matrix turnify
+- #2922 🔴 2026-05-03 [enhancement] Add emergency password
+
+## chat_timeline (365 issues, 108 open)
+- #3 ✅ 2023-07-14 [] Text vanishes after leaving the chat
+- #4 ✅ 2023-07-14 [stale] Sending multiple files at once
+- #5 ✅ 2023-07-14 [stale] Marker for unread messages
+- #6 ✅ 2023-07-14 [stale] Identify unread rooms
+- #12 ✅ 2023-07-14 [Needs upstream fix,stale] Support android gif keyboard
+- #13 ✅ 2023-07-14 [stale] Picked the server ACL event for HQ rather than the last message in a preview
+- #14 ✅ 2023-07-14 [stale] [Feature Request] Android Auto support
+- #15 ✅ 2023-07-14 [stale] [Feature Request] Press and hold to send voice message
+- #16 ✅ 2023-07-14 [stale] [Improvements] Voice Message with Ear listening
+- #19 ✅ 2023-07-14 [stale] Taking picture gets cancelled when changing orientation
+- #21 ✅ 2023-07-14 [stale] [Feature] Multiple Forward / Share
+- #22 ✅ 2023-07-14 [stale] [Feature / Improvements] GIF improve
+- #27 ✅ 2023-07-14 [stale] Deleted messages are visible in room list
+- #28 ✅ 2023-07-14 [stale] [Feature] Highlight message when jumping to reply
+- #33 ✅ 2023-07-14 [stale] Enhancement: Audio messages - More features
+- #35 ✅ 2023-07-15 [Needs upstream fix,stale] iOS Bug: Accessibility: With VoiceOver on, text fields gain focus when touching them
+- #39 ✅ 2023-07-15 [stale] Playing multiple audio messages
+- #40 ✅ 2023-07-15 [stale] Send image with app lock results in white screen with spinner
+- #44 ✅ 2023-07-15 [stale] Grey screen when lot of messages are deleted at once
+- #48 ✅ 2023-07-15 [stale] It is too hard to quote a message. Decrease its sensitivity
+- #53 ✅ 2023-07-15 [Needs upstream fix,stale] Selectable Text on Desktop
+- #55 ✅ 2023-07-15 [Needs more information,stale] Better selection menu
+- #60 ✅ 2023-07-15 [stale] voice to text does not clear on ios
+- #62 ✅ 2023-07-15 [stale] Windows download fails
+- #66 ✅ 2023-07-15 [stale] text input is sometimes backwards using squeekboard
+- #67 ✅ 2023-07-15 [stale] Feature request: Add an option to use Discord/Slack style horizontal swiping
+- #68 ✅ 2023-07-15 [stale] Incorrect order of sent messages if the sender device has bad internet connection
+- #69 ✅ 2023-07-15 [stale] Use display name instead of user ID for plain text in mentions
+- #71 ✅ 2023-07-15 [stale] See the full list of who has seen the message
+- #73 ✅ 2023-07-15 [stale] Enhancement: Allow different audio messages formats than aac for embedded play in other apps
+- #74 ✅ 2023-07-15 [stale] Android: Allow sending a message with Enter on physical keyboard.
+- #85 ✅ 2023-07-15 [stale] Highlight the scrolled to from a reply message more clearly
+- #87 ✅ 2023-07-15 [stale] audio messages flatpak
+- #89 🔴 2023-07-15 [bug,Needs upstream fix] Flutter crashes when iOS language list is FI, EO, EN
+- #90 ✅ 2023-07-15 [stale] block app while file is sending
+- #93 ✅ 2023-07-15 [stale] Two column room list: keep focus on active room
+- #100 ✅ 2023-07-15 [stale] Cant decrypt Messages on IOS
+- #103 ✅ 2023-07-15 [stale] Clicking on a reply to an unloaded message hangs FluffyChat
+- #111 ✅ 2023-07-15 [] Cleared messagebox on device rotation
+- #115 ✅ 2023-07-15 [Needs more information,stale] Capture execption - Null check operator used on a null value
+- #118 ✅ 2023-07-15 [stale] m.notice is rendered the same as any other message
+- #124 ✅ 2023-07-15 [stale] Key Backup/Restore via File
+- #126 ✅ 2023-07-15 [stale] MSC2312 self-message results into error "No permission"
+- #131 ✅ 2023-07-15 [stale] Editing an m.emote parses the leading * as markdown
+- #132 ✅ 2023-07-15 [stale] Fwd: FluffyChat Android doesn't seem to render RTL and LTR text right
+- #135 ✅ 2023-07-15 [Needs upstream fix,stale] Wrong Handling of Enter Key when using an IME (Web Version Only)
+- #143 ✅ 2023-07-15 [stale] "Missing messages in history" bug
+- #146 ✅ 2023-07-15 [stale] Element voice messages cannot be played
+- #151 ✅ 2023-07-15 [stale] Replace CupertinoActivityIndicator with CircularProgressIndicator
+- #156 ✅ 2023-07-15 [stale] Own messages are too bright on dark theme
+- #161 ✅ 2023-07-15 [enhancement] Feature request: support for dehydrated devices
+- #163 ✅ 2023-07-15 [stale] Feature request: /alias command for aliasing commands
+- #174 ✅ 2023-07-15 [stale] Media files in gallery app (android)
+- #176 ✅ 2023-07-15 [] The Matrix HQ room went wrong to load old messages.
+- #177 ✅ 2023-07-15 [stale] Title bar should be automaticly hidden on linux mobile
+- #179 ✅ 2023-07-15 [stale] text input for uia request password for bootstrap not working on desktop
+- #183 ✅ 2023-07-15 [stale] iPad/iOS Version on M1 Mac crashes when clicking the text field
+- #191 ✅ 2023-07-15 [stale] Voice to text feature on iOS sending duplicates
+- #195 ✅ 2023-07-15 [stale] Room messages lock up after failed message send.
+- #202 ✅ 2023-07-15 [stale] Cant to copy to clipboard part of message
+- #205 ✅ 2023-07-15 [stale] Read status on older messages
+- #209 ✅ 2023-07-15 [stale] Room messages not loading
+- #214 ✅ 2023-07-15 [stale] Bug: Mention pills and multiaccount switching within a bundle
+- #216 ✅ 2023-07-15 [stale] In rooms with tons of non-message events previous messages are not visible
+- #221 ✅ 2023-07-15 [stale] FluffyChat shows that removed message was removed by the author even when it was done by someone else
+- #225 ✅ 2023-07-15 [stale] Reading rooms in FluffyChat doesn't mark them as read in other clients (including other FluffyChats)
+- #241 🔴 2023-07-15 [enhancement] Decrease message padding
+- #251 ✅ 2023-07-15 [stale] Messages are decryptable by unverified sessions
+- #255 ✅ 2023-07-15 [stale] channel titles & nicknames & input areas are painfully small on 24"+ display
+- #269 ✅ 2023-07-15 [stale] Redacted stories stay as empty stories
+- #276 ✅ 2023-07-15 [stale] Story responses only refer to timezone/language on responder time without other hint what the original story was
+- #277 ✅ 2023-07-15 [stale] broken padding for bidi messages
+- #281 ✅ 2023-07-15 [stale] lenny/shrug commands
+- #503 ✅ 2023-08-06 [stale] Text interraction promps don't follow the theme
+- #505 ✅ 2023-08-06 [stale] Message swipe-to-reply feedback
+- #507 ✅ 2023-08-08 [] Forwarded messages from mautrix-telegram does not render
+- #515 ✅ 2023-08-13 [enhancement] [Android] Conversations, Priority Conversations and Message Bubbles
+- #517 ✅ 2023-08-14 [] Allow changing message size
+- #518 ✅ 2023-08-15 [enhancement,stale] upload video thumbnail on desktop
+- #531 ✅ 2023-08-20 [stale] Provide informatoin in the message info viewer about what time the message was sent, delivered, and read
+- #537 ✅ 2023-08-23 [stale] different font size with text formatting on custom font scaling factor
+- #549 🔴 2023-08-31 [bug] Read receipts not always displayed
+- #559 ✅ 2023-09-07 [stale] [iOS] Can’t send screenshot directly
+- #562 ✅ 2023-09-09 [stale] bug: html links not being rendered after  two line breaks
+- #568 ✅ 2023-09-14 [stale] bug/feature request
+- #577 ✅ 2023-09-16 [stale] Inconsistent font sizes when OS has non-default font size (HTML messages are bigger)
+- #587 ✅ 2023-09-20 [stale] Ogg files not played
+- #589 ✅ 2023-09-20 [stale] Paste image from clipboard
+- #590 ✅ 2023-09-20 [stale] [Feature Request] Auto download images
+- #592 ✅ 2023-09-25 [stale] Voicemassage
+- #594 ✅ 2023-09-26 [stale] iOS 0.14.1 cannot swipe to go back
+- #595 ✅ 2023-09-28 [stale] Crash when trying to listen to audio message received
+- #598 ✅ 2023-10-03 [enhancement] Desktop: Allow selecting and copying text
+- #601 ✅ 2023-10-07 [bug,stale] Chat Backup issue
+- #603 ✅ 2023-10-08 [stale] Can’t play WhatsApp bridged voice messages
+- #612 ✅ 2023-10-13 [] FluffyChat can’t play voice messages from Element
+- #614 ✅ 2023-10-19 [] Separate Direct Chats and Groups doesn't work right after launching the app
+- #618 ✅ 2023-10-23 [] [Feature request] Hide your profile picture checkbox on chat settings
+- #630 🔴 2023-10-28 [bug] Sent voice message is not shown when there is no internet connection
+- #631 ✅ 2023-10-28 [] Sent voice message is not shown when there is no internet connection
+- #632 ✅ 2023-10-28 [] How to delete unsent messages
+- #644 ✅ 2023-11-04 [] bottomSheet is not properly popped
+- #649 ✅ 2023-11-06 [bug] Unable to pin others messages
+- #655 ✅ 2023-11-07 [bug,stale] tg-forward tag doesn't render
+- #658 ✅ 2023-11-08 [bug,stale] cannot unpin a redacted message
+- #661 ✅ 2023-11-09 [bug,stale] [BUG]: Error Widget
+- #665 ✅ 2023-11-11 [bug] Double tapping on an image does not zoom in
+- #678 ✅ 2023-11-15 [enhancement] clean room / remove all messages
+- #680 ✅ 2023-11-16 [bug,stale] App crashes when I try to make a call or a video call
+- #682 ✅ 2023-11-16 [bug] Info
+- #683 ✅ 2023-11-17 [bug,stale] Crash on iOS due to (bad?) image format
+- #685 ✅ 2023-11-17 [bug,stale] Fluffychat doesn't show new messages after unlocking phone when it was still open
+- #686 ✅ 2023-11-18 [bug] Unable to verify users using other Matrix Clients
+- #694 ✅ 2023-11-23 [bug,stale] message type file cannot be downloaded on android 10
+- #708 ✅ 2023-12-03 [bug,stale] The 'Share' attachment button acts like a 'Download' button
+- #711 ✅ 2023-12-08 [bug] Bug: Send on enter toggle has no functionality
+- #713 ✅ 2023-12-09 [bug,stale] [BUG]: Unable to play audio message
+- #714 ✅ 2023-12-09 [bug] Following reply or pin links doesn't work
+- #715 🔴 2023-12-10 [enhancement] allow save Contacts into Addressbook
+- #721 ✅ 2023-12-12 [] [BUG]: Unable to load timeline (when sharing file from other app)
+- #723 ✅ 2023-12-15 [enhancement,stale] Edit last editable message on key-up (web/desktop mostly)
+- #725 ✅ 2023-12-16 [enhancement] select multiple files/images
+- #728 ✅ 2023-12-17 [bug] "Reopen chat" leaves room without notice
+- #729 ✅ 2023-12-17 [stale] [BUG]: Error Widget when clicking on reply proxy
+- #730 ✅ 2023-12-18 [bug,stale] tg-forward not rendered 
+- #752 ✅ 2023-12-27 [bug] Send button does not appear 
+- #753 ✅ 2023-12-27 [] [BUG]: Unable to load timeline
+- #760 ✅ 2024-01-01 [bug] Message (copied from another room) was sent without input/interaction from me
+- #763 ✅ 2024-01-02 [] [BUG]: Unable to load timeline
+- #770 ✅ 2024-01-03 [] [BUG]: Error Widget
+- #771 ✅ 2024-01-03 [enhancement,stale] Use corresponding icons on hover for selecting chats and messages
+- #773 ✅ 2024-01-05 [] [BUG]: HTML had 2 top level elements but 1 expected
+- #785 ✅ 2024-01-08 [enhancement] Need an option to disable iPhone vibration when holding down on a message.
+- #789 ✅ 2024-01-09 [] [BUG]: Unable to load timeline
+- #790 ✅ 2024-01-09 [bug] buggy response
+- #794 ✅ 2024-01-11 [] [BUG]: Unable to load timeline
+- #797 ✅ 2024-01-12 [stale] [BUG]: Unable to play audio message via WA bot
+- #799 ✅ 2024-01-13 [] [BUG]: Unable to load timeline
+- #802 ✅ 2024-01-13 [] [BUG]: Unable to load timeline
+- #907 ✅ 2024-02-26 [bug,stale] Sending a message in a room doesn't update the read status of that room
+- #926 ✅ 2024-03-04 [bug,stale] use ogg for voice messages
+- #927 🔴 2024-03-04 [bug] Opening message dialogue is choppy/laggy
+- #928 🔴 2024-03-04 [bug] [BUG]: Unable to play audio message
+- #929 ✅ 2024-03-05 [bug,stale] trying to open large videos results in a crash due to a java.lang.outofmemoryerror
+- #931 ✅ 2024-03-07 [stale] [BUG]: Error Widget
+- #932 ✅ 2024-03-07 [bug,stale] Using iPhone's iOS v17's dark appearance makes "Set status" texts invisible due to black color.
+- #944 🔴 2024-03-14 [bug,Help needed] Send on Enter not working on Ubuntu 22.04 LTS Flatpak
+- #946 ✅ 2024-03-16 [enhancement] Translate function 
+- #957 🔴 2024-03-28 [bug] reply gets triggered when using gestures.
+- #960 ✅ 2024-03-28 [stale] [BUG]: Unable to play video (or really even send it)
+- #964 ✅ 2024-03-30 [bug,stale] Voice messages do not work with matrix bridges
+- #966 ✅ 2024-03-31 [stale] [BUG]: Unable to play audio message
+- #968 ✅ 2024-04-01 [bug] Wrong Colour on reply preview
+- #971 ✅ 2024-04-01 [enhancement,stale] Allow sharing all file types to this app
+- #975 ✅ 2024-04-03 [stale] [BUG]: Unable to play video
+- #976 ✅ 2024-04-03 [bug,stale] Regression: Mark as read doesn't work any more
+- #980 🔴 2024-04-03 [bug] [BUG] can't copy code block from browser
+- #981 ✅ 2024-04-03 [bug,stale] New style of themes ruin legibility
+- #991 ✅ 2024-04-05 [enhancement] Nicknames in fluffychat
+- #1000 ✅ 2024-04-07 [bug,stale] [BUG]: Unable to play audio message
+- #1466 🔴 2024-11-09 [bug] [BUG]: Unable to load timeline
+- #1469 🔴 2024-11-09 [bug] [BUG]: Unable to load timeline
+- #1472 ✅ 2024-11-11 [] [BUG]: Unable to play audio message
+- #1475 ✅ 2024-11-12 [] [BUG]: Unable to play audio message on iOS
+- #1489 ✅ 2024-11-19 [enhancement] Import recovery keys generated by other clients
+- #1499 🔴 2024-11-26 [bug] [BUG]: Unable to load timeline
+- #1502 ✅ 2024-11-29 [bug] Build Windows 10
+- #1508 🔴 2024-12-04 [bug] Fluffy Chat on Android changes concert dates for the nanowar of steel concert in Nuremberg
+- #1522 🔴 2024-12-12 [bug] Auto scrolls down when new message arrives in Timeline
+- #1531 ✅ 2024-12-23 [bug] [Android] Selecting multiple images to send does not ask for permission to compress them
+- #1555 🔴 2025-01-12 [bug] [BUG]: Null check operator used on a null value
+- #1557 🔴 2025-01-14 [bug] [BUG]: Unable to load timeline
+- #1559 ✅ 2025-01-15 [bug,stale] Preview-images (thumbnails) of images in WebP-format are square-shaped even if the original image is not 
+- #1564 ✅ 2025-01-21 [enhancement] Being able to paste screenshots into your message (on the mobile app and Webbrowser)
+- #1565 ✅ 2025-01-21 [enhancement] Option to send videos in chat
+- #1586 ✅ 2025-02-04 [bug,stale] Android - unable to hear audio messages on bluetooth earbuds
+- #1590 ✅ 2025-02-06 [enhancement] Need to an option to always show time stamps for each message in iPhone's iOS app.
+- #1598 ✅ 2025-02-10 [enhancement,stale] Chat messages preloading
+- #1634 ✅ 2025-02-18 [bug] Custom status thought bubble is detached when status is less than one line
+- #1645 ✅ 2025-02-22 [bug,stale] First received message in newly created chat is not displayed
+- #1648 ✅ 2025-02-23 [] moderation issue
+- #1649 ✅ 2025-02-23 [] moderators being unforgiving
+- #1655 ✅ 2025-02-26 [enhancement,stale] Reusing device name when renaming
+- #1660 ✅ 2025-02-27 [bug,stale] Cannot pick any images with "Send Image"
+- #1662 ✅ 2025-02-27 [bug] Strikethrough with <s> instead of <del> doesn't get rendered at all
+- #1678 🔴 2025-03-06 [bug] Read receipt badge not updating until some sort of screen refresh/interaction happens
+- #1682 ✅ 2025-03-10 [] [BUG]: Unable to play Opus audio message on iOS
+- #1687 ✅ 2025-03-11 [] [BUG]: Unable to load timeline
+- #1691 ✅ 2025-03-14 [bug,stale] Fluffychat Hangs
+- #1704 ✅ 2025-03-18 [] [BUG]: Unable to load timeline
+- #1705 ✅ 2025-03-18 [enhancement] Implement MSC2530 - image captions
+- #1721 ✅ 2025-03-24 [bug] [BUG] Log out causes error dialog on Android
+- #1723 🔴 2025-03-26 [bug] Read Status Not Synced Correctly Across Multiple Clients
+- #1724 🔴 2025-03-26 [bug] Messages can end up shown and saved in the wrong order when sending before synced is done
+- #1762 ✅ 2025-04-14 [enhancement,stale] Right-click on link to copy to clipboard
+- #1770 🔴 2025-04-16 [bug] [BUG]: Unable to load timeline
+- #1774 ✅ 2025-04-17 [bug,stale] "Redacted" status messages have wrong actor in chat list
+- #1776 ✅ 2025-04-18 [] [BUG]: Unable to load timeline
+- #1782 ✅ 2025-04-21 [bug] Messages Disappear
+- #1790 🔴 2025-04-24 [enhancement] Add spoilers (MSC4193)
+- #1795 ✅ 2025-04-27 [] [BUG]: Unable to load timeline
+- #1800 ✅ 2025-04-28 [bug] (Android) Voice messages recorded *very* quiet & compatibility issues
+- #1801 ✅ 2025-04-28 [] [BUG]: Error Widget
+- #1806 ✅ 2025-04-28 [enhancement,stale] Double tap to edit a message
+- #1809 ✅ 2025-04-29 [bug] [BUG]: Failed to display my sent video to fullscreen
+- #1816 🔴 2025-05-01 [bug] Not rendering HTML
+- #1818 ✅ 2025-05-01 [bug] Text with image is not displayed
+- #1819 ✅ 2025-05-01 [bug] Error Widget/Error with loading chat
+- #1823 ✅ 2025-05-03 [stale] [BUG]: Unable to play video
+- #1826 🔴 2025-05-05 [enhancement] Sort channels by last message
+- #1834 ✅ 2025-05-06 [bug,stale] FluffyChat loses messages from just before it starts up on Android and iPhone.
+- #1842 ✅ 2025-05-09 [bug] Can't send a file, video, audio, or image on web-based using a Windows PC
+- #1848 ✅ 2025-05-10 [bug] Messages in timeline disappearing
+- #1867 🔴 2025-05-16 [bug] The last line of the message input field is partly obscured by the keyboard
+- #1871 ✅ 2025-05-17 [bug,stale] Forward flashing
+- #1911 ✅ 2025-05-20 [bug,stale] Unread count cut off with narrow screen
+- #1912 ✅ 2025-05-21 [] [BUG]: Unable to load timeline
+- #1928 🔴 2025-05-31 [bug] [BUG]: 'Unable to load timeline' titled automatically while opening linked room from different room
+- #1943 ✅ 2025-06-05 [bug] Forwarded messages show unedited version
+- #1945 🔴 2025-06-05 [enhancement] Make geo: URI clickable
+- #1949 ✅ 2025-06-06 [bug,stale] Reply username flickers on send/select
+- #1950 ✅ 2025-06-07 [enhancement] edit messeages on ios devices
+- #1951 ✅ 2025-06-07 [bug,stale] No GL implementation available
+- #1952 ✅ 2025-06-08 [bug] [BUG]: Can't send or save files
+- #1954 🔴 2025-06-09 [bug] Long name mention overflow
+- #1959 ✅ 2025-06-12 [bug] Account QuickSwitching?
+- #1964 🔴 2025-06-16 [enhancement] [Feature Request] Share a link to the message
+- #1972 ✅ 2025-06-19 [enhancement] I hope the author can add the following features to the Linux version to improve the overall user experience. I think these features are very commonly used.
+- #1973 ✅ 2025-06-19 [bug] sending pictures: nothing happens
+- #1974 🔴 2025-06-19 [bug] Impossible to Re-enable chat backup after attempting to sign in via element
+- #1993 🔴 2025-06-27 [bug] Unexpected Keyboard causes strange chatbox selection behavior
+- #1996 🔴 2025-07-01 [bug] HTML (like) tags interpreted in plaintext when it shouldn't be
+- #2004 🔴 2025-07-07 [enhancement,stale] Automatically unpin/hide pinned redacted messages
+- #2014 ✅ 2025-07-14 [bug] Invalid HTML in text message is being interpreted
+- #2017 🔴 2025-07-16 [bug] [BUG]: Unable to load timeline
+- #2019 🔴 2025-07-16 [bug,stale] Message editing overflow
+- #2029 🔴 2025-07-22 [bug] Dark mode image text blends into background
+- #2031 ✅ 2025-07-23 [bug] File name overflow
+- #2032 🔴 2025-07-23 [enhancement] Progress Read Receipts
+- #2078 🔴 2025-07-31 [bug] Pin highlight stays after message is unpinned
+- #2082 ✅ 2025-07-31 [bug] Reply to a spoiler reveals the content of the spoiler
+- #2084 🔴 2025-08-01 [bug] Bullet points look strange in previews
+- #2085 🔴 2025-08-01 [bug] Possible typo in unpin message
+- #2089 ✅ 2025-08-04 [] [BUG]: Unable to load timeline
+- #2096 🔴 2025-08-06 [bug] Very slow on linux when installed with flathub
+- #2104 🔴 2025-08-09 [enhancement] Edit picture before sending
+- #2106 ✅ 2025-08-10 [] [BUG]: Unable to load timeline
+Не грузит
+- #2116 🔴 2025-08-12 [bug] Hide bridge bot and show only users name & icon when room is marked as DM
+- #2122 ✅ 2025-08-13 [bug] Can’t Call
+- #2182 ✅ 2025-09-03 [bug] Sending a video fails
+- #2210 🔴 2025-09-17 [bug] URIs getting % escaped to %25 even when already escaping a character
+- #2216 🔴 2025-09-18 [bug] [BUG]: Can't select files/images on Void Linux
+- #2218 ✅ 2025-09-18 [enhancement] Please add a basic in-app camera with basic photo editing
+- #2239 🔴 2025-10-03 [bug] Bad message formatting for Skinny image with text text
+- #2243 ✅ 2025-10-06 [] [BUG]: Unable to load timeline
+- #2246 ✅ 2025-10-08 [bug] Three Hiragana characters trigger Bigemote and are shown really large!
+- #2249 ✅ 2025-10-10 [] Bugreport
+- #2258 ✅ 2025-10-14 [] Crash when openig app
+- #2280 🔴 2025-10-23 [bug] Unable to join new room after upgrading from v10 to v12
+- #2290 ✅ 2025-10-26 [bug] Messages are not visible on the room screen
+- #2294 ✅ 2025-10-28 [bug] App not available from french AppStore
+- #2306 🔴 2025-11-04 [bug] timestamp of messages sent or received during Fluffychat's execution receive UTC offset of locale at Fluffychat's startup time
+- #2316 🔴 2025-11-06 [enhancement] Can we select default tab at startup?
+- #2323 🔴 2025-11-07 [bug] broken footnotes (markdown)
+- #2331 ✅ 2025-11-10 [bug] Read receipts delayed
+- #2343 ✅ 2025-11-13 [enhancement] When will sliding sync (simplified sliding sync) be supported?
+- #2346 🔴 2025-11-13 [bug] Links to higher position in the history are one-time use unless user change screen
+- #2347 🔴 2025-11-13 [bug] When sent to older message and scrolling down, once Fluffychat needs to load more messages, it jumps at the bottom of what's loaded
+- #2370 🔴 2025-11-18 [bug,Unable to reproduce] Font size is rendered bigger for HTML elements
+- #2385 🔴 2025-11-23 [enhancement] Weblate: please disable buggy translation check
+- #2393 ✅ 2025-11-26 [bug] Linebreaks in formatted html messages inconsistency with element
+- #2394 🔴 2025-11-27 [bug] All videos are not working and not playing
+- #2411 ✅ 2025-12-10 [bug] Message body (caption) not shown with video
+- #2425 🔴 2025-12-13 [bug] Video files not getting compressed
+- #2427 ✅ 2025-12-14 [] Error
+- #2444 🔴 2025-12-19 [bug] E-Mail addresses break URLs / improper handling of the @ at sign?
+- #2449 ✅ 2025-12-24 [] Fluffy Error
+- #2461 🔴 2026-01-01 [bug] <details> element automatically closes when scrolling
+- #2462 ✅ 2026-01-02 [bug] Error sending video
+- #2465 ✅ 2026-01-02 [] Fluffy chat
+- #2466 🔴 2026-01-03 [bug] No message for cancelled verification
+- #2468 🔴 2026-01-04 [bug] inline code snippets don't handle gt and lt
+- #2470 🔴 2026-01-06 [bug] Verification failure
+- #2474 🔴 2026-01-10 [bug] Can't send image if resolution is 1280x800 or smaller
+- #2492 🔴 2026-01-23 [enhancement] [Feature Request] Copy/paste an image and send
+- #2497 ✅ 2026-01-25 [bug] IOS Cannot send image
+- #2501 🔴 2026-01-27 [bug] Answered-to messages are displayed twice above the answer, once as text, while "Formatted Messages" is off
+- #2505 🔴 2026-01-28 [enhancement] Add Right‑to‑Left (RTL) Text Support in Message Composer
+- #2506 🔴 2026-01-28 [bug] Links show through spoilers
+- #2507 ✅ 2026-01-28 [] Problem with my flufy chat
+- #2508 ✅ 2026-01-28 [] Technical issues with the app it keeps on loading non stop
+- #2522 🔴 2026-02-01 [bug] Technical text on a verification cancel, making it confusing
+- #2533 🔴 2026-02-04 [bug] Uploading media files (like images) takes a very long time since v2.4.0
+- #2535 🔴 2026-02-05 [enhancement] Allow forwarding message to 5 users
+- #2539 ✅ 2026-02-07 [bug] [Bug] Unable to send .heic files via "Send image" or "Send file"
+- #2542 🔴 2026-02-09 [enhancement] Send custom state events
+- #2556 🔴 2026-02-12 [enhancement] Add an option to display the local user on the left in chat
+- #2560 ✅ 2026-02-12 [Needs more information,stale] Add score field to LLMFeedbackModel for human audit integration
+- #2565 🔴 2026-02-13 [bug] Broken fonts on desktop Linux
+- #2570 ✅ 2026-02-14 [bug] OpenStreetMap Policy violation when displaying location data
+- #2571 🔴 2026-02-15 [bug] Send message button won't appear on edit
+- #2578 🔴 2026-02-17 [bug] Render the b html tag in some way
+- #2585 🔴 2026-02-18 [bug] Some videos won’t work and doesn’t allow me to send pictures I take from my camera app
+- #2595 🔴 2026-02-20 [bug] Replying with an image does not reply to a message
+- #2603 🔴 2026-02-23 [enhancement] Add a build-in translation button for multi-language conversations!
+- #2630 🔴 2026-03-01 [bug] Setting up chat backup on second account does not work
+- #2646 🔴 2026-03-04 [bug] Server info fails to load for hosts that don't federtate
+- #2652 🔴 2026-03-05 [enhancement] Add Esc shortcut to close opened chat (return to chat list)
+- #2674 ✅ 2026-03-09 [] Exception: http error response
+- #2680 🔴 2026-03-10 [enhancement] Discord-style timestamps in messages
+- #2684 ✅ 2026-03-10 [] Connecting to the server message
+- #2686 🔴 2026-03-11 [enhancement] Send Later/Schedule Send
+- #2704 🔴 2026-03-14 [bug,Needs upstream fix] [iOS] Voice messages sent as audio/mp4 instead of audio/ogg
+- #2706 🔴 2026-03-14 [bug] Location sharing fails with "403 Access blocked" from OpenStreetMap
+- #2709 🔴 2026-03-15 [bug,Unable to reproduce] Back gesture with keyboard open closes chat instead
+- #2727 ✅ 2026-03-17 [bug] Problems and optimization suggestions
+- #2728 🔴 2026-03-17 [bug,Needs upstream fix] URL sent by Element client includes trailing symbols
+- #2729 🔴 2026-03-17 [enhancement] Swipe to right to close chat, swipe to left to reply
+- #2731 ✅ 2026-03-18 [bug] Fluffychat does not include `m.mentions` in events without mentions
+- #2745 🔴 2026-03-21 [bug,Unable to reproduce] messages above a ogv embed do not show up (including the ogv embed itself)
+- #2754 🔴 2026-03-24 [bug] Android: caption/message text under an image is constrained to the image width instead of using normal message bubble width
+- #2758 ✅ 2026-03-24 [] mr
+- #2769 ✅ 2026-03-27 [bug] [ANDROID] top 4 issues: camera|chat|etc.
+- #2784 ✅ 2026-03-29 [bug] Send on Enter iOS issue
+- #2820 ✅ 2026-04-04 [enhancement] Increase or make configurable message preview height for long [bot] messages
+- #2822 ✅ 2026-04-05 [] Fluffycat difficulty
+- #2835 🔴 2026-04-08 [bug] Wallpaper upload: non-image files (.mp4, .exe) cause generic "Oops something went wrong" error instead of proper validation message
+- #2836 ✅ 2026-04-09 [bug] "Write a message" box does not allow pasting images (iOS)
+- #2888 ✅ 2026-04-22 [enhancement] iOS 2FA autofill
+- #2892 ✅ 2026-04-24 [enhancement] Option to Disable Auto-Accepting Invites
+- #2899 🔴 2026-04-26 [bug] Messages with image attachments sometimes formatted narrowly
+- #2900 ✅ 2026-04-26 [bug] Error message of file attachment download is silently inserted to the file
+- #2901 🔴 2026-04-27 [] Enable voice message recording on Linux desktop
+- #2918 ✅ 2026-05-02 [enhancement] Add Markdown Table Rendering Support in Android App
+- #2923 ✅ 2026-05-03 [bug] Person who deleted a message is wrong in the rooms list
+- #2937 ✅ 2026-05-12 [] idk... auf einmal Fehler.
+- #2940 ✅ 2026-05-13 [] Error
+- #2945 🔴 2026-05-15 [bug] fluffychat producing invalid mentions
+- #2948 ✅ 2026-05-15 [] Fluffy chat
+- #2975 🔴 2026-05-19 [] Software malfunction
+- #2976 🔴 2026-05-19 [] Software bug
+- #2978 🔴 2026-05-21 [] Not able to talk to my mentor
+- #2984 🔴 2026-05-22 [bug] Unable to send or receve files
+- #3017 🔴 2026-05-26 [bug] Loop/Glitch when clicking on group link for same group
+- #3023 ✅ 2026-05-28 [bug] Font Size with Markdown Formatting should be equal to message text font size
+- #3036 ✅ 2026-05-29 [bug] long messages are being cut off
+- #3048 ✅ 2026-05-31 [enhancement] In-app image editor (crop, rotate, draw) before sending
+- #3069 ✅ 2026-06-05 [] Fluffy chat
+- #3080 ✅ 2026-06-10 [enhancement] Setting for choosing a language
+- #3114 🔴 2026-06-16 [bug] AVIF support
+- #3125 🔴 2026-06-18 [enhancement] Listen to voice messages in app on desktop
+- #3137 🔴 2026-06-21 [bug] Voice messages use Bluetooth SCO (narrowband) when headset connected
+- #3140 ✅ 2026-06-21 [enhancement] Please add an option to hide the new "unverified devices in the chat" message
+- #3141 🔴 2026-06-21 [bug] "Send image" is opening file picker instead of media (photo/video) picker
+- #3146 ✅ 2026-06-22 [bug] missing scrolling option in overflowing end-to-end
+- #3173 ✅ 2026-06-27 [enhancement] [FR] Add option to display sender name above chat messages
+- #3209 🔴 2026-07-03 [enhancement] [Feature Request] Add text outline to names+timestamps in chat
+- #3224 ✅ 2026-07-07 [enhancement] Add feature flag to just show large messages without the "Show More"
+- #3244 🔴 2026-07-13 [bug] Vocals messages can't be heard if the receiver has an iphone (using whatsapp bridge)
+- #3268 🔴 2026-07-17 [bug] Sending image results in PVT (iOS, HEIC)
+- #3275 🔴 2026-07-19 [bug] Editing gesture back exit edit but keep whole message
+- #3276 ✅ 2026-07-20 [enhancement] Resend confirmation code
+- #3277 🔴 2026-07-20 [enhancement] Unified Inbox for multiple accounts?
+- #3282 ✅ 2026-07-21 [enhancement] Feature request: Feature flag to not bring up the "Command invalid dialog"
+- #3312 🔴 2026-07-24 [bug] minute long black screen on desktop startup
+
+## e2ee_crypto (58 issues, 17 open)
+- #129 ✅ 2023-07-15 [stale] Android: Encryption support silently breaks
+- #130 ✅ 2023-07-15 [Needs upstream fix,stale] Japanese keyboard doesn't work on Android
+- #137 ✅ 2023-07-15 [stale] E2EE unusable due to cloud backup unlock  broken
+- #139 ✅ 2023-07-15 [stale] Sometimes a new message is not shown
+- #193 ✅ 2023-07-15 [stale] '@ mentioning doesn't suggest all room members in unencrypted rooms
+- #206 ✅ 2023-07-15 [stale] Encrypted group chat with 3 members appears as a direct message room.
+- #293 🔴 2023-07-15 [bug] Scrolling is very stuttery/laggy
+- #295 ✅ 2023-07-15 [stale] building `Dockerfile` from `stable` branch crashes on `olm.zip` download
+- #520 ✅ 2023-08-17 [] First stories appear to be unencrypted
+- #529 ✅ 2023-08-19 [stale] Cannot login - Upload key failed
+- #550 ✅ 2023-08-31 [] Some messages cannot be decrypted by other people
+- #551 ✅ 2023-08-31 [stale] Can't see history as a new user in an encrypted room, with room setting "visible for all participants"
+- #583 ✅ 2023-09-19 [stale] Optional Link Embeds
+- #609 ✅ 2023-10-12 [stale] Nasty crash when trying to send a message - Linux Desktop version
+- #660 ✅ 2023-11-09 [bug,stale] Fluffychat encrypts messages to unverified devices in end-to-end encrypted rooms by default
+- #697 ✅ 2023-11-24 [bug] IOS can not build
+- #702 ✅ 2023-11-29 [bug] Cannot send messages in some rooms
+- #918 ✅ 2024-03-02 [enhancement,stale] Show message security status
+- #936 ✅ 2024-03-09 [bug] Fallback E2EE refers to Pantalaimon confusing everyone
+- #961 🔴 2024-03-29 [bug] Verification does not work
+- #1562 ✅ 2025-01-20 [bug,stale] Restoring chat backup loads forever
+- #1576 🔴 2025-01-29 [bug] Verification broken with neochat
+- #1580 ✅ 2025-02-01 [bug,stale] There is no way to pick up a call
+- #1584 ✅ 2025-02-02 [bug] Image subtext not displayed
+- #1599 ✅ 2025-02-10 [enhancement,stale] Starts video before full downloading
+- #1699 ✅ 2025-03-17 [bug,stale] [BUG]: Faulty behavior when restoring the chat backup
+- #1743 🔴 2025-04-03 [bug] No call Button for iOS and Android using Conduwuit Server with TURN
+- #1789 ✅ 2025-04-24 [bug] Error uploading room keys
+- #1796 ✅ 2025-04-27 [bug,stale] Initial Message Encryption Issue iOS/Android
+- #1947 🔴 2025-06-06 [bug] [BUG]: Error Widget: Switching from one to another Matrix account: `Null check operator used on a null value`.
+- #1957 ✅ 2025-06-10 [] 📣 Call for testing Vodozemac 📣
+- #1958 ✅ 2025-06-11 [bug,Unable to reproduce] Missing messages after /clearcache
+- #1991 ✅ 2025-06-25 [bug] memory tagging error on android
+- #2011 🔴 2025-07-11 [bug,stale] flutter_vodozemac fails to load missing rust_builder dynamic library on iOS (simulator & device)
+- #2013 🔴 2025-07-12 [bug,stale] Random "encrypted" message to receiver
+- #2074 ✅ 2025-07-31 [] Sending a video and immediately playing it gives an error
+- #2301 🔴 2025-10-31 [enhancement] Enable Hardware Memory Tagging for new Apple devices
+- #2332 ✅ 2025-11-10 [bug] Encryption notifcation not disappearing after verifcaiton.
+- #2336 ✅ 2025-11-11 [bug] Highly CRITICAL: Loosing ALL private chats when SSO login expired. Fluffychat is deleting the private key to private chats!
+- #2405 ✅ 2025-12-04 [bug] [Desktop][Encryption]: Messages couldn't be decrypted
+- #2430 🔴 2025-12-15 [bug] Outgoing encrypted messages fail to decrypt on all non-vodozemac clients
+- #2475 🔴 2026-01-11 [bug] Loading FluffyChat "corrupts" unencrypted GNOME-keyring
+- #2504 🔴 2026-01-28 [bug] Recovery Error
+- #2518 ✅ 2026-01-30 [] Recovery key not accepted logging in - ver. 2.4.0
+- #2557 ✅ 2026-02-12 [bug,stale] Enabling chat backup using recovery key results in error
+- #2711 ✅ 2026-03-15 [enhancement] [Question] - iOS push notifications message preview support
+- #2717 ✅ 2026-03-16 [enhancement,stale] Allow disabling encryption by default in direct messages
+- #2718 ✅ 2026-03-16 [bug] Can't start direct messages if server sets encryption room permissions value too high
+- #2748 ✅ 2026-03-22 [enhancement] feat: add Dockerfile.web for self-contained web build
+- #2830 🔴 2026-04-07 [enhancement] Encrypted Voice Calls
+- #2857 ✅ 2026-04-13 [enhancement] Support for MSC4028
+- #2872 🔴 2026-04-16 [enhancement] Support for io.element.e2ee option in .well-known
+- #2877 ✅ 2026-04-18 [bug] VS Code -  Failed to compile application. Exited (1)
+- #2909 ✅ 2026-04-29 [bug] windows 版本打包有一个问题 就是'libsqlcipher.dll 压根没有
+- #3047 🔴 2026-05-31 [] Chat-Backup with Recovery-Key not possible
+- #3138 🔴 2026-06-21 [bug] Unable to see previous chat history, no working way to insert a key from another client
+- #3185 🔴 2026-06-29 [enhancement] Configuration option to hide (or put somewhere less prominent again) the "unverified devices in the chat" message
+- #3283 🔴 2026-07-21 [] My fluffy chat is giving me problems
+
+## emoji_stickers (82 issues, 29 open)
+- #29 ✅ 2023-07-14 [stale] Gifs playing too quickly
+- #97 ✅ 2023-07-15 [stale] Seen by text with emoji cropped on iOS
+- #102 ✅ 2023-07-15 [stale] Rooms > Details > Emoji settings - Crash the list of rooms
+- #116 ✅ 2023-07-15 [stale] Unknown event 'm.reaction'
+- #150 ✅ 2023-07-15 [stale] Switching account via input bar and reacting to a message twice results into a reaction with both accounts instead of unreacting
+- #164 ✅ 2023-07-15 [stale] Agregar la interacción de sticker de teclado y gif
+- #189 ✅ 2023-07-15 [stale] Multiaccount: Verified between
+- #194 ✅ 2023-07-15 [stale] Allow GKeyboard combined Emoji insertion
+- #227 ✅ 2023-07-15 [stale] Edits disappear after some time
+- #261 ✅ 2023-07-15 [stale] Make reaction bar a picker by default
+- #284 ✅ 2023-07-15 [stale] No sender shown for own stickers
+- #285 ✅ 2023-07-15 [Needs more information,stale] Strange choice of emojis when reacting to a message
+- #290 🔴 2023-07-15 [enhancement] Feature Request: Make emoji-reactions searchable with text typing.
+- #502 ✅ 2023-08-06 [stale] The message reaction picker should either show your most frequently used reactions, or a list of defaults that you can configure 
+- #504 ✅ 2023-08-06 [] The emoji picker does not follow the theme
+- #509 ✅ 2023-08-09 [stale] [FEAT] Ability to rearrange the sequence of custom emoji/stickers
+- #538 ✅ 2023-08-23 [stale] Consistent Sticker Sizes
+- #539 ✅ 2023-08-23 [stale] Fixed and Customizable Sticker Sizes
+- #585 ✅ 2023-09-19 [] [Feature Request] Custom Emoji fonts
+- #604 ✅ 2023-10-09 [stale] Web: Error: Type 'DecoderCallback' not found.
+- #623 ✅ 2023-10-27 [bug] Sticker Import not working 
+- #650 ✅ 2023-11-06 [enhancement,stale] [Feature] Reply with sticker / image
+- #670 ✅ 2023-11-11 [enhancement,stale] Add ability to distinguish your reactions from other users '
+- #675 ✅ 2023-11-13 [bug] Custom reactions are no longer rendered
+- #943 🔴 2024-03-13 [enhancement] Add keyboard support in emoji autocomplete list
+- #950 ✅ 2024-03-19 [enhancement] suggestions
+- #951 ✅ 2024-03-24 [bug,stale] incorrect display of stickers in linux flatpak version.
+- #952 ✅ 2024-03-24 [bug] Multiple equal reactions from user are displayed multiple times
+- #993 ✅ 2024-04-06 [bug,stale]  Ui is getting buggy 
+- #1497 ✅ 2024-11-25 [enhancement,stale] twemojis
+- #1506 🔴 2024-12-02 [bug] Pressing ESC doesn't close the emoji prompt
+- #1515 ✅ 2024-12-09 [bug,stale] Message containing only emojis rendered as image
+- #1536 ✅ 2024-12-24 [enhancement,stale] Make EmojiPicker and StickerPicker adhere to colorScheme and other theme configs
+- #1550 ✅ 2025-01-10 [bug,stale] parser emoji is error
+- #1568 ✅ 2025-01-24 [bug,stale] Message reactions change order
+- #1604 ✅ 2025-02-12 [enhancement,stale] Web support for the sticker picker
+- #1633 ✅ 2025-02-18 [bug,stale] Changing window size resets custom status text field
+- #1640 ✅ 2025-02-21 [bug] Custom emoji are loading indefinitely
+- #1659 ✅ 2025-02-27 [bug,stale] app crash when touch multi time on an emoji icon.
+- #1663 ✅ 2025-02-27 [bug,stale] App crashes when putting an emoji in front of another
+- #1693 ✅ 2025-03-14 [bug,stale] Fluffychat web bugs or kinda feature request
+- #1716 ✅ 2025-03-22 [bug,stale] Oh no. Something went wrong.
+- #1725 🔴 2025-03-27 [enhancement] "replace all" and "skip all" options in "emote already exists" dialog
+- #1736 ✅ 2025-03-31 [bug,stale] Unable to type in web app
+- #1745 ✅ 2025-04-04 [enhancement,stale] Requesting New Features
+- #1749 ✅ 2025-04-07 [bug,stale] Expanding m.sticker image shows no or wrong image
+- #1755 ✅ 2025-04-10 [enhancement,stale] Be able to upload stickers with automatic transparent background
+- #1803 🔴 2025-04-28 [bug,Needs upstream fix] Emojis are not coloured anymore
+- #1807 ✅ 2025-04-28 [bug,stale] Space image packs not appearing in child rooms
+- #1812 ✅ 2025-04-29 [] [BUG]: Error Widget
+- #1861 ✅ 2025-05-15 [] [BUG]: Error Widget
+- #1915 ✅ 2025-05-21 [enhancement,stale] Close emoji menu on send message
+- #1956 🔴 2025-06-09 [bug,Unable to reproduce] Tall padding on emoji messages
+- #1963 ✅ 2025-06-15 [bug,Needs upstream fix] Media Chooser seems to be broken
+- #1988 ✅ 2025-06-24 [bug] Emotepack endless loading
+- #2050 ✅ 2025-07-28 [bug] Emoji shows loading after visible
+- #2072 🔴 2025-07-31 [bug] Fails to build on aarch64 + musl on PostmarketOS (Alpine)
+- #2220 🔴 2025-09-20 [bug] Reactions don't trigger notifications
+- #2263 ✅ 2025-10-19 [bug] [BUG]: EMOTES AREN'T DISPLAYED
+- #2305 🔴 2025-11-02 [bug] Editing an image caption doesn't work as expected
+- #2438 🔴 2025-12-18 [bug] An image's caption should be displayed in the room list instead of always "[Profile name] sent an image"
+- #2445 🔴 2025-12-19 [bug] Please don't render blockquotes as cursive.
+- #2484 🔴 2026-01-17 [bug] When deleting an emoticon, incorrect image is removed
+- #2491 🔴 2026-01-22 [enhancement] Make sticker size a toggleable setting
+- #2500 🔴 2026-01-27 [enhancement] Add an option to deactivate emoji-autocompletion for the text-input in chats
+- #2543 🔴 2026-02-09 [enhancement] Add multi word suppor for text reactions
+- #2547 🔴 2026-02-10 [bug] Cannot verify account.
+- #2559 🔴 2026-02-12 [bug] Custom emoji in .webp format have black backgrounds
+- #2579 🔴 2026-02-17 [bug] Deleted emotes/emojis won't display again
+- #2594 🔴 2026-02-20 [bug] Cannot select emoji when sending an image
+- #2598 🔴 2026-02-21 [bug] Emoji picker enforces addition of ZWJ and U+2640/2642
+- #2658 🔴 2026-03-05 [enhancement] Save stickers you are sent
+- #2713 ✅ 2026-03-16 [enhancement] Add a folder based system for chat organization.
+- #2852 ✅ 2026-04-12 [enhancement] Support a .deb for aarch (for Asahi linux - Debian Bananas users)
+- #2862 🔴 2026-04-13 [enhancement] Replying stickers with others stickers
+- #2979 🔴 2026-05-21 [bug] flatpak build missing emoji
+- #3163 🔴 2026-06-26 [enhancement] [FR] sticker chooser improvements
+- #3164 🔴 2026-06-26 [bug] [stickers] importing declines non-latin chars in names
+- #3165 🔴 2026-06-26 [bug] text reactions get cut off after first letter
+- #3181 🔴 2026-06-28 [bug] The emoji/sticker selection panel is too high.
+- #3272 🔴 2026-07-19 [bug] Predictive back gestures causes windows like chat and settings close even when a popup is present
+- #3322 🔴 2026-07-26 [bug] Sticker selection window too small
+
+## localization (3 issues, 2 open)
+- #152 🔴 2023-07-15 [enhancement] Knocking support (allow it, setting it as join rule, adding aliases to knocking rooms, allow translating the word "knock")
+- #256 ✅ 2023-07-15 [stale] README.md: "translate the website" link is broken
+- #2510 🔴 2026-01-28 [enhancement] Date translations
+
+## media_files (185 issues, 66 open)
+- #18 ✅ 2023-07-14 [enhancement] [Feature] URL Preview
+- #32 ✅ 2023-07-14 [Needs upstream fix,stale] Dark theme broken
+- #45 ✅ 2023-07-15 [stale] Web title typing text goes over videocall icon
+- #46 ✅ 2023-07-15 [stale] Enhancement: Play audio recordings in-browser
+- #47 ✅ 2023-07-15 [Needs upstream fix,stale] Fonts are too small on 4K display
+- #63 🔴 2023-07-15 [enhancement,Needs upstream fix] Add bidi support
+- #70 ✅ 2023-07-15 [Needs more information,stale] Video upload
+- #79 ✅ 2023-07-15 [stale] Desktop: Allow closing image view by clicking background
+- #98 ✅ 2023-07-15 [stale] [Bug] Rebuild FluffyChat corrupt hive database
+- #110 ✅ 2023-07-15 [stale] Sharing image to FluffyChat iOS doesn't work
+- #112 ✅ 2023-07-15 [stale] Run Fluffychat from IPFS
+- #113 ✅ 2023-07-15 [stale] [cosmetic] Reduce gap between consecutive posts by the same user
+- #114 ✅ 2023-07-15 [stale] Dialog at startup is very confusing
+- #120 ✅ 2023-07-15 [stale] Emote code area doesn't fit long text
+- #122 ✅ 2023-07-15 [stale] Error: The getter 'title' isn't defined for the class 'TextTheme'
+- #123 ✅ 2023-07-15 [stale] Constant UI freezes
+- #141 ✅ 2023-07-15 [stale] Unable to upload & view slo-mo & 4K videos from & in my iPhones in Fluffy Chat's iOS app.
+- #160 ✅ 2023-07-15 [stale] iOS GUI becomes blank
+- #172 ✅ 2023-07-15 [stale] Room details of trans room explode 👀
+- #175 ✅ 2023-07-15 [stale] Always asks for passphrase at each launch
+- #180 ✅ 2023-07-15 [stale] Videos don't fit in with the rest of the theme
+- #188 🔴 2023-07-15 [enhancement] Use system font instead of hard code Roboto
+- #199 ✅ 2023-07-15 [stale] Weird room info ui bug
+- #200 ✅ 2023-07-15 [stale] Loading image flickers
+- #203 🔴 2023-07-15 [bug] Cant to put to chat pic from clipboard
+- #218 ✅ 2023-07-15 [stale] Hardened build flags
+- #252 ✅ 2023-07-15 [stale] feature request: don't convert emotes to jpg
+- #254 ✅ 2023-07-15 [stale] UX Inconsistency between uploading an image for your avatar and uploading an image to be sent to a chat.
+- #260 🔴 2023-07-15 [enhancement] Add a CONTRIBUTING.md
+- #268 ✅ 2023-07-15 [stale] Who can see my story? doesn't handle DMs with multiple accounts too well
+- #273 ✅ 2023-07-15 [stale] replace seen a long time ago
+- #297 ✅ 2023-07-15 [stale] Fluffy can fail with "The method isScheme was called on null" for ContentBanner
+- #300 ✅ 2023-07-15 [Needs more information,stale] Registration not work
+- #508 ✅ 2023-08-08 [stale] Fdroid repo no longer working?
+- #521 ✅ 2023-08-17 [] The jitsi matrix widget cannot be used on linux desktop
+- #547 ✅ 2023-08-29 [stale] MSC4030: JPEG XL support
+- #553 ✅ 2023-09-02 [stale] images no longer open on full app width on desktop
+- #565 🔴 2023-09-12 [enhancement] Support for Google Pixel Tablet on the Play Store
+- #578 ✅ 2023-09-16 [stale] Select menus are unthemed
+- #586 ✅ 2023-09-20 [] 1.14.1 Update broke Fluffy on Android for me
+- #610 ✅ 2023-10-13 [stale] WebM video not properly displayed
+- #628 ✅ 2023-10-28 [Needs upstream fix,stale] Fluffy Chat Web doesn't work on Tor Browser
+- #637 ✅ 2023-10-29 [stale] Crop image previews smarter
+- #653 ✅ 2023-11-06 [bug,stale] Dialer action button row is overflowed
+- #663 ✅ 2023-11-10 [bug] UI for changing password is confusing
+- #667 ✅ 2023-11-11 [bug] Back button does not work on full screen videos
+- #688 ✅ 2023-11-19 [bug] Ignoring users and Ignored users list are broken
+- #690 ✅ 2023-11-20 [bug] video playback speed bottomsheet opens up in chatlist screen
+- #719 🔴 2023-12-11 [enhancement] Implement GUI scaling on the desktop
+- #722 🔴 2023-12-14 [enhancement] Add support for APNG emotes
+- #783 ✅ 2024-01-08 [enhancement,stale] Please readd wallpaper feature
+- #786 ✅ 2024-01-08 [] Typo in Readme File: Line 57 - "Brasil" should be "Brazil"
+- #915 ✅ 2024-03-01 [enhancement] Image Pasting
+- #916 🔴 2024-03-01 [enhancement] Fullscreen image viewer
+- #934 🔴 2024-03-08 [enhancement] Add the ipa file in the release assets
+- #941 🔴 2024-03-11 [bug] [BUG]: Unable to play video
+- #942 🔴 2024-03-13 [enhancement] Add room key import & export from file
+- #965 ✅ 2024-03-31 [stale] [BUG]: Unable to play video
+- #972 ✅ 2024-04-01 [bug,Help needed] Flatpak release doesn't init database
+- #979 🔴 2024-04-03 [bug] [BUG]: Error Widget when playing video in full screen
+- #982 ✅ 2024-04-03 [bug,stale] [BUG]: Error Widget when opening webp
+- #988 ✅ 2024-04-05 [bug,stale] Floating date marks' backgrounds are too small (see image)
+- #1496 🔴 2024-11-25 [bug] [BUG]: Unable to play video
+- #1500 ✅ 2024-11-27 [enhancement] Command line args
+- #1507 🔴 2024-12-04 [bug] Build on windows11, libsqlcipher.dll not found
+- #1510 ✅ 2024-12-04 [stale] [BUG]: Unable to play video
+- #1513 ✅ 2024-12-07 [stale] [BUG]: Unable to play video
+- #1542 ✅ 2025-01-03 [bug,stale] Snapcraft image missed on the website.
+- #1567 ✅ 2025-01-22 [bug,stale] Simplified Chinese cannot be displayed normally
+- #1573 ✅ 2025-01-26 [bug,stale] Unable to paste images on iOS
+- #1591 ✅ 2025-02-07 [bug,stale] Chat is cut off by the input line
+- #1597 ✅ 2025-02-10 [enhancement,stale] Add HTTP/3 support
+- #1606 ✅ 2025-02-13 [bug] Fluffychat's flatpak package doesn't work on Linux desktops
+- #1627 ✅ 2025-02-17 [bug,stale] FluffyChat can't be interacted with on Ubuntu Touch
+- #1628 ✅ 2025-02-17 [bug] Title bar is massive on KDE
+- #1632 🔴 2025-02-18 [bug] Can't pinch to zoom reliably on images
+- #1642 ✅ 2025-02-22 [bug] Font has changed in v1.25.0
+- #1644 ✅ 2025-02-22 [] [BUG]: Error Widget
+- #1664 ✅ 2025-02-28 [enhancement] [Feature Request] Allow copy-pasting of images/other media in Desktop version of app
+- #1665 ✅ 2025-02-28 [] [BUG]: Error Widget logout on MAC is error
+- #1685 🔴 2025-03-11 [bug] Can't make a call from eturnal on iOS
+- #1686 ✅ 2025-03-11 [bug,stale] Certain color themes cannot be switched to from other colors
+- #1694 ✅ 2025-03-14 [] I can make your logo and design related things for free!
+- #1703 ✅ 2025-03-18 [] [BUG]: Error Widget
+- #1717 ✅ 2025-03-22 [bug,stale] Duplicate image renaming renames filetype/suffix instead of name
+- #1720 ✅ 2025-03-24 [stale] [BUG]: Unable to play video
+- #1742 ✅ 2025-04-03 [bug,stale] When sharing a file with fluffy, last open channel is shown instead of sharing dialog
+- #1747 🔴 2025-04-04 [enhancement] Option to disable automatic image display
+- #1748 ✅ 2025-04-05 [bug] Crash when logging out of my account
+- #1760 ✅ 2025-04-11 [enhancement] List Signing Certificate Fingerprint to Let Users Verify the Downloaded APK
+- #1761 🔴 2025-04-13 [bug] Hide member changes in public chats are not working
+- #1779 🔴 2025-04-20 [bug] Unable to create a "backup file"
+- #1781 ✅ 2025-04-21 [bug,stale] Fluffychat cannot open two instances
+- #1785 ✅ 2025-04-22 [stale] [BUG]: Unable to play video
+- #1791 ✅ 2025-04-24 [stale] [BUG]: Unable to play video
+- #1792 ✅ 2025-04-24 [stale] [BUG]: Unable to play video
+- #1794 ✅ 2025-04-25 [bug,stale] 2 antiviruses on virustotal find a threat in fluffychat.apk
+- #1808 ✅ 2025-04-29 [] [BUG]: Error Widget switching multi users
+- #1822 ✅ 2025-05-02 [bug,stale] "Unrecognized Request" when trying to delete a device
+- #1824 ✅ 2025-05-04 [enhancement,stale] Hide video controls when playing video initially
+- #1825 🔴 2025-05-04 [bug] [BUG]: Unable to play video
+- #1833 ✅ 2025-05-06 [] [BUG]: Error Widget
+- #1838 ✅ 2025-05-08 [] [BUG]: Error Widget
+- #1841 ✅ 2025-05-09 [] [BUG]: Error Widget
+- #1844 🔴 2025-05-09 [enhancement] Open direct chat on creation
+- #1858 ✅ 2025-05-13 [] [BUG]: Error Widget
+- #1908 ✅ 2025-05-19 [bug] Unable to save any files and photos
+- #1909 🔴 2025-05-20 [bug] Inconsistent label for invited people
+- #1914 ✅ 2025-05-21 [] [BUG]: Unable to play video
+- #1917 ✅ 2025-05-22 [bug,stale] Images for room/user profile fail to load and stay like that
+- #1921 ✅ 2025-05-25 [] [BUG]: Logout: Null check operator used on a null value
+- #1922 🔴 2025-05-28 [bug,Help needed] [BUG]: Error When I Fullscreen Received Video
+- #1923 ✅ 2025-05-29 [] Severe bug you closed as "not planned" (wtf?)
+- #1932 🔴 2025-06-02 [bug] [BUG]: Error Widget
+- #1942 ✅ 2025-06-05 [] [BUG]: Error Widget
+- #1948 ✅ 2025-06-06 [stale] [BUG]: Video Playing Error
+- #1962 ✅ 2025-06-13 [bug,good first issue] All videos squeezed into a square and distorted
+- #1967 ✅ 2025-06-17 [bug] See 'Ban from chat' for banned user
+- #1969 ✅ 2025-06-17 [bug] Chat selection title overflow
+- #1977 ✅ 2025-06-20 [bug,Unable to reproduce] Dynamic Color doesn't work on Android
+- #2001 ✅ 2025-07-05 [bug] Double Quotes in Windows Filenames
+- #2009 🔴 2025-07-09 [enhancement] Open files by default instead of saving them
+- #2010 🔴 2025-07-10 [bug,stale] Profile stays open
+- #2018 ✅ 2025-07-16 [enhancement] linux: don't trash /tmp/
+- #2059 ✅ 2025-07-29 [enhancement] Add ability to dismiss invite popup
+- #2073 🔴 2025-07-31 [bug] Some theme options is not function correctly on the Android version
+- #2097 🔴 2025-08-07 [bug] [BUG] Startup issue: GLIBC and GLIBCXX version missmash
+- #2134 🔴 2025-08-17 [bug] i18n: Hard-coded "Sign in with:" string in first setup screen
+- #2135 🔴 2025-08-17 [bug] i18n: improper reuse of "Chat" string
+- #2147 ✅ 2025-08-20 [enhancement] Add language switching support
+- #2148 🔴 2025-08-20 [bug] Incorrect display of the clock format
+- #2164 🔴 2025-08-26 [bug] Single Hangul jamo characters (ex: ㅇ, ㅎ) appear oversized
+- #2165 🔴 2025-08-27 [bug] Phantom paddings for cut-outs on Android 16
+- #2174 🔴 2025-08-31 [bug] Taking pictures dont work without stock camera
+- #2190 🔴 2025-09-08 [bug] FluffyChat Web shows wrong colors for themes
+- #2221 🔴 2025-09-20 [bug] [Android 15] Share feature have bottom button mostly covered by the navigation buttons
+- #2222 🔴 2025-09-21 [enhancement] readd support for ubuntu touch (i have a working base)
+- #2252 ✅ 2025-10-11 [bug,stale] Playing videos doesnt work
+- #2254 🔴 2025-10-13 [enhancement] Change icon for the leave room option
+- #2259 🔴 2025-10-15 [bug,Waiting for author] Fluffychat lags so bad
+- #2279 🔴 2025-10-22 [enhancement] Strip EXIF from images
+- #2289 ✅ 2025-10-26 [bug] Advanced Config screen only shows one screen of configs
+- #2322 🔴 2025-11-07 [enhancement] Limit unread rooms badge size
+- #2329 🔴 2025-11-10 [bug] Video / Voice Calling does not work
+- #2357 ✅ 2025-11-17 [enhancement] Metadata removal
+- #2429 🔴 2025-12-14 [bug] Design is broken in Firefox
+- #2459 ✅ 2025-12-31 [] FluffyChat
+- #2482 🔴 2026-01-16 [bug] I can't view fluffychat groups
+- #2488 🔴 2026-01-21 [enhancement] AppImage package
+- #2490 🔴 2026-01-22 [bug] 2.4.0 doesn't start on Librem 5
+- #2495 🔴 2026-01-23 [bug] pressing back to close image, closes chat
+- #2532 🔴 2026-02-03 [bug] Bug report
+- #2538 🔴 2026-02-07 [bug] [Bug] On the Share screen, the Forward button is partially covered by the navigation buttons.
+- #2576 🔴 2026-02-16 [enhancement] Internal media library
+- #2588 🔴 2026-02-18 [enhancement] Say 'Hide events' when state list expanded
+- #2591 🔴 2026-02-19 [bug] Error when trying to attach a file
+- #2592 ✅ 2026-02-19 [bug] FluffyChat tries to delete all files in a system-wide temporary directory
+- #2602 ✅ 2026-02-22 [bug] Interface display error when selecting the Esperanto language
+- #2605 ✅ 2026-02-23 [bug] Tenor gifs not supported on FluffyChat
+- #2626 🔴 2026-02-28 [enhancement] MSC4133 custom profile fields
+- #2673 🔴 2026-03-09 [bug] [Security] Plaintext Recovery Key in "Set up chat backup" Window
+- #2687 🔴 2026-03-11 [enhancement] Unable to paste images from clipboard on Linux and web
+- #2712 ✅ 2026-03-15 [] Mr
+- #2721 ✅ 2026-03-16 [] Mr CHRISTOPHER MQADI
+- #2736 🔴 2026-03-20 [bug] Android foldable UX is inaccessible due to device DPI
+- #2772 ✅ 2026-03-27 [bug] When will the call function be available？
+- #2795 ✅ 2026-03-30 [bug] 1to1 Chats are displayed as Empty Rooms
+- #2818 🔴 2026-04-04 [bug] FluffyChat 2.5.1: Unable to decrypt file
+- #2881 🔴 2026-04-20 [enhancement] Support for Intel Macs?
+- #2887 ✅ 2026-04-22 [enhancement] Media Preview || Hide Images/ Videos etc.
+- #2912 🔴 2026-04-30 [bug] Unusually long startup times
+- #2933 🔴 2026-05-10 [] InvalidStateError and wipe.
+- #2946 ✅ 2026-05-15 [] Android App
+- #2972 🔴 2026-05-19 [] Server issues and bug
+- #2983 🔴 2026-05-22 [bug] App Crashes when attempting to open a link (Flat Pak
+- #3025 ✅ 2026-05-28 [bug] Non-fatal error when using iOS's Share feature
+- #3038 ✅ 2026-05-29 [enhancement] change default behaviour clicking on pdf files
+- #3044 🔴 2026-05-30 [enhancement] Background colours of menu and chat list may be different
+- #3051 ✅ 2026-05-31 [bug] Fullscreen image view does not close on back gesture on android
+- #3150 ✅ 2026-06-22 [bug] some UI texts are not displayed after upgrading 2.7.0
+- #3158 🔴 2026-06-24 [bug] "One of your devices is not verified" banner reappears on screen rotation
+- #3214 🔴 2026-07-05 [bug] Open file after download not working
+- #3293 ✅ 2026-07-22 [] Abbruch
+- #3319 🔴 2026-07-25 [bug] Window Control Buttons Have Poor Visibility in Dark Mode on Fedora Linux (KDE)
+- #3331 ✅ 2026-07-29 [bug] broken: Open file after download via button
+
+## moderation (2 issues, 0 open)
+- #198 ✅ 2023-07-15 [stale] Slash commands that take MXID don't support pills
+- #534 ✅ 2023-08-21 [stale] Donate, AuthorWebSite on fdroid metadata
+
+## other (106 issues, 13 open)
+- #37 ✅ 2023-07-15 [stale] Wrong displayname and avatar shown in settings menu
+- #38 ✅ 2023-07-15 [stale] Hide tombstoned rooms even if they're pinned
+- #64 ✅ 2023-07-15 [stale] Add live location sharing using Openstreetmap
+- #76 🔴 2023-07-15 [enhancement] app unavailable on French App store
+- #94 ✅ 2023-07-15 [stale] Date and time format by country
+- #154 ✅ 2023-07-15 [stale] tapping matrix.to urls with event ids broke
+- #178 ✅ 2023-07-15 [stale] Fluffy on FP3+ with UBPort
+- #258 ✅ 2023-07-15 [stale] Text position in the stories of Fluffychat
+- #573 ✅ 2023-09-15 [stale] Share version test in f-droid
+- #579 ✅ 2023-09-17 [stale] Collapsible conversation list on foldable UX.
+- #580 ✅ 2023-09-17 [] Collapsible conversation list on foldable UX.
+- #581 ✅ 2023-09-18 [stale] Incorrect configuration behavior of privacy_url in config.json for the web app
+- #607 ✅ 2023-10-11 [] A way to hide the side bar on the right 
+- #622 ✅ 2023-10-26 [stale] Unlock using Biometrics
+- #707 ✅ 2023-12-03 [bug] Not able to change password
+- #716 ✅ 2023-12-10 [stale] [BUG]: Error Widget
+- #718 ✅ 2023-12-11 [stale] Swipe from left side of screen to exit chat
+- #720 ✅ 2023-12-12 [stale] [BUG]: Error Widget
+- #755 ✅ 2023-12-28 [] [BUG]: Error Widget
+- #756 ✅ 2023-12-29 [] [BUG]: Error while delete error events action
+- #766 ✅ 2024-01-03 [] [BUG]: Error Widget
+- #772 ✅ 2024-01-04 [bug] URL too long when reporting bug 
+- #784 ✅ 2024-01-08 [enhancement] Allow disabling user status segment in chat list
+- #922 ✅ 2024-03-04 [enhancement] Horizontal scrolling in code blocks
+- #930 ✅ 2024-03-07 [enhancement] RTL formatting 
+- #945 ✅ 2024-03-15 [enhancement] unlock app with fingerprint/face
+- #977 ✅ 2024-04-03 [] [BUG]: Error Widget
+- #984 ✅ 2024-04-04 [] [BUG]: Error Widget
+- #992 🔴 2024-04-05 [enhancement] Mirroring repo or migrating from github to codeberg
+- #1001 ✅ 2024-04-08 [] [BUG]: Error Widget
+- #1484 ✅ 2024-11-15 [] [BUG]: Error Widget
+- #1485 ✅ 2024-11-15 [enhancement,stale] Add the ability to share screenshot via kde screenshot manager
+- #1491 ✅ 2024-11-20 [bug,stale] Does not open web pages of applications running on the web
+- #1511 ✅ 2024-12-05 [] [BUG]: Error Widget
+- #1530 ✅ 2024-12-19 [] [BUG]: Error Widget
+- #1592 ✅ 2025-02-07 [] Data shared with third parties
+- #1689 ✅ 2025-03-12 [] [BUG]: Error Widget
+- #1697 ✅ 2025-03-15 [] [BUG]: Error Widget
+- #1713 ✅ 2025-03-22 [] [BUG]: Error Widget
+- #1726 ✅ 2025-03-27 [] [BUG]: Error Widget
+- #1728 ✅ 2025-03-27 [] [BUG]: Error Widget
+- #1729 ✅ 2025-03-27 [] [BUG]: Error Widget
+- #1730 ✅ 2025-03-28 [] [BUG]: Unable to open SSSS with recovery key
+- #1734 ✅ 2025-03-30 [] [BUG]: Error Widget
+- #1746 ✅ 2025-04-04 [] [BUG]: Error Widget
+- #1751 ✅ 2025-04-09 [] [BUG]: Error Widget
+- #1753 ✅ 2025-04-09 [bug,stale] Green box around app
+- #1771 ✅ 2025-04-16 [] [BUG]: Error Widget
+- #1786 ✅ 2025-04-22 [] [BUG]: Error Widget
+- #1821 🔴 2025-05-02 [bug] [BUG]: String Error With Unicode Characters In Account Name
+- #1831 🔴 2025-05-05 [bug] Password erasing itself during account deletion
+- #1851 ✅ 2025-05-10 [] [BUG]: Error Widget
+- #1852 ✅ 2025-05-11 [] [BUG]usha256=a0d58e405f49e5487949623b88e5f90dee5a9dd1d2b1ec7c1c3d94b29680c2f
+- #1853 ✅ 2025-05-11 [] [BUG]: Error Widget
+- #1854 ✅ 2025-05-11 [] [BUG]: Error Widget
+- #1864 ✅ 2025-05-16 [] [BUG]: Error Widget
+- #1868 ✅ 2025-05-16 [] [BUG]: Error Widget
+- #1870 ✅ 2025-05-17 [] [BUG]: Error Widget
+- #1906 ✅ 2025-05-19 [] [BUG]: Error Widget
+- #1953 🔴 2025-06-09 [bug] [BUG]: Error Widget
+- #1994 🔴 2025-06-29 [enhancement] An option to change language
+- #2000 ✅ 2025-07-03 [] [BUG]: Error Widget
+- #2008 🔴 2025-07-08 [enhancement] Spellcheck
+- #2022 ✅ 2025-07-18 [] [BUG]: Error Widget
+- #2047 ✅ 2025-07-27 [] [BUG]: Error Widget
+- #2126 ✅ 2025-08-14 [enhancement] Would love ability to *start* a thread
+- #2161 ✅ 2025-08-25 [] [BUG]: Error Widget
+- #2202 ✅ 2025-09-12 [] [BUG]: Error Widget
+- #2288 ✅ 2025-10-26 [] 문제신고
+- #2303 ✅ 2025-11-02 [] 버그
+- #2371 ✅ 2025-11-18 [] Mierda
+- #2423 ✅ 2025-12-13 [] I CAN'T CONNECT TO THE SERVER
+- #2428 ✅ 2025-12-14 [] FluffyChat is Slow
+- #2464 ✅ 2026-01-02 [] My fluffy chat has problems
+- #2483 ✅ 2026-01-16 [enhancement] HBI#✓§=¥€
+- #2489 ✅ 2026-01-22 [] [Просьба] как я могу скрыть свою информацию?
+- #2498 ✅ 2026-01-26 [] No connection
+- #2503 ✅ 2026-01-28 [] Miss
+- #2530 ✅ 2026-02-03 [] majolampumeh29@gmail.com
+- #2551 ✅ 2026-02-11 [] I have a bug on my fluffy chat it disburbed me
+- #2552 ✅ 2026-02-11 [] Bug
+- #2607 ✅ 2026-02-23 [] Mrs RN Gwambe
+- #2608 ✅ 2026-02-23 [] R.N Gwambe
+- #2675 ✅ 2026-03-09 [] Wellingtonhleza0@gmail.com
+- #2695 ✅ 2026-03-13 [] Thabisile
+- #2734 ✅ 2026-03-19 [] S A Gumede
+- #2817 🔴 2026-04-04 [enhancement] Copy Access Token
+- #2823 ✅ 2026-04-05 [] Toritoris
+- #2827 🔴 2026-04-06 [enhancement] Nicknames
+- #2850 🔴 2026-04-11 [enhancement] live/typewriter animation
+- #2913 ✅ 2026-04-30 [] Bug issue
+- #2973 ✅ 2026-05-19 [] Slow service
+- #2974 ✅ 2026-05-19 [] Mrs
+- #3075 🔴 2026-06-08 [enhancement] Url Previews/Embeds
+- #3179 ✅ 2026-06-28 [] Vv
+- #3197 ✅ 2026-07-01 [] Need assistance
+- #3216 ✅ 2026-07-06 [] Passphrase
+- #3217 ✅ 2026-07-06 [] Correct username
+- #3223 ✅ 2026-07-07 [] TH
+- #3229 ✅ 2026-07-08 [] Opened in error
+- #3238 ✅ 2026-07-11 [] Mr Lukhele 
+- #3252 ✅ 2026-07-14 [] MKLOLA
+- #3279 🔴 2026-07-20 [enhancement] Share live location
+- #3286 ✅ 2026-07-21 [] Mr
+- #3318 🔴 2026-07-25 [] Anonymous closure, asynchronous  suspension
+- #3333 ✅ 2026-07-29 [] Bug
+
+## platform (81 issues, 18 open)
+- #8 ✅ 2023-07-14 [Needs more information,stale] Feature Request: Port to KaiOS
+- #20 ✅ 2023-07-14 [stale] [Bug] Archives don't loading with many Chats
+- #23 ✅ 2023-07-14 [Needs more information,stale] Make favorites list collapsible at least on the browser
+- #30 ✅ 2023-07-14 [stale] Jump to mention feature
+- #52 ✅ 2023-07-15 [stale] No warning on TLS certificate issues / lasting connection failures
+- #54 ✅ 2023-07-15 [Needs upstream fix,stale] Pixel 4 face unlock is not supported by app lock feature
+- #56 ✅ 2023-07-15 [Needs upstream fix,stale] Feature Request: Transparent navbar (waiting for official Flutter support)
+- #78 ✅ 2023-07-15 [stale] Doesn't start on Asus Z010D / Android 5.0.2
+- #84 ✅ 2023-07-15 [stale] No camera
+- #99 ✅ 2023-07-15 [stale] Add a “Forgot PIN” button
+- #127 ✅ 2023-07-15 [stale] Autofill service for password in "remove device" popup
+- #157 ✅ 2023-07-15 [stale] support for RTL Languages
+- #167 ✅ 2023-07-15 [stale] Room name updates don't get properly applied
+- #181 ✅ 2023-07-15 [stale] Black screen when unlocking
+- #192 ✅ 2023-07-15 [stale] Animations are very laggy
+- #223 ✅ 2023-07-15 [stale] User list isn't sorted by power levels
+- #249 ✅ 2023-07-15 [stale] iPad/iOS Version on M1 Mac: Paste does not work
+- #272 ✅ 2023-07-15 [stale] Who can view my story suggests bots and bridged users
+- #292 ✅ 2023-07-15 [] Poll support
+- #530 ✅ 2023-08-20 [stale] [iPadOS / macOS] Change font size of menus / contacts 
+- #535 ✅ 2023-08-22 [stale] Not working on Android 4.4
+- #542 ✅ 2023-08-25 [stale] Use better default name than "Empty Chat" on groups with no name
+- #563 ✅ 2023-09-09 [stale] Feature Request: Turn off screen on android using the proximity sensor like in a normal call
+- #575 ✅ 2023-09-16 [stale] [minor] 1.14.0 linux release package has no top folder
+- #582 ✅ 2023-09-19 [] 1.14.1 Update broke Fluffychat on iOS/iPad OS, shows grey uninteractable screen on load.
+- #597 ✅ 2023-10-02 [stale] Desktop: Cannot add new contact
+- #602 ✅ 2023-10-08 [stale] 1.14.4 iOS app crashes in iPhones.
+- #724 🔴 2023-12-16 [bug,Help needed] Latest update breaks iOS 12 support
+- #910 ✅ 2024-02-27 [enhancement,stale] speakerphone button on android
+- #912 🔴 2024-02-28 [enhancement] Add the FluffyChat name and version to the userAgent string
+- #963 🔴 2024-03-30 [bug] Chat backup is broken on android
+- #1501 ✅ 2024-11-28 [bug] Pictures are being rotated 90 deg
+- #1520 ✅ 2024-12-12 [bug] [BUG]: Failed to start on iOS 12
+- #1526 ✅ 2024-12-15 [enhancement,stale] Accrescent app store
+- #1551 ✅ 2025-01-10 [bug] flatpak run error - undefined symbol: g_once_init_enter_pointer
+- #1553 ✅ 2025-01-10 [enhancement,stale] Allow turning off "swipe to exit room"
+- #1643 ✅ 2025-02-22 [bug] App crashes after having FluffyChat rotated into landscape and then into portrait on ios
+- #1695 ✅ 2025-03-14 [enhancement,stale] Just a link redirector
+- #1750 ✅ 2025-04-09 [bug,stale] GoException: no routes for location: im.fluffychat://chat/@<userid>:matrix.org
+- #1757 ✅ 2025-04-10 [bug] "No permission" when trying to join Matrix support group
+- #1835 🔴 2025-05-07 [enhancement] predictive back gesture
+- #1866 🔴 2025-05-16 [enhancement] Order list of accounts - default account
+- #1919 ✅ 2025-05-23 [bug] Orange box error on change chat after opening plus menu
+- #1966 ✅ 2025-06-16 [bug,Needs upstream fix] system-wide "remove animation" is not respected
+- #1968 🔴 2025-06-17 [bug] Details page can stay open after kick
+- #1970 ✅ 2025-06-18 [bug,Needs upstream fix] Able to open multiple instances
+- #1982 ✅ 2025-06-23 [bug,Needs upstream fix] Mouse wheel scrolling broken macOS
+- #1983 ✅ 2025-06-23 [bug,Needs upstream fix] Segfault on fullscreen (Sway)
+- #1989 ✅ 2025-06-25 [] Desktop icon is spelt incorrectly
+- #2016 🔴 2025-07-16 [bug,stale] The window does not stretch to the entire screen by 2 left-clicks on the top curtain, Linux.
+- #2066 ✅ 2025-07-30 [] Add redaction explanation size limit
+- #2136 🔴 2025-08-17 [bug] Not able to use another device for verifying my device
+- #2186 🔴 2025-09-04 [bug] Fastlane issues
+- #2194 ✅ 2025-09-10 [enhancement] Are there plans to support Windows?
+- #2230 ✅ 2025-09-25 [bug] privacy policy only accessible after agreeing to GitHub's
+- #2242 🔴 2025-10-04 [question] Is there any way to autoplay animated GIFs on the Android version?
+- #2287 🔴 2025-10-26 [bug,Needs upstream fix] Pen on Tablet dont works to scroll
+- #2319 ✅ 2025-11-07 [bug] fluffychat won't load (at browser side)
+- #2354 ✅ 2025-11-16 [bug] Password visible in delete device menu
+- #2358 ✅ 2025-11-17 [bug] All Devices Renamed on update
+- #2376 ✅ 2025-11-20 [bug] Switching screen orientation from landscape to portrait in settings result into a black screen and blocks navigation keys from responding
+- #2388 ✅ 2025-11-24 [bug] [MOBILE] PIN WITH LEADING OR TRAILING ZEROS DOESN'T WORK
+- #2493 ✅ 2026-01-23 [bug] FluffyChat v2.4.1 reports as v2.4.0
+- #2509 ✅ 2026-01-28 [bug] fluffychat patch version reports as the previous minor version
+- #2523 🔴 2026-02-02 [bug] FluffyChat 2.4.1 Web won't load
+- #2525 ✅ 2026-02-02 [enhancement] region lock on mobile apple/android
+- #2534 🔴 2026-02-04 [bug] extreme framerate drops
+- #2720 ✅ 2026-03-16 [bug] Android version code of 2.5.0-rv1 is lower than 2.4.0
+- #2738 ✅ 2026-03-20 [bug,Help needed] App icon is Wayland default icon in alt-tab switcher
+- #2765 🔴 2026-03-26 [bug,Needs upstream fix] Fails when launched on a system which OpenRC booted.
+- #2777 ✅ 2026-03-28 [bug] Clicking "log out" then pressing system back button on confirmation prompt causes a log out
+- #2791 ✅ 2026-03-30 [bug] Opening matrix.to links opens share page instead of giving user choice to join room
+- #2809 🔴 2026-04-01 [bug,Needs upstream fix] 100% CPU usage of one core when animated room avatar onscreen
+- #2813 🔴 2026-04-02 [bug] Cannot change password on Android app
+- #2884 🔴 2026-04-21 [bug,Needs upstream fix] Use System Long-Press Delay On Android
+- #2890 ✅ 2026-04-24 [bug] iPhone 6 crash
+- #3059 ✅ 2026-06-02 [enhancement] Danish as supported language
+- #3143 ✅ 2026-06-22 [bug] fluffy.chat domain doesn't work or even exist.
+- #3190 ✅ 2026-06-30 [bug] Privacy button in settings menu leads to 404
+- #3234 🔴 2026-07-09 [enhancement,Needs upstream fix] Follow system settings for cursor blinking or add a setting to disable it
+- #3265 ✅ 2026-07-17 [bug] Settings privacy link redirects to non-existent URL
+
+## push_notifications (176 issues, 48 open)
+- #41 ✅ 2023-07-15 [stale] Tapping notification after closing the app (but not force closing it) does not go to the room
+- #49 🔴 2023-07-15 [enhancement] Show message content in iOS push notification
+- #61 ✅ 2023-07-15 [stale] Expandable notifications
+- #96 ✅ 2023-07-15 [stale] Fluffychat makes android status bar invisible
+- #101 ✅ 2023-07-15 [stale] Scroll to reply stack
+- #107 ✅ 2023-07-15 [stale] Feature Request: Theme support for Android 12/Google's Material You theming
+- #109 ✅ 2023-07-15 [stale] Hide content in notifications option
+- #117 ✅ 2023-07-15 [stale] Tapping Android notifications does not open the chat, throws error
+- #133 ✅ 2023-07-15 [stale] "Leaving"/unjoining an invitation leaves Fluffychat in a bad state.
+- #169 🔴 2023-07-15 [bug] Not recieving notifications on my second signed in account
+- #187 ✅ 2023-07-15 [stale] Multiaccout: UnifiedPush
+- #196 ✅ 2023-07-15 [stale] Spurious notification "FluffyChat has pasted from your keyboard" on Android 12
+- #201 ✅ 2023-07-15 [stale] Notification room switching behavior
+- #210 ✅ 2023-07-15 [stale] Click on notification on android does not bring me to the room.
+- #264 ✅ 2023-07-15 [stale] Please help testing FluffyChat v1.2.0-rc2
+- #266 ✅ 2023-07-15 [Needs more information,stale] Possible bug with sync/presence logic
+- #532 ✅ 2023-08-20 [stale] Push notifications are delivered to the device despite being active on another
+- #544 🔴 2023-08-25 [bug] FluffyChat doesn't register notification targets if any FluffyChat is registered leading to no push notifications
+- #572 ✅ 2023-09-15 [stale] Support for Linux systems which don't use NetworkManager or systemd
+- #588 ✅ 2023-09-20 [stale] Not able to join public rooms from fluffychat finder
+- #599 ✅ 2023-10-04 [] push notifications with multiple accounts
+- #616 ✅ 2023-10-22 [stale] [Feature request] Support for disabling notifications for this Fluffychat session/device
+- #617 ✅ 2023-10-23 [stale] [Feature request] Android Notification groups
+- #636 ✅ 2023-10-29 [] Open chat when clicking notification
+- #639 ✅ 2023-11-01 [] Test Report v1.15.0
+- #664 ✅ 2023-11-11 [bug,stale] Room profile picture is used as user profile picture in notifications
+- #666 ✅ 2023-11-11 [enhancement,stale] Clicking a PDF downloads it but doesn't open it
+- #669 ✅ 2023-11-11 [] Test Report v1.15.1
+- #699 ✅ 2023-11-27 [bug] login fail on chrome browser
+- #710 ✅ 2023-12-06 [test] Test Report v1.16.0
+- #735 ✅ 2023-12-22 [] 💽 New Matrix Dart SDK Database Feedback
+- #737 ✅ 2023-12-23 [bug,stale] recent update (?) automatically opens chat after notification receieved ANNOYING AF 
+- #758 ✅ 2023-12-30 [test] Test Report v1.17.0
+- #793 🔴 2024-01-10 [bug] 1.17.0 Android crashes after a few seconds doing almost anything
+- #801 ✅ 2024-01-13 [test] Test Report v1.17.1
+- #905 🔴 2024-02-25 [bug] [title] (Initial) sync never completes, stuck in sync -> loading loop
+- #913 ✅ 2024-02-28 [bug,stale] FluffyChat 1.18.0 from Flatpak does not honor notification settings
+- #914 ✅ 2024-02-28 [bug,Help needed] Flatpak. "Your session is lost"  "LateInitializationError: Field '_collection@981351407' has not been initialized"
+- #935 ✅ 2024-03-08 [bug,stale] Unable to login on iOS: LateInitializationError: Field '_clientBox@1481351407' has not been initialized.
+- #959 ✅ 2024-03-28 [bug,stale] iOS - Huge battery usage and performance degradation
+- #962 ✅ 2024-03-29 [test,stale] Test Report v1.19.0
+- #985 ✅ 2024-04-04 [bug] Unable to build the SQlite database
+- #989 ✅ 2024-04-05 [bug,stale] [BUG]: Error Widget
+- #1002 ✅ 2024-04-08 [bug] Error after rotating screen vertically
+- #1464 ✅ 2024-11-08 [] [BUG]: Error Widget
+- #1465 🔴 2024-11-08 [bug] FluffyChat mobile does not respect the mute notification option
+- #1468 ✅ 2024-11-09 [] [BUG]: Error widget, iOS app crashes on screen rotation
+- #1480 ✅ 2024-11-13 [] [BUG]: Error Widget
+- #1486 ✅ 2024-11-16 [] [BUG]: Error Widget
+- #1495 ✅ 2024-11-24 [test] Test Report v1.23.0
+- #1512 ✅ 2024-12-05 [] [BUG]: Error Widget
+- #1516 ✅ 2024-12-10 [enhancement] Add video playback on linux desktop/phones
+- #1529 ✅ 2024-12-19 [bug] iOS rotation error
+- #1534 ✅ 2024-12-23 [bug] Error while switching from landscape to portrait
+- #1537 ✅ 2024-12-28 [] [BUG]: Whenever I rotate the app in IOS, I get an error / crash
+- #1545 ✅ 2025-01-04 [] [BUG]: Error Widget when rotating iPhone
+- #1547 🔴 2025-01-08 [bug] Notifications not works property on iOS
+- #1549 ✅ 2025-01-09 [] [BUG]: Error Widget
+- #1556 🔴 2025-01-12 [bug] No ring notifications on Android
+- #1558 ✅ 2025-01-14 [test] Test Report
+- #1561 ✅ 2025-01-16 [bug] Error after screen rotation.
+- #1575 ✅ 2025-01-28 [] [BUG]: Error Widget
+- #1582 ✅ 2025-02-02 [test] Test Report v1.24.0
+- #1588 🔴 2025-02-05 [bug] Message content/previews are not displayed in the notification
+- #1594 ✅ 2025-02-07 [] [BUG]: Error Widget
+- #1600 ✅ 2025-02-10 [] [BUG]: Error Widget
+- #1609 🔴 2025-02-14 [bug] Can't get notifications appear with only my username and display name
+- #1636 ✅ 2025-02-19 [enhancement] On IOS, Let us change the notification sound
+- #1637 ✅ 2025-02-20 [test] Test Report v1.25.0
+- #1650 ✅ 2025-02-24 [enhancement] Verified devices popup being invasive and making the user experience worse
+- #1676 ✅ 2025-03-05 [bug] iOS: Crash in PublicRoomBottomSheet due to null check operator on null value
+- #1700 ✅ 2025-03-17 [bug,stale] ios not recieving push notifications
+- #1710 ✅ 2025-03-20 [] [BUG]: Error Widget
+- #1711 ✅ 2025-03-20 [] [BUG]: Error Widget
+- #1718 🔴 2025-03-22 [bug] No push notifications on Android App
+- #1719 ✅ 2025-03-23 [] [BUG]: Error Widget
+- #1737 ✅ 2025-04-01 [bug] push.fluffychat.im not reachable via IPv6
+- #1739 ✅ 2025-04-01 [] [BUG]: Error Widget
+- #1741 🔴 2025-04-03 [bug] When opening channel by tapping on notification, new messages are sometimes missing
+- #1759 ✅ 2025-04-11 [] [BUG]: Error Widget
+- #1773 ✅ 2025-04-17 [bug] iPhone xr phone crash
+- #1777 🔴 2025-04-19 [bug] Revert switched position for Send File/Share Location buttons
+- #1788 ✅ 2025-04-23 [] [BUG]: Error Widget
+- #1797 ✅ 2025-04-27 [test] Test Report v1.26.0
+- #1799 🔴 2025-04-28 [bug,stale] Unified Push notifications don't come through with sunup
+- #1810 ✅ 2025-04-29 [bug,stale] Code injection in GitHub Action for Matrix notification about a new issue.
+- #1839 🔴 2025-05-08 [bug] Clicking Notification toggle briefly disables all toggles
+- #1849 ✅ 2025-05-10 [test] Test Report v1.26.1
+- #1855 ✅ 2025-05-13 [enhancement,stale] [Feature Request] Necessity to confirm before accepting a group invitation
+- #1903 ✅ 2025-05-18 [] [BUG]: Error Widget
+- #1920 ✅ 2025-05-24 [bug] [BUG] Double Notification since 1.26.1
+- #1930 ✅ 2025-06-01 [enhancement] [Android] Support for Custom Notification Sounds at App and Per-Room Level
+- #1938 🔴 2025-06-04 [bug] Notification not working
+- #1941 ✅ 2025-06-05 [test] Test Report v1.27.0
+- #1975 ✅ 2025-06-20 [test] Test Report v2.0.0
+- #1985 🔴 2025-06-24 [bug,Unable to reproduce] Duplicate notifications when opening the app
+- #1990 ✅ 2025-06-25 [bug,stale] Content-less notification translation not applied
+- #2108 ✅ 2025-08-12 [test] Test Report v2.1.0
+- #2121 ✅ 2025-08-13 [] Hello
+- #2123 🔴 2025-08-13 [bug] IOS app icon notification badge shows 1 even when everything is marked as read
+- #2125 🔴 2025-08-14 [bug] Issue
+- #2128 ✅ 2025-08-15 [] receiving push messages on 2.1.0 "push helper has crashed"
+- #2129 ✅ 2025-08-15 [enhancement] Puah notification content
+- #2130 ✅ 2025-08-16 [] Error
+- #2131 ✅ 2025-08-16 [] there are lice
+- #2133 ✅ 2025-08-17 [] Android app showed error message
+- #2143 ✅ 2025-08-19 [bug] Push helper has crashed
+- #2145 ✅ 2025-08-19 [] Error report?
+- #2146 ✅ 2025-08-19 [bug] Push notifications don't work on /E/OS
+- #2149 ✅ 2025-08-20 [bug] Receiving error upon opening since last update
+- #2152 ✅ 2025-08-21 [] Fluffy Chat on Android crashed on push message
+- #2155 ✅ 2025-08-23 [bug] Push Helper has crashed - Copy paste from crash reporter
+- #2156 ✅ 2025-08-24 [bug] Clicked on a notif, immediate error when app opened but seems fine?
+- #2158 ✅ 2025-08-24 [test] Test Report
+- #2159 ✅ 2025-08-25 [test] Test Report v2.1.1
+- #2162 ✅ 2025-08-26 [] Fluffychat crash report
+- #2177 ✅ 2025-09-01 [bug] Opened FluffyChat from push notification, got error popup
+- #2183 🔴 2025-09-03 [bug] Fluffychat logs out, when switching DE
+- #2197 🔴 2025-09-11 [bug] [UnifiedPush] Duplicate notifications
+- #2227 🔴 2025-09-24 [bug] Opening a new message from a notification doesn't scroll the room to said message
+- #2250 🔴 2025-10-10 [bug] UnifiedPush: Multiple Provider installed, FluffyChat do not setup Notification
+- #2251 ✅ 2025-10-10 [] 'Icon Changed' notification appears in every DM, with no way of disabling
+- #2260 ✅ 2025-10-15 [enhancement] [FEATURE REQUEST]: TRAY MENU GNU/LINUX
+- #2262 ✅ 2025-10-19 [] [BUG]: Error Widget
+- #2268 🔴 2025-10-20 [bug] Unified Push via Conversations: Service doesn't show up under Notifications
+- #2292 ✅ 2025-10-27 [test] Test Report v2.2.0
+- #2320 🔴 2025-11-07 [bug] "Push notifications not available" dialog keeps showing regardless of "do not show again" (Android)
+- #2324 ✅ 2025-11-07 [bug] AGPL is an inappropriate license for client-side software
+- #2348 ✅ 2025-11-14 [test] Test Report v2.3.0
+- #2372 ✅ 2025-11-19 [bug] Unable to start flatpak from 2.3.0; can't find libwebkit2gtk-4.1.so.0
+- #2374 ✅ 2025-11-20 [bug] "Push notifications not available" reappear on every screen orientation change if only dismissed
+- #2387 ✅ 2025-11-23 [bug] Notifications don’t work (iPhone)
+- #2414 ✅ 2025-12-10 [bug] no push notifications [Android, F-Droid]
+- #2487 ✅ 2026-01-18 [test] Test Report v2.4.0
+- #2502 ✅ 2026-01-28 [test] Test Report
+- #2511 🔴 2026-01-29 [bug] Changelog is out of date
+- #2548 🔴 2026-02-10 [enhancement] Option to only notify on first unread message
+- #2583 🔴 2026-02-18 [test] Test Report
+- #2590 🔴 2026-02-19 [enhancement] feat: Add macOS desktop notification support
+- #2615 🔴 2026-02-25 [bug] Session lost after clicking on notification on android
+- #2732 🔴 2026-03-18 [test] Test Report v2.5.0
+- #2735 ✅ 2026-03-19 [bug] UnifiedPush notifications delayed
+- #2764 🔴 2026-03-26 [enhancement] feat: Add notification backend settings.
+- #2812 ✅ 2026-04-02 [bug] Notifications not working after switching from F-Droid app version to Play Store version
+- #2846 🔴 2026-04-10 [bug] Character escaping everywhere
+- #2851 ✅ 2026-04-11 [bug] No notifications from Google Play when ntfy installed
+- #2856 ✅ 2026-04-13 [bug,Unable to reproduce] Flatpak: Huge User Interface with unclickable buttons on hi-dpi screen
+- #2861 ✅ 2026-04-13 [bug] Content on notifications are not being showed.
+- #2874 🔴 2026-04-17 [enhancement] Add a way to list threads
+- #2878 ✅ 2026-04-18 [enhancement] Synchronization interval option for message notifications - Android
+- #2919 🔴 2026-05-02 [enhancement] Split personal and room notifications
+- #2963 ✅ 2026-05-17 [enhancement] New random ideas
+- #2982 ✅ 2026-05-22 [bug] Google Play Store: FluffyChat Not Supported on Samsung Galaxy A55 (2024)
+- #2989 ✅ 2026-05-23 [test] Test Report v2.6.0
+- #3042 🔴 2026-05-30 [bug,Help needed] Crash in libsqlcipher.so due to MTE violation (SIGSEGV_MTESERR)
+- #3057 🔴 2026-06-02 [bug] notifications don't have content on android
+- #3081 ✅ 2026-06-10 [test] Test Report
+- #3091 ✅ 2026-06-11 [test] Test Report
+- #3097 ✅ 2026-06-12 [bug] Notifications on iOS only show content when in the application
+- #3099 ✅ 2026-06-12 [test] Test Report
+- #3124 ✅ 2026-06-18 [test] Test Report 2.7.0
+- #3130 🔴 2026-06-19 [bug,Unable to reproduce] Notifications for redacted events when they're hidden in settings
+- #3167 🔴 2026-06-26 [bug] notifications dont get cancelled when messages have been read
+- #3182 🔴 2026-06-29 [enhancement] [FR] Option to show unread count instead of unread dot
+- #3212 🔴 2026-07-04 [bug] FluffyChat automatically selects ntfy as UnifiedPush distributor with no way to change it
+- #3231 🔴 2026-07-08 [bug] Unified Push don't register when 2 instance of ntfy are installed on the Android device
+- #3241 🔴 2026-07-12 [bug] FluffyChat no longer sending notifications
+- #3253 ✅ 2026-07-14 [test] Test Report 2.8.0
+- #3254 🔴 2026-07-14 [] Error after update from GitHub to version rc2.8.0-0
+- #3278 ✅ 2026-07-20 [] crash on startup 2.8.0
+- #3292 ✅ 2026-07-21 [] De-authed from FluffyChat, then error message on log in
+- #3296 🔴 2026-07-22 [bug] Ghost Notification Badge after last update
+- #3303 🔴 2026-07-23 [bug] Android: FlutterJNI is not attached to native.
+- #3308 ✅ 2026-07-24 [] PushNotification Error
+- #3313 🔴 2026-07-24 [bug] "😭 Oh no."
+- #3334 🔴 2026-07-29 [] some Client Exeption with Socket Exception
+
+## search_filter (87 issues, 21 open)
+- #9 ✅ 2023-07-14 [stale] Add search for messages in room
+- #11 ✅ 2023-07-14 [stale] The share screen needs a search box
+- #17 ✅ 2023-07-14 [stale] [Bug/Improvement] search filter on forwarding
+- #25 ✅ 2023-07-14 [stale] [Feature Request] Allow copy-pasting of images/other media in Desktop version of app
+- #31 ✅ 2023-07-14 [stale] Possible UI problem: i can't seem to manage to join #synapse:matrix.org
+- #43 ✅ 2023-07-15 [stale] Homepage has duplicate content on web subdomain and github.io
+- #50 ✅ 2023-07-15 [stale] Danger of forwarding to the wrong room
+- #57 ✅ 2023-07-15 [stale] Search Keyboard Behaviour: Tab + Escape
+- #81 ✅ 2023-07-15 [stale] Desktop: Make Escape key work like a back button
+- #215 ✅ 2023-07-15 [stale] [Android] Fleksy keyboard "undo correction" gesture not working in input field
+- #217 ✅ 2023-07-15 [stale] iOS message gets deleted when changing to landscape mode
+- #219 ✅ 2023-07-15 [stale] no notifications on iOS in China
+- #228 ✅ 2023-07-15 [stale] answer from notification
+- #230 ✅ 2023-07-15 [stale] Some notifications can't be displayed because of missing hostname in URI
+- #231 ✅ 2023-07-15 [stale] Flatpak SSO Support
+- #232 ✅ 2023-07-15 [enhancement] Respect Preferred Jitsi Domain
+- #233 ✅ 2023-07-15 [stale] Video chat option appears when the participant doesn't have permission to start it
+- #237 ✅ 2023-07-15 [stale] Unable to reset my password
+- #238 ✅ 2023-07-15 [stale] Lost session without reason
+- #239 ✅ 2023-07-15 [stale] Timeout when trying to log in to server, timeout much too short
+- #240 ✅ 2023-07-15 [stale] After a timeout, the UI looses the server to log in
+- #242 ✅ 2023-07-15 [stale] Feature request: notification collector
+- #245 ✅ 2023-07-15 [stale] Enhancement: Clickable commands
+- #246 ✅ 2023-07-15 [stale] No connection to my own server
+- #247 ✅ 2023-07-15 [stale] Empty room Image Packs are shown in emoticon-settings
+- #248 ✅ 2023-07-15 [enhancement] [Feature Request] Ability to search chats for key words on the Android Client
+- #250 ✅ 2023-07-15 [stale] [Request] "Mark as read" and quick answer available in notifications
+- #253 ✅ 2023-07-15 [stale] [Localization] [Català] Wrong translation of key "lastSeenLongTimeAgo"
+- #257 ✅ 2023-07-15 [stale] Sent images have height and width == 0 now
+- #259 ✅ 2023-07-15 [stale] Impossible to add an image/video post to selection.
+- #262 ✅ 2023-07-15 [stale] Give a option to delete all chat without leave room. (Locally deletion)
+- #263 ✅ 2023-07-15 [stale] Swipe to reply is not smooth as element messenger
+- #265 ✅ 2023-07-15 [stale] Stories feature has huge privacy implications
+- #270 ✅ 2023-07-15 [Needs more information,stale] Spoilers don't work in stories story view while they work in the room (when accessed through search)
+- #275 ✅ 2023-07-15 [stale] Story content is vertically stretched instead of cropped/scaled, resulting in very unsettling video on tall screens.
+- #280 ✅ 2023-07-15 [stale] snap package has "garbage" in the close button regardless of GTK theme used.
+- #282 ✅ 2023-07-15 [stale] Add Wallpaper Doesn't Work
+- #286 ✅ 2023-07-15 [stale] WEB 1.2.0 - [Matrix] Capture exception - NoSuchMethodError: method not found: 'bpZ' on null TypeError: Cannot read properties of null (reading 'bpZ')
+- #288 ✅ 2023-07-15 [stale] UX Improvement (Reply and Forward)
+- #294 ✅ 2023-07-15 [enhancement] Enhancement: Notification Actions (Reply, Mark as Read)
+- #506 ✅ 2023-08-07 [] FluffyChat does not launch on Linux anymore
+- #523 ✅ 2023-08-17 [] Retrieving the logs does not work in the linux client when using the flatpak
+- #566 ✅ 2023-09-12 [stale] Option to disable typing & read notifications
+- #576 🔴 2023-09-16 [enhancement] [Feature request]: Option to un/archive un/read chats automatically
+- #629 ✅ 2023-10-28 [enhancement] Search through chat history
+- #662 ✅ 2023-11-10 [bug] Not able to add group chats
+- #684 ✅ 2023-11-17 [enhancement,stale] Add search to forward message screen
+- #700 🔴 2023-11-28 [enhancement] [Feature Request] Tenor GIFs Search
+- #917 ✅ 2024-03-02 [bug,stale] [Bug] Routing Issue: Navigating to a black screen the from login page
+- #974 ✅ 2024-04-02 [bug] fluffychat voids out when rotated twice
+- #1467 ✅ 2024-11-09 [] [BUG]: Unable to load timeline
+- #1514 🔴 2024-12-08 [enhancement] connection error UX
+- #1527 ✅ 2024-12-15 [] [BUG]: Unable to load timeline
+- #1566 ✅ 2025-01-22 [bug,stale] Search message no response for a long time
+- #1657 ✅ 2025-02-26 [enhancement,stale] Add a button “Scroll to the first message”
+- #1667 ✅ 2025-03-02 [bug] File-picker for "Send image" does only show one image-format (jpg) by default
+- #1677 🔴 2025-03-05 [bug] Alias link does not display the "knock" option for restricted rooms
+- #1680 ✅ 2025-03-07 [bug,stale] [BUG]: Visual bug makes it look like the chat list loads indefinitely
+- #1690 ✅ 2025-03-13 [bug] (Android) Search bar is automatically focused
+- #1696 ✅ 2025-03-15 [bug] F-Droid version not receiving updates since 1.24
+- #1698 ✅ 2025-03-15 [bug,stale] Bugs
+- #1722 ✅ 2025-03-24 [bug] [BUG]: Unable to join #fluffychat:matrix.org as of Feb 26, 2025
+- #1840 ✅ 2025-05-08 [] [BUG]: Error Widget
+- #1869 ✅ 2025-05-16 [bug] last version crashes
+- #1904 ✅ 2025-05-19 [] [BUG]: Error Widget.crash when clicking chat history search button
+- #1935 ✅ 2025-06-02 [enhancement,stale] Add message when search results come up empty
+- #1997 🔴 2025-07-02 [bug,stale] Audio recordings don't appear in file search
+- #1998 🔴 2025-07-02 [bug,stale] Name overflow in chat search
+- #1999 🔴 2025-07-02 [bug,stale] Chat message search showing non-text-message events
+- #2160 ✅ 2025-08-25 [] Error on switching from one channel to another
+- #2176 🔴 2025-08-31 [enhancement] List of user experience issues
+- #2452 🔴 2025-12-26 [bug] Uses up battery with high cpu usage when input line has the focus (macos)
+- #2476 🔴 2026-01-11 [bug] No notifications on mobile Linux while room is active
+- #2512 🔴 2026-01-29 [bug] sharing a screenshot directly after it was taken shows an error although it does work
+- #2524 🔴 2026-02-02 [bug] Pre-edit messages show in chat search
+- #2563 🔴 2026-02-13 [enhancement] no read status of messages
+- #2667 🔴 2026-03-06 [Unable to reproduce] Something went wrong
+- #2783 🔴 2026-03-28 [bug] focussing text input field blocks main thread for 10s of seconds on Linux
+- #2789 🔴 2026-03-29 [bug] Contacts NOT shown with their display name on app start
+- #2863 ✅ 2026-04-14 [enhancement] Add support to make accounts on homeservers that require registration tokens.
+- #2914 ✅ 2026-05-01 [Unable to reproduce] Local notification triggered for every message edit event (m.replace)
+- #3037 🔴 2026-05-29 [enhancement] remember scroll position when using threads
+- #3067 🔴 2026-06-04 [bug] Android/Web: freshly opened app does not pull display names
+- #3213 ✅ 2026-07-04 [bug] Unable to view "Last Active" / presence information since v2.7.2
+- #3264 🔴 2026-07-17 [enhancement] Scheduled Messaging Support
+- #3302 🔴 2026-07-23 [bug] Mixed RTL/LTR messages are rendered in the wrong order
+- #3320 🔴 2026-07-26 [enhancement] Merge "Send image" with "Send video" in open unified media picker
+
+## spaces_rooms (88 issues, 39 open)
+- #26 ✅ 2023-07-14 [stale] Poor input accessibility on Android
+- #34 ✅ 2023-07-14 [stale] Registering with a display name with spaces in leads to broken display name
+- #82 ✅ 2023-07-15 [Needs upstream fix,stale] Add Ctrl+Backspace shortcut for deleting word
+- #91 🔴 2023-07-15 [enhancement] Error message for following a tombstone to an unknown room version could be improved
+- #138 🔴 2023-07-15 [bug] iOS app uses too much storage space.
+- #142 ✅ 2023-07-15 [stale] Space disappears from spaces overview
+- #148 ✅ 2023-07-15 [stale] Linux CPU usage at ~5% for blinking the cursor
+- #153 ✅ 2023-07-15 [stale] Support for space restricted rooms
+- #158 ✅ 2023-07-15 [stale] Unread message indicator for spaces
+- #208 ✅ 2023-07-15 [stale] Unable to change order of spaces in the list
+- #213 ✅ 2023-07-15 [enhancement] Feature request: add a button to follow tombstone / room upgrade into room/space settings
+- #220 ✅ 2023-07-15 [stale] Error message + room list empty
+- #222 ✅ 2023-07-15 [stale] Auto/tab completing rooms doesn't distinguish between rooms and spaces
+- #226 ✅ 2023-07-15 [stale] Unknown event 'm.space.parent' upon adding a room to space using FluffyChat
+- #229 ✅ 2023-07-15 [stale] Incorrect chat sizing when switching apps
+- #234 ✅ 2023-07-15 [stale] Swiping spacebar to move cursor doesn't work (Samsung, Android)
+- #235 ✅ 2023-07-15 [stale] Add to Space Dialog light in Dark Mode
+- #244 ✅ 2023-07-15 [stale] [Localization] Element is apparently internally telling everyone that Spaces are a name like Matrix Spaces and should always be written with capital letter and never translated.
+- #271 ✅ 2023-07-15 [stale] Feature request to organize sub-spaces to be under their parent space
+- #278 🔴 2023-07-15 [enhancement] Request: publish release candidates on flathub-beta
+- #283 ✅ 2023-07-15 [Needs upstream fix,stale] Cannot switch accounts on Pinephone pmOS: Touchscreen tap not registered as click?
+- #289 ✅ 2023-07-15 [stale] Feature Request: Support hirarchical spaces (sub-spaces).
+- #291 ✅ 2023-07-15 [stale] Trim Whitespaces in Chat Overview
+- #298 ✅ 2023-07-15 [stale] Adding room to space from search results
+- #299 ✅ 2023-07-15 [stale] Room images in SVG format not displayed
+- #533 ✅ 2023-08-20 [stale] Android system notifications settings for fluffychat should not  have options to toggle settings per space. This should only be toggleable within the app
+- #560 ✅ 2023-09-07 [stale] Adding space to space is broken or unsupported
+- #619 ✅ 2023-10-24 [stale] bridge: MatterBridge and RSS feed
+- #620 ✅ 2023-10-24 [stale] Return to All Spaces view after clicking the "Spaces" navigation button
+- #621 ✅ 2023-10-25 [stale] Space restricted rooms do not get displayed in a space's room list
+- #642 ✅ 2023-11-02 [stale] Monospaced font is not used in code blocks on FluffyChat Web
+- #647 ✅ 2023-11-04 [stale] Arrow keys from key combinations don't work
+- #761 ✅ 2024-01-01 [bug,stale] Unknown event 'm.room.server_acl'
+- #788 ✅ 2024-01-08 [bug,stale] sqlite3 error on Ubuntu 22.04 and 23.10
+- #792 ✅ 2024-01-09 [bug,stale] iOS Version is unusable
+- #923 ✅ 2024-03-04 [enhancement,stale] desktop: copying, deleting, replying with a single click
+- #937 🔴 2024-03-09 [bug] Markdown vertical scrolling doesnt work on linux version
+- #940 ✅ 2024-03-11 [enhancement,stale] Ability to limit users from creating rooms and spaces
+- #1546 ✅ 2025-01-06 [bug,stale] can't build on Android
+- #1574 ✅ 2025-01-27 [bug] Cannot invite contact by search
+- #1602 🔴 2025-02-10 [enhancement] Remove option to create nameless spaces
+- #1631 ✅ 2025-02-17 [enhancement] Space and group chat navigation
+- #1727 🔴 2025-03-27 [bug] FluffyChat allows adding a space to itself
+- #1772 ✅ 2025-04-16 [enhancement,stale] Tweaks to space/chat navigation UI and usability
+- #1775 ✅ 2025-04-17 [enhancement] Allow setting of suggested room
+- #1793 🔴 2025-04-25 [enhancement,stale] Clarify adding/removing/suggesting to spaces
+- #1829 🔴 2025-05-05 [bug] Can't back out of 'Add to Space'
+- #1843 🔴 2025-05-09 [bug] Different definition of participant
+- #1845 🔴 2025-05-09 [enhancement] Tweaks to room details to improve space/chat distinction
+- #1846 ✅ 2025-05-09 [bug,stale] Route to "space chat"
+- #1856 🔴 2025-05-13 [enhancement] Empty tab text not inclusive
+- #1910 ✅ 2025-05-20 [enhancement] Clearing up a source of confusion in space/chat distinction
+- #1926 ✅ 2025-05-30 [bug,stale] [BUG]: Message edit button doesn't appear when current account is not in the first bundle
+- #1955 ✅ 2025-06-09 [bug,stale] Tooltips interfere with space scrolling/selection
+- #1986 ✅ 2025-06-24 [bug,Unable to reproduce] Room name hidden behind room avatar on sub-spaces
+- #2144 🔴 2025-08-19 [bug] Some pages partially covered by android navigation buttons
+- #2163 🔴 2025-08-26 [enhancement] Accidental message selection when tapping on blank space beside messages
+- #2169 🔴 2025-08-29 [enhancement] Remove from Space
+- #2172 🔴 2025-08-30 [bug] No permission every time I join a space
+- #2231 🔴 2025-09-26 [bug] Unable to accept invitation to join a space
+- #2282 ✅ 2025-10-24 [stale] video player bug
+- #2300 🔴 2025-10-31 [enhancement] Modern handling of room upgrading and tombstone events.
+- #2375 🔴 2025-11-20 [bug] Landscape layout on phone can have usability issues and change on some events
+- #2378 🔴 2025-11-21 [bug] space preview doesn't update names or room icons
+- #2417 🔴 2025-12-11 [bug] Inconsistent unread count for spaces
+- #2426 🔴 2025-12-14 [bug] Spaces only show a limited number of rooms
+- #2460 🔴 2026-01-01 [bug] Incorrect line breaks around <details> and <summary> HTML elements
+- #2550 🔴 2026-02-11 [bug] Spaces failing to load
+- #2553 🔴 2026-02-11 [bug] Unable to see subspaces in a given space
+- #2555 🔴 2026-02-11 [enhancement] Add way to move Groups up/down in Spaces
+- #2566 ✅ 2026-02-13 [enhancement] [FluffyChat Web] Add ability to resize rooms sidebar
+- #2582 🔴 2026-02-18 [bug] Code blocks don’t use a monospace font
+- #2589 🔴 2026-02-19 [enhancement] sub-themes
+- #2664 🔴 2026-03-06 [bug] `/members?` endpoint spammed by web app when room homeserver != user homeserver
+- #2708 🔴 2026-03-14 [bug] Unable to join #fluffychat:matrix.org
+- #2759 🔴 2026-03-25 [enhancement] Build-in media player is not working on Linux.
+- #2763 ✅ 2026-03-25 [enhancement] Bundle/group notifications
+- #2766 ✅ 2026-03-26 [enhancement] [ANDROID] Feature 9 requests and UI/UX: amoled theme \  Media in replies \ etc
+- #2776 🔴 2026-03-28 [enhancement] Add the ability to set default chat filter on app home
+- #2787 🔴 2026-03-29 [enhancement] Default chat list filter
+- #2788 🔴 2026-03-29 [enhancement] Exclude chats part of spaces in "All" (like Element Web/Desktop)
+- #2837 🔴 2026-04-09 [bug,Unable to reproduce] Occasionally group chats disappear from the chats section and display a gray box
+- #2855 🔴 2026-04-12 [bug] Wrong pin code entry results in being unable to delete a digit and enter it Again
+- #2864 🔴 2026-04-14 [bug] Cannot exit the room entering window pop-up
+- #3108 🔴 2026-06-14 [bug] List of Groups / Spaces doesn't update correctly
+- #3267 ✅ 2026-07-17 [bug] Spaces sidebar cannot be collapsed if open and no spaces are joined
+- #3289 🔴 2026-07-21 [bug] HTML formatted body whitespace is rendered visibly
+- #3299 🔴 2026-07-22 [enhancement] Option for resizing chat Avatar on chat screen
+
+## ui_theme (92 issues, 27 open)
+- #7 ✅ 2023-07-14 [stale] [Request] Change accent colour
+- #36 ✅ 2023-07-15 [stale] Suggestion for new "Visibility of the chat history" names
+- #51 ✅ 2023-07-15 [Needs more information,stale] White flash when opening the app (even with the dark theme)
+- #58 ✅ 2023-07-15 [stale] UI Improvement: Scrollbar
+- #59 ✅ 2023-07-15 [stale] (EMUI) Bottom navigation bar and dark theme 😄
+- #80 ✅ 2023-07-15 [stale] Add dark gray theme (not completely black one)
+- #86 ✅ 2023-07-15 [Needs more information,Needs upstream fix] Typing '@' via 'Alt Gr' completly confuses windows
+- #95 ✅ 2023-07-15 [stale] UI improvements: Cuter room list
+- #105 🔴 2023-07-15 [enhancement] support `--version` for quick version checking
+- #134 ✅ 2023-07-15 [stale] unable to use any "sign in with" options on https://fluffychat.im/web/#/home
+- #140 ✅ 2023-07-15 [stale] [Windows Native] Choosing System Style stays on light theme only
+- #145 🔴 2023-07-15 [enhancement] Feature-request: automatically cross-verify between added multi-accounts
+- #147 ✅ 2023-07-15 [stale] null error
+- #155 ✅ 2023-07-15 [stale] Current theme is not respected by the lock screen
+- #162 🔴 2023-07-15 [enhancement] Windows support
+- #170 ✅ 2023-07-15 [stale] Feature request: Enable phone nr based sign up
+- #207 ✅ 2023-07-15 [stale] App lock does not obey theme settings
+- #212 ✅ 2023-07-15 [stale] Stuck in "Synchronizing... Please Wait." or "Loading... Please Wait."
+- #224 ✅ 2023-07-15 [stale] Issue template: which store are you using shouldn't be Android-only
+- #287 ✅ 2023-07-15 [Needs more information,stale] Feature Request: Option to disable "stories" bar and every single thing related to it completely
+- #511 ✅ 2023-08-09 [bug] multi-account beta: Changing device orientation resets view to main account
+- #606 ✅ 2023-10-11 [stale] reduce size of Android release APK by splitting per ABI
+- #615 ✅ 2023-10-20 [] The setting "Hide unimportant state events" does not persist across restarts
+- #640 ✅ 2023-11-01 [] missing library in binary release 1.15.0-1.15.1
+- #692 🔴 2023-11-20 [enhancement] Allow hiding of low priority rooms
+- #726 🔴 2023-12-17 [bug] FluffyChat starting in dark mode have wrong theming for system buttons and status bar
+- #727 🔴 2023-12-17 [bug] Channels/avatars with transparent parts gets an added or changed background
+- #751 ✅ 2023-12-26 [enhancement] Prohibit skipping email when creating account via matrix.org
+- #908 ✅ 2024-02-27 [bug] F-Droid can't build
+- #911 ✅ 2024-02-27 [stale] [BUG]: Error Widget
+- #933 ✅ 2024-03-07 [stale] [BUG]: Error Widget
+- #939 ✅ 2024-03-10 [stale] [BUG]: Error Widget
+- #954 ✅ 2024-03-26 [] Impending Android build failure
+- #958 ✅ 2024-03-28 [bug,stale] Building FluffyChat requires sudo
+- #967 ✅ 2024-03-31 [stale] [BUG]: Error Widget
+- #983 ✅ 2024-04-04 [] [BUG]: Error Widget
+- #987 ✅ 2024-04-05 [] [BUG]: Error Widget
+- #990 ✅ 2024-04-05 [] [BUG]: Error Widget
+- #995 ✅ 2024-04-07 [] [BUG]: Error Widget
+- #997 ✅ 2024-04-07 [] [BUG]: Error Widget
+- #1004 ✅ 2024-04-09 [] [BUG]: Error Widget. Rotate photo between landscape and horizontal
+- #1005 ✅ 2024-04-10 [] [BUG]: Error Widget Horizontal to portrait
+- #1518 ✅ 2024-12-10 [bug] App crashes when landscape to portrait switch
+- #1528 ✅ 2024-12-16 [bug,stale] No registration button
+- #1569 ✅ 2025-01-24 [bug] Lag when soft keyboard is opened / closed in a chat
+- #1581 🔴 2025-02-01 [enhancement] custom accent color
+- #1587 ✅ 2025-02-04 [bug,stale] FluffyChat Flatpak launch Error on Kubuntu 24.04
+- #1647 🔴 2025-02-23 [bug] [BUG]: Switch account cause null value problem
+- #1669 ✅ 2025-03-03 [] [BUG]: Error Widget
+- #1679 ✅ 2025-03-06 [] [BUG]: Error Widget when uri opens app
+- #1714 ✅ 2025-03-22 [bug] Rotating to portrait while in a chat causes an error
+- #1756 🔴 2025-04-10 [enhancement] Consider publishing the APK signature hash
+- #1780 ✅ 2025-04-20 [enhancement] a windows build of fluffy chat
+- #1783 ✅ 2025-04-21 [] [BUG]: Error Widget
+- #1804 ✅ 2025-04-28 [] [BUG]: Error Widget
+- #1805 ✅ 2025-04-28 [] [BUG]: Error Widget
+- #1811 ✅ 2025-04-29 [] [BUG]: Error Widget
+- #1813 ✅ 2025-04-30 [] [BUG]: Error Widget
+- #1814 ✅ 2025-04-30 [] [BUG]: Error when switching account
+- #1820 ✅ 2025-05-02 [] [BUG]: Error Widget
+- #1828 ✅ 2025-05-05 [] [BUG]: Error Widget
+- #1847 ✅ 2025-05-09 [] [BUG]: Error Widget
+- #1860 🔴 2025-05-14 [bug] [BUG]: libhandy assertion failed on Wayland without GNOME Shell
+- #1863 ✅ 2025-05-15 [] [BUG]: Error Widget
+- #1924 ✅ 2025-05-29 [] [BUG]: Error Widget
+- #1927 ✅ 2025-05-30 [] [BUG]: Error Widget when switching accounts on Android
+- #1929 ✅ 2025-05-31 [] libsqlcipher.dll
+- #1939 ✅ 2025-06-04 [Help needed] [BUG]: Error Widget
+- #1940 ✅ 2025-06-04 [] [BUG]: Error Widget When Switching Accounts 
+- #1944 ✅ 2025-06-05 [enhancement] [Project License Violation] sorydima/REChain- - AGPLv3 violation in zip fork
+- #1961 ✅ 2025-06-13 [] [BUG]: Error Widget
+- #1987 ✅ 2025-06-24 [enhancement,stale] Reproducible builds on F-Droid
+- #2021 ✅ 2025-07-18 [] [BUG]: Error Widget
+- #2030 🔴 2025-07-23 [enhancement,stale] Uncapped Framerate?
+- #2107 🔴 2025-08-11 [bug] Quick account switching only works within first bundle
+- #2118 🔴 2025-08-12 [enhancement] Make window on pc 16:9 by default
+- #2120 🔴 2025-08-13 [enhancement] Private Chat: Support Aliases for Contacts
+- #2157 🔴 2025-08-24 [bug] Unable to Verify Other Users’ Devices When “Verified Devices Only” Is Enabled
+- #2247 🔴 2025-10-08 [bug] Upgrading Room
+- #2392 🔴 2025-11-26 [enhancement] Make a proper gif support for wallpaper [iPhone]
+- #2436 🔴 2025-12-17 [enhancement] [Volunteer] Windows native build testing & packaging assistance
+- #2453 🔴 2025-12-27 [enhancement] Hide app content in app switcher/app overview screen
+- #2499 🔴 2026-01-27 [enhancement] Publish new versions of FluffyChat on TestFlight
+- #2572 🔴 2026-02-16 [enhancement] Add a keyboard shortcut to quit
+- #2606 ✅ 2026-02-23 [] Mrs
+- #2785 🔴 2026-03-29 [bug] Bug: Issue with typing in textbox with Android Font Size, Display Size set to Max in accessibility settings along with using a keyboard with the height set to higher than typical.
+- #2826 🔴 2026-04-06 [enhancement] unlock pin suggestion
+- #2964 🔴 2026-05-17 [bug] Pre-release v2.6.0 APK (build 3553) has lower version code than stable v2.5.1 Play Store build (build 6476)
+- #3098 🔴 2026-06-12 [] [BUG]: Error Widget
+- #3120 ✅ 2026-06-17 [bug] FluffyChat web's design is too isolated, browser accessibility becomes void
+- #3139 🔴 2026-06-21 [bug] Updating to 2.7.0 fails after update to 2.6.0 was fine
+- #3332 🔴 2026-07-29 [bug] [Android] Crash on colors change

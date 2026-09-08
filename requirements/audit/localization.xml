@@ -1,0 +1,448 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the localization requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<localization_audit>
+  <provide_language_selection_req_audit ID="REQ-L10N-001" VERDICT="implemented">
+    <evidence>android/app/src/main/res/xml/locale_config.xml:3-63 lists 58 registered locale codes; l10n.yaml:1-11 configures the generator (arb-dir,
+      template-arb-file: intl_en.arb, output-class L10n); lib/widgets/fluffy_chat_app.dart:33-58 —
+      the whole MaterialApp.router is inside a ListenableBuilder listening to AppState(), so
+      changing AppState().locale rebuilds the app with the new locale live, with no restart;
+      lib/barechat/app/app_state.dart:50-55 — setLocale() persists the chosen locale.
+      The in-app picker now offers all 58: lib/barechat/ui/user_settings.dart:1262-1274 [T0.4:
+      refreshed from stale :896-907 — file grew from other passes' edits, same code, still
+      reachable via the "Language" ListTile in the settings screen] — the
+      "Language" DropdownButton's `items` is now `[const DropdownMenuItem(value: 'system', ...),
+      for (final l in L10n.supportedLocales) DropdownMenuItem(value: l.toString(), child:
+      Text(localeNativeName(l)))]` (:1272-1274) instead of a hardcoded 3-item list — every
+      registered locale, on every platform (this is an app-level picker, not the Android-only
+      OS-level one, so it also now covers iOS/Linux/Windows/web, which had no equivalent at all
+      before). lib/barechat/features/locale_names.dart (new file, 87 lines) supplies
+      `kLocaleNativeNames`/`localeNativeName()` — each locale's own native-language display name
+      (e.g. 'ar' → 'العربية', not the English word "Arabic"), so a user can find their language
+      without already reading English.
+      A real, previously-latent bug surfaced and fixed while wiring this up: the old
+      `Locale(appState.locale)` (fluffy_chat_app.dart, single-arg constructor) treats its whole
+      argument as one languageCode — correct for 'en'/'ru' (the only 2 real choices before), but
+      `Locale('pt_BR')` ≠ `Locale('pt', 'BR')`, so a country/script-variant selection like
+      Portuguese (Brazil) or Traditional Chinese (zh_Hant) would have silently resolved to no
+      matching localization delegate. Fixed via
+      lib/barechat/features/locale_resolution.dart:63-91 `localeFromStoredCode(code,
+      supportedLocales)`, called at fluffy_chat_app.dart:41, which looks the stored code up
+      against the real `L10n.supportedLocales` list by `Locale.toString()` equality instead of
+      re-deriving subtags by hand. Verified: test/barechat/locale_resolution_test.dart's
+      "REQ-L10N-001: localeFromStoredCode" group (plain/country/script-variant/unknown-code
+      cases) and test/barechat/language_picker_test.dart (4 widget tests: every supported locale
+      reachable in the dropdown — including scrolling to the ones the dropdown's own lazy-built
+      menu doesn't render up front — selecting 'ar' and 'pt_BR' persists a code that resolves back
+      to the right Locale, picking System clears the override) — all passing, plus
+      flutter analyze lib/ --no-fatal-infos unchanged at 8 pre-existing info-level lints (none
+      new), 2026-08-12.
+      Narrowed 2026-08-27 (see &lt;gap&gt;): VERDICT stays implemented for exactly the mechanism this
+      evidence proves — every registered locale is genuinely selectable, live, on every platform,
+      with correct subtag resolution. It does not prove this requirement's own goal clause "see the
+      entire UI translated" for most of what it offers.</evidence>
+    <gap>hub REDACTED-83 (R9, an owner decision on how much to invest in translation — not itself
+      re-litigated here): `flutter gen-l10n`'s own output, captured while preparing this worktree
+      2026-08-27, reports 57 of the picker's locales with substantial untranslated-message counts
+      (e.g. "sr": 2034, "th": 2251, "zh": 1555 — all comfortably under a third complete against the
+      English template). None of that is new information this pass invented; it is `flutter
+      gen-l10n`'s own count. What IS a genuine gap in THIS entry's own evidence, independent of the
+      translation-investment decision: the picker (user_settings.dart:1262-1274) presents every one
+      of those 57 locales identically to the 1 (or few) that actually are complete — no visible
+      signal distinguishes a 33%-translated locale from a 100%-translated one, so a user who
+      switches to their language gets a UI that is mostly still in English with nothing telling
+      them why. That disclosure gap — not the underlying translation percentage, which is the
+      owner's call — is split out to REQ-L10N-005.</gap>
+  </provide_language_selection_req_audit>
+  <support_rtl_text_rendering_req_audit ID="REQ-L10N-002" VERDICT="implemented">
+    <evidence>android/app/src/main/res/xml/locale_config.xml:3 lists 'ar' and locale_config.xml:24 lists 'he', both registered locale codes backed by complete translation files under lib/l10n/; lib/barechat/ui/utils.dart:406-419 [T0.4: refreshed from stale :107-121, same function, tagged "FC #63/#3302" in a doc comment matching this requirement's own issue list] —
+      isRtlText(text) detects Hebrew/Arabic/Persian/Urdu Unicode ranges per
+      character (tagged "FC #63/#3302", line 106), matching issue #63 from
+      this requirement's issue list; lib/barechat/ui/widgets/message_bubble.dart:1488
+      and 1505 [T0.4: refreshed again from :1224-1230/1233-1248 — same two
+      `isRtlText(displayBody)` call sites, file continues to grow from other
+      requirements' edits] apply
+      `textDirection: isRtlText(displayBody) ? TextDirection.rtl : null` to
+      the message body SelectableText/_ExpandableText widgets, so
+      RTL-scripted message bodies render right-to-left per-message
+      regardless of app locale. No explicit `TextDirection.ltr` or
+      `Directionality(...)` override was found anywhere outside lib/l10n/
+      (grepped the whole lib/ tree). REQ-L10N-001's fix (see that entry)
+      means the in-app Language dropdown
+      (lib/barechat/ui/user_settings.dart:908-926) now offers all 58
+      supported locales, including 'ar' and 'he' by their own native names
+      ('العربية'/'עברית') — verified by
+      test/barechat/language_picker_test.dart.
+      New this pass — real, concrete geometry proof instead of an assumption
+      that Flutter's framework defaults "would apply automatically":
+      test/barechat/message_bubble_test.dart's new "REQ-L10N-002: RTL layout
+      geometry" group renders the actual BCMessageBubble widget (not a
+      simplified stand-in) at a full ListView-item width —
+      chat_view.dart's real usage gives it a *tight* full-viewport width via
+      SliverList, reproduced here with an explicit `SizedBox(width:
+      double.infinity)`, since a bare `Scaffold(body: ...)` only gives
+      *loose* constraints and made the bubble shrink-wrap to its own content
+      width, which masks any CrossAxisAlignment effect entirely (caught by
+      writing the test, watching it fail even in the already-known-correct
+      LTR direction, and tracing the false negative to the test harness, not
+      the app) — under both an 'en_US' and an 'ar' Locale, then asserts the
+      header avatar and footer timestamp's on-screen rects are genuine
+      horizontal mirror images of each other (`rect.left == width -
+      otherRect.right`), both for an incoming message (the whole
+      header/footer content block moves from the left edge to the right
+      edge) and for an outgoing message (the footer timestamp's position,
+      plus its row's internal left-to-right vs. right-to-left child order
+      relative to the trailing copy/permalink/status icons that follow it,
+      mirrors correctly too). Both tests pass, proving
+      `crossAxisAlignment: outgoing ? end : start`
+      (message_bubble.dart:330-332, direction-aware via ambient
+      Directionality for a Column's horizontal cross axis) and Row's default
+      ambient-Directionality child ordering genuinely produce the mirrored
+      layout this requirement's verify step describes, for this specific,
+      real, most-exercised piece of UI — not merely inferred from the
+      absence of an explicit override.
+      This pass fixed the fine-grained spacing wrinkle the prior pass found
+      but deliberately didn't fix (see that pass's gap text, superseded
+      below): grepped message_bubble.dart for every `EdgeInsets.only(` using
+      `left:`/`right:` keys (11 call sites total, re-confirmed this pass),
+      judged each on whether it represents "the leading/trailing side
+      relative to content flow" (should mirror) vs. a genuinely fixed
+      physical position (should not), and converted the 6 real cases to
+      `EdgeInsetsDirectional.only(start:/end:)`: message_bubble.dart:364's
+      header-row `Padding` (the exact one this ID's own prior gap named,
+      `left: outgoing ? 0 : 12, right: outgoing ? 12 : 0` → `start:`/`end:`,
+      matching `crossAxisAlignment: outgoing ? end : start` immediately
+      below it), :385 (the gap between the header avatar and sender name,
+      `right: 6` → `end: 6`), :527/:541 (the gaps before the
+      "(redacted)"/"via &lt;bridge&gt;" tags this ID's own prior gap also
+      named directly, `left: 6` → `start: 6` each), and two more of the
+      same class found by the broader grep: :808 (gap before a file
+      attachment's extension tag) and :1245 (gap before the "N matches"
+      search-highlight counter). Proven with new tests reusing the same
+      real-widget-geometry technique as the existing "RTL layout geometry"
+      group (not just isRtlText() truth-table checks) —
+      test/barechat/message_bubble_test.dart's same group gained 4 more
+      tests: one measures the exact pixel gap between the header avatar and
+      sender name under both an 'en_US' and an 'ar' Locale and asserts the
+      RTL gap matches the real LTR-measured gap (not a hardcoded constant,
+      since font-glyph metrics add a few px of slack beyond the literal
+      padding value) rather than collapsing toward 0 or landing on the
+      wrong side; two more do the same for the "(redacted)" and "via
+      &lt;bridge&gt;" tags relative to the "You" label; a fourth measures
+      the header row's own inset from the leading screen edge in both
+      directions, proving the :364 fix specifically (before it, an
+      incoming RTL header would sit flush against the true right edge with
+      no inset at all, since the old physical `left: 12` padding stayed on
+      the wrong side once `crossAxisAlignment` flipped to align there).
+      All pass.
+      This pass finally tested the two framework-default claims every prior
+      pass's gap text could only argue from "no app code overrides Flutter's
+      default, so the default (assumed correct) must apply" —
+      test/barechat/rtl_framework_defaults_test.dart (new file) actually
+      exercises both, real-behaviorally rather than by re-reading Flutter's
+      source. (1) AppBar back button: grepped lib/ fresh for any
+      `AppBar(...leading:...)` supplying a custom back control — none found,
+      so this claim is really about Flutter SDK 3.44.8 behavior
+      (`Icons.arrow_back`'s `matchTextDirection: true` field plus
+      `Icon.build`'s conditional horizontal-flip `Transform` under ambient
+      RTL `Directionality`) — proven three independent ways in the same
+      test file: a byte-for-byte check that horizontally flipping the LTR
+      capture reproduces the real RTL capture exactly (stronger than either
+      golden alone, since it doesn't rely on a human eyeballing two PNGs); a
+      conventional `matchesGoldenFile` pair
+      (test/barechat/goldens/appbar_back_button_{ltr,rtl}.png — generated
+      via `--update-goldens`, then re-run without it to confirm a real pass,
+      then deliberately sanity-checked by swapping in the wrong reference
+      and confirming the test fails, before restoring the correct one); and
+      a structural check that `Icon`'s internal flip `Transform` matrix is
+      absent under LTR and has `-1.0` in its horizontal-scale slot under
+      RTL. All three pass — this claim is now fully proven, not merely
+      believed. (2) Pushed-route slide transition: mixed, and more precisely
+      characterized than before. lib/config/routes.dart's real routes
+      (re-verified fresh) all use plain `MaterialPage(child: ...)` with no
+      per-route transition override; lib/config/themes.dart has no
+      `pageTransitionsTheme`/`platform` override; the only app-level
+      override anywhere is fluffy_chat_app.dart:59-67's reduce-motion swap
+      to `noAnimationPageTransitionsTheme`
+      (lib/barechat/features/motion_prefs.dart:35-46/51-56 — every platform
+      renders the destination with no animation at all when the user's
+      reduce-motion preference is on), which only applies opt-in and has no
+      slide of its own either way — irrelevant to this claim's *default*-
+      motion case. So this claim, too, is really about Flutter SDK default
+      behavior: `MaterialPage`'s real route class
+      (`_PageBasedMaterialPageRoute`) mixes in the same
+      `MaterialRouteTransitionMixin` as plain `MaterialPageRoute` and
+      resolves through the identical
+      `Theme.of(context).pageTransitionsTheme.builders[platform]` lookup, so
+      a raw `Navigator`+`MaterialPageRoute` test harness faithfully stands
+      in for routes.dart's real go_router usage. Measured the entering
+      page's genuine on-screen position mid-transition (this requirement's
+      own guidance calls this an acceptable substitute for a brittle mid-
+      animation pixel golden) under `TargetPlatform.iOS` and
+      `TargetPlatform.android` — the only two platforms with any lateral
+      slide component at all; `TargetPlatform.linux`/`windows` default to
+      `ZoomPageTransitionsBuilder`, a pure scale+fade transition with no
+      horizontal offset, so there is no "edge" for that default to mirror or
+      fail to mirror. Result: on iOS, the measured RTL position is the true
+      negated mirror image of the LTR position
+      (`CupertinoPageTransitionsBuilder` reads `Directionality.of(context)`
+      directly) — PROVEN correct. On Android — also `flutter test`'s own
+      default target platform, and BareChat's most-used real platform — the
+      measured RTL position is IDENTICAL to the LTR position: a normal push
+      (not a live predictive-back drag) falls back to Flutter's
+      `FadeForwardsPageTransitionsBuilder`, whose entering-page
+      `SlideTransition` never sets `textDirection`, so its offset applies in
+      fixed canvas coordinates regardless of ambient Directionality. This was
+      a genuine, newly-proven-real finding, not a restatement of "unverified
+      assumption" — and this pass closes it.
+      Fix (this pass): lib/barechat/features/rtl_page_transitions.dart's new
+      `RtlAwarePageTransitionsBuilder` reimplements
+      `FadeForwardsPageTransitionsBuilder`'s exact look for a normal
+      (non-gesture) push/pop — same tween shapes (`Offset(0.25, 0.0)`),
+      curve (`Curves.easeInOutCubicEmphasized`), and duration
+      (`FadeForwardsPageTransitionsBuilder.kTransitionMilliseconds`, copied
+      from the SDK source, not re-derived) — but passes `textDirection:
+      Directionality.of(context)` into every `SlideTransition`, the same
+      mechanism `CupertinoPageTransitionsBuilder` already relies on
+      (`SlideTransition.build` negates the x offset when `textDirection ==
+      TextDirection.rtl`, per flutter/src/widgets/transitions.dart). A live
+      predictive-back drag gesture (`route.popGestureInProgress`) is
+      deliberately left untouched, delegated straight to the real
+      `PredictiveBackPageTransitionsBuilder`: that gesture's direction
+      already tracks the finger's actual physical swipe edge
+      (`PredictiveBackEvent.swipeEdge`), unrelated to text direction, and was
+      already correct — mirroring it would be a regression, not a fix.
+      `lib/config/themes.dart`'s `FluffyThemes.buildTheme` now sets an
+      explicit `pageTransitionsTheme` mapping `TargetPlatform.android` to
+      this new builder, while spelling out Flutter's own unmodified defaults
+      for every other platform (iOS/macOS keep
+      `CupertinoPageTransitionsBuilder`; Windows/Linux keep
+      `ZoomPageTransitionsBuilder`, which has no horizontal slide to mirror
+      in the first place) — not a behavior change for those platforms, just
+      made explicit so this map can't silently drift from
+      `PageTransitionsTheme`'s own defaults on a future Flutter upgrade.
+      Proven with new tests reusing the same real-measured-on-screen-position
+      technique as rtl_framework_defaults_test.dart, this time against the
+      actual fixed builder rather than the raw SDK default:
+      test/barechat/rtl_page_transitions_test.dart pushes a route through a
+      real `Navigator`+`MaterialPageRoute` with
+      `RtlAwarePageTransitionsBuilder` wired in for
+      `TargetPlatform.android`, and shows (a) the RTL-measured entering
+      position is now the true negated mirror image of the LTR position
+      (previously identical — see above), (b) the LTR position is unchanged
+      from Flutter's own unmodified Android default (same tween/curve/
+      duration, so no regression for the common, non-RTL case), and (c)
+      structurally, the `SlideTransition` in the tree really does carry
+      `textDirection` matching ambient `Directionality` in both directions —
+      not just a coincidentally-matching measured position. A separate group
+      builds the real, unmodified `FluffyThemes.buildTheme` (not a
+      simplified stand-in) and confirms it maps `TargetPlatform.android` to
+      `RtlAwarePageTransitionsBuilder` while every other platform's builder
+      is untouched, in both brightnesses. All pass.
+      test/barechat/rtl_framework_defaults_test.dart's own closing test
+      (measuring the bare, un-overridden Flutter SDK default) is left
+      unchanged and still passes — it intentionally exercises raw
+      `ThemeData(platform: ...)` with no `pageTransitionsTheme`, not
+      `FluffyThemes.buildTheme`, so it continues to document upstream
+      Flutter's own default behavior for its own sake; its header comment
+      and the closing test's inline comments were updated this pass to make
+      explicit that this no longer describes a real BareChat build's actual
+      behavior (see that file for detail).
+      Deliberately not attempted this pass, and not required by this
+      requirement's `&lt;verify&gt;` clause: exhaustively re-testing every real
+      screen's navigation in the app (this fix touches every navigation via
+      the shared theme, but a small number of representative tests — not
+      exhaustive per-screen coverage — was judged sufficient), and
+      simulating a live predictive-back drag gesture in a widget test (a
+      deliberately unmodified code path, so reproducing a real platform
+      back-gesture drag would add brittleness for no behavior change).
+      The other item this ID's prior "partial" verdict also named — the
+      reply-quote block's physical `left: 8` padding in
+      message_bubble.dart, paired with a physical `Border(left:
+      BorderSide(...))` accent bar — is unchanged this pass. As the prior
+      pass's own gap text already established, this is out of this
+      requirement's precise verify scope (the per-message header/footer row
+      this requirement's `&lt;verify&gt;` clause actually names, not nested quote
+      previews), so it does not block this verdict; see
+      message_bubble.dart's own inline comments at those two call sites for
+      the reasoning it remains physical rather than direction-aware.</evidence>
+  </support_rtl_text_rendering_req_audit>
+  <format_dates_times_per_locale_req_audit ID="REQ-L10N-003" VERDICT="implemented">
+    <evidence>Both hardcoded formatters this audit previously named are still routed
+      through intl's `DateFormat` for the current locale (message_bubble.dart's
+      `_fullTimestamp`/`_relativeTime`'s &gt;7-day fallback, utils.dart's
+      `formatTimestamp`) — unchanged this pass, still real, still covered by
+      `initializeDateFormatting()` at lib/main.dart:98. This pass closes the
+      one remaining gap the previous "partial" verdict held itself to: the
+      relative-time *wording* ('just now'/'m ago'/'h ago'/'d ago' in
+      message_bubble.dart's `_relativeTime`, now :3600) and
+      lib/barechat/ui/utils.dart's separate `discordStyleTimestamp()`
+      ('Today'/'Yesterday', now :890) no longer hardcode English literals —
+      both now take an `L10n?` parameter and use it when available.
+      lib/l10n/intl_en.arb gained 6 real ARB keys: `justNow` (plain string),
+      `minutesAgo`/`hoursAgo`/`daysAgo` (proper ICU `{count, plural, =1{…}
+      other{…}}` forms — English's own two CLDR categories, `one`/`other`,
+      declared correctly even though the abbreviated "5m ago" style doesn't
+      textually change between them, exactly like the un-pluralized English
+      source never did), and `todayAt`/`yesterdayAt` (`"Today at {time}"` /
+      `"Yesterday at {time}"`, a single ICU sentence per locale rather than
+      concatenating a translated "Today" with a hardcoded English "at" —
+      lets locales with different word order render correctly). Wired at
+      message_bubble.dart:257/265-266 (`_relativeTime(time, locale, l10n)`)
+      and utils.dart:890 (`discordStyleTimestamp(dt, l10n, locale)`); the
+      AM/PM portion needed no new key at all — `intl`'s `DateFormat.jm`
+      already picks 12h+AM/PM vs. 24h per locale on its own, confirmed
+      directly (`DateFormat.jm('en')` → "3:05 PM", `DateFormat.jm('de')` →
+      "15:05", `DateFormat.jm('ko')` → "오후 3:05", `DateFormat.jm('ar')` →
+      "3:05 م" — 12h/24h AND the AM/PM glyphs themselves vary correctly per
+      locale with zero extra code). `l10n` is deliberately the nullable
+      `Localizations.of&lt;L10n&gt;(context, L10n)` lookup, not the
+      non-nullable `L10n.of(context)` pattern used elsewhere in this
+      codebase (chat_list.dart, user_settings.dart): `L10n` uses deferred
+      loading (l10n.yaml's `use-deferred-loading: true`, applying to every
+      locale including English), so on a widget's first frame the delegate
+      may genuinely not have resolved yet; `_relativeTime`/
+      `discordStyleTimestamp` fall back to the exact same English literals
+      they always hardcoded whenever `l10n` is null, so this is a safe,
+      no-op default, not a regression, and it's what let this land without
+      retrofitting pump-timing in the hundreds of pre-existing
+      message_bubble_test.dart/message_bubble_keyboard_test.dart/
+      custom_emoji_test.dart widget tests that never registered (and don't
+      need) the `L10n` delegate at all. Translation coverage across the 58
+      locales: 52 locale files got direct hand-authored translations for all
+      6 keys this pass (ar, az, be, bn, ca, cs, da, de, el, eo, es, et, eu,
+      fa, fi, fil, fr, ga, gl, he, hi, hr, hu, ia, id, it, ja, ka, ko, lt,
+      lv, nb, nl, pl, pt, ro, ru, sk, sl, sq, sr, sv, ta, te, th, tr, uk,
+      uz, vi, yue_Hant, zh, zh_Hant), plus pt_BR/pt_PT inherit `pt`'s
+      translations automatically (confirmed in generated code:
+      `L10nPtBr`/`L10nPtPt extends L10nPt`, and neither overrides these 6
+      getters, so they fall through to `L10nPt`'s real Portuguese text, not
+      English) — 54 of 57 non-English locales in total. 3 (bo/Tibetan,
+      kab/Kabyle, ie/Interlingue) were left deliberately untranslated: no
+      reliable basis for a confident short-phrase rendering in any of the
+      three. Confirmed the fallback for those 3 is a clean, non-crashing
+      compile-time substitution, not a runtime gap: `flutter gen-l10n`
+      completes with only its pre-existing "N untranslated message(s)"
+      warnings (no errors), and the generated `L10nBo`/`L10nKab`/`L10nIe`
+      classes each contain the literal English text baked directly into
+      their own `justNow`/`minutesAgo`/etc. getters (verified by reading
+      the generated source) — confirmed behaviorally too, in
+      test/barechat/chat_timeline_features_test.dart's "a locale left
+      untranslated this pass (Tibetan) falls back to the exact English
+      text, not a raw key or an empty string" test. Separately discovered
+      and worth recording honestly: `bo`/`kab`/`ie` (plus, independently,
+      `eo`/`ia` — which DID get real translations for these 6 keys) aren't
+      supported by `intl`'s own bundled CLDR date-symbol data at all —
+      `DateFormat.jm('bo')` throws `Invalid locale "bo"` — a separate,
+      pre-existing gap in `_fullTimestamp`'s/`discordStyleTimestamp`'s
+      DateFormat-based *formatting* (not this requirement's relative-time
+      *wording*) that predates this pass and is out of scope for it; it
+      would reproduce identically regardless of translation coverage.
+      Tests: message_bubble_test.dart's "REQ-L10N-003/REQ-SMALL-003:
+      locale-aware timestamps" group gained an English-wording regression
+      guard ('just now'/'5m ago'/'3h ago'/'2d ago', asserted via the
+      existing null-`l10n` fallback path with a bare `pump()`) and a
+      German/French real-translation test (own dedicated MaterialApp with
+      `L10n.localizationsDelegates` + `pumpAndSettle` to let the deferred
+      delegate actually resolve, asserting the literal German/French
+      strings). chat_timeline_features_test.dart's `discordStyleTimestamp`
+      group gained the same English regression guard (now via
+      `lookupL10n` directly, the same lookup the generated delegate itself
+      calls, needing no widget pump at all) plus German ("Heute
+      um"/"Gestern um", 24h) and French ("Aujourd'hui à"/"Hier à", 24h)
+      real-translation assertions and the Tibetan-fallback test above.
+      `flutter test`: all 1375 tests pass. `flutter analyze lib/
+      --no-fatal-infos`: unchanged at 8 pre-existing info-level lints (none
+      new). This satisfies both the requirement's own literal verify text
+      (regional date format + 12/24h clock, already true before this pass)
+      and the stricter, additional bar this audit held itself to (the
+      relative-time wording itself, now genuinely localized for the large
+      majority of supported locales with an honestly-disclosed, clean
+      fallback for the rest) — hence promoted from "partial" to
+      "implemented".</evidence>
+    <gap></gap>
+  </format_dates_times_per_locale_req_audit>
+  <support_multiscript_input_and_rendering_req_audit ID="REQ-L10N-004" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/chat_input.dart:630-641 [T0.4: refreshed from stale :165-174
+      — same BCInputBar TextField (chat_input.dart:346), file grew from other passes' edits;
+      confirmed reachable: BCInputBar is instantiated as `composer` in chat_view.dart:3974, the
+      real message-composer widget shown at the bottom of every chat screen] — the message composer is a plain
+      Flutter TextField with no `keyboardType` restriction and no `inputFormatters` that would
+      block non-Latin characters, so any OS-provided IME (Japanese, Chinese Pinyin, Hangul, etc.)
+      can compose into it as normal; grepping the whole lib/ tree for "inputFormatters" only
+      turns up unrelated LengthLimitingTextInputFormatter(255) calls on room-settings text fields
+      (room_settings.dart:533, 665 — shifted from the original audit's :384/:516 by unrelated
+      REQ-MOD-001 additions earlier in that same file this session; re-verified still present and
+      still just a length limit, not a script filter), never an ASCII/Latin-only filter, and
+      grepping for
+      "FilteringTextInputFormatter" or an a-zA-Z-only allowlist finds none applied to chat input.
+      lib/config/themes.dart has no custom `fontFamily` override (grepped for "fontFamily" — the
+      only match, themes.dart:129, sets fontSize only, not a family), so text rendering falls back
+      to the platform's default font with its normal Unicode/CJK glyph-fallback coverage instead
+      of a restricted custom font that could render CJK/Devanagari as tofu boxes.</evidence>
+    <gap>DEVICE-TODO — IME rendering and spellcheck interaction are only observable on real keyboard hardware.</gap>
+  </support_multiscript_input_and_rendering_req_audit>
+  <offered_locale_completeness_disclosed_req_audit ID="REQ-L10N-005" VERDICT="missing">
+    <evidence>Split out of REQ-L10N-001 on 2026-08-27 (hub REDACTED-83/R9). `flutter gen-l10n`'s own
+      untranslated-message summary, captured while preparing this worktree, lists 57 locales with
+      four-digit untranslated-message counts against the English template (examples pasted into
+      REQ-L10N-001's &lt;gap&gt;: "sr": 2034, "sv": 1717, "th": 2251, "zh": 1555). Neither
+      lib/barechat/ui/user_settings.dart's Language picker (the DropdownButton built from
+      `L10n.supportedLocales`, per REQ-L10N-001's own evidence) nor
+      lib/barechat/features/locale_names.dart's `localeNativeName()` — the function that supplies
+      each entry's label — carries any per-locale completeness data or renders any visual
+      distinction between a locale at 100% and one at roughly 30%: grepped both files for
+      "complete", "coverage", "percent", "partial": zero hits.
+
+      Re-measured 2026-08-27 evening against the ARB files directly rather than via gen-l10n's
+      summary, which sharpened the finding in two ways. First, the extreme case: `bo` (Tibetan) is
+      offered in the picker and translates ZERO strings of the 2304-string template — its
+      42 KB intl_bo.arb contains only `@key` metadata blocks and not one translated value. That is
+      not an incomplete translation shown as complete; it is a language offered that the app
+      renders entirely in English, and it sits in the same picker, styled identically, as locales
+      at 32%. Five more (`az`, `hi`, `ia`, `sq`, `te`) translate zero strings OF THE TEMPLATE —
+      they carry only inherited entries whose keys the template no longer has. Second, the shape
+      of what is missing: 1555 of the 2304 template strings have no translation in ANY of the 57
+      other locales, and they are the strings this project added itself (`chatView*`,
+      `roomSettings*`, `userSettings*`, `devices*`, `whatsNew*`). Inherited FluffyChat strings are
+      translated; everything added since is not. Best coverage across all locales is 33% (`et`).
+
+      The user-visible form was found from the other end, and is worth recording because no
+      screenshot could show it: on a Russian-locale build the room header renders two tooltips in
+      Russian ("Голосовой звонок", "Видеозвонок") beside nine in English, in one row of eleven
+      icons. The two Russian ones are the CORRECT ones — voiceCall/videoCall have Russian entries
+      and the other nine keys do not exist in intl_ru.arb at all. Tooltip text is not painted until
+      hover, so this was invisible to every screenshot review and to all 1724 tests, and it only
+      surfaced once the semantics dump began emitting the tooltip field (see REQ-THEME-036).
+      A reviewer who reads English sees nothing wrong either way: the fallback looks like a
+      normal interface.
+
+      Machine check added the same day: scripts/check_l10n_coverage.py (ci.sh step 14) fails when
+      an ADVERTISED locale translates none of the template, and ratchets per-locale coverage
+      against a measured baseline. It does not satisfy this requirement — it is a build-time guard
+      against getting worse, while the requirement is about what the picker discloses to a user at
+      runtime. scripts/check_l10n_english_echo.py (step 15) covers the adjacent way a coverage
+      figure can lie: an entry byte-identical to the English one counts as translated while
+      changing nothing a user sees, because Flutter already falls back. It found two such entries
+      already present, in intl_ru.arb and intl_sl.arb.</evidence>
+    <gap>No fix attempted; this is a disclosure gap, not a translation-effort gap (the latter is
+      hub REDACTED-83/R9, explicitly an owner decision this pass does not presume). A resolution
+      could go either way and still satisfy this requirement: hide locales under a completeness
+      threshold from the picker, or keep them all visible but label the incomplete ones (e.g. an
+      inline "~30% translated" badge sourced from the same count `flutter gen-l10n
+      --untranslated-messages-file` can already produce). Either choice is compatible with this
+      entry; only silently offering both alike is not.</gap>
+  </offered_locale_completeness_disclosed_req_audit>
+</localization_audit>

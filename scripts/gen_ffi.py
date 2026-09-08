@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Generate Dart FFI bindings from a YAML spec.
+
+Reusable across projects — override via CLI args or python imports.
+"""
+
+import re
+import yaml, sys, os
+from dataclasses import dataclass, field
+
+DEFAULT_LIB_NAME = 'barechat_core'
+
+@dataclass
+class GenConfig:
+    project: str = 'barechat'                 # dart package name
+    lib_name: str = DEFAULT_LIB_NAME           # .so/.dylib name
+    prefix: str = 'barechat_'                  # C fn prefix (stripped for dart names)
+    class_name: str = 'RustSdkBackend'
+    implements: str | None = 'MatrixBackend'
+    import_paths: list = field(default_factory=lambda: [
+        'package:barechat/barechat/domain/matrix_backend.dart',
+        'package:barechat/barechat/domain/models.dart',
+        # REQ-E2EE-005: createRoom's override reads the "encrypt new rooms by
+        # default" setting directly from SharedPreferences (not AppState —
+        # app_state.dart imports barechat_backend.dart, which imports this
+        # generated file, so importing AppState here would be circular).
+        'package:shared_preferences/shared_preferences.dart',
+    ])
+    # Model types used by the generated backend interface
+    model_room: str = 'BCRoom'
+    model_user: str = 'BCUser'
+    model_event: str = 'BCEvent'
+    model_sync_result: str = 'BCSyncResult'
+    model_messages_result: str = 'BCMessagesResult'
+    init_with_db: bool = True  # init() takes optional dbPath
+
+
+def to_pascal(s: str, prefix: str) -> str:
+    return ''.join(w.capitalize() for w in s.removeprefix(prefix).split('_'))
+
+
+def _interface_method_names(interface_file: str) -> set:
+    """Parse MatrixBackend (or any interface) method names for auto-exclusion.
+
+    Scans for a balanced `Future<...>`/`Stream<...>` span (bracket-depth
+    tracking) rather than a `[^>]*` regex class, which stops at the first
+    literal `>` — silently failing to match any return type with a nested
+    generic, e.g. `Future<Map<String, dynamic>?> verificationStatus(...)`.
+    A method whose return type isn't recognized here is NOT auto-excluded,
+    so it both gets a hand-written override *and* a broken/duplicate
+    auto-generated method — harmless dead code for a `string`/`i32` return,
+    but a real compile error for a `bytes`-param method (auto-gen has no
+    marshaling for the `bytes` FFI type at all — see uploadMediaForRoom).
+    """
+    try:
+        src = open(interface_file).read()
+        names = set()
+        for kind in ('Future', 'Stream'):
+            idx = 0
+            while True:
+                start = src.find(f'{kind}<', idx)
+                if start == -1:
+                    break
+                depth = 0
+                i = start + len(kind)
+                while i < len(src):
+                    if src[i] == '<':
+                        depth += 1
+                    elif src[i] == '>':
+                        depth -= 1
+                        if depth == 0:
+                            i += 1
+                            break
+                    i += 1
+                m = re.match(r'\s+(\w+)\s*\(', src[i:])
+                if m:
+                    names.add(m.group(1))
+                idx = i
+        return names
+    except OSError:
+        return set()
+
+
+def _auto_exclude(cfg: GenConfig) -> set:
+    """FFI names excluded from auto-generation:
+    1. methods already declared on the MatrixBackend interface (manually overridden)
+    2. internal plumbing (init/free_string/last_error/non-blocking sync)
+    """
+    iface = _interface_method_names(
+        'lib/barechat/domain/matrix_backend.dart'
+    ) if cfg.project == 'barechat' else set()
+    p = cfg.prefix
+    internal = {
+        f'{p}init', f'{p}free_string', f'{p}last_error',
+        f'{p}sync_start', f'{p}sync_poll', f'{p}job_poll',
+        f'{p}auth_poll',
+    }
+    # snake_case → camelCase for interface lookup
+    out = set(internal)
+    return out | {f for f in _all_spec_names() if to_camel(f, p) in iface}
+
+
+def _all_spec_names() -> list:
+    with open('ffi_spec.yaml') as f:
+        spec = yaml.safe_load(f)
+    return [fn['name'] for fn in spec['functions']]
+
+
+def to_camel(s: str, prefix: str) -> str:
+    pascal = to_pascal(s, prefix)
+    return pascal[0].lower() + pascal[1:]
+
+
+def gen(spec_path: str, out_path: str, cfg: GenConfig | None = None):
+    if cfg is None:
+        cfg = GenConfig()
+
+    with open(spec_path) as f:
+        spec = yaml.safe_load(f)
+
+    funcs = spec['functions']
+    gen_funcs = funcs
+
+    lines = []
+    _header(lines, cfg)
+    _typedefs(lines, gen_funcs, cfg)
+    _class_header(lines, cfg)
+    _fields(lines, gen_funcs, cfg)
+    _constructor(lines, gen_funcs, cfg)
+    _helpers(lines, cfg)
+    if cfg.implements:
+        _interface_methods(lines, funcs, cfg)
+    _dispose(lines, cfg)
+    lines.append('}')
+
+    out = '\n'.join(lines)
+    with open(out_path, 'w') as f:
+        f.write(out)
+    print(f'Generated {out_path} ({len(lines)} lines)')
+
+
+def _header(lines, cfg):
+    lines.append('// Auto-generated by scripts/gen_ffi.py — DO NOT EDIT')
+    lines.append("import 'dart:ffi';")
+    lines.append("import 'dart:io';")
+    lines.append("import 'dart:convert';")
+    lines.append("import 'package:ffi/ffi.dart';")
+    # debugPrint and not print: the load-failure report below is diagnostics, and
+    # `print` in a Flutter app is both lint-flagged and dropped in release.
+    lines.append("import 'package:flutter/foundation.dart' show debugPrint;")
+    for imp in cfg.import_paths:
+        lines.append(f"import '{imp}';")
+    lines.append('')
+
+
+def _typedefs(lines, funcs, cfg):
+    for fn in funcs:
+        name = fn['name']
+        pascal = to_pascal(name, cfg.prefix)
+        params_c = ', '.join(_c_type(p) for p in fn['params'])
+        ret_c = _c_ret_type(fn['ret'])
+        lines.append(f'typedef _{pascal}C = {ret_c} Function({params_c});')
+        lines.append(f'typedef _{pascal}Dart = {_dart_type(fn["ret"])} Function({_dart_params(fn["params"])});')
+        lines.append('')
+
+
+def _class_header(lines, cfg):
+    impl = f' implements {cfg.implements}' if cfg.implements else ''
+    lines.append(f'class {cfg.class_name}{impl} {{')
+    lines.append('  DynamicLibrary? _lib;')
+    lines.append('  Pointer<Void> _handle = nullptr;')
+    lines.append('')
+
+
+def _fields(lines, funcs, cfg):
+    for fn in funcs:
+        lines.append(f'  late final _{to_pascal(fn["name"], cfg.prefix)}Dart _{to_camel(fn["name"], cfg.prefix)};')
+    lines.append('')
+
+
+def _constructor(lines, funcs, cfg):
+    lines.append('  final bool _available;')
+    lines.append('  bool get isAvailable => _available;')
+    lines.append(f'')
+    lines.append(f'  {cfg.class_name}() : _available = _tryLoadLibrary() != null {{')
+    lines.append('    if (!_available) return;')
+    lines.append('    final lib = _tryLoadLibrary()!;')
+    lines.append('    _lib = lib;')
+    for fn in funcs:
+        name = fn['name']
+        pascal = to_pascal(name, cfg.prefix)
+        lines.append(f"    _{to_camel(name, cfg.prefix)} = _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")
+    lines.append('  }')
+    lines.append('')
+
+
+def _helpers(lines, cfg):
+    lines.append('  void _check() {')
+    lines.append(f"    if (!_available) throw UnsupportedError('lib{cfg.lib_name}.so not available');")
+    lines.append('  }')
+    lines.append('')
+    lines.append("  String _lastFfiError(String action) {")
+    lines.append('    // Best-effort enrichment: try to fetch the Rust side\'s own last-error')
+    lines.append('    // string for a more specific message. If *that* FFI call itself throws')
+    lines.append('    // (e.g. it races a fresh error clearing the buffer), this still returns')
+    lines.append('    // a non-empty, honest fallback below rather than leaving the caller with')
+    lines.append('    // nothing — so swallowing this one specific failure never hides a')
+    lines.append('    // failure from the user, it only trades a detailed message for a plain one.')
+    lines.append('    try {')
+    lines.append(f'      final ptr = _{to_camel(f"{cfg.prefix}last_error", cfg.prefix)}(_handle);')
+    lines.append('      final msg = ptr != nullptr ? _fromUtf8(ptr) : \'\';')
+    lines.append('      if (msg.isNotEmpty && msg != \'\') return \'$action failed: $msg\';')
+    lines.append('    } catch (_) {}')
+    lines.append("    return '$action failed';")
+    lines.append('  }')
+    lines.append('')
+    lines.append("  /// Poll a background Rust job (upload, pagination) until done. UI never blocks.")
+    lines.append("  /// Capped at 5 minutes (3000 * 100ms) — generous enough for a slow media")
+    lines.append('  /// upload, but bounded so a job whose success payload happens to be the')
+    lines.append('  /// same "{}" the Rust side uses as its *pending* sentinel (a real bug fixed')
+    lines.append('  /// for recover_backup) fails loud instead of polling forever.')
+    lines.append("  Future<Map<String, dynamic>> _awaitJob(String op, {String action = 'Job', int maxIters = 3000}) async {")
+    lines.append('    for (var i = 0; i < maxIters; i++) {')
+    lines.append(f'      final ptr = _{to_camel(f"{cfg.prefix}job_poll", cfg.prefix)}(_handle, _toUtf8(op));')
+    lines.append('      final json = _fromUtf8(ptr);')
+    lines.append('      final data = jsonDecode(json) as Map<String, dynamic>;')
+    lines.append("      if (data.containsKey('error')) throw Exception('$action failed: ${data['error']}');")
+    lines.append('      if (data.isNotEmpty) return data;')
+    lines.append('      await Future.delayed(const Duration(milliseconds: 100));')
+    lines.append('    }')
+    lines.append("    throw Exception('$action timed out');")
+    lines.append('  }')
+    lines.append('')
+    # Every candidate's failure is RECORDED rather than discarded. This used to
+    # emit four bare `catch (_) {}`, which made a build shipped without its
+    # native core indistinguishable from a network outage: isAvailable went
+    # false and the UI said "offline". That is not a mode this application has.
+    # The core is packaged for every platform it ships on, so failing to load it
+    # means the installation is broken, and an application that cannot say which
+    # of the two happened is asking its user to guess.
+    #
+    # This logic was once hand-patched into the GENERATED file, which is why it
+    # lives here now: the generated file says DO-NOT-EDIT and means it, and the
+    # patch was one gen_ffi.py run away from being erased with no trace.
+    # check_gen.py is what noticed.
+    lines.append('  /// Why every candidate failed, when none of them worked. Empty on success.')
+    lines.append('  ///')
+    lines.append('  /// This used to be discarded: each attempt sat in `catch (_) {}`, so a build')
+    lines.append('  /// shipped without its native core was indistinguishable from a network')
+    lines.append('  /// outage — [isAvailable] went false and the UI said "offline". That is not a')
+    lines.append('  /// mode this application has any more. The core is packaged for every platform')
+    lines.append('  /// it ships on, so failing to load it means the installation is broken, and an')
+    lines.append('  /// application that cannot say which of the two has happened is asking its user')
+    lines.append('  /// to guess.')
+    lines.append('  static final List<String> loadFailures = <String>[];')
+    lines.append('')
+    lines.append('  static DynamicLibrary? _open(String path) {')
+    lines.append('    try {')
+    lines.append('      return DynamicLibrary.open(path);')
+    lines.append('    } catch (e) {')
+    lines.append("      loadFailures.add('$path: $e');")
+    lines.append('      return null;')
+    lines.append('    }')
+    lines.append('  }')
+    lines.append('')
+    lines.append('  static DynamicLibrary? _tryLoadLibrary() {')
+    lines.append('    loadFailures.clear();')
+    lines.append('    if (Platform.isLinux) {')
+    lines.append('      final candidates = [')
+    lines.append("        // Bare name first: resolved through the bundle's own RUNPATH, which is")
+    lines.append('        // how an INSTALLED build finds it. The two relative paths below only')
+    lines.append('        // resolve inside a developer checkout, and for a long time they were')
+    lines.append('        // the only ones that ever did.')
+    lines.append(f"        'lib{cfg.lib_name}.so',")
+    lines.append(f"        'native/{cfg.lib_name}/target/debug/lib{cfg.lib_name}.so',")
+    lines.append(f"        'native/{cfg.lib_name}/target/release/lib{cfg.lib_name}.so',")
+    lines.append(f"        '/usr/local/lib/lib{cfg.lib_name}.so',")
+    lines.append('      ];')
+    lines.append('      for (final path in candidates) {')
+    lines.append('        final lib = _open(path);')
+    lines.append('        if (lib != null) return lib;')
+    lines.append('      }')
+    lines.append('    } else if (Platform.isAndroid) {')
+    lines.append(f"      final lib = _open('lib{cfg.lib_name}.so');")
+    lines.append('      if (lib != null) return lib;')
+    lines.append("    } else if (Platform.isIOS) { return DynamicLibrary.process(); }")
+    lines.append('    else if (Platform.isMacOS) {')
+    lines.append(f"      final lib = _open('lib{cfg.lib_name}.dylib');")
+    lines.append('      if (lib != null) return lib;')
+    lines.append('    } else if (Platform.isWindows) {')
+    lines.append('      // No "lib" prefix on Windows — matches what `cargo build` names a')
+    lines.append(f"      // cdylib there. windows/CMakeLists.txt copies {cfg.lib_name}.dll next to")
+    lines.append('      // the runner .exe, so the bare filename resolves via Windows\' default')
+    lines.append("      // DLL search order (same directory as the loading executable).")
+    lines.append(f"      final lib = _open('{cfg.lib_name}.dll');")
+    lines.append('      if (lib != null) return lib;')
+    lines.append('    }')
+    lines.append('    if (loadFailures.isNotEmpty) {')
+    lines.append("      debugPrint('barechat: the native core did not load. '")
+    lines.append("          'This is a packaging failure, not an offline state:\\n  '")
+    lines.append("          '${loadFailures.join('\\n  ')}');")
+    lines.append('    }')
+    lines.append('    return null;')
+    lines.append('  }')
+    lines.append('')
+    lines.append('  Pointer<Utf8> _toUtf8(String s) => s.toNativeUtf8(allocator: malloc);')
+    lines.append('  String _fromUtf8(Pointer<Utf8> p) {')
+    lines.append('    final s = p.toDartString();')
+    lines.append(f'    _{to_camel(f"{cfg.prefix}free_string", cfg.prefix)}(p);')
+    lines.append('    return s;')
+    lines.append('  }')
+    lines.append('  Pointer<Uint8> _mallocBytes(List<int> data) {')
+    lines.append('    final ptr = malloc.allocate<Uint8>(data.length);')
+    lines.append('    for (var i = 0; i < data.length; i++) ptr[i] = data[i];')
+    lines.append('    return ptr;')
+    lines.append('  }')
+    lines.append('')
+    lines.append(f'  List<{cfg.model_room}> _parseRooms(String json) {{')
+    lines.append('    final data = jsonDecode(json);')
+    lines.append(f'    if (data is List) return data.map((r) => {cfg.model_room}.fromJson(r as Map<String, dynamic>)).toList();')
+    lines.append('    return [];')
+    lines.append('  }')
+    lines.append('')
+
+
+def _interface_methods(lines, funcs, cfg):
+    """Splice the hand-written override template, injecting auto-methods at the
+    __AUTO_METHODS__ marker. Single source of truth for manual code:
+    scripts/ffi_overrides.tpl.dart (edit there, not here)."""
+    tpl_path = os.path.join(os.path.dirname(__file__), 'ffi_overrides.tpl.dart')
+    with open(tpl_path) as f:
+        tpl = f.read()
+
+    # Config placeholder substitution (keep the generator generic).
+    tpl = (tpl
+        .replace('@MODEL_ROOM@', cfg.model_room)
+        .replace('@MODEL_USER@', cfg.model_user)
+        .replace('@MODEL_EVENT@', cfg.model_event)
+        .replace('@MODEL_SYNC_RESULT@', cfg.model_sync_result)
+        .replace('@MODEL_MESSAGES_RESULT@', cfg.model_messages_result))
+
+    # Split at the auto-methods marker.
+    marker = '  // __AUTO_METHODS__'
+    before, after = tpl.split(marker, 1)
+    for l in before.split('\n'):
+        lines.append(l)
+    # Inject generated low-level wrappers (exclusions auto-derived from interface).
+    _auto_methods(lines, [f for f in funcs if f['name'] not in _auto_exclude(cfg)], cfg)
+    for l in after.split('\n'):
+        lines.append(l)
+
+
+def _auto_methods(lines, funcs, cfg):
+    """Generate auto-wrappers for simple FFI calls (not manually overridden)."""
+    p = cfg.prefix
+    for fn in funcs:
+        name = fn['name']
+        if name in (f'{p}last_error', f'{p}sync_start', f'{p}sync_poll', f'{p}job_poll', f'{p}auth_poll'):  # internal / non-blocking
+            continue
+        ret = fn['ret']
+        dart_ret = _dart_ret_type(ret)
+        method_name = name.removeprefix(p)
+        lines.append(f'  Future<{dart_ret}> {method_name}({_method_params(fn, cfg.prefix)}) async {{')
+        if ret == 'i32':
+            _auto_i32(lines, fn, cfg)
+        elif ret == 'string':
+            _auto_string(lines, fn, cfg)
+        elif ret == 'void':
+            lines.append(f'    if (!_available) return;')
+            lines.append(f'    _{to_camel(name, p)}({_call_args(fn, "")});')
+        elif ret == 'pointer':
+            lines.append('    _check();')
+            lines.append(f"    _handle = _init(dbPath?.toNativeUtf8(allocator: malloc) ?? nullptr);")
+        lines.append('  }')
+        lines.append('')
+
+
+def _takes_handle(fn) -> bool:
+    """Whether this FFI function actually declares a `handle` parameter.
+
+    Most do, so the emitters used to hardcode `_handle` as the first
+    argument. That silently produced a call with one argument too many for a
+    function that has no handle at all — and there is a legitimate reason to
+    have one: anything that must be callable BEFORE a client exists (e.g.
+    barechat_store_state, which reports what kind of store is on disk so the
+    caller can decide what to pass to barechat_init). The typedef emitter was
+    already spec-driven and got those right, so the mismatch only showed up
+    at the call site.
+    """
+    return any(param['name'] == 'handle' for param in fn['params'])
+
+
+def _call_args(fn, marshalled) -> str:
+    """Argument list for an FFI call, including the leading handle if any.
+
+    `marshalled` is the already-rendered ', arg' string for the non-handle
+    parameters, so this only has to decide what comes first and whether a
+    separating comma is needed.
+    """
+    if _takes_handle(fn):
+        return f'_handle{marshalled}'
+    return marshalled.removeprefix(', ')
+
+
+def _auto_i32(lines, fn, cfg):
+    p = cfg.prefix
+    name = fn['name']
+    lines.append('    _check();')
+    for param in fn['params']:
+        if param['name'] == 'handle': continue
+        if param['type'] == 'string':
+            lines.append(f"    final _{param['name']} = _toUtf8({param['name']});")
+    free_vars = [param['name'] for param in fn['params'] if param['name'] != 'handle' and param['type'] == 'string']
+    args = ''.join(f', _{param["name"]}' if param['type'] == 'string'
+                   else f', {param["name"]}' if param['type'] == 'i32'
+                   else f', {param["name"]}'
+                   for param in fn['params'] if param['name'] != 'handle' and param['type'] != 'pointer')
+    lines.append('    try {')
+    lines.append(f'      final result = _{to_camel(name, p)}({_call_args(fn, args)});')
+    lines.append(f"      if (result != 0) throw Exception(_lastFfiError('{to_pascal(name, p).replace(p.rstrip('_').capitalize(), '')}'));")
+    lines.append('    } finally {')
+    for v in free_vars:
+        lines.append(f'      if (_{v} != nullptr) malloc.free(_{v});')
+    lines.append('    }')
+
+
+def _auto_string(lines, fn, cfg):
+    p = cfg.prefix
+    name = fn['name']
+    lines.append('    _check();')
+    for param in fn['params']:
+        if param['name'] == 'handle': continue
+        if param['type'] == 'string':
+            lines.append(f"    final _{param['name']} = {param['name']} != null ? _toUtf8({param['name']}!) : nullptr;")
+    free_vars = [param['name'] for param in fn['params'] if param['name'] != 'handle' and param['type'] == 'string']
+    if name in (f'{p}get_own_display_name', f'{p}get_own_avatar_url', f'{p}user_id'):
+        lines.append(f'    final ptr = _{to_camel(name, p)}({_call_args(fn, "")});')
+        lines.append('    return _fromUtf8(ptr);')
+    else:
+        args = ''.join(f', _{param["name"]}' if param['type'] == 'string'
+                       else f', {param["name"]}' if param['type'] == 'i32'
+                       else f', {param["name"]}'
+                       for param in fn['params'] if param['name'] != 'handle')
+        lines.append('    try {')
+        lines.append(f'      final ptr = _{to_camel(name, p)}({_call_args(fn, args)});')
+        lines.append('      final json = _fromUtf8(ptr);')
+        lines.append('      final data = jsonDecode(json) as Map<String, dynamic>;')
+        lines.append("      if (data.containsKey('error')) throw Exception(data['error']);")
+        lines.append("      return data.toString();")
+        lines.append('    } finally {')
+        for v in free_vars:
+            lines.append(f'      if (_{v} != nullptr) malloc.free(_{v});')
+        lines.append('    }')
+
+
+def _dispose(lines, cfg):
+    lines.append('  @override')
+    lines.append('  void dispose() {')
+    lines.append('    if (!_available) return;')
+    lines.append(f'    _{to_camel(f"{cfg.prefix}destroy", cfg.prefix)}(_handle);')
+    lines.append('  }')
+
+
+def _c_type(p):
+    # 'f64' (native Double) exists only for the low-level typedef/field/
+    # constructor plumbing below — e.g. postStory's overlay_dx/overlay_dy
+    # (a sentinel value stands in for Option<f64>, which can't cross the C
+    # ABI). No auto-generated method body ever handles an 'f64' param (see
+    # _method_params/_auto_i32/_auto_string, which don't map it) — any
+    # function using it must be a hand-written override in
+    # ffi_overrides.tpl.dart, same as 'bytes' already requires.
+    mapping = {'string': 'Pointer<Utf8>', 'i32': 'Int32', 'pointer': 'Pointer<Void>', 'void': 'Void', 'bytes': 'Pointer<Uint8>', 'f64': 'Double'}
+    t = mapping[p['type']]
+    return f'Pointer<{t}>' if p.get('array') else t
+
+
+def _c_ret_type(ret):
+    return {'i32': 'Int32', 'string': 'Pointer<Utf8>', 'void': 'Void', 'pointer': 'Pointer<Void>'}[ret]
+
+
+def _dart_type(t):
+    return {'i32': 'int', 'string': 'Pointer<Utf8>', 'void': 'void', 'pointer': 'Pointer<Void>'}[t]
+
+
+def _dart_param_type(p):
+    mapping = {'string': 'Pointer<Utf8>', 'i32': 'int', 'pointer': 'Pointer<Void>', 'void': 'Void', 'bytes': 'Pointer<Uint8>', 'f64': 'double'}
+    t = mapping[p['type']]
+    return f'Pointer<{t}>' if p.get('array') else t
+
+def _dart_params(params):
+    return ', '.join(_dart_param_type(p) for p in params)
+
+
+def _dart_ret_type(ret):
+    return {'i32': 'void', 'string': 'String?', 'void': 'void', 'pointer': 'void'}[ret]
+
+
+def _method_params(fn, prefix):
+    ps = []
+    for p in fn['params']:
+        if p['name'] == 'handle': continue
+        mapping = {'string': f'String {p["name"]}', 'i32': f'int {p["name"]}',
+                    'bytes': f'List<int> {p["name"]}', 'pointer': f'Pointer<Void>? {p["name"]}'}
+        ps.append(mapping[p['type']])
+    return ', '.join(ps)
+
+
+def _to_method(name, prefix):
+    return name.removeprefix(prefix)
+
+
+if __name__ == '__main__':
+    spec_path = sys.argv[1] if len(sys.argv) > 1 else 'ffi_spec.yaml'
+    out_path = sys.argv[2] if len(sys.argv) > 2 else 'lib/barechat/backend/rust_sdk_backend.dart'
+    gen(spec_path, out_path)

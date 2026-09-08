@@ -648,7 +648,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} bjöd in dig till FluffyChat.\n1. Besök fluffychat.im och installera appen\n2. Registrera dig eller logga in\n3. Öppna inbjudningslänk:\n {link}",
+    "inviteText": "{username} bjöd in dig till BareChat.\n1. Besök barechat.im och installera appen\n2. Registrera dig eller logga in\n3. Öppna inbjudningslänk:\n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -795,7 +795,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Nya meddelanden i FluffyChat",
+    "newMessageInFluffyChat": "💬 Nya meddelanden i BareChat",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -825,7 +825,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "noGoogleServicesWarning": "De ser ut som att du inte har google-tjänster på din telefon. Det är ett bra beslut för din integritet! För att få aviseringar i FluffyChat rekommenderar vi att använda https://microg.org/ eller https://unifiedpush.org/ .",
+    "noGoogleServicesWarning": "De ser ut som att du inte har google-tjänster på din telefon. Det är ett bra beslut för din integritet! För att få aviseringar i BareChat rekommenderar vi att använda https://microg.org/ eller https://unifiedpush.org/ .",
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
@@ -1839,7 +1839,7 @@
         }
     },
     "hydrate": "Återställ från säkerhetskopia",
-    "screenSharingDetail": "Du delar din skärm i FluffyChat",
+    "screenSharingDetail": "Du delar din skärm i BareChat",
     "youRejectedTheInvitation": "Du avvisade inbjudan",
     "youBannedUser": "Du förbjöd {user}",
     "@youBannedUser": {
@@ -2418,5 +2418,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "just nu",
+    "minutesAgo": "{count, plural, =1{för {count} min sedan} other{för {count} min sedan}}",
+    "hoursAgo": "{count, plural, =1{för {count} tim sedan} other{för {count} tim sedan}}",
+    "daysAgo": "{count, plural, =1{för {count} d sedan} other{för {count} d sedan}}",
+    "todayAt": "Idag kl. {time}",
+    "yesterdayAt": "Igår kl. {time}"
 }

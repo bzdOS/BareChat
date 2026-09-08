@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat -->
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 ---
 name: 📝 Test
 about: A detailed protocol for testing all features
@@ -25,7 +28,7 @@ labels: test
 	- [ ] iOS
 	- [ ] Web
 	- [ ] Linux
-7. Sharing texts/files/images from other apps to FluffyChat works:
+7. Sharing texts/files/images from other apps to BareChat works:
 	- [ ] Android
 	- [ ] iOS
 8. Login with single sign on works:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: Main Deploy Workflow
 
 on:
@@ -11,35 +14,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy_web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version-file: .tool_versions.yaml
-      - uses: dtolnay/rust-toolchain@stable
-      - run: rustup component add rust-src --toolchain nightly-x86_64-unknown-linux-gnu
-      - name: Prepare web
-        run: ./scripts/prepare-web.sh
-      - run: rm ./assets/vodozemac/.gitignore
-      - run: flutter pub get
-      - name: Build Release Web
-        run: flutter build web --dart-define=FLUTTER_WEB_CANVASKIT_URL=canvaskit/ --release --source-maps --base-href "/nightly/"
-      - run: mv build/web/ public
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          personal_token: ${{ secrets.PAGES_DEPLOY_TOKEN }}
-          publish_dir: ./public
-          publish_branch: gh-pages
-          destination_dir: nightly
+  # deploy_web was removed: it built and deployed a `flutter build web` bundle,
+  # but BareChat's matrix backend is dart:ffi-based (matrix-rust-sdk) with no
+  # web/WASM implementation, so `flutter build web` no longer compiles. This
+  # job depended on the old FluffyChat pure-Dart web bridge
+  # (web/native_executor.dart + Vodozemac), which was already deleted as dead
+  # code. See README.md "Web (not supported)" for details.
 
   deploy_playstore_internal:
     runs-on: ubuntu-latest
     concurrency:
       group: deploy_playstore
-      queue: max
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -54,10 +40,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install Fastlane
         run: gem install fastlane -NV
-      - name: Add Firebase Messaging
-        run: |
-          echo '${{secrets.GOOGLE_SERVICES_JSON}}' | base64 -d > android/app/google-services.json
-          ./scripts/add-firebase-messaging.sh
       - run: flutter pub get
       - name: Prepare Android Release Build
         env:
@@ -66,10 +48,26 @@ jobs:
           PLAYSTORE_DEPLOY_KEY: ${{ secrets.PLAYSTORE_DEPLOY_KEY }}
         run: ./scripts/prepare-android-release.sh
       - name: Build Android Release
-        run: flutter build appbundle --target-platform android-arm,android-arm64
+        # ABI set is a deliberate decision, not an oversight — see the comment
+        # beside `abiFilters` in android/app/build.gradle.kts, which this list
+        # must keep matching: armeabi-v7a + arm64-v8a (real phones/tablets,
+        # 32- and 64-bit) plus x86_64 (Chromebooks and 64-bit emulators).
+        # `android-x86` (32-bit x86) is deliberately excluded: essentially no
+        # real device ships it, only long-obsolete emulator images, and it is
+        # not worth a fourth native-core build for that.
+        run: flutter build appbundle --target-platform android-arm,android-arm64,android-x64
       - name: Set changelog
+        # The internal-test-track changelog is the last commit's SUBJECT line
+        # only, not its full body (`--pretty=%B`). This project's commit
+        # bodies are routinely 60+ lines of root-cause analysis, which is not
+        # a release note — Play's changelog field is meant for end users, and
+        # a wall of engineering prose there is worse than a short, accurate
+        # line. CHANGELOG.md is curated per-version and updated separately;
+        # tying an every-push internal-track changelog to its "unreleased"
+        # section would require parsing it and would drift the moment a
+        # version is cut without a matching main push.
         working-directory: android/fastlane/metadata/android/en-US/changelogs
-        run: git log --no-merges -1 --pretty=%B > default.txt
+        run: git log --no-merges -1 --pretty=%s > default.txt
       - name: Deploy Android Release
         run: |
           mkdir -p build/android

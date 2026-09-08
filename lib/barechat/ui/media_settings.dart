@@ -1,0 +1,183 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/// Media settings: auto-display images (#1747), sticker size (#2491), GIF autoplay
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+
+class BCMediaSettings extends StatefulWidget {
+  const BCMediaSettings({super.key});
+  @override State<BCMediaSettings> createState() => _BCMediaSettingsState();
+}
+
+class _BCMediaSettingsState extends State<BCMediaSettings> {
+  final AppState _app = AppState();
+
+  // REQ-PLAT-026: real, computed on-disk usage for the decrypted-media
+  // cache, not a blank/"calculating" placeholder — and a working manual
+  // purge (barechat_clear_media_cache), replacing what used to be an
+  // honest-but-inert "there is no manual purge" message.
+  int? _cacheBytes;
+  bool _clearingCache = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _app.addListener(_onChanged);
+    _refreshCacheSize();
+  }
+
+  @override
+  void dispose() {
+    _app.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _refreshCacheSize() async {
+    final bytes = await _app.backend.mediaCacheSize();
+    if (mounted) setState(() => _cacheBytes = bytes);
+  }
+
+  Future<void> _clearCache() async {
+    setState(() => _clearingCache = true);
+    final freed = await _app.backend.clearMediaCache();
+    if (!mounted) return;
+    setState(() {
+      _clearingCache = false;
+      _cacheBytes = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(L10n.of(context).clearedMediaCache(_formatBytes(freed)))),
+    );
+  }
+
+  static String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Scaffold(
+    appBar: AppBar(title: Tooltip(message: l10n.mediaPreferencesTooltip, child: Text(l10n.mediaAndDisplay))),
+    body: ListView(children: [
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
+        child: Tooltip(
+          message: l10n.playMediaAutomaticallyTooltip,
+          child: Text(
+            l10n.autoplayStatus(_app.boolOf('autoImages') ? l10n.stateOn : l10n.stateOff),
+            style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ),
+      ListTile(title: Text(l10n.messageFontSize), subtitle: Text('${_app.doubleOf('fontSize')}'), trailing: Slider(value: _app.doubleOf('fontSize'), min: 11, max: 22, onChanged: (v) => _app.setDouble('fontSize', v), divisions: 11), leading: const Icon(Icons.format_size)),
+      Tooltip(message: l10n.loadImagesAutomaticallyTooltip, child: SwitchListTile(title: Text(l10n.autoLoadImages), subtitle: const Text('FC #1747'), value: _app.boolOf('autoImages'), onChanged: (v) => _app.setBool('autoImages', v), secondary: const Icon(Icons.image))),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          l10n.autoplayPlaysMediaWithoutTapping,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          _app.boolOf('autoImages')
+              ? l10n.imagesLoadInFullWhenMessagesArrive
+              : l10n.imagesLoadAsThumbnails,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          l10n.imagesLoadAsThumbnailsForSpeed,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          l10n.previewImagesLoadFaster,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          l10n.mediaLoadsAsYouScroll,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      SwitchListTile(title: Text(l10n.showLinkPreviews), subtitle: Text(l10n.showLinkPreviewsDescription), value: _app.boolOf('linkPreviews'), onChanged: (v) => _app.setBool('linkPreviews', v), secondary: const Icon(Icons.link)),
+      SwitchListTile(title: Text(l10n.showImageCaptions), subtitle: Text(l10n.showImageCaptionsDescription), value: _app.boolOf('showCaptions'), onChanged: (v) => _app.setBool('showCaptions', v), secondary: const Icon(Icons.subtitles)),
+      ListTile(title: Text(l10n.stickerSize), subtitle: Text('${_app.doubleOf('stickerSize').toInt()}%'), trailing: Slider(value: _app.doubleOf('stickerSize'), min: 50, max: 150, onChanged: (v) => _app.setDouble('stickerSize', v), divisions: 10), leading: const Icon(Icons.auto_awesome)),
+      ListTile(title: Text(l10n.messagePreviewLines), subtitle: Text('${_app.doubleOf('previewLines').toInt()}'), trailing: Slider(value: _app.doubleOf('previewLines') == 0 ? 2 : _app.doubleOf('previewLines'), min: 1, max: 5, onChanged: (v) => _app.setDouble('previewLines', v), divisions: 4), leading: const Icon(Icons.subject)),
+      ListTile(title: Text(l10n.bubbleRadius), subtitle: Text('${_app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius')}'), trailing: Slider(value: _app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius'), min: 4, max: 20, onChanged: (v) => _app.setDouble('bubbleRadius', v), divisions: 8), leading: const Icon(Icons.rounded_corner)),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
+        child: Text(
+          l10n.mediaPreferencesApplyToNewMessages,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          l10n.downloadingUsesYourDataConnection,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      const Divider(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Text(l10n.storage, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+      ),
+      ListTile(
+        leading: const Icon(Icons.sd_storage_outlined),
+        title: Text(l10n.mediaCache),
+        subtitle: Text(
+          _cacheBytes == null ? l10n.calculatingEllipsis : l10n.decryptedAttachmentsOnThisDevice(_formatBytes(_cacheBytes!)),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
+        child: Text(
+          // Automatic eviction (barechat_decrypt_media's cap, REQ-PLAT-026):
+          // this is why the number above rarely climbs much past ~400 MB
+          // even after opening a lot of media without ever pressing "Clear".
+          l10n.mediaCacheKeptUnder400MB,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: OutlinedButton.icon(
+          onPressed: _clearingCache || (_cacheBytes ?? 0) == 0 ? null : _clearCache,
+          icon: _clearingCache
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.delete_outline),
+          label: Text(l10n.clearMediaCacheNow),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+        child: Text(
+          l10n.attachmentsReDownloadedExplanation,
+          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+    ]),
+  );
+  }
+}

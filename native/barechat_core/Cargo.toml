@@ -9,7 +9,21 @@ edition = "2024"
 
 [lib]
 name = "barechat_core"
-crate-type = ["cdylib"]
+# "rlib" added alongside "cdylib" so that two separate pieces of work can each
+# run a genuinely separate OS PROCESS against this crate's real code, which is
+# the only honest way to test what they test:
+#   * src/bin/repro_send.rs (REQ-CHAT-064/065) is SIGKILLed by its test to
+#     prove a message survives a real process death -- an in-process dropped
+#     future cannot stand in for that.
+#   * examples/racefix_*.rs (REQ-E2EE-016) run Alice and Bob as two processes
+#     with separate stores, because a one-process test of a two-party protocol
+#     proves nothing: a client will happily "encrypt and decrypt" for itself
+#     while the key-sharing path is dead, which is exactly how this project's
+#     E2EE stayed broken under a green suite.
+# Both need to `use barechat_core::...` as ordinary Rust rather than through
+# dlopen. Flutter's FFI loader only ever opens the cdylib artifact, which stays
+# first-listed; the extra rlib output is inert for it.
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 ffi-core = { path = "../ffi-core" }
@@ -58,6 +72,12 @@ pbkdf2 = "0.12"
 sha2 = "0.10"
 # Encodes the salt/nonce/ciphertext as text inside the JSON export file.
 base64 = "0.22"
+# Already pinned transitively at 0.3.17 (matrix-sdk/matrix-sdk-crypto's own
+# attachment/room APIs are built on it — see attachment.rs's `Mime`
+# parameters). Added as a direct dependency only to parse/construct a `Mime`
+# value for `barechat_send_media`'s call into `RoomSendQueue::send_attachment`,
+# which needs a real `mime::Mime`, not a bare content-type string.
+mime = "0.3"
 
 # Android-only: matrix-sdk-sqlite's rusqlite transitively links against a
 # system libsqlite3 by default, which the Android NDK's sysroot doesn't ship

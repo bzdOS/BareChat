@@ -1,8 +1,16 @@
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
 name: "Free up space"
+description: >
+  Delete preinstalled toolchains a GitHub runner ships but this project never
+  uses, to make room for a Flutter + Rust build.
 
-inputs:
-  target:
-    required: true
+# There used to be a `target` input declared `required: true`. Nothing ever
+# passed it and no step below ever read it, so every one of the five call sites
+# was in violation and actionlint flagged all of them. Removing the vestigial
+# declaration is the fix; adding `target: whatever` to five call sites would
+# only have silenced the message.
 
 runs:
   using: "composite"

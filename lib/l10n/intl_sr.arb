@@ -766,7 +766,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} вас позива у FluffyChat. \n1. Инсталирајте FluffyChat: https://fluffychat.im \n2. Региструјте се или пријавите \n3. Отворите везу позивнице: {link}",
+    "inviteText": "{username} вас позива у BareChat. \n1. Инсталирајте BareChat: https://barechat.im \n2. Региструјте се или пријавите \n3. Отворите везу позивнице: {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -913,7 +913,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "Нова порука — FluffyChat",
+    "newMessageInFluffyChat": "Нова порука — BareChat",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -948,7 +948,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "noGoogleServicesWarning": "Чини се да немате Гугл услуге на телефону. То је добра одлука за вашу приватност! Да би се протурале нотификације у FluffyChat, препоручујемо коришћење https://microg.org/ или https://unifiedpush.org/",
+    "noGoogleServicesWarning": "Чини се да немате Гугл услуге на телефону. То је добра одлука за вашу приватност! Да би се протурале нотификације у BareChat, препоручујемо коришћење https://microg.org/ или https://unifiedpush.org/",
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
@@ -2108,5 +2108,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "управо сада",
+    "minutesAgo": "{count, plural, =1{пре {count} мин} other{пре {count} мин}}",
+    "hoursAgo": "{count, plural, =1{пре {count} ч} other{пре {count} ч}}",
+    "daysAgo": "{count, plural, =1{пре {count} д} other{пре {count} д}}",
+    "todayAt": "Данас у {time}",
+    "yesterdayAt": "Јуче у {time}"
 }

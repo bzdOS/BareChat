@@ -1,0 +1,900 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_APP_STATE
+/// Single source of truth for app-level state: settings + services.
+///
+/// Replaces ad-hoc SharedPreferences reads scattered across UI files.
+/// Every value is cached in memory and persisted on write; widgets listen
+/// via [ChangeNotifier] instead of manually re-reading prefs.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/push_usecase.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/call_usecase.dart';
+import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/scheduled_send_usecase.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// REQ-EMOJI-004 (#3163/#3164/#1725): one user-imported sticker pack — a
+/// name plus its stickers (name+mxc-url pairs, the same entry shape
+/// sticker_manager.dart's import flow already produced). Local/per-device
+/// only, not Matrix room state — see [AppState.importedPacks]'s doc
+/// comment for why that's the right model here, unlike REQ-EMOJI-006's
+/// per-room custom-emoji packs.
+class ImportedStickerPack {
+  final String name;
+  final List<Map<String, String>> stickers;
+  ImportedStickerPack({required this.name, required this.stickers});
+
+  Map<String, dynamic> toJson() => {'name': name, 'stickers': stickers};
+
+  factory ImportedStickerPack.fromJson(Map<String, dynamic> json) => ImportedStickerPack(
+        name: json['name'] as String? ?? '',
+        stickers: ((json['stickers'] as List?) ?? const [])
+            .map((s) => Map<String, String>.from(s as Map))
+            .toList(),
+      );
+}
+
+class AppState extends ChangeNotifier {
+  static final AppState _instance = AppState._();
+  factory AppState() => _instance;
+  AppState._();
+
+  final BareChatBackend backend = BareChatBackend();
+  PushUseCase? _push;
+
+  /// Push service — single instance, tap handler wired once.
+  ///
+  /// REQ-AUTH-004/REQ-PUSH-008: also wires the two multi-account push hooks
+  /// (see their own doc comments on PushUseCase) to the real AccountManager
+  /// on first creation — kept here rather than inside PushUseCase itself so
+  /// that file never needs to import AccountManager directly (its own tests
+  /// drive these hooks with fakes instead). Merely tearing off
+  /// AccountManager's methods here is safe regardless of whether
+  /// [AccountManager.load] has run yet: both hooks only read AccountManager's
+  /// state when actually CALLED (from a later onNewEndpoint/onMessage), not
+  /// at wiring time.
+  PushUseCase get push => _push ??= PushUseCase(backend)
+    ..resolveOtherAccountCredentials = AccountManager().credentialsForPush
+    ..wakeBackgroundAccountForPush = AccountManager().wakeBackgroundAccountForPush;
+
+  /// REQ-CALL-001/002/003: real WebRTC call engine — single instance
+  /// (enforced by [CallUseCase]'s own singleton factory too), so an
+  /// incoming-call subscription set up once here survives navigation.
+  CallUseCase? _calls;
+  CallUseCase get calls => _calls ??= CallUseCase(backend.backend);
+
+  /// REQ-CHAT-047: local "Send Later" scheduler — single instance, started
+  /// from [init] once the backend is available.
+  ScheduledSendUseCase? _scheduledSend;
+  ScheduledSendUseCase get scheduledSend =>
+      _scheduledSend ??= ScheduledSendUseCase(backend);
+
+  /// REQ-CHAT-046/REQ-MISC-006: MSC3489 live location sharing — single
+  /// instance (like [scheduledSend]) so an active share's timers survive
+  /// navigation between the chat list and a room. No `init()`/persistence:
+  /// unlike scheduled sends, a beacon's source of truth is Matrix room
+  /// state itself, so there's nothing local worth restoring across process
+  /// restarts (see location_beacon_usecase.dart's doc comment for the
+  /// documented process-liveness scope this implies).
+  LocationBeaconUseCase? _locationBeacon;
+  LocationBeaconUseCase get locationBeacon =>
+      _locationBeacon ??= LocationBeaconUseCase(backend.backend);
+
+  // ── settings cache (generated from requirements/settings.xml) ──────
+  final Map<String, bool> _bools = {};
+  final Map<String, double> _doubles = {};
+  final Map<String, String> _settingStrings = {};
+
+  bool boolOf(String key) {
+    final cached = _bools[key];
+    if (cached != null) return cached;
+    for (final s in kSettings) {
+      if (s.key == key) return s.defaultValue == 1;
+    }
+    return false;
+  }
+
+  double doubleOf(String key) {
+    final cached = _doubles[key];
+    if (cached != null) return cached;
+    for (final s in kSettings) {
+      if (s.key == key) return s.defaultValue.toDouble();
+    }
+    return 0;
+  }
+
+  /// REQ-CALL-003: reads a generated `type="string"` setting (e.g.
+  /// `jitsiDomain`, `turnServerUrl`) — the string-typed sibling of
+  /// [boolOf]/[doubleOf], added alongside them rather than replacing the
+  /// per-field hand-written getters ([locale], [wallpaperPath], etc.) that
+  /// predate the settings.xml codegen pipeline.
+  String stringOf(String key) {
+    final cached = _settingStrings[key];
+    if (cached != null) return cached;
+    for (final s in kSettings) {
+      if (s.key == key) return s.stringDefault;
+    }
+    return '';
+  }
+
+  /// UI locale override (e.g. 'ru', 'en'); empty = follow system.
+  String _locale = '';
+  String get locale => _locale;
+  Future<void> setLocale(String value) async {
+    _locale = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('app_locale', value);
+  }
+
+  /// Custom chat wallpaper image path (REQ-MEDIA-012, FC #783/#282) — null
+  /// means "no wallpaper, use the plain chat-background color/tint below".
+  /// The file itself lives in the app's own documents directory (copied
+  /// there by BCThemeSettings when the user picks one, under a fixed name
+  /// so re-picking overwrites rather than accumulating old wallpapers); this
+  /// only persists *which path* to load, mirroring [_locale]'s pattern.
+  String? _wallpaperPath;
+  String? get wallpaperPath => _wallpaperPath;
+  Future<void> setWallpaperPath(String? value) async {
+    _wallpaperPath = value;
+    notifyListeners();
+    final p = await SharedPreferences.getInstance();
+    if (value == null) {
+      await p.remove('wallpaper_path');
+    } else {
+      await p.setString('wallpaper_path', value);
+    }
+  }
+
+  /// App lock (PIN on launch/resume) — REQ-MISC-002, REQ-PLAT-017/018.
+  /// The toggle lives here like [_locale]; the PIN itself never does — it's
+  /// only ever in secure storage (see AppLockUseCase).
+  bool _appLockEnabled = false;
+  bool get appLockEnabled => _appLockEnabled;
+  Future<void> setAppLockEnabled(bool value) async {
+    _appLockEnabled = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('app_lock_enabled', value);
+  }
+
+  /// Whether biometric unlock is offered as an alternative to the PIN,
+  /// gated behind [appLockEnabled] (REQ-PLAT-018).
+  bool _appLockBiometricEnabled = false;
+  bool get appLockBiometricEnabled => _appLockBiometricEnabled;
+  Future<void> setAppLockBiometricEnabled(bool value) async {
+    _appLockBiometricEnabled = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('app_lock_biometric_enabled', value);
+  }
+
+  /// Muted rooms (roomId → muted).
+  final Map<String, bool> _muted = {};
+  bool isMuted(String roomId) => _muted[roomId] ?? false;
+
+  /// Rooms set to "mentions only" notifications (roomId → true).
+  final Map<String, bool> _mentionsOnly = {};
+  bool isMentionsOnly(String roomId) => _mentionsOnly[roomId] ?? false;
+
+  /// Per-room notification sound override (roomId → 'default'|'silent'),
+  /// empty/absent = inherit [notificationSound] (#1930).
+  final Map<String, String> _roomSound = {};
+  String roomSound(String roomId) => _roomSound[roomId] ?? '';
+  Future<void> setRoomSound(String roomId, String sound) async {
+    _roomSound[roomId] = sound;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('sound_$roomId', sound);
+  }
+
+  /// App-wide default notification sound: 'default' or 'silent' (#1556/#1636).
+  String _notificationSound = 'default';
+  String get notificationSound => _notificationSound;
+  Future<void> setNotificationSound(String value) async {
+    _notificationSound = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('notification_sound', value);
+  }
+
+  /// "Do not show again" for the push-not-available dialog (#2320/#2374).
+  bool _pushUnavailableDialogDismissed = false;
+  bool get pushUnavailableDialogDismissed => _pushUnavailableDialogDismissed;
+  Future<void> setPushUnavailableDialogDismissed(bool v) async {
+    _pushUnavailableDialogDismissed = v;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('push_unavailable_dialog_dismissed', v);
+  }
+
+  /// REQ-PUSH-012: the room currently on screen (BCChatView mounted for it),
+  /// or null when no room view is open (room list, settings, etc.). Session-
+  /// only, never persisted — read by SyncUseCase so it can suppress *only*
+  /// the room actually being viewed while the app is foregrounded, not
+  /// every room (see SyncUseCase._poll's `suppressed` calculation) — so a
+  /// message arriving in a different room while this one is open still
+  /// notifies, matching the requirement's own verify text ("send a message
+  /// to a different room and confirm its notification does arrive").
+  /// Deliberately skips notifyListeners(): nothing renders from this value,
+  /// it's read once per poll by SyncUseCase, so rebuilding every widget
+  /// listening to AppState on every room open/close would be pure waste.
+  String? activeRoomId;
+
+  /// Notify for this room's latest event? False when muted, or mentions-only
+  /// and the event isn't an @mention of me.
+  ///
+  /// [myUserId] identifies whose "me" a mentions-only check should use —
+  /// REQ-AUTH-004/REQ-PUSH-008: a background (non-active) account's own
+  /// SyncUseCase passes its OWN backend's userId here, since [backend]
+  /// below is always the singleton/active account, which would otherwise
+  /// silently check background messages for a mention of the WRONG
+  /// (foreground) user. Defaults to the active [backend]'s userId, so any
+  /// other/legacy caller keeps the exact previous behavior.
+  bool shouldNotify(String roomId, String? latestBody, String? latestSender, {String? myUserId}) {
+    if (isMuted(roomId)) return false;
+    if (!isMentionsOnly(roomId)) return true;
+    if (latestSender == null || latestBody == null) return false;
+    final myId = myUserId ?? backend.userId;
+    return myId != null && latestBody.contains('@$myId');
+  }
+
+  /// Rooms explicitly marked unread.
+  final Set<String> _unreadRooms = {};
+  Set<String> get unreadRooms => _unreadRooms;
+
+  /// Room list organization (REQ-ROOM-028): user-defined folders (roomId →
+  /// folder name) and the collapsed state of the spaces filter's list.
+  final Map<String, String> _roomFolders = {};
+  Map<String, String> get roomFolders => _roomFolders;
+  String? folderOf(String roomId) => _roomFolders[roomId];
+  Set<String> get folderNames => _roomFolders.values.toSet();
+
+  /// REQ-CHAT-015 (FluffyChat issue #163, "/alias command for aliasing
+  /// commands"): user-defined slash-command aliases (alias name → the
+  /// command text it expands to, e.g. `'afk' -> 'nick AFK'`), keyed
+  /// lower-case. Purely a client-side, per-device convenience (like
+  /// [_roomFolders] above) — not a Matrix concept, so it isn't synced
+  /// across devices/accounts. See chat_view.dart's `_handleSlashCommand`
+  /// for where this actually gets expanded.
+  final Map<String, String> _slashAliases = {};
+  Map<String, String> get slashAliases => Map.unmodifiable(_slashAliases);
+  String? aliasExpansion(String name) => _slashAliases[name.toLowerCase()];
+
+  /// Defines (or removes, when [expansion] is empty/blank) the alias
+  /// [name] → [expansion]. [name] is case-insensitive and never itself
+  /// includes the leading `/`; [expansion] may or may not include one
+  /// (chat_view.dart's expansion normalizes either form).
+  Future<void> setSlashAlias(String name, String expansion) async {
+    final key = name.trim().toLowerCase();
+    if (key.isEmpty) return;
+    if (expansion.trim().isEmpty) {
+      _slashAliases.remove(key);
+    } else {
+      _slashAliases[key] = expansion.trim();
+    }
+    notifyListeners();
+    final encoded = _slashAliases.entries.map((e) => '${e.key} ${e.value}').toList();
+    (await SharedPreferences.getInstance()).setStringList('slash_aliases', encoded);
+  }
+
+  Future<void> removeSlashAlias(String name) => setSlashAlias(name, '');
+
+  /// REQ-MISC-010: purely client-side per-contact nicknames (userId →
+  /// nickname) — a local personalization, like [roomFolders] above, never
+  /// synced to Matrix (a Matrix `m.room.member` displayname is a claim the
+  /// SENDER makes about themselves; this is the opposite — a label the
+  /// VIEWER attaches, visible only in this client, for themselves or any
+  /// other user). Consumed via `resolveNickname` (ui/utils.dart) at the
+  /// message-bubble sender header and the member list.
+  final Map<String, String> _nicknames = {};
+  Map<String, String> get nicknames => _nicknames;
+  String? nicknameFor(String userId) => _nicknames[userId];
+
+  /// Set (or clear, with `nickname == null`/empty) a local nickname for
+  /// [userId]. Mirrors [setRoomFolder]'s shape exactly.
+  Future<void> setNickname(String userId, String? nickname) async {
+    if (nickname == null || nickname.trim().isEmpty) {
+      _nicknames.remove(userId);
+    } else {
+      _nicknames[userId] = nickname.trim();
+    }
+    notifyListeners();
+    final encoded = _nicknames.entries.map((e) => '${e.key} ${e.value}').toList();
+    (await SharedPreferences.getInstance()).setStringList('contact_nicknames', encoded);
+  }
+
+  bool _spacesSectionCollapsed = false;
+  bool get spacesSectionCollapsed => _spacesSectionCollapsed;
+
+  /// REQ-THEME-006: collapsed state of the room list's "Favourites" section
+  /// header (shown above the favourite rooms in the unfiltered/"all" list,
+  /// same idea as [spacesSectionCollapsed] above).
+  bool _favouritesSectionCollapsed = false;
+  bool get favouritesSectionCollapsed => _favouritesSectionCollapsed;
+
+  /// Manually-dragged room/space order (REQ-ROOM-003), most-preferred first.
+  /// Persisted independently of whichever filter/sort is active so it
+  /// survives closing and reopening the app.
+  final List<String> _customOrder = [];
+  List<String> get customOrder => _customOrder;
+
+  /// REQ-ROOM-003: whether "Manual order" mode (drag-to-reorder overriding
+  /// the recency/unread/favourite sort) is the *active* view, persisted
+  /// separately from [_customOrder] itself — the saved order data always
+  /// persists, but whether it's actually applied is a separate toggle that
+  /// must also survive an app restart for REQ-ROOM-003's verify clause
+  /// ("move a room to a new position; verify the order persists after
+  /// closing and reopening the app") to hold.
+  bool _manualOrder = false;
+  bool get manualOrder => _manualOrder;
+  Future<void> setManualOrder(bool value) async {
+    _manualOrder = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('manual_order', value);
+  }
+
+  /// REQ-ROOM-028: which room-list category filter (all/direct/groups/...)
+  /// is selected, stored as the `BCChatFilter` enum's `.name` string so this
+  /// file doesn't need to import the UI-layer enum. Restored on the next
+  /// cold start so "Direct" or "Groups" stays selected across a restart,
+  /// per the requirement's third verify clause.
+  String _roomListFilter = 'all';
+  String get roomListFilter => _roomListFilter;
+  Future<void> setRoomListFilter(String value) async {
+    _roomListFilter = value;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString('room_list_filter', value);
+  }
+
+  /// REQ-ROOM-010: a one-shot, in-memory (never persisted) request for the
+  /// room list to switch its active filter, raised from a *different*,
+  /// already-mounted screen (e.g. a "Spaces" button inside `BCChatView`)
+  /// rather than only ever set locally by direct user interaction on the
+  /// chat list itself as `roomListFilter` above is. `BCChatList`'s own
+  /// `State` is never disposed while a room is open on top of it (see
+  /// REQ-ROOM-006), so it can react to this the moment it's raised instead
+  /// of only picking it up on the next cold start. Deliberately not reusing
+  /// `roomListFilter`/`setRoomListFilter` for this: that value is meant to
+  /// reflect the user's last deliberate filter choice and persists across
+  /// restarts, while an "always jump to Spaces from here" button must not
+  /// silently overwrite that remembered preference for next time — only
+  /// nudge the *current* screen once. Consumed (read-and-cleared) by
+  /// `BCChatListController._onAppState` so it fires exactly once per
+  /// request, not on every subsequent unrelated `AppState` notification.
+  String? _pendingFilterJump;
+  void requestFilterJump(String filter) {
+    _pendingFilterJump = filter;
+    notifyListeners();
+  }
+
+  /// Reads and clears the pending jump request, if any.
+  String? consumePendingFilterJump() {
+    final jump = _pendingFilterJump;
+    _pendingFilterJump = null;
+    return jump;
+  }
+
+  /// Recently used stickers (mxc urls, most recent first).
+  final List<String> _recentStickers = [];
+  List<String> get recentStickers => _recentStickers;
+
+  /// REQ-EMOJI-014: deliberately-saved stickers, most-recently-saved first.
+  /// Genuinely separate from [_recentStickers]: recent is auto-populated
+  /// every time a sticker is *sent* from the picker, while this list only
+  /// ever changes via an explicit user action (e.g. "Save sticker" on a
+  /// received sticker in the timeline — see message_bubble.dart) so it
+  /// stays a deliberate collection rather than incidental usage history.
+  final List<String> _savedStickers = [];
+  List<String> get savedStickers => _savedStickers;
+
+  /// REQ-EMOJI-004 (#3163/#3164/#1725): user-imported sticker packs (from
+  /// sticker_manager.dart's "Import .zip" flow) — a local, per-device,
+  /// cross-session collection, deliberately NOT modeled as Matrix room
+  /// state. Unlike REQ-EMOJI-006's per-room custom-emoji packs
+  /// (`im.pony.halloween_emotes`, which need write access to a specific
+  /// room and are visible to everyone in it), an imported pack is the
+  /// importing user's own personal sticker collection — sticker_manager
+  /// .dart's own `roomId` constructor param was never even referenced by
+  /// the old import code, confirming imports were never conceptually
+  /// room-scoped. Modeled the same way this app already models other
+  /// personal, cross-session sticker state ([recentStickers]/
+  /// [savedStickers] above).
+  final List<ImportedStickerPack> _importedPacks = [];
+  List<ImportedStickerPack> get importedPacks => List.unmodifiable(_importedPacks);
+
+  Future<void> _persistImportedPacks() async {
+    final encoded = jsonEncode(_importedPacks.map((p) => p.toJson()).toList());
+    (await SharedPreferences.getInstance()).setString('imported_sticker_packs', encoded);
+  }
+
+  /// Whether a pack with exactly this name already exists — the identity
+  /// check the "Attempt to import a pack with a duplicate name" dialog
+  /// (Replace/Skip All) needs before importing.
+  bool hasImportedPackNamed(String name) => _importedPacks.any((p) => p.name == name);
+
+  /// Adds [pack], or — when [replaceIfExists] is true, the "Replace"
+  /// branch of the duplicate-name dialog — overwrites the existing pack of
+  /// the same name in place (preserving its position rather than moving it
+  /// to the end). A duplicate name with [replaceIfExists] false is a
+  /// no-op safety net; the real "Skip All" behavior is the caller simply
+  /// not calling this at all once the user picks Skip.
+  Future<void> addImportedPack(ImportedStickerPack pack, {bool replaceIfExists = false}) async {
+    final i = _importedPacks.indexWhere((p) => p.name == pack.name);
+    if (i >= 0) {
+      if (!replaceIfExists) return;
+      _importedPacks[i] = pack;
+    } else {
+      _importedPacks.add(pack);
+    }
+    notifyListeners();
+    await _persistImportedPacks();
+  }
+
+  Future<void> removeImportedPack(String name) async {
+    if (!_importedPacks.any((p) => p.name == name)) return;
+    _importedPacks.removeWhere((p) => p.name == name);
+    notifyListeners();
+    await _persistImportedPacks();
+  }
+
+  Future<void> clearImportedPacks() async {
+    if (_importedPacks.isEmpty) return;
+    _importedPacks.clear();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).remove('imported_sticker_packs');
+  }
+
+  /// REQ-EMOJI-004: "Rearrange pack order in settings; changes persist" —
+  /// same pattern as [setCustomOrder] for the room list. Any pack not
+  /// named in [namesInOrder] (shouldn't happen from the UI, which always
+  /// reorders the full list) keeps its relative order at the end rather
+  /// than silently disappearing.
+  Future<void> reorderImportedPacks(List<String> namesInOrder) async {
+    final byName = {for (final p in _importedPacks) p.name: p};
+    final reordered = <ImportedStickerPack>[
+      for (final n in namesInOrder)
+        if (byName.containsKey(n)) byName[n]!,
+    ];
+    for (final p in _importedPacks) {
+      if (!namesInOrder.contains(p.name)) reordered.add(p);
+    }
+    _importedPacks
+      ..clear()
+      ..addAll(reordered);
+    notifyListeners();
+    await _persistImportedPacks();
+  }
+
+  String _syncError = '';
+  String get syncError => _syncError;
+
+  bool _loading = true;
+  bool get initialLoading => _loading;
+
+  /// Call once at startup — loads persisted state and boots the backend.
+  Future<void> init({String? dbPath}) async {
+    await backend.init(dbPath: dbPath);
+    // REQ-CALL-002: (re-)subscribe the call engine to this backend's sync
+    // stream — must happen after every backend.init() (also called
+    // directly by AccountManager.switchTo on account switch, see there),
+    // since backend.init() replaces the underlying SyncUseCase instance
+    // whose call-signal stream a prior subscription would otherwise go
+    // stale against.
+    unawaited(calls.init());
+    final p = await SharedPreferences.getInstance();
+    for (final s in kSettings) {
+      switch (s.type) {
+        case 'bool':
+          _bools[s.key] = p.getBool(s.key) ?? (s.defaultValue == 1);
+        case 'string':
+          _settingStrings[s.key] = p.getString(s.key) ?? s.stringDefault;
+        default:
+          _doubles[s.key] = p.getDouble(s.key) ?? s.defaultValue.toDouble();
+      }
+    }
+    _recentStickers
+      ..clear()
+      ..addAll(p.getStringList('recent_stickers') ?? []);
+    _savedStickers
+      ..clear()
+      ..addAll(p.getStringList('saved_stickers') ?? []);
+    _importedPacks.clear();
+    final importedPacksJson = p.getString('imported_sticker_packs');
+    if (importedPacksJson != null && importedPacksJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(importedPacksJson) as List;
+        _importedPacks.addAll(
+          decoded.map((e) => ImportedStickerPack.fromJson(e as Map<String, dynamic>)),
+        );
+      } catch (_) {
+        // Corrupt/unrecognized JSON from a future format change — treat as
+        // "no imported packs yet" rather than crashing startup over it.
+      }
+    }
+    _recentEmoji
+      ..clear()
+      ..addAll(p.getStringList('recent_emoji') ?? []);
+    _reactionFrequency.clear();
+    for (final entry in p.getStringList('reaction_frequency') ?? const []) {
+      final i = entry.lastIndexOf(' ');
+      if (i > 0 && i < entry.length - 1) {
+        final count = int.tryParse(entry.substring(i + 1));
+        if (count != null) _reactionFrequency[entry.substring(0, i)] = count;
+      }
+    }
+    _unreadRooms.addAll(p.getStringList('unread_rooms') ?? []);
+    for (final entry in p.getStringList('room_folders') ?? const []) {
+      final i = entry.indexOf(' ');
+      if (i > 0 && i < entry.length - 1) {
+        _roomFolders[entry.substring(0, i)] = entry.substring(i + 1);
+      }
+    }
+    for (final entry in p.getStringList('slash_aliases') ?? const []) {
+      final i = entry.indexOf(' ');
+      if (i > 0 && i < entry.length - 1) {
+        _slashAliases[entry.substring(0, i)] = entry.substring(i + 1);
+      }
+    }
+    _nicknames.clear();
+    for (final entry in p.getStringList('contact_nicknames') ?? const []) {
+      final i = entry.indexOf(' ');
+      if (i > 0 && i < entry.length - 1) {
+        _nicknames[entry.substring(0, i)] = entry.substring(i + 1);
+      }
+    }
+    _spacesSectionCollapsed = p.getBool('spaces_section_collapsed') ?? false;
+    _favouritesSectionCollapsed = p.getBool('favourites_section_collapsed') ?? false;
+    _customOrder.addAll(p.getStringList('custom_room_order') ?? const []);
+    _manualOrder = p.getBool('manual_order') ?? false;
+    _roomListFilter = p.getString('room_list_filter') ?? 'all';
+    _locale = p.getString('app_locale') ?? '';
+    _wallpaperPath = p.getString('wallpaper_path');
+    _appLockEnabled = p.getBool('app_lock_enabled') ?? false;
+    _appLockBiometricEnabled = p.getBool('app_lock_biometric_enabled') ?? false;
+    _notificationSound = p.getString('notification_sound') ?? 'default';
+    _pushUnavailableDialogDismissed = p.getBool('push_unavailable_dialog_dismissed') ?? false;
+    for (final room in backend.rooms) {
+      _muted[room.id] = p.getBool('muted_${room.id}') ?? false;
+      _mentionsOnly[room.id] = p.getBool('mentions_only_${room.id}') ?? false;
+      _roomSound[room.id] = p.getString('sound_${room.id}') ?? '';
+    }
+    notifyListeners();
+    // REQ-CHAT-047: resume any "send later" messages queued before this
+    // process started (including ones that came due while it was closed).
+    unawaited(scheduledSend.init());
+  }
+
+  // ── setters ─────────────────────────────────────────────────────
+  Future<void> setBool(String key, bool v) async {
+    _bools[key] = v;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool(key, v);
+  }
+
+  Future<void> setDouble(String key, double v) async {
+    _doubles[key] = v;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setDouble(key, v);
+  }
+
+  /// Setter for a generated `type="string"` setting (REQ-CALL-003) — see
+  /// [stringOf]. Named distinctly from [SharedPreferences.setString] (which
+  /// this calls into) only in the sense that it also updates the in-memory
+  /// cache and notifies listeners, mirroring [setBool]/[setDouble].
+  Future<void> setString(String key, String v) async {
+    _settingStrings[key] = v;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setString(key, v);
+  }
+
+  /// Mute/unmute a room. Mirrors the server notification mode so the mute
+  /// survives reinstall (server-side push rule), with a local fallback so the
+  /// UI updates instantly even if the server round-trip is slow or offline.
+  Future<void> setMuted(String roomId, bool muted) async {
+    _muted[roomId] = muted;
+    for (final room in backend.rooms) {
+      if (room.id == roomId) room.isMuted = muted;
+    }
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('muted_$roomId', muted);
+    unawaited(_syncNotificationMode(roomId, muted ? 'mute' : null));
+  }
+
+  /// Set "mentions only" notifications for a room (persisted + server sync).
+  Future<void> setMentionsOnly(String roomId, bool enabled) async {
+    _mentionsOnly[roomId] = enabled;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('mentions_only_$roomId', enabled);
+    if (enabled) unawaited(_syncNotificationMode(roomId, 'mentions'));
+  }
+
+  /// Push the current local mode to the server. `mode` is 'mute', 'mentions'
+  /// or null (restore the default). Fire-and-forget: failures are ignored.
+  Future<void> _syncNotificationMode(String roomId, String? mode) async {
+    try {
+      final b = backend;
+      if (mode == 'mute') {
+        await b.setRoomNotificationMode(roomId, 'mute');
+      } else if (mode == 'mentions') {
+        await b.setRoomNotificationMode(roomId, 'mentions');
+      } else {
+        BCRoom? room;
+        for (final r in b.rooms) {
+          if (r.id == roomId) { room = r; break; }
+        }
+        await b.unmuteRoom(roomId, room?.isEncrypted ?? false, room?.isDirectChat ?? false);
+      }
+    } catch (_) {
+      // server sync is best-effort; the local flag is already applied
+    }
+  }
+
+  /// Mark/unmark a room as favourite. Mirrors the server-side m.favourite tag
+  /// (best-effort async) and updates the local model immediately.
+  Future<void> setFavourite(String roomId, bool favourite) async {
+    bool? previous;
+    for (final room in backend.rooms) {
+      if (room.id == roomId) {
+        previous = room.isFavourite;
+        room.isFavourite = favourite;
+      }
+    }
+    notifyListeners();
+    try {
+      await backend.setRoomFavourite(roomId, favourite);
+    } catch (e) {
+      // The optimistic local flag above was never actually confirmed by the
+      // server — revert it and rethrow so a caller (chat_view.dart's
+      // _toggleFavourite) can tell the user the change didn't stick, instead
+      // of the UI silently keeping a state the server rejected.
+      if (previous != null) {
+        for (final room in backend.rooms) {
+          if (room.id == roomId) room.isFavourite = previous;
+        }
+        notifyListeners();
+      }
+      debugPrint('AppState: setFavourite($roomId, $favourite) failed: $e');
+      rethrow;
+    }
+  }
+
+  /// Mark/unmark a room as low-priority (REQ-ROOM-029). Mirrors the
+  /// server-side m.lowpriority tag (best-effort async, like [setFavourite])
+  /// and updates the local model immediately so the "hide low-priority
+  /// rooms" filter in the chat list reacts without waiting for a sync.
+  Future<void> setLowPriority(String roomId, bool lowPriority) async {
+    for (final room in backend.rooms) {
+      if (room.id == roomId) room.isLowPriority = lowPriority;
+    }
+    notifyListeners();
+    try {
+      await backend.setRoomLowPriority(roomId, lowPriority);
+    } catch (_) {
+      // best-effort; local flag already applied
+    }
+  }
+
+  /// Mark/unmark a room as archived (REQ-ROOM-030/REQ-FIND-009). Mirrors the
+  /// server-side custom `im.barechat.archived` tag (best-effort async, like
+  /// [setFavourite]/[setLowPriority]) and updates the local model
+  /// immediately so the "Archived" chat-list filter reacts without waiting
+  /// for a sync.
+  Future<void> setArchived(String roomId, bool archived) async {
+    for (final room in backend.rooms) {
+      if (room.id == roomId) room.isArchived = archived;
+    }
+    notifyListeners();
+    try {
+      await backend.setRoomArchived(roomId, archived);
+    } catch (_) {
+      // best-effort; local flag already applied
+    }
+  }
+
+  /// Load the server-side notification mode for a room into the local cache.
+  /// Returns true when a user-defined mode was found and applied.
+  Future<bool> syncFromServer(String roomId) async {
+    try {
+      final mode = await backend.getRoomNotificationMode(roomId);
+      if (mode == null) return false;
+      if (mode == 'mute') {
+        _muted[roomId] = true;
+        for (final room in backend.rooms) {
+          if (room.id == roomId) room.isMuted = true;
+        }
+      } else if (mode == 'mentions') {
+        _mentionsOnly[roomId] = true;
+      }
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Toggle explicit "mark unread" for a room.
+  Future<void> toggleUnread(String roomId) async {
+    if (_unreadRooms.contains(roomId)) {
+      _unreadRooms.remove(roomId);
+    } else {
+      _unreadRooms.add(roomId);
+    }
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('unread_rooms', _unreadRooms.toList());
+  }
+
+  /// Clear all manually marked-unread rooms (FC #541).
+  Future<void> clearUnreadRooms() async {
+    _unreadRooms.clear();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('unread_rooms', _unreadRooms.toList());
+  }
+
+  /// Assign (or clear, with `folder == null`/empty) a room's folder
+  /// (REQ-ROOM-028) — purely a client-side room-list organization; not a
+  /// Matrix concept, so it isn't synced across devices/accounts.
+  Future<void> setRoomFolder(String roomId, String? folder) async {
+    if (folder == null || folder.trim().isEmpty) {
+      _roomFolders.remove(roomId);
+    } else {
+      _roomFolders[roomId] = folder.trim();
+    }
+    notifyListeners();
+    final encoded = _roomFolders.entries.map((e) => '${e.key} ${e.value}').toList();
+    (await SharedPreferences.getInstance()).setStringList('room_folders', encoded);
+  }
+
+  /// Collapse/expand the spaces section of the chat list (REQ-ROOM-022).
+  Future<void> setSpacesSectionCollapsed(bool collapsed) async {
+    _spacesSectionCollapsed = collapsed;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('spaces_section_collapsed', collapsed);
+  }
+
+  Future<void> setFavouritesSectionCollapsed(bool collapsed) async {
+    _favouritesSectionCollapsed = collapsed;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setBool('favourites_section_collapsed', collapsed);
+  }
+
+  /// Persist a full manual room order (REQ-ROOM-003) — e.g. after a drag
+  /// reorder in the chat list. Room ids not present in [order] simply have
+  /// no manual position and fall in after the ones that do.
+  Future<void> setCustomOrder(List<String> order) async {
+    _customOrder
+      ..clear()
+      ..addAll(order);
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('custom_room_order', _customOrder);
+  }
+
+  /// Record a sticker as recently used (dedup, cap at 24).
+  Future<void> addRecentSticker(String url) async {
+    _recentStickers
+      ..remove(url)
+      ..insert(0, url);
+    if (_recentStickers.length > 24) _recentStickers.removeRange(24, _recentStickers.length);
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('recent_stickers', _recentStickers);
+  }
+
+  Future<void> clearRecentStickers() async {
+    _recentStickers.clear();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).remove('recent_stickers');
+  }
+
+  /// Save a sticker to the persistent "Saved" collection (REQ-EMOJI-014).
+  /// Deduped (no-op if already saved) and capped at 200 so a long-lived
+  /// install doesn't grow the SharedPreferences list unbounded.
+  Future<void> addSavedSticker(String url) async {
+    if (url.isEmpty || _savedStickers.contains(url)) return;
+    _savedStickers.insert(0, url);
+    if (_savedStickers.length > 200) _savedStickers.removeRange(200, _savedStickers.length);
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('saved_stickers', _savedStickers);
+  }
+
+  Future<void> removeSavedSticker(String url) async {
+    if (!_savedStickers.remove(url)) return;
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('saved_stickers', _savedStickers);
+  }
+
+  Future<void> clearSavedStickers() async {
+    _savedStickers.clear();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).remove('saved_stickers');
+  }
+
+  /// Recently used emoji (most recent first, dedup, cap at 36).
+  final List<String> _recentEmoji = [];
+  List<String> get recentEmoji => _recentEmoji;
+
+  Future<void> addRecentEmoji(String emoji) async {
+    _recentEmoji
+      ..remove(emoji)
+      ..insert(0, emoji);
+    if (_recentEmoji.length > 36) _recentEmoji.removeRange(36, _recentEmoji.length);
+    notifyListeners();
+    (await SharedPreferences.getInstance()).setStringList('recent_emoji', _recentEmoji);
+  }
+
+  Future<void> clearRecentEmoji() async {
+    _recentEmoji.clear();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).remove('recent_emoji');
+  }
+
+  /// REQ-EMOJI-001: how many times the user has reacted with each emoji key
+  /// (only ever incremented by [recordReactionUsed] — genuinely usage-derived,
+  /// unlike the old `_commonReactions`/`_quickReactions` hardcoded lists).
+  final Map<String, int> _reactionFrequency = {};
+
+  /// The user's own reaction keys, most-used first (ties keep their
+  /// insertion order, i.e. whichever was first *recorded*). Empty until the
+  /// user has reacted with anything at all.
+  List<String> get reactionFrequencyRanking {
+    final entries = _reactionFrequency.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return entries.map((e) => e.key).toList();
+  }
+
+  /// REQ-EMOJI-001: a "frequent reactions" row — the user's own most-used
+  /// reaction keys first, backfilled with [fallback] (skipping anything
+  /// already included) so a user with no history yet still sees a sensible,
+  /// non-sparse row, capped at [take] entries total.
+  List<String> frequentReactions(List<String> fallback, {int take = 10}) {
+    final result = List<String>.of(reactionFrequencyRanking);
+    for (final e in fallback) {
+      if (result.length >= take) break;
+      if (!result.contains(e)) result.add(e);
+    }
+    return result.length > take ? result.sublist(0, take) : result;
+  }
+
+  /// Record one successful reaction-*add* (never called for an unreact) —
+  /// see [ChatController.toggleReaction].
+  Future<void> recordReactionUsed(String emoji) async {
+    _reactionFrequency[emoji] = (_reactionFrequency[emoji] ?? 0) + 1;
+    notifyListeners();
+    final encoded = _reactionFrequency.entries.map((e) => '${e.key} ${e.value}').toList();
+    (await SharedPreferences.getInstance()).setStringList('reaction_frequency', encoded);
+  }
+
+  Future<void> clearReactionFrequency() async {
+    _reactionFrequency.clear();
+    notifyListeners();
+    (await SharedPreferences.getInstance()).remove('reaction_frequency');
+  }
+
+  /// Refresh mute flags for new/unknown rooms (after sync adds rooms).
+  void refreshMuted() {
+    SharedPreferences.getInstance().then((p) {
+      var changed = false;
+      for (final room in backend.rooms) {
+        final m = p.getBool('muted_${room.id}') ?? false;
+        if (room.isMuted != m) {
+          room.isMuted = m;
+          _muted[room.id] = m;
+          changed = true;
+        }
+        if (!_roomSound.containsKey(room.id)) {
+          _roomSound[room.id] = p.getString('sound_${room.id}') ?? '';
+        }
+      }
+      if (changed) notifyListeners();
+    });
+  }
+
+  /// Forward sync state from backend listeners.
+  void onSyncTick({bool? initialLoading, String? error}) {
+    if (initialLoading != null) _loading = initialLoading;
+    if (error != null) _syncError = error;
+    notifyListeners();
+  }
+}

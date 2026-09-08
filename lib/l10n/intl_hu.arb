@@ -569,7 +569,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} meghívta a FluffyChat-be.\n1. Keresse fel a fluffychat.im oldalt, és telepítse az alkalmazást \n2. Regisztráljon vagy jelentkezzen be \n3. Nyissa meg a meghívó linket: \n {link}",
+    "inviteText": "{username} meghívta a BareChat-be.\n1. Keresse fel a barechat.im oldalt, és telepítse az alkalmazást \n2. Regisztráljon vagy jelentkezzen be \n3. Nyissa meg a meghívó linket: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -706,7 +706,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Új FluffyChat üzenet",
+    "newMessageInFluffyChat": "💬 Új BareChat üzenet",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -1977,7 +1977,7 @@
     "invite": "Meghívás",
     "unsupportedAndroidVersionLong": "Ehhez a funkcióhoz egy újabb Android verzió kell. Kérem ellenőrizze be van e frissítve teljesen készüléke, esetlegesen van e LineageOS támogatás hozzá.",
     "storeSecurlyOnThisDevice": "Biztonságos tárolás az eszközön",
-    "screenSharingDetail": "Megosztja a képernyőjét a FluffyChat-ben",
+    "screenSharingDetail": "Megosztja a képernyőjét a BareChat-ben",
     "placeCall": "Tér hívás",
     "block": "Blokkolás",
     "blockedUsers": "Blokkolt felhasználók",
@@ -2440,5 +2440,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "épp most",
+    "minutesAgo": "{count, plural, =1{{count} perce} other{{count} perce}}",
+    "hoursAgo": "{count, plural, =1{{count} órája} other{{count} órája}}",
+    "daysAgo": "{count, plural, =1{{count} napja} other{{count} napja}}",
+    "todayAt": "Ma {time}",
+    "yesterdayAt": "Tegnap {time}"
 }

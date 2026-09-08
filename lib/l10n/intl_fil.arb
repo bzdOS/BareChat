@@ -1993,5 +1993,11 @@
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "ngayon lang",
+    "minutesAgo": "{count, plural, =1{{count} min ang nakalipas} other{{count} min ang nakalipas}}",
+    "hoursAgo": "{count, plural, =1{{count} oras ang nakalipas} other{{count} oras ang nakalipas}}",
+    "daysAgo": "{count, plural, =1{{count} araw ang nakalipas} other{{count} araw ang nakalipas}}",
+    "todayAt": "Ngayon {time}",
+    "yesterdayAt": "Kahapon {time}"
 }

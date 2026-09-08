@@ -3,525 +3,321 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:async';
-
-import 'package:fluffychat/config/themes.dart';
-import 'package:fluffychat/pages/archive/archive.dart';
-import 'package:fluffychat/pages/bootstrap/bootstrap_page.dart';
-import 'package:fluffychat/pages/chat/chat.dart';
-import 'package:fluffychat/pages/chat_access_settings/chat_access_settings_controller.dart';
-import 'package:fluffychat/pages/chat_details/chat_details.dart';
-import 'package:fluffychat/pages/chat_encryption_settings/chat_encryption_settings.dart';
-import 'package:fluffychat/pages/chat_list/chat_list.dart';
-import 'package:fluffychat/pages/chat_members/chat_members.dart';
-import 'package:fluffychat/pages/chat_permissions_settings/chat_permissions_settings.dart';
-import 'package:fluffychat/pages/chat_search/chat_search_page.dart';
-import 'package:fluffychat/pages/device_settings/device_settings.dart';
-import 'package:fluffychat/pages/intro/intro_page_presenter.dart';
-import 'package:fluffychat/pages/invitation_selection/invitation_selection.dart';
-import 'package:fluffychat/pages/login/login.dart';
-import 'package:fluffychat/pages/new_group/new_group.dart';
-import 'package:fluffychat/pages/new_private_chat/new_private_chat.dart';
-import 'package:fluffychat/pages/settings/settings.dart';
-import 'package:fluffychat/pages/settings_3pid/settings_3pid.dart';
-import 'package:fluffychat/pages/settings_chat/settings_chat.dart';
-import 'package:fluffychat/pages/settings_emotes/settings_emotes.dart';
-import 'package:fluffychat/pages/settings_homeserver/settings_homeserver.dart';
-import 'package:fluffychat/pages/settings_ignore_list/settings_ignore_list.dart';
-import 'package:fluffychat/pages/settings_notifications/settings_notifications.dart';
-import 'package:fluffychat/pages/settings_password/settings_password.dart';
-import 'package:fluffychat/pages/settings_security/settings_security.dart';
-import 'package:fluffychat/pages/settings_style/settings_style.dart';
-import 'package:fluffychat/pages/sign_in/sign_in_page.dart';
-import 'package:fluffychat/widgets/config_viewer.dart';
-import 'package:fluffychat/widgets/layouts/empty_page.dart';
-import 'package:fluffychat/widgets/layouts/two_column_layout.dart';
-import 'package:fluffychat/widgets/log_view.dart';
-import 'package:fluffychat/widgets/matrix.dart';
-import 'package:fluffychat/widgets/share_scaffold_dialog.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/call_usecase.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/share_intent_handler.dart';
+import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/ui/app_lock_screen.dart';
+import 'package:barechat/barechat/ui/app_settings_page.dart';
+import 'package:barechat/barechat/ui/backup_page.dart';
+import 'package:barechat/barechat/ui/call_screen.dart';
+import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:barechat/barechat/ui/devices_page.dart';
+import 'package:barechat/barechat/ui/download_history_page.dart';
+import 'package:barechat/barechat/ui/image_preview.dart';
+import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/barechat/ui/media_library.dart';
+import 'package:barechat/barechat/ui/media_settings.dart';
+import 'package:barechat/barechat/ui/member_list.dart';
+import 'package:barechat/barechat/ui/notification_settings_page.dart';
+import 'package:barechat/barechat/ui/platform_settings_page.dart';
+import 'package:barechat/barechat/ui/room_directory.dart';
+import 'package:barechat/barechat/ui/room_settings.dart';
+import 'package:barechat/barechat/ui/share_target_page.dart';
+import 'package:barechat/barechat/ui/space_browser.dart';
+import 'package:barechat/barechat/ui/story_visibility_settings.dart';
+import 'package:barechat/barechat/ui/theme_settings.dart';
+import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/adaptive_chat_shell.dart';
+import 'package:barechat/barechat/ui/widgets/location_map_view.dart';
+import 'package:barechat/barechat/ui/widgets/spaces_sidebar.dart';
+import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix/matrix.dart';
 
 abstract class AppRoutes {
-  static FutureOr<String?> loggedInRedirect(
-    BuildContext context,
-    GoRouterState state,
-  ) => Matrix.of(context).widget.clients.any((client) => client.isLogged())
-      ? '/rooms'
-      : null;
-
-  static FutureOr<String?> loggedOutRedirect(
-    BuildContext context,
-    GoRouterState state,
-  ) => Matrix.of(context).widget.clients.any((client) => client.isLogged())
-      ? null
-      : '/home';
-
   AppRoutes();
 
   static final List<RouteBase> routes = [
     GoRoute(
       path: '/',
-      redirect: (context, state) =>
-          Matrix.of(context).widget.clients.any((client) => client.isLogged())
-          ? '/rooms'
-          : '/home',
+      redirect: (context, state) {
+        final bc = BareChatBackend();
+        return bc.isLoggedIn ? '/bc/rooms' : '/bc/login';
+      },
     ),
     GoRoute(
-      path: '/home',
-      pageBuilder: (context, state) =>
-          defaultPageBuilder(context, state, const IntroPagePresenter()),
-      redirect: loggedInRedirect,
-      routes: [
-        GoRoute(
-          path: 'sign_in',
-          pageBuilder: (context, state) =>
-              defaultPageBuilder(context, state, SignInPage(signUp: false)),
-          redirect: loggedInRedirect,
-        ),
-        GoRoute(
-          path: 'sign_up',
-          pageBuilder: (context, state) =>
-              defaultPageBuilder(context, state, SignInPage(signUp: true)),
-          redirect: loggedInRedirect,
-        ),
-        GoRoute(
-          path: 'login',
-          pageBuilder: (context, state) => defaultPageBuilder(
-            context,
-            state,
-            Login(client: state.extra as Client),
-          ),
-          redirect: loggedInRedirect,
-        ),
-      ],
+      path: '/bc/login',
+      pageBuilder: (context, state) => MaterialPage(child: const BCLogin()),
     ),
     GoRoute(
-      path: '/logs',
-      pageBuilder: (context, state) =>
-          defaultPageBuilder(context, state, const LogViewer()),
-    ),
-    GoRoute(
-      path: '/configs',
-      pageBuilder: (context, state) =>
-          defaultPageBuilder(context, state, const ConfigViewer()),
-    ),
-    GoRoute(
-      path: '/backup',
-      redirect: loggedOutRedirect,
-      pageBuilder: (context, state) => defaultPageBuilder(
-        context,
-        state,
-        BootstrapPage(reset: state.uri.queryParameters['reset'] == 'true'),
-      ),
-    ),
-    ShellRoute(
-      // Never use a transition on the shell route. Changing the PageBuilder
-      // here based on a MediaQuery causes the child to briefly be rendered
-      // twice with the same GlobalKey, blowing up the rendering.
-      pageBuilder: (context, state, child) => noTransitionPageBuilder(
-        context,
-        state,
-        FluffyThemes.isColumnMode(context) &&
-                state.fullPath?.startsWith('/rooms/settings') == false
-            ? TwoColumnLayout(
-                mainView: ChatList(
-                  activeChat: state.pathParameters['roomid'],
-                  activeSpace: state.uri.queryParameters['spaceId'],
-                  displayNavigationRail:
-                      state.path?.startsWith('/rooms/settings') != true,
-                ),
-                sideView: child,
-              )
-            : child,
+      path: '/bc/rooms',
+      // REQ-ROOM-020: the spaces rail sits alongside the plain room list
+      // too, not just an open chat — see BCSpacesRailShell's own doc
+      // comment for why this needs a dedicated shell rather than reusing
+      // AdaptiveChatShell (which only ever wraps the `:roomid` route below).
+      pageBuilder: (context, state) => MaterialPage(
+        child: BCSpacesRailShell(child: const BCChatList()),
       ),
       routes: [
         GoRoute(
-          path: '/rooms',
-          redirect: loggedOutRedirect,
-          pageBuilder: (context, state) => defaultPageBuilder(
-            context,
-            state,
-            FluffyThemes.isColumnMode(context)
-                ? const EmptyPage()
-                : ChatList(
-                    activeChat: state.pathParameters['roomid'],
-                    activeSpace: state.uri.queryParameters['spaceId'],
+          path: ':roomid',
+          pageBuilder: (context, state) {
+            // FC #276: story_reply.dart pushes here with `extra: {'replyTo':
+            // <BCEvent>}` after opening/finding a DM with a story's author,
+            // so the composer opens already pointed at the real story event
+            // instead of a blank composer.
+            final extra = state.extra;
+            final replyTo = extra is Map ? extra['replyTo'] : null;
+            // #41/#117/#210/#636 (REQ-PUSH-001/REQ-MISC-005): a notification
+            // tap (via BCChatListController.onChatTapById) or a matrix.to
+            // permalink/im.barechat:// deep link naming a specific event
+            // (message_bubble.dart's _openUrl / main.dart's navigateToRoom)
+            // both append `?event=<id>` rather than an `extra:` map — a
+            // plain query param, unlike `extra`, survives a real OS-level
+            // deep link/URL launch, not just an in-app `context.go`. See
+            // BCChatViewController._maybeJumpToNotificationEvent for where
+            // this actually scrolls/highlights.
+            final eventId = state.uri.queryParameters['event'];
+            return MaterialPage(
+              // REQ-ROOM-020: the spaces rail (BCSpacesRailShell, its own
+              // setting/width gate) wraps AdaptiveChatShell here so both
+              // sidebars can coexist — space rail, then room-list sidebar,
+              // then chat — see BCSpacesRailShell's doc comment for why its
+              // own breakpoint accounts for AdaptiveChatShell nested inside.
+              child: BCSpacesRailShell(
+                // REQ-MISC-003: on wide screens with the "Room list sidebar"
+                // setting on, keeps the room list visible next to the chat
+                // instead of replacing the whole screen — see
+                // AdaptiveChatShell for the breakpoint/setting gate.
+                child: AdaptiveChatShell(
+                  chat: BCChatView(
+                    roomId: state.pathParameters['roomid']!,
+                    initialReplyTo: replyTo is BCEvent ? replyTo : null,
+                    initialEventId: eventId != null && eventId.isNotEmpty ? eventId : null,
                   ),
-          ),
+                ),
+              ),
+            );
+          },
           routes: [
             GoRoute(
-              path: 'archive',
-              pageBuilder: (context, state) =>
-                  defaultPageBuilder(context, state, const Archive()),
-              routes: [
-                GoRoute(
-                  path: ':roomid',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    ChatPage(
-                      roomId: state.pathParameters['roomid']!,
-                      eventId: state.uri.queryParameters['event'],
-                    ),
-                  ),
-                  redirect: loggedOutRedirect,
-                ),
-              ],
-              redirect: loggedOutRedirect,
+              path: 'settings',
+              pageBuilder: (context, state) => MaterialPage(
+                child: BCRoomSettings(roomId: state.pathParameters['roomid']!),
+              ),
             ),
             GoRoute(
-              path: 'newprivatechat',
-              pageBuilder: (context, state) => defaultPageBuilder(
-                context,
-                state,
-                NewPrivateChat(
-                  key: ValueKey('new_chat_${state.uri.fragment}'),
-                  deeplink: state.uri.fragment,
-                ),
+              path: 'members',
+              pageBuilder: (context, state) => MaterialPage(
+                child: BCMemberList(roomId: state.pathParameters['roomid']!),
               ),
-              redirect: loggedOutRedirect,
             ),
             GoRoute(
-              path: 'newgroup',
-              pageBuilder: (context, state) => defaultPageBuilder(
-                context,
-                state,
-                NewGroup(spaceId: state.uri.queryParameters['space_id']),
+              path: 'media',
+              pageBuilder: (context, state) => MaterialPage(
+                child: BCMediaLibrary(roomId: state.pathParameters['roomid']!),
               ),
-              redirect: loggedOutRedirect,
             ),
             GoRoute(
-              path: 'newspace',
-              pageBuilder: (context, state) => defaultPageBuilder(
-                context,
-                state,
-                NewGroup(
-                  createGroupType: CreateGroupType.space,
-                  spaceId: state.uri.queryParameters['space_id'],
-                ),
-              ),
-              redirect: loggedOutRedirect,
-            ),
-            ShellRoute(
-              pageBuilder: (context, state, child) => defaultPageBuilder(
-                context,
-                state,
-                FluffyThemes.isColumnMode(context)
-                    ? TwoColumnLayout(
-                        mainView: Settings(key: state.pageKey),
-                        sideView: child,
-                        hasNavigationRail: false,
-                      )
-                    : child,
-              ),
-              routes: [
-                GoRoute(
-                  path: 'settings',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    FluffyThemes.isColumnMode(context)
-                        ? const EmptyPage()
-                        : const Settings(),
-                  ),
-                  routes: [
-                    GoRoute(
-                      path: 'notifications',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const SettingsNotifications(),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'style',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const SettingsStyle(),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'devices',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const DevicesSettings(),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'chat',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const SettingsChat(),
-                      ),
-                      routes: [
-                        GoRoute(
-                          path: 'emotes',
-                          pageBuilder: (context, state) => defaultPageBuilder(
-                            context,
-                            state,
-                            EmotesSettings(
-                              roomId: state.pathParameters['roomid'],
-                            ),
-                          ),
-                        ),
-                      ],
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'addaccount',
-                      redirect: loggedOutRedirect,
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const IntroPagePresenter(),
-                      ),
-                      routes: [
-                        GoRoute(
-                          path: 'sign_in',
-                          pageBuilder: (context, state) => defaultPageBuilder(
-                            context,
-                            state,
-                            SignInPage(signUp: false),
-                          ),
-                          redirect: loggedOutRedirect,
-                        ),
-                        GoRoute(
-                          path: 'sign_up',
-                          pageBuilder: (context, state) => defaultPageBuilder(
-                            context,
-                            state,
-                            SignInPage(signUp: true),
-                          ),
-                          redirect: loggedOutRedirect,
-                        ),
-                        GoRoute(
-                          path: 'login',
-                          pageBuilder: (context, state) => defaultPageBuilder(
-                            context,
-                            state,
-                            Login(client: state.extra as Client),
-                          ),
-                          redirect: loggedOutRedirect,
-                        ),
-                      ],
-                    ),
-                    GoRoute(
-                      path: 'homeserver',
-                      pageBuilder: (context, state) {
-                        return defaultPageBuilder(
-                          context,
-                          state,
-                          const SettingsHomeserver(),
-                        );
-                      },
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'security',
-                      redirect: loggedOutRedirect,
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const SettingsSecurity(),
-                      ),
-                      routes: [
-                        GoRoute(
-                          path: 'password',
-                          pageBuilder: (context, state) {
-                            return defaultPageBuilder(
-                              context,
-                              state,
-                              const SettingsPassword(),
-                            );
-                          },
-                          redirect: loggedOutRedirect,
-                        ),
-                        GoRoute(
-                          path: 'ignorelist',
-                          pageBuilder: (context, state) {
-                            return defaultPageBuilder(
-                              context,
-                              state,
-                              SettingsIgnoreList(
-                                initialUserId: state.extra?.toString(),
-                              ),
-                            );
-                          },
-                          redirect: loggedOutRedirect,
-                        ),
-                        GoRoute(
-                          path: '3pid',
-                          pageBuilder: (context, state) => defaultPageBuilder(
-                            context,
-                            state,
-                            const Settings3Pid(),
-                          ),
-                          redirect: loggedOutRedirect,
-                        ),
-                      ],
-                    ),
-                  ],
-                  redirect: loggedOutRedirect,
-                ),
-              ],
-            ),
-            GoRoute(
-              path: ':roomid',
+              path: 'call',
               pageBuilder: (context, state) {
-                final body = state.uri.queryParameters['body'];
-                var shareItems = state.extra is List<ShareItem>
-                    ? state.extra as List<ShareItem>
-                    : null;
-                if (body != null && body.isNotEmpty) {
-                  shareItems ??= [];
-                  shareItems.add(TextShareItem(body));
-                }
-                return defaultPageBuilder(
-                  context,
-                  state,
-                  ChatPage(
-                    roomId: state.pathParameters['roomid']!,
-                    shareItems: shareItems,
-                    eventId: state.uri.queryParameters['event'],
+                final roomId = state.pathParameters['roomid']!;
+                // CallUseCase is an app-wide singleton (see its own doc
+                // comment) — every call site below resolves to the same
+                // instance regardless of what's passed here, but the
+                // `extra` shape below is still how REQ-CALL-002's incoming-
+                // call handler (wired in main.dart) tells this route it's
+                // opening for an *incoming* call: it must reuse the real
+                // call id from the `m.call.invite` (so answerCall()/
+                // declineCall() reference the right call), not a freshly
+                // minted one, and it knows from the invite's own content
+                // whether it's audio or video (no `?video=` query param on
+                // that path).
+                final extra = state.extra;
+                final extraMap = extra is Map ? extra : const <String, dynamic>{};
+                final incoming = extraMap['incoming'] == true;
+                final video = incoming
+                    ? extraMap['video'] == true
+                    : state.uri.queryParameters['video'] == 'true';
+                final callId = extraMap['callId'] as String? ??
+                    'call_${DateTime.now().millisecondsSinceEpoch}';
+                final useCase = CallUseCase(BareChatBackend().backend);
+                return MaterialPage(
+                  child: BCCallScreen(
+                    roomId: roomId,
+                    callId: callId,
+                    incoming: incoming,
+                    video: video,
+                    callUseCase: useCase,
                   ),
                 );
               },
-              redirect: loggedOutRedirect,
-              routes: [
-                GoRoute(
-                  path: 'search',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    ChatSearchPage(roomId: state.pathParameters['roomid']!),
-                  ),
-                  redirect: loggedOutRedirect,
-                ),
-                GoRoute(
-                  path: 'encryption',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    const ChatEncryptionSettings(),
-                  ),
-                  redirect: loggedOutRedirect,
-                ),
-                GoRoute(
-                  path: 'invite',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    InvitationSelection(
-                      roomId: state.pathParameters['roomid']!,
-                    ),
-                  ),
-                  redirect: loggedOutRedirect,
-                ),
-                GoRoute(
-                  path: 'details',
-                  pageBuilder: (context, state) => defaultPageBuilder(
-                    context,
-                    state,
-                    ChatDetails(roomId: state.pathParameters['roomid']!),
-                  ),
-                  routes: [
-                    GoRoute(
-                      path: 'access',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        ChatAccessSettings(
-                          roomId: state.pathParameters['roomid']!,
-                        ),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'members',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        ChatMembersPage(
-                          roomId: state.pathParameters['roomid']!,
-                        ),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'permissions',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        const ChatPermissionsSettings(),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'invite',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        InvitationSelection(
-                          roomId: state.pathParameters['roomid']!,
-                        ),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                    GoRoute(
-                      path: 'emotes',
-                      pageBuilder: (context, state) => defaultPageBuilder(
-                        context,
-                        state,
-                        EmotesSettings(roomId: state.pathParameters['roomid']),
-                      ),
-                      redirect: loggedOutRedirect,
-                    ),
-                  ],
-                  redirect: loggedOutRedirect,
-                ),
-              ],
             ),
           ],
         ),
       ],
     ),
+    GoRoute(
+      path: '/bc/settings',
+      pageBuilder: (context, state) => MaterialPage(child: const BCUserSettings()),
+      routes: [
+        GoRoute(
+          path: 'devices',
+          pageBuilder: (context, state) => MaterialPage(child: const BCDevicesPage()),
+        ),
+        GoRoute(
+          path: 'notifications',
+          pageBuilder: (context, state) => MaterialPage(child: const BCNotificationSettings()),
+        ),
+        GoRoute(
+          path: 'backup',
+          pageBuilder: (context, state) => MaterialPage(child: const BCBackupPage()),
+        ),
+        GoRoute(
+          path: 'platform',
+          pageBuilder: (context, state) => MaterialPage(child: const BCPlatformSettings()),
+        ),
+        GoRoute(
+          path: 'theme',
+          pageBuilder: (context, state) => MaterialPage(child: const BCThemeSettings()),
+        ),
+        GoRoute(
+          path: 'applock/setup',
+          pageBuilder: (context, state) => MaterialPage(
+            child: PinSetupScreen(onDone: (saved) => context.pop(saved)),
+          ),
+        ),
+        GoRoute(
+          path: 'downloads',
+          pageBuilder: (context, state) => MaterialPage(child: const BCDownloadHistory()),
+        ),
+        // REQ-MEDIA-034: BCMediaSettings (auto-load images/videos, link
+        // previews, image captions, sticker size, media cache) existed but
+        // was never reachable from anywhere in the app — see
+        // user_settings.dart's "Media & Display" button below.
+        GoRoute(
+          path: 'media',
+          pageBuilder: (context, state) => MaterialPage(child: const BCMediaSettings()),
+        ),
+        GoRoute(
+          path: 'story-visibility',
+          pageBuilder: (context, state) => MaterialPage(child: const BCStoryVisibilitySettings()),
+        ),
+        // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every generated
+        // `page="settings"` row from requirements/settings.xml — includes
+        // "Hide app content in recents" and "Room list sidebar on wide
+        // screens", among ~30 others) existed and was fully implemented,
+        // but had no route and no button anywhere in the running app to
+        // reach it — discovered while trying to toggle these two settings
+        // for real on-device verification and finding no way to do so
+        // through the UI at all. Same class of bug REQ-MEDIA-034 already
+        // fixed once for BCMediaSettings (see the "Media & Display" button
+        // in user_settings.dart) — that fix didn't cover this second,
+        // separate settings screen.
+        GoRoute(
+          path: 'app',
+          pageBuilder: (context, state) => MaterialPage(child: const BCAppSettings()),
+        ),
+      ],
+    ),
+    GoRoute(
+      path: '/bc/whatsnew',
+      pageBuilder: (context, state) => MaterialPage(child: const WhatsNewSheet()),
+    ),
+    GoRoute(
+      path: '/bc/share-target',
+      pageBuilder: (context, state) {
+        final extra = state.extra;
+        final files = extra is List<SharedMediaFile> ? extra : const <SharedMediaFile>[];
+        return MaterialPage(child: BCShareTargetPage(files: files));
+      },
+    ),
+    GoRoute(
+      path: '/bc/directory',
+      pageBuilder: (context, state) => MaterialPage(child: const BCRoomDirectory()),
+    ),
+    GoRoute(
+      path: '/bc/spaces/:spaceid',
+      // REQ-ROOM-020: this is the exact route the requirement's audit
+      // flagged as lacking any persistent sidebar at all — drilling into a
+      // sub-space used to replace the whole screen with no hierarchy
+      // visible alongside it. BCSpacesRailShell fixes that directly.
+      pageBuilder: (context, state) => MaterialPage(
+        child: BCSpacesRailShell(
+          child: BCSpaceBrowser(spaceId: state.pathParameters['spaceid']!),
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/bc/image',
+      pageBuilder: (context, state) {
+        final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
+        final file = extra['file'];
+        return MaterialPage(
+          child: BCImagePreview(
+            imageUrl: extra['url'] as String?,
+            imageFile: file is Map ? Map<String, dynamic>.from(file) : null,
+            heroTag: extra['hero'] as String?,
+            filename: extra['filename'] as String?,
+            // REQ-CHAT-026: set when opened via a double-tap on the
+            // timeline thumbnail (message_bubble.dart) rather than a
+            // single tap — triggers an immediate zoom-in animation.
+            initialZoom: extra['zoom'] == true,
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/bc/video',
+      pageBuilder: (context, state) {
+        final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
+        final file = extra['file'];
+        return MaterialPage(
+          child: BCVideoPreview(
+            videoUrl: extra['url'] as String?,
+            videoFile: file is Map ? Map<String, dynamic>.from(file) : null,
+            jobId: extra['jobId'] as String?,
+            aspectRatio: extra['aspectRatio'] as double?,
+          ),
+        );
+      },
+    ),
+    // REQ-CHAT-046/REQ-MISC-006: in-app map for a one-shot `m.location`
+    // share ('live': false, no 'beaconInfoEventId') or an active MSC3489
+    // beacon's position updates ('live': true) — see message_bubble.dart's
+    // `_LocationContent` for the two call sites that push here instead of
+    // launching an external OpenStreetMap browser tab directly.
+    GoRoute(
+      path: '/bc/map',
+      pageBuilder: (context, state) {
+        final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
+        final live = extra['live'] == true;
+        final roomId = extra['roomId'] as String?;
+        final beaconInfoEventId = extra['beaconInfoEventId'] as String?;
+        // A live share's position stream only exists when both the room
+        // and the specific beacon_info event it relates to are known —
+        // otherwise the map still opens, it just never moves after the
+        // initial position (e.g. a historical/already-ended beacon bubble
+        // reached via search or a permalink, not the live timeline).
+        final positionStream = (live && roomId != null && beaconInfoEventId != null)
+            ? beaconPositionStream(
+                BareChatBackend().onSync,
+                roomId: roomId,
+                beaconInfoEventId: beaconInfoEventId,
+              )
+            : null;
+        return MaterialPage(
+          child: BCLocationMapView(
+            geoUri: extra['geoUri'] as String? ?? '',
+            label: extra['label'] as String?,
+            live: live,
+            positionStream: positionStream,
+          ),
+        );
+      },
+    ),
   ];
-
-  static Page noTransitionPageBuilder(
-    BuildContext context,
-    GoRouterState state,
-    Widget child,
-  ) => NoTransitionPage(
-    key: state.pageKey,
-    restorationId: state.pageKey.value,
-    child: child,
-  );
-
-  static Page defaultPageBuilder(
-    BuildContext context,
-    GoRouterState state,
-    Widget child,
-  ) {
-    final clientName = state.uri.queryParameters['client'];
-    if (clientName != null) {
-      final matrix = Matrix.of(context);
-      final client = matrix.getClientByName(clientName);
-      if (client != null) matrix.setActiveClient(client);
-    }
-    return FluffyThemes.isColumnMode(context)
-        ? noTransitionPageBuilder(context, state, child)
-        : MaterialPage(
-            key: state.pageKey,
-            restorationId: state.pageKey.value,
-            child: child,
-          );
-  }
 }

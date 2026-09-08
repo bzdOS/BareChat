@@ -1,0 +1,30 @@
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+-->
+<!--
+  BareChat state machine: sticker pack import (#3163).
+
+  States + transitions declared declaratively. tool/gen.dart generates a
+  Dart state machine class (import_pack.g.dart) with guarded transitions.
+  Note: 'guard' is optional — a Dart expression evaluated in the state
+  class scope (fields/methods visible).
+-->
+<state-machine name="ImportPack">
+  <state id="idle" />
+  <state id="picking" />
+  <state id="importing" />
+  <state id="done" />
+  <state id="error" />
+
+  <transition from="idle" to="picking" event="start" />
+  <transition from="picking" to="idle" event="cancel" />
+  <transition from="picking" to="importing" event="picked" guard="bytes != null" />
+  <transition from="picking" to="idle" event="bytesMissing" />
+  <transition from="importing" to="done" event="succeeded" guard="count > 0" />
+  <transition from="importing" to="error" event="failed" />
+  <transition from="done" to="idle" event="reset" />
+  <transition from="error" to="idle" event="reset" />
+</state-machine>

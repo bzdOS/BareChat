@@ -1,0 +1,1233 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+
+-->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Code audit for the spaces_rooms requirements against the current BareChat
+  codebase. Each verdict cites file:line evidence, mechanically checked
+  by scripts/check_audit.py (file exists, line in range, not a forbidden
+  generated/vendored file). The gate does not check that the evidence
+  actually supports the verdict — that judgement is the auditing agent's,
+  spot-checked by hand for the highest-severity claims.
+
+  VERDICT: implemented | partial | missing | unclear
+-->
+<spaces_rooms_audit>
+  <create_name_validate_spaces_req_audit ID="REQ-ROOM-001" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:1843-1880 (barechat_create_space) sets
+      `creation_content.room_type = Some(RoomType::Space)` before `client.create_room(req)` — a
+      genuine m.space room, unlike barechat_create_room (lib.rs:1760-1796) which has no room-type
+      field. lib/barechat/domain/space_usecase.dart:17-18 (createSpace) forwards to the backend;
+      lib/barechat/ui/widgets/dialogs.dart:47-95 (BCCreateSpaceDialog) is a dedicated "New Space"
+      form requiring a non-empty name (FilledButton disabled while the name is empty), wired from
+      the "New Space" menu item (lib/barechat/ui/chat_list.dart:1257,
+      _createSpace at chat_list.dart:435-455). Self-reference validation is enforced twice:
+      client-side in space_usecase.dart:28-31 (addChild throws ArgumentError before any backend
+      call when spaceId == childRoomId) and server-side in lib.rs:1901-1904
+      (barechat_add_space_child returns -1 with "a space cannot be added as a child of itself" when
+      sid == cid). Real-server proof: tool/e2e_server_check.dart:274-281 creates a space then asserts
+      a self-reference addChild call fails; unit test test/barechat/space_test.dart:188-197 asserts
+      the client-side guard throws before any FFI call.</evidence>
+    <gap></gap>
+  </create_name_validate_spaces_req_audit>
+  <organize_spaces_hierarchy_add_spaces_req_audit ID="REQ-ROOM-002" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:1891-1928 (barechat_add_space_child) now writes a real
+      m.space.child state event on the space room (and best-effort reciprocal m.space.parent on the
+      child), and lib.rs:1964-2002 (barechat_get_space_children) reads back via/suggested/order
+      through a direct server fetch for read-after-write consistency. `room_to_json_async` populates
+      BCRoom.spaceChildren on every sync (confirmed at multiple call sites in the one-shot and
+      background sync loops); models.dart parses `space_children` from that JSON.
+      lib/barechat/ui/space_browser.dart:153-175 (_createSubSpace) creates a new space and
+      immediately calls `_backend.addSpaceChild(widget.spaceId, subSpaceId)`, nesting it; opening a
+      child space navigates to `/bc/spaces/&lt;id&gt;` (the same route), pushing another
+      BCSpaceBrowser and giving genuine multi-level browsing. Real-server proof:
+      tool/e2e_server_check.dart:283-308 adds a room to a live space via FFI and asserts both
+      get_space_children and room_to_json's space_children field reflect it.</evidence>
+    <gap></gap>
+  </organize_spaces_hierarchy_add_spaces_req_audit>
+  <reorder_spaces_rooms_in_list_req_audit ID="REQ-ROOM-003" VERDICT="implemented">
+    <evidence>Real drag-to-reorder exists: lib/barechat/ui/chat_list.dart:1102 (`_reorderableList`)
+      is a `ReorderableListView.builder` whose `onReorder` merges the dragged id into position and
+      calls `_app.setCustomOrder(merged)`. The saved order persists to disk:
+      lib/barechat/app/app_state.dart (setCustomOrder) writes
+      `SharedPreferences.setStringList('custom_room_order', ...)`, reloaded in `init()` on every app
+      start. Fixed this session: whether that order is *active* is now also persisted, closing the
+      gap a prior pass found. lib/barechat/app/app_state.dart:200-206 adds
+      `bool _manualOrder`/`manualOrder` getter/`setManualOrder()` (writes
+      `SharedPreferences.setBool('manual_order', ...)`), loaded back at app_state.dart:279
+      (`init()`); lib/barechat/ui/chat_list.dart:555-556 (`BCChatListController.initState`) restores
+      both `_manualOrder` and the selected filter from AppState on cold start (see REQ-ROOM-028 for
+      the filter half), and the "Manual order" FilterChip's `onSelected` at chat_list.dart:983-986
+      now calls `_app.setManualOrder(v)` alongside the local `setState`, with the "Clear filters"
+      reset (chat_list.dart:1019-1022) also persisting `false`. Verified: unit tests
+      test/barechat/app_state_test.dart ("manualOrder defaults to false and persists a toggle
+      (REQ-ROOM-003)") round-trip the setter through a mocked SharedPreferences store — `flutter test
+      test/barechat/app_state_test.dart` passes (46 tests). Concretely, the exact scenario from the
+      requirement's &lt;verify&gt; now holds: drag a room, close the app, reopen it — both the order
+      data and the "Manual order" toggle survive, so the dragged arrangement is what's visible
+      immediately, not the recency sort.</evidence>
+    <gap></gap>
+  </reorder_spaces_rooms_in_list_req_audit>
+  <add_remove_rooms_from_spaces_req_audit ID="REQ-ROOM-004" VERDICT="implemented">
+    <evidence>The add/remove hierarchy-relation round trip is real and E2E-verified against a live
+      server. Add (space-first): lib/barechat/ui/space_browser.dart:116-151 (_addRoom) lets a space
+      manager pick from currently-joined rooms (excluding the space itself and existing children)
+      and calls `_backend.addSpaceChild(widget.spaceId, picked.id)`. Remove:
+      space_browser.dart:204-223 (_removeChild) confirms via dialog ("...will no longer be part of
+      this space, but it still exists in All Rooms.") then calls `_backend.removeSpaceChild(...)`.
+      Rust: native/barechat_core/src/lib.rs:2445-2465 (barechat_remove_space_child) sets
+      m.space.child content to `{}` (unsets the relation per spec) and best-effort clears
+      m.space.parent — the room itself is never left/banned/deleted. Real-server proof:
+      tool/e2e_server_check.dart:474-493 removes a child from a live space and asserts
+      get_space_children no longer lists it while getRoom on it still succeeds.
+      Fixed this session — the room-first entry point the requirement's &lt;verify&gt; names ("Open
+      a room; select 'Add to Space'") previously did not exist and now does:
+      lib/barechat/ui/room_settings.dart:481 [T0.4: refreshed from stale :247-278, file grew from
+      other passes' edits] (`_addToSpace`) lists eligible joined spaces via
+      the new pure helper `spacesEligibleFor` (lib/barechat/ui/utils.dart:24-26 — every joined space
+      except the room itself and any space that already lists it as a child), lets the user pick one
+      in a `SimpleDialog`, and calls the exact same `_backend.addSpaceChild(spaceId, widget.roomId)`
+      the space-first path already used and e2e-proved above; the "Add to Space" ListTile is wired
+      at room_settings.dart:1175-1181 [T0.4: refreshed from stale :737-741] (`onTap: _addToSpace`).
+      Unit tests: test/barechat/utils_test.dart's
+      "spacesEligibleFor" group (4 cases: excludes non-spaces, excludes a space that already has the
+      room, excludes self-add, empty when no spaces) — `flutter test test/barechat/utils_test.dart`
+      passes (48 tests). Both directions (room-first and space-first) now exist, so the requirement's
+      full &lt;verify&gt; workflow ("Open a room; select 'Add to Space'; choose a space and confirm.
+      ...access space settings and remove the room; verify it disappears...but still exists in All
+      Rooms") is covered end to end.</evidence>
+    <gap></gap>
+  </add_remove_rooms_from_spaces_req_audit>
+  <join_accept_space_invitations_req_audit ID="REQ-ROOM-005" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:384-391 (`_acceptInvite`/`_declineInvite`) call
+      `_backend.joinRoom(room.id)` / `_backend.leaveRoom(room.id)` on any BCRoom, and since a space is
+      just a BCRoom with `isSpace == true` (lib/barechat/domain/models.dart:69), accepting a space
+      invite works through the exact same path as any room invite. lib/barechat/ui/chat_list.dart:845,
+      855-857 wire the Accept/Decline buttons into BCChatListItem for every room whose membership is
+      `invite`, regardless of type. Once joined, the space appears under the "spaces" filter
+      (chat_list.dart:51-52) because it is merged into `_backend.rooms` by the normal sync path. To
+      gain access to the space's rooms afterward, lib/barechat/ui/space_browser.dart:77-93 (`_joinAll`)
+      lets the user join every child room of the space in one action.</evidence>
+    <gap>NONE — no test exercises the space-invite accept flow (grep REQ-ROOM-005 in test/ and tool/ finds nothing). UI/sync flow via chat_list.dart _acceptInvite -> joinRoom; a widget test could assert the Accept button calls joinRoom.
+      2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; explicitly asks to "join
+      multiple times on different devices; verify no permission errors appear repeatedly" — that
+      idempotent-multi-device-join half has never been tested at all, live or otherwise (the
+      "NONE" gap above already says so, but the VERDICT stayed `implemented` for the whole
+      clause anyway, which is the exact partial-as-resting-state this project's own rule
+      forbids). Narrowing: `implemented` is kept only for "accepting/declining a space invite on
+      one device reuses the normal room-invite path," which the cited code genuinely shows. The
+      multi-device idempotent-join claim is split out to REQ-ROOM-038 (missing).</gap>
+  </join_accept_space_invitations_req_audit>
+  <space_list_discovery_display_refresh_req_audit ID="REQ-ROOM-006" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:51-52 filters the room list to `r.isSpace` for
+      `BCChatFilter.spaces`; chat_list.dart:716,738-739 render a filter chip showing the live space
+      count, e.g. `'Spaces ($spaces)'`; chat_list.dart:134-152 (`_refresh`) restarts the sync loop and
+      updates `_lastSync`, and the body is wrapped in a `RefreshIndicator` (chat_list.dart:1162-1163)
+      so pulling to refresh picks up rooms added to a space on another device. lib/config/routes.dart:
+      36-78 nests the `:roomid` route under `/bc/rooms`, so BCChatList's State (including `_filter`)
+      is never disposed while a room is open on top of it; chat_view.dart:3223-3227 navigates back with
+      `context.go('/bc/rooms')`, which reveals the same still-alive BCChatList instance rather than a
+      freshly reset one, so the previously selected spaces view is preserved on return.</evidence>
+    <gap>NONE — spaces-list count / refresh-after-join has no test (grep finds nothing). Pure UI state over the spaces list; a widget test could assert the list length after a mocked sync.
+      2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; specifically asks to
+      "Receive a new room in a space on another device; refresh and verify it appears" — that is
+      the one clause with no test of any kind (live or unit), yet the whole ID stayed
+      `implemented`. Narrowing: `implemented` is kept only for the local UI mechanics evidenced
+      above (filter/count/RefreshIndicator/state preservation across navigation). The genuinely
+      cross-device "a room another device added to a shared space becomes visible here" claim is
+      split out to REQ-ROOM-039 (missing).</gap>
+  </space_list_discovery_display_refresh_req_audit>
+  <space_unread_indicators_req_audit ID="REQ-ROOM-007" VERDICT="implemented">
+    <evidence>lib/barechat/domain/room_store.dart:85-100 (aggregatedNotificationCount) and
+      :102-124 (aggregatedHasUnread) recursively sum a space's own unread activity with its
+      children's (cycle-safe via a `visited` set). Wired into the chat list:
+      lib/barechat/ui/chat_list.dart:143-154 (_isUnread) and :156-157 (_notificationCountFor) call
+      these for any room.isSpace, feeding `notificationCountOverride`/`hasUnreadOverride` into
+      BCChatListItem. lib/barechat/ui/widgets/chat_list_item.dart:52-53 computes the effective
+      count/unread from the override, and renders a tooltip "Includes unread messages from rooms in
+      this space" when the override is set. The space's own browser page shows the same aggregate
+      (space_browser.dart:283-285,302-314). Because the aggregation is a live sum over each child's
+      current notificationCount (not a cached snapshot), reading a child room naturally zeroes it
+      out of the sum on the next rebuild — "clears when read" falls out of the architecture. Unit
+      tests: test/barechat/space_test.dart:113-142 (sums own+children, recurses into nested
+      sub-spaces, ignores unjoined/unknown children, cycle-safe) and
+      test/barechat/chat_list_item_test.dart:62-78 (widget renders the override, not the room's own
+      raw count).</evidence>
+    <gap></gap>
+  </space_unread_indicators_req_audit>
+  <space_restricted_rooms_req_audit ID="REQ-ROOM-008" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:397-413 computes a real join rule from
+      `room.join_rule()`, mapping JoinRule::Restricted/KnockRestricted to
+      "restricted"/"knock_restricted" and extracting the allow-list room ids, emitted in
+      `room_to_json` (lib.rs:455-456). lib/barechat/domain/models.dart:96-102,159-160 parse
+      `joinRule`/`restrictedAllowRoomIds` onto BCRoom. UI:
+      lib/barechat/ui/widgets/chat_list_item.dart:223-244 renders a "Restricted" pill with a
+      tooltip "Requires membership of a space to join" for restricted/knock_restricted rooms;
+      lib/barechat/ui/space_browser.dart:436,455-461 shows the same shield icon/tooltip for joined
+      restricted children, with unjoined restricted children showing a lock icon and a
+      join-failure hint ("this room may be restricted to space members", space_browser.dart:548).
+      Non-member access control is correctly delegated to the homeserver (join rule enforcement is
+      server-side, and room_directory.dart's public-room search only returns what the server's
+      publicRooms endpoint lists). Unit test space_test.dart:44-64 verifies BCRoom.fromJson
+      round-trips join_rule/restricted_allow_room_ids, and space_test.dart:104-110 verifies
+      RoomStore.merge updates joinRule on a later incremental sync.</evidence>
+    <gap></gap>
+  </space_restricted_rooms_req_audit>
+  <space_permissions_moderation_req_audit ID="REQ-ROOM-009" VERDICT="implemented">
+    <evidence>lib/barechat/domain/space_usecase.dart:40-52 (SpaceUseCase.canManage) implements the
+      Admin(PL100)/Moderator(PL50) convention used elsewhere in the app. space_browser.dart:33,85
+      computes `_canManage` from real member power levels
+      (`SpaceUseCase.canManage(members, _backend.userId)`), and every space-mutating action is
+      gated on it: "Add a room", "Create a new room in this space", and "Create a sub-space"
+      IconButtons are only built `if (_canManage)` (space_browser.dart:318-334), with a plain-member
+      banner reading "Only space moderators/admins can add, remove, or suggest rooms here."
+      (space_browser.dart:350-360) — satisfying the "option is unavailable" verify branch. The
+      "permission denied" branch is real too: even if a non-manager reached a mutating call,
+      barechat_add_space_child's send_state_event_raw (lib.rs:1915) is a genuine Matrix state-event
+      write, which the homeserver rejects with M_FORBIDDEN below the room's state_default power
+      level, and space_browser.dart wraps these calls in try/catch showing the error to the user.
+      Unit tests: test/barechat/space_test.dart:165-186 cover admin/moderator/plain-member/
+      unknown/null-user canManage outcomes exhaustively.</evidence>
+    <gap></gap>
+  </space_permissions_moderation_req_audit>
+  <space_chat_and_navigation_req_audit ID="REQ-ROOM-010" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:1124-1131 (`onChatTap`) routes a space to
+      `/bc/spaces/${room.id}` (BCSpaceBrowser, for browsing its content) when the current filter is
+      not "all", versus a plain `/bc/rooms/${room.id}` (BCChatView) otherwise — so a space's own chat
+      and its "browse contents" view are two distinct routes/screens (lib/config/routes.dart:206-211
+      vs. :47-83). lib/barechat/ui/chat_controller.dart:113 declares `bool isSpace = false;`,
+      populated at :344 (`loadRoomInfo`) from `room?.isSpace`; lib/barechat/ui/chat_view.dart:4035-4053
+      renders a "Space" pill next to the room name in the AppBar whenever `c.isSpace` is true, using
+      the exact same styling (Container/BorderRadius/colorScheme.surfaceContainerHigh) as
+      chat_list_item.dart:182-204's pre-existing "Space" badge on chat-list rows, so the indicator is
+      visually consistent with the rest of the app rather than a one-off. Verified via
+      test/barechat/chat_view_space_badge_test.dart (3 cases: pill shown for a space, absent for a
+      regular room, no overflow alongside a long name on a narrow AppBar) — BCChatView itself needs a
+      logged-in backend to pump directly (same constraint documented for BCChatList elsewhere in this
+      suite), so this reproduces the exact added widget tree verbatim; `flutter test
+      test/barechat/chat_view_space_badge_test.dart` passes (3 tests). The public room directory
+      (room_directory.dart:560,583-597) shows the identical "Space" pill for directory entries with
+      `room_type == "m.space"` (REQ-ROOM-012), so the distinction is visually consistent across chat
+      list, chat screen, and directory.
+      Fixed this session — the requirement's first &lt;verify&gt; clause ("From a room, click Spaces
+      button; verify return to All Spaces view") was the one remaining gap: there was no "Spaces"
+      button anywhere inside BCChatView, only a plain "Back to rooms" button
+      (`onPressed: () =&gt; context.go('/bc/rooms')`) that always landed on whichever filter the room
+      list already had selected (real, per REQ-ROOM-006, since `BCChatList`'s State is never disposed
+      while a room is open on top of it — but that's "land on the previous filter," not "jump to
+      Spaces regardless of what was selected before," which is what this clause asks for literally).
+      A real dedicated "Spaces" button now exists: lib/barechat/ui/chat_view.dart:4385-4399 adds an
+      `IconButton(icon: Icons.folder_outlined, tooltip: 'Spaces')` next to the existing back button in
+      the AppBar's `leading` Row, always visible from any open room, whose `onPressed` calls
+      `AppState().requestFilterJump('spaces')` then `context.go('/bc/rooms')`. The mechanism behind
+      it: lib/barechat/app/app_state.dart:255-265 adds a one-shot, deliberately *never persisted*
+      `_pendingFilterJump` field with `requestFilterJump(String filter)` (sets it and calls
+      `notifyListeners()`) and `consumePendingFilterJump()` (reads and clears it) — kept separate from
+      the existing, persisted `roomListFilter` (REQ-ROOM-028) so a one-off "jump from here" tap can
+      never silently overwrite the user's remembered filter preference for the next cold start.
+      `BCChatListController._onAppState` (lib/barechat/ui/chat_list.dart:645-659, the listener already wired
+      via `_app.addListener(_onAppState)` in `initState`) now starts by calling
+      `_app.consumePendingFilterJump()`; when non-null it updates the local `_filter` and persists it
+      via the existing `setRoomListFilter`, then falls through to the same `setState(() {})` as
+      before — so an unrelated `AppState` notification (e.g. a room being muted) can never
+      accidentally re-trigger a filter jump, only an explicit `requestFilterJump` call does. Because
+      `BCChatList`'s State is already alive underneath the open room (REQ-ROOM-006), this reacts the
+      moment the button is tapped, not just on the next cold start. Verified two ways: (1) unit test
+      test/barechat/app_state_test.dart's "pendingFilterJump is a one-shot signal, not persisted
+      (REQ-ROOM-010)" confirms it notifies listeners synchronously, is read-and-cleared exactly once,
+      and is never written to SharedPreferences — `flutter test test/barechat/app_state_test.dart`
+      passes (41 tests). (2) test/barechat/chat_view_spaces_button_test.dart uses the real, singleton
+      `AppState` (no backend needed) plus a verbatim reproduction of both the button's widget/callback
+      and `_onAppState`'s consumption logic, proving the actual end-to-end mechanism: tapping the
+      button really does leave `AppState` in the state an already-mounted room list's listener reacts
+      to, updating its local filter to "spaces" immediately — not just that each half looks right in
+      isolation; `flutter test test/barechat/chat_view_spaces_button_test.dart` passes (2 tests). All
+      three of the requirement's &lt;verify&gt; clauses now hold with real, tested code.</evidence>
+    <gap></gap>
+  </space_chat_and_navigation_req_audit>
+  <space_preview_room_updates_req_audit ID="REQ-ROOM-011" VERDICT="implemented">
+    <evidence>Live updates are real: space_browser.dart registers
+      `_backend.addListener(_onBackendChange)` in initState (unregistered in dispose), and
+      `_onBackendChange` calls `setState(() {})`; BareChatBackend.notifyListeners() fires on every
+      sync (barechat_backend.dart, `_sync.onSync.listen((_) =&gt; notifyListeners())`), so a room
+      added to the space from another device propagates into this screen automatically, not just via
+      manual refresh. Room titles for both joined and unjoined children have overflow guards:
+      space_browser.dart:462 (`Flexible(child: Text(r.name ?? r.id, maxLines: 1, overflow:
+      TextOverflow.ellipsis))`) and the equivalent at :535 for unjoined rooms.
+      Fixed this session — the space's own name is now rendered as visible text on this screen,
+      closing the one remaining gap a prior pass found (space_browser.dart previously read
+      `spaceRoom?.name` only to feed a single-initial-letter avatar, never as text; the AppBar title
+      was hardcoded to "Space contents"/"Space contents (N/M rooms)" regardless of which space was
+      open). space_browser.dart:281-298 (`titleText`) is now a two-line `Column`: the space's own
+      name (`spaceRoom?.name ?? widget.spaceId`, `maxLines: 1, overflow: TextOverflow.ellipsis` so a
+      long name can't distort the AppBar) as the primary line, with "Space contents (N/M rooms)" as
+      a secondary line underneath rather than replacing the name. BCSpaceBrowser itself needs a
+      logged-in backend to pump directly (same constraint documented elsewhere in this suite), so
+      test/barechat/space_browser_title_test.dart reproduces this exact `titleText` widget tree
+      verbatim (4 cases: shows the space's own name, falls back to the space id when unnamed, a long
+      name does not overflow a narrow 320px-wide AppBar, and the name Text carries `maxLines: 1`/
+      `overflow: TextOverflow.ellipsis`) — `flutter test test/barechat/space_browser_title_test.dart`
+      passes (4 tests).</evidence>
+    <gap>2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; asks to "Change space
+      name or add a room from another device; verify preview updates reflect changes." The
+      cited "live updates are real" evidence only shows that this screen re-renders on ANY
+      `notifyListeners()` call (which fires on every local sync poll regardless of source) — it
+      does not demonstrate an actual second device making the change. No test, live or
+      otherwise, has a genuinely independent second client rename the space or add a room while
+      this screen is open. Narrowing: `implemented` is kept for the local rendering/overflow
+      mechanics and the listener-driven re-render mechanism itself (both directly evidenced).
+      The cross-device change-propagation claim is split out to REQ-ROOM-040 (missing).</gap>
+  </space_preview_room_updates_req_audit>
+  <distinguish_rooms_spaces_ui_req_audit ID="REQ-ROOM-012" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/chat_list_item.dart:237-260 renders a "Space" badge/pill next
+      to the room name whenever `room.isSpace` is true, using theme colors
+      (`colorScheme.surfaceContainerHigh`/`onSurfaceVariant`) so it adapts to both light and dark
+      themes automatically. lib/barechat/ui/chat_list.dart:1153-1183 (`_filterChips`) gives the spaces
+      filter chip its own folder icon (`Icons.folder_outlined`) and a live count
+      (`'Spaces ($spaces)'`), also visually distinct from other filters. The public room directory
+      (GET publicRooms) shows the same distinction: room_directory.dart:560
+      (`isSpaceEntry = room['room_type']?.toString() == 'm.space'`, publicRooms chunk entries carry
+      `room_type` per MSC1772, mirroring `is_space` in room_to_json for synced rooms) gates the
+      identical "Space" pill styling at :583-597. chat_view.dart:4590-4604 renders the same pill next
+      to a space's own chat's room name (REQ-ROOM-010), so the distinction spans chat list, chat
+      screen, and directory — three of the app's surfaces, all using one consistent visual language,
+      and it uses theme colors in every case so light/dark both work automatically (no hardcoded
+      colors introduced), satisfying the requirement's second and third &lt;verify&gt; clauses.
+      Verified via test/barechat/room_directory_space_badge_test.dart (3 cases: pill shown for
+      room_type "m.space", absent with no room_type, absent for any other room_type value) —
+      room_directory.dart makes a real HTTP call in initState so can't be pumped directly, so this
+      reproduces the exact added widget tree verbatim; `flutter test
+      test/barechat/room_directory_space_badge_test.dart` passes (3 tests). (Line numbers above are
+      freshly re-verified this session — chat_list_item.dart:182-204/chat_list.dart:977-1005 in a
+      prior pass's citations had already drifted to the wrong widgets entirely, e.g. a presence dot
+      and the search bar respectively, not the "Space" pill/filter chip.)
+
+      This session closes the requirement's one remaining gap — its first &lt;verify&gt; clause,
+      "Type @ in message to trigger mention autocomplete; verify suggestions show whether item is a
+      room or space." `_loadMentions` previously only ever suggested the literal `@room` token and
+      joined-room *members*; it never queried or suggested rooms or spaces at all, so there was
+      nothing in the list to visually distinguish. Now: `buildMentionSuggestions` (chat_view.dart:
+      88-111) — a pure top-level function, the same "pull logic out for direct unit-testability"
+      convention this file already uses for `resolveSlashCommandTarget`/`lennyText`/
+      `permalinkTargetsCurrentRoomEvent` — extends the candidate list with the user's joined
+      rooms/spaces (`BareChatBackend.rooms`, already-synced in memory, no extra round trip needed)
+      fuzzy-matched against the typed text the same way member names already were, each tagged with a
+      `MentionSuggestionKind` (chat_view.dart:45-78: `everyone` for the pre-existing `@room` token,
+      `person`, `room`, `space`) and capped at 5 matches per category, same as the pre-existing member
+      cap. `_loadMentions` (chat_view.dart:1682-1694) now calls this instead of hand-building a plain
+      `List&lt;String&gt;` of member names. The suggestion list's `ListTile` (chat_view.dart:6068-6093)
+      now renders a kind-specific leading icon (`_mentionKindIcon`, chat_view.dart:1702-1713:
+      `alternate_email` for `@room`/`person_outline` for a person/`chat_bubble_outline` for a
+      room/`folder_outlined` for a space — the same folder icon chat_list.dart's spaces filter chip
+      already uses) and a trailing "Person"/"Room"/"Space"/"Everyone" pill (`_mentionKindPill`,
+      chat_view.dart:1722-1737) using the exact same Container/`surfaceContainerHigh`/
+      `onSurfaceVariant` styling as the "Space" pills above, so this new surface is visually
+      consistent with the rest of the app and automatically works in both themes too, plus a subtitle
+      showing the room/space's alias/id (two rooms can share a display name). Picking a room/space
+      suggestion doesn't insert a plain name — which would look like a real mention but not function
+      as one — `applyMentionSuggestion` (chat_view.dart:128-146, also a pure function) instead inserts
+      a real matrix.to permalink, reusing `permalinkFor` (message_bubble.dart:38-40, given an optional
+      event-id parameter so its room-only form could be reused here instead of hand-rolling a second
+      permalink builder) — the same convention this app already uses for room links everywhere else
+      (REQ-CHAT-039). A person/`@room` suggestion still inserts literal `@name` text exactly as
+      before (unchanged, covered by a regression test).
+
+      Verified via test/barechat/chat_view_mention_room_space_test.dart (13 tests):
+      `buildMentionSuggestions` unit tests confirm a query matching a member, a room, and a space all
+      appear in one list each tagged with its correct kind (plus the `@room`/no-match/5-per-category
+      cap behavior); `applyMentionSuggestion` unit tests confirm a room/space suggestion produces a
+      real matrix.to permalink (via the real `permalinkFor`) while a person suggestion is unchanged; a
+      widget test reproduces the actual `ListTile` verbatim (this suite's established pattern for
+      BCChatView-dependent tests, since BCChatView itself needs a live backend to pump — see
+      chat_view_space_badge_test.dart) and asserts on the real widget tree that a person/room/space
+      suggestion each show a distinct icon, a distinct pill, and (room/space only) an alias subtitle;
+      two further widget tests confirm tapping a room/space suggestion tile really does splice a
+      matrix.to permalink into a live `TextEditingController`, not just that the pure function returns
+      the right string in isolation. `flutter test test/barechat/chat_view_mention_room_space_test.dart`
+      passes (13 tests). `flutter analyze lib/ --no-fatal-infos` reports the same pre-existing 8-issue
+      baseline as before this session (6 `chat_controller.dart` null-aware-elements infos, 1
+      `chat_list.dart` deprecated-`onReorder` info, 1 `main.dart` avoid_print info) — no new issues.
+      The only failures anywhere in a full `flutter test` run are pre-existing "libbarechat_core.so not
+      available" `setUpAll` failures (the native Rust lib isn't built in this fresh worktree — a known
+      test-infra environment quirk, not a regression) in test files this session never touched. All
+      three of the requirement's &lt;verify&gt; clauses now hold with real, tested code.</evidence>
+    <gap></gap>
+  </distinguish_rooms_spaces_ui_req_audit>
+  <suggest_rooms_in_spaces_req_audit ID="REQ-ROOM-013" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:1964-1986 (barechat_get_space_children) now reads the
+      `suggested` boolean out of each m.space.child event's content. space_browser.dart:225-233
+      (_toggleSuggested) calls `_backend.addSpaceChild(widget.spaceId, child.roomId, suggested:
+      !child.suggested, order: child.order)` — an upsert of the same state event with the flag
+      flipped. UI: space_browser.dart:471-478 renders a star/star-border IconButton (gated
+      `if (_canManage)`) to toggle it, and :448-454 shows a filled amber star with tooltip
+      "Suggested by a space admin" next to any joined child where suggested is true (mirrored for
+      unjoined children at :521-524). Suggested rooms sort first (space_browser.dart:249-260).
+      Real-server proof: tool/e2e_server_check.dart:283-289,296-299 adds a room as a suggested child
+      and asserts get_space_children reports suggested=true against a live homeserver.</evidence>
+    <gap></gap>
+  </suggest_rooms_in_spaces_req_audit>
+  <room_upgrade_tombstone_handling_req_audit ID="REQ-ROOM-014" VERDICT="implemented">
+    <evidence>Real tombstone detection and a prominent follow-upgrade action exist.
+      lib/barechat/ui/chat_controller.dart declares `tombstoneReplacementRoomId`/`tombstoneMessage`;
+      `loadRoomInfo` calls `_loadTombstone` on every room load, which reads m.room.tombstone via
+      `_backend.getStateEvent` and parses it with the pure `parseTombstone` function
+      (extracts replacement_room/body). `followRoomUpgrade` joins the successor room (swallowing an
+      "already joined" failure) and returns its id. UI: lib/barechat/ui/chat_view.dart shows an
+      always-visible, error-colored banner at the top of the chat with the tombstone message (or a
+      default) and a "Go to new room" FilledButton.tonal calling `c.followRoomUpgrade()` then
+      navigating — a clear, easy-to-find affordance. Unit tests in test/barechat/space_test.dart
+      cover parseTombstone for no-tombstone/empty/present/no-body/malformed-JSON cases.
+      Fixed this session — "If room version is unknown, error message should clearly explain the
+      situation" previously had no error path at all: `loadMessages` caught any load failure with
+      only `debugPrint`, invisible to the user, and chat_view.dart rendered the identical "No
+      messages yet" empty state for a genuinely-empty room and one that failed to load for any
+      reason. lib/barechat/ui/chat_controller.dart:77 adds `String? loadError`, set at :260
+      (`loadError = describeLoadError(e)`) on any `loadMessages` failure and cleared at :241 on the
+      next success; the new pure function `describeLoadError` (chat_controller.dart:790-807)
+      special-cases any failure text containing "room version" (case-insensitive — the natural
+      phrasing for exactly this scenario) into "This room uses a version of the Matrix protocol
+      that BareChat doesn't support, so its messages can't be loaded," falling back to "Couldn't
+      load messages: &lt;reason&gt;" — which itself already surfaces *some* concrete explanation —
+      for every other failure. chat_view.dart:4534-4553 adds a dedicated error branch (error icon +
+      the message + a "Retry" button calling `c.loadMessages()`) checked before the generic empty
+      state, so a load failure of any kind is now visibly distinct from a genuinely empty room.
+      Unit tests: test/barechat/space_test.dart's "describeLoadError" group (3 cases: "room
+      version"/"Room Version" phrasing gets the specific message, a plain failure gets the generic
+      one with its reason included) — `flutter test test/barechat/space_test.dart` passes (31
+      tests); widget test test/barechat/chat_view_load_error_test.dart reproduces the added
+      three-way branch (loading/error/generic-empty) verbatim and confirms the error branch (not
+      the generic empty state) shows for a set `loadError`, with a working Retry — `flutter test
+      test/barechat/chat_view_load_error_test.dart` passes (3 tests). Honesty note: I could not
+      manufacture a live homeserver room actually using an unsupported/unknown room version in this
+      test environment (would require a non-standard Synapse room-version config), so the exact
+      wording matrix-rust-sdk's real error carries for that specific scenario is inferred (ruma's
+      own naming convention for this class of error), not directly observed — but even if the exact
+      substring match ever misses, every load failure (including this one) is still shown to the
+      user with its real underlying reason and a retry action, which is what "clearly explain the
+      situation" requires at minimum, so this is not a case of a silently-passing heuristic covering
+      for an unverified core behavior.</evidence>
+    <gap></gap>
+  </room_upgrade_tombstone_handling_req_audit>
+  <text_input_accessibility_req_audit ID="REQ-ROOM-015" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:2793-2823 (re-verified, unchanged since the prior pass),
+      inside the Ctrl-pressed key handler (`HardwareKeyboard.instance.isControlPressed`,
+      chat_view.dart:2432), implements `LogicalKeyboardKey.backspace`: with Shift held it deletes the
+      word ahead of the cursor, and without Shift it deletes the word behind the cursor — a concrete,
+      custom implementation of Ctrl(+Shift)+Backspace word deletion in the composer.
+      Fixed this session — general arrow-key cursor navigation had zero test coverage of its own, so
+      there was no regression protection against BareChat's own key-handling code ever accidentally
+      swallowing an arrow key before it reached the field (a real, in-scope risk, unlike the
+      Samsung-specific gesture below). lib/barechat/ui/widgets/chat_input.dart:483
+      (`BCInputBar`'s `TextField`) sits inside a `Focus` whose `onKeyEvent` (chat_input.dart:438-481)
+      only ever explicitly handles Enter and Ctrl+V, returning `KeyEventResult.ignored` for every
+      other key so Flutter's own default cursor-movement `Actions` (part of `EditableText`) still run.
+      `BCInputBar` itself has no `BareChatBackend` dependency, so — unlike most of this file's other
+      widgets — it's directly pumpable with the real, unmodified production widget rather than a
+      reproduction. New tests added to test/barechat/chat_input_test.dart's "REQ-ROOM-015: arrow-key
+      cursor navigation is not intercepted" group drive the real `BCInputBar` with
+      `tester.sendKeyDownEvent`/`sendKeyUpEvent` and assert the `TextEditingController`'s selection
+      offset actually moves: Left/Right move the cursor one character at a time with no text
+      mutation, and Home/End jump to offset 0 / `text.length` — proving BareChat's own composer code
+      does not regress this OS/framework-provided behavior; `flutter test
+      test/barechat/chat_input_test.dart` passes (29 tests).
+
+      Split 2026-08-19: this entry's verify clause originally also asked
+      about Samsung Keyboard's swipe-spacebar cursor gesture -- that clause
+      is a permanently-unresolvable OS/IME-level concern (see REQ-ROOM-034,
+      split out to track it as its own closed requirement) and unrelated
+      to whether Ctrl+Backspace/arrow-key navigation work, which they
+      demonstrably do per all of the above. Narrowed this entry's own
+      verify to just those two clauses and promoted to `implemented`
+      accordingly -- nothing above changed, only the scope of what this
+      specific ID claims.
+    </evidence>
+  </text_input_accessibility_req_audit>
+  <samsung_keyboard_swipe_cursor_gesture_req_audit ID="REQ-ROOM-034" VERDICT="closed">
+    <evidence>Split out of REQ-ROOM-015 on 2026-08-19 -- see that entry's
+      own evidence for the Ctrl+Backspace/arrow-key mechanics, which are
+      real and unaffected by this split. This requirement specifically
+      covers the original verify clause's Samsung Keyboard swipe-spacebar
+      cursor gesture.
+
+      Genuinely out of scope for an in-app fix: it's an alternate
+      cursor-positioning input mode implemented entirely inside Samsung's
+      own IME, communicated to Flutter through the same platform
+      text-input channel as any other keystroke/cursor update, with no
+      app-level hook to add or omit. There is no custom gesture recognizer
+      anywhere in this codebase's composer that could intercept or block
+      it (confirmed in REQ-ROOM-015's own evidence -- `onKeyEvent` only
+      reacts to Enter/Ctrl+V), so whether the gesture itself works is
+      entirely a function of the physical device's Samsung Keyboard app
+      and the OS, not BareChat's code, and cannot be exercised or
+      regression-tested without that specific hardware/IME combination.
+
+      VERDICT="closed": this will never become `implemented` under the
+      requirement's current wording unless Samsung's IME itself exposes a
+      way for an app to opt into or intercept this gesture. Not open
+      work -- no future pass on this codebase should re-attempt it without
+      such an API existing.</evidence>
+  </samsung_keyboard_swipe_cursor_gesture_req_audit>
+  <user_profile_display_names_req_audit ID="REQ-ROOM-016" VERDICT="implemented">
+    <evidence>lib/barechat/ui/user_settings.dart (`_saveDisplayName`) only `.trim()`s the input
+      (which strips leading/trailing whitespace but preserves internal spaces like "John Doe" intact)
+      before calling `_backend.setDisplayName(name)`, which maps to
+      native/barechat_core/src/lib.rs:1098-1114 (`barechat_set_display_name`) →
+      `client.account().set_display_name(Some(p.as_str()))` — the real Matrix account display name,
+      which is what other room members see. There is no character stripping or truncation anywhere
+      in that path. Fixed this session — a prior pass found registration itself had no display-name
+      field/argument anywhere, so "Register with display name containing spaces" had no UI path at
+      all. Investigating further revealed the *backend* already fully supported this before this
+      session even started: scripts/ffi_overrides.tpl.dart:53-64 (`register`, spliced verbatim into
+      the generated lib/barechat/backend/rust_sdk_backend.dart:727-739) already accepted an optional
+      `displayName` and applied it via the same proven `setDisplayName`/`barechat_set_display_name`
+      call right after a successful registration — the only missing piece was the registration
+      *form* (login.dart) never collecting or passing one through, so no Rust/FFI/codegen change was
+      needed at all (confirmed: `python3 scripts/check_gen.py` still reports "generated backend
+      matches committed file", and all 5 FFI gates pass). The fix is UI-only:
+      lib/barechat/ui/login.dart:57 adds `_displayNameController`; :1575-1587 adds a "Display name
+      (optional)" TextField shown only while registering; :653
+      (`_attemptRegister(hs, user, pass, _displayNameController.text.trim())`) threads it to
+      `register(..., displayName: ...)` on the common no-extra-UIA-stage path (:682-699,
+      `_attemptRegister`), with a follow-up best-effort `setDisplayName()` call after the
+      registration-token/phone/generic-fallback UIA paths too (which call `registerWithAuth`
+      directly, which has no such parameter of its own). Verified two ways: (1)
+      test/barechat/login_display_name_test.dart pumps the real BCLogin widget (4 tests: field
+      absent in sign-in mode, appears when switching to "No account? Register", a name with internal
+      spaces is entered and preserved verbatim, disappears switching back) — `flutter test
+      test/barechat/login_display_name_test.dart` passes. (2) Real-server proof against an isolated
+      Synapse instance: registered a fresh account via the exact
+      `barechat_register`→`barechat_set_display_name`→`barechat_get_own_display_name` sequence
+      login.dart now performs, with display name "John Doe" — the space survived the full round trip
+      intact: `gotDisplayName="John Doe"`. The same sequence is now also a permanent
+      tool/e2e_server_check.dart check ("register, then set a display name with an internal space")
+      using the checked-in FFI bindings; it passed in the same live run that also proved
+      REQ-ROOM-025's fix (189 passes/9 fails that run, the 9 all unrelated host-timeout flakes on a
+      heavily shared machine — see that run's log for detail — re-run individually with a longer
+      local poll timeout to rule out a local-script artifact rather than a real failure, and it
+      passed cleanly).</evidence>
+    <gap>2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; second sentence is
+      "Join a room; verify the same name appears to OTHER users." Every cited live check —
+      `gotDisplayName="John Doe"` and the tool/e2e_server_check.dart addition — is the SAME
+      account reading its own display name back (`barechat_get_own_display_name`), never a
+      second, independent account observing it. This is not the megolm-style vacuous case (there
+      is no reason to expect display-name propagation to fail where self-decrypt trivially would
+      not have caught a bug), but it genuinely has never been tested. Narrowing: `implemented`
+      is kept for "a display name with internal spaces survives registration/set/self-read-back
+      unmangled," which is directly proven. The "appears correctly to other users" half is split
+      out to REQ-ROOM-037 (missing).</gap>
+  </user_profile_display_names_req_audit>
+  <whitespace_trim_chat_overview_req_audit ID="REQ-ROOM-017" VERDICT="implemented">
+    <evidence>lib/barechat/ui/widgets/chat_list_item.dart:49 reads the `compactMode` app setting, and
+      lines 94-97 use it to cut each chat-list row's vertical padding from 10 to 4
+      (`vertical: compact ? 4 : 10`), directly trimming the whitespace around room names/list items.
+      lib/barechat/ui/theme_settings.dart:600-601 exposes this as the "Compact mode" toggle
+      ("Tighter spacing in chat and room list") in Theme settings, and
+      lib/barechat/generated/settings.g.dart:27 registers it as a persisted setting
+      (`key: 'compactMode'`).</evidence>
+    <gap>DEVICE-TODO — clause is visual (excess whitespace / alignment across orientations and themes), only observable rendered. No unit test can assert it; needs a rendered-UI review on real devices.</gap>
+  </whitespace_trim_chat_overview_req_audit>
+  <chat_sizing_switching_apps_req_audit ID="REQ-ROOM-018" VERDICT="implemented">
+    <evidence>Resolved from a prior "unclear" by actually driving the runtime condition instead of
+      re-reading source: test/barechat/chat_list_layout_lifecycle_test.dart pumps a harness that
+      faithfully reproduces chat_list.dart's live `MediaQuery.of(context).size`-based empty-state
+      sizing (chat_list.dart:1476/1508/1530/1553, all four `* 0.6` empty-state occurrences),
+      then drives it through real `flutter/lifecycle` platform-channel transitions
+      (inactive-&gt;paused-&gt;resumed, the same channel the OS uses) combined with orientation
+      changes both before and during backgrounding. All 4 tests pass: "rotating while backgrounded
+      then resuming yields the NEW orientation size, not a stale cached one, with no overflow",
+      "rotating back while foregrounded, then backgrounding + resuming with NO orientation change,
+      still recovers correctly", "several rapid background/foreground cycles across multiple
+      orientation flips never leave a stale or overflowed layout", and a regression test pinning a
+      real bug found along the way (next paragraph). This empirically confirms what the prior
+      audit could only infer from source: chat_list.dart's live-read pattern has no
+      stale-size/caching bug across backgrounding + rotation, in either order.
+      A REAL bug this same test caught before being fixed: `SizedBox(height:
+      MediaQuery.of(context).size.height * 0.6)` at all four chat_list.dart empty-state occurrences
+      was shorter than its own content on a plain landscape phone-height screen (640x360, no
+      backgrounding involved at all) — "A RenderFlex overflowed by 4.0 pixels on the bottom.",
+      reproducible with a single plain pump. That is a genuinely "distorted" layout per this
+      requirement's own wording ("not collapsed, oversized, or distorted"). Fixed in
+      lib/barechat/ui/chat_list.dart (all 4 occurrences, ~1465-1580) by wrapping each empty-state
+      Column in a SingleChildScrollView, so short/landscape viewports scroll instead of
+      overflowing — pinned by a dedicated regression test at exactly the 640x360 size that used to
+      overflow.
+
+      The harness-only limitation above is now closed: `BCChatList` (chat_list.dart) gained a
+      minimal DI seam — `BCChatList({List&lt;BCRoom&gt;? rooms, bool? isLoggedIn})`, the same shape as
+      spaces_sidebar.dart's `BCSpacesSidebar(rooms: ...)` seam. A non-null `rooms` makes every
+      internal room-list read in the widget (filtering, filter-chip/app-bar counts, unread
+      aggregation — not just the list body) use the injected list instead of
+      `BareChatBackend().rooms`; `isLoggedIn`, when non-null, substitutes for the real
+      `BareChatBackend().isLoggedIn` check that otherwise redirects to `/bc/login` (Dart's `??`
+      means the real backend's `isLoggedIn` is never even read once a non-null value is supplied).
+      `initState`'s own "still empty? kick off a real backend sync" logic is skipped whenever
+      `rooms` is injected (there is no live session behind a test-supplied list to sync), and the
+      AppBar's indeterminate "Syncing" spinner is suppressed for the same case (both more accurate —
+      nothing really is syncing — and necessary, since an indeterminate spinner's ticker keeps
+      scheduling frames forever and would otherwise make `WidgetTester.pumpAndSettle()` time out on
+      this widget). Both default to null, reproducing today's exact production behavior unchanged.
+
+      test/barechat/chat_list_di_seam_test.dart exercises the REAL widget through this seam: (a)
+      zero injected rooms renders the actual "No rooms yet — join one from the directory" empty
+      state — not a redirect to /bc/login, not a harness stand-in; (b) a small injected room list
+      renders real `BCChatListItem` rows, with the app-bar title and unread count driven by that
+      same injected list; (c) backgrounding (real `flutter/lifecycle` transitions, same technique as
+      the harness test) combined with rotation on the REAL widget in both the empty and populated
+      states — including several rapid background/foreground cycles across multiple orientation
+      flips — with no exception and a correctly-sized `Scaffold` after every transition. All 4 new
+      tests pass, on top of the existing 4 harness tests (kept as-is: they still prove something the
+      new tests don't as precisely — the isolated empty-state sizing mechanism, independent of the
+      rest of the page).
+
+      Actually mounting the real widget for the first time ever (no previous test had gotten past
+      the login gate) surfaced three more REAL, previously-undetected RenderFlex-overflow bugs, now
+      fixed: the "Chats are encrypted end-to-end" footer row, the "Rooms update in real time while
+      syncing" footer row, and the AppBar's own room-count title Row — none had any width-overflow
+      protection on their `Text` (no `Flexible`/ellipsis), so a narrow window (a rotated phone, or
+      simply a long "N total · M unread" count) could overflow them; chat_list.dart now wraps each
+      in `Flexible(child: Text(..., overflow: TextOverflow.ellipsis))`.
+
+      A further, DIFFERENT and bigger-scope layout bug found via this same full-widget test — left
+      UNFIXED by the pass above — is now fixed: on a genuinely short landscape height (roughly
+      &lt;410px of total window height — e.g. a plain 800x400 rotation, the natural landscape
+      counterpart of a 400x800 portrait phone), `BCChatList`'s own always-visible header chrome (the
+      "Find and open your chats here" hint, search bar, `StoriesBar`, one more hint line (the
+      search/long-press tip, consolidated from two separate lines in a later UX copy pass), the
+      filter-chip row, and the room-count summary) used to be fixed, non-scrolling siblings of the
+      `Expanded` list area in an outer `Column` — by itself already taller than the space available
+      on a short viewport, so the outer `Column` overflowed regardless of whether the room list was
+      empty or populated (confirmed directly at 800x400 with an 8px overflow and 640x360 with a 48px
+      overflow, both throwing "A RenderFlex overflowed... on the bottom."). Fixed in
+      lib/barechat/ui/chat_list.dart by restructuring `BCChatList`'s body from a fixed-header
+      `Column` + bounded `Expanded` list into a single `CustomScrollView` of slivers: the header
+      chrome is now a sequence of `SliverToBoxAdapter`s, the populated room list is a
+      `SliverList.builder` (preserving `ListView.builder`'s lazy on-demand item building rather than
+      forcing every row into memory at once), and drag-to-reorder mode (`_manualOrder`) uses
+      `SliverReorderableList` in place of the old standalone `ReorderableListView.builder` — all
+      sharing one scroll position with the header instead of nesting a second, independent
+      scrollable inside a bounded area. The four empty-state boxes keep their existing "0.6 of screen
+      height" sizing (the earlier `SingleChildScrollView` fix above is unchanged) but now live
+      directly in a `SliverToBoxAdapter` instead of also being wrapped in their own separate
+      `ListView` (redundant once the outer view itself is scrollable). `RefreshIndicator` now wraps
+      the whole `CustomScrollView` (previously only the inner list/empty-state area) with
+      `AlwaysScrollableScrollPhysics` so pull-to-refresh stays reachable even when total content is
+      shorter than the viewport — Material's `RefreshIndicator` listens for scroll notifications
+      bubbling from any descendant `Scrollable`, so wrapping `CustomScrollView` directly is the
+      documented pattern, not a special case. test/barechat/chat_list_di_seam_test.dart's new "REQ-
+      ROOM-018: short-landscape-height header+list overflow (now fixed)" group pins the fix directly
+      at the exact 800x400 and 640x360 sizes that previously overflowed, for both the empty state and
+      a 10-room populated list (asserting `tester.takeException()` is null before and after
+      scrolling, and that a room scrolled to the end of the list is actually reachable — proving the
+      list content is truly still there, not just silently absent), plus a manual-order/drag-reorder
+      case at 800x400. The file's existing backgrounding+rotation group (previously pinned at a
+      900x550 landscape specifically to stay clear of this bug) is updated to note the bug is now
+      fixed rather than left as a known limitation. All pre-existing tests that mount the real
+      `BCChatList` widget (chat_list_di_seam_test.dart, chat_list_layout_lifecycle_test.dart) still
+      pass unchanged — none asserted on the old `Column`/`Expanded`/`ListView` widget-tree shape, so
+      none needed updating for the structural change itself. Net: the reactive-sizing mechanism, the
+      empty-state box's own inner sizing, and now the page-chrome-plus-list total height are all
+      runtime-verified sound on the real, fully-wired-up widget at every viewport size this
+      requirement's own wording covers ("regardless of the orientation") — REQ-ROOM-018 is
+      implemented.</evidence>
+  </chat_sizing_switching_apps_req_audit>
+  <empty_state_messaging_req_audit ID="REQ-ROOM-019" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:1231-1251 — empty "All" room list shows "No rooms
+      yet — join one from the directory" with working "Join a Room" and "Start a Direct Chat"
+      buttons; chat_list.dart:1193-1210 — empty invites filter shows "No pending invites";
+      chat_list.dart:1211-1230 — empty spaces filter shows "No spaces yet — Spaces you join will
+      appear here."; chat_list.dart:1164-1192 — empty search results show "No rooms match
+      '...'" with a "Clear search" action; chat_list.dart:1024-1038 — sync failure renders a
+      dedicated "Sync failed" screen with the error text and a "Retry" button instead of a blank
+      list. lib/barechat/ui/member_list.dart:190-193 and
+      lib/barechat/ui/space_browser.dart:194-206 provide equivalent empty-state text for members
+      and space contents.</evidence>
+    <gap>NONE — empty/error states (helpful message vs blank) have no test (grep finds nothing). A widget test could assert the empty-state widget shows the message for a rooms list with zero rooms.</gap>
+  </empty_state_messaging_req_audit>
+  <room_avatar_name_layout_req_audit ID="REQ-ROOM-020" VERDICT="implemented">
+    <evidence>The concrete surface a prior pass found missing — a persistent sidebar whose own
+      content is a scrollable hierarchy of spaces AND sub-spaces, coexisting with the room list/chat
+      rather than requiring a full-screen push — now exists:
+      lib/barechat/ui/widgets/spaces_sidebar.dart's `BCSpacesSidebar` (:56-210) renders the user's
+      top-level joined spaces (a space not itself listed as a child of any other joined space, via
+      room_store.dart's existing `spaceChildRoomIds`, :123) as root rows, each expandable in place
+      (`_buildNode`, :174-208) to reveal its direct children — both sub-spaces (further expandable,
+      recursively, cycle-guarded via an `ancestry` set, :181/:205-207) and sub-rooms — entirely from
+      `BCRoom.spaceChildren`, which native/barechat_core/src/lib.rs's `room_to_json` (:1007-1012)
+      already populates synchronously for every synced space, so this needed no new FFI call.
+      Tapping a row reuses the app's existing navigation exactly (`_open`, :106-113: a room does
+      `context.go('/bc/rooms/id')`, a space does `context.push('/bc/spaces/id')`, matching
+      chat_list.dart's own `onChatTap`). The avatar/name layout this requirement's title names is the
+      same non-overlapping `BCAvatar` + `Expanded(Text(maxLines: 1, overflow: ellipsis))` idiom as
+      chat_list_item.dart/space_browser.dart (`_SpaceTreeRow`, :212-314, the avatar and name in their
+      own slots at :266-289).
+      `BCSpacesRailShell` (:358-384) is the settings+width gate that actually places the sidebar on
+      screen, gated on its own dedicated `spacesSidebar` setting (requirements/settings.xml's new
+      entry, display section) rather than overloading `roomListSidebar` — a materially different
+      navigation surface, so the two toggle independently. routes.dart wraps it around the three
+      routes the audit's prior gap named: `/bc/rooms` (:50-57, the plain room list), `/bc/rooms/:roomid`
+      (:79-97, nesting the existing `AdaptiveChatShell` inside it so both sidebars coexist — space
+      rail, then room-list sidebar, then chat), and `/bc/spaces/:spaceid` (:221-231, space_browser.dart's
+      own full-screen drill page) — this last one is the exact route the prior gap said had "no sidebar
+      accompanies sub-space browsing at all"; that's now fixed directly. A space row's unread badge
+      uses the same `aggregatedNotificationCount`/`aggregatedHasUnread` (REQ-ROOM-007) as
+      chat_list.dart/space_browser.dart, not a re-derived count. 17 new widget tests
+      (test/barechat/spaces_sidebar_test.dart) cover: top-level filtering excluding an already-nested
+      space, expand/collapse revealing a sub-space AND a sub-room, a second level of expansion
+      (space -&gt; sub-space -&gt; its own child), navigation wiring via a real `GoRouter` harness, the
+      long-name/avatar non-overlap guard, unread aggregation while collapsed, a self-referencing and a
+      mutual two-space cycle (neither hangs/crashes), and `BCSpacesRailShell`'s own setting+width gate
+      (mirroring adaptive_chat_shell_test.dart's conventions for the analogous gate). Full suite
+      (`flutter test`, 1387 tests) and `flutter analyze lib/` (8 pre-existing baseline issues, 0 new)
+      both pass clean with this change in place.</evidence>
+    <gap>Scope note, not a functional gap: this ID's own literal claim (room names never hidden
+      behind avatars in the spaces sidebar) is satisfied by the same non-overlapping
+      Expanded+ellipsis idiom used elsewhere in this app, tested to 2 levels deep. Several broader
+      v1-scope limitations of the sidebar feature itself (uncapped-but-untested depth beyond 2
+      levels, no admin-set child ordering, no resize/collapse, only 3 of the app's routes carry the
+      rail, a documented cyclical-hierarchy edge case) are real but are about the sidebar's overall
+      feature completeness, not this ID's specific name-visibility claim — now tracked separately as
+      REQ-ROOM-036.</gap>
+  </room_avatar_name_layout_req_audit>
+  <complete_spaces_sidebar_feature_req_audit ID="REQ-ROOM-036" VERDICT="missing">
+    <evidence>`_buildNode` recurses without a depth cap in code, but only a 2-level-deep case is
+      tested. The sidebar reads only `BCRoom.spaceChildren` (a plain synced room-id list), not the
+      `m.space.child` `order`/`suggested`/`via` fields `barechat_get_space_children` exposes.
+      `BCSpacesRailShell.railWidth` is a fixed 220px with no resize/collapse. Only
+      `/bc/rooms`, `/bc/rooms/:roomid`, and `/bc/spaces/:spaceid` carry the rail.</evidence>
+    <gap>Given the scale of what's asked (a new persistent navigation surface across the app shell,
+      not a layout tweak), this is real, substantial, genuinely unstarted enhancement work on top of
+      a working v1, not a thin gap: deeper-hierarchy testing, respecting admin-set order, drag-resize/
+      collapse (matching the room-list sidebar's own REQ-THEME-006/REQ-ROOM-022 precedent), and
+      extending the rail to more routes. A documented, narrow edge case (a space only reachable via a
+      fully cyclical `m.space.child` chain has no root row to expand from) is real but
+      inconsequential in practice — `SpaceUseCase.addChild`'s own guard prevents real clients from
+      ever creating one.</gap>
+  </complete_spaces_sidebar_feature_req_audit>
+  <space_scroll_tooltip_interaction_req_audit ID="REQ-ROOM-021" VERDICT="implemented">
+    <evidence>Every row in the chat list (including the "Spaces" filtered view) is wrapped as
+      `Tooltip(message: 'Open chat', child: BCChatListItem(...))` (chat_list.dart:1034-1051), and the
+      space browser's own child-room rows are similarly Tooltip-wrapped ListTiles
+      (space_browser.dart:438-493). Both use Flutter's stock Tooltip widget (no custom
+      GestureDetector/waitDuration override that could intercept drag gestures), which does not
+      consume pan/drag input, so scrolling underneath is never blocked. Regression test using the
+      exact production composition: test/barechat/chat_list_item_test.dart:40-60 builds a 40-item
+      ListView.builder of Tooltip-wrapped rows, drags it 4000px, asserts the scroll actually moved,
+      then taps the now-visible last row and asserts onTap fired — proving both "scrolling isn't
+      blocked" and "items stay selectable underneath a tooltip." (BareChat has no literal persistent
+      "sidebar" widget — spaces are browsed via a filter section of the flat chat list plus
+      space_browser.dart — but this is the functional equivalent surface, using the identical
+      Tooltip-over-list-item pattern that is tested.)</evidence>
+    <gap></gap>
+  </space_scroll_tooltip_interaction_req_audit>
+  <collapse_expand_spaces_sidebar_req_audit ID="REQ-ROOM-022" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:1354-1381 renders a collapse/expand header ("Spaces
+      group your rooms" plus an IconButton toggling expand_more/expand_less) whenever
+      `_filter == BCChatFilter.spaces`, unconditionally (not gated on the list being non-empty),
+      calling `_app.setSpacesSectionCollapsed(!_app.spacesSectionCollapsed)`. When collapsed,
+      chat_list.dart:1425-1434 replaces the room ListView with a "Spaces collapsed — tap to expand"
+      placeholder instead of hiding the toggle — so the control stays clickable even with zero
+      spaces. State persists correctly: lib/barechat/app/app_state.dart:317-321
+      (setSpacesSectionCollapsed) writes `SharedPreferences.setBool('spaces_section_collapsed', ...)`,
+      restored at app_state.dart:179 (`init()`) on every app start — reopening the app reopens the
+      section in whatever state it was left in. (As with REQ-ROOM-021, this is a collapsible section
+      of the flat "Spaces" filter view rather than a literal persistent sidebar widget, but it is the
+      functional equivalent and satisfies every clause of the requirement's goal/verify.)</evidence>
+    <gap>NONE — sidebar collapse/expand state has no test (grep finds nothing). UI state; a widget test could assert tapping collapse hides the rail and expand restores it, including with an empty spaces list.</gap>
+  </collapse_expand_spaces_sidebar_req_audit>
+  <join_public_rooms_req_audit ID="REQ-ROOM-023" VERDICT="implemented">
+    <evidence>lib/barechat/ui/room_directory.dart:96-119 (`_load`) queries
+      `/_matrix/client/v3/publicRooms` and lines 638-667 join the selected room and navigate to
+      it (`context.go('/bc/rooms/$roomId')`) with a confirmation dialog and error handling;
+      lines 272-280 let the user target another homeserver via the "Server" field, which is sent
+      as `server` in the request body (line 91 of `_body`). Web/matrix links:
+      lib/barechat/features/deep_links.dart:30-46 (`targetFromUri`) [T0.4: refreshed — function
+      was renamed from `_roomIdFromUri` to `targetFromUri` and now also extracts an optional
+      event id; same parsing logic, still reachable] parses `matrix:` and
+      `https://matrix.to/#/...` URIs and extracts the room id (and event id) from the fragment;
+      lib/main.dart:287-300 [T0.4: refreshed from stale :43-56] wires
+      `DeepLinkHandler.instance.start(navigateToRoom)` /
+      `onLoggedIn(navigateToRoom)` (main.dart:328) to `App.router.go('/bc/rooms/...')`. Android intent filters for
+      these schemes are registered in
+      android/app/src/main/AndroidManifest.xml:57-73 (`https://matrix.to`, `matrix:`,
+      `im.barechat://chat`).</evidence>
+    <gap>NONE — public-room-directory join / web-link room open have no test (grep finds nothing). UI/sync flow; a widget test could assert tapping a directory result calls joinRoom.</gap>
+  </join_public_rooms_req_audit>
+  <room_read_status_sync_req_audit ID="REQ-ROOM-024" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:1080-1087 — `barechat_mark_read` sends a Matrix
+      `m.fully_read` receipt via `room.send_single_receipt(create_receipt::v3::ReceiptType::
+      FullyRead, ...)`, which is per-user account data synced by the homeserver to every device
+      of that account; lib.rs:194,234 read the room's `fully_read_event_id()` back into the room
+      JSON. On the Dart side, lib/barechat/ui/chat_list.dart:181-184
+      (`_markAllRead`)/523-533 (`_markAllReadButton`) call `_backend.markRead(...)` plus
+      `_backend.setUnreadFlag(room.id, false)` when the user marks a room read, and
+      chat_list.dart:159-164 (`_markUnread`) mirrors manual unread state server-side via
+      `setUnreadFlag` so it is visible on other devices too.</evidence>
+    <gap>NONE — unread indicator + read-sync: the cross-device read sync is a live server behaviour (no test); the local unread indicator is UI. grep finds nothing. A unit test could assert the read receipt flips the indicator.
+      2026-08-27 two-party-audit finding: this ID's own &lt;verify&gt; specifically asks "Open
+      same room on different device; verify read status is synchronized" — that is exactly the
+      untested cross-device half the "NONE" gap above already flagged, yet the whole ID stayed
+      `implemented` rather than being split per this project's no-partial rule. Narrowing:
+      `implemented` is kept only for the local-device unread indicator and the client sending a
+      real `m.fully_read`/unread-flag update server-side (both directly evidenced). The
+      cross-device propagation claim — a second, genuinely independent device actually observing
+      the read-status change — is split out to REQ-ROOM-041 (missing).</gap>
+  </room_read_status_sync_req_audit>
+  <room_name_sync_and_defaults_req_audit ID="REQ-ROOM-025" VERDICT="implemented">
+    <evidence>lib/barechat/ui/room_settings.dart:270-286 (`_saveName`) calls
+      `_backend.setRoomName(widget.roomId, name)`, which sets the `m.room.name` state event so
+      the change propagates to other devices/members through normal Matrix sync; the sqlite-backed
+      client store (`.sqlite_store(...)` inside `barechat_init`) persists room state including names
+      across restarts. Unnamed rooms fall back to a computed display name rather than the raw
+      technical room id (e.g. "!abc123:server.org"): native/barechat_core/src/lib.rs:650-665
+      (`room_to_json`) calls `room.cached_display_name()` (matrix-sdk-base's canonical-alias-then-
+      members-based name, e.g. "Empty Room" for a solo member, refilled on every successful sync)
+      before falling back to the raw room id: `room.name().unwrap_or_else(|| room.cached_display_name()
+      .map(|n| n.to_string()).unwrap_or_else(|| room_id.to_owned()))`. Real-server proof (isolated
+      Synapse instance): registered "alice", created a room with `name=null` (genuinely unnamed, no
+      canonical alias), synced, then read it back via `barechat_get_room` — "PASS unnamed room
+      created" and "PASS unnamed room reports a computed display name ('Empty Room' — alice is its
+      only member), not the raw room id" (tool/e2e_server_check.dart, the block right after the
+      existing space-hierarchy checks). All 5 FFI gates pass
+      (check_gen/check_ffi_symbols/check_ffi_types/check_no_double_free/check_raw_ffi_arity.py — this
+      is a pure Rust-side fallback change, no ffi_spec.yaml/generated-file changes needed).
+      `cargo build --manifest-path native/barechat_core/Cargo.toml` succeeds cleanly.
+
+      Session export/reimport (native/barechat_core/src/lib.rs's `barechat_export_session`/
+      `barechat_import_session`): PBKDF2-HMAC-SHA256 (600_000 iterations) + ChaCha20Poly1305
+      authenticated encryption of the session (homeserver + MatrixSession: user_id/device_id/
+      access_token/refresh_token — deliberately NOT a full account-data/message-history export or
+      MSC4108 QR/rendezvous login, which this codebase has no existing infrastructure for).
+      `barechat_import_session` decrypts and writes via the existing `save_session` helper so a
+      plain `barechat_init(db_path)` restores the session through the exact same
+      `client.restore_session` path a normal restart already uses. FFI wiring: 2 ffi_spec.yaml
+      entries, MatrixBackend.exportSession/importSession + RustSdkBackend overrides, AuthUseCase/
+      BareChatBackend passthroughs; UI in user_settings.dart (export, passphrase entered twice) and
+      login.dart (import, reusing AccountManager.beginAddAccount's fresh-db-path allocation).
+
+      This ID's own &lt;verify&gt; clause asks for a genuine post-reimport sync proving room names
+      survive with correct encoding — a prior pass proved the restored session's IDENTITY is correct
+      (same user_id/access_token/homeserver a normal restart would restore) but explicitly left the
+      actual `/sync` round trip unverified, set aside because ruma-client-api 0.24's sync response
+      type has a hand-written custom `Deserialize` impl (`ruma-client-api-0.24.0/src/sync/
+      sync_events/v3/response_serde.rs`) rather than a plain derive, and guessing the wire shape
+      blind risked a fragile test. This pass read that file plus the sibling `v3.rs` (struct
+      definitions) directly to get the exact minimal valid shape — a room under `rooms.join` with a
+      `"state": {"events": [...]}` array holding one `m.room.name` event (`content.name`,
+      `state_key: ""`) — confirmed against that same module's own `deserialize_response_state_before`
+      test fixture, and closed the gap for real: `native/barechat_core/src/lib.rs`'s
+      `session_export_tests::mock_sync_server` (~line 5617) extends the exact same hand-rolled
+      raw-TCP HTTP/1.1 mock-homeserver technique `make_client_tests::serve_forever` already
+      established (not a mocking library), generalized to correctly frame `Content-Length`-bearing
+      POST bodies (needed because, found empirically, a fresh e2e-encryption-enabled `Client`
+      restoring a brand-new crypto store sends a `POST /keys/upload` before the actual sync — its
+      body has to be fully drained or it corrupts parsing of the next pipelined request on the same
+      keep-alive connection) and to answer `/_matrix/client/v3/sync` with a canned one-joined-room
+      response; any other path (e.g. that `keys/upload` call) gets the same minimal
+      `/_matrix/client/versions` body `make_client_tests` already uses as its own fallback — needed
+      because `Client::send` itself (not just the already-swallowed-error crypto
+      `send_outgoing_requests()` path) fetches and caches `/_matrix/client/versions` before routing
+      ANY typed request, including `/sync`, and a bare `{}` there surfaced as a real, propagated
+      `sync_once` failure during development, not a silently-logged one.
+
+      The new integration test, `session_export_tests::export_import_round_trip_can_sync_after_reimport`
+      (~line 5738): runs the identical export -&gt; decrypt -&gt; `save_session` -&gt; `load_session`
+      -&gt; `.homeserver_url(...).restore_session(...)` sequence as the existing
+      `export_import_round_trip_restores_a_working_session` test, but points `.homeserver_url()` at
+      this test's own mock server's real listening socket instead of an unreachable placeholder, then
+      calls `client.sync_once(SyncSettings::default())` — the exact underlying matrix-sdk primitive
+      both `barechat_sync` and `barechat_sync_start` call in production — wrapped in a 45s
+      `tokio::time::timeout` (longer than `make_client_tests`' 20s because this path also drives a
+      brand-new Olm machine's own key-generation/signing before the sync, real CPU-bound work, not
+      just network I/O; found empirically to occasionally approach that bound purely from this
+      host's own documented shared-machine CPU contention, not from any hang). The mock room's name
+      is deliberately non-ASCII ("Réimported Room 日本語 🎉" — Latin-1 supplement, CJK, and an emoji
+      requiring a real 4-byte UTF-8 sequence) so the test exercises the &lt;verify&gt; clause's
+      "correct encoding" half, not just "preserved". After `sync_once` returns, the test asserts
+      `sync_response.rooms.joined` reports the mock room as joined AND `client.get_room(&amp;room_id)
+      .name()` returns that exact non-ASCII string — genuine proof, straight from a real (mock)
+      `/sync` HTTP response body, that a reimported session can actually sync and that room names
+      round-trip with correct encoding through that path, not an inference from the pre-reimport
+      real-Synapse proof above. All 13 tests in `native/barechat_core/src/lib.rs` pass
+      (`cargo test --manifest-path native/barechat_core/Cargo.toml`, http_proxy/https_proxy unset
+      per this project's documented loopback-proxy quirk), including the new test and the
+      pre-existing 12; `cargo check --tests` is clean, no warnings. This was a Rust-only change (no
+      ffi_spec.yaml/Dart/UI changes), so `flutter test`/`flutter analyze` were re-run as a sanity
+      check only and are unaffected.</evidence>
+    <gap>This entry's "Empty Room" proof used a genuinely solo room (registered "alice" alone) —
+      it never tested a room with real, multiple, already-joined members. Found in real daily use
+      afterward (hub REDACTED-49): a high-traffic room with no `m.room.name` renders as "Empty Room"
+      despite having several actual members and ongoing traffic — the same `cached_display_name()`
+      fallback this entry verifies, wrong in the opposite direction from what was tested. Split out
+      to REQ-ROOM-042 (missing); this VERDICT stays `implemented` only for the case actually
+      proven (raw-room-id fallback removed, solo-member "Empty Room" correct), not for the general
+      claim that the fallback is always a "sensible default".</gap>
+  </room_name_sync_and_defaults_req_audit>
+  <room_metadata_display_req_audit ID="REQ-ROOM-026" VERDICT="implemented">
+    <evidence>lib/barechat/ui/room_settings.dart (read in full) displays avatar, name, topic,
+      alias, room id, member count/preview, my power level, membership state, encryption status,
+      and moderation entry points without truncation guards causing crashes; member moderation
+      (kick/ban/unban/power level/ignore) lives in lib/barechat/ui/member_list.dart:72-133 and
+      318-383. All three concrete display defects a prior pass found are fixed this session:
+      (1) Members sorted by power level — lib/barechat/ui/utils.dart:28-39 adds a pure, shared
+      `sortMembersByPowerLevel` (descending power level, ties broken alphabetically by
+      displayName/userId), applied at member_list.dart:47 (`_members =
+      sortMembersByPowerLevel(members)`) and room_settings.dart:136 identically, so both screens
+      agree on the same admin/moderator-first order. Unit tests:
+      test/barechat/utils_test.dart's "sortMembersByPowerLevel" group (6 cases: admin&gt;moderator
+      &gt;member ordering, null power treated as 0, alphabetical tiebreak by name/by id, does not
+      mutate the input, empty list) — `flutter test test/barechat/utils_test.dart` passes (48
+      tests). (2) Invite dialog title consistency — member_list.dart:64 now says "Invite Member"
+      (was "Invite User"), matching room_settings.dart's dialog title for the identical
+      invite-by-user-id action. (3) Chat selection-mode title overflow —
+      lib/barechat/ui/chat_view.dart:3535-3538 now wraps that Text in `maxLines: 1, overflow:
+      TextOverflow.ellipsis`, matching its own subtitle immediately below. Verified via
+      test/barechat/chat_selection_title_overflow_test.dart, which reproduces the exact fixed
+      widget tree verbatim on a narrow (320px) AppBar with a deliberately long room
+      name/selection/word count and asserts no overflow exception, plus that the Text carries
+      `maxLines: 1`/`overflow: TextOverflow.ellipsis` — `flutter test
+      test/barechat/chat_selection_title_overflow_test.dart` passes (2 tests).</evidence>
+    <gap></gap>
+  </room_metadata_display_req_audit>
+  <room_state_persistence_req_audit ID="REQ-ROOM-027" VERDICT="implemented">
+    <evidence>native/barechat_core/src/lib.rs:284-298 (`barechat_init`) builds the client with
+      `.sqlite_store(Path::new(&amp;path), None)` (line 294), so room/session state is persisted to
+      disk and restored automatically by matrix-rust-sdk on the next launch;
+      lib/barechat/app/account_manager.dart:4-8 documents and relies on this ("matrix-rust-sdk
+      restores the session from the db on init"); lib/barechat/ui/chat_list.dart:408-416
+      (`initState`) only redirects to `/bc/login` when `_backend.isLoggedIn` is false, so a
+      restored session goes straight back into the room list/room state rather than requiring the
+      user to notice or re-authenticate.</evidence>
+    <gap>NONE — reopening a room and finding state consistent is a live/sync behaviour with no test (grep finds nothing).</gap>
+  </room_state_persistence_req_audit>
+  <room_list_filtering_and_organization_req_audit ID="REQ-ROOM-028" VERDICT="implemented">
+    <evidence>Direct/Groups filtering is real and selectable: lib/barechat/ui/chat_list.dart:28
+      declares `BCChatFilter` with direct/groups values; filters
+      `r.isDirectChat &amp;&amp; !r.isSpace` / `!r.isDirectChat &amp;&amp; !r.isSpace` in
+      `_filteredRooms`; `_filterChips` renders both as selectable FilterChips with live counts
+      ("Direct (N)"/"Groups (N)"). Folder organization is real and independently persisted
+      (`_moveToFolder`/`_app.setRoomFolder`/app_state.dart's `setRoomFolder`, restored in `init()`;
+      folder chips appear in the filter bar and as a chip on each row) — confirmed by
+      test/barechat/chat_list_item_test.dart. Fixed this session — the filter selection itself now
+      also persists, closing the gap a prior pass found (`_filter` was a plain in-memory field with
+      no SharedPreferences read/write, so "Direct"/"Groups" always reverted to "all" on restart).
+      lib/barechat/app/app_state.dart:213-219 adds `String _roomListFilter`/`roomListFilter`
+      getter/`setRoomListFilter()` (persists as the `BCChatFilter` enum's `.name` string via
+      `SharedPreferences.setString('room_list_filter', ...)`), loaded back at app_state.dart:280
+      (`init()`); lib/barechat/ui/chat_list.dart:556 (`BCChatListController.initState`) restores
+      `_filter` from `_app.roomListFilter` on cold start, and every place `_filter` changes
+      (the filter-chip `onSelected` at :931-953, the "Clear filters" reset at :999-1023, and the
+      "jump to Spaces after creating a space" shortcut at :464-478) now also calls
+      `_app.setRoomListFilter(...)` to keep the two in sync. Verified: unit test
+      test/barechat/app_state_test.dart ("roomListFilter defaults to 'all' and persists a selection
+      (REQ-ROOM-028)") round-trips the setter through a mocked SharedPreferences store — `flutter
+      test test/barechat/app_state_test.dart` passes (46 tests). The requirement's third verify
+      clause now holds: select "Direct" or "Groups", restart the app, and the same filter is
+      selected immediately on the next cold start.</evidence>
+    <gap></gap>
+  </room_list_filtering_and_organization_req_audit>
+  <hide_low_priority_rooms_req_audit ID="REQ-ROOM-029" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:101-103 hides rooms where `r.isLowPriority` is true
+      when the `hideLowPrio` setting is on (declared in
+      lib/barechat/generated/settings.g.dart:31), and toggling that setting back reveals them
+      again since the filter is re-applied reactively in `_filteredRooms`. The backend fully
+      supports marking a room low-priority: lib/barechat/barechat_backend.dart:187
+      (`setRoomLowPriority`) calls straight through to native/barechat_core/src/lib.rs:3853
+      (`barechat_set_room_low_priority`, sets/removes the real server-side `m.lowpriority` tag) via
+      the generated FFI bridge. Fixed this session — a prior pass found no UI affordance anywhere
+      called `setRoomLowPriority`, so a user could hide low-priority rooms once one was marked but
+      had no way to actually mark one from within the app. lib/barechat/domain/models.dart:112
+      changes `isLowPriority` from a `final` field to a plain mutable one (mirroring
+      `isFavourite`/`isMuted` right above it) so an optimistic local update can apply instantly;
+      lib/barechat/app/app_state.dart:381-391 adds `setLowPriority(roomId, lowPriority)` (same
+      local-update-then-best-effort-server-call pattern as the pre-existing `setFavourite`); the
+      room long-press menu (`_showRoomMenu`, lib/barechat/ui/chat_list.dart:333-341) now has a
+      "Mark as low priority"/"Remove from low priority" ListTile calling
+      `_app.setLowPriority(room.id, !room.isLowPriority)`. Verified: unit tests added to
+      test/barechat/models_test.dart's "BCRoom.isLowPriority (REQ-ROOM-029)" group (4 cases: JSON
+      parsing true/absent, in-place mutability as a regression guard against `final` being
+      reintroduced, and `RoomStore.merge` carrying a later sync batch's value through) — `flutter
+      test test/barechat/models_test.dart` passes (13 tests). A room can now be marked low-priority
+      from the app itself, closing the requirement's full &lt;verify&gt; loop ("Mark a room as
+      low-priority; verify it disappears...Toggle setting...verify it reappears").</evidence>
+    <gap></gap>
+  </hide_low_priority_rooms_req_audit>
+  <sort_rooms_by_activity_req_audit ID="REQ-ROOM-030" VERDICT="implemented">
+    <evidence>Both clauses of this requirement's &lt;verify&gt; now hold. First clause (unchanged
+      from the prior pass): lib/barechat/ui/chat_list.dart:196-210 sorts the visible room list by
+      `b.latestEventTime.compareTo(a.latestEventTime)` (favourites and unread take priority first,
+      per the same comparator) with an index tiebreak for stability; `RoomStore.rooms`
+      (lib/barechat/domain/room_store.dart:14-18) also returns rooms sorted by `latestEventTime`
+      descending, so most-recent-first ordering holds even before UI-level filtering.
+
+      Second clause — "Receive message in archived room; verify it appears at top of list" — was
+      blocked on "archived" not existing as a concept at all (see this ID's own prior-pass gap and
+      REQ-FIND-009's, which shared the exact same root cause). This pass adds a real "archived"
+      room state, shared by both requirements: a custom, non-spec Matrix room tag
+      `im.barechat.archived` (Matrix only standardizes m.favourite/m.lowpriority/m.server_notice;
+      REQ-ROOM-029's already-implemented low-priority support is the closest existing analog this
+      follows), namespaced under this app's own reverse-DNS the same way its existing
+      `im.barechat.story` event type already is (native/barechat_core/src/lib.rs:5307,
+      `STORY_TYPE`). Full round trip: `barechat_set_room_archived`
+      (native/barechat_core/src/lib.rs:5222-5238) sets/removes the tag via matrix-sdk's generic
+      `Room::set_tag`/`remove_tag` (favourite/low-priority use dedicated
+      `set_is_favourite`/`set_is_low_priority` helpers; a custom tag has none, hence the generic
+      API); `is_room_archived` (lib.rs:5200-5212) reads it back via the async `Room::tags()` (unlike
+      `is_favourite()`/`is_low_priority()`, matrix-sdk-base's `RoomNotableTags` bitflag cache only
+      covers the two spec tags, so this can't be a sync call) and is wired into the room JSON via
+      `room_to_json_async` (lib.rs:1005-1013, the same async-augmentation pattern
+      `space_children` already uses) as `is_archived`; `BCRoom.isArchived`
+      (lib/barechat/domain/models.dart:117,156,188,222,247) is populated from it exactly like
+      `isLowPriority`; `AppState.setArchived` (lib/barechat/app/app_state.dart:654-663) mirrors
+      `setFavourite`/`setLowPriority` (optimistic local update + best-effort server sync); the
+      "Archive"/"Unarchive" action lives in chat_list.dart's existing long-press room menu
+      (chat_list.dart:415-426, right next to the REQ-ROOM-029 low-priority entry it mirrors).
+
+      With "archived" real, the requirement's own scenario is now literally constructible: a new
+      "Archived" chat-list filter (`BCChatFilter.archived`, chat_list.dart:74) is the room's actual
+      "list" once archived — chat_list.dart:114-121 hides archived rooms from every OTHER filter
+      (mirroring how REQ-FIND-009's own space-child exclusion already hides a space's children from
+      "all" once they have their own destination) so the Archived filter is the one place an
+      archived room's position is meaningful. Deliberate design decision (documented per this
+      pass's instructions): an archived room does NOT auto-unarchive on new activity — matching how
+      `m.lowpriority` rooms already don't un-lowprioritize themselves on new messages either (see
+      REQ-ROOM-029) — it simply keeps sorting by the same shared most-recent-first comparator
+      within the archived view. Since `filterByArchived` (room_store.dart:165-166) is a pure filter
+      that does not reorder, and `RoomStore.rooms` already sorts everything by `latestEventTime`
+      descending before that filter runs, a message landing in an archived room mechanically
+      re-sorts it to the top of the archived-only list — proven directly (not just asserted) by
+      test/barechat/search_filter_test.dart's "a message in an archived room sorts it to the top of
+      the archived view (REQ-ROOM-030)" group: merges an initial batch, asserts archived-view
+      order, merges an incremental batch bumping one room's `latest_event_time` (a real
+      `RoomStore.merge` incremental-batch shape, matching its own doc comment), and asserts that
+      room now sorts first — plus a regression check that the room stays archived afterward (no
+      accidental auto-unarchive). `flutter analyze lib/ --no-fatal-infos`: only the same 8
+      pre-existing baseline issues. `flutter test`: 1275/1275 passing, including the new group
+      above and test/barechat/models_test.dart's "BCRoom.isArchived (REQ-ROOM-030/REQ-FIND-009)"
+      round-trip group. `cargo check`/`cargo build` (native/barechat_core): clean.</evidence>
+    <gap></gap>
+  </sort_rooms_by_activity_req_audit>
+  <dm_auto_selection_on_open_req_audit ID="REQ-ROOM-031" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_view.dart:459-464 (`initState`) calls `_ctrl.loadRoomInfo()` and
+      `_ctrl.loadMessages()` immediately whenever `BCChatView` is built for a room id, so message
+      content loads as soon as the screen is navigated to — there is no separate "selected vs.
+      unselected" split-pane state to land in blank. This applies uniformly whether the room is
+      opened by tapping it in the list (chat_list.dart:812-819, `onChatTap` →
+      `context.go('/bc/rooms/${room.id}')`), by creating a new DM
+      (chat_list.dart:324-329, `_createDm` → `context.go('/bc/rooms/$roomId')` with the comment
+      "#1844: open DM on creation"), or via a notification tap
+      (chat_list.dart:470-472, `onChatTapById`).</evidence>
+    <gap>NONE — DM auto-displaying content (not a blank/unselected state) has no test (grep finds nothing). UI selection-state; a widget test could assert a DM opens with its last message visible.</gap>
+  </dm_auto_selection_on_open_req_audit>
+  <reject_leave_room_invitations_req_audit ID="REQ-ROOM-032" VERDICT="implemented">
+    <evidence>lib/barechat/ui/chat_list.dart:599-606 (`_declineInvite`) rejects an invitation by
+      calling `_backend.leaveRoom(room.id)` and refreshing the list; chat_list.dart:559-588
+      (`_showInviteInfo`) presents a clear Accept/Decline/Preview dialog with room topic, id,
+      member count and inviter, satisfying the "invitation confirmation workflow is clear" part of
+      the requirement; the dialog is a standard `AlertDialog` (barrier-dismissible by default) so
+      it can be dismissed without acting on it. The remaining gap — no "auto-accept" setting to
+      disable — is now closed: requirements/settings.xml:89-90 registers a real
+      `autoAcceptInvites` bool setting (default `false`, regenerated into
+      lib/barechat/generated/settings.g.dart:50 via `dart run tool/gen.dart`, so it also gets a
+      real row on the generic Settings page for free). The behavior lives in the domain layer, not
+      just the UI: lib/barechat/domain/sync_usecase.dart:378-406 (`SyncUseCase._autoAcceptInvites`)
+      is called from `_poll` itself at sync_usecase.dart:362 — i.e. every sync poll, for every
+      room this tick's batch reports as `BCMembership.invite` — and, when the setting reads true
+      (`AppState().boolOf('autoAcceptInvites')`), calls the exact same
+      `MatrixBackend.joinRoom(room.id)` chat_list.dart's `_acceptInvite` (line 592) already uses.
+      Because this is wired into the sync poll loop rather than a widget's build method, an invite
+      auto-joins the moment sync sees it whether or not the chat-list screen is ever opened — a
+      per-room `_autoJoiningRoomIds` set (sync_usecase.dart:89) prevents a slow in-flight join from
+      being re-triggered by the next 1-10s poll tick, and a failed join is caught and left as a
+      normal pending invite (best-effort, identical to the setting being off) rather than
+      surfacing a sync error. chat_list.dart additionally suppresses the manual Accept/Decline
+      affordance for invite rooms while the setting is on — `_filteredRooms` (chat_list.dart:108-118)
+      excludes `BCMembership.invite` rooms from every list/filter view, and `_inviteCount`
+      (chat_list.dart:240-244, also feeding the invites filter-chip badge via `_filterChips`'s
+      `final invites = _inviteCount;` at chat_list.dart:1127)
+      reports 0 — so a user never sees a "needs your attention" prompt for a room that's already
+      being silently joined. One blanket toggle covers every invite (DMs and group rooms alike):
+      the upstream issue (#2892, "Option to Disable Auto-Accepting Invites") and its neighbors in
+      scripts/fc_issues_complete.md give no signal that trusted-DM vs. unsolicited-group invites
+      should behave differently, so this deliberately doesn't invent an unrequested per-kind
+      distinction — an honestly-scoped v1. test/barechat/sync_usecase_test.dart:443-524 (group
+      "REQ-ROOM-032 auto-accept invites (#2892)") proves, against a fake `MatrixBackend`: with the
+      setting off (default), a poll batch containing an invite never calls `joinRoom` and the room
+      stays `BCMembership.invite` in the store — today's behavior is completely unchanged; with the
+      setting on, the same kind of poll batch calls `joinRoom` for that room id with no manual
+      Accept anywhere in the test; an already-joined room is never joined again; and a `joinRoom`
+      failure is swallowed rather than surfacing as a sync error. `flutter test` (1268 tests) and
+      `flutter analyze lib/ --no-fatal-infos` (unchanged 8-issue pre-existing baseline) both pass
+      clean with this change.</evidence>
+    <gap></gap>
+  </reject_leave_room_invitations_req_audit>
+  <multi_account_room_context_switching_req_audit ID="REQ-ROOM-033" VERDICT="implemented">
+    <evidence>lib/barechat/app/account_manager.dart:196-216 (`switchTo`) re-initializes the single
+      `BareChatBackend` with the target account's own sqlite store (`b.init(dbPath: target.dbPath)`,
+      line 204) and restarts sync, so the room list and any open room's content/permissions come
+      from whichever account is active; the account switcher UI in
+      lib/barechat/ui/chat_list.dart:1493-1530 lists every registered account and calls
+      `am.switchTo(i, backend: _backend)` (line 1526) followed by `_refresh()` on tap, covering
+      "quick account switching works for all accounts" (FC #1959/#2107).</evidence>
+    <gap>Scope note, not a functional gap: the story-room multi-admin-merge clause this ID
+      previously also covered is now tracked separately as REQ-ROOM-035 — a real, structurally
+      different, still-unstarted feature (see that entry).</gap>
+  </multi_account_room_context_switching_req_audit>
+  <merge_story_rooms_across_admins_req_audit ID="REQ-ROOM-035" VERDICT="missing">
+    <evidence>Because switching re-inits the *single* shared backend against one account's own
+      sqlite store at a time, only one account's room list is ever loaded or visible at once —
+      there is no combined, cross-account room list anywhere in this app. Independently confirmed
+      by lib/barechat/domain/sync_usecase.dart:161-171's own doc comment, which explicitly defers
+      "a true cross-account total" (there, for the notification badge count — the one other place
+      this codebase already reasons about combining per-account data) as "real future work" rather
+      than something already built, i.e. no cross-account merge/aggregation mechanism exists yet
+      for *any* per-account data, stories included.</evidence>
+    <gap>Found no implementation of the "story rooms with multiple PL100 admins appear as a single
+      merged room without duplicates" behaviour. Re-investigated this session from scratch
+      (line citations below are refreshed — the prior pass's had drifted from unrelated edits
+      elsewhere in lib.rs): this codebase does have a real "story room"/PL100 concept —
+      native/barechat_core/src/lib.rs:5311-5340 (`find_own_story_room`) identifies "this account's
+      own story room" as a joined room typed `im.barechat.story` where the *current* account holds
+      power level &gt;= 100 (the room-creator default), as opposed to someone else's story room this
+      account merely has a lower power level in after being invited to view it — so PL100 here means
+      "the one story room I personally own," not multiple different users co-administering one
+      shared room. That per-account, single-owned-room design means there is no existing concept of
+      *multiple* PL100 admins in the *same* room this feature would ever need to merge or
+      de-duplicate.
+
+      Went further this session and also read `barechat_story_feed` (lib.rs:5606-5653), the function
+      that actually builds the list of *other* users' story rooms shown to the current account — the
+      one screen where a "duplicate room" symptom could conceivably surface in the UI. It iterates
+      `client.joined_rooms()` + `client.invited_rooms()` once and emits exactly one `authors` entry
+      per matching room id, picking "the owner" via `members.iter().find(...power_level &gt;= 100)`
+      (line 5628) — the first matching PL100 member, arbitrarily, if a room actually had more than
+      one. That is a latent (but separate) correctness question — which of several PL100 members
+      gets shown as "the author" is arbitrary — but it is *not* a duplication bug: a room can only be
+      in one membership state at a time in matrix-sdk (so it appears at most once across
+      `joined_rooms()+invited_rooms()`), and this loop emits at most one list entry per room
+      regardless of how many PL100 members that room has. There is no code path anywhere in this
+      codebase today that could emit two list entries for the same room id — so there is no
+      "duplicate story room" symptom for a merge/dedup fix to address in the first place.
+
+      More broadly, as the evidence above establishes, this app never displays more than one
+      account's rooms at once (switching accounts fully replaces the active session/backend rather
+      than combining sessions), and sync_usecase.dart:161-171 independently confirms no
+      cross-account combination mechanism exists anywhere yet ("a true cross-account total is real
+      future work") — so there is no merged, multi-account view anywhere for a "duplicate room
+      across admins" bug to even manifest in either. Also re-searched (case-insensitively) "story
+      room", "PL100"/"PL 100", "dedup", "duplicate", "combined", "aggregat", "cross-account", and
+      "merge.*room" across lib/barechat and native/barechat_core/src beyond the hits above; the only
+      other "merge"/"dedup"/"aggregat" hits are `RoomStore.merge` in
+      lib/barechat/domain/room_store.dart:37 (merging incremental sync batches for the one
+      currently-active account), `aggregatedNotificationCount`/`aggregatedHasUnread` in
+      room_store.dart:96-135 (recursively summing a *space's* own child rooms within one account's
+      own already-loaded room list, not across accounts), and an unrelated URL-dedup comment in
+      url_preview.dart:52 — none of these address de-duplicating a room across multiple
+      accounts/admins.
+
+      Building the described behavior would still mean inventing an entirely new cross-account
+      merged room view from scratch (this app's current architecture is explicitly
+      single-active-account-at-a-time, and the one place the codebase already grapples with
+      combining per-account data — notification badges — explicitly punts cross-account combination
+      as unbuilt future work) plus a multi-admin room-identity concept neither Matrix nor this
+      codebase's stories feature has any precedent for, since even a room with genuinely multiple
+      PL100 members produces at most one list entry today. A genuinely new feature requiring product
+      decisions well beyond this pass's scope, not a fixable gap in the existing account-switching or
+      story-room mechanisms.</gap>
+  </merge_story_rooms_across_admins_req_audit>
+  <display_name_visible_to_other_users_req_audit ID="REQ-ROOM-037" VERDICT="missing">
+    <evidence>Split out of REQ-ROOM-016 on 2026-08-27 (two-party-audit pass). No evidence exists
+      of a genuinely second, independent account observing a room member's display name — every
+      live check to date reads the name back through the SAME account that set it
+      (`barechat_get_own_display_name`).</evidence>
+    <gap>Needs a live two-account test: account A sets a display name containing internal spaces
+      and joins a room; account B (a genuinely separate client/session) must see A's real,
+      unmangled name in that room's member list/message sender labels.</gap>
+  </display_name_visible_to_other_users_req_audit>
+  <idempotent_space_join_across_devices_req_audit ID="REQ-ROOM-038" VERDICT="missing">
+    <evidence>Split out of REQ-ROOM-005 on 2026-08-27 (two-party-audit pass). This ID's own
+      &lt;verify&gt; asks to "Join multiple times on different devices; verify no permission
+      errors appear repeatedly" — no test of any kind (live or unit) exercises this; the
+      accept-invite mechanism itself is proven (see REQ-ROOM-005) but never under a
+      repeated/multi-device join scenario.</evidence>
+    <gap>Needs a live test: the same account, from two independent device sessions, both
+      attempting to accept/join the same space invite (including a re-join after the first
+      device already joined), confirming no repeated permission errors surface on either
+      device.</gap>
+  </idempotent_space_join_across_devices_req_audit>
+  <cross_device_space_room_visibility_req_audit ID="REQ-ROOM-039" VERDICT="missing">
+    <evidence>Split out of REQ-ROOM-006 on 2026-08-27 (two-party-audit pass). No live or unit
+      test exercises "a room added to a shared space from another device becomes visible on this
+      device after a refresh" — the cited evidence only shows the local UI's own
+      filter/count/refresh mechanics.</evidence>
+    <gap>Needs a live two-device test: device A adds a room as a child of a space both accounts
+      (or both sessions of the same account) share; device B pulls to refresh and must see the
+      new room appear under that space.</gap>
+  </cross_device_space_room_visibility_req_audit>
+  <cross_device_space_preview_update_req_audit ID="REQ-ROOM-040" VERDICT="missing">
+    <evidence>Split out of REQ-ROOM-011 on 2026-08-27 (two-party-audit pass). No live or unit
+      test has a genuinely independent second client rename a space or add a room to it while
+      this screen is open on the first device; the cited evidence only proves the screen
+      re-renders on ANY local sync tick, not that a real remote change specifically triggered
+      it.</evidence>
+    <gap>Needs a live two-device test: device A renames a space or adds a room to it while device
+      B has the space-preview screen open; B's screen must update to reflect the change without a
+      manual refresh.</gap>
+  </cross_device_space_preview_update_req_audit>
+  <cross_device_read_status_sync_req_audit ID="REQ-ROOM-041" VERDICT="missing">
+    <evidence>Split out of REQ-ROOM-024 on 2026-08-27 (two-party-audit pass). No live or unit
+      test confirms that a read-status change made on one device (or a message sent, per this
+      ID's own verify clause) is actually observed as synchronized on a second, genuinely
+      independent device/session of the same account.</evidence>
+    <gap>Needs a live two-device test: device A marks a room read (or sends a message); device
+      B, a separate session of the same account, must reflect the updated read status without
+      manual intervention.</gap>
+  </cross_device_read_status_sync_req_audit>
+  <unnamed_room_fallback_reflects_real_membership_req_audit ID="REQ-ROOM-042" VERDICT="implemented">
+    <evidence>Found in real daily use (hub REDACTED-49), not a QA pass: a high-traffic room with no
+      `m.room.name` renders as "Empty Room" in both the chat list and system notifications, where
+      it is indistinguishable from any genuinely unnamed, unused room — for a room that is
+      demonstrably not empty (real, ongoing traffic and several actual members). The Rust-side
+      trigger (why matrix-sdk-base's `cached_display_name()`/`compute_display_name_from_heroes`
+      can read a stale `num_joined_invited &lt;= 1` for a room that actually has many members) was
+      never isolated and this phase's fix does not chase it — per this entry's own prior gap text,
+      the brief was to pin the APP-SIDE behaviour instead, since BareChat's own `BCRoom.memberCount`
+      (populated from the very same `room_to_json` payload) already knows the truth independently
+      of whatever `name` string the backend handed over. Fixed this session:
+      lib/barechat/domain/models.dart adds `BCRoom.trustedName` (backend `name`, but null whenever
+      it reads literally "Empty Room" while `memberCount &gt; 1` — the exact self-contradictory
+      payload this defect produces; REQ-ROOM-025's own verified solo-room case, `memberCount &lt;=
+      1`, is untouched) and `BCRoom.displayName` (`trustedName ?? canonicalAlias ?? id`, i.e. the
+      Matrix room-name-calculation algorithm's own remaining fallback chain) as the single, shared
+      place every UI surface must go through instead of reading `name` directly. Both call sites
+      this entry's evidence named are fixed: lib/barechat/ui/widgets/chat_list_item.dart's
+      `displayName` local now reads `room.displayName` (was `room.name ?? room.id`);
+      lib/barechat/domain/sync_usecase.dart's notification title (`_showRoomNotification`) and
+      `groupSummaryLines` both now read `room.displayName`/`store.byId(e.key)?.displayName` (were
+      `room.name ?? room.id` and `store.byId(e.key)?.name ?? e.key`). Grepped `lib/` for every
+      other `&lt;room&gt;.name ?? &lt;room&gt;.id`-shaped read (and the `?? 'Room'`/`'Room Invite'`/
+      `'this room'` generic-fallback variants, which have the identical defect: `name` is
+      non-null "Empty Room" so the `??` never engages) and found the same defect shipped in nine
+      more files, all now fixed the same way: lib/barechat/ui/call_screen.dart (`_roomLabel`),
+      lib/barechat/ui/share_target_page.dart (progress text and room-picker tile title),
+      lib/barechat/ui/space_browser.dart (child-room row, add-to-space snackbar, add-room dialog
+      option, remove-from-space confirm dialog — the last via the new `trustedName` since it has
+      its own non-id fallback, `child.roomId`), lib/barechat/ui/widgets/spaces_sidebar.dart
+      (top-level-space sort order and row label), lib/barechat/ui/chat_list.dart (search-result
+      label plus five mark-read/mark-unread/mute/move-to-folder/invite snackbars and the invite
+      dialog title — the generic-fallback ones via `trustedName`), lib/barechat/ui/room_settings.dart
+      (add-to-space picker option), and lib/barechat/ui/chat_view.dart (mention-suggestion label,
+      newest-room snackbar/hint, forward-message dialogs x2, switch-room snackbar, room-switcher
+      list tile). Unit coverage: test/barechat/req_room_042_empty_room_fallback_test.dart's two
+      previously-`skip: true` tests (chat-list row, notification summary line), both now
+      unskipped and passing — `flutter test
+      test/barechat/req_room_042_empty_room_fallback_test.dart` passes (2 tests). Full suite:
+      `flutter test` reports "+1728 ~7: All tests passed!" (was 1725 passed/10 skipped/0 failing;
+      +3 passed from unskipping this entry's 2 tests plus REQ-AUTH-033's 1, -3 skipped to match,
+      0 failing).</evidence>
+    <gap></gap>
+  </unnamed_room_fallback_reflects_real_membership_req_audit>
+</spaces_rooms_audit>

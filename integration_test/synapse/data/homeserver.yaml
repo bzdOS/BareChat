@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
 # Configuration file for Synapse.
 #
 # This is a YAML file: see [1] for a quick introduction. Note in particular
@@ -2777,5 +2780,13 @@ background_updates:
     #
     #default_batch_size: 50
 
+# REQ-MISC-016 (MSC4133): custom/extended profile fields are gated behind
+# this experimental flag in Synapse (see synapse/config/experimental.py) —
+# without it, PUT/GET/DELETE on any profile field other than
+# displayname/avatar_url returns M_UNRECOGNIZED. Needed for the "Custom
+# profile fields" block in tool/e2e_server_check.dart to pass against this
+# fixture.
+experimental_features:
+  msc4133_enabled: true
 
 # vim:ft=yaml

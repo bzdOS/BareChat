@@ -1,0 +1,1069 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart' as intl;
+
+/// REQ-FIND-005 (#57): what pressing Tab inside a search field with live
+/// results should do — shared by in-chat search (chat_view.dart, jumping
+/// between message matches) and the chat-list/forward-room-picker searches
+/// (jumping the keyboard highlight between matching rooms), so all of
+/// BareChat's search boxes agree on the same Tab semantics rather than each
+/// reinventing it. [next]/[previous] mean "there's something to jump
+/// between, actually jump"; [ignore] (not a Tab key, or no matches to jump
+/// to) leaves Flutter's default focus traversal alone, so an empty search
+/// still tabs away normally. Pure decision, testable without a live
+/// backend/widget tree.
+enum SearchTabAction { ignore, next, previous }
+
+SearchTabAction searchTabAction({
+  required bool isTabKeyDown,
+  required bool hasMatches,
+  required bool shiftPressed,
+}) {
+  if (!isTabKeyDown || !hasMatches) return SearchTabAction.ignore;
+  return shiftPressed ? SearchTabAction.previous : SearchTabAction.next;
+}
+
+/// REQ-EMOJI-019 (#194/#284/#285/#585/#2598/#12/#2594): keyword → emoji map
+/// used to make reaction suggestions notice what the message being reacted
+/// to actually says, instead of only ever reflecting how often *this user*
+/// has picked each emoji before (a real improvement, but not "contextual"
+/// in the sense this requirement means). Deliberately simple substring
+/// keyword matching rather than sentiment analysis/ML — this app has no NLP
+/// dependency to justify pulling one in just for reaction suggestions, and
+/// a small explicit map is honest about its own limits (won't catch
+/// paraphrases) while still being a genuine content-based signal a fixed
+/// or purely-frequency-based list never was. Checked in insertion order, so
+/// entries earlier in the map win ties for a message matching more than one
+/// keyword.
+const Map<String, List<String>> contextualReactionKeywords = {
+  'happy birthday': ['🎂', '🎉'],
+  'birthday': ['🎂', '🎉'],
+  'congrat': ['🎉', '👏'],
+  'well done': ['👏', '🔥'],
+  'good luck': ['🤞', '🍀'],
+  'good morning': ['☀️', '👋'],
+  'good night': ['🌙', '👋'],
+  'welcome': ['👋', '🎉'],
+  'thank you': ['🙏', '❤️'],
+  'thanks': ['🙏', '❤️'],
+  'love you': ['❤️', '🥰'],
+  'miss you': ['❤️', '🥰'],
+  'passed away': ['😢', '💔'],
+  'rip': ['😢', '💔'],
+  'sorry': ['😢', '🙏'],
+  'sad': ['😢'],
+  'lmao': ['😂', '🤣'],
+  'lol': ['😂', '🤣'],
+  'haha': ['😂'],
+  'funny': ['😂'],
+  'amazing': ['🔥', '👏'],
+  'awesome': ['🔥', '👍'],
+  'great job': ['🔥', '👏'],
+  'no way': ['😮'],
+  'omg': ['😮'],
+  'wow': ['😮'],
+};
+
+/// Reaction suggestions keyed off [reactingToBody] (the message actually
+/// being reacted to), not usage history. `?` is checked separately from
+/// [contextualReactionKeywords] since it's punctuation, not a word. Empty
+/// when [reactingToBody] is null/blank or matches nothing — callers should
+/// backfill with [AppState.frequentReactions] in that case (see
+/// [withContextualReactions]). Pure and hermetically testable.
+List<String> contextualReactions(String? reactingToBody, {int take = 10}) {
+  if (reactingToBody == null || reactingToBody.trim().isEmpty) return const [];
+  final body = reactingToBody.toLowerCase();
+  final result = <String>[];
+  void addAll(Iterable<String> emoji) {
+    for (final e in emoji) {
+      if (!result.contains(e)) result.add(e);
+    }
+  }
+
+  if (body.contains('?')) addAll(['🤔', '👍']);
+  for (final entry in contextualReactionKeywords.entries) {
+    if (body.contains(entry.key)) addAll(entry.value);
+  }
+  return result.length > take ? result.sublist(0, take) : result;
+}
+
+/// Blends [contextualReactions] (from the message actually being reacted
+/// to) ahead of [frequent] (the user's own usage-frequency ranking, already
+/// backfilled with sensible defaults by [AppState.frequentReactions]) —
+/// contextual suggestions first since they're specific to *this* message,
+/// then frequency fills any remaining slots up to [take]. Falls back to
+/// [frequent] alone when there's nothing contextual to say (no message, or
+/// no keyword match), so every existing call site keeps working exactly as
+/// before when reacting outside of a specific message's context (e.g. the
+/// composer's plain emoji-insertion picker).
+List<String> withContextualReactions(String? reactingToBody, List<String> frequent, {int take = 10}) {
+  final contextual = contextualReactions(reactingToBody, take: take);
+  if (contextual.isEmpty) {
+    return frequent.length > take ? frequent.sublist(0, take) : frequent;
+  }
+  final result = List<String>.of(contextual);
+  for (final e in frequent) {
+    if (result.length >= take) break;
+    if (!result.contains(e)) result.add(e);
+  }
+  return result.length > take ? result.sublist(0, take) : result;
+}
+
+/// REQ-ROOM-004: which of the user's joined rooms are valid "Add to Space"
+/// targets for [roomId] — every joined space ([BCRoom.isSpace]), except the
+/// room itself (a room can't be added to itself) and any space that
+/// already lists it as a child ([BCRoom.spaceChildren]), so the picker in
+/// room_settings.dart never offers a no-op / self-referential choice. Pure
+/// and hermetically testable — the actual `addSpaceChild` FFI round-trip is
+/// covered live in tool/e2e_server_check.dart (see REQ-ROOM-002).
+List<BCRoom> spacesEligibleFor(List<BCRoom> rooms, String roomId) => rooms
+    .where((r) => r.isSpace && r.id != roomId && !r.spaceChildren.contains(roomId))
+    .toList();
+
+/// REQ-ROOM-026: sort a room's member list by Matrix power level, highest
+/// first (Admin(100)/Moderator(50) before plain members(0)), so moderators
+/// are easy to find at a glance instead of appearing in whatever order the
+/// homeserver happened to return them. A `null` power level is treated as 0
+/// (Matrix's own default). Ties break alphabetically by display name (falling
+/// back to user id) for a stable, predictable order rather than depending on
+/// the server's arbitrary within-power-level ordering. Pure and hermetically
+/// testable — shared by member_list.dart and room_settings.dart so both
+/// screens agree on the same order.
+List<BCUser> sortMembersByPowerLevel(List<BCUser> members) {
+  final sorted = [...members];
+  sorted.sort((a, b) {
+    final byPower = (b.powerLevel ?? 0).compareTo(a.powerLevel ?? 0);
+    if (byPower != 0) return byPower;
+    final aName = (a.displayName ?? a.userId).toLowerCase();
+    final bName = (b.displayName ?? b.userId).toLowerCase();
+    return aName.compareTo(bName);
+  });
+  return sorted;
+}
+
+/// purpose: Parse HTML to styled spans with bold/italic/links (#2578, #1816).
+///   REQ-CHAT-022: also recognizes (and strips) a Telegram bridge's
+///   `<tg-forward>`/`</tg-forward>` wrapper tag — a non-standard tag bridges
+///   use to mark a forwarded message inline in `formatted_body` — so its
+///   inner text renders normally instead of leaking the raw tag markup.
+///   The "Forwarded" label itself comes from `_isForwarded` in
+///   message_bubble.dart, which checks for this same tag.
+///
+///   REQ-CHAT-044 fix: this used to split on only `<b>/<i>/<a>/<tg-forward>`
+///   and leave literally every other tag as visible text — a genuinely
+///   broken render for very common Matrix HTML: `<br>` (line breaks, sent by
+///   most other clients and required for "a link followed by two line
+///   breaks" to render as two actual breaks rather than the literal text
+///   "<br /><br />"), `<code>`/`<pre>` (this app's own [markdownToHtml]
+///   output for `` `code` ``), `<del>`/`<s>`/`<strike>` (strikethrough,
+///   also this app's own markdown output), `<ul>`/`<ol>`/`<li>` (bullet/
+///   numbered lists), `<table>`/`<tr>`/`<td>`/`<th>` (tables), and
+///   `<blockquote>` (this app's own "> quote" markdown output) all rendered
+///   with raw angle-bracket tag soup visible instead of the formatting they
+///   represent. Now a general tag-walker: every recognized tag toggles
+///   state or emits a marker/break, and anything NOT recognized (`<span>`,
+///   `<sup>`, footnote-reference markup, etc.) is dropped rather than
+///   leaking its source — the exact same "unknown markup disappears rather
+///   than showing through" contract [stripHtml] already gives the plain-text
+///   pipeline, now shared by the rich-span pipeline that actually renders a
+///   formatted message body in the timeline (BCMessageBubble's `hasFormatted`
+///   branch, message_bubble.dart, which is what a non-empty
+///   `formatted_body` actually goes through — not [parseHtmlToSpans], which
+///   is a separate, narrower helper used only for search/caption contexts).
+List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
+  final result = <InlineSpan>[];
+  var bold = false, italic = false, link = false, strike = false, code = false;
+  // Nesting stack of 'ul'/'ol' currently open; a parallel counter (only
+  // pushed/popped alongside an 'ol' entry) tracks that list's next number,
+  // so sibling/nested lists never share a counter.
+  final listStack = <String>[];
+  final olCounters = <int>[];
+  var inTable = false;
+  final tableRows = <List<String>>[];
+  List<String>? currentRow;
+  final cellBuffer = StringBuffer();
+
+  String decodeEntities(String s) => s
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&nbsp;', ' ');
+
+  void addBreak() {
+    // Nothing emitted yet (this tag opened the message) — skip the break so
+    // a leading `<p>`/`<pre>`/`<table>`/... doesn't start the message with a
+    // blank line for no reason.
+    if (inTable || result.isEmpty) return;
+    result.add(TextSpan(text: '\n', style: baseStyle));
+  }
+
+  void addMarker(String text) {
+    if (inTable) return;
+    result.add(TextSpan(text: text, style: baseStyle));
+  }
+
+  for (final token in RegExp(r'<[^>]+>|[^<]+').allMatches(html).map((m) => m.group(0)!)) {
+    if (!token.startsWith('<')) {
+      // FC #3289: collapse visible whitespace from HTML formatting.
+      var text = decodeEntities(token)
+          .replaceAll(RegExp(r'[ \t]+'), ' ')
+          .replaceAll(' \n', '\n');
+      if (text.isEmpty) continue;
+      if (inTable) { cellBuffer.write(text); continue; }
+      if (link) {
+        // FC #2728: strip trailing punctuation from link display text.
+        text = text.replaceFirst(RegExp(r'[.,;:!?)]+$'), '');
+      }
+      result.add(TextSpan(
+        text: text,
+        style: baseStyle.copyWith(
+          fontWeight: bold ? FontWeight.w700 : baseStyle.fontWeight,
+          fontStyle: italic ? FontStyle.italic : baseStyle.fontStyle,
+          decoration: TextDecoration.combine([
+            if (link) TextDecoration.underline,
+            if (strike) TextDecoration.lineThrough,
+          ]),
+          color: link ? Colors.blue : baseStyle.color,
+          fontFamily: code ? 'monospace' : baseStyle.fontFamily,
+        ),
+      ));
+      continue;
+    }
+    final tag = token.toLowerCase();
+    if (tag == '<b>' || tag == '<strong>') { bold = true; continue; }
+    if (tag == '</b>' || tag == '</strong>') { bold = false; continue; }
+    if (tag == '<i>' || tag == '<em>') { italic = true; continue; }
+    if (tag == '</i>' || tag == '</em>') { italic = false; continue; }
+    if (tag == '<del>' || tag == '<s>' || tag == '<strike>') { strike = true; continue; }
+    if (tag == '</del>' || tag == '</s>' || tag == '</strike>') { strike = false; continue; }
+    if (tag == '<a' || tag.startsWith('<a ') || tag.startsWith('<a>')) { link = true; continue; }
+    if (tag == '</a>') { link = false; continue; }
+    if (tag.startsWith('<tg-forward')) continue;
+    if (tag == '</tg-forward>') continue;
+    if (tag == '<code>') { code = true; continue; }
+    if (tag == '</code>') { code = false; continue; }
+    if (tag == '<pre>') { code = true; addBreak(); continue; }
+    if (tag == '</pre>') { code = false; addBreak(); continue; }
+    if (tag.startsWith('<br')) { addBreak(); continue; } // <br>, <br/>, <br />
+    if (tag == '<p>' || tag == '<div>' || tag == '<blockquote>' ||
+        tag == '</p>' || tag == '</div>' || tag == '</blockquote>') {
+      addBreak();
+      continue;
+    }
+    // No addBreak() on <ul>/<ol> themselves — <li> below already breaks
+    // before every item (including the first), so adding one here too would
+    // just double up into a blank line before the list's first item.
+    if (tag == '<ul>') { listStack.add('ul'); continue; }
+    if (tag == '<ol>') { listStack.add('ol'); olCounters.add(0); continue; }
+    if (tag == '</ul>') { if (listStack.isNotEmpty) listStack.removeLast(); continue; }
+    if (tag == '</ol>') {
+      if (listStack.isNotEmpty) listStack.removeLast();
+      if (olCounters.isNotEmpty) olCounters.removeLast();
+      continue;
+    }
+    if (tag == '<li>') {
+      addBreak();
+      if (listStack.isNotEmpty && listStack.last == 'ol' && olCounters.isNotEmpty) {
+        olCounters[olCounters.length - 1] += 1;
+        addMarker('${olCounters.last}. ');
+      } else {
+        addMarker('• ');
+      }
+      continue;
+    }
+    if (tag == '</li>') continue;
+    if (tag == '<table>') { inTable = true; tableRows.clear(); addBreak(); continue; }
+    if (tag == '<tr>') { currentRow = []; cellBuffer.clear(); continue; }
+    if (tag == '</tr>') {
+      if (currentRow != null) tableRows.add(currentRow);
+      currentRow = null;
+      continue;
+    }
+    if (tag == '<td>' || tag == '<th>') { cellBuffer.clear(); continue; }
+    if (tag == '</td>' || tag == '</th>') {
+      currentRow?.add(cellBuffer.toString().trim());
+      cellBuffer.clear();
+      continue;
+    }
+    if (tag == '</table>') {
+      inTable = false;
+      if (tableRows.isNotEmpty) result.add(_tableSpan(tableRows, baseStyle));
+      tableRows.clear();
+      continue;
+    }
+    // Any other/unrecognized tag (<span>, <sup>, a footnote-reference
+    // anchor, etc.) is dropped rather than leaking its raw markup — same
+    // "unknown tag disappears" contract as stripHtml.
+  }
+  return result;
+}
+
+/// REQ-CHAT-044: renders a parsed `<table>` (already reduced to plain
+/// per-cell strings by [parseHtmlToStyled]) as a monospace, column-aligned
+/// text grid — not a real flexible Table widget, but genuinely visible
+/// tabular structure (aligned columns, one row per line) instead of either
+/// raw `<table>/<tr>/<td>` tag soup or every cell's text silently flattened
+/// together with no column/row structure at all.
+TextSpan _tableSpan(List<List<String>> rows, TextStyle baseStyle) {
+  final colCount = rows.map((r) => r.length).reduce((a, b) => a > b ? a : b);
+  final widths = List<int>.filled(colCount, 0);
+  for (final row in rows) {
+    for (var i = 0; i < row.length; i++) {
+      if (row[i].length > widths[i]) widths[i] = row[i].length;
+    }
+  }
+  final gridText = rows
+      .map((row) => List.generate(
+            colCount,
+            (i) => (i < row.length ? row[i] : '').padRight(widths[i]),
+          ).join(' | '))
+      .join('\n');
+  return TextSpan(
+    text: '$gridText\n',
+    style: baseStyle.copyWith(fontFamily: 'monospace'),
+  );
+}
+
+/// Bridge name for a bridged/ghost Matrix user id, or null for a normal
+/// user id. Bridged ghost users use `@_<bridge>_<remoteId>:<server>` ids —
+/// the convention most Matrix bridges (mautrix-*, matrix-appservice-*) use
+/// for puppeted remote users, e.g. `@_telegram_12345:example.org`.
+/// Shared by message_bubble.dart's bridged-sender "via `<bridge>`" label and
+/// by story_visibility_settings.dart's "this looks like a bridged account"
+/// invite warning (REQ-MISC-018, FC #272) — one heuristic, one place. This
+/// is the only bot/bridge signal that exists anywhere in this codebase
+/// today; there's no equivalent "is a bot" marker to detect the other half
+/// of FC #272's complaint.
+String? bridgeNameFromUserId(String? userId) {
+  if (userId == null) return null;
+  final local = userId.contains(':')
+      ? userId.substring(0, userId.indexOf(':'))
+      : userId;
+  if (!local.startsWith('@_')) return null;
+  final parts = local.substring(2).split('_');
+  if (parts.length < 2) return null;
+  final bridge = parts.first;
+  return bridge.isEmpty ? null : bridge;
+}
+
+/// REQ-CHAT-060/REQ-MISC-003: color for a Matrix presence string, or null
+/// when [presence] is null/empty/unrecognized — the caller renders no dot
+/// at all in that case, rather than a misleading "offline" for "unknown".
+/// Shared by message_bubble.dart's sender-avatar presence dot and
+/// chat_list_item.dart's direct-chat presence dot (REQ-MISC-003, FC #784)
+/// so both render the exact same color for the exact same states.
+Color? presenceColor(String? presence) {
+  switch (presence) {
+    case 'online':
+      return const Color(0xFF43A047); // green
+    case 'unavailable':
+      return const Color(0xFFF9A825); // amber ("away")
+    case 'offline':
+      return const Color(0xFF9E9E9E); // grey
+    default:
+      return null;
+  }
+}
+
+String presenceLabel(String? presence) {
+  switch (presence) {
+    case 'online':
+      return 'Online';
+    case 'unavailable':
+      return 'Away';
+    case 'offline':
+      return 'Offline';
+    default:
+      return '';
+  }
+}
+
+/// REQ-MISC-010 (FC #2827/#991): resolve [userId]'s displayed name honoring
+/// a purely-local, client-side nickname override ahead of [fallback] (the
+/// Matrix profile display name, or `shortSenderId(userId)` at the
+/// message-bubble sender header, which deliberately shows the stable
+/// localpart rather than the sender's own mutable, self-asserted Matrix
+/// displayname). Pure/directly testable — real call sites pass
+/// `AppState().nicknames`; [nicknames] is never read as a global here so
+/// this has no dependency on a live backend or SharedPreferences.
+String resolveNickname(String? userId, Map<String, String> nicknames, String fallback) {
+  if (userId == null) return fallback;
+  final nickname = nicknames[userId];
+  return (nickname != null && nickname.isNotEmpty) ? nickname : fallback;
+}
+
+/// FC #63/#3302: detect if a string is predominantly RTL (Arabic, Hebrew, etc.)
+bool isRtlText(String text) {
+  final rtlRanges = [
+    RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]'), // Hebrew, Arabic, Persian, Urdu
+  ];
+  if (text.isEmpty) return false;
+  var rtl = 0, ltr = 0;
+  for (final rune in text.runes) {
+    for (final range in rtlRanges) {
+      final ch = String.fromCharCode(rune);
+      if (range.hasMatch(ch)) { rtl++; } 
+    }
+    if (RegExp(r'[a-zA-Z0-9]').hasMatch(String.fromCharCode(rune))) ltr++;
+  }
+  return rtl > 0 && rtl > ltr;
+}
+
+/// purpose: Detect and render spoiler text ||like this|| as click-to-reveal.
+List<TextSpan> parseSpoilers(String text, TextStyle baseStyle) {
+  final result = <TextSpan>[];
+  final pattern = RegExp(r'\|\|(.+?)\|\|');
+  var lastEnd = 0;
+  for (final match in pattern.allMatches(text)) {
+    if (match.start > lastEnd) {
+      result.add(TextSpan(text: text.substring(lastEnd, match.start), style: baseStyle));
+    }
+    result.add(TextSpan(
+      text: match.group(1),
+      style: baseStyle.copyWith(backgroundColor: Colors.black, color: Colors.transparent),
+    ));
+    lastEnd = match.end;
+  }
+  if (lastEnd < text.length) {
+    result.add(TextSpan(text: text.substring(lastEnd), style: baseStyle));
+  }
+  return result;
+}
+
+/// REQ-EMOJI-006/REQ-EMOJI-019 (MSC2545 "Image Packs"): the *candidate*
+/// finder for a `:shortcode:`-style custom-emoji token in message body
+/// text — deliberately broad/syntax-only (1-64 letters/digits/`_`/`+`/`-`
+/// between two colons), not restricted to any particular room's actual
+/// known shortcodes. That's intentional: [customEmojiSpans] only ever
+/// substitutes a match that is ALSO a real key in the caller's shortcode →
+/// mxc map, so ordinary colon-delimited text that merely looks
+/// shortcode-shaped (a timestamp like "12:30:45", `C:\path:thing`, ...)
+/// is never affected by this regex being broad — it just never resolves to
+/// anything, and passes through completely unchanged as plain text, same
+/// as if this feature didn't exist at all.
+final RegExp customEmojiShortcodeRegExp = RegExp(r':[a-zA-Z0-9_+-]{1,64}:');
+
+/// True when [text] contains at least one `:shortcode:` token that is a
+/// known key in [emojiMap] — the single gate `BCMessageBubble` uses to
+/// decide whether a message body needs the richer (span-based) renderer at
+/// all. Keeping this a fast, separate check (rather than always routing
+/// every body through the spans path) means a room with no custom emoji
+/// pack, or a message that just happens not to use one, keeps the ordinary
+/// plain-text rendering (`_ExpandableText`'s truncation/"Show more", RTL
+/// detection, selectable emoji-only bodies) completely unchanged.
+bool hasCustomEmojiMatch(String text, Map<String, String> emojiMap) {
+  if (emojiMap.isEmpty) return false;
+  for (final m in customEmojiShortcodeRegExp.allMatches(text)) {
+    final token = m.group(0)!;
+    if (emojiMap.containsKey(token.substring(1, token.length - 1))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// Splits [text] into inline spans, replacing every `:shortcode:` token
+/// that is a known key in [emojiMap] (shortcode → `mxc://` URL, e.g. from
+/// `parseCustomEmojiPack` in chat_controller.dart) with whatever
+/// [imageSpan] builds for it; everything else — including a
+/// shortcode-*shaped* token with no match in [emojiMap] (an unknown or
+/// misspelled emoji, or just coincidental colon-wrapped text) — passes
+/// through completely untouched as an ordinary [TextSpan] with [style],
+/// exactly like the surrounding plain text. A pure function (no
+/// BuildContext/widget needed), so both the substitution itself and the
+/// "unknown shortcode stays plain text" fallback are directly
+/// unit-testable without pumping a widget tree.
+List<InlineSpan> customEmojiSpans(
+  String text,
+  Map<String, String> emojiMap,
+  TextStyle style,
+  InlineSpan Function(String shortcode, String mxcUrl) imageSpan,
+) {
+  if (emojiMap.isEmpty) return [TextSpan(text: text, style: style)];
+  final result = <InlineSpan>[];
+  var pos = 0;
+  for (final m in customEmojiShortcodeRegExp.allMatches(text)) {
+    final token = m.group(0)!;
+    final shortcode = token.substring(1, token.length - 1);
+    final url = emojiMap[shortcode];
+    if (url == null) continue; // shortcode-shaped, but not a known emoji
+    if (m.start > pos) {
+      result.add(TextSpan(text: text.substring(pos, m.start), style: style));
+    }
+    result.add(imageSpan(shortcode, url));
+    pos = m.end;
+  }
+  if (pos < text.length) {
+    result.add(TextSpan(text: text.substring(pos), style: style));
+  }
+  return result.isEmpty ? [TextSpan(text: text, style: style)] : result;
+}
+
+/// purpose: Parse HTML to styled TextSpan, preserving <code> monospace (#2582).
+/// input: html — raw HTML string from Matrix formatted_body.
+/// output: TextSpan with monospace for code blocks.
+List<TextSpan> parseHtmlToSpans(String html) {
+  final result = <TextSpan>[];
+  // Split by <pre><code> or <code> tags
+  final parts = html.split(RegExp(r'</?(?:pre|code|/pre|/code)>'));
+  var inCode = false;
+  for (final part in parts) {
+    if (part.trim().isEmpty) continue;
+    final stripped = part.replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"').replaceAll('&#39;', "'");
+    if (stripped.trim().isEmpty) { inCode = !inCode; continue; }
+    result.add(TextSpan(
+      text: stripped,
+      style: TextStyle(
+        fontFamily: inCode ? 'monospace' : null,
+        fontSize: inCode ? 13 : null,
+      ),
+    ));
+    inCode = !inCode;
+  }
+  // Fallback: if no code tags detected, strip HTML as plain text
+  if (result.isEmpty) {
+    result.add(TextSpan(text: stripHtml(html)));
+  }
+  return result;
+}
+
+/// purpose: Strip HTML tags, preserve meaningful whitespace (#3289).
+///   Converts <br> to newlines, handles nested tags, decodes entities.
+/// input: html — raw HTML string from Matrix formatted_body.
+/// output: plain text with basic formatting preserved.
+/// sideEffects: none.
+String stripHtml(String html) {
+  // Convert block-level tags to newlines first
+  var result = html
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</(p|div|h[1-6]|li|blockquote|tr)>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<[^>]*>'), '')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&nbsp;', ' ');
+  // Collapse multiple spaces but preserve newlines
+  result = result.split('\n').map((l) => l.replaceAll(RegExp(r' +'), ' ').trim()).join('\n');
+  return result.trim();
+}
+
+/// Convert lightweight markdown to Matrix HTML (bold, italic, strike, code, quotes).
+/// Returns null if no markdown detected (plain text send is cheaper).
+String? markdownToHtml(String text) {
+  var out = text;
+  final before = out;
+  out = out.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  out = out.replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => '<b>${m[1]}</b>');
+  out = out.replaceAllMapped(RegExp(r'(?<!\*)\*([^*\n]+)\*(?!\*)'), (m) => '<i>${m[1]}</i>');
+  out = out.replaceAllMapped(RegExp(r'~~(.+?)~~'), (m) => '<del>${m[1]}</del>');
+  out = out.replaceAllMapped(RegExp(r'`([^`\n]+)`'), (m) => '<code>${m[1]}</code>');
+  out = out.replaceAllMapped(RegExp(r'^&gt; (.+)$', multiLine: true), (m) => '<blockquote>${m[1]}</blockquote>');
+  // REQ-CHAT-044: GFM-style pipe tables ("| a | b |" header, a
+  // dashes-only separator row, 0+ data rows) -> a real `<table>` so
+  // parseHtmlToStyled renders an aligned grid instead of the literal pipe
+  // characters. Runs last, on the already-escaped/already-converted `out`
+  // — exactly like <b>/<i>/<del>/<code>/<blockquote> above, this inserts
+  // its own literal tags after escaping, so they're never re-escaped.
+  out = convertMarkdownTables(out);
+  if (out == before) return null;
+  return out;
+}
+
+/// REQ-CHAT-044: pulled out of [markdownToHtml] so the table-detection
+/// logic is independently unit-testable. Scans [text] line by line for a
+/// GFM pipe-table (a row containing `|`, immediately followed by a
+/// dashes/colons-only separator row like `|---|---|` or `:-:|:-:`), and
+/// replaces that block — header, separator, and every contiguous following
+/// row that still contains a `|` — with `<table><tr><th>...</th></tr>
+/// <tr><td>...</td></tr>...</table>`. Lines outside any such block pass
+/// through completely unchanged. A no-op (returns [text] itself) when no
+/// table pattern is found, so callers can cheaply check `result == text`.
+String convertMarkdownTables(String text) {
+  if (!text.contains('|')) return text;
+  final lines = text.split('\n');
+  final separatorRow = RegExp(r'^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$');
+  List<String> splitRow(String line) {
+    var l = line.trim();
+    if (l.startsWith('|')) l = l.substring(1);
+    if (l.endsWith('|')) l = l.substring(0, l.length - 1);
+    return l.split('|').map((c) => c.trim()).toList();
+  }
+
+  final out = <String>[];
+  var changed = false;
+  var i = 0;
+  while (i < lines.length) {
+    final header = lines[i];
+    final looksLikeHeader = header.contains('|') && header.trim().isNotEmpty;
+    final hasSeparator = looksLikeHeader && i + 1 < lines.length && separatorRow.hasMatch(lines[i + 1]);
+    if (!hasSeparator) {
+      out.add(header);
+      i++;
+      continue;
+    }
+    final headerCells = splitRow(header);
+    final dataRows = <List<String>>[];
+    var j = i + 2;
+    while (j < lines.length && lines[j].contains('|') && lines[j].trim().isNotEmpty) {
+      dataRows.add(splitRow(lines[j]));
+      j++;
+    }
+    final table = StringBuffer('<table><tr>');
+    for (final cell in headerCells) {
+      table.write('<th>$cell</th>');
+    }
+    table.write('</tr>');
+    for (final row in dataRows) {
+      table.write('<tr>');
+      for (final cell in row) {
+        table.write('<td>$cell</td>');
+      }
+      table.write('</tr>');
+    }
+    table.write('</table>');
+    out.add(table.toString());
+    changed = true;
+    i = j;
+  }
+  return changed ? out.join('\n') : text;
+}
+
+/// Wrap a [TextField] (or any other widget subtree) so its
+/// `attributedValue` is not exposed in the platform accessibility
+/// tree. Used for every password-typed field in the app — `obscureText:
+/// true` only affects visual rendering, while a TalkBack / AT-SPI
+/// dump still includes the actual text via `attributedValue` (the
+/// field reports itself as "isTextField" with the real value).
+///
+/// VALUE-ONLY hiding (REDACTED-92 follow-up to REQ-SEC-PWD-001). The
+/// first implementation was `Semantics(excludeSemantics: true)` with
+/// no own node, which the engine renders as a fully hidden subtree:
+/// the field was announced as NOTHING — no label, no rect, no
+/// actions — and any control inside its subtree (the login screen's
+/// show/hide-password button) vanished with it. That contradicted
+/// this helper's own doc contract and the REDACTED-92 ledger. The
+/// wrapper now emits ONE container node and drops only the
+/// descendants: the field stays findable and readable by label, its
+/// geometry stays visible, and only the value is gone.
+///
+/// [label] is required in practice (the field's own InputDecoration
+/// label lives INSIDE the dropped subtree and would be lost) — every
+/// call site passes the same ARB string its field uses for
+/// labelText. [tapFocuses], when given, restores activation: with the
+/// child excluded the field's own tap action is dropped too, so a
+/// screen-reader double-tap would land on a dead node; the wrapper
+/// forwards the semantic tap to the field's [FocusNode]. Testers who
+/// drive the app through `ext.barechat.semantics` (or
+/// `scripts/devctl.py` over VM Service / HTTP) see exactly this node —
+/// id, rect, label, actions — never the current value.
+Widget hideValueFromSemantics({
+  String? label,
+  FocusNode? tapFocuses,
+  required Widget child,
+}) {
+  return Semantics(
+    container: true,
+    excludeSemantics: true,
+    textField: true,
+    label: label,
+    onTap: tapFocuses == null ? null : () => tapFocuses.requestFocus(),
+    child: child,
+  );
+}
+
+/// Prettify Matrix error codes for end users.
+///
+/// Two non-obvious decisions are called out inline below so a future
+/// pass that wants to "tighten" them cannot do so without seeing the
+/// evidence: the wrong-password carve-out for M_FORBIDDEN (so a tester
+/// can tell "I typed the password wrong" from "I joined a room I have
+/// no power in") and the explicit M_UNRECOGNIZED handling
+/// (tester REDACTED found `getOwnDisplayName` swallowed the same Matrix
+/// error as a generic `Exception`, which crashed the Settings screen on
+/// real Android).
+String friendlyError(Object e) {
+  final s = e.toString();
+  if (s.contains('M_FORBIDDEN')) {
+    // M_FORBIDDEN is the homeserver's generic "you may not do that"
+    // answer and is by far the most common error in a login flow —
+    // because the vast majority of M_FORBIDDEN there are wrong
+    // passwords. The old code returned a generic "You don't have
+    // permission to do that" for every M_FORBIDDEN, which made it
+    // indistinguishable from a real permission failure mid-flow (e.g.
+    // trying to join a room you have no invite for). The check below
+    // preserves that generic message for any M_FORBIDDEN that does
+    // NOT come from a login-shaped call — currently the only way to
+    // tell them apart is the message body, since matrix-rust-sdk
+    // surfaces the same errcode for both, and the practical shape of
+    // a wrong-password body is `403 Forbidden: ...Wrong password...`
+    // / `...Invalid password...` / `...M_FORBIDDEN...login...` while
+    // a real permission failure names the resource. Specific
+    // substrings picked from what the project's own homeserver
+    // returns today; any new shape would need its own line here.
+    final lower = s.toLowerCase();
+    final isLogin = lower.contains('login') ||
+        lower.contains('password') ||
+        lower.contains('auth');
+    return isLogin
+        ? 'Wrong password — please try again'
+        : 'You don\'t have permission to do that';
+  }
+  if (s.contains('M_UNKNOWN_TOKEN')) {
+    // Login on an already-valid session can land here if the homeserver
+    // has revoked the previous token. Distinct from M_FORBIDDEN because
+    // the right next step is different (sign in again, not "type your
+    // password more carefully").
+    return 'Session expired — please sign in again';
+  }
+  if (s.contains('M_UNRECOGNIZED')) {
+    // M_UNRECOGNIZED at the `getOwnDisplayName` call site used to leak
+    // as a raw `Exception: getOwnDisplayName failed...` and crashed
+    // the Settings screen on real Android. A bare "Unsupported" is the
+    // honest answer for whatever end-user is looking at the screen
+    // when the homeserver rejects the call shape.
+    return 'This server doesn\'t support that yet';
+  }
+  if (s.contains('M_NOT_FOUND')) return 'Not found';
+  if (s.contains('M_LIMIT_EXCEEDED')) return 'Rate limited — slow down';
+  if (s.contains('M_USER_IN_USE')) return 'This username is taken';
+  if (s.contains('SocketException') || s.contains('HandshakeException')) return 'Network error — check your connection';
+  if (s.contains('timeout')) return 'Request timed out';
+  return s;
+}
+
+/// REQ-CHAT-050: maps a cancelled interactive-verification flow's `reason`
+/// (from BareChatBackend.verificationStatus()'s "reason" field, ultimately
+/// matrix-sdk-crypto's CancelInfo::reason()) to the specific, human-readable
+/// status BareChat shows — "Verification cancelled" for a plain cancel,
+/// "Verification failed: `<reason>`" for an actual mismatch/failure — never a
+/// blank screen or a raw exception/stack trace.
+String verificationCancelMessage(String? reason) {
+  final r = (reason == null || reason.isEmpty) ? 'the verification was cancelled' : reason;
+  return r.toLowerCase().contains('cancelled') ? 'Verification cancelled' : 'Verification failed: $r';
+}
+
+/// Pick an image from gallery and upload via backend. Returns mxc:// URI or null.
+Future<String?> pickAndUploadImage(BuildContext context) async {
+  final picker = ImagePicker();
+  final xFile = await picker.pickImage(source: ImageSource.gallery);
+  if (xFile == null) return null;
+  try {
+    final bytes = await xFile.readAsBytes();
+    return BareChatBackend().uploadMedia(bytes, 'image/jpeg', filename: xFile.name);
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+    }
+    return null;
+  }
+}
+
+/// REQ-MEDIA-051: `FilePicker.platform.pickFiles` returns `null` for a
+/// genuine user cancel, and — on Linux, per file_picker-10.3.10/lib/src/
+/// linux/file_picker_linux.dart's `pickFiles` — for EVERY non-zero
+/// xdg-desktop-portal response too, including the portal service being
+/// missing/crashed/misconfigured/denied. The plugin has already discarded
+/// that distinction by the time either case reaches this app as `null`, so
+/// nothing on this side of the boundary can tell them apart from a `null`
+/// return alone (see requirements/audit/media_files.xml's REQ-MEDIA-051
+/// entry). What this app CAN still observe and must react to is the picker
+/// call itself throwing (a real cancel/portal-null never throws) — treat
+/// that as the "reportable failure" half of this requirement, distinct from
+/// the "stay silent" half a plain null result gets.
+///
+/// Consolidated in one place rather than duplicated per call site
+/// (chat_view.dart's `_pickFile`/`_pickGif`, sticker_manager.dart's
+/// `_importPack`, login.dart's session-file import all called
+/// `FilePicker.platform.pickFiles` directly, each with its own copy of the
+/// same `result == null` cancel check and none of them catching a throw) —
+/// three-plus near-identical unguarded copies is exactly the shape that let
+/// this ship silent in the first place; fixing only one call site would
+/// leave the same defect live in the others.
+Future<FilePickerResult?> pickFilesOrShowError(
+  BuildContext context, {
+  String? dialogTitle,
+  FileType type = FileType.any,
+  List<String>? allowedExtensions,
+  bool allowMultiple = false,
+  bool withData = false,
+}) async {
+  try {
+    return await FilePicker.platform.pickFiles(
+      dialogTitle: dialogTitle,
+      type: type,
+      allowedExtensions: allowedExtensions,
+      allowMultiple: allowMultiple,
+      withData: withData,
+    );
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${L10n.of(context).chatViewLabelFilePickerFailed}: ${friendlyError(e)}',
+          ),
+        ),
+      );
+    }
+    return null;
+  }
+}
+
+/// Run [fn] and show a snackbar on error. Returns true on success.
+Future<bool> tryOrSnack(Future<void> Function() fn, {String? label}) async {
+  // Static version — must be called from a context that has its own error display.
+  try {
+    await fn();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/// Mixin for StatefulWidget controllers that need error handling.
+mixin ErrorHandler<T extends StatefulWidget> on State<T> {
+  Future<bool> tryOrSnack(Future<void> Function() fn, {String? label}) async {
+    try {
+      await fn();
+      return true;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(label != null ? '$label: $e' : '$e')),
+        );
+      }
+      return false;
+    }
+  }
+
+  void showError(Object e, {String? label}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(label != null ? '$label: $e' : '$e')),
+    );
+  }
+}
+
+/// Best-effort MIME type from a file extension (images and videos), else
+/// null. Video extensions were added for the unified image+video picker
+/// (REQ-FIND-008) so a single multi-select result can be classified into the
+/// right msgtype per file — see [msgTypeForMime].
+String? mimeTypeFromExtension(String name) {
+  final ext = name.split('.').last.toLowerCase();
+  switch (ext) {
+    case 'jpg': case 'jpeg': return 'image/jpeg';
+    case 'png': return 'image/png';
+    case 'gif': return 'image/gif';
+    case 'webp': return 'image/webp';
+    case 'heic': return 'image/heic';
+    case 'heif': return 'image/heif';
+    case 'avif': return 'image/avif'; // REQ-CHAT-049 (issue #3114)
+    case 'bmp': return 'image/bmp';
+    case 'mp4': case 'm4v': return 'video/mp4';
+    case 'mov': return 'video/quicktime';
+    case 'webm': return 'video/webm';
+    case 'mkv': return 'video/x-matroska';
+    case 'avi': return 'video/x-msvideo';
+    case '3gp': case '3gpp': return 'video/3gpp';
+    default: return null;
+  }
+}
+
+/// Matrix msgtype for a mimetype: 'm.video' for any video/*, otherwise
+/// 'm.image'. Used to classify each file returned by the unified
+/// image+video picker (image_picker's `pickMultipleMedia`, REQ-FIND-008).
+String msgTypeForMime(String mimeType) => mimeType.startsWith('video/') ? 'm.video' : 'm.image';
+
+/// Short, display-friendly sender id: `@alice:example.org` → `alice`.
+String shortSenderId(String userId) {
+  final parts = userId.split(':');
+  final local = parts.first;
+  return local.startsWith('@') ? local.substring(1) : local;
+}
+
+/// Show a confirm dialog. Returns true when the user confirms.
+///
+/// REQ-L10N (localization sweep, group B): deliberately NOT localized here,
+/// even though it renders 'Cancel'/'OK' text. This helper is shared
+/// infrastructure called from ~30 call sites across most of
+/// lib/barechat/ui/ (far beyond this pass's assigned files), and each of
+/// those call sites' own widget tests build a bare `MaterialApp` with no
+/// `L10n.localizationsDelegates` registered — adding an `L10n.of(context)`
+/// call here would throw `Localizations.of<L10n>() returned null` in every
+/// one of those tests, none of which this pass is scoped to touch. Left as
+/// plain English pending a follow-up pass that also updates every caller's
+/// test harness.
+Future<bool> confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String confirmLabel = 'OK',
+  bool destructive = false,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: destructive
+              ? FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error)
+              : null,
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
+/// Masks a sensitive secret for display: a short prefix/suffix stay visible
+/// (enough to recognize which credential it is), the middle is replaced with
+/// bullets. Used for access tokens and similar credentials shown behind a
+/// "reveal" toggle — see [showRevealableSecretDialog].
+String maskSecret(String secret, {int prefixLen = 6, int suffixLen = 4}) {
+  if (secret.length <= prefixLen + suffixLen + 2) return '•' * secret.length;
+  return '${secret.substring(0, prefixLen)}'
+      '${'•' * (secret.length - prefixLen - suffixLen)}'
+      '${secret.substring(secret.length - suffixLen)}';
+}
+
+/// REQ-MISC-009: shows a credential behind a reveal toggle with a copy
+/// button — the confirm-then-reveal shape used for the access token in
+/// [BCDevicesPage], mirroring how BCBackupPage already reveals the recovery
+/// key. Pulled out here (rather than duplicated per page) so it's a single,
+/// directly testable piece of UI instead of one more inline dialog builder.
+///
+/// REQ-L10N (localization sweep, group B): deliberately NOT localized —
+/// same reasoning as [confirmDialog]'s doc comment: this is shared
+/// infrastructure whose only real call site today (BCDevicesPage) is
+/// outside this pass's assigned files, and its own widget test
+/// (revealable_secret_test.dart) builds a bare `MaterialApp` with no `L10n`
+/// delegate registered.
+Future<void> showRevealableSecretDialog(
+  BuildContext context, {
+  required String title,
+  required String secret,
+  required String warning,
+  String copiedMessage = 'Copied to clipboard',
+}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) {
+      var revealed = false;
+      return StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+        title: Text(title),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText(
+            revealed ? secret : maskSecret(secret),
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Text(warning, style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+            onPressed: () => setDialogState(() => revealed = !revealed),
+            child: Text(revealed ? 'Hide' : 'Reveal'),
+          ),
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: secret));
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(copiedMessage)));
+            },
+            child: const Text('Copy'),
+          ),
+        ],
+      ));
+    },
+  );
+}
+
+/// True when two epoch-millis timestamps fall on the same calendar day.
+bool isSameDay(int a, int b) {
+  final da = DateTime.fromMillisecondsSinceEpoch(a);
+  final db = DateTime.fromMillisecondsSinceEpoch(b);
+  return da.year == db.year && da.month == db.month && da.day == db.day;
+}
+
+/// Short timestamp: HH:MM today, else D/M — used for the chat list's
+/// "last activity" preview (chat_list_item.dart).
+///
+/// REQ-L10N-003/REQ-SMALL-003: [locale], when given, routes both branches
+/// through intl's DateFormat (locale-correct month/day order and 12h/24h
+/// clock convention) instead of the hardcoded 24h/"D-M" format below. Left
+/// optional — rather than always going through DateFormat — so every
+/// existing caller/test that doesn't have a locale handy (and
+/// test/barechat/utils_test.dart, which pins the literal legacy string)
+/// keeps its exact prior behavior; chat_list_item.dart's real render call
+/// passes `Localizations.localeOf(context)`.
+String formatTimestamp(int ms, [Locale? locale]) {
+  final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+  final now = DateTime.now();
+  final sameDay = isSameDay(ms, now.millisecondsSinceEpoch);
+  if (locale == null) {
+    if (sameDay) {
+      return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    }
+    return '${dt.day}/${dt.month}';
+  }
+  final tag = locale.toString();
+  return sameDay ? intl.DateFormat.jm(tag).format(dt) : intl.DateFormat.Md(tag).format(dt);
+}
+
+/// REQ-CHAT-045/REQ-L10N-003/REQ-SMALL-003: "Discord style" timestamp —
+/// 'Today at 3:45 PM', 'Yesterday at 3:45 PM', or 'MM/DD/YYYY 3:45 PM' for
+/// anything older, gated behind the 'discordTimestamps' setting (see
+/// message_bubble.dart's per-message timestamp). A distinct,
+/// user-selectable alternative to the app's default relative style ('2m
+/// ago', '3h ago'). The "Today"/"Yesterday" wording goes through [l10n]
+/// (lib/l10n/intl_en.arb's `todayAt`/`yesterdayAt` keys) instead of
+/// hardcoded English literals when available; the time-of-day portion goes
+/// through intl's `DateFormat.jm` for [locale], which already picks the
+/// locale-appropriate 12h+AM/PM vs. 24h clock convention on its own (no
+/// separate AM/PM translation needed) — the same approach
+/// message_bubble.dart's `_fullTimestamp` already uses. [l10n] is nullable:
+/// the generated `L10n` delegate is deferred-loaded (l10n.yaml's
+/// `use-deferred-loading: true`), so callers may not have a resolved
+/// instance yet (e.g. a widget's very first frame) — the `??` fallback
+/// below is the exact same English literal this function always returned
+/// before this pass. The >yesterday numeric fallback intentionally stays a
+/// fixed MM/DD/YYYY (unlike `_relativeTime`'s `DateFormat.Md` fallback)
+/// since this whole timestamp style is itself a fixed, non-locale-adaptive
+/// display preference the user opted into — REQ-CHAT-045 never asked for
+/// it to vary by locale.
+String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
+  final now = DateTime.now();
+  final time = intl.DateFormat.jm(locale.toString()).format(dt);
+  final nowMs = now.millisecondsSinceEpoch;
+  final dtMs = dt.millisecondsSinceEpoch;
+  if (isSameDay(dtMs, nowMs)) return l10n?.todayAt(time) ?? 'Today at $time';
+  final yesterday = now.subtract(const Duration(days: 1));
+  if (isSameDay(dtMs, yesterday.millisecondsSinceEpoch)) {
+    return l10n?.yesterdayAt(time) ?? 'Yesterday at $time';
+  }
+  final mm = dt.month.toString().padLeft(2, '0');
+  final dd = dt.day.toString().padLeft(2, '0');
+  return '$mm/$dd/${dt.year} $time';
+}
+

@@ -3,92 +3,179 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/config/app_config.dart';
-import 'package:fluffychat/config/routes.dart';
-import 'package:fluffychat/config/setting_keys.dart';
-import 'package:fluffychat/config/themes.dart';
-import 'package:fluffychat/l10n/l10n.dart';
-import 'package:fluffychat/widgets/app_lock.dart';
-import 'package:fluffychat/widgets/theme_builder.dart';
+import 'package:accessibility_tools/accessibility_tools.dart';
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/features/dev_diagnostics.dart';
+import 'package:barechat/barechat/features/locale_resolution.dart';
+import 'package:barechat/barechat/features/motion_prefs.dart';
+import 'package:barechat/barechat/features/oled_integration.dart';
+import 'package:barechat/barechat/features/quit_shortcut.dart';
+import 'package:barechat/barechat/ui/widgets/app_lock_gate.dart';
+import 'package:barechat/config/routes.dart';
+import 'package:barechat/config/setting_keys.dart';
+import 'package:barechat/config/themes.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/utils/color_value.dart';
+import 'package:barechat/widgets/theme_builder.dart';
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:matrix/matrix.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/custom_scroll_behaviour.dart';
-import 'matrix.dart';
 
-class FluffyChatApp extends StatelessWidget {
+class App extends StatelessWidget {
   final Widget? testWidget;
-  final List<Client> clients;
-  final ({String? pincode, bool useBiometrics}) appLockSettings;
-  final SharedPreferences store;
 
-  const FluffyChatApp({
-    super.key,
-    this.testWidget,
-    required this.clients,
-    required this.store,
-    required this.appLockSettings,
-  });
+  const App({super.key, this.testWidget});
 
-  /// getInitialLink may rereturn the value multiple times if this view is
-  /// opened multiple times for example if the user logs out after they logged
-  /// in with qr code or magic link.
-  static bool gotInitialLink = false;
-
-  // Router must be outside of build method so that hot reload does not reset
-  // the current path.
   static final GoRouter router = GoRouter(
     routes: AppRoutes.routes,
     debugLogDiagnostics: true,
-    redirect: (context, state) {
-      // Workaround for content sharings passed to go router:
-      if ({
-        'content',
-        'sharemedia-im.fluffychat.app',
-      }.contains(state.uri.scheme)) {
-        Logs().d('Ignore content sharing handling in go router', state.uri);
-        return '/';
-      }
-
-      // Pass deep links to app:
-      if (state.uri.toString().startsWith(AppConfig.deepLinkPrefix)) {
-        return '/rooms/newprivatechat#${state.uri}';
-      }
-      return null;
-    },
   );
 
   @override
   Widget build(BuildContext context) {
-    return ThemeBuilder(
-      builder: (context, themeMode, primaryColor) => MaterialApp.router(
-        title: AppSettings.applicationName.value,
-        themeMode: themeMode,
-        theme: FluffyThemes.buildTheme(context, Brightness.light, primaryColor),
-        darkTheme: FluffyThemes.buildTheme(
-          context,
-          Brightness.dark,
-          primaryColor,
-        ),
-        scrollBehavior: CustomScrollBehavior(),
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        routerConfig: router,
-        builder: (context, child) => AppLockWidget(
-          pincode: appLockSettings.pincode,
-          useBiometrics: appLockSettings.useBiometrics,
-          isLoggedIn: clients.any((client) => client.isLogged()),
-          // Need a navigator above the Matrix widget for
-          // displaying dialogs
-          child: Matrix(
-            clients: clients,
-            store: store,
-            child: testWidget ?? child,
-          ),
-        ),
-      ),
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        final light = lightDynamic ?? FluffyThemes.buildTheme(context, Brightness.light, null).colorScheme;
+        final dark = darkDynamic ?? FluffyThemes.buildTheme(context, Brightness.dark, null).colorScheme;
+        return ListenableBuilder(
+          // Rebuild on app-state changes AND sync ticks (the backend notifies
+          // on every sync result, which carries room unread counts).
+          listenable: Listenable.merge([AppState(), AppState().backend]),
+          builder: (context, _) {
+            final appState = AppState();
+            final locale = appState.locale.isEmpty
+                ? null
+                : localeFromStoredCode(appState.locale, L10n.supportedLocales);
+            // Mirror the launcher badge logic: rooms with new messages,
+            // excluding muted ones.
+            final unread = appState.backend.rooms.fold<int>(0, (sum, r) {
+              if (r.hasNewMessages && !appState.isMuted(r.id)) return sum + r.unreadCount;
+              return sum;
+            });
+            final title = unread > 0
+                ? '${AppSettings.applicationName.value} ($unread)'
+                : AppSettings.applicationName.value;
+            return ThemeBuilder(
+              builder: (context, themeMode, primaryColor) {
+                // REQ-PLAT-038: honor the system "reduce motion" preference
+                // for the single most pervasive animation in the app — the
+                // transition played on every screen navigation — by
+                // swapping in a PageTransitionsTheme that shows the new
+                // route instantly instead of sliding/fading it in.
+                final reduceMotion = reduceMotionOf(context);
+                var theme = FluffyThemes.buildTheme(context, Brightness.light, primaryColor ?? light.primary);
+                var darkTheme = maybeApplyOled(
+                  FluffyThemes.buildTheme(context, Brightness.dark, primaryColor ?? dark.primary),
+                  Brightness.dark,
+                );
+                if (reduceMotion) {
+                  theme = theme.copyWith(pageTransitionsTheme: noAnimationPageTransitionsTheme);
+                  darkTheme = darkTheme.copyWith(pageTransitionsTheme: noAnimationPageTransitionsTheme);
+                }
+                // Debug-only: report what MaterialApp is *actually* handed,
+                // alongside the platform brightness that decides which of
+                // the two ThemeDatas wins under ThemeMode.system. Values are
+                // captured here rather than read from `context` inside the
+                // closure, so the provider stays pure and cannot touch a
+                // defunct element later (see dev_diagnostics.dart).
+                final platformBrightness = MediaQuery.platformBrightnessOf(context);
+                final darkWins = themeMode == ThemeMode.dark ||
+                    (themeMode == ThemeMode.system &&
+                        platformBrightness == Brightness.dark);
+                final effectiveTheme = darkWins ? darkTheme : theme;
+                DevCtl.instance.register('app', () => {
+                      'themeMode': themeMode.name,
+                      'platformBrightness': platformBrightness.name,
+                      'darkThemeWins': darkWins,
+                      'effectiveBrightness': effectiveTheme.brightness.name,
+                      'effectiveSurface':
+                          effectiveTheme.colorScheme.surface.hexValue.toRadixString(16),
+                      'lightSurface':
+                          theme.colorScheme.surface.hexValue.toRadixString(16),
+                      'darkSurface':
+                          darkTheme.colorScheme.surface.hexValue.toRadixString(16),
+                      'reduceMotion': reduceMotion,
+                      'locale': locale?.toLanguageTag(),
+                      // REQ-THEME-023: whether the PLATFORM actually handed us
+                      // a Material You scheme, as opposed to us falling back
+                      // to the seeded palette. Reported separately from the
+                      // resulting colors, because "dynamic colors applied" and
+                      // "some accent color is in use" are different claims and
+                      // only the first one answers the requirement.
+                      'dynamicColorAvailable': lightDynamic != null,
+                      'dynamicLightPrimary':
+                          lightDynamic?.primary.hexValue.toRadixString(16),
+                      'dynamicDarkPrimary':
+                          darkDynamic?.primary.hexValue.toRadixString(16),
+                      // The app's own configured seed, resolved WITHOUT any
+                      // platform input, so it can be compared against what is
+                      // actually applied. (`light`/`dark` above are already
+                      // "dynamic or fallback", so they are not this value.)
+                      'staticSeedLightPrimary': FluffyThemes.buildTheme(
+                              context, Brightness.light, null)
+                          .colorScheme
+                          .primary
+                          .hexValue
+                          .toRadixString(16),
+                      'staticSeedDarkPrimary': FluffyThemes.buildTheme(
+                              context, Brightness.dark, null)
+                          .colorScheme
+                          .primary
+                          .hexValue
+                          .toRadixString(16),
+                      'appliedPrimary':
+                          effectiveTheme.colorScheme.primary.hexValue.toRadixString(16),
+                    });
+                return MaterialApp.router(
+                  title: title,
+                  themeMode: themeMode,
+                  locale: locale,
+                  theme: theme,
+                  darkTheme: darkTheme,
+                  scrollBehavior: CustomScrollBehavior(),
+                  localizationsDelegates: L10n.localizationsDelegates,
+                  supportedLocales: L10n.supportedLocales,
+                  // REQ-PLAT-002: replace Flutter's default
+                  // basicLocaleListResolution with our own defensive
+                  // resolution (see resolveAppLocale) so an unusual device
+                  // language-list combination (FC #89/#792) can't crash
+                  // startup — this callback runs for every locale
+                  // resolution, including when [locale] above is a
+                  // non-null user override.
+                  localeListResolutionCallback: (locales, supported) =>
+                      resolveAppLocale(locales, supported.toList()),
+                  routerConfig: router,
+                  // App lock overlay: same Theme as everything else here, so
+                  // it never looks like a bespoke unstyled screen
+                  // (REQ-THEME-008/009). REQ-PLAT-012: QuitShortcuts wraps
+                  // everything (desktop-only, no-op elsewhere) so Ctrl+Q/
+                  // Cmd+Q quits the app regardless of which screen/dialog
+                  // currently has focus.
+                  // REQ-HARNESS (2026-08-27): a runtime a11y checker
+                  // (unlabeled tap targets, undersized tap areas, low
+                  // contrast), surfaced live during development instead of
+                  // only being caught by a dedicated audit pass — debug-only
+                  // per the package's own contract (compiled out of release
+                  // builds), same guarantee dev_vmservice.dart's extensions
+                  // already give. Innermost wrap so its overlay sits above
+                  // AppLockGate/QuitShortcuts and can annotate everything
+                  // they render, including themselves.
+                  builder: (context, child) => QuitShortcuts(
+                    child: AppLockGate(
+                      child: kDebugMode
+                          ? AccessibilityTools(child: child ?? const SizedBox.shrink())
+                          : (child ?? const SizedBox.shrink()),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 }

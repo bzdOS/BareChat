@@ -1,4 +1,7 @@
-- [ ] I have read and understood the [contributing guidelines](https://github.com/krille-chan/fluffychat/blob/main/CONTRIBUTING.md). 
+<!-- SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat -->
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+- [ ] I have read and understood the [contributing guidelines](../CONTRIBUTING.md). 
 
 ### Pull Request has been tested on:
 

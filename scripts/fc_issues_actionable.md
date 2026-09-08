@@ -1,0 +1,497 @@
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+
+# Actionable FC Issues for BareChat
+
+**384 actionable, 96 skipped**
+
+---
+## Actionable Issues
+
+- #49: Show message content in iOS push notification
+- #63: Add bidi support
+- #76: app unavailable on French App store
+- #89: Flutter crashes when iOS language list is FI, EO, EN
+- #91: Error message for following a tombstone to an unknown room version could be improved
+- #105: support `--version` for quick version checking
+- #138: iOS app uses too much storage space.
+- #152: Knocking support (allow it, setting it as join rule, adding aliases to knocking rooms, allow translating the word "knock")
+- #169: Not recieving notifications on my second signed in account
+- #188: Use system font instead of hard code Roboto
+- #241: Decrease message padding
+- #243: Option to disable public group browsing
+- #260: Add a CONTRIBUTING.md
+- #278: Request: publish release candidates on flathub-beta
+- #290: Feature Request: Make emoji-reactions searchable with text typing.
+- #293: Scrolling is very stuttery/laggy
+- #544: FluffyChat doesn't register notification targets if any FluffyChat is registered leading to no push notifications
+- #565: Support for Google Pixel Tablet on the Play Store
+- #576: [Feature request]: Option to un/archive un/read chats automatically
+- #630: Sent voice message is not shown when there is no internet connection
+- #692: Allow hiding of low priority rooms
+- #700: [Feature Request] Tenor GIFs Search
+- #715: allow save Contacts into Addressbook
+- #719: Implement GUI scaling on the desktop
+- #722: Add support for APNG emotes
+- #724: Latest update breaks iOS 12 support
+- #726: FluffyChat starting in dark mode have wrong theming for system buttons and status bar
+- #727: Channels/avatars with transparent parts gets an added or changed background
+- #793: 1.17.0 Android crashes after a few seconds doing almost anything
+- #905: [title] (Initial) sync never completes, stuck in sync -> loading loop
+- #912: Add the FluffyChat name and version to the userAgent string
+- #916: Fullscreen image viewer
+- #921: Wrong window decorations on Wayland KDE
+- #927: Opening message dialogue is choppy/laggy
+- #928: [BUG]: Unable to play audio message
+- #941: [BUG]: Unable to play video
+- #942: Add room key import & export from file
+- #943: Add keyboard support in emoji autocomplete list
+- #957: reply gets triggered when using gestures.
+- #979: [BUG]: Error Widget when playing video in full screen
+- #992: Mirroring repo or migrating from github to codeberg
+- #1570: When there is OIDC login, Fluffychat OIDC will be preferred
+- #1576: Verification broken with neochat
+- #1585: Cannot log in to second account with username/password
+- #1588: Message content/previews are not displayed in the notification
+- #1602: Remove option to create nameless spaces
+- #1609: Can't get notifications appear with only my username and display name
+- #1632: Can't pinch to zoom reliably on images
+- #1647: [BUG]: Switch account cause null value problem
+- #1677: Alias link does not display the "knock" option for restricted rooms
+- #1681: [BUG]: Unable to load timeline
+- #1685: Can't make a call from eturnal on iOS
+- #1715: [BUG]: Unable to load timeline when homeserver is unavailable
+- #1724: Messages can end up shown and saved in the wrong order when sending before synced is done
+- #1725: "replace all" and "skip all" options in "emote already exists" dialog
+- #1741: When opening channel by tapping on notification, new messages are sometimes missing
+- #1743: No call Button for iOS and Android using Conduwuit Server with TURN
+- #1747: Option to disable automatic image display
+- #1770: [BUG]: Unable to load timeline
+- #1777: Revert switched position for Send File/Share Location buttons
+- #1779: Unable to create a "backup file"
+- #1790: Add spoilers (MSC4193)
+- #1793: Clarify adding/removing/suggesting to spaces
+- #1799: Unified Push notifications don't come through with sunup
+- #1803: Emojis are not coloured anymore
+- #1816: Not rendering HTML
+- #1825: [BUG]: Unable to play video
+- #1826: Sort channels by last message
+- #1829: Can't back out of 'Add to Space'
+- #1831: Password erasing itself during account deletion
+- #1835: predictive back gesture
+- #1839: Clicking Notification toggle briefly disables all toggles
+- #1843: Different definition of participant
+- #1844: Open direct chat on creation
+- #1845: Tweaks to room details to improve space/chat distinction
+- #1856: Empty tab text not inclusive
+- #1860: [BUG]: libhandy assertion failed on Wayland without GNOME Shell
+- #1866: Order list of accounts - default account
+- #1867: The last line of the message input field is partly obscured by the keyboard
+- #1909: Inconsistent label for invited people
+- #1922: [BUG]: Error When I Fullscreen Received Video
+- #1932: [BUG]: Error Widget
+- #1945: Make geo: URI clickable
+- #1947: [BUG]: Error Widget: Switching from one to another Matrix account: `Null check operator used on a null value`.
+- #1953: [BUG]: Error Widget
+- #1954: Long name mention overflow
+- #1956: Tall padding on emoji messages
+- #1964: [Feature Request] Share a link to the message
+- #1968: Details page can stay open after kick
+- #1985: Duplicate notifications when opening the app
+- #1993: Unexpected Keyboard causes strange chatbox selection behavior
+- #1994: An option to change language
+- #1996: HTML (like) tags interpreted in plaintext when it shouldn't be
+- #1997: Audio recordings don't appear in file search
+- #1999: Chat message search showing non-text-message events
+- #2002: Incompatible Homeserver
+- #2003: FormatException: Unexpected character when trying to log in
+- #2004: Automatically unpin/hide pinned redacted messages
+- #2008: Spellcheck
+- #2009: Open files by default instead of saving them
+- #2011: flutter_vodozemac fails to load missing rust_builder dynamic library on iOS (simulator & device)
+- #2016: The window does not stretch to the entire screen by 2 left-clicks on the top curtain, Linux.
+- #2017: [BUG]: Unable to load timeline
+- #2029: Dark mode image text blends into background
+- #2030: Uncapped Framerate?
+- #2032: Progress Read Receipts
+- #2073: Some theme options is not function correctly on the Android version
+- #2075: Message hover highlight stays when messages move
+- #2078: Pin highlight stays after message is unpinned
+- #2084: Bullet points look strange in previews
+- #2085: Possible typo in unpin message
+- #2097: [BUG] Startup issue: GLIBC and GLIBCXX version missmash
+- #2107: Quick account switching only works within first bundle
+- #2116: Hide bridge bot and show only users name & icon when room is marked as DM
+- #2118: Make window on pc 16:9 by default
+- #2120: Private Chat: Support Aliases for Contacts
+- #2123: IOS app icon notification badge shows 1 even when everything is marked as read
+- #2125: Issue
+- #2135: i18n: improper reuse of "Chat" string
+- #2144: Some pages partially covered by android navigation buttons
+- #2148: Incorrect display of the clock format
+- #2157: Unable to Verify Other Users’ Devices When “Verified Devices Only” Is Enabled
+- #2163: Accidental message selection when tapping on blank space beside messages
+- #2165: Phantom paddings for cut-outs on Android 16
+- #2169: Remove from Space
+- #2172: No permission every time I join a space
+- #2174: Taking pictures dont work without stock camera
+- #2176: List of user experience issues
+- #2186: Fastlane issues
+- #2196: Matrix URI scheme support
+- #2197: [UnifiedPush] Duplicate notifications
+- #2210: URIs getting % escaped to %25 even when already escaping a character
+- #2216: [BUG]: Can't select files/images on Void Linux
+- #2220: Reactions don't trigger notifications
+- #2221: [Android 15] Share feature have bottom button mostly covered by the navigation buttons
+- #2222: readd support for ubuntu touch (i have a working base)
+- #2227: Opening a new message from a notification doesn't scroll the room to said message
+- #2239: Bad message formatting for Skinny image with text text
+- #2242: Is there any way to autoplay animated GIFs on the Android version?
+- #2247: Upgrading Room
+- #2250: UnifiedPush: Multiple Provider installed, FluffyChat do not setup Notification
+- #2259: Fluffychat lags so bad
+- #2268: Unified Push via Conversations: Service doesn't show up under Notifications
+- #2280: Unable to join new room after upgrading from v10 to v12
+- #2300: Modern handling of room upgrading and tombstone events.
+- #2301: Enable Hardware Memory Tagging for new Apple devices
+- #2305: Editing an image caption doesn't work as expected
+- #2306: timestamp of messages sent or received during Fluffychat's execution receive UTC offset of locale at Fluffychat's startup time
+- #2316: Can we select default tab at startup?
+- #2320: "Push notifications not available" dialog keeps showing regardless of "do not show again" (Android)
+- #2322: Limit unread rooms badge size
+- #2323: broken footnotes (markdown)
+- #2327: Unnecessary join events shown
+- #2329: Video / Voice Calling does not work
+- #2330: Unable to fetch federation base uri
+- #2346: Links to higher position in the history are one-time use unless user change screen
+- #2347: When sent to older message and scrolling down, once Fluffychat needs to load more messages, it jumps at the bottom of what's loaded
+- #2370: Font size is rendered bigger for HTML elements
+- #2375: Landscape layout on phone can have usability issues and change on some events
+- #2378: space preview doesn't update names or room icons
+- #2392: Make a proper gif support for wallpaper [iPhone]
+- #2417: Inconsistent unread count for spaces
+- #2425: Video files not getting compressed
+- #2426: Spaces only show a limited number of rooms
+- #2430: Outgoing encrypted messages fail to decrypt on all non-vodozemac clients
+- #2436: [Volunteer] Windows native build testing & packaging assistance
+- #2438: An image's caption should be displayed in the room list instead of always "[Profile name] sent an image"
+- #2444: E-Mail addresses break URLs / improper handling of the @ at sign?
+- #2445: Please don't render blockquotes as cursive.
+- #2452: Uses up battery with high cpu usage when input line has the focus (macos)
+- #2453: Hide app content in app switcher/app overview screen
+- #2460: Incorrect line breaks around <details> and <summary> HTML elements
+- #2461: <details> element automatically closes when scrolling
+- #2466: No message for cancelled verification
+- #2468: inline code snippets don't handle gt and lt
+- #2470: Verification failure
+- #2474: Can't send image if resolution is 1280x800 or smaller
+- #2475: Loading FluffyChat "corrupts" unencrypted GNOME-keyring
+- #2476: No notifications on mobile Linux while room is active
+- #2482: I can't view fluffychat groups
+- #2484: When deleting an emoticon, incorrect image is removed
+- #2488: AppImage package
+- #2490: 2.4.0 doesn't start on Librem 5
+- #2491: Make sticker size a toggleable setting
+- #2495: pressing back to close image, closes chat
+- #2499: Publish new versions of FluffyChat on TestFlight
+- #2500: Add an option to deactivate emoji-autocompletion for the text-input in chats
+- #2501: Answered-to messages are displayed twice above the answer, once as text, while "Formatted Messages" is off
+- #2504: Recovery Error
+- #2505: Add Right‑to‑Left (RTL) Text Support in Message Composer
+- #2506: Links show through spoilers
+- #2511: Changelog is out of date
+- #2512: sharing a screenshot directly after it was taken shows an error although it does work
+- #2512: sharing a screenshot directly after it was taken shows an error although it does work
+- #2522: Technical text on a verification cancel, making it confusing
+- #2522: Technical text on a verification cancel, making it confusing
+- #2524: Pre-edit messages show in chat search
+- #2524: Pre-edit messages show in chat search
+- #2532: Bug report
+- #2532: Bug report
+- #2533: Uploading media files (like images) takes a very long time since v2.4.0
+- #2533: Uploading media files (like images) takes a very long time since v2.4.0
+- #2534: extreme framerate drops
+- #2534: extreme framerate drops
+- #2535: Allow forwarding message to 5 users
+- #2535: Allow forwarding message to 5 users
+- #2538: [Bug] On the Share screen, the Forward button is partially covered by the navigation buttons.
+- #2538: [Bug] On the Share screen, the Forward button is partially covered by the navigation buttons.
+- #2542: Send custom state events
+- #2542: Send custom state events
+- #2543: Add multi word suppor for text reactions
+- #2543: Add multi word suppor for text reactions
+- #2547: Cannot verify account.
+- #2547: Cannot verify account.
+- #2548: Option to only notify on first unread message
+- #2548: Option to only notify on first unread message
+- #2550: Spaces failing to load
+- #2550: Spaces failing to load
+- #2553: Unable to see subspaces in a given space
+- #2553: Unable to see subspaces in a given space
+- #2555: Add way to move Groups up/down in Spaces
+- #2555: Add way to move Groups up/down in Spaces
+- #2556: Add an option to display the local user on the left in chat
+- #2556: Add an option to display the local user on the left in chat
+- #2563: no read status of messages
+- #2563: no read status of messages
+- #2565: Broken fonts on desktop Linux
+- #2565: Broken fonts on desktop Linux
+- #2571: Send message button won't appear on edit
+- #2571: Send message button won't appear on edit
+- #2572: Add a keyboard shortcut to quit
+- #2572: Add a keyboard shortcut to quit
+- #2579: Deleted emotes/emojis won't display again
+- #2579: Deleted emotes/emojis won't display again
+- #2582: Code blocks don’t use a monospace font
+- #2582: Code blocks don’t use a monospace font
+- #2584: When adding a new user, key reset resets the existing user's keys
+- #2584: When adding a new user, key reset resets the existing user's keys
+- #2585: Some videos won’t work and doesn’t allow me to send pictures I take from my camera app
+- #2585: Some videos won’t work and doesn’t allow me to send pictures I take from my camera app
+- #2588: Say 'Hide events' when state list expanded
+- #2588: Say 'Hide events' when state list expanded
+- #2589: sub-themes
+- #2589: sub-themes
+- #2590: feat: Add macOS desktop notification support
+- #2590: feat: Add macOS desktop notification support
+- #2591: Error when trying to attach a file
+- #2591: Error when trying to attach a file
+- #2594: Cannot select emoji when sending an image
+- #2594: Cannot select emoji when sending an image
+- #2595: Replying with an image does not reply to a message
+- #2595: Replying with an image does not reply to a message
+- #2598: Emoji picker enforces addition of ZWJ and U+2640/2642
+- #2598: Emoji picker enforces addition of ZWJ and U+2640/2642
+- #2603: Add a build-in translation button for multi-language conversations!
+- #2603: Add a build-in translation button for multi-language conversations!
+- #2615: Session lost after clicking on notification on android
+- #2615: Session lost after clicking on notification on android
+- #2626: MSC4133 custom profile fields
+- #2626: MSC4133 custom profile fields
+- #2646: Server info fails to load for hosts that don't federtate
+- #2646: Server info fails to load for hosts that don't federtate
+- #2652: Add Esc shortcut to close opened chat (return to chat list)
+- #2652: Add Esc shortcut to close opened chat (return to chat list)
+- #2658: Save stickers you are sent
+- #2658: Save stickers you are sent
+- #2667: Something went wrong
+- #2667: Something went wrong
+- #2677: Support for matrix turnify
+- #2677: Support for matrix turnify
+- #2680: Discord-style timestamps in messages
+- #2680: Discord-style timestamps in messages
+- #2686: Send Later/Schedule Send
+- #2686: Send Later/Schedule Send
+- #2704: [iOS] Voice messages sent as audio/mp4 instead of audio/ogg
+- #2704: [iOS] Voice messages sent as audio/mp4 instead of audio/ogg
+- #2706: Location sharing fails with "403 Access blocked" from OpenStreetMap
+- #2706: Location sharing fails with "403 Access blocked" from OpenStreetMap
+- #2708: Unable to join #fluffychat:matrix.org
+- #2708: Unable to join #fluffychat:matrix.org
+- #2709: Back gesture with keyboard open closes chat instead
+- #2709: Back gesture with keyboard open closes chat instead
+- #2728: URL sent by Element client includes trailing symbols
+- #2728: URL sent by Element client includes trailing symbols
+- #2729: Swipe to right to close chat, swipe to left to reply
+- #2729: Swipe to right to close chat, swipe to left to reply
+- #2736: Android foldable UX is inaccessible due to device DPI
+- #2736: Android foldable UX is inaccessible due to device DPI
+- #2745: messages above a ogv embed do not show up (including the ogv embed itself)
+- #2745: messages above a ogv embed do not show up (including the ogv embed itself)
+- #2754: Android: caption/message text under an image is constrained to the image width instead of using normal message bubble width
+- #2754: Android: caption/message text under an image is constrained to the image width instead of using normal message bubble width
+- #2765: Fails when launched on a system which OpenRC booted.
+- #2765: Fails when launched on a system which OpenRC booted.
+- #2776: Add the ability to set default chat filter on app home
+- #2776: Add the ability to set default chat filter on app home
+- #2783: focussing text input field blocks main thread for 10s of seconds on Linux
+- #2783: focussing text input field blocks main thread for 10s of seconds on Linux
+- #2785: Bug: Issue with typing in textbox with Android Font Size, Display Size set to Max in accessibility settings along with using a keyboard with the height set to higher than typical.
+- #2785: Bug: Issue with typing in textbox with Android Font Size, Display Size set to Max in accessibility settings along with using a keyboard with the height set to higher than typical.
+- #2787: Default chat list filter
+- #2787: Default chat list filter
+- #2789: Contacts NOT shown with their display name on app start
+- #2789: Contacts NOT shown with their display name on app start
+- #2813: Cannot change password on Android app
+- #2813: Cannot change password on Android app
+- #2815: Account management link uses issuer URL instead of account_management_uri from auth metadata (MSC2965)
+- #2815: Account management link uses issuer URL instead of account_management_uri from auth metadata (MSC2965)
+- #2817: Copy Access Token
+- #2817: Copy Access Token
+- #2818: FluffyChat 2.5.1: Unable to decrypt file
+- #2818: FluffyChat 2.5.1: Unable to decrypt file
+- #2826: unlock pin suggestion
+- #2827: Nicknames
+- #2837: Occasionally group chats disappear from the chats section and display a gray box
+- #2845: Homeserver URL changes aren't followed
+- #2846: Character escaping everywhere
+- #2850: live/typewriter animation
+- #2855: Wrong pin code entry results in being unable to delete a digit and enter it Again
+- #2862: Replying stickers with others stickers
+- #2864: Cannot exit the room entering window pop-up
+- #2874: Add a way to list threads
+- #2881: Support for Intel Macs?
+- #2884: Use System Long-Press Delay On Android
+- #2897: A bug while accessing groups from another homeserver, while connection to my own homeserver is down
+- #2899: Messages with image attachments sometimes formatted narrowly
+- #2901: Enable voice message recording on Linux desktop
+- #2912: Unusually long startup times
+- #2919: Split personal and room notifications
+- #2922: Add emergency password
+- #2945: fluffychat producing invalid mentions
+- #2964: Pre-release v2.6.0 APK (build 3553) has lower version code than stable v2.5.1 Play Store build (build 6476)
+- #2972: Server issues and bug
+- #2975: Software malfunction
+- #2976: Software bug
+- #2978: Not able to talk to my mentor
+- #2996: Login and Registration failure in restricted internet connection.
+- #3017: Loop/Glitch when clicking on group link for same group
+- #3037: remember scroll position when using threads
+- #3042: Crash in libsqlcipher.so due to MTE violation (SIGSEGV_MTESERR)
+- #3044: Background colours of menu and chat list may be different
+- #3047: Chat-Backup with Recovery-Key not possible
+- #3057: notifications don't have content on android
+- #3075: Url Previews/Embeds
+- #3098: [BUG]: Error Widget
+- #3108: List of Groups / Spaces doesn't update correctly
+- #3114: AVIF support
+- #3137: Voice messages use Bluetooth SCO (narrowband) when headset connected
+- #3138: Unable to see previous chat history, no working way to insert a key from another client
+- #3141: "Send image" is opening file picker instead of media (photo/video) picker
+- #3158: "One of your devices is not verified" banner reappears on screen rotation
+- #3163: [FR] sticker chooser improvements
+- #3164: [stickers] importing declines non-latin chars in names
+- #3165: text reactions get cut off after first letter
+- #3167: notifications dont get cancelled when messages have been read
+- #3181: The emoji/sticker selection panel is too high.
+- #3182: [FR] Option to show unread count instead of unread dot
+- #3185: Configuration option to hide (or put somewhere less prominent again) the "unverified devices in the chat" message
+- #3189: Unable to decrypt redacted messages (+ issue with threads in those cases)
+- #3199: Apparent crash creating passphrase on IOS
+- #3209: [Feature Request] Add text outline to names+timestamps in chat
+- #3212: FluffyChat automatically selects ntfy as UnifiedPush distributor with no way to change it
+- #3231: Unified Push don't register when 2 instance of ntfy are installed on the Android device
+- #3234: Follow system settings for cursor blinking or add a setting to disable it
+- #3241: FluffyChat no longer sending notifications
+- #3244: Vocals messages can't be heard if the receiver has an iphone (using whatsapp bridge)
+- #3254: Error after update from GitHub to version rc2.8.0-0
+- #3268: Sending image results in PVT (iOS, HEIC)
+- #3272: Predictive back gestures causes windows like chat and settings close even when a popup is present
+- #3275: Editing gesture back exit edit but keep whole message
+- #3277: Unified Inbox for multiple accounts?
+- #3289: HTML formatted body whitespace is rendered visibly
+- #3296: Ghost Notification Badge after last update
+- #3298: Global profile avatar remains stale after a successful update
+- #3299: Option for resizing chat Avatar on chat screen
+- #3302: Mixed RTL/LTR messages are rendered in the wrong order
+- #3303: Android: FlutterJNI is not attached to native.
+- #3313: "😭 Oh no."
+- #3318: Anonymous closure, asynchronous  suspension
+- #3319: Window Control Buttons Have Poor Visibility in Dark Mode on Fedora Linux (KDE)
+- #3320: Merge "Send image" with "Send video" in open unified media picker
+- #3322: Sticker selection window too small
+- #3332: [Android] Crash on colors change
+- #3334: some Client Exeption with Socket Exception
+
+---
+## Skipped
+
+- #145 [too-big] Feature-request: automatically cross-verify between added multi-accounts
+- #162 [platform-specific] Windows support
+- #203 [spam/low-info] Cant to put to chat pic from clipboard
+- #236 [too-big] Account menu should allow naming profiles and/or show homeserver address to differentiate between accounts?
+- #279 [platform-specific] Mozilla Matrix server is not working with Firefox SAML login.
+- #549 [platform-specific] Read receipts not always displayed
+- #934 [platform-specific] Add the ipa file in the release assets
+- #937 [platform-specific] Markdown vertical scrolling doesnt work on linux version
+- #944 [platform-specific] Send on Enter not working on Ubuntu 22.04 LTS Flatpak
+- #961 [too-big] Verification does not work
+- #963 [too-big] Chat backup is broken on android
+- #980 [platform-specific] [BUG] can't copy code block from browser
+- #1581 [platform-specific] custom accent color
+- #1678 [platform-specific] Read receipt badge not updating until some sort of screen refresh/interaction happens
+- #1712 [platform-specific] is there a way to directly log in with a access token?
+- #1718 [spam/low-info] No push notifications on Android App
+- #1723 [platform-specific] Read Status Not Synced Correctly Across Multiple Clients
+- #1727 [platform-specific] FluffyChat allows adding a space to itself
+- #1756 [platform-specific] Consider publishing the APK signature hash
+- #1761 [spam/low-info] Hide member changes in public chats are not working
+- #1821 [platform-specific] [BUG]: String Error With Unicode Characters In Account Name
+- #1928 [platform-specific] [BUG]: 'Unable to load timeline' titled automatically while opening linked room from different room
+- #1938 [spam/low-info] Notification not working
+- #1974 [platform-specific] Impossible to Re-enable chat backup after attempting to sign in via element
+- #1998 [platform-specific] Name overflow in chat search
+- #2010 [platform-specific] Profile stays open
+- #2013 [platform-specific] Random "encrypted" message to receiver
+- #2019 [platform-specific] Message editing overflow
+- #2072 [platform-specific] Fails to build on aarch64 + musl on PostmarketOS (Alpine)
+- #2096 [platform-specific] Very slow on linux when installed with flathub
+- #2104 [platform-specific] Edit picture before sending
+- #2134 [platform-specific] i18n: Hard-coded "Sign in with:" string in first setup screen
+- #2136 [platform-specific] Not able to use another device for verifying my device
+- #2164 [platform-specific] Single Hangul jamo characters (ex: ㅇ, ㅎ) appear oversized
+- #2183 [platform-specific] Fluffychat logs out, when switching DE
+- #2190 [platform-specific] FluffyChat Web shows wrong colors for themes
+- #2231 [platform-specific] Unable to accept invitation to join a space
+- #2254 [spam/low-info] Change icon for the leave room option
+- #2279 [platform-specific] Strip EXIF from images
+- #2287 [platform-specific] Pen on Tablet dont works to scroll
+- #2385 [platform-specific] Weblate: please disable buggy translation check
+- #2394 [spam/low-info] All videos are not working and not playing
+- #2429 [platform-specific] Design is broken in Firefox
+- #2492 [platform-specific] [Feature Request] Copy/paste an image and send
+- #2510 [platform-specific] Date translations
+- #2523 [platform-specific] FluffyChat 2.4.1 Web won't load
+- #2523 [platform-specific] FluffyChat 2.4.1 Web won't load
+- #2559 [platform-specific] Custom emoji in .webp format have black backgrounds
+- #2559 [platform-specific] Custom emoji in .webp format have black backgrounds
+- #2576 [spam/low-info] Internal media library
+- #2576 [spam/low-info] Internal media library
+- #2578 [platform-specific] Render the b html tag in some way
+- #2578 [platform-specific] Render the b html tag in some way
+- #2583 [platform-specific] Test Report
+- #2583 [platform-specific] Test Report
+- #2630 [too-big] Setting up chat backup on second account does not work
+- #2630 [too-big] Setting up chat backup on second account does not work
+- #2664 [platform-specific] `/members?` endpoint spammed by web app when room homeserver != user homeserver
+- #2664 [platform-specific] `/members?` endpoint spammed by web app when room homeserver != user homeserver
+- #2673 [too-big] [Security] Plaintext Recovery Key in "Set up chat backup" Window
+- #2673 [too-big] [Security] Plaintext Recovery Key in "Set up chat backup" Window
+- #2687 [platform-specific] Unable to paste images from clipboard on Linux and web
+- #2687 [platform-specific] Unable to paste images from clipboard on Linux and web
+- #2732 [platform-specific] Test Report v2.5.0
+- #2732 [platform-specific] Test Report v2.5.0
+- #2759 [spam/low-info] Build-in media player is not working on Linux.
+- #2759 [spam/low-info] Build-in media player is not working on Linux.
+- #2764 [spam/low-info] feat: Add notification backend settings.
+- #2764 [spam/low-info] feat: Add notification backend settings.
+- #2788 [platform-specific] Exclude chats part of spaces in "All" (like Element Web/Desktop)
+- #2788 [platform-specific] Exclude chats part of spaces in "All" (like Element Web/Desktop)
+- #2809 [platform-specific] 100% CPU usage of one core when animated room avatar onscreen
+- #2809 [platform-specific] 100% CPU usage of one core when animated room avatar onscreen
+- #2819 [platform-specific] feat: Add configurable homeserver list URL via config.json
+- #2819 [platform-specific] feat: Add configurable homeserver list URL via config.json
+- #2830 [platform-specific] Encrypted Voice Calls
+- #2835 [platform-specific] Wallpaper upload: non-image files (.mp4, .exe) cause generic "Oops something went wrong" error instead of proper validation message
+- #2868 [platform-specific] Connecting to private services through IP and port, unable to log in
+- #2871 [too-big] Chat backup keys never work!
+- #2872 [platform-specific] Support for io.element.e2ee option in .well-known
+- #2933 [platform-specific] InvalidStateError and wipe.
+- #2979 [platform-specific] flatpak build missing emoji
+- #2983 [platform-specific] App Crashes when attempting to open a link (Flat Pak
+- #2984 [platform-specific] Unable to send or receve files
+- #3067 [platform-specific] Android/Web: freshly opened app does not pull display names
+- #3071 [platform-specific] GoException: no routes for location: /login
+- #3090 [platform-specific] Managed App Configuration for MDM integration
+- #3125 [spam/low-info] Listen to voice messages in app on desktop
+- #3130 [platform-specific] Notifications for redacted events when they're hidden in settings
+- #3139 [platform-specific] Updating to 2.7.0 fails after update to 2.6.0 was fine
+- #3214 [spam/low-info] Open file after download not working
+- #3228 [platform-specific] No text rendered with browser zoom
+- #3264 [too-big] Scheduled Messaging Support
+- #3279 [too-big] Share live location
+- #3283 [spam/low-info] My fluffy chat is giving me problems
+- #3312 [platform-specific] minute long black screen on desktop startup

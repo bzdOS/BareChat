@@ -1,0 +1,197 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the emoji_stickers area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<emoji_stickers_area>
+  <emoji_reaction_search_autocomplete_req ID="REQ-EMOJI-001" ISSUES="2" OPEN="1">
+    <actor>A user composing a reaction to a message</actor>
+    <action>Opens the emoji picker and types a search term or looks for frequent reactions</action>
+    <goal>Quickly find the desired emoji or reaction without scrolling through all emoji categories</goal>
+    <verify>Open emoji picker, type a search term like "fire"; relevant emoji appear. Close picker, react again; frequent reactions appear in a suggested row at the top.</verify>
+    <issues>#290, #502</issues>
+  </emoji_reaction_search_autocomplete_req>
+  <emoji_picker_keyboard_navigation_req ID="REQ-EMOJI-002" ISSUES="2" OPEN="2">
+    <actor>A user selecting emoji from the picker</actor>
+    <action>Navigates emoji options with arrow keys and closes the picker with ESC</action>
+    <goal>Select emoji and manage the picker using keyboard only, without reaching for the mouse</goal>
+    <verify>Open emoji picker, press arrow keys to move through emoji, press Enter to select, press ESC; picker closes and focus returns to message input.</verify>
+    <issues>#943, #1506</issues>
+  </emoji_picker_keyboard_navigation_req>
+  <emoji_sticker_picker_theming_req ID="REQ-EMOJI-003" ISSUES="2" OPEN="0">
+    <actor>A user with a custom app theme (light or dark)</actor>
+    <action>Opens the emoji or sticker picker</action>
+    <goal>The picker's background, text, and controls match the app's current theme</goal>
+    <verify>Toggle app theme (dark to light or vice versa), open emoji picker; picker background and text are readable and match the theme without manual adjustment.</verify>
+    <issues>#504, #1536</issues>
+  </emoji_sticker_picker_theming_req>
+  <sticker_pack_management_req ID="REQ-EMOJI-004" ISSUES="4" OPEN="0">
+    <actor>A user with custom sticker packs</actor>
+    <action>Imports sticker packs, rearranges their order, handles duplicate names or non-Latin characters, or uploads a new image as a sticker with a solid background</action>
+    <goal>Organize custom sticker collections efficiently, handle import conflicts, support international character sets, and have an uploaded solid-background sticker's background made transparent automatically</goal>
+    <verify>Import a sticker pack with a non-Latin name; it accepts the name. Attempt to import a pack with a duplicate name; dialog offers "Replace" or "Skip All" options. Rearrange pack order in settings; changes persist. Upload a photo with a solid background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one.</verify>
+    <issues>#509, #1725, #3163, #3164</issues>
+  </sticker_pack_management_req>
+  <!-- Split off from REQ-EMOJI-004 (2026-08-19): a real, tested, dart:ui-only
+       flood-fill heuristic now closes the "solid background" half of the
+       original verify clause (promoted above); "busy"/photographic
+       backgrounds are a functionally distinct, much harder problem (real
+       subject segmentation, not a flood fill) with a different, still-open
+       solution path. This repo's own map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists — see
+       HANDOFF.md. -->
+  <sticker_busy_background_removal_req ID="REQ-EMOJI-021" ISSUES="1" OPEN="1">
+    <actor>A user with custom sticker packs</actor>
+    <action>Uploads a photo with a busy (photographic/complex) background as a new sticker</action>
+    <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background</goal>
+    <verify>Upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one.</verify>
+    <issues>#1755</issues>
+  </sticker_busy_background_removal_req>
+  <reaction_creation_and_management_req ID="REQ-EMOJI-005" ISSUES="6" OPEN="0">
+    <actor>Users of a shared room reacting to messages</actor>
+    <action>Create reactions, unreact, and view reactions from different users</action>
+    <goal>React to messages without interference from account switching, avoid duplicate reactions, maintain reaction order, and distinguish reactions from different users</goal>
+    <verify>React from Account A, switch to Account B, react to same message; only Account B's reaction appears. Tap reaction twice; first tap adds, second tap removes (no duplicates). View a message with multiple reactions; each user's reaction appears once and in consistent order.</verify>
+    <issues>#150, #261, #670, #675, #952, #1568</issues>
+  </reaction_creation_and_management_req>
+  <custom_emoji_display_and_loading_req ID="REQ-EMOJI-006" ISSUES="7" OPEN="2">
+    <actor>A user in a room with custom emoji packs</actor>
+    <action>Sends or receives messages with custom emoji, or the app loads custom emoji packs</action>
+    <goal>Custom emoji load promptly and display with correct colors and transparency</goal>
+    <verify>Join a room with custom emoji, send a message; custom emoji appear instantly without a loading spinner. Custom emoji in .webp format display with transparent backgrounds (not black). Emoji packs load within 2 seconds.</verify>
+    <issues>#1640, #1988, #2050, #2263, #2559, #252, #722</issues>
+  </custom_emoji_display_and_loading_req>
+  <emoji_in_message_content_req ID="REQ-EMOJI-007" ISSUES="2" OPEN="0">
+    <actor>A user sending a message containing only emoji characters</actor>
+    <action>Sends the message</action>
+    <goal>The message is rendered as text, not as a static image</goal>
+    <verify>Send a message with only emoji characters (e.g., "🎉😀🔥"); the message displays as editable text in the timeline, not as a rendered image.</verify>
+    <issues>#623, #1515</issues>
+  </emoji_in_message_content_req>
+  <text_reaction_input_handling_req ID="REQ-EMOJI-008" ISSUES="2" OPEN="2">
+    <actor>A user creating text-based reactions (custom text instead of emoji)</actor>
+    <action>Types multi-word text reactions and views them in messages</action>
+    <goal>Text reactions accept multiple words without truncation and display fully</goal>
+    <verify>Create a text reaction with multiple words (e.g., "very nice"); the full text appears in the reaction bubble, not cut off after the first letter.</verify>
+    <issues>#2543, #3165</issues>
+  </text_reaction_input_handling_req>
+  <sticker_sizing_and_layout_req ID="REQ-EMOJI-009" ISSUES="4" OPEN="2">
+    <actor>A user viewing stickers in messages and the sticker picker</actor>
+    <action>Sends stickers, opens the sticker picker, and uses sticker size settings</action>
+    <goal>Stickers display at a consistent size across the app that the user can adjust in settings, and the sticker picker opens near the bottom of the screen without covering the message list</goal>
+    <verify>Send a few stickers; all display at the same size. Open settings, enable a sticker size toggle, change the size; stickers resize. Open sticker picker; it appears at the bottom without covering critical UI (not too high).</verify>
+    <issues>#538, #539, #2491, #3181</issues>
+  </sticker_sizing_and_layout_req>
+  <web_platform_emoji_sticker_support_req ID="REQ-EMOJI-010" ISSUES="2" OPEN="0">
+    <actor>A user accessing BareChat on the web</actor>
+    <action>Opens the emoji or sticker picker in the web app</action>
+    <goal>The picker functions without decoder errors and allows selecting emoji/stickers on web</goal>
+    <verify>Open web BareChat, open emoji picker; no 'DecoderCallback' error appears. Select an emoji or sticker; it inserts into the message input field.</verify>
+    <issues>#604, #1604</issues>
+  </web_platform_emoji_sticker_support_req>
+  <gif_animation_performance_req ID="REQ-EMOJI-011" ISSUES="2" OPEN="0">
+    <actor>A user sending or viewing animated GIF stickers</actor>
+    <action>Sends or views GIFs in messages</action>
+    <goal>GIFs animate at their correct playback speed, not too fast</goal>
+    <verify>Send a GIF sticker or attach an animated GIF; it plays at the speed specified by the file metadata, with smooth frame timing.</verify>
+    <issues>#29, #22</issues>
+  </gif_animation_performance_req>
+  <sticker_image_expansion_display_req ID="REQ-EMOJI-012" ISSUES="1" OPEN="0">
+    <actor>A user tapping on a sticker to expand it</actor>
+    <action>Taps a sticker message to view the full image</action>
+    <goal>The full sticker image appears, not a placeholder, the wrong image, or a blank frame</goal>
+    <verify>Send a sticker, tap it to expand; the full sticker image appears without corruption, placeholder images, or missing data.</verify>
+    <issues>#1749</issues>
+  </sticker_image_expansion_display_req>
+  <emoji_color_rendering_req ID="REQ-EMOJI-013" ISSUES="1" OPEN="1">
+    <actor>A user viewing emoji in messages and reactions</actor>
+    <action>Sends or receives emoji</action>
+    <goal>Emoji display with their correct colors (not monochrome or desaturated)</goal>
+    <verify>Send a multicolored emoji (e.g., 🌈, 👨‍👩‍👧‍👦); it displays with full color. View reactions with colored emoji; all colors are vibrant and correct.</verify>
+    <issues>#1803</issues>
+  </emoji_color_rendering_req>
+  <save_and_collection_stickers_req ID="REQ-EMOJI-014" ISSUES="1" OPEN="1">
+    <actor>A user receiving a sticker they like</actor>
+    <action>Long-presses or right-clicks a sticker to save it</action>
+    <goal>Save stickers sent by others to a personal collection for quick reuse</goal>
+    <verify>Receive a sticker in a message, save it via context menu; it appears in a "Saved Stickers" section in the sticker picker.</verify>
+    <issues>#2658</issues>
+  </save_and_collection_stickers_req>
+  <reaction_notification_req ID="REQ-EMOJI-015" ISSUES="1" OPEN="1">
+    <actor>A user who has received a reaction on their message</actor>
+    <action>Another user reacts to the user's message</action>
+    <goal>The user receives a notification about the new reaction</goal>
+    <verify>Send a message, have another user react to it; a notification arrives (push or in-app) indicating the reaction.</verify>
+    <issues>#2220</issues>
+  </reaction_notification_req>
+  <emoji_deletion_accuracy_req ID="REQ-EMOJI-016" ISSUES="2" OPEN="2">
+    <actor>A user managing custom emoji in a room pack</actor>
+    <action>Deletes an emoji from the pack</action>
+    <goal>The correct emoji is removed, stays removed, and does not reappear later</goal>
+    <verify>Open a custom emoji pack, delete an emoji; verify that the correct emoji was removed and stays deleted. Check that the adjacent emoji remain unchanged. Reload the pack; deleted emoji do not reappear.</verify>
+    <issues>#2484, #2579</issues>
+  </emoji_deletion_accuracy_req>
+  <emoji_autocomplete_control_req ID="REQ-EMOJI-017" ISSUES="1" OPEN="1">
+    <actor>A user composing messages who does not want emoji suggestions</actor>
+    <action>Disables emoji autocompletion in the text input settings</action>
+    <goal>Type colons or emoji names without the autocomplete popup appearing</goal>
+    <verify>Enable emoji autocomplete setting, type ":fi" in message input; emoji suggestions appear. Disable the setting, type ":fi" again; no popup appears.</verify>
+    <issues>#2500</issues>
+  </emoji_autocomplete_control_req>
+  <emoji_picker_send_behavior_req ID="REQ-EMOJI-018" ISSUES="1" OPEN="0">
+    <actor>A user who just selected an emoji from the picker</actor>
+    <action>Sends the message containing the emoji</action>
+    <goal>The emoji picker closes automatically when sending</goal>
+    <verify>Open emoji picker, select an emoji, send the message; the picker closes and returns focus to the input field for the next message.</verify>
+    <issues>#1915</issues>
+  </emoji_picker_send_behavior_req>
+  <custom_emoji_input_and_fonts_req ID="REQ-EMOJI-019" ISSUES="7" OPEN="2">
+    <actor>A user inputting emoji or custom emoji in messages</actor>
+    <action>Inserts emoji using keyboard input methods, views custom emoji with specific fonts, and sees appropriate emoji in reactions</action>
+    <goal>Keyboard emoji insertion works, custom emoji fonts render, and the emoji picker suggests contextually appropriate emoji</goal>
+    <verify>Use GKeyboard or similar to insert combined emoji like skin tone modifiers; the combined emoji insert as a single unit, not as separate characters. View custom emoji with custom fonts applied; fonts display using the custom font properties, not fallback substitutions. React to a message; suggested emoji match the message context rather than random choices.</verify>
+    <issues>#194, #284, #285, #585, #2598, #12, #2594</issues>
+  </custom_emoji_input_and_fonts_req>
+  <render_emoji_and_stickers_across_platforms_req ID="REQ-EMOJI-020" ISSUES="6" OPEN="2">
+    <actor>A user on iOS, Linux, or desktop platforms viewing and interacting with emoji and stickers</actor>
+    <action>Views emoji in messages, sends stickers, and interacts with the emoji/sticker picker</action>
+    <goal>See emoji and stickers at their intended shape and size on every platform, and pick a sticker without squinting at the thumbnails</goal>
+    <verify>On iOS, send a message with emoji; emoji display fully without cropping. On Linux, send stickers; they display without distortion or pixelation. Sticker selection window is large enough to display thumbnails clearly.</verify>
+    <issues>#97, #951, #1659, #1663, #1956, #3322</issues>
+  </render_emoji_and_stickers_across_platforms_req>
+  <emoji_stickers_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#116" reason="Internal protocol handling ('unknown m.reaction event'), no user-facing requirement"/>
+    <issue ID="#120" reason="UI limitation (emote code area overflow in editing), internal UX issue without corresponding user-facing requirement"/>
+    <issue ID="#164" reason="Language/localization issue (Spanish text), unclear feature request"/>
+    <issue ID="#950" reason="Generic 'suggestions' with no specific requirement stated"/>
+    <issue ID="#993" reason="Vague 'UI is getting buggy' without reproducible case"/>
+    <issue ID="#1497" reason="Dependency bump (twemojis), not a user-facing requirement"/>
+    <issue ID="#1550" reason="Vague 'parser emoji is error' with no reproducible steps"/>
+    <issue ID="#1693" reason="Generic 'Fluffychat web bugs' without specific user requirements"/>
+    <issue ID="#1716" reason="Generic error 'Something went wrong', no feature described"/>
+    <issue ID="#1736" reason="Vague 'Unable to type in web app' without specific reproduction"/>
+    <issue ID="#1745" reason="Generic feature request with no specific requirement"/>
+    <issue ID="#1812" reason="Generic error widget, no user-facing requirement"/>
+    <issue ID="#1861" reason="Generic error widget, no user-facing requirement"/>
+    <issue ID="#2072" reason="Build failure on specific platform (PostmarketOS), not a user-facing feature"/>
+  </emoji_stickers_noise>
+  <live_cross_account_reaction_notification_req ID="REQ-EMOJI-022" ISSUES="0" OPEN="0">
+    <actor>A user who sent a message that another real user reacts to</actor>
+    <action>Receives a notification for that reaction</action>
+    <goal>The notification genuinely arrives from a real, independent second account's reaction, not just from locally-synthesized event data</goal>
+    <verify>Account A sends a message. Account B, a genuinely independent client, reacts to it. Account A must receive a real notification (push or in-app) indicating the reaction.</verify>
+    <issues>BareChat</issues>
+  </live_cross_account_reaction_notification_req>
+</emoji_stickers_area>
