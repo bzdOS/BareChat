@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the build_ci area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<build_ci_area>
+  <compile_app_ios_req ID="REQ-BUILD-001" ISSUES="2" OPEN="1">
+    <actor>Developer building the application for iOS</actor>
+    <action>Compile the application for iOS platform with all required native dependencies including rust_builder</action>
+    <goal>The iOS app builds successfully without compilation errors and can be distributed to users on the App Store or via TestFlight</goal>
+    <verify>Run iOS build in the development environment; confirm build process completes without errors and produces a valid .ipa file ready for deployment</verify>
+    <issues>#697, #2011</issues>
+  </compile_app_ios_req>
+  <release_bundle_is_self_contained_req ID="REQ-BUILD-002" ISSUES="0" OPEN="0">
+    <actor>User downloading a published release artifact for their platform</actor>
+    <action>Extracts/installs the published bundle on a clean machine that never built the project (no Rust toolchain, no source checkout)</action>
+    <goal>The app starts successfully using only what shipped inside the bundle — every native library the app's own code tries to load is packaged with it, not merely present by coincidence on the machine that built it</goal>
+    <verify>On a clean machine (or container) with no Rust toolchain and no BareChat source checkout, extract the published release tar.gz/zip/bundle for a given platform and launch the app inside it directly (not via `flutter run`); verify it starts without a "shared library not found"/`DynamicLibrary.open` failure. Repeat for each published platform bundle (currently Linux, Windows, and any others the release workflow produces).</verify>
+    <issues>BareChat</issues>
+  </release_bundle_is_self_contained_req>
+  <version_number_coherent_across_release_channels_req ID="REQ-BUILD-003" ISSUES="0" OPEN="0">
+    <actor>Developer or release engineer cutting a release</actor>
+    <action>Publishes a version across multiple channels in one release (e.g. Snap, Play Store internal/candidate/production tracks, GitHub release assets)</action>
+    <goal>The version number (and, for Android, the versionCode embedded in the shipped artifact) agrees across every channel and every job that computes or consumes it — no channel ships a stale or independently-drifted value, and no two jobs in the same pipeline compute two different answers for what should be one number</goal>
+    <verify>Before a release, diff the version recorded in every channel's own manifest (snap/snapcraft.yaml's `version`, pubspec.yaml's `version`, any other platform manifest that hardcodes one) against the version actually being released; they must match or the mismatch must be a deliberate, explained exception. For Android specifically: after a release run, compare the versionCode embedded in the uploaded .aab (decode it or read the build log) against the versionCode fastlane's `upload_to_play_store` call was told to use for that same run; they must be identical.</verify>
+    <issues>BareChat</issues>
+  </version_number_coherent_across_release_channels_req>
+  <build_ci_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#295" reason="Internal build infrastructure: Dockerfile.olm.zip download failure in build process"/>
+    <issue ID="#2748" reason="Internal build infrastructure feature: developer tooling enhancement for self-contained web build"/>
+    <issue ID="#2877" reason="Internal developer tooling: VS Code environment specific compilation failure"/>
+  </build_ci_noise>
+</build_ci_area>

@@ -1973,5 +1973,11 @@
     "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "ఇప్పుడే",
+    "minutesAgo": "{count, plural, =1{{count} నిమిషాల క్రితం} other{{count} నిమిషాల క్రితం}}",
+    "hoursAgo": "{count, plural, =1{{count} గంటల క్రితం} other{{count} గంటల క్రితం}}",
+    "daysAgo": "{count, plural, =1{{count} రోజుల క్రితం} other{{count} రోజుల క్రితం}}",
+    "todayAt": "ఈరోజు {time}",
+    "yesterdayAt": "నిన్న {time}"
 }

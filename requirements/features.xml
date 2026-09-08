@@ -1,0 +1,1000 @@
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  BareChat module requirements: features (What's New / feature list).
+
+  GENERATED from requirements/map/ + requirements/audit/ by
+  scripts/regen_features.py — one <feature> per requirement the code
+  audit verified as actually implemented (not merely mapped, and not
+  partial/missing). Do not hand-edit; edit the requirement in
+  requirements/map/<area>.xml and re-audit instead.
+
+  tool/gen.dart turns this into lib/barechat/generated/features.g.dart,
+  which powers the What's New sheet.
+-->
+<module name="features">
+  <feature version="1.0.1" issue="FC #300" icon="login" title="Account Creation">
+    Successfully create a new account on the homeserver and access the main chat interface.
+  </feature>
+  <feature version="1.0.1" issue="FC #211" icon="lock" title="Account Registration">
+    Register a new account on a homeserver without needing external tools, with working password login immediately after.
+  </feature>
+  <feature version="1.0.1" issue="FC #663" icon="lock" title="Change Account Password">
+    Have the new password take effect on the server, including on servers that do not advertise the capability.
+  </feature>
+  <feature version="1.0.1" issue="FC #42" icon="login" title="Configure Homeserver">
+    Connect to a self-hosted or non-default Matrix homeserver and have the address persist across restarts.
+  </feature>
+  <feature version="1.0.1" issue="FC #1712" icon="login" title="Direct Login Token Uri">
+    App logs in automatically or prompts to complete login without requiring manual server/credential entry.
+  </feature>
+  <feature version="1.0.1" issue="FC #1473" icon="autorenew" title="Handle Auth Token Generation">
+    Receive a valid JWT token after successful authentication and be able to use it to refresh the session.
+  </feature>
+  <feature version="1.0.1" issue="FC #92" icon="devices" title="Handle Login Challenges">
+    Complete the CAPTCHA, CAS, or MAS challenge the server presents and reach the logged-in chat list.
+  </feature>
+  <feature version="1.0.1" issue="FC #88" icon="login" title="Handle Ssl Tls Certificates">
+    Either accept the certificate with an informed warning and proceed to login, or receive a clear error explaining the certificate issue.
+  </feature>
+  <feature version="1.0.1" issue="FC #2815" icon="login" title="Homeserver Configuration">
+    Custom homeserver configurations are applied during login flow.
+  </feature>
+  <feature version="1.0.1" issue="FC #1579" icon="login" title="Homeserver Discovery Connection">
+    App successfully discovers server configuration and establishes connection, or displays a clear error if the server is incompatible or unavailable.
+  </feature>
+  <feature version="1.0.1" issue="FC #236" icon="login" title="Identify Accounts In Menu">
+    Easily distinguish between accounts by seeing the homeserver address or a custom profile name.
+  </feature>
+  <feature version="1.0.1" issue="FC #1554" icon="login" title="Login Input Parsing">
+    Login succeeds without parsing errors, and all typed characters are supported across platforms including iOS keyboard input.
+  </feature>
+  <feature version="1.0.1" issue="FC #239" icon="login" title="Login Network Resilience">
+    Login either succeeds despite poor conditions or shows a clear error message, instead of hanging or crashing without feedback.
+  </feature>
+  <feature version="1.0.1" issue="FC #238" icon="login" title="Login Session Lifecycle">
+    User session persists and user remains logged in after app upgrade or restart.
+  </feature>
+  <feature version="1.0.1" issue="FC #114" icon="login" title="Login Ui Flow">
+    Login UI is intuitive and clear, with no confusion about form labels or flow; form submissions are not duplicated due to button re-clicking.
+  </feature>
+  <feature version="1.0.1" issue="FC #529" icon="lock" title="Login With Credentials">
+    Authenticate successfully to the homeserver and access the chat.
+  </feature>
+  <feature version="1.0.1" issue="FC #134" icon="login" title="Login With Sso Oidc">
+    Redirect to identity provider, authenticate, and return logged in to the app.
+  </feature>
+  <feature version="1.0.1" issue="FC #159" icon="delete_outline" title="Logout And Delete Account">
+    Remove an account from the app; for SSO accounts, deletion should not require re-entering a password.
+  </feature>
+  <feature version="1.0.1" issue="FC #165" icon="login" title="Multi Account Management">
+    Manage several accounts simultaneously without logging out and back in repeatedly, including surviving a full process kill.
+  </feature>
+  <feature version="1.0.1" issue="FC #569" icon="lock" title="Password Login">
+    Access their account with password-based authentication.
+  </feature>
+  <feature version="1.0.1" issue="FC #237" icon="cloud" title="Password Recovery">
+    Recover access to their account by receiving and using a recovery email or link.
+  </feature>
+  <feature version="1.0.1" issue="FC #128" icon="lock" title="Platform Specific Login Ux">
+    Complete login without being blocked by the on-screen keyboard hiding the Next button, and with password autofill available.
+  </feature>
+  <feature version="1.0.1" issue="FC #2863" icon="login" title="Registration Tokens">
+    Successfully register and complete signup when the homeserver requires a valid registration token.
+  </feature>
+  <feature version="1.0.1" issue="FC #3276" icon="verified" title="Resend Registration Code">
+    User can resend verification codes if not received, enabling completion of registration flow.
+  </feature>
+  <feature version="1.0.1" issue="FC #173" icon="verified" title="Server Verification During Login">
+    Complete server verification fast enough to not timeout but slow enough to be visible, and successfully verify the server without blocking login.
+  </feature>
+  <feature version="1.0.1" issue="FC #72" icon="lock" title="Sso Saml Login">
+    Log in to their Matrix account without entering a password.
+  </feature>
+  <feature version="1.0.1" issue="FC #179" icon="cloud" title="Uia Password Input">
+    Complete UIA password input on all platforms without errors or missing input fields during account setup.
+  </feature>
+  <feature version="1.0.1" issue="FC #1580" icon="call" title="Answer Incoming Calls">
+    Accept and join a call initiated by someone else, with signaling connecting correctly.
+  </feature>
+  <feature version="1.0.1" issue="FC #232" icon="videocam" title="Configure Calling Servers">
+    Enable group video calls and ensure calls work on networks with restrictive firewalls.
+  </feature>
+  <feature version="1.0.1" issue="FC #653" icon="call" title="Place Voice Video Calls">
+    The call signals correctly and connects without crashing.
+  </feature>
+  <feature version="1.0.1" issue="FC #517" icon="chat" title="Adjust Message Display Size">
+    Message text scales to the preferred size without breaking layout.
+  </feature>
+  <feature version="1.0.1" issue="FC #1590" icon="chat" title="Always Display Message Timestamps">
+    Each message displays a timestamp regardless of scroll position or message grouping.
+  </feature>
+  <feature version="1.0.1" issue="FC #111" icon="devices" title="Clear Message Input On Rotation">
+    The message text in the input field is preserved across rotation.
+  </feature>
+  <feature version="1.0.1" issue="FC #632" icon="delete_outline" title="Compose Message And Send">
+    Send button appears and works, Enter key can send (including on iOS), drafts can be deleted, and sending several messages back-to-back delivers all of them.
+  </feature>
+  <feature version="1.0.1" issue="FC #2505" icon="language" title="Compose Rtl Text">
+    RTL scripts display right-to-left in both the composer and the timeline, with sentence-final punctuation at the left end of the line and embedded English words or numbers reading left-to-right within the line.
+  </feature>
+  <feature version="1.0.1" issue="FC #2542" icon="chat" title="Custom State Event Support">
+    The client allows sending well-formed custom state events to the room.
+  </feature>
+  <feature version="1.0.1" issue="FC #27" icon="chat" title="Delete Messages">
+    The deleted message is removed from the view and replaced with a deletion marker if needed.
+  </feature>
+  <feature version="1.0.1" issue="FC #644" icon="add_reaction" title="Display And Close Message Sheets">
+    The sheet opens over the timeline and, once dismissed, leaves the timeline scrolled where it was.
+  </feature>
+  <feature version="1.0.1" issue="FC #929" icon="call" title="Display And Play Video Messages">
+    Video messages open and play with synced audio and video across a range of file sizes and formats, including large files that would otherwise trigger an out-of-memory error.
+  </feature>
+  <feature version="1.0.1" issue="FC #1645" icon="chat" title="Display First Message In New Chat">
+    The first message appears in the timeline immediately.
+  </feature>
+  <feature version="1.0.1" issue="FC #630" icon="copy" title="Display Sent Messages When Offline">
+    Sent message appears in the timeline even without internet, and copied messages send without user interaction.
+  </feature>
+  <feature version="1.0.1" issue="FC #3" icon="chat" title="Display Text Messages">
+    The message text appears and persists in the conversation without vanishing, and messages are ordered chronologically.
+  </feature>
+  <feature version="1.0.1" issue="FC #2850" icon="chat" title="Display Typing Indicators">
+    A visual indicator with animation shows that another user is typing.
+  </feature>
+  <feature version="1.0.1" issue="FC #1774" icon="devices" title="Display User Names Avatars And Unread Counts">
+    Long or Unicode user names display in full without overflow, bridge bot names are hidden in DMs, unread count badges stay fully visible on narrow screens, and message timestamps track the device's current UTC offset.
+  </feature>
+  <feature version="1.0.1" issue="FC #3213" icon="chat" title="Display User Presence In Messages">
+    User presence status (online, away, offline) is displayed in the timeline or sender information.
+  </feature>
+  <feature version="1.0.1" issue="FC #723" icon="chat" title="Edit Last Message On Key Up">
+    Last sent message can be edited from the keyboard without selecting it.
+  </feature>
+  <feature version="1.0.1" issue="FC #227" icon="chat" title="Edit Reply And Forward Messages">
+    Edits are saved and propagate to all clients, replies are threaded beneath the quoted original text, and forwards deliver the original content (including formatting, media, and spoiler state) to the destination.
+  </feature>
+  <feature version="1.0.1" issue="FC #765" icon="chat" title="Filter System Events In Timeline">
+    Account events and unnecessary join/leave notices can be hidden, reducing visual clutter.
+  </feature>
+  <feature version="1.0.1" issue="FC #968" icon="dark_mode" title="Fix Reply Preview Color In Timeline">
+    The reply preview (quoted message) displays in the correct color for light/dark theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #583" icon="camera_alt" title="Handle Link Previews In Messages">
+    Links display with preview cards (title, description, image) without OpenStreetMap errors.
+  </feature>
+  <feature version="1.0.1" issue="FC #1762" icon="copy" title="Handle Links And Uris In Message Text">
+    Http links open in the browser, geo: URIs open the map application, email addresses are recognized without breaking adjacent URLs, and right-click copy works on links.
+  </feature>
+  <feature version="1.0.1" issue="FC #505" icon="chat" title="Interact Messages Via Swipe">
+    A deliberate left swipe opens the reply composer with clear visual feedback, while ordinary scrolling or unrelated gestures do not open it unintentionally.
+  </feature>
+  <feature version="1.0.1" issue="FC #665" icon="camera_alt" title="Interact With Images In Timeline">
+    Images zoom on double-tap and WebP thumbnails maintain correct aspect ratio.
+  </feature>
+  <feature version="1.0.1" issue="FC #685" icon="devices" title="Load And Display Messages In Timeline">
+    See all messages displayed in chronological order without data loss, corruption, or missed arrivals, and without the message list visibly flickering.
+  </feature>
+  <feature version="1.0.1" issue="FC #143" icon="chat" title="Load Message History">
+    Older messages load from the server and appear in chronological order without gaps.
+  </feature>
+  <feature version="1.0.1" issue="FC #20" icon="chat" title="Load Timeline From Server">
+    Messages load and display without errors or blank screens, and scrolling through large histories is fast and smooth without stuttering.
+  </feature>
+  <feature version="1.0.1" issue="FC #649" icon="delete_outline" title="Manage Pinned Messages In Chat">
+    Pinning highlights a message and unpinning removes the highlight immediately, a pinned message that is later redacted automatically unpins or hides, and reply/pin links navigate to the correct message without error.
+  </feature>
+  <feature version="1.0.1" issue="FC #5" icon="check_circle" title="Mark Messages Unread">
+    A visual indicator shows which messages are unread.
+  </feature>
+  <feature version="1.0.1" issue="FC #2533" icon="chat" title="Media Upload And Format Support">
+    Media uploads of several images in quick succession finish without stalling, invalid files are rejected with a specific error message identifying the problem, and modern formats such as AVIF are accepted.
+  </feature>
+  <feature version="1.0.1" issue="FC #30" icon="notifications" title="Mention Users In Messages">
+    The mention inserts the user's display name (not user ID) and notifies the mentioned user.
+  </feature>
+  <feature version="1.0.1" issue="FC #2630" icon="cloud" title="Message Persistence And Backup">
+    Chat history is backed up and recoverable without errors.
+  </feature>
+  <feature version="1.0.1" issue="FC #101" icon="camera_alt" title="Navigate And Scroll Through Message History">
+    Links to history work reliably, scrolling does not jump unexpectedly, and dark mode image text is readable.
+  </feature>
+  <feature version="1.0.1" issue="FC #589" icon="camera_alt" title="Paste And Auto Download Images">
+    The image is sent as a message attachment or auto-downloaded for viewing.
+  </feature>
+  <feature version="1.0.1" issue="FC #603" icon="call" title="Play Voice Messages From Timeline">
+    Audio plays through the device speaker or connected earbuds, including bridged and alternate-format messages.
+  </feature>
+  <feature version="1.0.1" issue="FC #3048" icon="camera_alt" title="Pre Send Image Editing">
+    The user can crop, rotate, or draw on the image before sending.
+  </feature>
+  <feature version="1.0.1" issue="FC #1522" icon="chat" title="Prevent Auto Scroll On New Messages">
+    Timeline does not auto-scroll to newest message unless user is already at the bottom.
+  </feature>
+  <feature version="1.0.1" issue="FC #15" icon="call" title="Record And Playback Voice Messages">
+    The voice message is recorded, encoded, sent, and can be played back locally with working audio controls at correct quality.
+  </feature>
+  <feature version="1.0.1" issue="FC #655" icon="chat" title="Render Forwarded Messages In Timeline">
+    The forwarded tag renders visibly in the message display without missing content.
+  </feature>
+  <feature version="1.0.1" issue="FC #562" icon="chat" title="Render Message Formatting">
+    Text formatting renders according to its encoding — bold, italic, code, links, spoilers, strikethrough, and bullet points render visually rather than as literal source — and special characters (&lt;, &gt;, @) display as characters rather than being misinterpreted.
+  </feature>
+  <feature version="1.0.1" issue="FC #118" icon="chat" title="Render Special Message Event Types">
+    The message renders with appropriate formatting and styling for its type.
+  </feature>
+  <feature version="1.0.1" issue="FC #21" icon="chat" title="Reply To Messages">
+    The reply shows the original message context and links the two messages together.
+  </feature>
+  <feature version="1.0.1" issue="FC #195" icon="cloud" title="Retry Failed Message Send">
+    A failed or pending send is clearly indicated in the timeline and can be retried or recovered, while the timeline stays scrollable and readable.
+  </feature>
+  <feature version="1.0.1" issue="FC #2686" icon="chat" title="Schedule Message Sending">
+    The message is queued and sent at the scheduled time.
+  </feature>
+  <feature version="1.0.1" issue="FC #53" icon="chat" title="Select And Copy Text In Messages">
+    The selected text — partial, whole-message, or a code block — is copied to the clipboard and pastes elsewhere with the expected content preserved.
+  </feature>
+  <feature version="1.0.1" issue="FC #2462" icon="videocam" title="Send Files In Messages">
+    The file or video is transmitted and can be downloaded or played by recipients without error messages.
+  </feature>
+  <feature version="1.0.1" issue="FC #4" icon="chat" title="Send Multiple Files">
+    All selected files are uploaded and delivered as a single message unit.
+  </feature>
+  <feature version="1.0.1" issue="FC #2570" icon="topic" title="Share Location In Messages">
+    Location data is transmitted and displayed without OpenStreetMap policy violations and without access errors, and a shared live location continues to update on recipients' screens for the chosen duration instead of freezing at the first position.
+  </feature>
+  <feature version="1.0.1" issue="FC #771" icon="chat" title="Show Selection Icons On Message Hover">
+    Selection checkboxes or icons appear on hover to allow bulk operations.
+  </feature>
+  <feature version="1.0.1" issue="FC #270" icon="add_reaction" title="Support Captions Emoji And Special Content">
+    See message captions rendered, spoilers hidden until clicked, and emoji displayed at correct size.
+  </feature>
+  <feature version="1.0.1" issue="FC #2126" icon="chat" title="Support Message Threading">
+    Threads are created from messages, replies are organized in a thread view, and thread scroll position is preserved.
+  </feature>
+  <feature version="1.0.1" issue="FC #292" icon="chat" title="Support Polls In Messages">
+    Polls are created, displayed, and votes are recorded without errors.
+  </feature>
+  <feature version="1.0.1" issue="FC #1591" icon="chat" title="Timeline Layout And Navigation">
+    Gestures (back, swipe) work intuitively; expanded elements stay open while scrolling; timestamps and sender names display; the user can close the chat or return to list.
+  </feature>
+  <feature version="1.0.1" issue="FC #2680" icon="chat" title="Timestamp And Mention In Messages">
+    Timestamps display in the user's preferred format, and mentions include the m.mentions field in the underlying Matrix event.
+  </feature>
+  <feature version="1.0.1" issue="FC #2603" icon="language" title="Translate Messages">
+    Messages are translated in-app; localization respects user language choice.
+  </feature>
+  <feature version="1.0.1" issue="FC #163" icon="chat" title="Use Slash Commands In Messages">
+    The command is recognized and executed or replaced with its output.
+  </feature>
+  <feature version="1.0.1" issue="FC #2466" icon="verified" title="Verify Device In Messages">
+    Cancelling or failing a device-verification attempt shows a specific, human-readable status message instead of a blank screen or a raw technical error.
+  </feature>
+  <feature version="1.0.1" issue="FC #531" icon="chat" title="View Message Timing Info">
+    The user sees when the message was sent, delivered, and read by others.
+  </feature>
+  <feature version="1.0.1" issue="FC #71" icon="devices" title="View Read Status">
+    The user knows whether the message was delivered and which members have read it, with the read-receipt status updating in real time without a manual refresh.
+  </feature>
+  <feature version="1.0.1" issue="FC #265" icon="chat" title="View Story And Media Messages">
+    The story displays with proper context and related metadata.
+  </feature>
+  <feature version="1.0.1" issue="FC #3185" icon="notifications" title="Configurable Security Notification Display">
+    Can hide or make less prominent the &quot;unverified devices in the chat&quot; message to reduce notification clutter while maintaining security awareness.
+  </feature>
+  <feature version="1.0.1" issue="FC #1796" icon="lock" title="Configure Encryption">
+    New conversations use end-to-end encryption according to user preference and server settings.
+  </feature>
+  <feature version="1.0.1" issue="FC #206" icon="lock" title="Display Encryption Status">
+    Clearly see which conversations and messages are encrypted versus unencrypted.
+  </feature>
+  <feature version="1.0.1" issue="FC #145" icon="verified" title="Enable Cross Signing For Multi Account Verification">
+    Establish trust across devices and accounts to prevent device impersonation across account boundaries.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Encrypt Session Tokens At Rest">
+    The stored access and refresh tokens are not readable from the app's data directory without the key held in the platform secure storage, so possession of the files alone does not let anyone act as this device.
+  </feature>
+  <feature version="1.0.1" issue="FC #2830" icon="call" title="Encrypted Voice Calls">
+    Voice call is encrypted end-to-end so only participants hear the conversation.
+  </feature>
+  <feature version="1.0.1" issue="FC #161" icon="devices" title="Manage Device Lifecycle And Security">
+    Manage device list securely with correct state persistence and proper password prompts.
+  </feature>
+  <feature version="1.0.1" issue="FC #1958" icon="cloud" title="Recover Encrypted Messages After Cache Clear">
+    Cache clears without losing ability to decrypt previously received messages.
+  </feature>
+  <feature version="1.0.1" issue="FC #124" icon="cloud" title="Restore Encrypted Chat From Backup Or Recovery Key">
+    Access all previously received encrypted messages in personal and room chats.
+  </feature>
+  <feature version="1.0.1" issue="FC #2673" icon="cloud" title="Secure Recovery Key Handling">
+    Recovery key is handled securely (not displayed in plaintext, protected from casual viewing).
+  </feature>
+  <feature version="1.0.1" issue="FC #100" icon="devices" title="Send Receive Encrypted Messages">
+    Messages are encrypted to all recipients and decrypt to the original plaintext on each recipient's device.
+  </feature>
+  <feature version="1.0.1" issue="FC #126" icon="lock" title="Support Self Destruct Messages">
+    Message disappears after timer without errors and encryption is maintained.
+  </feature>
+  <feature version="1.0.1" issue="FC #252" icon="add_reaction" title="Custom Emoji Display And Loading">
+    Custom emoji load promptly and display with correct colors and transparency.
+  </feature>
+  <feature version="1.0.1" issue="FC #12" icon="add_reaction" title="Custom Emoji Input And Fonts">
+    Keyboard emoji insertion works, custom emoji fonts render, and the emoji picker suggests contextually appropriate emoji.
+  </feature>
+  <feature version="1.0.1" issue="FC #2500" icon="add_reaction" title="Emoji Autocomplete Control">
+    Type colons or emoji names without the autocomplete popup appearing.
+  </feature>
+  <feature version="1.0.1" issue="FC #1803" icon="add_reaction" title="Emoji Color Rendering">
+    Emoji display with their correct colors (not monochrome or desaturated).
+  </feature>
+  <feature version="1.0.1" issue="FC #2484" icon="add_reaction" title="Emoji Deletion Accuracy">
+    The correct emoji is removed, stays removed, and does not reappear later.
+  </feature>
+  <feature version="1.0.1" issue="FC #623" icon="camera_alt" title="Emoji In Message Content">
+    The message is rendered as text, not as a static image.
+  </feature>
+  <feature version="1.0.1" issue="FC #943" icon="add_reaction" title="Emoji Picker Keyboard Navigation">
+    Select emoji and manage the picker using keyboard only, without reaching for the mouse.
+  </feature>
+  <feature version="1.0.1" issue="FC #1915" icon="add_reaction" title="Emoji Picker Send Behavior">
+    The emoji picker closes automatically when sending.
+  </feature>
+  <feature version="1.0.1" issue="FC #290" icon="search" title="Emoji Reaction Search Autocomplete">
+    Quickly find the desired emoji or reaction without scrolling through all emoji categories.
+  </feature>
+  <feature version="1.0.1" issue="FC #504" icon="add_reaction" title="Emoji Sticker Picker Theming">
+    The picker's background, text, and controls match the app's current theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #22" icon="add_reaction" title="Gif Animation Performance">
+    GIFs animate at their correct playback speed, not too fast.
+  </feature>
+  <feature version="1.0.1" issue="FC #150" icon="add_reaction" title="Reaction Creation And Management">
+    React to messages without interference from account switching, avoid duplicate reactions, maintain reaction order, and distinguish reactions from different users.
+  </feature>
+  <feature version="1.0.1" issue="FC #2220" icon="notifications" title="Reaction Notification">
+    The user receives a notification about the new reaction.
+  </feature>
+  <feature version="1.0.1" issue="FC #97" icon="add_reaction" title="Render Emoji And Stickers Across Platforms">
+    See emoji and stickers at their intended shape and size on every platform, and pick a sticker without squinting at the thumbnails.
+  </feature>
+  <feature version="1.0.1" issue="FC #2658" icon="collections_bookmark" title="Save And Collection Stickers">
+    Save stickers sent by others to a personal collection for quick reuse.
+  </feature>
+  <feature version="1.0.1" issue="FC #1749" icon="collections_bookmark" title="Sticker Image Expansion Display">
+    The full sticker image appears, not a placeholder, the wrong image, or a blank frame.
+  </feature>
+  <feature version="1.0.1" issue="FC #509" icon="collections_bookmark" title="Sticker Pack Management">
+    Organize custom sticker collections efficiently, handle import conflicts, support international character sets, and have an uploaded solid-background sticker's background made transparent automatically.
+  </feature>
+  <feature version="1.0.1" issue="FC #538" icon="collections_bookmark" title="Sticker Sizing And Layout">
+    Stickers display at a consistent size across the app that the user can adjust in settings, and the sticker picker opens near the bottom of the screen without covering the message list.
+  </feature>
+  <feature version="1.0.1" issue="FC #2543" icon="add_reaction" title="Text Reaction Input Handling">
+    Text reactions accept multiple words without truncation and display fully.
+  </feature>
+  <feature version="1.0.1" issue="FC #94" icon="language" title="Format Dates Times Per Locale">
+    Dates, times, and clock formats display in the format appropriate for user's locale and region.
+  </feature>
+  <feature version="1.0.1" issue="FC #253" icon="language" title="Provide Language Selection">
+    User can choose their preferred language and see the entire UI translated without hard-coded strings.
+  </feature>
+  <feature version="1.0.1" issue="FC #130" icon="language" title="Support Multiscript Input And Rendering">
+    Keyboard input methods accept native character input, characters render without corruption, and spellcheck respects the user's language.
+  </feature>
+  <feature version="1.0.1" issue="FC #63" icon="language" title="Support Rtl Text Rendering">
+    Text direction, alignment, and UI layout automatically adapt to RTL rendering requirements.
+  </feature>
+  <feature version="1.0.1" issue="FC #2576" icon="collections" title="Access Internal Media Library">
+    Browse and manage all images and videos previously shared or saved within the app.
+  </feature>
+  <feature version="1.0.1" issue="FC #1660" icon="collections" title="Attach Files To Message Composition">
+    Attach the file to an outgoing message so it is sent along with the text.
+  </feature>
+  <feature version="1.0.1" issue="FC #2174" icon="camera_alt" title="Capture Photos With Device Camera">
+    Capture a photo using the device camera and attach it to the outgoing message.
+  </feature>
+  <feature version="1.0.1" issue="FC #2592" icon="collections" title="Clean Up Temporary Downloaded Files">
+    Prevent temporary .tmp files from orphaning in the system temp directory and consuming disk space.
+  </feature>
+  <feature version="1.0.1" issue="FC #79" icon="camera_alt" title="Close Image Viewer By Click">
+    Quickly exit image view without using keyboard or finding a close button.
+  </feature>
+  <feature version="1.0.1" issue="FC #25" icon="collections" title="Copy Paste Media Desktop">
+    Media pastes directly into the message input as an attachment.
+  </feature>
+  <feature version="1.0.1" issue="FC #1747" icon="camera_alt" title="Disable Auto Image Display">
+    Can disable automatic image preview loading in chats.
+  </feature>
+  <feature version="1.0.1" issue="FC #3051" icon="camera_alt" title="Dismiss Fullscreen Image View On Back Gesture">
+    Close the image viewer and return to the chat without leaving the app.
+  </feature>
+  <feature version="1.0.1" issue="FC #2392" icon="collections" title="Display Animated Gif Format">
+    See the animation play instead of a static frame.
+  </feature>
+  <feature version="1.0.1" issue="FC #200" icon="camera_alt" title="Display Images Without Flicker">
+    See each image appear once and stay in place, rather than blanking and redrawing while the timeline scrolls.
+  </feature>
+  <feature version="1.0.1" issue="FC #1962" icon="videocam" title="Display Video Correct Aspect Ratio">
+    The video displays at its correct aspect ratio, not squeezed or distorted.
+  </feature>
+  <feature version="1.0.1" issue="FC #1584" icon="camera_alt" title="Edit Image Captions">
+    See and edit image captions or subtext displayed alongside or below the media.
+  </feature>
+  <feature version="1.0.1" issue="FC #2104" icon="camera_alt" title="Edit Images Before Sending">
+    Crop, rotate, adjust, or apply filters to an image within the app before sending it.
+  </feature>
+  <feature version="1.0.1" issue="FC #667" icon="videocam" title="Fullscreen Video Viewing With Controls">
+    Watch videos at preferred speed with working back navigation and no UI popover interference.
+  </feature>
+  <feature version="1.0.1" issue="FC #1501" icon="camera_alt" title="Handle Image Orientation">
+    Display the image at the correct orientation without requiring manual rotation.
+  </feature>
+  <feature version="1.0.1" issue="FC #2001" icon="collections" title="Handle Special Chars In Filenames">
+    Filenames are preserved or safely escaped without error.
+  </feature>
+  <feature version="1.0.1" issue="FC #1824" icon="videocam" title="Hide Video Playback Controls">
+    Playback controls (play, pause, timeline) are hidden initially and appear only on tap.
+  </feature>
+  <feature version="1.0.1" issue="FC #1917" icon="collections" title="Load User Profile Images">
+    The profile picture or room avatar loads successfully and remains cached.
+  </feature>
+  <feature version="1.0.1" issue="FC #2495" icon="camera_alt" title="Navigate Image Viewer Without Closing Chat">
+    Return to the chat timeline without accidentally closing the chat itself.
+  </feature>
+  <feature version="1.0.1" issue="FC #3214" icon="notifications" title="Open Downloaded Files From Download Manager">
+    Launch the appropriate application to view or interact with the downloaded file.
+  </feature>
+  <feature version="1.0.1" issue="FC #2009" icon="collections" title="Open Media Instead Of Saving">
+    The file opens in the default viewer instead of prompting to save.
+  </feature>
+  <feature version="1.0.1" issue="FC #666" icon="collections" title="Open Pdf Documents On Tap">
+    Open the PDF in a document viewer to read it.
+  </feature>
+  <feature version="1.0.1" issue="FC #1564" icon="camera_alt" title="Paste Images From System Clipboard">
+    Include a screenshot or copied image in a message without manually saving it first.
+  </feature>
+  <feature version="1.0.1" issue="FC #1573" icon="camera_alt" title="Paste Media On Mobile">
+    The image pastes successfully and appears as a draft attachment.
+  </feature>
+  <feature version="1.0.1" issue="FC #110" icon="camera_alt" title="Paste Upload Images From Sources">
+    Easily share images using multiple input methods without confusion about where to tap or paste.
+  </feature>
+  <feature version="1.0.1" issue="FC #941" icon="call" title="Play Video Files In Timeline">
+    Play the video continuously with audio in sync, from where it is tapped in the timeline through to the end.
+  </feature>
+  <feature version="1.0.1" issue="FC #610" icon="videocam" title="Playback Webm Video Format">
+    Watch WebM videos with proper rendering and playback without display errors.
+  </feature>
+  <feature version="1.0.1" issue="FC #2887" icon="videocam" title="Preview And Control Media Display In Timeline">
+    Control whether images and videos display inline in the timeline (for bandwidth or privacy) or only as links.
+  </feature>
+  <feature version="1.0.1" issue="FC #18" icon="collections" title="Preview And Render Media Urls">
+    See a preview thumbnail or player for the media without leaving the chat.
+  </feature>
+  <feature version="1.0.1" issue="FC #1800" icon="call" title="Record Voice Messages With Proper Audio Levels">
+    Capture voice audio at appropriate volume levels for clear playback.
+  </feature>
+  <feature version="1.0.1" issue="FC #1717" icon="camera_alt" title="Rename Image Files Correctly">
+    The filename stem is incremented (e.g., 'photo.jpg' becomes 'photo_1.jpg'), not the file suffix.
+  </feature>
+  <feature version="1.0.1" issue="FC #553" icon="camera_alt" title="Render Images Full Display Width">
+    See images scale to fill the available chat width on large desktop displays.
+  </feature>
+  <feature version="1.0.1" issue="FC #282" icon="camera_alt" title="Restore Wallpaper Customization">
+    Customize the visual appearance of chat backgrounds using images, with the chosen wallpaper taking effect immediately and staying set.
+  </feature>
+  <feature version="1.0.1" issue="FC #694" icon="videocam" title="Save Received Media">
+    Can save the media to their device without error.
+  </feature>
+  <feature version="1.0.1" issue="FC #725" icon="collections" title="Select Multiple Attachments">
+    Attach several files in one action without reopening the picker each time.
+  </feature>
+  <feature version="1.0.1" issue="FC #708" icon="collections" title="Share And Forward Media And Messages">
+    Distribute media and messages to other chat participants across different rooms or direct messages.
+  </feature>
+  <feature version="1.0.1" issue="FC #257" icon="camera_alt" title="Strip Exif And Metadata From Images">
+    Remove EXIF and metadata from the image to protect privacy before transmission.
+  </feature>
+  <feature version="1.0.1" issue="FC #46" icon="call" title="Support Audio Playback">
+    Listen to voice messages and audio attachments without leaving the chat.
+  </feature>
+  <feature version="1.0.1" issue="FC #1842" icon="call" title="Support Media Sending On Web">
+    Support full media file attachment and sending on the web platform equivalent to mobile and desktop.
+  </feature>
+  <feature version="1.0.1" issue="FC #70" icon="videocam" title="Upload Video Messages">
+    Share video content in high quality, including 4K and slow-motion videos from mobile devices.
+  </feature>
+  <feature version="1.0.1" issue="FC #180" icon="dark_mode" title="Video Display With Theme Integration">
+    See videos render with proper styling that integrates with the app's theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #1632" icon="camera_alt" title="Zoom Images On Tap">
+    Pinch an image in to full detail and back out, with the zoom tracking the fingers and staying at the scale where the pinch ends.
+  </feature>
+  <feature version="1.0.1" issue="FC #2510" icon="language" title="Date Locale Translation">
+    Dates and times display in the user's configured language and locale format.
+  </feature>
+  <feature version="1.0.1" issue="FC #198" icon="auto_awesome" title="Moderation Commands With Mentions">
+    User mentions integrate as mention pills so commands parse and execute with the intended target.
+  </feature>
+  <feature version="1.0.1" issue="FC #152" icon="auto_awesome" title="Room Knocking Request">
+    Sends a knock request to the room that moderators can review and approve or reject.
+  </feature>
+  <feature version="1.0.1" issue="FC #627" icon="auto_awesome" title="Store Version Metadata">
+    The version code and version name in the build match the intended release, so app stores accept it and installed users see that release number in the app.
+  </feature>
+  <feature version="1.0.1" issue="FC #182" icon="call" title="Voice Video Calling Webrtc">
+    The call signals correctly end-to-end between two real devices.
+  </feature>
+  <feature version="1.0.1" issue="FC #688" icon="admin_panel_settings" title="Block And Ignore Users">
+    Prevent unwanted users from seeing messages and participating.
+  </feature>
+  <feature version="1.0.1" issue="FC #656" icon="admin_panel_settings" title="Manage Admin Permissions">
+    Assign admin roles to trusted members and control which servers can participate in the room.
+  </feature>
+  <feature version="1.0.1" issue="FC #678" icon="delete_outline" title="Redact And Clean Room Messages">
+    Remove inappropriate or off-topic content and clean up room message history.
+  </feature>
+  <feature version="1.0.1" issue="FC #37" icon="settings" title="Account Display Correct Settings">
+    Sees correct displayname, avatar, and account name even with special characters.
+  </feature>
+  <feature version="1.0.1" issue="FC #912" icon="settings" title="Add App Version Identification">
+    User agents and HTTP requests include the FluffyChat version for server logging and debugging.
+  </feature>
+  <feature version="1.0.1" issue="FC #622" icon="devices" title="Biometric App Unlock">
+    Can unlock app using fingerprint, face recognition, or biometric authentication.
+  </feature>
+  <feature version="1.0.1" issue="FC #272" icon="settings" title="Configure Story Visibility">
+    Can control which users (excluding bots and bridged users) are able to view their story.
+  </feature>
+  <feature version="1.0.1" issue="FC #2817" icon="copy" title="Copy Access Token From Session">
+    Obtain the token in a format they can share with developers or use in other applications.
+  </feature>
+  <feature version="1.0.1" issue="FC #2626" icon="settings" title="Customize Profile Fields">
+    Can extend user profile with custom fields for additional information display and customization.
+  </feature>
+  <feature version="1.0.1" issue="FC #607" icon="settings" title="Customize Ui Layout Sidebar And Gestures">
+    The chat list and navigation reflect the user's own layout preferences instead of a fixed, one-size-fits-all interface.
+  </feature>
+  <feature version="1.0.1" issue="FC #64" icon="settings" title="Location Sharing And Data Privacy Config">
+    Can share live location and understands what data is shared with third parties.
+  </feature>
+  <feature version="1.0.1" issue="FC #1655" icon="devices" title="Manage Device Names">
+    Can rename a device and the system prevents reuse of a previously deleted device name in the current session list.
+  </feature>
+  <feature version="1.0.1" issue="FC #258" icon="settings" title="Message And Event Display Correct">
+    Story text aligns within its container without overlapping other elements, error events can be deleted, and code blocks with long lines display with horizontal scrolling.
+  </feature>
+  <feature version="1.0.1" issue="FC #1867" icon="settings" title="Message Input Keyboard Handling">
+    Message input field remains fully visible and usable without being obscured by the keyboard.
+  </feature>
+  <feature version="1.0.1" issue="FC #2467" icon="delete_outline" title="Preserve Chat History">
+    App preserves chat history and messages and does not unintentionally delete or lose user conversations.
+  </feature>
+  <feature version="1.0.1" issue="FC #2837" icon="settings" title="Prevent Chat Loss">
+    Rooms remain visible and accessible in the chat list and do not disappear unexpectedly.
+  </feature>
+  <feature version="1.0.1" issue="FC #65" icon="cloud" title="Recover From App Error States">
+    See error messages displayed clearly with readable text and proper formatting instead of a silent failure or a raw exception, and can recover by dismissing or navigating away without permanent app breakage.
+  </feature>
+  <feature version="1.0.1" issue="FC #1699" icon="cloud" title="Recover From Chat Backup">
+    Chat backup restoration preserves all messages, rooms, and metadata intact matching the backup contents.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="autorenew" title="Restore Room List After Process Death">
+    Every joined room is restored into the chat list from the local store, without waiting for a fresh full sync and without depending on whether the saved sync token still covers the batch that first delivered the join.
+  </feature>
+  <feature version="1.0.1" issue="FC #772" icon="settings" title="Submit Bug Reports With Long Content">
+    Can submit bug reports containing lengthy error messages and URLs without truncation.
+  </feature>
+  <feature version="1.0.1" issue="FC #991" icon="settings" title="User Can Set Custom Nicknames">
+    Personalize how they appear in the app or rename rooms with custom names.
+  </feature>
+  <feature version="1.0.1" issue="FC #154" icon="settings" title="Web Links And Matrix Url Handling">
+    Matrix.to URLs with event IDs and web page links open to the intended destination as specified by the URL.
+  </feature>
+  <feature version="1.0.1" issue="FC #515" icon="notifications" title="Android Bubbles Messaging">
+    The notification content is accurate and the shortcut is correctly published, laying the groundwork bubbles/Priority Conversations require.
+  </feature>
+  <feature version="1.0.1" issue="FC #563" icon="devices" title="Android Call System Integration">
+    Speakerphone button appears during calls; proximity sensor turns screen off when device is held to ear.
+  </feature>
+  <feature version="1.0.1" issue="FC #963" icon="cloud" title="Android Data Backup">
+    Chat data backup and restore work without errors on Android.
+  </feature>
+  <feature version="1.0.1" issue="FC #96" icon="devices" title="Android Display Layout">
+    The SafeArea/inset mechanism correctly keeps content clear of system bars, proven on real hardware for at least one screen.
+  </feature>
+  <feature version="1.0.1" issue="FC #1531" icon="devices" title="Android Image Permission">
+    The app asks permission before compressing multiple selected images, and sends every one of them.
+  </feature>
+  <feature version="1.0.1" issue="FC #565" icon="devices" title="Android Tablet Variants">
+    No UI element is clipped or overlapping on those screens, and the side-by-side master/detail mechanism renders correctly on real tablet hardware.
+  </feature>
+  <feature version="1.0.1" issue="FC #2493" icon="devices" title="App Version Accuracy">
+    App version string matches the actual release version (e.g., 2.4.1 displays as 2.4.1, not 2.4.0).
+  </feature>
+  <feature version="1.0.1" issue="FC #788" icon="devices" title="Bundles Required Native Libraries">
+    The installed build includes every shared library it depends on, so it doesn't fail to start or open its database due to a missing library.
+  </feature>
+  <feature version="1.0.1" issue="FC #597" icon="devices" title="Desktop App Contact Management">
+    Contact creation works on desktop platforms, and a Matrix contact can be exported to the OS address book for use outside the app.
+  </feature>
+  <feature version="1.0.1" issue="FC #81" icon="search" title="Desktop Keyboard Shortcuts">
+    Common keyboard shortcuts work on desktop (search, quit, etc.).
+  </feature>
+  <feature version="1.0.1" issue="FC #594" icon="devices" title="Handles Back Navigation Gesture">
+    Back navigation always does what the current screen implies (close a dialog, leave a room, go back a screen), never an unrelated action like logging out.
+  </feature>
+  <feature version="1.0.1" issue="FC #974" icon="devices" title="Handles Device Rotation And Redraws Layout">
+    The screen layout redraws for the new orientation and the app stays usable.
+  </feature>
+  <feature version="1.0.1" issue="FC #177" icon="devices" title="Integrates With Desktop Shell">
+    The app presents its own icon and name (not a generic placeholder) and its window/tray controls work as the desktop shell expects.
+  </feature>
+  <feature version="1.0.1" issue="FC #2499" icon="devices" title="Ios Testflight Distribution">
+    New app versions are published to TestFlight ahead of public release, for beta testers to install.
+  </feature>
+  <feature version="1.0.1" issue="FC #530" icon="devices" title="Ipad Macos Ui Sizing">
+    Contact list font size is readable and can be adjusted.
+  </feature>
+  <feature version="1.0.1" issue="FC #89" icon="devices" title="Launches Reliably Across Locale Configurations">
+    BareChat's own code does not crash regardless of which languages are configured on the device.
+  </feature>
+  <feature version="1.0.1" issue="FC #506" icon="devices" title="Launches Reliably On Native Linux Builds">
+    The native Linux build starts up reliably and stays responsive during ordinary use.
+  </feature>
+  <feature version="1.0.1" issue="FC #959" icon="videocam" title="Limits Battery Drain During Media Playback">
+    Playing media does not leave the app consuming CPU/battery after playback stops.
+  </feature>
+  <feature version="1.0.1" issue="FC #1781" icon="devices" title="Maintains Single App Session Across Desktop">
+    The app keeps one running session that survives a desktop-environment change and never spawns a duplicate instance.
+  </feature>
+  <feature version="1.0.1" issue="FC #138" icon="devices" title="Manage Local Storage Growth">
+    App storage footprint is visible in system settings, and old messages and cached media are pruned so local storage does not grow without bound.
+  </feature>
+  <feature version="1.0.1" issue="FC #2388" icon="topic" title="Manages Password And Pin Credentials">
+    Password changes take effect and PIN entry accepts every digit, including edge cases like leading/trailing zeros and correcting a mistyped digit.
+  </feature>
+  <feature version="1.0.1" issue="FC #40" icon="topic" title="Mobile Biometric App Lock">
+    App lock accepts device biometric unlock methods, and a user locked out by a forgotten PIN has a way to regain access instead of being permanently locked out.
+  </feature>
+  <feature version="1.0.1" issue="FC #84" icon="videocam" title="Mobile Camera Access">
+    Camera is accessible and functional for media capture.
+  </feature>
+  <feature version="1.0.1" issue="FC #1679" icon="devices" title="Opens Deep Links To Target Room">
+    The link opens directly to the room or chat it points to, without an intermediate share dialog or a routing error.
+  </feature>
+  <feature version="1.0.1" issue="FC #19" icon="camera_alt" title="Preserves In Progress Input Across Rotation">
+    Content the user was entering or capturing is not lost because of a rotation.
+  </feature>
+  <feature version="1.0.1" issue="FC #62" icon="verified" title="Publishes Platform Specific Installers">
+    These three channels offer a complete, working, correctly-architected package, verified end-to-end.
+  </feature>
+  <feature version="1.0.1" issue="FC #160" icon="videocam" title="Renders Media Reliably On Ios">
+    Image and video content displays without leaving the UI blank or crashing.
+  </feature>
+  <feature version="1.0.1" issue="FC #785" icon="devices" title="Respects Long Press Interaction Preferences">
+    The app's long-press interaction honors the user's chosen delay and vibration preference.
+  </feature>
+  <feature version="1.0.1" issue="FC #148" icon="devices" title="Respects System Accessibility Preferences">
+    App respects the system accessibility preference for animations.
+  </feature>
+  <feature version="1.0.1" issue="FC #937" icon="devices" title="Scrolls Content Across Input Devices">
+    Scroll input from any of these devices moves the content continuously.
+  </feature>
+  <feature version="1.0.1" issue="FC #105" icon="devices" title="Supports Command Line Arguments">
+    The desktop build accepts command-line arguments and can report its own version without opening the GUI.
+  </feature>
+  <feature version="1.0.1" issue="FC #572" icon="devices" title="Supports Non Standard Linux System Services">
+    The app launches to the login screen, its UI loads, and it detects network state and syncs on Linux configurations that depart from the mainstream GNOME/systemd/NetworkManager desktop stack, without corrupting the shared GNOME keyring.
+  </feature>
+  <feature version="1.0.1" issue="FC #2590" icon="notifications" title="Add Macos Desktop Notification Support">
+    A native macOS desktop notification appears with the message content.
+  </feature>
+  <feature version="1.0.1" issue="FC #196" icon="notifications" title="Avoid Spurious System Notifications">
+    No unexpected system notifications appear (e.g., &quot;pasted from keyboard&quot; on Android 12).
+  </feature>
+  <feature version="1.0.1" issue="FC #3167" icon="notifications" title="Clear Notifications On Message Read">
+    The corresponding notification automatically dismisses from the notification tray.
+  </feature>
+  <feature version="1.0.1" issue="FC #533" icon="notifications" title="Configure Notification Delivery And Timing">
+    Can choose delivery options like &quot;only notify on the first unread message,&quot; sync interval, or separate controls for personal and room notifications.
+  </feature>
+  <feature version="1.0.1" issue="FC #2250" icon="notifications" title="Configure Unified Push Provider">
+    Can select which UnifiedPush provider (ntfy, Gotify, etc.) to use for receiving notifications, and the app respects that choice instead of auto-switching providers.
+  </feature>
+  <feature version="1.0.1" issue="FC #1930" icon="notifications" title="Customize Notification Sounds By Room">
+    Can assign different notification sounds to specific rooms and a default app-wide sound.
+  </feature>
+  <feature version="1.0.1" issue="FC #2320" icon="notifications" title="Dismiss Push Unavailable Dialog Permanently">
+    The app respects that choice: the dialog never reappears again on that install, including across screen orientation changes and app restarts.
+  </feature>
+  <feature version="1.0.1" issue="FC #2123" icon="notifications" title="Display Notification Badge On App Icon">
+    The app icon displays an accurate badge count of unread messages, which clears when all messages are read.
+  </feature>
+  <feature version="1.0.1" issue="FC #913" icon="notifications" title="Honor Notification Settings Across Installs">
+    Settings are persisted and respected regardless of installation method (Flatpak, APK, web, etc.).
+  </feature>
+  <feature version="1.0.1" issue="FC #2615" icon="notifications" title="Maintain Session When Opening From Notification">
+    The app session remains active; the user is still logged in and can interact with the chat.
+  </feature>
+  <feature version="1.0.1" issue="FC #169" icon="notifications" title="Multi Account Notifications">
+    Receives notifications for messages in rooms across all signed-in accounts.
+  </feature>
+  <feature version="1.0.1" issue="FC #109" icon="notifications" title="Mute And Silence Notifications">
+    Notifications are suppressed or content hidden according to user preference without affecting other UI toggles.
+  </feature>
+  <feature version="1.0.1" issue="FC #737" icon="notifications" title="No Auto Open On Notification">
+    The app does not automatically switch to that room; the user can tap the notification to open it.
+  </feature>
+  <feature version="1.0.1" issue="FC #1556" icon="notifications" title="Notification Audio Alerts">
+    Can choose a ringtone/sound and hear audio alerts when notifications arrive.
+  </feature>
+  <feature version="1.0.1" issue="FC #664" icon="notifications" title="Notification Display Room Avatar">
+    The notification's icon shows that room's/sender's own avatar image, not a stale or mismatched picture from a different room or contact.
+  </feature>
+  <feature version="1.0.1" issue="FC #61" icon="notifications" title="Notification Expansion Grouping">
+    Notifications are grouped or expandable so the user can see multiple messages without opening the app.
+  </feature>
+  <feature version="1.0.1" issue="FC #228" icon="notifications" title="Perform Quick Actions From Notification">
+    Can reply to a message or mark it as read without opening the app, reducing friction for quick responses.
+  </feature>
+  <feature version="1.0.1" issue="FC #1920" icon="notifications" title="Prevent Duplicate Push Notifications">
+    Exactly one notification appears for it — never zero, and never several duplicates for the same event.
+  </feature>
+  <feature version="1.0.1" issue="FC #566" icon="notifications" title="Prevent Noisy System Notifications">
+    Each of those event types stops producing a notification once its toggle is off, independent of the other toggles.
+  </feature>
+  <feature version="1.0.1" issue="FC #2735" icon="notifications" title="Reduce Unified Push Notification Delay">
+    The notification arrives on the device with minimal latency (typically within a few seconds).
+  </feature>
+  <feature version="1.0.1" issue="FC #544" icon="notifications" title="Register For Push Notifications">
+    The app registers with the native push notification service so notifications are delivered to the device.
+  </feature>
+  <feature version="1.0.1" issue="FC #49" icon="notifications" title="Show Message Preview In Notification">
+    The notification shows the sender's name and the actual message text, with formatting and special characters preserved, not just a sender/room name, and never blank or placeholder text.
+  </feature>
+  <feature version="1.0.1" issue="FC #201" icon="notifications" title="Suppress Notifications When Active">
+    No notification is sent for that room, but notifications still arrive for other rooms.
+  </feature>
+  <feature version="1.0.1" issue="FC #41" icon="notifications" title="Tap Notification To Open Room">
+    The correct room opens, scrolled/positioned so the triggering message is visible, and with recent messages synced.
+  </feature>
+  <feature version="1.0.1" issue="FC #187" icon="notifications" title="Unifiedpush Android Support">
+    Notifications are delivered via UnifiedPush protocol to the distributor's push service.
+  </feature>
+  <feature version="1.0.1" issue="FC #1690" icon="search" title="Accurate Relevant Search Results">
+    See search results limited to actual text messages, excluding metadata events and pre-edit versions, with full display names that don't overflow their space.
+  </feature>
+  <feature version="1.0.1" issue="FC #576" icon="search" title="Filter Chat List Archived Unread">
+    Focus on relevant conversations without manually sorting through all chats.
+  </feature>
+  <feature version="1.0.1" issue="FC #247" icon="add_reaction" title="Filter Emoji Pack Selection">
+    See only relevant emoji/sticker packs without clutter from empty or irrelevant packs.
+  </feature>
+  <feature version="1.0.1" issue="FC #1667" icon="camera_alt" title="Filter File Types Media Picker">
+    See relevant file types without scrolling past irrelevant formats.
+  </feature>
+  <feature version="1.0.1" issue="FC #193" icon="verified" title="Find Contacts Users By Display Name">
+    Quickly locate a person to start a chat or verify their identity without manual scrolling.
+  </feature>
+  <feature version="1.0.1" issue="FC #31" icon="search" title="Find Rooms To Join">
+    Locate and join a specific room without scrolling through large directories.
+  </feature>
+  <feature version="1.0.1" issue="FC #50" icon="search" title="Safe Room Selection When Forwarding">
+    Prevent accidentally forwarding to the wrong room.
+  </feature>
+  <feature version="1.0.1" issue="FC #248" icon="search" title="Search Chats By Name Keywords">
+    Quickly locate a specific conversation without manually scrolling through all chats.
+  </feature>
+  <feature version="1.0.1" issue="FC #17" icon="search" title="Search Destination When Forwarding">
+    Quickly locate target room for forwarding without scrolling through entire room list.
+  </feature>
+  <feature version="1.0.1" issue="FC #700" icon="search" title="Search Gif Content">
+    Quickly find and insert the right GIF without manually browsing.
+  </feature>
+  <feature version="1.0.1" issue="FC #11" icon="search" title="Search In File Picker Dialogs">
+    Find specific files quickly without scrolling through large lists.
+  </feature>
+  <feature version="1.0.1" issue="FC #57" icon="search" title="Search Keyboard Navigation">
+    Navigate and dismiss search using keyboard without mouse.
+  </feature>
+  <feature version="1.0.1" issue="FC #9" icon="search" title="Search Messages In Room">
+    Locate messages by content without scrolling through entire conversation history.
+  </feature>
+  <feature version="1.0.1" issue="FC #259" icon="camera_alt" title="Select Filter Images In Gallery">
+    Add multiple images to a selection that persists across screen rotations and context switches.
+  </feature>
+  <feature version="1.0.1" issue="FC #3320" icon="videocam" title="Unified Media Picker">
+    Select media more efficiently without separate dialogs for images vs. videos.
+  </feature>
+  <feature version="1.0.1" issue="FC #226" icon="search" title="Add Remove Rooms From Spaces">
+    Organize rooms into spaces to categorize content and remove rooms when they no longer belong.
+  </feature>
+  <feature version="1.0.1" issue="FC #229" icon="topic" title="Chat Sizing Switching Apps">
+    The chat window returns to its normal size and layout after backgrounding — not collapsed, oversized, or distorted — regardless of the orientation at the time.
+  </feature>
+  <feature version="1.0.1" issue="FC #287" icon="topic" title="Collapse Expand Spaces Sidebar">
+    Hide or show spaces sidebar to customize screen space.
+  </feature>
+  <feature version="1.0.1" issue="FC #662" icon="topic" title="Create Name Validate Spaces">
+    Successfully create a named space; prevent adding a space to itself.
+  </feature>
+  <feature version="1.0.1" issue="FC #222" icon="topic" title="Distinguish Rooms Spaces Ui">
+    Avoid confusion between rooms and spaces; quickly locate correct item.
+  </feature>
+  <feature version="1.0.1" issue="FC #1844" icon="topic" title="Dm Auto Selection On Open">
+    Direct message automatically selects and displays the conversation content.
+  </feature>
+  <feature version="1.0.1" issue="FC #220" icon="topic" title="Empty State Messaging">
+    Clear, helpful messaging guides user when lists are empty.
+  </feature>
+  <feature version="1.0.1" issue="FC #692" icon="topic" title="Hide Low Priority Rooms">
+    Hide low-priority rooms to reduce clutter in main room list.
+  </feature>
+  <feature version="1.0.1" issue="FC #2172" icon="topic" title="Join Accept Space Invitations">
+    Successfully join invited spaces and gain access to their rooms.
+  </feature>
+  <feature version="1.0.1" issue="FC #10" icon="topic" title="Join Public Rooms">
+    Successfully discover and join public rooms across different sources.
+  </feature>
+  <feature version="1.0.1" issue="FC #1959" icon="topic" title="Multi Account Room Context Switching">
+    Seamlessly manage and navigate rooms across multiple accounts with correct context.
+  </feature>
+  <feature version="1.0.1" issue="FC #271" icon="topic" title="Organize Spaces Hierarchy Add Spaces">
+    Build multi-level space hierarchies for better organization.
+  </feature>
+  <feature version="1.0.1" issue="FC #133" icon="topic" title="Reject Leave Room Invitations">
+    Manage room invitations and membership without unwanted auto-joins.
+  </feature>
+  <feature version="1.0.1" issue="FC #144" icon="topic" title="Reorder Spaces Rooms In List">
+    Customize the order of spaces and rooms for personal workflow.
+  </feature>
+  <feature version="1.0.1" issue="FC #1986" icon="topic" title="Room Avatar Name Layout">
+    Room name fully visible alongside room avatar without obstruction.
+  </feature>
+  <feature version="1.0.1" issue="FC #243" icon="checklist" title="Room List Filtering And Organization">
+    Customize visible and organized room list for personal workflow.
+  </feature>
+  <feature version="1.0.1" issue="FC #36" icon="topic" title="Room Metadata Display">
+    Comprehensive, accessible room information display with consistent labeling and correct member sorting.
+  </feature>
+  <feature version="1.0.1" issue="FC #167" icon="devices" title="Room Name Sync And Defaults">
+    Room names persist across app restarts, propagate to other devices when changed, survive session export/reimport with their characters intact, and an unnamed room shows a usable name built from its members instead of appearing blank.
+  </feature>
+  <feature version="1.0.1" issue="FC #907" icon="devices" title="Room Read Status Sync">
+    Accurate read status tracking across all devices.
+  </feature>
+  <feature version="1.0.1" issue="FC #728" icon="topic" title="Room State Persistence">
+    Room state is maintained when reopening; user remains joined without notice.
+  </feature>
+  <feature version="1.0.1" issue="FC #38" icon="notifications" title="Room Upgrade Tombstone Handling">
+    Automatically transition to upgraded room version; understand unknown room versions.
+  </feature>
+  <feature version="1.0.1" issue="FC #1826" icon="topic" title="Sort Rooms By Activity">
+    Easily identify which rooms have recent activity.
+  </feature>
+  <feature version="1.0.1" issue="FC #93" icon="topic" title="Space Chat And Navigation">
+    Move between a space, a room inside it, and the space's own chat without losing scroll position or landing on a blank screen, and see at a glance whether the current screen is a space or a room.
+  </feature>
+  <feature version="1.0.1" issue="FC #142" icon="topic" title="Space List Discovery Display Refresh">
+    Quickly discover and see all joined spaces; see room updates when spaces or rooms change.
+  </feature>
+  <feature version="1.0.1" issue="FC #940" icon="topic" title="Space Permissions Moderation">
+    Prevent unauthorized users from creating new rooms and spaces.
+  </feature>
+  <feature version="1.0.1" issue="FC #2378" icon="topic" title="Space Preview Room Updates">
+    See up-to-date information about space metadata and contents.
+  </feature>
+  <feature version="1.0.1" issue="FC #153" icon="topic" title="Space Restricted Rooms">
+    View and participate in rooms that belong exclusively to their space.
+  </feature>
+  <feature version="1.0.1" issue="FC #1955" icon="topic" title="Space Scroll Tooltip Interaction">
+    Tooltips don't interfere with scrolling or selecting items.
+  </feature>
+  <feature version="1.0.1" issue="FC #6" icon="topic" title="Space Unread Indicators">
+    Quickly identify which spaces have unread messages.
+  </feature>
+  <feature version="1.0.1" issue="FC #1775" icon="topic" title="Suggest Rooms In Spaces">
+    Recommend important rooms to space members.
+  </feature>
+  <feature version="1.0.1" issue="FC #26" icon="delete_outline" title="Text Input Accessibility">
+    Efficiently delete words and move cursor using standard shortcuts.
+  </feature>
+  <feature version="1.0.1" issue="FC #34" icon="topic" title="User Profile Display Names">
+    The registered display name, including its spaces, appears intact on the user's own profile and to other members in a room, with no truncation or corrupted characters.
+  </feature>
+  <feature version="1.0.1" issue="FC #291" icon="topic" title="Whitespace Trim Chat Overview">
+    Cleaner, more compact chat list display.
+  </feature>
+  <feature version="1.0.1" issue="FC #2766" icon="dark_mode" title="Amoled Theme Variant">
+    AMOLED-optimized theme variant is available for use on OLED displays.
+  </feature>
+  <feature version="1.0.1" issue="FC #207" icon="topic" title="App Lock Theme Compliance">
+    App lock screens obey and display with the configured theme settings.
+  </feature>
+  <feature version="1.0.1" issue="FC #2453" icon="devices" title="App Switcher Privacy Display">
+    App content is hidden from the app switcher preview to protect privacy.
+  </feature>
+  <feature version="1.0.1" issue="FC #618" icon="palette" title="Avatar Display Customization">
+    Can hide their profile picture in chat settings and resize the chat avatar on the chat screen.
+  </feature>
+  <feature version="1.0.1" issue="FC #7" icon="dark_mode" title="Custom Accent Color">
+    Their chosen accent color shows up in buttons, highlights, and other interactive elements throughout the app, and each subsequent color change takes effect the same way.
+  </feature>
+  <feature version="1.0.1" issue="FC #1572" icon="dark_mode" title="Custom Theme Configuration">
+    User can customize app appearance via theme file configuration and sub-theme variants.
+  </feature>
+  <feature version="1.0.1" issue="FC #80" icon="dark_mode" title="Dark Gray Theme Variant">
+    Choose from multiple dark theme variants, including a dark gray option alongside pure black.
+  </feature>
+  <feature version="1.0.1" issue="FC #59" icon="dark_mode" title="Dark Theme Navigation Bar">
+    Bottom navigation bar respects and displays in dark theme colors.
+  </feature>
+  <feature version="1.0.1" issue="FC #32" icon="dark_mode" title="Dark Theme Rendering">
+    Dark theme renders with sufficient contrast and visibility, proper colors on all platforms, and theme switching works without errors.
+  </feature>
+  <feature version="1.0.1" issue="FC #615" icon="palette" title="Hide State Events Persistence">
+    Setting choice persists across app restarts.
+  </feature>
+  <feature version="1.0.1" issue="FC #155" icon="dark_mode" title="Lock Screen Theme Adherence">
+    Lock screen displays with the selected app theme colors and styling.
+  </feature>
+  <feature version="1.0.1" issue="FC #2254" icon="palette" title="Match Menu Icons To Actions">
+    Each menu action's icon visually matches what the action does, so a notable action like leaving a room is not paired with an unrelated or misleading icon.
+  </feature>
+  <feature version="1.0.1" issue="FC #107" icon="dark_mode" title="Material You Dynamic Theming">
+    App respects Material You dynamic color theming and displays with system-generated accent colors.
+  </feature>
+  <feature version="1.0.1" issue="FC #1968" icon="palette" title="Modal State After Room Kick">
+    Details page closes automatically when user is kicked or is no longer a room member.
+  </feature>
+  <feature version="1.0.1" issue="FC #511" icon="devices" title="Multi Account Orientation Reset">
+    The app's layout reorients for the new screen orientation, and the previously selected non-primary account stays selected afterward.
+  </feature>
+  <feature version="1.0.1" issue="FC #136" icon="palette" title="Rendering Performance Optimization">
+    App startup is fast, with no long blocking delay before a usable screen appears.
+  </feature>
+  <feature version="1.0.1" issue="FC #23" icon="palette" title="Room List Visual Improvements">
+    Room list displays with appealing and polished visual styling, supporting collapsible favorites and sidebar resizing.
+  </feature>
+  <feature version="1.0.1" issue="FC #274" icon="palette" title="Scroll Visualization">
+    Scroll position visualization is clear and visible while scrolling through content.
+  </feature>
+  <feature version="1.0.1" issue="FC #58" icon="dark_mode" title="Scrollbar Styling">
+    Scrollbar appearance matches and adapts to the current theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #726" icon="dark_mode" title="System Buttons Status Bar Theming">
+    System buttons and status bar display with correct dark theme colors.
+  </feature>
+  <feature version="1.0.1" issue="FC #140" icon="dark_mode" title="System Theme Detection Windows">
+    App automatically applies the system theme preference when launched.
+  </feature>
+  <feature version="1.0.1" issue="FC #3302" icon="language" title="Text Direction Rendering">
+    Arabic, Hebrew, and Farsi messages display right-to-left and Latin-script messages display left-to-right, with mixed RTL/LTR content in the same message keeping each script's own direction and no stray or overlapping glyphs.
+  </feature>
+  <feature version="1.0.1" issue="FC #503" icon="dark_mode" title="Theme Aware Ui Elements">
+    All UI elements adapt to light and dark themes with consistent colors and styling.
+  </feature>
+  <feature version="1.0.1" issue="FC #727" icon="palette" title="Transparent Avatar Background Rendering">
+    Transparent areas render without unwanted or incorrectly colored backgrounds.
+  </feature>
+  <feature version="1.0.1" issue="FC #56" icon="palette" title="Transparent Navbar Variant">
+    App supports transparent navigation bar display as a UI variant.
+  </feature>
+  <feature version="1.0.1" issue="FC #188" icon="palette" title="Typography Consistency">
+    All text renders with consistent, readable typography using the intended fonts at appropriate sizes.
+  </feature>
+  <feature version="1.0.1" issue="FC #47" icon="palette" title="Ui Scaling And Sizing">
+    UI elements scale responsively to display size and remain readable and usable on all screen densities, and the vertical space between messages can be tightened so more of the conversation fits on screen.
+  </feature>
+  <feature version="1.0.1" issue="FC #3120" icon="palette" title="Web Accessibility Compliance">
+    Interactive elements are keyboard-operable, screen-reader-labeled, and show a visible focus indicator.
+  </feature>
+  <feature version="1.0.1" issue="FC #51" icon="dark_mode" title="White Flash Dark Theme">
+    App starts without displaying a white flash or light screen before applying dark theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #2118" icon="palette" title="Window Default Aspect Ratio">
+    Window opens with a 16:9 aspect ratio by default.
+  </feature>
+</module>

@@ -442,7 +442,7 @@
     "incomingMessages": "Tin nhắn đến",
     "encryptThisChat": "Mã hóa cuộc trò chuyện này",
     "noOtherDevicesFound": "Không tìm thấy thiết bị khác",
-    "fileIsTooBigForServer": "Máy chủ báo cáo rằng tệp tin quá lớn để gửi.",
+    "fileIsTooBigForServer": "Không thể gửi! Máy chủ chỉ hỗ trợ tệp đính kèm tối đa {max}.",
     "notAnImage": "Không phải tệp ảnh.",
     "importNow": "Nhập vào",
     "jumpToLastReadMessage": "Đi tới tin nhắn đã đọc mới nhất",
@@ -1954,5 +1954,11 @@
     "@passwordForgotten": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "vừa xong",
+    "minutesAgo": "{count, plural, =1{{count} phút trước} other{{count} phút trước}}",
+    "hoursAgo": "{count, plural, =1{{count} giờ trước} other{{count} giờ trước}}",
+    "daysAgo": "{count, plural, =1{{count} ngày trước} other{{count} ngày trước}}",
+    "todayAt": "Hôm nay lúc {time}",
+    "yesterdayAt": "Hôm qua lúc {time}"
 }

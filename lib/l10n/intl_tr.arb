@@ -815,7 +815,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} sizi FluffyChat'e davet etti.\n1. fluffychat.im adresini ziyaret edin ve uygulamayı kurun \n2. Kaydolun veya oturum açın \n3. Davet bağlantısını açın: \n {link}",
+    "inviteText": "{username} sizi BareChat'e davet etti.\n1. barechat.im adresini ziyaret edin ve uygulamayı kurun \n2. Kaydolun veya oturum açın \n3. Davet bağlantısını açın: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -972,7 +972,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 FluffyChat'te yeni mesaj",
+    "newMessageInFluffyChat": "💬 BareChat'te yeni mesaj",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2370,5 +2370,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "az önce",
+    "minutesAgo": "{count, plural, =1{{count} dk önce} other{{count} dk önce}}",
+    "hoursAgo": "{count, plural, =1{{count} sa önce} other{{count} sa önce}}",
+    "daysAgo": "{count, plural, =1{{count} g önce} other{{count} g önce}}",
+    "todayAt": "Bugün saat {time}",
+    "yesterdayAt": "Dün saat {time}"
 }

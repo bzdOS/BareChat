@@ -3,8 +3,11 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:fluffychat/config/app_config.dart';
-import 'package:fluffychat/config/setting_keys.dart';
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/features/rtl_page_transitions.dart';
+import 'package:barechat/config/app_config.dart';
+import 'package:barechat/config/setting_keys.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -54,12 +57,76 @@ abstract class FluffyThemes {
     final dividerColor = brightness == Brightness.dark
         ? colorScheme.surfaceContainerHighest
         : colorScheme.surfaceContainer;
+    // REQ-THEME-028 (#56): transparent Android navigation bar, offered as a
+    // UI variant/setting rather than forced on for everyone. This is only
+    // the color/contrast half; the edge-to-edge SystemUiMode half (so
+    // content is genuinely drawn behind the bar, not just a see-through bar
+    // over unclaimed OS-composited space) lives in
+    // lib/barechat/features/edge_to_edge_navbar.dart (EdgeToEdgeNavBar.apply,
+    // wired from lib/main.dart alongside this same setting) — see that
+    // file's doc comment for why this app's Android build (targetSdk 36) is
+    // actually edge-to-edge unconditionally already, and for the resulting
+    // nuance that the color values set below don't take effect on Android
+    // 16 devices specifically (still functional on Android 15 and below).
+    final transparentNavBar = AppState().boolOf('transparentNavBar');
     return ThemeData(
       visualDensity: VisualDensity.standard,
       useMaterial3: true,
+      // REQ-L10N-002: Flutter's own Android default push/pop transition
+      // (PredictiveBackPageTransitionsBuilder, falling back to
+      // FadeForwardsPageTransitionsBuilder for a normal push/pop) never
+      // mirrors its slide offset under a right-to-left Directionality — see
+      // lib/barechat/features/rtl_page_transitions.dart's header comment
+      // for the full explanation and requirements/audit/localization.xml's
+      // REQ-L10N-002 entry for how this was proven. Every other platform's
+      // builder is Flutter's own unmodified default (iOS/macOS's
+      // CupertinoPageTransitionsBuilder already mirrors correctly;
+      // Windows/Linux's ZoomPageTransitionsBuilder has no horizontal slide
+      // to mirror in the first place) — spelled out explicitly here rather
+      // than only overriding android, so this map can't silently drift from
+      // PageTransitionsTheme's own defaults on a future Flutter upgrade.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: RtlAwarePageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: ZoomPageTransitionsBuilder(),
+          TargetPlatform.linux: ZoomPageTransitionsBuilder(),
+        },
+      ),
+      // REQ-THEME-021 (FC #188 etc.): Android already renders with Roboto as
+      // its OS default even without this, but iOS/desktop/web previously
+      // fell back to each platform's own system font (San Francisco, Segoe
+      // UI, etc.) since Flutter doesn't bundle a text font itself. Roboto is
+      // now shipped as an app asset (pubspec.yaml's `fonts:` section,
+      // assets/fonts/Roboto/) so every platform renders the same typeface.
+      fontFamily: 'Roboto',
       brightness: brightness,
       colorScheme: colorScheme,
       dividerColor: dividerColor,
+      // REQ-THEME-003 (#58): without an explicit ScrollbarThemeData, the
+      // Scrollbar Flutter draws for CustomScrollBehavior (desktop/web drag
+      // scrollbars, and the thumb shown while scrolling on mobile) falls
+      // back to its own hardcoded default styling rather than tracking the
+      // app's theme/accent colors. Derive it from colorScheme instead, so
+      // it adapts across light, dark, OLED and custom-accent variants.
+      scrollbarTheme: ScrollbarThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.dragged)) {
+            return colorScheme.primary;
+          }
+          if (states.contains(WidgetState.hovered)) {
+            return colorScheme.onSurfaceVariant;
+          }
+          return colorScheme.onSurfaceVariant.withValues(alpha: 0.6);
+        }),
+        trackColor: WidgetStateProperty.all(
+          colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+        ),
+        trackBorderColor: WidgetStateProperty.all(Colors.transparent),
+        radius: const Radius.circular(8),
+        thickness: WidgetStateProperty.all(8),
+      ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
           iconColor: colorScheme.onSurface,
@@ -96,7 +163,13 @@ abstract class FluffyThemes {
           statusBarIconBrightness: brightness.reversed,
           statusBarBrightness: brightness,
           systemNavigationBarIconBrightness: brightness.reversed,
-          systemNavigationBarColor: colorScheme.surface,
+          systemNavigationBarColor: transparentNavBar
+              ? Colors.transparent
+              : colorScheme.surface,
+          // Android draws its own scrim over a transparent nav bar unless
+          // told not to enforce contrast (API 29+; ignored on older
+          // versions, where the bar just stays the surface color above).
+          systemNavigationBarContrastEnforced: !transparentNavBar,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(

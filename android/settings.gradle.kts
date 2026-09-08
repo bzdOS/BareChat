@@ -26,3 +26,5 @@ plugins {
 }
 
 include(":app")
+include(":rust_builder")
+project(":rust_builder").projectDir = file("rust_builder")

@@ -210,3 +210,7 @@ ios/Runner/GoogleServices-Info.plist
 # db_path arg — landed at repo-root garbled paths before the arity fix
 # to rust_ffi_smoke_test.dart / tool/e2e_server_check.dart
 matrix-sdk-*.sqlite3*
+# Agent/editor local state and its temp files: machine-specific, never shared.
+.claude/settings.local.json
+.claude/settings.local.json.tmp.*
+.claude/worktrees/

@@ -1,0 +1,395 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_ACCOUNT_MANAGER
+/// Multi-account support (#3277).
+///
+/// Each account is backed by its own SQLite store (matrix-rust-sdk restores
+/// the session from the db on init). Exactly one account is "active" at a
+/// time — its session lives in the app-wide [BareChatBackend] singleton,
+/// which every UI screen (chat list, chat view, settings, ...) addresses
+/// directly, so only ONE account is ever displayed on screen at once.
+///
+/// REQ-AUTH-004/REQ-PUSH-008: every OTHER signed-in account still gets its
+/// own live [BackgroundAccountSession] (a distinct, independent
+/// RustSdkBackend + SyncUseCase pair against that account's own on-disk
+/// store) so it keeps syncing and producing notifications the whole time —
+/// switching which account is "active" (via [switchTo]) hands the
+/// previously-active account off to a background session instead of
+/// disposing it, and promotes the target account's background session (if
+/// any) back to the foreground singleton. This supersedes the old design,
+/// which disposed the previous account's backend entirely on every switch —
+/// see this file's git history for that design and why it left every
+/// account but the active one dark (no sync, no notifications).
+import 'dart:async';
+import 'dart:io';
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/background_account_session.dart';
+import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class Account {
+  final String userId;
+  final String homeserver;
+  final String dbPath;
+  Account({required this.userId, required this.homeserver, required this.dbPath});
+}
+
+class AccountManager extends ChangeNotifier {
+  static final AccountManager _instance = AccountManager._();
+  factory AccountManager() => _instance;
+  AccountManager._();
+
+  static const _keyAccounts = 'accounts';
+  static const _keyActive = 'active_account';
+
+  List<Account> _accounts = [];
+  int _activeIndex = 0;
+
+  List<Account> get accounts => List.unmodifiable(_accounts);
+  int get activeIndex => _activeIndex;
+
+  /// Load the account registry (no backend init, cheap).
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getStringList(_keyAccounts) ?? [];
+    final accounts = <Account>[];
+    for (final line in raw) {
+      final parts = line.split('\u0001');
+      accounts.add(Account(
+        userId: parts[0],
+        homeserver: parts.length > 1 ? parts[1] : '',
+        dbPath: parts.length > 2 ? parts[2] : await _dbFor(parts[0]),
+      ));
+    }
+    _accounts = accounts;
+    _activeIndex = p.getInt(_keyActive) ?? 0;
+    // REQ-AUTH-004/REQ-PUSH-008: re-register a UnifiedPush "instance" (named
+    // after its own userId) for EVERY signed-in account on every app start,
+    // not just the active one — see PushUseCase.registerAccountInstance's
+    // own doc for why this is what actually lets a background account's
+    // homeserver push at all once the whole process is later killed.
+    // Deliberately not awaited: a slow/offline distributor round trip must
+    // never delay first paint, same reasoning as
+    // startBackgroundSyncForOtherAccounts below (main.dart's own call site).
+    unawaited(_registerPushInstancesForAllAccounts());
+    notifyListeners();
+  }
+
+  /// See [load]'s call site. Best-effort per account — one account's
+  /// registration failing (e.g. that account's own distributor state is
+  /// somehow broken) must never block another's.
+  Future<void> _registerPushInstancesForAllAccounts() async {
+    for (final account in List<Account>.of(_accounts)) {
+      await AppState().push.registerAccountInstance(account.userId);
+    }
+  }
+
+  // REQ-PLAT-008: secondary-account stores used to live under
+  // Directory.systemTemp — the OS temp directory, which several distros
+  // clear on every boot (systemd-tmpfiles' default "Age" rules for /tmp),
+  // silently losing a secondary account's session/E2EE keys. The primary
+  // account's db (see lib/main.dart's `getApplicationDocumentsDirectory()`
+  // call) never had this problem; secondary accounts now use the same
+  // durable directory. Cached after the first successful resolution so
+  // `load()`'s per-line loop doesn't repeat the platform-channel round trip.
+  static String? _docsDirPath;
+
+  static Future<String> _dbFor(String userId) async {
+    final base = _docsDirPath ??= await _resolveDocsDir();
+    return '$base/barechat_${userId.hashCode.abs()}.db';
+  }
+
+  static Future<String> _resolveDocsDir() async {
+    try {
+      final dir = await getApplicationDocumentsDirectory();
+      return dir.path;
+    } catch (_) {
+      // No path_provider platform channel available (e.g. some test
+      // harnesses) — fall back to the old behavior rather than throwing,
+      // since a working (if non-durable) db path beats none at all.
+      return Directory.systemTemp.path;
+    }
+  }
+
+  /// Test-only: clears the cached documents-directory path so tests don't
+  /// leak a mocked value into each other.
+  @visibleForTesting
+  static void resetDocsDirCacheForTest() => _docsDirPath = null;
+
+  /// REQ-AUTH-004/REQ-PUSH-008: userId of the account being displaced by an
+  /// in-progress "Add account" login, set by [beginAddAccount] and consumed
+  /// by [addAccount] — records who to hand off to a background session once
+  /// the new account's login actually succeeds (mirrors what [switchTo]
+  /// does for an existing-account switch).
+  String? _pendingHandoffUserId;
+
+  /// Live background sync sessions for signed-in accounts that are NOT the
+  /// currently active one, keyed by userId — see [BackgroundAccountSession].
+  final Map<String, BackgroundAccountSession> _background = {};
+
+  /// Test-only visibility onto which accounts currently have a background
+  /// session running, without exposing the sessions themselves.
+  @visibleForTesting
+  Set<String> get backgroundSessionUserIdsForTest => _background.keys.toSet();
+
+  /// Test-only: the actual running [BackgroundAccountSession] for [userId],
+  /// if any — lets a live-server test inspect its [SyncUseCase] directly
+  /// (e.g. `.sync.rooms`, `.sync.messagingStyleFor(...)`) to confirm it
+  /// really is independently syncing and building notifications, matching
+  /// REQ-PUSH-008's own verify clause.
+  @visibleForTesting
+  BackgroundAccountSession? backgroundSessionForTest(String userId) => _background[userId];
+
+  /// REQ-AUTH-004/REQ-PUSH-008: call this BEFORE logging in for an
+  /// ADDITIONAL account (i.e. when [accounts] is already non-empty — see
+  /// login.dart's "Add account" flow, reached from user_settings.dart's
+  /// "Add Account" button). Re-points the shared [BareChatBackend] singleton
+  /// at a brand-new, never-before-used session store so the
+  /// about-to-be-displaced account's own on-disk session (at its own
+  /// already-registered dbPath) is never touched by the new login.
+  ///
+  /// The old design instead logged the new account in directly on top of
+  /// the still-open previous account's handle/store and tried to *copy*
+  /// the (by-then-overwritten) store into a fresh path afterward in
+  /// [addAccount] — which silently never actually worked against the real
+  /// backend (matrix-rust-sdk's sqlite_store is a whole directory, not a
+  /// single file, so the old copy code's `FileSystemEntityType.file` guard
+  /// was always false — see test/barechat/account_manager_test.dart's own
+  /// "does not throw when the current db path is a directory" case, which
+  /// only ever asserted "doesn't throw," never that anything was actually
+  /// copied) and, on the rare occasion a plain-file store WAS in play (e.g.
+  /// a test double), clobbered the displaced account's own registered
+  /// store with the new account's session instead of preserving it.
+  Future<void> beginAddAccount() async {
+    _pendingHandoffUserId = BareChatBackend().userId;
+    await BareChatBackend().init(dbPath: await _freshDbPath());
+  }
+
+  /// A guaranteed-not-yet-used session-store path under the app documents
+  /// directory — distinct from [_dbFor]'s deterministic per-userId path
+  /// since, at the point [beginAddAccount] needs one, the new account's
+  /// userId isn't known yet (login/register haven't run).
+  Future<String> _freshDbPath() async {
+    final base = _docsDirPath ??= await _resolveDocsDir();
+    return '$base/barechat_new_${DateTime.now().microsecondsSinceEpoch}.db';
+  }
+
+  /// Register an account after a successful login. The account's db is
+  /// whatever store [BareChatBackend] is CURRENTLY (already) using — for
+  /// the very first-ever login that's the app's primary db (main.dart's
+  /// startup dbPath); for an additional account, [beginAddAccount] has
+  /// already re-pointed the singleton at a fresh store before login ran, so
+  /// it's that fresh path instead. See [beginAddAccount]'s doc comment for
+  /// why this no longer copies a store into place after the fact.
+  Future<void> addAccount({required String userId, required String homeserver}) async {
+    final handoffUserId = _pendingHandoffUserId;
+    _pendingHandoffUserId = null;
+    final db = BareChatBackend().dbPath ?? await _dbFor(userId);
+    if (_accounts.any((a) => a.userId == userId)) {
+      _activeIndex = _accounts.indexWhere((a) => a.userId == userId);
+      await _persist();
+      return;
+    }
+    _accounts.add(Account(userId: userId, homeserver: homeserver, dbPath: db));
+    _activeIndex = _accounts.length - 1;
+    await _persist();
+    // REQ-AUTH-004/REQ-PUSH-008: the account this new login just displaced
+    // (if any) keeps syncing/notifying in the background instead of going
+    // dark — mirrors [switchTo]'s handoff below.
+    if (handoffUserId != null && handoffUserId != userId) {
+      unawaited(_startBackgroundSessionForUserId(handoffUserId));
+    }
+    // REQ-AUTH-004/REQ-PUSH-008: give this brand-new account its own
+    // UnifiedPush instance right away too — see [load]'s matching call for
+    // why this can't just wait for the next cold start (this account is
+    // signed in NOW, and could be killed-and-pushed-to before that happens).
+    unawaited(AppState().push.registerAccountInstance(userId));
+    notifyListeners();
+  }
+
+  /// Switch the active/foreground account: hand the currently-active
+  /// account off to a background sync session (REQ-AUTH-004/REQ-PUSH-008 —
+  /// it keeps syncing/notifying instead of going dark), then re-init the
+  /// single foreground [BareChatBackend] with the target account's own
+  /// store (session restored by the SDK) and start its sync. If the target
+  /// account already had its own background session running (from a
+  /// previous switch, or from app startup — see
+  /// [startBackgroundSyncForOtherAccounts]), that session is stopped first:
+  /// a store must never be opened by two live client handles at once.
+  Future<void> switchTo(int index, {BareChatBackend? backend}) async {
+    if (index < 0 || index >= _accounts.length) return;
+    final target = _accounts[index];
+    final oldUserId = BareChatBackend().userId;
+    await _stopBackgroundSession(target.userId);
+    _activeIndex = index;
+    await _persist();
+    final b = backend ?? BareChatBackend();
+    await b.init(dbPath: target.dbPath);
+    // REQ-CALL-002: re-subscribe the call engine — b.init() just replaced
+    // the backend's SyncUseCase (and thus its call-signal stream), which a
+    // subscription from before this switch would otherwise go stale
+    // against. See AppState.init()'s matching call for the normal-startup
+    // case.
+    unawaited(AppState().calls.init());
+    if (b.isLoggedIn) await b.startSync();
+    if (oldUserId != null && oldUserId != target.userId) {
+      unawaited(_startBackgroundSessionForUserId(oldUserId));
+    }
+    notifyListeners();
+  }
+
+  Future<void> removeAccount(int index) async {
+    if (index < 0 || index >= _accounts.length) return;
+    final removed = _accounts.removeAt(index);
+    await _stopBackgroundSession(removed.userId);
+    // REQ-AUTH-004/REQ-PUSH-008: undo [load]/[addAccount]'s instance
+    // registration for the account that's no longer signed in — best-effort,
+    // never blocks removal on it.
+    unawaited(AppState().push.unregisterAccountInstance(removed.userId));
+    if (_activeIndex >= _accounts.length) _activeIndex = _accounts.length - 1;
+    await _persist();
+    notifyListeners();
+  }
+
+  /// REQ-AUTH-004/REQ-PUSH-008: called once at app startup, after [load] —
+  /// the singleton [BareChatBackend] has already restored ONE account's
+  /// session (whichever db main.dart pointed it at); this starts a
+  /// background sync session for every OTHER registered account, so a cold
+  /// start resumes multi-account syncing exactly like an in-session
+  /// [switchTo] does, rather than leaving every account but the first dark
+  /// until the user manually switches to each one.
+  Future<void> startBackgroundSyncForOtherAccounts() async {
+    final activeUserId = BareChatBackend().userId;
+    for (final account in List<Account>.of(_accounts)) {
+      if (account.userId == activeUserId) continue;
+      await _startBackgroundSessionForUserId(account.userId);
+    }
+  }
+
+  /// REQ-AUTH-004/REQ-PUSH-008: wakes ONE specific account's own sync loop
+  /// in response to a killed-process push that named it by UnifiedPush
+  /// instance (= its userId) — see PushUseCase.routeMessageForInstance's own
+  /// doc. Wired to [PushUseCase.wakeBackgroundAccountForPush] by
+  /// [AppState.push]'s getter (kept out of push_usecase.dart as a direct
+  /// import so that file's tests can drive the routing decision with a fake
+  /// instead of this class's real SharedPreferences/FFI-backed sessions).
+  ///
+  /// A no-op for the currently-active account — its own live [SyncUseCase]
+  /// already owns waking on a push (see PushUseCase.wakeSyncForPush), this
+  /// is only for accounts NOT currently in the foreground. Reuses
+  /// [_startBackgroundSessionForUserId] (which itself reuses
+  /// [BackgroundAccountSession.start]) so a push arriving for an account
+  /// that already has a live background session running — e.g. this same
+  /// cold start's own [startBackgroundSyncForOtherAccounts] fan-out already
+  /// got to it first — is a safe, cheap no-op here (that session is already
+  /// polling on its own short interval); otherwise this is what starts that
+  /// account's sync for the very first time in this process, directly and
+  /// without waiting on every other account's own turn in that fan-out's
+  /// sequential loop.
+  Future<void> wakeBackgroundAccountForPush(String userId) async {
+    // BareChatBackend().userId (like .isLoggedIn/.homeserver) delegates to an
+    // internal `late final` field only assigned inside .init() — checking
+    // isInitialized first avoids a LateInitializationError before any
+    // session has ever been restored (e.g. the very first push arriving in a
+    // freshly-killed process, before main()'s own AppState().init() call has
+    // finished — see main.dart's startup sequence).
+    if (BareChatBackend().isInitialized && userId == BareChatBackend().userId) return;
+    await _startBackgroundSessionForUserId(userId);
+  }
+
+  /// REQ-AUTH-004/REQ-PUSH-008: resolve the homeserver + access token to
+  /// register a Matrix pusher for [userId] when a fresh UnifiedPush endpoint
+  /// arrives for an account other than the currently-active one — wired to
+  /// [PushUseCase.resolveOtherAccountCredentials] by [AppState.push]'s
+  /// getter (see [wakeBackgroundAccountForPush]'s doc for why this is
+  /// injected rather than imported directly).
+  ///
+  /// Reuses a live [BackgroundAccountSession]'s own backend if [userId]
+  /// already has one running — never opens a second competing handle onto
+  /// the same on-disk store (see that class's own safety invariant);
+  /// otherwise opens a throwaway [RustSdkBackend] against that account's own
+  /// dbPath just long enough to read its token, and disposes it again either
+  /// way. Returns null for any userId not known locally (never added, or
+  /// removed since) or with no valid session left to restore.
+  Future<({String homeserver, String token})?> credentialsForPush(String userId) async {
+    final account = _findByUserId(userId);
+    if (account == null) return null;
+    final live = _background[userId]?.backend;
+    RustSdkBackend? throwaway;
+    final backend = live ?? (throwaway = RustSdkBackend());
+    try {
+      if (throwaway != null) {
+        await throwaway.init(dbPath: account.dbPath);
+        if (!throwaway.isLoggedIn) return null;
+      }
+      final token = await backend.getAccessToken();
+      if (token == null) return null;
+      final hs = account.homeserver.isNotEmpty ? account.homeserver : 'https://matrix.org';
+      return (homeserver: hs, token: token);
+    } finally {
+      throwaway?.dispose();
+    }
+  }
+
+  Account? _findByUserId(String userId) {
+    for (final a in _accounts) {
+      if (a.userId == userId) return a;
+    }
+    return null;
+  }
+
+  Future<void> _startBackgroundSessionForUserId(String userId) async {
+    if (_background.containsKey(userId)) return; // already running
+    final account = _findByUserId(userId);
+    if (account == null) return; // logged out/removed meanwhile
+    // Safety net: never open the same store the active singleton is
+    // currently using (see BackgroundAccountSession's own doc comment).
+    if (account.dbPath == BareChatBackend().dbPath) return;
+    final session = await BackgroundAccountSession.start(
+      userId: account.userId,
+      homeserver: account.homeserver,
+      dbPath: account.dbPath,
+    );
+    if (session != null) _background[userId] = session;
+  }
+
+  Future<void> _stopBackgroundSession(String userId) async {
+    final session = _background.remove(userId);
+    session?.dispose();
+  }
+
+  /// Test-only: tears down every running background session and forgets
+  /// them, so a test that started real ones (against the real .so) doesn't
+  /// leak native handles into the next test in the same process.
+  @visibleForTesting
+  void disposeBackgroundSessionsForTest() {
+    for (final session in _background.values) {
+      session.dispose();
+    }
+    _background.clear();
+  }
+
+  /// REQ-AUTH-006: remove the account matching [userId], if one is
+  /// registered — the lookup logout needs (it only has the just-logged-out
+  /// user's id, not their index) factored out so both logout call sites
+  /// (lib/barechat/ui/user_settings.dart, lib/barechat/ui/chat_list.dart)
+  /// share one implementation instead of duplicating the same
+  /// `indexWhere`. A no-op if no matching account is registered (e.g. the
+  /// session was never added via [addAccount] in the first place).
+  Future<void> removeAccountByUserId(String userId) async {
+    final idx = _accounts.indexWhere((a) => a.userId == userId);
+    if (idx != -1) await removeAccount(idx);
+  }
+
+  Future<void> _persist() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList(_keyAccounts,
+        _accounts.map((a) => '${a.userId}\u0001${a.homeserver}\u0001${a.dbPath}').toList());
+    await p.setInt(_keyActive, _activeIndex);
+  }
+}

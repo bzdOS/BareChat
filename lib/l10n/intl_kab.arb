@@ -753,7 +753,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Izen amaynut deg FluffyChat",
+    "newMessageInFluffyChat": "💬 Izen amaynut deg BareChat",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -1146,7 +1146,7 @@
         }
     },
     "noChatDescriptionYet": "Ulac aglam n udiwenni i d-yenulfan yakan.",
-    "inviteText": "{username} yeɛreḍ-ik·m ɣer FluffyChat.\n1. Rzu ɣer fluffychat.im syin sbedd asnas \n2. Jerred neɣ kcem \n3. Ldi aseɣwen n tinubga: \n {link}",
+    "inviteText": "{username} yeɛreḍ-ik·m ɣer BareChat.\n1. Rzu ɣer barechat.im syin sbedd asnas \n2. Jerred neɣ kcem \n3. Ldi aseɣwen n tinubga: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -1409,7 +1409,7 @@
     "custom": "Yugnen",
     "foregroundServiceRunning": "Alɣu-agi yettban-d ticki ameẓlu n uɣawas amezwaru iteddu.",
     "screenSharingTitle": "beṭṭu n ugdil",
-    "screenSharingDetail": "Tbeṭṭuḍ agdil-ik·im deg FluffyChat",
+    "screenSharingDetail": "Tbeṭṭuḍ agdil-ik·im deg BareChat",
     "whyIsThisMessageEncrypted": "Acuɣer izen-agi ur yettwaɣri ara?",
     "send": "Azen",
     "@send": {
@@ -1708,7 +1708,7 @@
     "clientWellKnownInformation": "Talɣut yettwasnen ɣef umsaɣ:",
     "advancedConfigs": "Tawila leqqayen",
     "advancedConfigurations": "Tawila tinaẓiyin",
-    "signUpGreeting": "FluffyChat d araslemmes! Fren aqeddac anda tebɣiḍ ad ternuḍ amiḍan-ik·im, u yyaw ad neddu!",
+    "signUpGreeting": "BareChat d araslemmes! Fren aqeddac anda tebɣiḍ ad ternuḍ amiḍan-ik·im, u yyaw ad neddu!",
     "signInGreeting": "Tesɛiḍ yakan amiḍan deg Matriks? Anṣuf yes-k·m tikkelt niḍen! Fren aqeddac-ik·im, u tkecmeḍ.",
     "theProcessWasCanceled": "Tettwasefsex ukala-nni.",
     "searchOrEnterHomeserverAddress": "Nadi neɣ sekcem tansa n uqeddac agejdan",

@@ -1,0 +1,218 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// START_ROOM_STORE
+/// Holds the merged room list for the app.
+///
+/// The Rust sync loop returns incremental updates (only changed rooms after
+/// the first full sync). RoomStore merges those into the full list keyed by
+/// room id — replace changed rooms, keep untouched ones, drop left rooms
+/// (after a one-tick reconciliation grace period — see [merge]'s doc
+/// comment, REQ-MISC-017).
+/// Single source of truth that SyncUseCase, BareChatBackend and UI share.
+import 'package:barechat/barechat/domain/models.dart';
+
+class RoomStore {
+  final Map<String, BCRoom> _rooms = {};
+  final Map<String, int> _unreadSpike = {};
+  /// REQ-MISC-017: room ids whose most recent merged batch tagged them
+  /// `BCMembership.leave`, not yet confirmed by a following batch that
+  /// still omits them. A room lands here instead of being dropped from
+  /// [_rooms] the instant a leave is seen — see [merge]'s doc comment for
+  /// why, and for the exact reconciliation rule.
+  final Set<String> _pendingLeave = {};
+
+  List<BCRoom> get rooms {
+    final list = _rooms.values.toList();
+    list.sort((a, b) => b.latestEventTime.compareTo(a.latestEventTime));
+    return list;
+  }
+
+  bool get isEmpty => _rooms.isEmpty;
+  int get length => _rooms.length;
+
+  BCRoom? byId(String id) => _rooms[id];
+
+  /// Merge an incremental (or full) sync batch into the store.
+  /// Returns the full merged list.
+  ///
+  /// REQ-CHAT-001/009/019/035: [room.newEvents] (this tick's real timeline
+  /// delta for that room — see the field's own doc comment) must be passed
+  /// through explicitly on every merge, not just for a brand-new room.
+  /// Before this, [BCRoom.copyWith] had no `newEvents` parameter at all, so
+  /// every already-known room's merged copy silently reset it to `[]`
+  /// regardless of what this tick's batch entry carried — any consumer of
+  /// the merged [rooms]/[byId] (as opposed to the raw pre-merge `batch`)
+  /// would never see a live new message for a room it had seen before,
+  /// which is effectively every room after its first sync.
+  ///
+  /// REQ-MISC-017: a room tagged `BCMembership.leave` in [batch] is NOT
+  /// dropped from [_rooms] this same call. Each sync tick's batch (see
+  /// native/barechat_core/src/lib.rs's `resp.rooms.{joined,invited,left}`
+  /// handling) only ever lists a room whose membership bucket actually
+  /// changed that tick — a room that's genuinely settled (still joined,
+  /// still left) simply doesn't appear in a later tick's batch at all.
+  /// That asymmetry is what makes a one-tick deferral a real, sufficient
+  /// reconciliation window rather than an arbitrary timer:
+  ///   * First tick a room is tagged leave: it's added to [_pendingLeave]
+  ///     but stays in [_rooms] (with membership now `leave`) — nothing
+  ///     visibly changes for the caller-facing `leave` transition itself
+  ///     it's just not yet acted on.
+  ///   * If a LATER batch re-mentions that id (any membership, e.g. a
+  ///     flaky moderation action or stray client-side leave getting
+  ///     reversed by a rejoin), the normal per-room merge above already
+  ///     refreshes it — a non-leave membership clears [_pendingLeave] for
+  ///     that id, so it's never removed. A repeated `leave` tag simply
+  ///     re-arms one more tick of grace, so a real, persistent leave still
+  ///     always converges to removal — it just takes one extra tick, not
+  ///     an unbounded amount.
+  ///   * If a room already in [_pendingLeave] from a PRIOR call to [merge]
+  ///     does NOT appear anywhere in this tick's [batch], that's
+  ///     confirmation nothing reconciled it — it's dropped now, same as
+  ///     the previous unconditional-on-leave behavior, just one tick
+  ///     later.
+  /// Rooms explicitly marked unread by the user are still exempted from
+  /// removal entirely, same as before this fix.
+  List<BCRoom> merge(List<BCRoom> batch) {
+    final idsInBatch = <String>{};
+    for (final room in batch) {
+      idsInBatch.add(room.id);
+      final existing = _rooms[room.id];
+      if (existing == null) {
+        _rooms[room.id] = room;
+      } else {
+        // Keep the existing room but refresh changed fields; preserve isMuted.
+        _rooms[room.id] = existing.copyWith(
+          name: room.name,
+          topic: room.topic,
+          avatarUrl: room.avatarUrl,
+          isEncrypted: room.isEncrypted,
+          membership: room.membership,
+          notificationCount: room.notificationCount,
+          highlightCount: room.highlightCount,
+          unreadCount: room.unreadCount,
+          hasNewMessages: room.hasNewMessages,
+          isFavourite: room.isFavourite,
+          isLowPriority: room.isLowPriority,
+          isArchived: room.isArchived,
+          latestEvent: room.latestEvent,
+          latestEventTime: room.latestEventTime,
+          memberCount: room.memberCount,
+          typingUserIds: room.typingUserIds,
+          spaceChildren: room.spaceChildren,
+          joinRule: room.joinRule,
+          restrictedAllowRoomIds: room.restrictedAllowRoomIds,
+          newEvents: room.newEvents,
+        );
+      }
+      if (room.membership == BCMembership.leave) {
+        _pendingLeave.add(room.id);
+      } else {
+        _pendingLeave.remove(room.id);
+      }
+    }
+    // Confirm removal only for rooms that were ALREADY pending from a
+    // prior tick and got no reconciling mention (of any membership,
+    // including another `leave`) in THIS tick's batch — see the doc
+    // comment above. Rooms explicitly marked unread by the user are
+    // exempted from removal, same as before this fix.
+    final toRemove = _pendingLeave
+        .where((id) => !idsInBatch.contains(id))
+        .where((id) => !(_rooms[id]?.isMarkedUnread ?? false))
+        .toList();
+    for (final id in toRemove) {
+      _rooms.remove(id);
+      _pendingLeave.remove(id);
+    }
+    return rooms;
+  }
+
+  /// Clear everything (logout / account switch).
+  void clear() {
+    _rooms.clear();
+    _unreadSpike.clear();
+    _pendingLeave.clear();
+  }
+}
+
+/// Aggregate a space's own unread activity with the (recursive) sum of its
+/// children's — REQ-ROOM-007: unread counts propagate up to the space level,
+/// so a message in a room buried inside a space shows up as unread on the
+/// space's own row too, not just on that child room.
+///
+/// [allRooms] should be the full known room list (space children not locally
+/// known — e.g. not joined — simply contribute nothing, matching how a
+/// room's own unread state only exists once you're in it). Cycle-safe: a
+/// nested-space cycle (A's child is B, B's child is A) is only ever counted
+/// once per room.
+int aggregatedNotificationCount(BCRoom space, List<BCRoom> allRooms, [Set<String>? seen]) {
+  final visited = seen ?? <String>{};
+  if (visited.contains(space.id)) return 0;
+  visited.add(space.id);
+  var total = space.notificationCount;
+  for (final childId in space.spaceChildren) {
+    if (visited.contains(childId)) continue;
+    BCRoom? child;
+    for (final r in allRooms) {
+      if (r.id == childId) { child = r; break; }
+    }
+    if (child == null) continue;
+    total += child.isSpace ? aggregatedNotificationCount(child, allRooms, visited) : child.notificationCount;
+  }
+  return total;
+}
+
+/// Same aggregation as [aggregatedNotificationCount] but for the boolean
+/// "has any unread activity" flag (used where a room has unread messages
+/// that don't carry a notification count, e.g. manually marked-unread).
+bool aggregatedHasUnread(BCRoom space, List<BCRoom> allRooms, {Set<String> manuallyUnread = const {}, Set<String>? seen}) {
+  final visited = seen ?? <String>{};
+  if (visited.contains(space.id)) return false;
+  visited.add(space.id);
+  if (space.hasNewMessages || manuallyUnread.contains(space.id)) return true;
+  for (final childId in space.spaceChildren) {
+    if (visited.contains(childId)) continue;
+    BCRoom? child;
+    for (final r in allRooms) {
+      if (r.id == childId) { child = r; break; }
+    }
+    if (child == null) continue;
+    if (child.isSpace) {
+      if (aggregatedHasUnread(child, allRooms, manuallyUnread: manuallyUnread, seen: visited)) return true;
+    } else if (child.hasNewMessages || manuallyUnread.contains(child.id)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// REQ-FIND-009 (#2788): every room id that is a child of *some* space in
+/// [allRooms] — i.e. appears in any space room's [BCRoom.spaceChildren].
+/// These rooms have their own dedicated entry point (tap the space to open
+/// BCSpaceBrowser, see chat_list.dart's `context.push('/bc/spaces/...')`),
+/// so the flat "All" chat-list filter excludes them rather than listing
+/// every space's rooms twice.
+Set<String> spaceChildRoomIds(List<BCRoom> allRooms) {
+  final ids = <String>{};
+  for (final room in allRooms) {
+    if (room.isSpace) ids.addAll(room.spaceChildren);
+  }
+  return ids;
+}
+
+/// REQ-ROOM-030/REQ-FIND-009: split [rooms] by archived state for the chat
+/// list's filter. An archived room is meant to be out of the way of every
+/// *other* filter/view (the whole point of archiving it) — mirroring how a
+/// space's child room already gets a dedicated destination and is excluded
+/// from the flat "all" list via [spaceChildRoomIds] — so every filter except
+/// the dedicated "archived" one should call this with `showArchived: false`,
+/// and the "archived" filter itself with `showArchived: true`. Purely a
+/// predicate filter: it does not sort, so the caller's own recency
+/// comparator still decides ordering within either result — which is
+/// exactly how a message landing in an archived room ends up sorting to the
+/// top of the (now real) archived-only list, without a separate
+/// auto-unarchive rule (see REQ-ROOM-030's audit evidence for the reasoning
+/// — the same "sort, don't relabel" approach `m.lowpriority` already uses).
+List<BCRoom> filterByArchived(List<BCRoom> rooms, {required bool showArchived}) =>
+    rooms.where((r) => r.isArchived == showArchived).toList();

@@ -1876,5 +1876,11 @@
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "μόλις τώρα",
+    "minutesAgo": "{count, plural, =1{πριν {count} λεπ.} other{πριν {count} λεπ.}}",
+    "hoursAgo": "{count, plural, =1{πριν {count} ώ.} other{πριν {count} ώ.}}",
+    "daysAgo": "{count, plural, =1{πριν {count} ημ.} other{πριν {count} ημ.}}",
+    "todayAt": "Σήμερα στις {time}",
+    "yesterdayAt": "Χθες στις {time}"
 }

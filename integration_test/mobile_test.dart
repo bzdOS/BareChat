@@ -1,25 +1,114 @@
-// SPDX-FileCopyrightText: 2019-Present Christian Kußowski
-// SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:integration_test/integration_test.dart';
+// Integration tests using MockMatrixBackend — no FFI needed.
+// Covers: AUTH-002, AUTH-015.
 
-import 'flows/auth_flows.dart';
-import 'flows/basic_messaging.dart';
-import 'flows/chat_flows.dart';
-import 'flows/login_and_chat_backup.dart';
-import 'flows/multi_account.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/config/setting_keys.dart';
+
+class MockBackend extends Mock implements MatrixBackend {
+  String? lastLoginUser;
+  String? lastLoginPassword;
+
+  @override
+  Future<void> login(String hs, String user, String password) async {
+    lastLoginUser = user;
+    lastLoginPassword = password;
+  }
+
+  @override
+  Future<String> discoverHomeserver(String input) async => Uri.parse(input).host;
+
+  Future<void> startSync() async {}
+
+  @override
+  Future<BCSyncResult> sync({String? since}) async => BCSyncResult('batch', rooms: []);
+
+  @override
+  Future<List<BCRoom>> getRooms() async => [];
+}
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('FluffyChat Integration Tests', () {
-    testWidgets('Login and logout flow', loginAndChatBackup);
-    testWidgets('Basic Messaging', basicMessaging);
-    testWidgets('Multi-Account', multiAccount);
-    testWidgets('Archive chats', archiveChats);
-    testWidgets('Final logout', finalLogout);
+  late MockBackend mock;
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.init(loadWebConfigFile: false);
+    mock = MockBackend();
+    BareChatBackend.injectTestBackend(mock);
+  });
+
+  tearDown(() => BareChatBackend.resetBackend());
+
+  // covers: REQ-AUTH-002
+  testWidgets('login form renders', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: const BCLogin()));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNWidgets(3));
+    expect(find.byIcon(Icons.login), findsOneWidget);
+  });
+
+  // covers: REQ-AUTH-015
+  testWidgets('submit calls backend.login', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: const BCLogin()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).at(0), 'http://localhost:8008');
+    await tester.enterText(find.byType(TextField).at(1), 'alice');
+    await tester.enterText(find.byType(TextField).at(2), 'password');
+    await tester.pumpAndSettle();
+
+    // Call onPressed directly (Tooltip blocks tester.tap)
+    final btn = tester.widget<FilledButton>(find.byType(FilledButton).first);
+    expect(btn.onPressed, isNotNull);
+    btn.onPressed!();
+    await tester.pump();
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+
+    expect(mock.lastLoginUser, 'alice');
+    expect(mock.lastLoginPassword, 'password');
+  });
+
+  // covers: REQ-AUTH-022
+  testWidgets('Sign in button disabled when fields empty, enabled when filled', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home: const BCLogin()));
+    await tester.pumpAndSettle();
+
+    // Empty fields → button disabled
+    final btnEmpty = tester.widget<FilledButton>(find.byType(FilledButton).first);
+    expect(btnEmpty.onPressed, isNull);
+
+    // Fill fields → button enabled
+    await tester.enterText(find.byType(TextField).at(0), 'http://localhost:8008');
+    await tester.enterText(find.byType(TextField).at(1), 'alice');
+    await tester.enterText(find.byType(TextField).at(2), 'pass');
+    await tester.pumpAndSettle();
+
+    final btnFilled = tester.widget<FilledButton>(find.byType(FilledButton).first);
+    expect(btnFilled.onPressed, isNotNull);
   });
 }

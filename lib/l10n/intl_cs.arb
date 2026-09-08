@@ -814,7 +814,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} vás pozval/a na FluffyChat.\n1. Navštivte fluffychat.im a nainstalujte si aplikaci.\n2. Zaregistrujte se nebo se přihlaste.\n3. Otevřte pozvánku: \n {link}",
+    "inviteText": "{username} vás pozval/a na BareChat.\n1. Navštivte barechat.im a nainstalujte si aplikaci.\n2. Zaregistrujte se nebo se přihlaste.\n3. Otevřte pozvánku: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -971,7 +971,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Nová zpráva ve FluffyChatu",
+    "newMessageInFluffyChat": "💬 Nová zpráva ve BareChatu",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -1900,7 +1900,7 @@
     "sendTypingNotifications": "Posílat oznámení o psaní",
     "commandHint_markasgroup": "Označit jako skupinu",
     "foregroundServiceRunning": "Toto oznámení se zobrazuje když běží služba na pozadí.",
-    "screenSharingDetail": "Sdílíte svou obrazovku přes FluffyChat",
+    "screenSharingDetail": "Sdílíte svou obrazovku přes BareChat",
     "encryptThisChat": "Zašifrovat tuto konverzaci",
     "sorryThatsNotPossible": "Omlouváme se… to není možné",
     "reopenChat": "Znovu otevřít konverzaci",
@@ -2340,7 +2340,7 @@
     "advancedConfigs": "Pokročilá nastavení",
     "signIn": "Přihlásit se",
     "createNewAccount": "Vytvořit nový účet",
-    "signUpGreeting": "FluffyChat je decentralizovaný! Vyberte server, kde si chcete vytvořit účet, a jdeme na věc!",
+    "signUpGreeting": "BareChat je decentralizovaný! Vyberte server, kde si chcete vytvořit účet, a jdeme na věc!",
     "signInGreeting": "Již máte účet na Matrixu? Vítejte zpět! Vyberte svůj domácí server a přihlaste se.",
     "theProcessWasCanceled": "Proces byl zrušen.",
     "sendImages": "Poslat {count} obrazků",
@@ -2438,5 +2438,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "právě teď",
+    "minutesAgo": "{count, plural, =1{před {count} min} other{před {count} min}}",
+    "hoursAgo": "{count, plural, =1{před {count} h} other{před {count} h}}",
+    "daysAgo": "{count, plural, =1{před {count} d} other{před {count} d}}",
+    "todayAt": "Dnes v {time}",
+    "yesterdayAt": "Včera v {time}"
 }

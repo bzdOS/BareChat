@@ -1,0 +1,452 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+// Widget tests for BCChatListItem: the space unread-aggregation override
+// (REQ-ROOM-007), the folder chip (REQ-ROOM-028), and — using the exact
+// Tooltip(child: BCChatListItem(...)) composition chat_list.dart renders
+// every row with — that scrolling a long list of tooltip-wrapped rows isn't
+// blocked and rows stay tappable underneath (REQ-ROOM-021).
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    // Ephemeral (no dbPath) init — enough for BCChatListItem's `_backend
+    // .userId`/`.resolveMxc` calls to be safe (not logged in, but not
+    // uninitialized either).
+    await BareChatBackend().init();
+  });
+
+  Widget listOf(List<BCRoom> rooms, {required List<String> tapped}) {
+    return MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(
+        body: ListView.builder(
+          itemCount: rooms.length,
+          itemBuilder: (context, i) => Tooltip(
+            message: 'Open chat',
+            child: BCChatListItem(
+              key: ValueKey(rooms[i].id),
+              room: rooms[i],
+              onTap: () => tapped.add(rooms[i].id),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // covers: REQ-ROOM-021
+  testWidgets('REQ-ROOM-021: scrolling a tooltip-wrapped list moves it, and '
+      'rows underneath stay tappable', (tester) async {
+    final rooms = List.generate(
+      40,
+      (i) => BCRoom('!r$i:server.org', name: 'Room $i'),
+    );
+    final tapped = <String>[];
+    await tester.pumpWidget(listOf(rooms, tapped: tapped));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Room 0'), findsOneWidget);
+    expect(find.text('Room 39'), findsNothing);
+
+    // Drag-scroll like a real touch/mouse gesture would.
+    await tester.drag(find.byType(ListView), const Offset(0, -4000));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Room 0'), findsNothing);
+    expect(find.text('Room 39'), findsOneWidget);
+
+    // The row is still tappable after scrolling past tooltip-wrapped rows.
+    await tester.tap(find.text('Room 39'));
+    await tester.pump();
+    expect(tapped, contains('!r39:server.org'));
+  });
+
+  // covers: REQ-ROOM-007
+  testWidgets('REQ-ROOM-007: notificationCountOverride replaces the room\'s '
+      'own count for a space\'s aggregated unread badge', (tester) async {
+    final space = BCRoom(
+      '!space:server.org',
+      name: 'My Space',
+      isSpace: true,
+      notificationCount: 2,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(
+            room: space,
+            onTap: () {},
+            notificationCountOverride: 9,
+            hasUnreadOverride: true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('9 unread'), findsOneWidget);
+    expect(find.text('2 unread'), findsNothing);
+  });
+
+  // covers: REQ-ROOM-028
+  testWidgets('REQ-ROOM-028: folder chip renders the assigned folder name', (
+    tester,
+  ) async {
+    final room = BCRoom('!r:server.org', name: 'Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}, folder: 'Work'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Work'), findsOneWidget);
+  });
+
+  // covers: REQ-ROOM-028
+  testWidgets('no folder chip when the room is not in one', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.folder), findsNothing);
+  });
+
+  // covers: REQ-PLAT-025
+  testWidgets('REQ-PLAT-025: an encrypted room\'s lock icon has a VoiceOver-'
+      'readable Tooltip, not a bare icon', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'Room', isEncrypted: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // BCChatListItem renders two lock_outline icons for an encrypted room
+    // (one in each of two status-icon groupings in the row) — every one of
+    // them must carry the "Encrypted" tooltip, not just be a bare icon.
+    final lockIcons = find.byIcon(Icons.lock_outline);
+    expect(lockIcons, findsNWidgets(2));
+    for (var i = 0; i < 2; i++) {
+      expect(
+        find.ancestor(of: lockIcons.at(i), matching: find.byType(Tooltip)),
+        findsOneWidget,
+        reason: 'lock icon #$i should be wrapped in a Tooltip',
+      );
+    }
+    expect(find.byTooltip('Encrypted'), findsNWidgets(2));
+  });
+
+  // covers: REQ-PLAT-025
+  testWidgets('an unencrypted room shows no lock icon at all', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'Room', isEncrypted: false);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.lock_outline), findsNothing);
+  });
+
+  // covers: REQ-CHAT-004
+  // covers: REQ-PLAT-025
+  testWidgets('REQ-PLAT-025: the manually-marked-unread dot has a '
+      'VoiceOver-readable Tooltip, not a bare colored circle', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}, manuallyUnread: true),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Marked as unread'), findsOneWidget);
+  });
+
+  // covers: REQ-PLAT-025
+  testWidgets('the manually-unread dot is absent (and so is its tooltip) '
+      'when the room isn\'t marked unread', (tester) async {
+    final room = BCRoom('!r:server.org', name: 'Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}, manuallyUnread: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Marked as unread'), findsNothing);
+  });
+
+  // REQ-FIND-005 (#57): "Tab moves focus between search results" for the
+  // chat-list search — chat_list.dart tints the current Tab/Shift-Tab match
+  // via this flag (there was no keyboard-navigable highlighted-index
+  // concept here at all before). Verified at the BCChatListItem level
+  // (real BCChatList needs a live backend — see chat_list_layout_lifecycle_
+  // test.dart's documented constraint) via the exact AnimatedContainer
+  // this widget now wraps itself in.
+  // AnimatedContainer folds its `color:` constructor argument into
+  // `decoration: BoxDecoration(color: color)` internally (see
+  // implicit_animations.dart) rather than exposing a `color` getter of its
+  // own, so these read `decoration` and cast it.
+  Color? _tint(WidgetTester tester) {
+    final decoration = tester
+        .widget<AnimatedContainer>(
+          find.byKey(const ValueKey('bc_chat_list_item_highlight_container')),
+        )
+        .decoration;
+    return (decoration as BoxDecoration?)?.color;
+  }
+
+  // covers: REQ-FIND-005
+  testWidgets(
+    'keyboardHighlighted tints the tile; unset it and the tint is gone',
+    (tester) async {
+      final room = BCRoom('!r:server.org', name: 'Room');
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCChatListItem(
+              room: room,
+              onTap: () {},
+              keyboardHighlighted: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_tint(tester), isNotNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCChatListItem(
+              room: room,
+              onTap: () {},
+              keyboardHighlighted: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(
+        const Duration(milliseconds: 250),
+      ); // let the AnimatedContainer settle
+      expect(_tint(tester), isNull);
+    },
+  );
+
+  // covers: REQ-FIND-005
+  testWidgets('keyboardHighlighted defaults to false (no tint) when unset', (
+    tester,
+  ) async {
+    final room = BCRoom('!r:server.org', name: 'Room');
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(_tint(tester), isNull);
+  });
+
+  // REQ-MISC-003 (FC #784, "Allow disabling user status segment in chat
+  // list"): the direct-chat presence dot chat_list.dart now populates via
+  // its own `_dmPresence` map (a live homeserver/session-dependent load
+  // this StatelessWidget itself never does — it only renders whatever
+  // [BCChatListItem.presence] the caller passes in, same "presence" shape
+  // REQ-CHAT-060's message-bubble sender-avatar dot already renders).
+  // covers: REQ-MISC-003
+  group('REQ-MISC-003: direct-chat presence dot', () {
+    setUp(() async {
+      // showOnlineStatusInChatList defaults to true — reset explicitly so
+      // an earlier test in this group setting it off doesn't leak.
+      await AppState().setBool('showOnlineStatusInChatList', true);
+    });
+
+    testWidgets(
+      'shows an "Online" dot for a direct chat with online presence',
+      (tester) async {
+        final room = BCRoom(
+          '!dm:server.org',
+          name: 'Alice',
+          isDirectChat: true,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: BCChatListItem(
+                room: room,
+                onTap: () {},
+                presence: 'online',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Online'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'shows an "Away" dot for unavailable presence, "Offline" for offline',
+      (tester) async {
+        final room = BCRoom(
+          '!dm:server.org',
+          name: 'Alice',
+          isDirectChat: true,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: BCChatListItem(
+                room: room,
+                onTap: () {},
+                presence: 'unavailable',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Away'), findsOneWidget);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: BCChatListItem(
+                room: room,
+                onTap: () {},
+                presence: 'offline',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Offline'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'no dot when presence is null/unknown, even for a direct chat',
+      (tester) async {
+        final room = BCRoom(
+          '!dm:server.org',
+          name: 'Alice',
+          isDirectChat: true,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: BCChatListItem(room: room, onTap: () {}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Online'), findsNothing);
+        expect(find.byTooltip('Away'), findsNothing);
+        expect(find.byTooltip('Offline'), findsNothing);
+      },
+    );
+
+    testWidgets('no dot for a GROUP room even if presence happens to be set '
+        '(chat_list.dart never populates it for one, but the widget itself '
+        'defensively re-checks room.isDirectChat too)', (tester) async {
+      final room = BCRoom(
+        '!group:server.org',
+        name: 'Group',
+        isDirectChat: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCChatListItem(room: room, onTap: () {}, presence: 'online'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Online'), findsNothing);
+    });
+
+    testWidgets('no dot when "Show online status in chat list" is turned off, '
+        'even with known online presence', (tester) async {
+      await AppState().setBool('showOnlineStatusInChatList', false);
+      final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCChatListItem(room: room, onTap: () {}, presence: 'online'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Online'), findsNothing);
+    });
+  });
+}

@@ -534,7 +534,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username}(e)k FluffyChatera gonbidatu zaitu.\n1. Bisitatu https://fluffychat.im eta instalatu aplikazioa\n2. Eman izena edo hasi saioa\n3. Ireki gonbidapen-esteka:\n{link}",
+    "inviteText": "{username}(e)k BareChatera gonbidatu zaitu.\n1. Bisitatu https://barechat.im eta instalatu aplikazioa\n2. Eman izena edo hasi saioa\n3. Ireki gonbidapen-esteka:\n{link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -666,7 +666,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Mezu berria FluffyChaten",
+    "newMessageInFluffyChat": "💬 Mezu berria BareChaten",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -1826,7 +1826,7 @@
     "newSpace": "Gune berria",
     "whyIsThisMessageEncrypted": "Zergatik ezin da mezu hau irakurri?",
     "screenSharingTitle": "pantaila-partekatzea",
-    "screenSharingDetail": "Pantaila FluffyChaten partekatzen ari zara",
+    "screenSharingDetail": "Pantaila BareChaten partekatzen ari zara",
     "noKeyForThisMessage": "Mezua gailu honetan saioa hasi baino lehen bidali bazen gertatu daiteke.\n\nBeste aukera bat igorleak zure gailua blokeatu izana da, edo zerbaitek huts egin izana interneteko konexioan.\n\nMezua beste saio batean irakur dezakezu? Hala bada, mezua transferitu dezakezu! Zoaz Ezrpenetara > Gailuak eta baieztatu zure gailuek bata bestea egiaztatu dutela. Gela irekiko duzun hurrengo aldian eta bi saioak aurreko planoan irekita daudenean, gakoak automatikoki partekatuko dira.\n\nEz duzu gakorik galdu nahi saioa amaitu edo gailuak aldatzen dituzunean? Baieztatu ezarpenetan txaten babeskopiak gaituta dituzula.",
     "supposedMxid": "Hau {mxid} izan behar da",
     "@supposedMxid": {
@@ -2490,7 +2490,7 @@
     "identityServer": "Identitate-zerbitzaria:",
     "signIn": "Hasi saioa",
     "createNewAccount": "Sortu kontu berria",
-    "signUpGreeting": "FluffyChat deszentralizatua da! Hautatu zure kontua zein zerbitzaritan sortu nahi duzun, eta hasi erabiltzen!",
+    "signUpGreeting": "BareChat deszentralizatua da! Hautatu zure kontua zein zerbitzaritan sortu nahi duzun, eta hasi erabiltzen!",
     "signInGreeting": "Baduzu dagoeneko Matrix kontu bat? Ongi etorri berriro ere! Hautatu zure zerbitzaria eta hasi saioa.",
     "theProcessWasCanceled": "Eragiketa bertan behera utzi da.",
     "join": "Batu",
@@ -2510,7 +2510,7 @@
     },
     "createNewChat": "Sortu txat berria",
     "reset": "Berrezarri",
-    "supportFluffyChat": "Eman babesa FluffyChat-i",
+    "supportFluffyChat": "Eman babesa BareChat-i",
     "support": "Lagundu",
     "setLowPriority": "Ezarri lehentasun baxua",
     "unsetLowPriority": "Kendu lehentasun baxua",
@@ -2527,7 +2527,7 @@
     "showMore": "Erakutsi gehiago",
     "showLess": "Erakutsi gutxiago",
     "hideRoomsInSpaces": "Ezkutatu gune batean dauden gelak",
-    "possibleByYou": "Bertsio hau zure laguntzari esker izan da posible. FluffyChat-ek doakoa, kode irekikoa eta guztiz komunitarioa izaten jarraitzen du.",
+    "possibleByYou": "Bertsio hau zure laguntzari esker izan da posible. BareChat-ek doakoa, kode irekikoa eta guztiz komunitarioa izaten jarraitzen du.",
     "showThumbnailsInTimeline": "Erakutsi irudi eta bideoen iruditxoa",
     "appSubtitle": "[matrix] komunikazio segurua",
     "appDescription": "Komunikatu [matrix] sare deszentralizatuaren bidez, era zifratuan, mundu guztiarentzat modu erraz eta eskuragarrian.",
@@ -2588,5 +2588,11 @@
     "@passphraseNumberRequirement": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "oraintxe",
+    "minutesAgo": "{count, plural, =1{duela {count} min} other{duela {count} min}}",
+    "hoursAgo": "{count, plural, =1{duela {count} h} other{duela {count} h}}",
+    "daysAgo": "{count, plural, =1{duela {count} egun} other{duela {count} egun}}",
+    "todayAt": "Gaur {time}",
+    "yesterdayAt": "Atzo {time}"
 }

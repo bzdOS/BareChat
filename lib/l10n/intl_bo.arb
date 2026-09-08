@@ -19,6 +19,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "pleaseEnterYourPassword": "ཁྱེད་ཀྱི་གསང་ཨང་འབྲི་རོགས།",
     "@pleaseEnterYourPassword": {
         "type": "String",
         "placeholders": {}
@@ -31,6 +32,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "chats": "གླེང་མོལ།",
     "@chats": {
         "type": "String",
         "placeholders": {}
@@ -55,10 +57,12 @@
         "type": "String",
         "placeholders": {}
     },
+    "admin": "འགན་འཛིན།",
     "@admin": {
         "type": "String",
         "placeholders": {}
     },
+    "directChats": "ཐད་ཀར་གླེང་མོལ།",
     "@directChats": {
         "type": "String",
         "placeholders": {}
@@ -71,6 +75,7 @@
             }
         }
     },
+    "close": "ཁ་རྒྱག",
     "@close": {
         "type": "String",
         "placeholders": {}
@@ -79,6 +84,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "reply": "ལན་འདེབས།",
     "@reply": {
         "type": "String",
         "placeholders": {}
@@ -95,6 +101,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "blockDevice": "སྒྲིག་ཆས་བཀག་སྡོམ།",
     "@blockDevice": {
         "type": "String",
         "placeholders": {}
@@ -107,6 +114,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "encryption": "གསང་སྒྲིག",
     "@encryption": {
         "type": "String",
         "placeholders": {}
@@ -151,6 +159,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "sendFile": "ཡིག་ཆ་གཏོང་།",
     "@sendFile": {
         "type": "String",
         "placeholders": {}
@@ -190,10 +199,12 @@
         "type": "String",
         "description": "Usage hint for the command /create"
     },
+    "warning": "ཉེན་བརྡ!",
     "@warning": {
         "type": "String",
         "placeholders": {}
     },
+    "password": "གསང་ཨང་།",
     "@password": {
         "type": "String",
         "placeholders": {}
@@ -214,6 +225,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "roomVersion": "ཁང་མིག་གི་ཐོན་རིམ།",
     "@roomVersion": {
         "type": "String",
         "placeholders": {}
@@ -230,6 +242,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "banFromChat": "གླེང་མོལ་ནས་བཀག་སྡོམ།",
     "@banFromChat": {
         "type": "String",
         "placeholders": {}
@@ -299,6 +312,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "writeAMessage": "འཕྲིན་དོན་འབྲི་...",
     "@writeAMessage": {
         "type": "String",
         "placeholders": {}
@@ -404,10 +418,12 @@
             }
         }
     },
+    "invitedUsersOnly": "སྤྱན་དྲངས་པའི་སྤྱོད་མཁན་ཁོ་ན།",
     "@invitedUsersOnly": {
         "type": "String",
         "placeholders": {}
     },
+    "next": "རྗེས་མ།",
     "@next": {
         "type": "String",
         "placeholders": {}
@@ -436,6 +452,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "publicRooms": "སྤྱི་སྤྱོད་ཁང་མིག",
     "@publicRooms": {
         "type": "String",
         "placeholders": {}
@@ -460,10 +477,12 @@
         "type": "String",
         "placeholders": {}
     },
+    "create": "གསར་འཛུགས།",
     "@create": {
         "type": "String",
         "placeholders": {}
     },
+    "no": "མིན།",
     "@no": {
         "type": "String",
         "placeholders": {}
@@ -476,6 +495,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "reportMessage": "འཕྲིན་དོན་སྙན་ཞུ།",
     "@reportMessage": {
         "type": "String",
         "placeholders": {}
@@ -492,6 +512,7 @@
             }
         }
     },
+    "all": "ཚང་མ།",
     "@all": {
         "type": "String",
         "placeholders": {}
@@ -500,6 +521,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "unblockDevice": "སྒྲིག་ཆས་བཀག་སྡོམ་ཕྱིར་འཐེན།",
     "@unblockDevice": {
         "type": "String",
         "placeholders": {}
@@ -530,6 +552,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "reason": "རྒྱུ་མཚན།",
     "@reason": {
         "type": "String",
         "placeholders": {}
@@ -616,6 +639,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "edit": "ཞུ་དག",
     "@edit": {
         "type": "String",
         "placeholders": {}
@@ -648,6 +672,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "copy": "འདྲ་བཤུས།",
     "@copy": {
         "type": "String",
         "placeholders": {}
@@ -699,6 +724,7 @@
             }
         }
     },
+    "or": "ཡང་ན།",
     "@or": {
         "type": "String",
         "placeholders": {}
@@ -711,6 +737,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "chatBackup": "གླེང་མོལ་ཉར་ཚགས།",
     "@chatBackup": {
         "type": "String",
         "placeholders": {}
@@ -723,6 +750,7 @@
             }
         }
     },
+    "submit": "ཕུལ་བ།",
     "@submit": {
         "type": "String",
         "placeholders": {}
@@ -755,6 +783,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "participant": "མཉམ་ཞུགས་པ།",
     "@participant": {
         "type": "String",
         "placeholders": {}
@@ -767,6 +796,7 @@
             }
         }
     },
+    "yes": "ཨིན།",
     "@yes": {
         "type": "String",
         "placeholders": {}
@@ -799,10 +829,12 @@
             }
         }
     },
+    "help": "རོགས་རམ།",
     "@help": {
         "type": "String",
         "placeholders": {}
     },
+    "chatDetails": "གླེང་མོལ་ཞིབ་ཕྲ།",
     "@chatDetails": {
         "type": "String",
         "placeholders": {}
@@ -818,10 +850,12 @@
             }
         }
     },
+    "leftTheChat": "གླེང་མོལ་ནས་ཐོན་པ།",
     "@leftTheChat": {
         "type": "String",
         "placeholders": {}
     },
+    "verified": "ངེས་གཏན་བྱས་པ།",
     "@verified": {
         "type": "String",
         "placeholders": {}
@@ -846,6 +880,7 @@
             }
         }
     },
+    "delete": "བསུབ།",
     "@delete": {
         "type": "String",
         "placeholders": {}
@@ -929,6 +964,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "copyToClipboard": "འདྲ་བཤུས་བྱེད།",
     "@copyToClipboard": {
         "type": "String",
         "placeholders": {}
@@ -937,6 +973,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "send": "གཏོང་།",
     "@send": {
         "type": "String",
         "placeholders": {}
@@ -960,6 +997,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "mute": "སྒྲ་མེད་བཟོ།",
     "@mute": {
         "description": "This should be a very short string because there is not much space in the button!"
     },
@@ -1016,10 +1054,12 @@
             }
         }
     },
+    "newChat": "གླེང་མོལ་གསར་པ།",
     "@newChat": {
         "type": "String",
         "placeholders": {}
     },
+    "notifications": "བརྡ་ཐོ།",
     "@notifications": {
         "type": "String",
         "placeholders": {}
@@ -1067,6 +1107,7 @@
             }
         }
     },
+    "isTyping": "ཡི་གེ་འབྲི་བཞིན...",
     "@isTyping": {
         "type": "String",
         "placeholders": {}
@@ -1078,14 +1119,17 @@
             }
         }
     },
+    "chat": "གླེང་མོལ།",
     "@chat": {
         "type": "String",
         "placeholders": {}
     },
+    "group": "ཚོགས་པ།",
     "@group": {
         "type": "String",
         "placeholders": {}
     },
+    "leave": "ཐོན་པ།",
     "@leave": {
         "type": "String",
         "placeholders": {}
@@ -1191,6 +1235,7 @@
             }
         }
     },
+    "unbanFromChat": "བཀག་སྡོམ་ཕྱིར་འཐེན།",
     "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
@@ -1239,6 +1284,7 @@
             }
         }
     },
+    "kickFromChat": "གླེང་མོལ་ནས་ཕྱིར་འབུད།",
     "@kickFromChat": {
         "type": "String",
         "placeholders": {}
@@ -1263,6 +1309,7 @@
             }
         }
     },
+    "status": "གནས་བབ།",
     "@status": {
         "type": "String",
         "placeholders": {}
@@ -1286,6 +1333,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "joinRoom": "ཁང་མིག་ནང་ཞུགས།",
     "@joinRoom": {
         "type": "String",
         "placeholders": {}
@@ -1341,6 +1389,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "encrypted": "གསང་སྒྲིག་བྱས་པ།",
     "@encrypted": {
         "type": "String",
         "placeholders": {}
@@ -1376,6 +1425,7 @@
         "type": "String",
         "description": "Usage hint for the command /myroomavatar"
     },
+    "cancel": "ཕྱིར་འཐེན།",
     "@cancel": {
         "type": "String",
         "placeholders": {}
@@ -1407,6 +1457,7 @@
         "type": "String",
         "description": "Usage hint for the command /me"
     },
+    "pleaseEnterYourUsername": "ཁྱེད་ཀྱི་སྤྱོད་མིང་འབྲི་རོགས།",
     "@pleaseEnterYourUsername": {
         "type": "String",
         "placeholders": {}
@@ -1439,6 +1490,7 @@
         "type": "String",
         "description": "Usage hint for the command /kick"
     },
+    "copiedToClipboard": "འདྲ་བཤུས་བྱས་ཟིན།",
     "@copiedToClipboard": {
         "type": "String",
         "placeholders": {}
@@ -1491,10 +1543,12 @@
         "type": "String",
         "placeholders": {}
     },
+    "you": "ཁྱེད།",
     "@you": {
         "type": "String",
         "placeholders": {}
     },
+    "search": "འཚོལ་ཞིབ།",
     "@search": {
         "type": "String",
         "placeholders": {}
@@ -1537,6 +1591,7 @@
             }
         }
     },
+    "logout": "ཕྱིར་འཐོན།",
     "@logout": {
         "type": "String",
         "placeholders": {}
@@ -1626,10 +1681,12 @@
             }
         }
     },
+    "messages": "འཕྲིན་དོན།",
     "@messages": {
         "type": "String",
         "placeholders": {}
     },
+    "login": "ནང་འཛུལ།",
     "@login": {
         "type": "String",
         "placeholders": {}
@@ -1670,6 +1727,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "deleteMessage": "འཕྲིན་དོན་བསུབ།",
     "@deleteMessage": {
         "type": "String",
         "placeholders": {}
@@ -1678,6 +1736,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "settings": "སྒྲིག་འགོད།",
     "@settings": {
         "type": "String",
         "placeholders": {}
@@ -1706,6 +1765,7 @@
             }
         }
     },
+    "passwordForgotten": "གསང་ཨང་བརྗེད་སོང་ངམ།",
     "@passwordForgotten": {
         "type": "String",
         "placeholders": {}
@@ -1722,10 +1782,12 @@
         "type": "String",
         "placeholders": {}
     },
+    "security": "བདེ་འཇགས།",
     "@security": {
         "type": "String",
         "placeholders": {}
     },
+    "sendAudio": "སྐད་གཏོང་།",
     "@sendAudio": {
         "type": "String",
         "placeholders": {}
@@ -1742,6 +1804,7 @@
         "type": "String",
         "description": "Usage hint for the command /dm"
     },
+    "reject": "དགག་པ།",
     "@reject": {
         "type": "String",
         "placeholders": {}
@@ -1776,6 +1839,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "archive": "ཡིག་མཛོད།",
     "@archive": {
         "type": "String",
         "placeholders": {}
@@ -1792,6 +1856,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "changePassword": "གསང་ཨང་བརྗེ་བ།",
     "@changePassword": {
         "type": "String",
         "placeholders": {}
@@ -1800,6 +1865,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "accept": "ཁས་ལེན།",
     "@accept": {
         "type": "String",
         "placeholders": {}
@@ -1843,6 +1909,7 @@
             }
         }
     },
+    "share": "མཉམ་སྤྱོད།",
     "@share": {
         "type": "String",
         "placeholders": {}
@@ -1855,6 +1922,7 @@
             }
         }
     },
+    "privacy": "སྒེར་གསང་།",
     "@privacy": {
         "type": "String",
         "placeholders": {}
@@ -1863,6 +1931,7 @@
         "type": "String",
         "placeholders": {}
     },
+    "sendImage": "པར་རིས་གཏོང་།",
     "@sendImage": {
         "type": "String",
         "placeholders": {}
@@ -1899,6 +1968,7 @@
             }
         }
     },
+    "sendAMessage": "འཕྲིན་དོན་གཏོང་།",
     "@sendAMessage": {
         "type": "String",
         "placeholders": {}
@@ -1970,5 +2040,79 @@
     "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "save": "ཉར་ཚགས།",
+    "done": "ཟིན་པ།",
+    "back": "ཕྱིར་ལོག",
+    "retry": "ཡང་བསྐྱར་འབད།",
+    "invite": "སྤྱན་འདྲེན།",
+    "join": "མཉམ་ཞུགས།",
+    "block": "བཀག་སྡོམ།",
+    "today": "དེ་རིང་།",
+    "yesterday": "ཁ་སང་།",
+    "name": "མིང་།",
+    "version": "ཐོན་རིམ།",
+    "website": "དྲྭ་ཚིགས།",
+    "link": "འབྲེལ་ཐག",
+    "select": "འདེམས།",
+    "open": "ཁ་ཕྱེ།",
+    "user": "སྤྱོད་མཁན།",
+    "users": "སྤྱོད་མཁན།",
+    "time": "དུས་ཚོད།",
+    "sender": "གཏོང་མཁན།",
+    "approve": "ངོས་ལེན།",
+    "createGroup": "ཚོགས་པ་གསར་འཛུགས།",
+    "repeatPassword": "གསང་ཨང་ཡང་བསྐྱར་འབྲི།",
+    "newPassword": "གསང་ཨང་གསར་པ།",
+    "loginUsernameFieldLabel": "སྤྱོད་མིང་།",
+    "loginPasswordFieldHint": "ཁྱེད་ཀྱི་གསང་ཨང་།",
+    "loginEmailLabel": "གློག་འཕྲིན།",
+    "loginForgotPasswordTitle": "གསང་ཨང་བརྗེད་སོང་ངམ།",
+    "signIn": "ནང་འཛུལ།",
+    "support": "རྒྱབ་སྐྱོར།",
+    "reset": "བསྐྱར་སྒྲིག",
+    "continueText": "མུ་མཐུད།",
+    "previous": "སྔ་མ།",
+    "tryAgain": "ཡང་བསྐྱར་འབད།",
+    "markAsRead": "ཀློགས་ཟིན་དུ་བརྟགས།",
+    "markAsUnread": "མ་ཀློགས་པར་བརྟགས།",
+    "chatDescription": "གླེང་མོལ་འགྲེལ་བཤད།",
+    "groupName": "ཚོགས་པའི་མིང་།",
+    "blockedUsers": "བཀག་སྡོམ་བྱས་པའི་སྤྱོད་མཁན།",
+    "blockUsername": "སྤྱོད་མིང་སྣང་མེད།",
+    "discover": "འཚོལ་རྙེད།",
+    "roomSettingsTitle": "ཁང་མིག་སྒྲིག་འགོད།",
+    "roomSettingsRoomName": "ཁང་མིག་གི་མིང་།",
+    "roomSettingsTopicLabel": "བརྗོད་གཞི།",
+    "roomSettingsSaveName": "མིང་ཉར་ཚགས།",
+    "roomSettingsSaveTopic": "བརྗོད་གཞི་ཉར་ཚགས།",
+    "roomSettingsForget": "བརྗེད་པ།",
+    "roomSettingsForgetRoom": "ཁང་མིག་བརྗེད་པ།",
+    "roomSettingsDetails": "ཞིབ་ཕྲ།",
+    "roomSettingsEnable": "ཁ་ཕྱེ་བ།",
+    "chatViewSearchMessagesHint": "འཕྲིན་དོན་འཚོལ་ཞིབ...",
+    "chatViewMembersItem": "ཚོགས་མི།",
+    "chatViewProfileItem": "ངོ་སྤྲོད།",
+    "chatViewGotIt": "ཧ་གོ་སོང་།",
+    "chatViewNoResults": "གྲུབ་འབྲས་མེད།",
+    "appLockLockedTitle": "BareChat ལྡེ་མིག་བརྒྱབ་ཟིན།",
+    "appLockWrongPin": "PIN ནོར་སོང་། ཡང་བསྐྱར་འབད།",
+    "appLockForgotPin": "PIN བརྗེད་སོང་ངམ།",
+    "appLockConfirmButton": "ངེས་གཏན།",
+    "showHidePassword": "གསང་ཨང་སྟོན་སྦ།",
+    "userSettingsLanguage": "སྐད་ཡིག",
+    "userSettingsDisplayNameLabel": "འཆར་མིང་།",
+    "userSettingsCurrentPassword": "ད་ལྟའི་གསང་ཨང་།",
+    "userSettingsShowPassword": "གསང་ཨང་སྟོན།",
+    "justNow": "ད་ལྟ་ཙམ།",
+    "sending": "གཏོང་བཞིན།",
+    "encrypting": "གསང་སྒྲིག་བཞིན།",
+    "edited": "(ཞུ་དག་བྱས།)",
+    "couldNotBeSent": "གཏོང་མ་ཐུབ།",
+    "noMessagesYet": "ད་བར་འཕྲིན་དོན་མེད།",
+    "chatViewTypingEllipsis": "ཡི་གེ་འབྲི་བཞིན...",
+    "notificationRuleMessage": "འཕྲིན་དོན།",
+    "roomDirectoryFallbackName": "ཁང་མིག",
+    "roomSettingsRoomLabel": "ཁང་མིག",
+    "unverified": "ངེས་གཏན་མ་བྱས་པ།"
 }

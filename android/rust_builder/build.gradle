@@ -1,0 +1,64 @@
+group 'im.barechat.rust_builder'
+version '1.0'
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.9.1'
+    }
+}
+
+rootProject.allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+apply plugin: 'com.android.library'
+
+android {
+    if (project.android.hasProperty("namespace")) {
+        namespace 'im.barechat.rust_builder'
+    }
+
+    compileSdkVersion 36
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    defaultConfig {
+        minSdkVersion 24
+    }
+
+    // The app module (android/app/build.gradle.kts) has three build types
+    // (debug/profile/release) because the Flutter Gradle plugin adds
+    // "profile" to every Flutter app. Cargokit's plugin.gradle iterates over
+    // *that* variant list and creates a same-named jniLibs source set on
+    // *this* library module for each one -- so this module needs a matching
+    // "profile" build type or configuration fails with "SourceSet 'profile'
+    // is not recognized".
+    buildTypes {
+        profile {
+            initWith(debug)
+        }
+    }
+}
+
+// This module exists to build the project's own native/barechat_core Rust
+// crate for Android via Cargokit (vendored at ../../native/cargokit; see
+// native/cargokit/README for provenance) and expose the resulting
+// libbarechat_core.so as this module's jniLibs, so app/build.gradle.kts can
+// depend on it like any other Android library dependency.
+apply from: "../../native/cargokit/gradle/plugin.gradle"
+
+cargokit {
+    manifestDir = "../../native/barechat_core"
+    libname = "barechat_core"
+}

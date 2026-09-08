@@ -3,155 +3,462 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import 'dart:isolate';
-import 'dart:ui';
+/// START_MAIN
+/// purpose: App entry point.
+/// Shows branded splash screen immediately (#3312 splash fix),
+/// then initializes backend and switches to the main app.
+/// intent: Desktop users saw a black screen for 1-3 minutes on startup
+///   while Flutter init + backend init + first sync ran sequentially.
+///   Now the splash renders on frame 1, init runs async.
+/// END_MAIN
 
+import 'dart:async';
+import 'dart:io';
+
+import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/call_usecase.dart';
+import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
+import 'package:barechat/barechat/features/call_ringtone.dart';
+import 'package:barechat/barechat/features/deep_links.dart';
+import 'package:barechat/barechat/features/dev_diagnostics.dart';
+import 'package:barechat/barechat/features/dev_inspect_server.dart';
+import 'package:barechat/barechat/features/dev_vmservice.dart';
+import 'package:barechat/barechat/features/edge_to_edge_navbar.dart';
+import 'package:barechat/barechat/features/fold_state.dart';
+import 'package:barechat/barechat/features/long_press_timeout.dart';
+import 'package:barechat/barechat/features/oled_theme.dart';
+import 'package:barechat/barechat/features/screen_security.dart';
+import 'package:barechat/barechat/features/share_intent_handler.dart';
+import 'package:barechat/barechat/features/temp_cleanup.dart';
+import 'package:barechat/barechat/features/window_theme.dart';
+import 'package:barechat/barechat/generated/settings.g.dart';
+import 'package:barechat/barechat/ui/widgets/splash_screen.dart';
+import 'package:barechat/config/build_info.dart';
+import 'package:barechat/config/setting_keys.dart';
+import 'package:barechat/utils/platform_infos.dart';
+import 'package:barechat/widgets/fluffy_chat_app.dart';
 import 'package:collection/collection.dart';
-import 'package:fluffychat/config/app_config.dart';
-import 'package:fluffychat/utils/client_manager.dart';
-import 'package:fluffychat/utils/notification_background_handler.dart';
-import 'package:fluffychat/utils/platform_infos.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
-import 'package:matrix/matrix.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:universal_html/universal_html.dart' as web;
 
-import 'config/setting_keys.dart';
-import 'utils/background_push.dart';
-import 'widgets/fluffy_chat_app.dart';
+/// REQ-PLAT-013: usage text for the second verify bullet ("run the
+/// executable with an unrecognized flag; verify it prints a usage message
+/// rather than launching the GUI unchanged").
+const String kCliUsage = 'Usage: barechat [--version]\n'
+    '  --version    Print the app version and exit.';
 
-ReceivePort? mainIsolateReceivePort;
+/// REQ-PUSH-015/025: the flag `unifiedpush_android`'s own Android connector
+/// (`UnifiedPushService.kt`'s `getEngine()`) hardcodes when it spins up a
+/// headless `FlutterEngine` to run this app's own `main()` entrypoint in the
+/// background — `DartExecutor.DartEntrypoint.createDefault()` +
+/// `listOf("--unifiedpush-bg")` — specifically so `onMessage`/`onNewEndpoint`
+/// can fire even after the OS has fully killed the app process. This is not
+/// a user-facing CLI invocation; it must be let through to the normal
+/// startup sequence untouched, not treated as an unrecognized flag (see
+/// [cliArgsResult]'s own doc comment for why that distinction is load-
+/// bearing here).
+const String kUnifiedPushBackgroundArg = '--unifiedpush-bg';
 
-bool _vodozemacInitialized = false;
-
-bool isIntegrationTest = false;
+/// REQ-PLAT-013: pure CLI-arg decision logic, pulled out of [main] so it's
+/// testable without actually exiting the test process (`dart:io`'s `exit()`
+/// can't be caught/mocked). Returns the (exit code, message to print) for
+/// `--version` or an unrecognized flag, or null when [main] should continue
+/// into the normal GUI launch.
+@visibleForTesting
+Future<(int, String)?> cliArgsResult(List<String> args) async {
+  if (args.contains('--version')) {
+    // REQ-PLAT-036 also flags this string as one of several hardcoded
+    // version literals — read it the same dynamic way the About dialog
+    // already does (PlatformInfos.getVersion(), backed by
+    // PackageInfo.fromPlatform()) instead of a literal that goes stale the
+    // next time pubspec.yaml's version is bumped.
+    return (0, 'BareChat v${await PlatformInfos.getVersion()}');
+  }
+  if (args.contains(kUnifiedPushBackgroundArg)) {
+    // REQ-PUSH-015: without this check, `main()` treated this internal
+    // headless-relaunch flag as an unrecognized argument and called
+    // `exit(64)` (see below) before the app ever reached
+    // `UnifiedPush.initialize()` — unconditionally killing the whole
+    // process on every single headless background wake, not merely racing
+    // it. Falling through to `return null` here makes this flag behave
+    // exactly like no arguments at all: continue into the normal splash/
+    // backend-init sequence, which is what actually lets `onMessage`/
+    // `onNewEndpoint` have a chance to fire in that engine instance.
+    return null;
+  }
+  if (args.isNotEmpty) {
+    // No other command-line argument is recognized today — print usage
+    // instead of silently falling through to the normal GUI launch
+    // unchanged (the exact gap the requirement's own verify text names).
+    // 64 is EX_USAGE per BSD sysexits.h, the conventional exit code for
+    // command-line usage errors.
+    return (64, kCliUsage);
+  }
+  return null;
+}
 
 void main(List<String> args) async {
-  isIntegrationTest = args.singleOrNull == 'integration_test';
-  if (PlatformInfos.isAndroid) {
-    final port = mainIsolateReceivePort = ReceivePort();
-    IsolateNameServer.removePortNameMapping(AppConfig.mainIsolatePortName);
-    IsolateNameServer.registerPortWithName(
-      port.sendPort,
-      AppConfig.mainIsolatePortName,
-    );
-    await waitForPushIsolateDone();
-  }
-
-  // Sanitize hash for OIDC:
-  if (kIsWeb) {
-    final hash = web.window.location.hash;
-    if (hash.isNotEmpty && !hash.startsWith('/')) {
-      web.window.location.hash = hash.replaceFirst('#', '#?');
-    }
-  }
-
-  // Our background push shared isolate accesses flutter-internal things very early in the startup proccess
-  // To make sure that the parts of flutter needed are started up already, we need to ensure that the
-  // widget bindings are initialized already.
+  // REQ-PLAT-036 (FC #2493/#2509 "app reports as previous version"): read the
+  // real, dynamically-derived version (PackageInfo, sourced from
+  // pubspec.yaml at build time) instead of a hand-maintained literal that
+  // silently goes stale on every version bump — see cliArgsResult above,
+  // which already does this for --version.
   WidgetsFlutterBinding.ensureInitialized();
-
-  final store = await AppSettings.init();
-  Logs().i('Welcome to ${AppSettings.applicationName.value} <3');
-
-  if (!_vodozemacInitialized) {
-    await vod.init(wasmPath: './assets/assets/vodozemac/');
-    _vodozemacInitialized = true;
+  // Build provenance, first line in the log: see lib/config/build_info.dart
+  // for why (a device pass once spent a long stretch debugging a stale
+  // binary, with nothing available to reveal that it was stale).
+  bcDebug('build', {'buildId': kBuildId, 'stamped': !kBuildIdIsUnknown});
+  final cli = await cliArgsResult(args);
+  if (cli != null) {
+    print(cli.$2);
+    exit(cli.$1);
   }
 
-  Logs().nativeColors = !PlatformInfos.isIOS;
-  final clients = await ClientManager.getClients(store: store);
+  // REQ-MISC-008 (FC #1953/#1514/#716/#720/#755/#766, "[BUG]: Error
+  // Widget"): previously there was no app-wide safety net for an uncaught
+  // exception during widget build/rendering at all — no `ErrorWidget.builder`
+  // override, no `FlutterError.onError`/`runZonedGuarded` — so any such
+  // exception fell through to Flutter's bare default (a jarring red box in
+  // debug, an unhelpful gray "Error" box in release) instead of a readable,
+  // recoverable message consistent with the rest of the app's error
+  // handling (see ui/utils.dart's friendlyError/ErrorHandler, already used
+  // for network/sync errors).
+  installGlobalErrorHandling();
 
-  // If the app starts in detached mode, we assume that it is in
-  // background fetch mode for processing push notifications. This is
-  // currently only supported on Android.
-  if (PlatformInfos.isAndroid &&
-      AppLifecycleState.detached == WidgetsBinding.instance.lifecycleState) {
-    // Do not send online presences when app is in background fetch mode.
-    for (final client in clients) {
-      client.backgroundSync = false;
-      client.syncPresence = PresenceType.offline;
+  // REQ-L10N-003/REQ-SMALL-003: load intl's locale data for every bundled
+  // locale (no argument = all of them) up front. Without this, `DateFormat`
+  // (now used for message timestamps in message_bubble.dart — see
+  // BCMessageBubble._fullTimestamp/_relativeTime) throws a
+  // LocaleDataException for every locale except the compiled-in default the
+  // first time it's asked to format for it.
+  await initializeDateFormatting();
+
+  // REQ-THEME-002 (#51): peek at the persisted theme preference *before*
+  // the first frame renders, so the splash itself shows in the user's
+  // configured theme instead of Flutter's default light ThemeData. This is
+  // a single plain SharedPreferences read — no network/config.json fetch
+  // (that stays in AppSettings.init() below so it doesn't delay the splash
+  // on web) — so it adds a few ms at most, negligible next to the
+  // multi-minute backend init the splash exists to paper over (#3312).
+  final prefs = await SharedPreferences.getInstance();
+  final splashThemeMode = ThemeMode.values.singleWhereOrNull(
+        (m) => m.name == prefs.getString('theme_mode'),
+      ) ??
+      ThemeMode.system;
+  // Debug-only introspection (see features/dev_diagnostics.dart). Registered
+  // against this same SharedPreferences handle deliberately: a dump should
+  // report what the *app* currently sees, not what a re-read of the file
+  // would say, since the gap between those two is exactly the kind of bug
+  // this channel exists to expose.
+  DevCtl.instance.register(
+    'prefs',
+    () => DevCtl.describeAll({for (final k in prefs.getKeys()) k: prefs.get(k)}),
+  );
+  unawaited(DevCtl.instance.start());
+  // Platform-uniform companion to the file-poll protocol above: exposes the
+  // same state (plus semantics-based find/activate) over the Dart VM
+  // Service instead of adb/uiautomator (see dev_vmservice.dart). Debug-only,
+  // same as DevCtl.instance.start().
+  DevVmService.start();
+  // Release-build equivalent of DevVmService: a localhost-only HTTP server
+  // exposing the same state/semantics/activate/scroll surface as plain
+  // JSON, gated on --dart-define=BARECHAT_INSPECT=true. See
+  // lib/barechat/features/dev_inspect_server.dart for the protocol.
+  unawaited(DevInspectServer.start());
+
+  final rawSplashColor = prefs.getInt('primary_color');
+  final splashSeedColor = rawSplashColor != null
+      ? Color(rawSplashColor)
+      : Color(AppSettings.colorSchemeSeedInt.defaultValue);
+  final splashOledMode = bcReadBool(prefs, 'oledMode');
+
+  // Show splash immediately — prevents black screen on desktop (#3312) —
+  // now themed to match the persisted preference so dark-theme users never
+  // see a light flash first (#51).
+  runApp(_SplashApp(
+    themeMode: splashThemeMode,
+    seedColor: splashSeedColor,
+    oledMode: splashOledMode,
+  ));
+
+  await AppSettings.init();
+  String? dbPath;
+  try {
+    final dir = await getApplicationDocumentsDirectory();
+    dbPath = '${dir.path}/barechat.db';
+  } catch (_) {}
+
+  await AppState().init(dbPath: dbPath);
+  await AccountManager().load();
+  // REQ-AUTH-004/REQ-PUSH-008: resume background sync for every registered
+  // account other than the one AppState().init just restored, so a cold
+  // start with multiple signed-in accounts doesn't leave every account but
+  // the first dark (no sync, no notifications) until manually switched to —
+  // deliberately not awaited, since a slow/offline secondary account's
+  // login-restore should never delay first paint of the primary account's
+  // own chat list.
+  unawaited(AccountManager().startBackgroundSyncForOtherAccounts());
+  // REQ-PLAT-020: warm the Android system long-press delay in the
+  // background — deliberately not awaited, so a slow platform-channel
+  // round trip never delays first paint; BCLongPress falls back to
+  // Flutter's own default duration until this resolves.
+  unawaited(SystemLongPress.init());
+
+  // REQ-PLAT-039: start listening for a live Android FoldingFeature signal
+  // (see lib/barechat/features/fold_state.dart) so AdaptiveChatShell can
+  // react to a real unfold event, not just this window's width — a no-op
+  // on every other platform, and harmless to start even before any chat
+  // shell has mounted (the stream just has no listeners of its own until
+  // one does).
+  FoldState.init();
+
+  // REQ-THEME-017 (#2453): apply the persisted "hide app content in
+  // recents" preference on launch, and keep it live-updated whenever the
+  // setting changes (ScreenSecurity.apply no-ops when the value is
+  // unchanged, so this costs nothing on the many unrelated AppState
+  // notifications — e.g. mute toggles, other settings — that fire too).
+  ScreenSecurity.apply(AppState().boolOf('hideRecentsPreview'));
+  AppState().addListener(() {
+    ScreenSecurity.apply(AppState().boolOf('hideRecentsPreview'));
+  });
+
+  // REQ-THEME-028 (#56): once "Transparent navigation bar (Android)" is on,
+  // actually request edge-to-edge SystemUiMode so content genuinely draws
+  // behind the transparent bar, instead of only shipping the bar's
+  // color/contrast half. No-op on every platform but Android, and a no-op
+  // whenever the setting is off (EdgeToEdgeNavBar.apply returns immediately
+  // in that case, so this costs nothing on the many unrelated AppState
+  // notifications that fire too, and leaves the off state untouched).
+  EdgeToEdgeNavBar.apply(AppState().boolOf('transparentNavBar'));
+  AppState().addListener(() {
+    EdgeToEdgeNavBar.apply(AppState().boolOf('transparentNavBar'));
+  });
+
+  // REQ-PLAT-005 (#3319): re-apply the persisted "Window theme" choice on
+  // every launch (a fresh process starts with GTK's own default, un-forced
+  // theme regardless of what was chosen last time) — no-ops on every
+  // platform but Linux, see WindowTheme.apply.
+  unawaited(WindowTheme.apply(AppState().stringOf('windowTheme')));
+
+  // REQ-PLAT-005 (#3319 remainder): same reasoning as the window-theme
+  // re-apply above, for the "auto-hide title bar" convergent/mobile-Linux
+  // mode setting — no-ops on every platform but Linux, see
+  // AutoHideTitlebar.apply.
+  unawaited(AutoHideTitlebar.apply(AppState().boolOf('autoHideTitlebar')));
+
+  // REQ-MEDIA-031 (issue #2592): sweep media-related temp/cache files that
+  // have no eviction of their own — the encrypted-media decrypt cache
+  // (Rust-side, see BareChatBackend.pruneMediaCache) and per-room
+  // notification-avatar JPEGs (see TempCleanup). Fire-and-forget: this must
+  // never delay startup, and a failure here is not worth surfacing to the
+  // user.
+  unawaited(_pruneMediaCaches());
+
+  // Switch to the real app
+  runApp(const App());
+
+  // REQ-CALL-002: surface a real incoming-call UI. AppState().calls is the
+  // one CallUseCase singleton for the whole app (see its own doc comment);
+  // this is the ONLY place anything ever navigates to BCCallScreen with
+  // `incoming: true` — there's no other path that turns an `m.call.invite`
+  // into a screen the user can actually see and answer/decline.
+  AppState().calls.onIncomingCall = (call) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        App.router.push(
+          '/bc/rooms/${Uri.encodeComponent(call.roomId)}/call',
+          extra: {'incoming': true, 'callId': call.callId, 'video': call.video},
+        );
+      } catch (_) {}
+    });
+  };
+  // Ring for exactly as long as the call is actually ringing — tied to the
+  // real call lifecycle (not a fixed timer), so it stops the instant the
+  // call is answered (locally or by timeout/decline) elsewhere.
+  AppState().calls.lifecycle.addListener(() {
+    if (AppState().calls.lifecycle.value == CallLifecycle.ringing) {
+      unawaited(CallRingtone.start());
+    } else {
+      unawaited(CallRingtone.stop());
     }
+  });
 
-    // In the background fetch mode we do not want to waste ressources with
-    // starting the Flutter engine but process incoming push notifications.
-    BackgroundPush.clientOnly(clients);
-    // To start the flutter engine afterwards we add an custom observer.
-    WidgetsBinding.instance.addObserver(AppStarter(clients, store));
-    Logs().i(
-      '${AppSettings.applicationName.value} started in background-fetch mode. No GUI will be created unless the app is no longer detached.',
+  // FC #427: honor im.barechat://chat/<roomId> links (open the room).
+  // REQ-MISC-005 (FC #154): the optional [eventId] — from a matrix.to/
+  // matrix: deep link that named a specific event, via
+  // DeepLinkHandler._targetFromUri — is threaded through as `?event=<id>`
+  // so lib/config/routes.dart's `:roomid` route lands BCChatView on that
+  // exact event (initialEventId), same as message_bubble.dart's in-app
+  // matrix.to tap handling already does.
+  void navigateToRoom(String roomId, [String? eventId]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        final path = '/bc/rooms/${Uri.encodeComponent(roomId)}';
+        App.router.go(
+          eventId == null
+              ? path
+              : '$path?event=${Uri.encodeQueryComponent(eventId)}',
+        );
+      } catch (_) {}
+    });
+  }
+
+  DeepLinkHandler.instance.start(navigateToRoom);
+
+  // REQ-MEDIA-020/041 (issues #1742/#971/#559/#1485): a file/text shared
+  // into BareChat from the OS share sheet must show a room-picker, not
+  // silently default to whatever room was last open. Covers both a cold
+  // start via the share sheet (consumeInitialShare) and a share arriving
+  // while the app is already running (onShare's stream).
+  List<SharedMediaFile>? pendingShare;
+  void handleShare(List<SharedMediaFile> files) {
+    if (files.isEmpty) return;
+    if (!BareChatBackend().isLoggedIn) {
+      // Nowhere to share to yet — hold onto it until login completes,
+      // mirroring DeepLinkHandler's own pending-until-logged-in pattern.
+      pendingShare = files;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        App.router.push('/bc/share-target', extra: files);
+      } catch (_) {}
+    });
+  }
+
+  // Only subscribe where the plugin actually exists. On desktop it does not
+  // (receive_sharing_intent declares android+ios only), and merely LISTENING
+  // there logs a MissingPluginException at every startup that no `onError:`
+  // can suppress — see ShareIntentHandler.isSupported for why the failure is
+  // not catchable at this call site. Confirmed on a release Linux build.
+  if (ShareIntentHandler.isSupported) {
+    unawaited(ShareIntentHandler.consumeInitialShare().then(handleShare));
+    ShareIntentHandler.onShare.listen(handleShare, onError: (Object _) {});
+  }
+
+  AppState().addListener(() {
+    if (BareChatBackend().isLoggedIn) {
+      DeepLinkHandler.instance.onLoggedIn(navigateToRoom);
+      final pending = pendingShare;
+      if (pending != null) {
+        pendingShare = null;
+        handleShare(pending);
+      }
+    }
+  });
+}
+
+/// REQ-MISC-008: installs the app-wide error safety net. Split out of
+/// `main()` as its own top-level function so a widget test can call it
+/// directly without pulling in `main()`'s backend-init/splash-screen side
+/// effects.
+///
+/// `ErrorWidget.builder` is what actually replaces Flutter's default
+/// red-box(debug)/gray-box(release) fallback for a widget that threw during
+/// build. Deliberately does NOT also install a `FlutterError.onError`
+/// override: the framework's own default (`FlutterError.presentError`,
+/// which this would have just re-implemented byte-for-byte) already logs
+/// every such error, and blindly overwriting the *current* `onError` — as
+/// an earlier version of this fix did — silently discards whatever handler
+/// was already installed there. In production that's only ever the
+/// framework default, so it happened not to matter yet, but
+/// `flutter_test`'s own `TestWidgetsFlutterBinding` installs its own
+/// `onError` per test (to power `tester.takeException()`) and a global
+/// override stomping on that broke every widget test in the suite that
+/// exercises a build exception, caught here specifically because this
+/// fix's own test does exactly that.
+void installGlobalErrorHandling() {
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    // Purely defensive: this can run before any MaterialApp/Directionality
+    // ancestor exists in the tree (e.g. an exception thrown while building
+    // the very first frame), so — same as Flutter's own default
+    // ErrorWidget — this must not assume one is available (no Theme.of/
+    // Directionality.of; an explicit Directionality is supplied instead).
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        alignment: Alignment.center,
+        color: const Color(0xFFFFF4F4),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, color: Color(0xFFB00020), size: 32),
+            const SizedBox(height: 8),
+            const Text(
+              'Something went wrong displaying this.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Color(0xFFB00020)),
+            ),
+            if (kDebugMode) ...[
+              const SizedBox(height: 4),
+              Text(
+                details.exceptionAsString(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFFB00020), fontSize: 11),
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
-    return;
-  }
-
-  // Started in foreground mode.
-  Logs().i(
-    '${AppSettings.applicationName.value} started in foreground mode. Rendering GUI...',
-  );
-  await startGui(clients, store);
+  };
 }
 
-/// Fetch the pincode for the applock and start the flutter engine.
-Future<void> startGui(List<Client> clients, SharedPreferences store) async {
-  // Fetch the pin for the applock if existing for mobile applications.
-  String? pin;
-  var useBiometrics = false;
-  if (PlatformInfos.supportsAppLock) {
-    try {
-      pin = await const FlutterSecureStorage().read(
-        key: 'chat.fluffy.app_lock',
-      );
-      useBiometrics =
-          (await const FlutterSecureStorage().read(
-            key: 'chat.fluffy.use_biometrics',
-          )) ==
-          'true';
-    } catch (e, s) {
-      Logs().d('Unable to read PIN from Secure storage', e, s);
-    }
-  }
-
-  // Preload first client
-  final firstClient = clients.firstOrNull;
-  await firstClient?.roomsLoading;
-  await firstClient?.accountDataLoading;
-
-  runApp(
-    FluffyChatApp(
-      clients: clients,
-      appLockSettings: (pincode: pin, useBiometrics: useBiometrics),
-      store: store,
-    ),
-  );
+/// REQ-MEDIA-031: prune the encrypted-media decrypt cache (7 days /
+/// 500MB caps — generous enough to keep recently-viewed attachments a
+/// cache hit across a normal session, small enough not to let a
+/// long-running install accumulate gigabytes of stale decrypted media) and
+/// stale per-room notification-avatar temp files. Each half is independent
+/// and best-effort — either can fail (e.g. no filesystem access yet on a
+/// fresh install) without affecting the other or the app's startup.
+Future<void> _pruneMediaCaches() async {
+  try {
+    await BareChatBackend().pruneMediaCache(maxAgeSecs: 7 * 24 * 3600, maxTotalMb: 500);
+  } catch (_) {}
+  try {
+    await TempCleanup.pruneNotificationAvatars(await getTemporaryDirectory());
+  } catch (_) {}
 }
 
-/// Watches the lifecycle changes to start the application when it
-/// is no longer detached.
-class AppStarter with WidgetsBindingObserver {
-  final List<Client> clients;
-  final SharedPreferences store;
-  bool guiStarted = false;
+class _SplashApp extends StatelessWidget {
+  final ThemeMode themeMode;
+  final Color seedColor;
+  final bool oledMode;
 
-  AppStarter(this.clients, this.store);
+  const _SplashApp({
+    required this.themeMode,
+    required this.seedColor,
+    required this.oledMode,
+  });
+
+  static ThemeData _theme(Brightness brightness, Color seed) {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: ColorScheme.fromSeed(
+        brightness: brightness,
+        seedColor: seed,
+      ),
+    );
+  }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (guiStarted) return;
-    if (state == AppLifecycleState.detached) return;
-
-    Logs().i(
-      '${AppSettings.applicationName.value} switches from the detached background-fetch mode to ${state.name} mode. Rendering GUI...',
+  Widget build(BuildContext context) {
+    final darkTheme = _theme(Brightness.dark, seedColor);
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
+      theme: _theme(Brightness.light, seedColor),
+      darkTheme: oledMode ? BareChatTheme.oledDark(darkTheme) : darkTheme,
+      home: BCSplashScreen(message: 'Starting BareChat...'),
     );
-    // Switching to foreground mode needs to reenable send online sync presence.
-    for (final client in clients) {
-      client.backgroundSync = true;
-      client.syncPresence = PresenceType.online;
-    }
-    startGui(clients, store);
-    // We must make sure that the GUI is only started once.
-    guiStarted = true;
   }
 }

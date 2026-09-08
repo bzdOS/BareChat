@@ -10,5 +10,11 @@
     "importEmojis": "Emojiləri idxal edin",
     "importFromZipFile": ".zip faylından idxal edin",
     "exportEmotePack": "Emote paketini .zip formatında ixrac edin",
-    "replace": "Əvəz et"
+    "replace": "Əvəz et",
+    "justNow": "indicə",
+    "minutesAgo": "{count, plural, =1{{count} dəq əvvəl} other{{count} dəq əvvəl}}",
+    "hoursAgo": "{count, plural, =1{{count} saat əvvəl} other{{count} saat əvvəl}}",
+    "daysAgo": "{count, plural, =1{{count} gün əvvəl} other{{count} gün əvvəl}}",
+    "todayAt": "Bu gün saat {time}",
+    "yesterdayAt": "Dünən saat {time}"
 }

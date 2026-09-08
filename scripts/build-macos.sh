@@ -6,10 +6,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 git apply ./scripts/enable-android-google-services.patch
-FLUFFYCHAT_ORIG_GROUP="im.fluffychat"
+FLUFFYCHAT_ORIG_GROUP="im.barechat"
+# Upstream FluffyChat's Team ID. Kept only as the string a stale checkout may
+# still contain, so this script can replace it; it is no longer in any project
+# file here. Signing with someone else's team is not possible anyway -- the
+# certificate is theirs -- so leaving it in place only produced a build that
+# failed later and less clearly.
 FLUFFYCHAT_ORIG_TEAM="4NXF6Z997G"
 #FLUFFYCHAT_NEW_GROUP="com.example.fluffychat"
-#FLUFFYCHAT_NEW_TEAM="ABCDE12345"
+# Set APPLE_TEAM_ID in the environment, or edit this line. Ten characters, from
+# the Membership page of your Apple Developer account; it exists nowhere else.
+FLUFFYCHAT_NEW_TEAM="${APPLE_TEAM_ID:-}"
 
 # In some cases (ie: running beta XCode releases) some pods haven't updated their minimum version
 # but XCode will reject the package for using too old of a minimum version. 
@@ -36,4 +43,4 @@ FLUFFYCHAT_ORIG_TEAM="4NXF6Z997G"
 ### Make release build ###
 flutter build macos --release
 
-echo "Build build/macos/Build/Products/Release/FluffyChat.app"
+echo "Build build/macos/Build/Products/Release/BareChat.app"

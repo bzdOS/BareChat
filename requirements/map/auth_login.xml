@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the auth_login area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<auth_login_area>
+  <sso_saml_login_req ID="REQ-AUTH-001" ISSUES="8" OPEN="1">
+    <actor>A user</actor>
+    <action>authenticate using SSO or SAML on their homeserver</action>
+    <goal>log in to their Matrix account without entering a password</goal>
+    <verify>Start SSO login on a compatible homeserver (e.g., Mozilla, custom SAML provider); complete the auth flow in the browser; return to the app to find the account logged in and syncing messages.</verify>
+    <issues>#72, #83, #171, #184, #204, #279, #732, #978</issues>
+  </sso_saml_login_req>
+  <password_login_req ID="REQ-AUTH-002" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>log in using their Matrix username and password</action>
+    <goal>access their account with password-based authentication</goal>
+    <verify>Enter username and password on the login screen; tap Next; verify the account syncs and displays the home timeline.</verify>
+    <issues>#569</issues>
+  </password_login_req>
+  <configure_homeserver_req ID="REQ-AUTH-003" ISSUES="5" OPEN="0">
+    <actor>A user</actor>
+    <action>specify a custom homeserver address during login or account setup</action>
+    <goal>connect to a self-hosted or non-default Matrix homeserver and have the address persist across restarts</goal>
+    <verify>On the login screen, enter a custom homeserver address (e.g., https://matrix.example.com); proceed through login; close and reopen the app; verify the homeserver address is retained and the app connects to that server.</verify>
+    <issues>#42, #75, #121, #168, #554</issues>
+  </configure_homeserver_req>
+  <multi_account_management_req ID="REQ-AUTH-004" ISSUES="4" OPEN="0">
+    <actor>A user</actor>
+    <action>add and switch between multiple Matrix accounts in the same app instance</action>
+    <goal>manage several accounts simultaneously without logging out and back in repeatedly, including surviving a full process kill</goal>
+    <verify>Log in with account A; from the drawer, add account B; switch between them in the account menu; verify both remain logged in and sync independently, including a background account receiving a message while the app process is fully killed.</verify>
+    <issues>#165, #166, #197, #1947</issues>
+  </multi_account_management_req>
+  <!-- REQ-AUTH-032 split out of REQ-AUTH-004 (2026-08-20): the core
+       multi-account concurrency + killed-app push claims are now fully
+       live-proven (see REQ-AUTH-004/REQ-PUSH-008). These narrower
+       verification details were never part of the original verify text's
+       core ask but were honestly disclosed as untested — kept separate
+       rather than silently dropped. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <multi_account_edge_case_verification_req ID="REQ-AUTH-032" ISSUES="0" OPEN="0">
+    <actor>A user with multiple Matrix accounts</actor>
+    <action>Use accounts on genuinely different homeservers, more than two accounts at once, or recover from one account's connection failing</action>
+    <goal>These narrower multi-account scenarios behave correctly, not just the two-same-homeserver-account case already proven</goal>
+    <verify>Add accounts on two genuinely different homeservers (not the same test server twice) and confirm independent operation. Simulate one account's connection failing and confirm the other keeps syncing unaffected. Add a third account and confirm it also gets its own independent background session. Re-logging into an already-registered account via "Add account" (not "Switch account") does not leave its dbPath registration stale.</verify>
+    <issues></issues>
+  </multi_account_edge_case_verification_req>
+  <account_registration_req ID="REQ-AUTH-005" ISSUES="2" OPEN="0">
+    <actor>A new user</actor>
+    <action>create a new Matrix account from within the app</action>
+    <goal>register a new account on a homeserver without needing external tools, with working password login immediately after</goal>
+    <verify>On the login screen, tap Register; fill in username, password, and optional email; complete CAPTCHA if required; tap Create; verify the account is created, password login works, and the account is automatically syncing.</verify>
+    <issues>#211, #955</issues>
+  </account_registration_req>
+  <logout_and_delete_account_req ID="REQ-AUTH-006" ISSUES="4" OPEN="2">
+    <actor>A user</actor>
+    <action>log out or delete an account from the app</action>
+    <goal>remove an account from the app; for SSO accounts, deletion should not require re-entering a password</goal>
+    <verify>In account settings, select Logout; verify the account is removed from the app but remains on the server. For SSO accounts, delete the account without being prompted for a password.</verify>
+    <issues>#159, #1479, #1721, #1831</issues>
+  </logout_and_delete_account_req>
+  <password_recovery_req ID="REQ-AUTH-007" ISSUES="3" OPEN="1">
+    <actor>A user</actor>
+    <action>request a password reset when their password is forgotten</action>
+    <goal>recover access to their account by receiving and using a recovery email or link</goal>
+    <verify>On the login screen, tap Forgot Password; enter their email; verify a recovery email arrives in their inbox and allows them to set a new password.</verify>
+    <issues>#717, #237, #2922</issues>
+  </password_recovery_req>
+  <handle_ssl_tls_certificates_req ID="REQ-AUTH-008" ISSUES="3" OPEN="0">
+    <actor>A user</actor>
+    <action>connect to a homeserver with an invalid, self-signed, or expired SSL certificate</action>
+    <goal>either accept the certificate with an informed warning and proceed to login, or receive a clear error explaining the certificate issue</goal>
+    <verify>Connect to a homeserver with a self-signed cert; if the app shows a warning, accept it and verify you can proceed to login; if it blocks, the error message should explain the certificate problem clearly.</verify>
+    <issues>#88, #938, #1760</issues>
+  </handle_ssl_tls_certificates_req>
+  <handle_login_challenges_req ID="REQ-AUTH-009" ISSUES="2" OPEN="0">
+    <actor>A user</actor>
+    <action>respond to server-side login requirements such as CAPTCHA, Multi-Device Authentication, or CAS challenges</action>
+    <goal>complete the CAPTCHA, CAS, or MAS challenge the server presents and reach the logged-in chat list</goal>
+    <verify>On a server requiring additional auth, initiate and complete the challenge (e.g., CAPTCHA, CAS redirect); verify the app waits for completion, responds to the result, and successfully logs in without deadlock or unresponsiveness.</verify>
+    <issues>#92, #796</issues>
+  </handle_login_challenges_req>
+  <platform_specific_login_ux_req ID="REQ-AUTH-010" ISSUES="2" OPEN="0">
+    <actor>A user on iOS</actor>
+    <action>enter their homeserver address and password while logging in</action>
+    <goal>complete login without being blocked by the on-screen keyboard hiding the Next button, and with password autofill available</goal>
+    <verify>On iOS, enter homeserver address and verify the Next button is not hidden by the keyboard; verify password autofill works.</verify>
+    <issues>#128, #1478</issues>
+  </platform_specific_login_ux_req>
+  <!-- REQ-AUTH-031 split out of REQ-AUTH-010 (2026-08-20): the SAML/SSO
+       round-trip clause is a structurally different concern (a missing
+       real SAML identity provider on this project's test homeserver, the
+       same class of blocker REQ-AUTH-001's own gap already documents and
+       declined to set up as out of proportion) from the iOS keyboard/
+       autofill clause, which is fully code-verified and unrelated. The
+       remaining 3 issues (#127 autofill in the remove-device popup, #699
+       Chrome login failure, #935 an iOS LateInitializationError crash)
+       were NOT specifically re-examined by the pass that verified the
+       other two clauses — carried over here rather than silently dropped,
+       since this audit has no evidence either way for them yet; a future
+       pass should investigate them specifically rather than assume this
+       split settles their status. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <platform_sso_and_login_edge_cases_req ID="REQ-AUTH-031" ISSUES="3" OPEN="3">
+    <actor>A user</actor>
+    <action>complete SAML-based SSO login on Android, use autofill in the remove-device popup, log in via Chrome, or log in on iOS under conditions that previously crashed</action>
+    <goal>Each of these platform-specific login paths completes successfully without the app doing nothing, crashing, or failing to log in</goal>
+    <verify>On Android, complete SAML login without the app doing nothing. Autofill works in the "remove device" popup. Login succeeds on Chrome. iOS login does not crash with a LateInitializationError.</verify>
+    <issues>#127, #699, #935</issues>
+  </platform_sso_and_login_edge_cases_req>
+  <server_verification_during_login_req ID="REQ-AUTH-011" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>verify the homeserver's identity and fingerprint during login</action>
+    <goal>complete server verification fast enough to not timeout but slow enough to be visible, and successfully verify the server without blocking login</goal>
+    <verify>Start login on a homeserver and observe the server verification step. Verify it completes within a few seconds (not instantaneous to the point of appearing skipped, nor slow enough to appear frozen), and successfully verifies the server without blocking the login flow.</verify>
+    <issues>#173</issues>
+  </server_verification_during_login_req>
+  <change_account_password_req ID="REQ-AUTH-012" ISSUES="3" OPEN="0">
+    <actor>A user</actor>
+    <action>change their password within the app</action>
+    <goal>have the new password take effect on the server, including on servers that do not advertise the capability</goal>
+    <verify>In account settings, navigate to change password, enter a new password, and verify the change is applied successfully. The app should allow password change even if the server does not explicitly advertise the capability.</verify>
+    <issues>#948, #663, #707</issues>
+  </change_account_password_req>
+  <handle_auth_token_generation_req ID="REQ-AUTH-013" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>authenticate and receive an access token from the server</action>
+    <goal>receive a valid JWT token after successful authentication and be able to use it to refresh the session</goal>
+    <verify>After successful login, verify the app has received a valid access token; verify attempting to refresh the token does not throw an exception.</verify>
+    <issues>#1473</issues>
+  </handle_auth_token_generation_req>
+  <identify_accounts_in_menu_req ID="REQ-AUTH-014" ISSUES="2" OPEN="2">
+    <actor>A user</actor>
+    <action>view and differentiate between multiple accounts in the account menu</action>
+    <goal>easily distinguish between accounts by seeing the homeserver address or a custom profile name</goal>
+    <verify>In the account drawer, with multiple accounts logged in, verify each account displays either its homeserver address or a custom name that clearly differentiates it from others.</verify>
+    <issues>#236, #1866</issues>
+  </identify_accounts_in_menu_req>
+  <login_with_credentials_req ID="REQ-AUTH-015" ISSUES="5" OPEN="2">
+    <actor>User attempting to log in</actor>
+    <action>Enter username and password, then submit the login form</action>
+    <goal>Authenticate successfully to the homeserver and access the chat</goal>
+    <verify>Enter valid username/password credentials, submit the form, and confirm the user is logged in and shown the main chat screen</verify>
+    <issues>#1585, #1629, #529, #3292, #905</issues>
+  </login_with_credentials_req>
+  <login_input_parsing_req ID="REQ-AUTH-016" ISSUES="6" OPEN="2">
+    <actor>User with special characters in credentials</actor>
+    <action>Enter a username or Matrix ID containing special characters (dots, underscores, hyphens, colons, etc.) and attempt login on any platform</action>
+    <goal>Login succeeds without parsing errors, and all typed characters are supported across platforms including iOS keyboard input</goal>
+    <verify>Enter a Matrix ID with special characters (e.g., user.name@example.com, user_name@example.com, or @user:server.com), submit login, and verify successful authentication without FormatException or parsing errors. On iOS, verify the keyboard layout supports typing all special characters and renders them visibly.</verify>
+    <issues>#2003, #2114, #1837, #3217, #1554, #2113</issues>
+  </login_input_parsing_req>
+  <login_with_sso_oidc_req ID="REQ-AUTH-017" ISSUES="5" OPEN="1">
+    <actor>User with OIDC-enabled homeserver</actor>
+    <action>Initiate login via OIDC/Single Sign-On button or prompt</action>
+    <goal>Redirect to identity provider, authenticate, and return logged in to the app</goal>
+    <verify>Click SSO/OIDC login button on web or select OIDC option on mobile, complete authentication with the provider, and return to app with active session</verify>
+    <issues>#1560, #1570, #3045, #3250, #134</issues>
+  </login_with_sso_oidc_req>
+  <homeserver_discovery_connection_req ID="REQ-AUTH-018" ISSUES="11" OPEN="4">
+    <actor>User</actor>
+    <action>Provide a homeserver URL and initiate connection, which triggers well-known discovery</action>
+    <goal>App successfully discovers server configuration and establishes connection, or displays a clear error if the server is incompatible or unavailable</goal>
+    <verify>Enter a homeserver URL, trigger discovery, verify the app fetches .well-known metadata and federation info, and confirm connection succeeds. If the server is incompatible or unavailable, verify the app displays a clear error explaining why connection failed instead of timing out silently.</verify>
+    <issues>#1857, #2330, #2402, #2413, #1579, #2845, #2868, #2002, #2339, #2423, #2498</issues>
+  </homeserver_discovery_connection_req>
+  <homeserver_configuration_req ID="REQ-AUTH-019" ISSUES="2" OPEN="2">
+    <actor>Administrator or advanced user</actor>
+    <action>Configure custom homeserver list URL or account management endpoints via config.json or settings</action>
+    <goal>Custom homeserver configurations are applied during login flow</goal>
+    <verify>Set custom homeserver list URL in config.json, restart the app, and verify the configured list appears in the homeserver selection during login</verify>
+    <issues>#2815, #2819</issues>
+  </homeserver_configuration_req>
+  <direct_login_token_uri_req ID="REQ-AUTH-020" ISSUES="2" OPEN="2">
+    <actor>User with existing Matrix access token or shared Matrix link</actor>
+    <action>Click Matrix URI scheme link (matrix://...) or provide access token directly to the app</action>
+    <goal>App logs in automatically or prompts to complete login without requiring manual server/credential entry</goal>
+    <verify>Open or paste a valid matrix:// URI or access token, and verify the app either auto-completes login or prompts minimally to complete the login process</verify>
+    <issues>#1712, #2196</issues>
+  </direct_login_token_uri_req>
+  <account_creation_req ID="REQ-AUTH-021" ISSUES="3" OPEN="0">
+    <actor>New user</actor>
+    <action>Navigate to account registration, fill in registration details, and submit</action>
+    <goal>Successfully create a new account on the homeserver and access the main chat interface</goal>
+    <verify>Open account registration form, enter registration details, submit, and confirm the account is created and user is logged into the main chat screen</verify>
+    <issues>#2798, #751, #300</issues>
+  </account_creation_req>
+  <login_ui_flow_req ID="REQ-AUTH-022" ISSUES="5" OPEN="1">
+    <actor>User navigating login screens</actor>
+    <action>Interact with login form, submit credentials, and progress through account setup screens</action>
+    <goal>Login UI is intuitive and clear, with no confusion about form labels or flow; form submissions are not duplicated due to button re-clicking</goal>
+    <verify>Open login screen, verify form labels are clear and field purposes obvious, attempt form submission and confirm the button is disabled during processing (preventing accidental duplicate submission), and check existing account login option is clearly labeled</verify>
+    <issues>#2960, #3071, #1630, #1528, #114</issues>
+  </login_ui_flow_req>
+  <login_network_resilience_req ID="REQ-AUTH-023" ISSUES="3" OPEN="1">
+    <actor>User with poor or restricted internet connection</actor>
+    <action>Attempt login on a slow, unreliable, or restricted network</action>
+    <goal>Login either succeeds despite poor conditions or shows a clear error message, instead of hanging or crashing without feedback</goal>
+    <verify>On a restricted/slow network (or using network throttling), attempt login and verify the app either completes login successfully or displays a clear, actionable error message explaining the network issue. Verify the app does not hang indefinitely or freeze without user feedback.</verify>
+    <issues>#2996, #239, #240</issues>
+  </login_network_resilience_req>
+  <login_session_lifecycle_req ID="REQ-AUTH-024" ISSUES="4" OPEN="0">
+    <actor>Logged-in user</actor>
+    <action>Upgrade the app to a new version or restart the app after login</action>
+    <goal>User session persists and user remains logged in after app upgrade or restart</goal>
+    <verify>Log in, upgrade the app (or kill and restart it), and verify the user is still logged in without requiring re-authentication</verify>
+    <issues>#3295, #238, #914, #2336</issues>
+  </login_session_lifecycle_req>
+  <phone_number_signup_req ID="REQ-AUTH-025" ISSUES="1" OPEN="0">
+    <actor>New user</actor>
+    <action>create a new Matrix account using a phone number as the identifier</action>
+    <goal>register and log in using phone number-based authentication instead of username</goal>
+    <verify>On the registration screen, choose phone number signup; enter a valid phone number; complete verification; verify the account is created and phone number login works</verify>
+    <issues>#170</issues>
+  </phone_number_signup_req>
+  <uia_password_input_req ID="REQ-AUTH-026" ISSUES="1" OPEN="0">
+    <actor>User setting up key backup or recovery</actor>
+    <action>provide a password during User-Interactive Authentication (UIA) for bootstrap or recovery key setup</action>
+    <goal>complete UIA password input on all platforms without errors or missing input fields during account setup</goal>
+    <verify>Trigger key backup setup on desktop and mobile; when prompted for UIA password, enter password and verify setup completes; on desktop, verify password input field is visible and functional</verify>
+    <issues>#179</issues>
+  </uia_password_input_req>
+  <registration_tokens_req ID="REQ-AUTH-027" ISSUES="1" OPEN="0">
+    <actor>New user with registration token or invite</actor>
+    <action>use a registration token or invite code to create a new account on a restricted homeserver</action>
+    <goal>successfully register and complete signup when the homeserver requires a valid registration token</goal>
+    <verify>Obtain a valid registration token; on the registration screen, enter the token; complete registration and verify the account is created and functional</verify>
+    <issues>#2863</issues>
+  </registration_tokens_req>
+  <handle_2fa_autofill_registration_req ID="REQ-AUTH-028" ISSUES="1" OPEN="0">
+    <actor>iOS user registering an account</actor>
+    <action>autofill 2FA or TOTP codes during account creation or login using iOS Autofill</action>
+    <goal>2FA codes are suggested by iOS autofill and can be automatically filled into login forms without manual entry</goal>
+    <verify>On iOS, during account setup or login requiring 2FA, trigger the autofill prompt (or receive suggestion); verify 2FA code is autofilled and login/setup completes</verify>
+    <issues>#2888</issues>
+  </handle_2fa_autofill_registration_req>
+  <resend_registration_code_req ID="REQ-AUTH-029" ISSUES="1" OPEN="0">
+    <actor>User during account registration</actor>
+    <action>request a new confirmation or verification code to be resent during account creation</action>
+    <goal>user can resend verification codes if not received, enabling completion of registration flow</goal>
+    <verify>During registration, request code resend; verify a new code is sent and can be used to complete registration</verify>
+    <issues>#3276</issues>
+  </resend_registration_code_req>
+  <apply_managed_app_configuration_req ID="REQ-AUTH-030" ISSUES="1" OPEN="1">
+    <actor>Administrator deploying the app to managed/enterprise devices, and the user of such a device</actor>
+    <action>Push a managed app configuration (e.g. Android Enterprise/AppConfig, Apple's Managed App Configuration) specifying a homeserver and related settings through the device's MDM</action>
+    <goal>A managed device launches the app already pointed at the organization's homeserver, without the user having to enter it manually</goal>
+    <verify>Using an MDM console, push a managed configuration containing a homeserver URL to an enrolled device; install and open the app on that device; verify the login screen is pre-filled with, or the app auto-connects to, the configured homeserver instead of the default one.</verify>
+    <issues>#3090</issues>
+  </apply_managed_app_configuration_req>
+  <registration_reliably_reaches_main_interface_req ID="REQ-AUTH-033" ISSUES="0" OPEN="0">
+    <actor>New user who just submitted a successful registration on the registration form</actor>
+    <action>Waits for the app to finish the post-registration steps after tapping Create</action>
+    <goal>The app reliably lands on the main chat interface after a successful registration, on the first attempt — not only after killing and relaunching the app</goal>
+    <verify>Fresh install, register a new account against a real homeserver. Confirm server-side the account was created. Verify the app itself navigates to the room list within a bounded time (e.g. under the app's own network-timeout budget) without any further user action. If it does not, force-kill and relaunch the app and confirm it lands on the room list this time — the presence of that fallback path does not satisfy this requirement; the first attempt must succeed.</verify>
+    <issues>BareChat</issues>
+  </registration_reliably_reaches_main_interface_req>
+  <auth_login_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#24" reason="Admin API infrastructure, not user-facing"/>
+    <issue ID="#104" reason="Debug build-specific error, not reproducible in release"/>
+    <issue ID="#106" reason="Hive database error, storage implementation detail"/>
+    <issue ID="#108" reason="Flatpak platform-specific freeze, likely upstream issue"/>
+    <issue ID="#119" reason="HiveError during login, internal storage error not user requirement"/>
+    <issue ID="#125" reason="presence/last-seen timestamp calculation is not a core login/auth feature"/>
+    <issue ID="#266" reason="sync/presence logic is not a login/authentication feature"/>
+    <issue ID="#769" reason="SQLite segmentation fault on Linux, platform-specific crash"/>
+    <issue ID="#921" reason="Window decorations on Wayland/KDE, platform cosmetic issue"/>
+    <issue ID="#973" reason="File not found 404, vague error with no context or requirement"/>
+    <issue ID="#994" reason="Generic error widget issue, no specific user requirement"/>
+    <issue ID="#996" reason="Generic error widget issue, no specific user requirement"/>
+    <issue ID="#1548" reason="Material widget not found, build or theming issue, no user requirement"/>
+    <issue ID="#1692" reason="Vague feature request without specific requirements"/>
+    <issue ID="#2253" reason="Vague report ('freezing') with no context or reproduction steps"/>
+    <issue ID="#2824" reason="Vague issue title without actionable details"/>
+  </auth_login_noise>
+</auth_login_area>

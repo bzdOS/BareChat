@@ -685,7 +685,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} 邀請您使用 FluffyChat\n1. 安裝 FluffyChat：https://fluffychat.im\n2. 登入或註冊\n3. 打開該邀請網址：\n{link}",
+    "inviteText": "{username} 邀請您使用 BareChat\n1. 安裝 BareChat：https://barechat.im\n2. 登入或註冊\n3. 打開該邀請網址：\n{link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -832,7 +832,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 來自 FluffyChat 的新訊息",
+    "newMessageInFluffyChat": "💬 來自 BareChat 的新訊息",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2437,5 +2437,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "剛剛",
+    "minutesAgo": "{count, plural, =1{{count}分鐘前} other{{count}分鐘前}}",
+    "hoursAgo": "{count, plural, =1{{count}小時前} other{{count}小時前}}",
+    "daysAgo": "{count, plural, =1{{count}天前} other{{count}天前}}",
+    "todayAt": "今天 {time}",
+    "yesterdayAt": "昨天 {time}"
 }

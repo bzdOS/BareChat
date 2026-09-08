@@ -1845,5 +1845,11 @@
     "@areGuestsAllowedToJoin": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "अभी अभी",
+    "minutesAgo": "{count, plural, =1{{count} मिनट पहले} other{{count} मिनट पहले}}",
+    "hoursAgo": "{count, plural, =1{{count} घंटे पहले} other{{count} घंटे पहले}}",
+    "daysAgo": "{count, plural, =1{{count} दिन पहले} other{{count} दिन पहले}}",
+    "todayAt": "आज {time}",
+    "yesterdayAt": "कल {time}"
 }

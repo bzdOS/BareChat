@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-License-Identifier: AGPL-3.0-or-later
 package im.barechat
 
 import io.flutter.embedding.android.FlutterFragmentActivity

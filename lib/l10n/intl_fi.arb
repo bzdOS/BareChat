@@ -1,6 +1,6 @@
 {
     "repeatPassword": "Salasana uudelleen",
-    "about": "Tietoa FluffyChatista",
+    "about": "Tietoa BareChatista",
     "@about": {
         "type": "String",
         "placeholders": {}
@@ -638,7 +638,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} kutsui sinut FluffyChattiin.\n1. Viereaile sivulla: https://fluffychat.im ja asenna sovellus\n2. Rekisteröidy tai kirjaudu sisään\n3. Avaa kutsulinkki:\n{link}",
+    "inviteText": "{username} kutsui sinut BareChattiin.\n1. Viereaile sivulla: https://barechat.im ja asenna sovellus\n2. Rekisteröidy tai kirjaudu sisään\n3. Avaa kutsulinkki:\n{link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -1837,7 +1837,7 @@
     "foregroundServiceRunning": "Tämä ilmoitus näkyy etualapalvelun ollessa käynnissä.",
     "newSpace": "Uusi tila",
     "screenSharingTitle": "ruudunjako",
-    "screenSharingDetail": "Jaat ruutuasi FluffyChatissä",
+    "screenSharingDetail": "Jaat ruutuasi BareChatissä",
     "hugContent": "{senderName} halaa sinua",
     "@hugContent": {
         "type": "String",
@@ -2465,5 +2465,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "hetki sitten",
+    "minutesAgo": "{count, plural, =1{{count} min sitten} other{{count} min sitten}}",
+    "hoursAgo": "{count, plural, =1{{count} t sitten} other{{count} t sitten}}",
+    "daysAgo": "{count, plural, =1{{count} pv sitten} other{{count} pv sitten}}",
+    "todayAt": "Tänään klo {time}",
+    "yesterdayAt": "Eilen klo {time}"
 }

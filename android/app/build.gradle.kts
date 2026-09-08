@@ -15,6 +15,11 @@ if (file("google-services.json").exists()) {
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") // For flutter_local_notifications // Workaround for: https://github.com/MaikuB/flutter_local_notifications/issues/2286
     implementation("androidx.core:core-ktx:1.17.0") // For Android Auto
+    // Builds native/barechat_core (this project's own Rust/matrix-sdk core)
+    // for every Android ABI via Cargokit and bundles the resulting
+    // libbarechat_core.so as a jniLibs dependency. See
+    // android/rust_builder/build.gradle.
+    implementation(project(":rust_builder"))
     // REQ-PLAT-039: real fold/hinge posture (FoldingFeature state +
     // orientation) for AdaptiveChatShell — see MainActivity.kt's
     // "im.barechat/fold_state" channel and
@@ -105,7 +110,25 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            // Deliberately three ABIs, not four: armeabi-v7a (32-bit ARM,
+            // still the floor per minSdk 24's plugin constraints below),
+            // arm64-v8a (64-bit ARM, the vast majority of real devices), and
+            // x86_64 (Chromebooks and 64-bit emulators/desktops — Play
+            // delivers per-device from the appbundle, so this ABI costs
+            // nothing to users who don't need it). `x86` (32-bit x86) is
+            // excluded on purpose: real devices shipping it are essentially
+            // extinct, only stale emulator images use it, and this project's
+            // own native core (native/barechat_core, built via cargokit) is
+            // only ever built for the ABIs passed to `flutter build
+            // ... --target-platform` in .github/workflows/main_deploy.yaml
+            // and release.yaml — those must list exactly these three, or the
+            // AAB/APK ends up with an ABI split whose libbarechat_core.so is
+            // simply missing and crashes at load on that device. See
+            // ROADMAP.md / commit history for the 2026-08-28 measurement
+            // that found the release build shipping fewer ABIs of
+            // libbarechat_core.so than the debug build for exactly this
+            // reason (the flag and this list had drifted apart).
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
         }
     }
 

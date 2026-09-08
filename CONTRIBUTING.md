@@ -1,83 +1,114 @@
+<!-- SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
-SPDX-FileCopyrightText: 2019-Present Christian Kußowski
-SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
 
 SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 
-# Contributing to FluffyChat
-Contributions are always welcome. Yet we might lack manpower to review all of them in time.
+# Contributing to BareChat
 
-To improve the process please make sure that you read the following guidelines carefully:
+Contributions are welcome. Review capacity is limited, so the guidelines below
+exist to make a pull request cheap to review rather than to add ceremony.
 
-## Contributing Guidelines
+Start with [`README.md`](README.md) for the build, and [`HANDOFF.md`](HANDOFF.md)
+for the architecture — especially the FFI conventions, which are easy to get
+subtly wrong.
 
-1. Always create a Pull Request for any changes.
-2. Usage of LLMs to generate code or documentation is strictly prohibited.
-3. Whenever possible please make sure that your Pull Request only contains **one** commit. Cases where multiple commits make sense are very rare.
-4. Do not add merge commits. Use rebases.
-5. Every Pull Request should change only one thing. For bigger changes it is often better to split them up in multiple Pull Requests.
-6. [Sign your commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
-7. Format the commit message as [Conventional Commits](https://www.conventionalcommits.org).
-8. For bigger or complex changes (more than a couple of code lines) write an issue or refer to an existing issue and ask for approval from the maintainers (@krille-chan) **before** starting to implement it. This way you reduce the risk that your Pull Request get's declined.
-9. Prefer simple and easy to maintain solutions over complexity and fancy ones.
+## Pull requests
 
-# Code Style
+1. Always open a pull request; don't push to `main`.
+2. One pull request should change **one** thing. Split large changes up.
+3. Prefer few, meaningful commits with [Conventional Commits](https://www.conventionalcommits.org)
+   messages. Squash fixup noise before asking for review.
+4. Rebase rather than merging `main` into your branch.
+5. [Sign your commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+6. For anything beyond a few lines, open an issue first (or reference one) and
+   agree on the approach before implementing. This is the cheapest way to avoid
+   a declined pull request.
+7. Prefer the simple, maintainable solution over the clever one.
 
-FluffyChat tries to be as minimal as possible even in the code style. We try to keep the code clean, simple and easy to read. The source code of the app is under `/lib` with the main entry point `/lib/main.dart`.
+### On AI-assisted contributions
 
-<!-- editorconfig-checker-disable -->
-<!-- prettier-ignore-start -->
+Large parts of this codebase were written with LLM assistance, and there is no
+prohibition on using one. There *is* a hard requirement: you are responsible for
+every line you submit. That means you have read it, you can explain why it is
+correct, it is covered by a test where a test is possible, and you have actually
+run it. Unreviewed generated code, invented API calls, and tests written to pass
+rather than to check something will be rejected on sight — the same standard as
+unreviewed hand-written code, just easier to produce by accident.
 
-<!-- START doctoc generated TOC please keep comment here to allow auto update -->
-<!-- DON'T EDIT THIS SECTION, INSTEAD RE-RUN doctoc TO UPDATE -->
-**Table of Contents**
+## Claims and evidence
 
-- [Directory Structure:](#directory-structure)
-- [Separation of Controllers and Views](#separation-of-controllers-and-views)
-- [Formatting](#formatting)
-- [Code Analyzis](#code-analyzis)
+BareChat tracks what it actually does in [`requirements/`](requirements):
+`map/*.xml` states requirements as Actor–Action–Goal–Verify, `audit/*.xml` gives
+each a verdict with quoted evidence.
 
-<!-- END doctoc generated TOC please keep comment here to allow auto update -->
+If your change makes a requirement true, update its audit entry in the same pull
+request and regenerate:
 
-<!-- prettier-ignore-end -->
-<!-- editorconfig-checker-enable -->
+```bash
+python3 scripts/regen_features.py --write
+dart run tool/gen.dart
+```
 
-### Directory Structure:
+Two rules matter here:
 
+- **`implemented` means verified, not merely written.** Correct-looking code with
+  no evidence it works stays `missing`.
+- **There is no `partial` verdict.** If half a requirement holds and half does
+  not, split it into two requirements and answer each decisively.
 
-- /lib
-  - /config
-    - app_config.dart
-    - ...Constants, styles and other configurations
-  - /utils
-    - handy_function.dart
-    - ...Helper functions and extensions
-  - /pages
-    - /chat
-      - chat.dart
-      - chat_view.dart
-    - /chat_list
-      - chat_list.dart
-      - chat_list_view.dart
-    - ...The pages of the app separated in Controllers and Views
-  - /widgets
-    - /layouts
-    - ...Custom widgets created for this project
-  - main.dart
+## Code style
 
+BareChat aims to be minimal, in the code as much as in the UI. Keep it clean,
+simple, and readable.
 
-Most of the business model is in the Matrix Dart SDK. We try to not keep a model inside of the source code but extend it under `/utils`.
+### Directory structure
 
-### Separation of Controllers and Views
+```
+lib/
+├─ barechat/               new code goes here
+│  ├─ backend/             the FFI boundary — every call into Rust
+│  ├─ features/            feature logic (deep links, push, media, …)
+│  ├─ ui/                  BareChat's own screens and widgets
+│  └─ generated/           generated — never hand-edit
+├─ config/                 constants, styles, configuration
+├─ utils/                  helpers and extensions
+├─ pages/                  screens inherited from FluffyChat (Controller + View pairs)
+├─ widgets/                shared widgets
+└─ main.dart
 
-We split views and controller logic with stateful widgets as controller where the build method just builds a stateless widget which receives the state as the only parameter. A common controller would look like this:
+native/barechat_core/      the Rust crate (cdylib over matrix-rust-sdk)
+test/barechat/             tests for the BareChat layer
+```
+
+New code belongs under `lib/barechat/`. The directories outside it are inherited
+from FluffyChat and are being replaced progressively; edit them when a change
+genuinely belongs there, not as the default.
+
+The business model lives in `matrix-rust-sdk`, reached through
+`lib/barechat/backend/`. Do not build a second Matrix model in Dart — extend the
+backend boundary instead.
+
+### The FFI boundary
+
+Every call into Rust goes through `lib/barechat/backend/`. Rust owns all
+long-running work (sync, sends, uploads) as jobs; Dart starts a job and polls for
+completion. No Rust code runs on Dart's main isolate, and no Dart callback is
+ever invoked from a Rust thread. Adding a feature that needs new native
+behaviour means adding a job, not a callback — see `HANDOFF.md`.
+
+### Separation of controllers and views
+
+Inherited pages split view and controller logic: a stateful widget is the
+controller, and its `build` returns a stateless view that receives the state as
+its only parameter.
 
 ```dart
-// /lib/controller/enter_name_controller.dart
-import 'package:flutter/material.dart';
-
+// /lib/pages/enter_name/enter_name.dart
 class EnterName extends StatefulWidget {
+  const EnterName({super.key});
+
   @override
   EnterNameController createState() => EnterNameController();
 }
@@ -86,14 +117,12 @@ class EnterNameController extends State<EnterName> {
   final TextEditingController textEditingController = TextEditingController();
   String name = 'Unknown';
 
-  /// Changes the name with the content in the textfield. If the textfield is
-  /// empty, this breaks up and displays a SnackBar.
+  /// Changes the name to the content of the text field. If the field is empty,
+  /// this breaks off and shows a SnackBar.
   void setNameAction() {
     if (textEditingController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('You have not entered your name'),
-        ),
+        const SnackBar(content: Text('You have not entered your name')),
       );
       return;
     }
@@ -105,75 +134,67 @@ class EnterNameController extends State<EnterName> {
 }
 ```
 
-So we have a controller for a `EnterName` view which as a `TextEditingController`, a state `name` and an action `void setNameAction()`. Actions must always be methods of a type, that we dont need to pass parameters in the corresponding view class and must have dartdoc comments.
-
-The view class could look like this:
-
 ```dart
-// /lib/views/enter_name_view.dart
-import 'package:flutter/material.dart';
-
+// /lib/pages/enter_name/enter_name_view.dart
 class EnterNameView extends StatelessWidget {
   final EnterNameController controller;
 
-  const EnterNameView(this.controller, {Key key}) : super(key: key);
+  const EnterNameView(this.controller, {super.key});
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Your name: ${controller.name}'),
-      ),
+      appBar: AppBar(title: Text('Your name: ${controller.name}')),
       body: Center(
-        child: TextField(
-          controller: controller.textEditingController,
-        ),
+        child: TextField(controller: controller.textEditingController),
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: controller.setNameAction,
-        child: Icon(Icons.save),
+        child: const Icon(Icons.save),
       ),
     );
   }
 }
 ```
 
-Views should just contain code which describes the view. All other parameters or logic should be in the controller. The job of the view class is just to take the current state and build the widget tree and pipe the callbacks back. If there is any calulation necessary which is not solveable as a simple if-else or switch statement, it should be done in an external helper function unter `/lib/utils/`.
+A view describes the view: it takes the current state, builds the widget tree,
+and pipes callbacks back. Anything more involved than an `if`/`switch` belongs in
+the controller or a helper under `lib/utils/`. Actions are methods on the
+controller — so the view never has to pass parameters — and carry dartdoc
+comments.
 
-All file names must be lower_snake_case. All views must have a `View` suffix and all controller must have a `Controller` suffix. Widgets may have a controller too but they should pass the callbacks back to the view where possible. Calling one line methods directly in the view is only recommended if there is no need to pass a parameter.
+File names are `lower_snake_case`. Views end in `View`, controllers in
+`Controller`.
 
-To perform an action on state initialization we use the initState method:
-```dart
-@override
-  void initState() {
-    // TODO: implement initState
-    super.initState();
-  }
+### Formatting and analysis
+
+```bash
+dart format lib test
+flutter analyze lib/barechat/
 ```
 
-And the dispose method to perform an action on disposing:
-```dart
-@override
-  void dispose() {
-    // TODO: implement dispose
-    super.dispose();
-  }
+Formatting is not optional, and new code must not add analyzer errors or
+warnings. Static analysis uses [flutter_lints](https://pub.dev/packages/flutter_lints)
+plus the extra rules in `analysis_options.yaml`.
+
+### Licensing headers
+
+The repository is [REUSE](https://reuse.software/)-compliant: every file carries
+`SPDX-FileCopyrightText` and `SPDX-License-Identifier` headers. New files need
+them too. Do not remove or rewrite existing copyright lines — AGPL-3.0-or-later
+requires them to be preserved.
+
+## Tests
+
+```bash
+flutter test
+cargo test --manifest-path native/barechat_core/Cargo.toml
 ```
 
-To run code after the widget was created first we use the WidgetBindings in the initState:
-```dart
-@override
-  void initState() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Do something when build is finished
-    });
-    super.initState();
-  }
+A change to behaviour needs a test that would fail without it. Integration tests
+need Docker:
+
+```bash
+./scripts/prepare_integration_test.sh
+flutter test integration_test/mobile_test.dart
 ```
-
-### Formatting
-
-We do not allow code with wrong formatting. Please run `flutter format lib` if your IDE doesn't do this automatically.
-
-### Code Analyzis
-
-We do not allow codes with dart errors or warnings. We use the [flutter_lints](https://pub.dev/packages/flutter_lints) package for static code analysis with additional rules under `analysis_options.yaml`.

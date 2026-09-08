@@ -690,7 +690,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} ti ha invitato/a a FluffyChat.\n1. Visita fluffychat.im e installa l'applicazione\n2. Iscriviti o accedi\n3. Apri il collegamento di invito: \n {link}",
+    "inviteText": "{username} ti ha invitato/a a BareChat.\n1. Visita barechat.im e installa l'applicazione\n2. Iscriviti o accedi\n3. Apri il collegamento di invito: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -837,7 +837,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 Nuovo messaggio in FluffyChat",
+    "newMessageInFluffyChat": "💬 Nuovo messaggio in BareChat",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2449,5 +2449,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "proprio ora",
+    "minutesAgo": "{count, plural, =1{{count} min fa} other{{count} min fa}}",
+    "hoursAgo": "{count, plural, =1{{count} h fa} other{{count} h fa}}",
+    "daysAgo": "{count, plural, =1{{count} gg fa} other{{count} gg fa}}",
+    "todayAt": "Oggi alle {time}",
+    "yesterdayAt": "Ieri alle {time}"
 }

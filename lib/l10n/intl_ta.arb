@@ -2505,5 +2505,11 @@
     "@unlock": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "இப்போதுதான்",
+    "minutesAgo": "{count, plural, =1{{count} நிமிடங்களுக்கு முன்பு} other{{count} நிமிடங்களுக்கு முன்பு}}",
+    "hoursAgo": "{count, plural, =1{{count} மணி நேரத்திற்கு முன்பு} other{{count} மணி நேரத்திற்கு முன்பு}}",
+    "daysAgo": "{count, plural, =1{{count} நாட்களுக்கு முன்பு} other{{count} நாட்களுக்கு முன்பு}}",
+    "todayAt": "இன்று {time}",
+    "yesterdayAt": "நேற்று {time}"
 }

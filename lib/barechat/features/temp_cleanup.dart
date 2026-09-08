@@ -1,0 +1,56 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/// purpose: Sweeps orphaned temp files BareChat itself writes outside its
+/// own managed caches (REQ-MEDIA-031, issue #2592: "temp files ... orphaning
+/// in the system temp directory and consuming disk space").
+///
+/// Right now that's specifically the per-room notification-avatar JPEGs
+/// sync_usecase.dart's `_avatarAttachmentPath()` writes to the system temp
+/// dir for iOS/macOS's notification-attachment API (which needs a file
+/// path, not raw bytes). Those are overwritten in place per room (not
+/// accumulated per notification), so they don't grow unboundedly the way
+/// the encrypted-media decrypt cache did before
+/// `BareChatBackend.pruneMediaCache` — but they're never deleted either: a
+/// room that's muted, left, or deleted keeps its avatar file in the shared
+/// system temp directory forever otherwise.
+import 'dart:io';
+
+class TempCleanup {
+  TempCleanup._();
+
+  static final RegExp _avatarFileName = RegExp(r'^bc_avatar_-?\d+\.jpg$');
+
+  /// Deletes any `bc_avatar_<hash>.jpg` file in [dir] whose last-modified
+  /// time is older than [maxAge]. Returns the number of files removed.
+  /// Best-effort: a failure to list, stat, or delete is swallowed rather
+  /// than thrown — this is opportunistic maintenance, not something a
+  /// caller should have to handle failing.
+  static Future<int> pruneNotificationAvatars(
+    Directory dir, {
+    Duration maxAge = const Duration(days: 7),
+  }) async {
+    var removed = 0;
+    try {
+      final cutoff = DateTime.now().subtract(maxAge);
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = entity.uri.pathSegments.isEmpty ? '' : entity.uri.pathSegments.last;
+        if (!_avatarFileName.hasMatch(name)) continue;
+        try {
+          final stat = await entity.stat();
+          if (stat.modified.isBefore(cutoff)) {
+            await entity.delete();
+            removed++;
+          }
+        } catch (_) {
+          // Skip files we can't stat/delete (permissions, race with
+          // another process writing it) — best effort.
+        }
+      }
+    } catch (_) {
+      // dir.list() itself failing (doesn't exist, no permission) is fine —
+      // there's nothing to prune.
+    }
+    return removed;
+  }
+}

@@ -1337,7 +1337,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username} شما را به فلافی‌چت دعوت کرد.\n۱. به fluffychat.im بروید و برنامه را نصب کنید\n۲. ثبت‌نام کنید یا وارد شوید\n۳. پیوند دعوت را باز کنید:\n {link}",
+    "inviteText": "{username} شما را به فلافی‌چت دعوت کرد.\n۱. به barechat.im بروید و برنامه را نصب کنید\n۲. ثبت‌نام کنید یا وارد شوید\n۳. پیوند دعوت را باز کنید:\n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -2512,5 +2512,11 @@
                 "type": "int"
             }
         }
-    }
+    },
+    "justNow": "همین الان",
+    "minutesAgo": "{count, plural, =1{{count} دقیقه پیش} other{{count} دقیقه پیش}}",
+    "hoursAgo": "{count, plural, =1{{count} ساعت پیش} other{{count} ساعت پیش}}",
+    "daysAgo": "{count, plural, =1{{count} روز پیش} other{{count} روز پیش}}",
+    "todayAt": "امروز ساعت {time}",
+    "yesterdayAt": "دیروز ساعت {time}"
 }

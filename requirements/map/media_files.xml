@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the media_files area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<media_files_area>
+  <preview_and_render_media_urls_req ID="REQ-MEDIA-001" ISSUES="2" OPEN="0">
+    <actor>User viewing a message containing a media URL</actor>
+    <action>View or interact with a media preview in the chat</action>
+    <goal>See a preview thumbnail or player for the media without leaving the chat</goal>
+    <verify>Share a URL to an image or video in a chat; a preview appears inline before the message. Click it; media opens in viewer or player.</verify>
+    <issues>#18, #637</issues>
+  </preview_and_render_media_urls_req>
+  <support_audio_playback_req ID="REQ-MEDIA-002" ISSUES="4" OPEN="0">
+    <actor>User receiving an audio file in chat</actor>
+    <action>Play the audio file directly in the app</action>
+    <goal>Listen to voice messages and audio attachments without leaving the chat</goal>
+    <verify>Send an audio recording (WAV, MP3) to a chat; an in-app player appears with play/pause controls.</verify>
+    <issues>#46, #73, #587, #1682</issues>
+  </support_audio_playback_req>
+  <upload_video_messages_req ID="REQ-MEDIA-003" ISSUES="6" OPEN="1">
+    <actor>User composing a message</actor>
+    <action>Select and send a video file from their device</action>
+    <goal>Share video content in high quality, including 4K and slow-motion videos from mobile devices</goal>
+    <verify>On iOS, select a 4K or slo-mo video from the camera roll and upload it to a chat; it uploads successfully and recipients can view it.</verify>
+    <issues>#70, #141, #1565, #2074, #2182, #2425</issues>
+  </upload_video_messages_req>
+  <close_image_viewer_by_click_req ID="REQ-MEDIA-004" ISSUES="1" OPEN="0">
+    <actor>User viewing a full-screen image on desktop</actor>
+    <action>Click on the background area to close the image viewer</action>
+    <goal>Quickly exit image view without using keyboard or finding a close button</goal>
+    <verify>Open an image in fullscreen on desktop; click the dark background area around it; the image viewer closes and returns to the chat.</verify>
+    <issues>#79</issues>
+  </close_image_viewer_by_click_req>
+  <paste_upload_images_from_sources_req ID="REQ-MEDIA-005" ISSUES="5" OPEN="1">
+    <actor>User composing a message</actor>
+    <action>Paste an image from clipboard or select from file picker, maintaining consistent UX</action>
+    <goal>Easily share images using multiple input methods without confusion about where to tap or paste</goal>
+    <verify>Paste an image from clipboard and send it; also upload an image via avatar picker and send; both flows complete successfully with clear, consistent UI.</verify>
+    <issues>#110, #203, #254, #915, #1973</issues>
+  </paste_upload_images_from_sources_req>
+  <display_images_without_flicker_req ID="REQ-MEDIA-006" ISSUES="1" OPEN="0">
+    <actor>User viewing a message with an image attachment</actor>
+    <action>Scroll the chat to reveal or load an image</action>
+    <goal>See each image appear once and stay in place, rather than blanking and redrawing while the timeline scrolls</goal>
+    <verify>Load a chat with several images; scroll through messages; images appear without flashing or flickering.</verify>
+    <issues>#200</issues>
+  </display_images_without_flicker_req>
+  <support_image_file_formats_req ID="REQ-MEDIA-007" ISSUES="3" OPEN="0">
+    <actor>User receiving or viewing images</actor>
+    <action>Display images in various modern formats</action>
+    <goal>Support JPEG XL and other modern image formats</goal>
+    <verify>Upload a JPEG XL image; it displays with full color range and proper aspect ratio without distortion or placeholder artifacts.</verify>
+    <issues>#547, #982, #299</issues>
+  </support_image_file_formats_req>
+  <render_images_full_display_width_req ID="REQ-MEDIA-008" ISSUES="1" OPEN="0">
+    <actor>User viewing images in desktop chat</actor>
+    <action>Open or scroll past an image in the message list</action>
+    <goal>See images scale to fill the available chat width on large desktop displays</goal>
+    <verify>Open the chat on desktop at full width; view a message with an image; the image expands to the full chat width, not constrained to a small thumbnail size.</verify>
+    <issues>#553</issues>
+  </render_images_full_display_width_req>
+  <!-- Narrowed 2026-08-19: this ID's own original verify clause bundled a
+       thumbnail claim and a playback claim. The thumbnail half is the exact
+       same underlying "no desktop video thumbnail" gap REQ-MEDIA-040
+       already fully owns (across all video formats, not just WebM) — so
+       rather than minting a third, redundant ID for the same gap, this
+       entry's verify was narrowed to just the playback claim (now genuinely
+       met on every platform this app ships) and the thumbnail claim is
+       tracked exclusively under REQ-MEDIA-040 going forward. This repo's
+       own map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists — see HANDOFF.md. -->
+  <playback_webm_video_format_req ID="REQ-MEDIA-009" ISSUES="1" OPEN="0">
+    <actor>User receiving a WebM-format video</actor>
+    <action>Play the video in the app</action>
+    <goal>Watch WebM videos with proper rendering and playback without display errors</goal>
+    <verify>Send a WebM video file to a chat; playback shows no distortion or error widgets (on any platform, either via a native decoder or a graceful external-player fallback when none exists).</verify>
+    <issues>#610</issues>
+  </playback_webm_video_format_req>
+  <fullscreen_video_viewing_with_controls_req ID="REQ-MEDIA-010" ISSUES="5" OPEN="2">
+    <actor>User watching a video in fullscreen mode</actor>
+    <action>View and control video playback, including adjusting speed and navigating back</action>
+    <goal>Watch videos at preferred speed with working back navigation and no UI popover interference</goal>
+    <verify>Play a video fullscreen; adjust playback speed via bottomsheet on the video, not the chat list. Press back; video closes and returns to chat. Switch orientation; video adjusts without crashes.</verify>
+    <issues>#667, #690, #916, #979, #1809</issues>
+  </fullscreen_video_viewing_with_controls_req>
+  <video_display_with_theme_integration_req ID="REQ-MEDIA-011" ISSUES="1" OPEN="0">
+    <actor>User viewing videos in chat</actor>
+    <action>View videos in the chat timeline with proper sizing</action>
+    <goal>See videos render with proper styling that integrates with the app's theme</goal>
+    <verify>View a chat with videos; videos display at appropriate sizes and integrate visually without gaps or misalignment.</verify>
+    <issues>#180</issues>
+  </video_display_with_theme_integration_req>
+  <restore_wallpaper_customization_req ID="REQ-MEDIA-012" ISSUES="2" OPEN="0">
+    <actor>User personalizing the app appearance</actor>
+    <action>Set a custom image or wallpaper as chat background</action>
+    <goal>Customize the visual appearance of chat backgrounds using images, with the chosen wallpaper taking effect immediately and staying set</goal>
+    <verify>Access app settings; find and set a custom wallpaper image for chat backgrounds; verify the chat immediately displays the wallpaper behind messages. Close and reopen the app (or leave the chat and return to it); verify the wallpaper is still applied rather than reverting to the default background.</verify>
+    <issues>#783, #282</issues>
+  </restore_wallpaper_customization_req>
+  <save_received_media_req ID="REQ-MEDIA-013" ISSUES="2" OPEN="0">
+    <actor>A user</actor>
+    <action>receives an image or video and opens the share/save menu</action>
+    <goal>can save the media to their device without error</goal>
+    <verify>Receive a photo or video, open the context menu or download action, and confirm it saves to the device storage.</verify>
+    <issues>#1908, #694</issues>
+  </save_received_media_req>
+  <paste_media_on_mobile_req ID="REQ-MEDIA-014" ISSUES="1" OPEN="0">
+    <actor>A mobile user</actor>
+    <action>copies an image from their photo gallery and pastes it into the chat input</action>
+    <goal>the image pastes successfully and appears as a draft attachment</goal>
+    <verify>On iOS, copy an image from the Photos app, return to the chat, and paste it into the message input box.</verify>
+    <issues>#1573</issues>
+  </paste_media_on_mobile_req>
+  <copy_paste_media_desktop_req ID="REQ-MEDIA-015" ISSUES="2" OPEN="0">
+    <actor>A desktop user</actor>
+    <action>copies images or other media files from their file manager or clipboard and pastes them into chat</action>
+    <goal>media pastes directly into the message input as an attachment</goal>
+    <verify>On desktop, copy an image file, switch to the app, and paste it into the message input field.</verify>
+    <issues>#1664, #25</issues>
+  </copy_paste_media_desktop_req>
+  <zoom_images_on_tap_req ID="REQ-MEDIA-016" ISSUES="1" OPEN="1">
+    <actor>A user viewing a photo</actor>
+    <action>uses pinch-to-zoom gesture on an image in the media viewer</action>
+    <goal>pinch an image in to full detail and back out, with the zoom tracking the fingers and staying at the scale where the pinch ends</goal>
+    <verify>Open an image in the media viewer, perform a two-finger pinch gesture, and confirm it zooms in and out consistently.</verify>
+    <issues>#1632</issues>
+  </zoom_images_on_tap_req>
+  <load_user_profile_images_req ID="REQ-MEDIA-017" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>views a room or user profile</action>
+    <goal>the profile picture or room avatar loads successfully and remains cached</goal>
+    <verify>Open a room or user profile and confirm the avatar image appears without placeholder artifacts; navigate away and back to verify caching.</verify>
+    <issues>#1917</issues>
+  </load_user_profile_images_req>
+  <display_video_correct_aspect_ratio_req ID="REQ-MEDIA-018" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>opens a received video in the media viewer</action>
+    <goal>the video displays at its correct aspect ratio, not squeezed or distorted</goal>
+    <verify>Receive and open a video; visually confirm it fills the screen proportionally without stretching, letterboxing, or pillarboxing incorrectly.</verify>
+    <issues>#1962</issues>
+  </display_video_correct_aspect_ratio_req>
+  <hide_video_playback_controls_req ID="REQ-MEDIA-019" ISSUES="1" OPEN="0">
+    <actor>A user watching a video</actor>
+    <action>opens a video in fullscreen or maximized view</action>
+    <goal>playback controls (play, pause, timeline) are hidden initially and appear only on tap</goal>
+    <verify>Open a video and confirm that playback controls are not visible until tapped; tapping again hides them.</verify>
+    <issues>#1824</issues>
+  </hide_video_playback_controls_req>
+  <share_media_to_correct_room_req ID="REQ-MEDIA-020" ISSUES="2" OPEN="0">
+    <actor>A user</actor>
+    <action>uses the system share sheet to send a file or image to the app</action>
+    <goal>the app opens with a room/chat selection dialog, not defaulting to an arbitrary previously-viewed room</goal>
+    <verify>Share a file from another app to BareChat; confirm a dialog appears to choose the destination room, and it does not default to the last open chat.</verify>
+    <issues>#1742, #971</issues>
+  </share_media_to_correct_room_req>
+  <disable_auto_image_display_req ID="REQ-MEDIA-021" ISSUES="1" OPEN="1">
+    <actor>A user on a slow or metered connection</actor>
+    <action>adjusts app settings</action>
+    <goal>can disable automatic image preview loading in chats</goal>
+    <verify>Open app settings, find an image or media display option, toggle to disable auto-load, return to a chat with images, and confirm they do not load automatically.</verify>
+    <issues>#1747</issues>
+  </disable_auto_image_display_req>
+  <rename_image_files_correctly_req ID="REQ-MEDIA-022" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>sends multiple images with the same name and the app creates a duplicate with a modified filename</action>
+    <goal>the filename stem is incremented (e.g., 'photo.jpg' becomes 'photo_1.jpg'), not the file suffix</goal>
+    <verify>Send an image named 'photo.jpg' twice; confirm the second is saved or named 'photo_1.jpg' (not 'photo.jpg_1' or 'photo_jpg.jpg').</verify>
+    <issues>#1717</issues>
+  </rename_image_files_correctly_req>
+  <handle_special_chars_in_filenames_req ID="REQ-MEDIA-023" ISSUES="1" OPEN="0">
+    <actor>A Windows user</actor>
+    <action>sends or saves files with special characters like double quotes in the filename</action>
+    <goal>filenames are preserved or safely escaped without error</goal>
+    <verify>On Windows, send a file with a name containing double quotes (e.g., 'my"file.txt'); confirm it saves without corruption or filename errors.</verify>
+    <issues>#2001</issues>
+  </handle_special_chars_in_filenames_req>
+  <open_media_instead_of_saving_req ID="REQ-MEDIA-024" ISSUES="1" OPEN="1">
+    <actor>A user receiving a file</actor>
+    <action>taps a received file attachment</action>
+    <goal>the file opens in the default viewer instead of prompting to save</goal>
+    <verify>Receive a document or media file, tap it, and confirm it opens directly in an appropriate viewer app rather than asking to save it first.</verify>
+    <issues>#2009</issues>
+  </open_media_instead_of_saving_req>
+  <capture_photos_with_device_camera_req ID="REQ-MEDIA-025" ISSUES="2" OPEN="1">
+    <actor>A user composing a message</actor>
+    <action>Opens the attachment menu and selects the camera option to take a photo</action>
+    <goal>Capture a photo using the device camera and attach it to the outgoing message</goal>
+    <verify>Open message composition, tap the attachment/camera button, take a photo with the device camera, and verify the photo appears in the message composition field ready to send.</verify>
+    <issues>#2174, #2724</issues>
+  </capture_photos_with_device_camera_req>
+  <play_video_files_in_timeline_req ID="REQ-MEDIA-026" ISSUES="19" OPEN="5">
+    <actor>A user viewing messages</actor>
+    <action>Taps on a video file received or sent in the chat</action>
+    <goal>Play the video continuously with audio in sync, from where it is tapped in the timeline through to the end</goal>
+    <verify>Receive or send a video file in a chat, tap it in the timeline; verify a media player starts, plays continuously with audio output, and reaches the end without freezing or showing an error widget.</verify>
+    <issues>#1496, #1510, #1513, #1720, #1785, #1791, #1792, #1825, #1914, #1948, #941, #965, #2252, #1516, #1599, #1823, #2282, #2394, #2759</issues>
+  </play_video_files_in_timeline_req>
+  <strip_exif_and_metadata_from_images_req ID="REQ-MEDIA-027" ISSUES="3" OPEN="1">
+    <actor>A user sending a photo</actor>
+    <action>Selects an image to attach and sends it in a message</action>
+    <goal>Remove EXIF and metadata from the image to protect privacy before transmission</goal>
+    <verify>Send a photo with location metadata through the app, download the sent image on another device, use an EXIF reader to confirm location and other sensitive metadata is absent.</verify>
+    <issues>#2279, #2357, #257</issues>
+  </strip_exif_and_metadata_from_images_req>
+  <navigate_image_viewer_without_closing_chat_req ID="REQ-MEDIA-028" ISSUES="1" OPEN="1">
+    <actor>A user viewing an image in fullscreen</actor>
+    <action>Presses the back button or close gesture to exit the image viewer</action>
+    <goal>Return to the chat timeline without accidentally closing the chat itself</goal>
+    <verify>Open an image in fullscreen view, press back/close, and verify the chat timeline reappears rather than closing the app or chat.</verify>
+    <issues>#2495</issues>
+  </navigate_image_viewer_without_closing_chat_req>
+  <access_internal_media_library_req ID="REQ-MEDIA-029" ISSUES="1" OPEN="1">
+    <actor>A user organizing or reviewing media</actor>
+    <action>Opens the app's media library or gallery feature</action>
+    <goal>Browse and manage all images and videos previously shared or saved within the app</goal>
+    <verify>Open the app's media library feature and verify it displays a searchable list or grid of previously shared or saved images and videos with timestamps.</verify>
+    <issues>#2576</issues>
+  </access_internal_media_library_req>
+  <attach_files_to_message_composition_req ID="REQ-MEDIA-030" ISSUES="5" OPEN="2">
+    <actor>A user composing a message</actor>
+    <action>Opens the file picker from the attachment menu and selects a file</action>
+    <goal>Attach the file to an outgoing message so it is sent along with the text</goal>
+    <verify>Compose a message, tap the attachment button, select a file from device storage, and verify the file name and size appear in the composition field with a send option.</verify>
+    <issues>#2591, #1660, #1952, #1963, #2216</issues>
+  </attach_files_to_message_composition_req>
+  <clean_up_temporary_downloaded_files_req ID="REQ-MEDIA-031" ISSUES="1" OPEN="0">
+    <actor>The app managing local storage</actor>
+    <action>Downloads and caches media files, then removes them when no longer needed</action>
+    <goal>Prevent temporary .tmp files from orphaning in the system temp directory and consuming disk space</goal>
+    <verify>Download several media files in the app, fully exit the app, check the system temp directory with a file manager, and verify no FluffyChat .tmp files remain.</verify>
+    <issues>#2592</issues>
+  </clean_up_temporary_downloaded_files_req>
+  <display_animated_gif_format_req ID="REQ-MEDIA-032" ISSUES="2" OPEN="1">
+    <actor>A user receiving a message with a GIF</actor>
+    <action>Views a GIF file (including Tenor GIFs) in the chat</action>
+    <goal>See the animation play instead of a static frame</goal>
+    <verify>Download or receive a GIF file (including Tenor GIFs), open it in the chat, and verify it plays as an animation with multiple frames rather than showing only the first frame.</verify>
+    <issues>#2605, #2392</issues>
+  </display_animated_gif_format_req>
+  <paste_images_from_system_clipboard_req ID="REQ-MEDIA-033" ISSUES="2" OPEN="1">
+    <actor>A user composing a message on desktop or web</actor>
+    <action>Copies an image in another app, switches to FluffyChat, and pastes into the message</action>
+    <goal>Include a screenshot or copied image in a message without manually saving it first</goal>
+    <verify>Copy an image to system clipboard from another app, return to FluffyChat composition, paste (Ctrl+V or Cmd+V), and verify the image appears in the message ready to send.</verify>
+    <issues>#2687, #1564</issues>
+  </paste_images_from_system_clipboard_req>
+  <preview_and_control_media_display_in_timeline_req ID="REQ-MEDIA-034" ISSUES="1" OPEN="0">
+    <actor>A user reading a chat</actor>
+    <action>Toggles a setting to show or hide inline image and video previews</action>
+    <goal>Control whether images and videos display inline in the timeline (for bandwidth or privacy) or only as links</goal>
+    <verify>Open a chat with images and videos, toggle a "media preview" or "hide images" setting in preferences, and verify inline media display is enabled or disabled accordingly in the timeline.</verify>
+    <issues>#2887</issues>
+  </preview_and_control_media_display_in_timeline_req>
+  <open_pdf_documents_on_tap_req ID="REQ-MEDIA-035" ISSUES="3" OPEN="1">
+    <actor>A user receiving a PDF file</actor>
+    <action>Taps on a PDF attachment in a message</action>
+    <goal>Open the PDF in a document viewer to read it</goal>
+    <verify>Receive or send a PDF file, tap it in the chat, and verify it opens in a PDF reader application (default or user-configured).</verify>
+    <issues>#3038, #666, #1477</issues>
+  </open_pdf_documents_on_tap_req>
+  <dismiss_fullscreen_image_view_on_back_gesture_req ID="REQ-MEDIA-036" ISSUES="1" OPEN="0">
+    <actor>A user viewing an image in fullscreen on Android</actor>
+    <action>Performs the back gesture or swipe to close the fullscreen view</action>
+    <goal>Close the image viewer and return to the chat without leaving the app</goal>
+    <verify>Tap an image in the timeline to enter fullscreen on Android, perform the back gesture, and verify the fullscreen view closes and returns to the chat.</verify>
+    <issues>#3051</issues>
+  </dismiss_fullscreen_image_view_on_back_gesture_req>
+  <open_downloaded_files_from_download_manager_req ID="REQ-MEDIA-037" ISSUES="2" OPEN="1">
+    <actor>A user opening a media file after downloading</actor>
+    <action>Taps "Open file" in the download notification or download history</action>
+    <goal>Launch the appropriate application to view or interact with the downloaded file</goal>
+    <verify>Download a media file or document through the app, find it in the app's download history, tap "Open file", and verify the file opens in the correct application.</verify>
+    <issues>#3214, #3331</issues>
+  </open_downloaded_files_from_download_manager_req>
+  <share_and_forward_media_and_messages_req ID="REQ-MEDIA-038" ISSUES="5" OPEN="3">
+    <actor>A user sharing or forwarding media and messages</actor>
+    <action>Selects the share or forward option and sends a message or media file to other users or rooms</action>
+    <goal>Distribute media and messages to other chat participants across different rooms or direct messages</goal>
+    <verify>Select a message with a media attachment, tap "Share" or "Forward", choose a destination room or user, and verify the media is successfully forwarded intact without UI elements being obscured.</verify>
+    <issues>#2221, #2538, #3025, #708, #2512</issues>
+  </share_and_forward_media_and_messages_req>
+  <integrate_media_with_system_gallery_req ID="REQ-MEDIA-039" ISSUES="1" OPEN="0">
+    <actor>A user managing their photo library</actor>
+    <action>Opens the system gallery or file manager to browse media files</action>
+    <goal>Access photos, videos, and other media sent through the chat integrated with the device's native gallery application</goal>
+    <verify>Send or receive media files in a chat, then open the system gallery app and verify the BareChat media appears alongside other device media.</verify>
+    <issues>#174</issues>
+  </integrate_media_with_system_gallery_req>
+  <upload_video_thumbnails_req ID="REQ-MEDIA-040" ISSUES="1" OPEN="0">
+    <actor>A user uploading a video file on desktop</actor>
+    <action>Selects and uploads a video from the file picker</action>
+    <goal>Automatically generate and upload a thumbnail preview of the video for display in the chat timeline</goal>
+    <verify>On desktop, upload a video file and verify a thumbnail preview appears in the message before it is sent.</verify>
+    <issues>#518</issues>
+  </upload_video_thumbnails_req>
+  <share_screenshots_from_system_apps_req ID="REQ-MEDIA-041" ISSUES="2" OPEN="0">
+    <actor>A user taking screenshots on mobile or desktop</actor>
+    <action>Captures a screenshot and uses the system share menu to send it to BareChat</action>
+    <goal>Quickly share screenshots directly from the system screenshot tool without manual steps</goal>
+    <verify>Take a screenshot on iOS or use KDE screenshot manager on Linux, select BareChat from the share menu, and verify the screenshot is sent as a message.</verify>
+    <issues>#559, #1485</issues>
+  </share_screenshots_from_system_apps_req>
+  <select_multiple_attachments_req ID="REQ-MEDIA-042" ISSUES="1" OPEN="0">
+    <actor>A user composing a message with multiple files</actor>
+    <action>Opens the file picker and selects multiple images or files at once</action>
+    <goal>Attach several files in one action without reopening the picker each time</goal>
+    <verify>Open the file picker from the attachment menu, select multiple images, and verify they all appear as attachments in the composition field ready to send.</verify>
+    <issues>#725</issues>
+  </select_multiple_attachments_req>
+  <handle_image_orientation_req ID="REQ-MEDIA-043" ISSUES="1" OPEN="0">
+    <actor>A user uploading a photo from a mobile device</actor>
+    <action>Sends a photo that was taken in portrait or landscape orientation</action>
+    <goal>Display the image at the correct orientation without requiring manual rotation</goal>
+    <verify>Upload a photo taken in portrait or with auto-rotation, send it, and verify it displays in the correct orientation in the chat and when opened.</verify>
+    <issues>#1501</issues>
+  </handle_image_orientation_req>
+  <edit_image_captions_req ID="REQ-MEDIA-044" ISSUES="2" OPEN="1">
+    <actor>A user viewing images with text overlays or captions</actor>
+    <action>Views or edits the caption text associated with an image</action>
+    <goal>See and edit image captions or subtext displayed alongside or below the media</goal>
+    <verify>Upload an image with a caption, edit it in the message editor, and verify the caption text reflects the new text; view the image in the timeline and confirm the caption is visible.</verify>
+    <issues>#1584, #2305</issues>
+  </edit_image_captions_req>
+  <record_voice_messages_with_proper_audio_levels_req ID="REQ-MEDIA-045" ISSUES="1" OPEN="0">
+    <actor>A user recording a voice message</actor>
+    <action>Records audio or a voice message using the app's recording feature</action>
+    <goal>Capture voice audio at appropriate volume levels for clear playback</goal>
+    <verify>Record a voice message by speaking normally, send it, and have another user play it back to verify the volume is clear and audible without being distorted.</verify>
+    <issues>#1800</issues>
+  </record_voice_messages_with_proper_audio_levels_req>
+  <support_media_sending_on_web_req ID="REQ-MEDIA-046" ISSUES="1" OPEN="0">
+    <actor>A web user composing a message</actor>
+    <action>Attempts to attach or send files, images, videos, or audio via the web interface</action>
+    <goal>Support full media file attachment and sending on the web platform equivalent to mobile and desktop</goal>
+    <verify>Access the web version of BareChat, open the attachment menu, select a file or image, and verify it attaches and sends successfully.</verify>
+    <issues>#1842</issues>
+  </support_media_sending_on_web_req>
+  <edit_images_before_sending_req ID="REQ-MEDIA-047" ISSUES="2" OPEN="1">
+    <actor>A user preparing an image to send in a message</actor>
+    <action>Selects an image and opens an editor before sending</action>
+    <goal>Crop, rotate, adjust, or apply filters to an image within the app before sending it</goal>
+    <verify>Open the attachment menu and select an image, access a photo editor, make edits (crop or rotate), and verify the edited image appears in the composition field ready to send.</verify>
+    <issues>#2104, #2218</issues>
+  </edit_images_before_sending_req>
+  <media_files_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#1644" reason="generic error widget, no feature context"/>
+    <issue ID="#1665" reason="generic error widget logout, no feature context"/>
+    <issue ID="#1694" reason="meta offer for design work, not a user-facing requirement"/>
+    <issue ID="#1703" reason="generic error widget, no feature context"/>
+    <issue ID="#1748" reason="crash on logout with no attached feature context"/>
+    <issue ID="#1794" reason="antivirus false positive, not a user-facing requirement"/>
+    <issue ID="#1808" reason="generic error widget multi-user switching, no feature context"/>
+    <issue ID="#1833" reason="generic error widget, no feature context"/>
+    <issue ID="#1838" reason="generic error widget, no feature context"/>
+    <issue ID="#1841" reason="generic error widget, no feature context"/>
+    <issue ID="#1858" reason="generic error widget, no feature context"/>
+    <issue ID="#1921" reason="null pointer crash without feature context"/>
+    <issue ID="#1923" reason="meta complaint about closed issue, not a requirement"/>
+    <issue ID="#1932" reason="generic error widget, no feature context"/>
+    <issue ID="#1942" reason="generic error widget, no feature context"/>
+    <issue ID="#2459" reason="Bare title 'FluffyChat' with no labels or description, no identifiable requirement"/>
+    <issue ID="#2532" reason="Generic 'Bug report' title with no description of actual issue or user impact"/>
+    <issue ID="#2712" reason="Bare title 'Mr' with no labels or description, no identifiable requirement"/>
+    <issue ID="#2721" reason="Bare name 'Mr CHRISTOPHER MQADI' with no labels or description, no identifiable requirement"/>
+    <issue ID="#2933" reason="Cryptic error state 'InvalidStateError and wipe' with no user-facing requirement or context"/>
+    <issue ID="#2946" reason="Bare title 'Android App' with no labels or description, no identifiable requirement"/>
+    <issue ID="#2972" reason="Vague 'Server issues and bug' title with no labels or specific user-facing issue"/>
+    <issue ID="#3293" reason="Foreign word 'Abbruch' with no labels, context, or identifiable user-facing requirement"/>
+  </media_files_noise>
+  <recipient_views_uploaded_video_req ID="REQ-MEDIA-048" ISSUES="0" OPEN="0">
+    <actor>A second, genuinely independent recipient in a chat</actor>
+    <action>Downloads and plays a video another account uploaded (including a large 4K/slow-motion file)</action>
+    <goal>The video downloads and plays back correctly on the recipient's own device</goal>
+    <verify>Account A uploads a real 4K/slow-motion video into a shared room. Account B, a genuinely independent client, must download and play it back successfully.</verify>
+    <issues>BareChat</issues>
+  </recipient_views_uploaded_video_req>
+  <second_user_hears_clear_voice_message_req ID="REQ-MEDIA-049" ISSUES="0" OPEN="0">
+    <actor>A second, genuinely independent user receiving a voice message</actor>
+    <action>Plays back a voice message another account recorded and sent</action>
+    <goal>The audio is clear and undistorted, not just that recording-side AGC/echo-cancel/noise-suppress flags were passed to the recorder</goal>
+    <verify>Account A records and sends a voice message speaking normally. Account B, a genuinely independent client, plays it back and confirms the volume is clear and audible without distortion.</verify>
+    <issues>BareChat</issues>
+  </second_user_hears_clear_voice_message_req>
+  <second_device_confirms_exif_stripped_req ID="REQ-MEDIA-050" ISSUES="0" OPEN="0">
+    <actor>A second device receiving a photo</actor>
+    <action>Downloads a sent photo that originally had GPS/location metadata and inspects it with an EXIF reader</action>
+    <goal>Location and other sensitive metadata are genuinely absent from the received file, confirmed independently of the sender's own process</goal>
+    <verify>Send a photo with location metadata through the app. Download the sent image on another device. Use a real EXIF reader to confirm location and other sensitive metadata is absent.</verify>
+    <issues>BareChat</issues>
+  </second_device_confirms_exif_stripped_req>
+  <distinguish_file_picker_error_from_cancel_req ID="REQ-MEDIA-051" ISSUES="0" OPEN="0">
+    <actor>A user attaching a file from the composer's "Browse files…" entry on Linux (or any
+      desktop platform whose file dialog runs through the same portal-status codepath)</actor>
+    <action>Taps Composer → attachment → Files → "Send a file" → "Browse files…" at a moment
+      when the underlying file-chooser portal cannot complete the request (portal service
+      missing/crashed/misconfigured, denied, or any other non-zero portal response), versus
+      taps the same button and genuinely dismisses the native file dialog without picking
+      anything</action>
+    <goal>A real picker/portal failure is visibly reported to the user as a failure, and is never
+      silently identical, from the app's own perspective, to the user's own decision to cancel —
+      the two must be distinguishable in the app's behavior (a message, retry affordance, or log
+      entry the user or a developer can act on for the failure case) even though the underlying
+      plugin call returns the same `null` for both</goal>
+    <verify>On Linux, with the xdg-desktop-portal file-chooser service stopped or otherwise made
+      to return a non-zero portal response, tap Composer → attachment → Files → "Send a file" →
+      "Browse files…" and confirm the app surfaces a visible failure (not a silent no-op — no
+      portal process appearing and nothing logged is the defect this forbids). Separately, with
+      the portal healthy, tap the same button and press Escape/Cancel in the native dialog, and
+      confirm the app returns to the composer with no error message. The two runs must be
+      observably different to the user; neither may look like the other.</verify>
+    <issues>BareChat</issues>
+  </distinguish_file_picker_error_from_cancel_req>
+  <guard_unavailable_camera_capture_req ID="REQ-MEDIA-052" ISSUES="0" OPEN="0">
+    <actor>A user on a desktop platform (Linux or Windows) composing a chat message or a story</actor>
+    <action>Taps the "Camera"/"Take Photo" attachment option, on a platform where the running
+      image_picker backend has no camera delegate registered</action>
+    <goal>The camera option is either not offered at all on a platform where it cannot work, or
+      tapping it produces a handled, user-visible message instead of an unhandled exception/crash;
+      the app never presents a capability to the user that it knows in advance cannot succeed on
+      the current platform</goal>
+    <verify>On a Linux or Windows desktop build (no camera delegate registered), open the
+      composer's attachment sheet and confirm "Camera" either does not appear, or — if it does —
+      tapping it shows a clear "not supported on this platform" message with no unhandled
+      exception, no crash, and no frozen UI. Repeat from the "Post a story" screen's "Take Photo"
+      button. On a platform where a real camera delegate is registered (Android/iOS/macOS),
+      confirm capture still works.</verify>
+    <issues>BareChat</issues>
+  </guard_unavailable_camera_capture_req>
+</media_files_area>

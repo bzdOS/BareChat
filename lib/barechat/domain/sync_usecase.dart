@@ -1,0 +1,939 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+/// START_SYNC_USECASE
+/// purpose: Manages Matrix sync lifecycle — start, stop, error handling, notifications.
+/// Extracted from barechat_backend.dart to separate sync orchestration from backend init.
+/// END_SYNC_USECASE
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/domain/room_store.dart';
+import 'package:barechat/barechat/features/conversation_shortcuts.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_app_badger/flutter_app_badger.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Darwin (iOS/macOS) notification category id for quick actions (Reply /
+/// Mark as read, #228/#250/#294). Must match
+/// `PushUseCase.kMessageNotificationCategoryId` — not imported directly to
+/// avoid a domain→app import cycle (push_usecase.dart already imports
+/// barechat_backend.dart, which imports this file).
+const String _kMessageNotificationCategoryId = 'bc_message';
+/// Android/Darwin group key so all of BareChat's room notifications
+/// collapse/expand together in the tray (#61/#617/#242/#2763).
+const String _kNotificationGroupKey = 'chat.barechat.messages';
+/// Fixed id for the Android group-summary notification (never a valid
+/// `roomId.hashCode` collision target in practice — distinct id space).
+const int _kGroupSummaryId = 0x62435347; // 'bCSG'
+/// Cap on how many messages an expandable per-room notification shows before
+/// the oldest lines roll off (#61/#617/#242/#2763).
+const int _kMaxInboxLines = 8;
+/// SharedPreferences key for [SyncUseCase._knownLatestEvents]'s persisted
+/// form (REQ-PUSH-016, #1920/#1985/#2197). Without this, a full app restart
+/// forgets which events were already notified, so the very first poll after
+/// re-opening the app can re-show a notification for a message the user
+/// already saw and dismissed last session — exactly the duplicate the
+/// requirement asks to prevent.
+const String _kKnownLatestEventsPrefsKey = 'known_latest_notified_events';
+
+/// One accumulated, not-yet-shown message for a room's notification —
+/// REQ-PLAT-031 needs the sender attributed separately from the display
+/// text (rather than one pre-formatted "sender: body" string) to build a
+/// real Android `Person` per message for MessagingStyle notifications,
+/// which is what Android renders inside a Priority Conversation/bubble's
+/// content view.
+typedef _PendingMessage = ({String senderId, String senderName, String text, DateTime timestamp});
+
+/// purpose: Sync lifecycle manager. Emits room updates and error events.
+/// Uses the non-blocking Rust-side background sync loop: syncStart() spawns a
+/// tokio task in Rust, syncPoll() reads its latest result — the Dart UI never
+/// blocks on a long-running FFI call.
+///
+/// Incremental batches are merged into [RoomStore]; [rooms] is the merged list.
+class SyncUseCase {
+  final MatrixBackend _backend;
+  final String Function(String mxc)? _resolveMxc;
+  /// REQ-PLAT-034: the app's one real notification-response handler
+  /// (Reply/Mark-as-read quick actions + taps, `PushUseCase.
+  /// handleNotificationResponse`) — threaded in from [BareChatBackend]
+  /// rather than left null here. See [initNotifications]'s doc comment for
+  /// why omitting this used to be a real, reachable bug (account switching
+  /// silently nulled out the reply callback) and why every `.initialize()`
+  /// call on the shared plugin singleton must now pass the *same* value.
+  final void Function(NotificationResponse)? _onNotificationResponse;
+  /// REQ-AUTH-004/REQ-PUSH-008: non-null only for a background (non-active)
+  /// account's SyncUseCase — see [BackgroundAccountSession]. The active
+  /// account's own SyncUseCase (constructed by `BareChatBackend.init` with
+  /// no accountKey) keeps the exact fixed group key/summary id/badge
+  /// behavior this class always had, so the common single-account case is
+  /// byte-for-byte unchanged. A non-null key namespaces the Android/iOS
+  /// notification group so two concurrently-syncing accounts' room
+  /// notifications don't collapse into (and overwrite) the same cross-room
+  /// summary notification, and opts this instance out of updating the
+  /// shared OS launcher badge (see [_updatesBadge]'s doc comment).
+  final String? _accountKey;
+  final RoomStore store = RoomStore();
+  Timer? _pollTimer;
+  bool _started = false;
+  int _consecutiveErrors = 0;
+  /// REQ-ROOM-032 (#2892): room ids this instance has already asked the
+  /// backend to auto-join, so a slow in-flight `joinRoom` call isn't
+  /// re-triggered by the very next poll tick before the membership actually
+  /// flips away from `invite` on a later sync. See [_autoAcceptInvites].
+  final Set<String> _autoJoiningRoomIds = {};
+  FlutterLocalNotificationsPlugin? _notifPlugin;
+  final Map<String, String> _knownLatestEvents = {};
+  /// Accumulated messages per room since it was last opened/read — feeds
+  /// both the expandable notification and (REQ-PLAT-031) the Android
+  /// MessagingStyle/Person data Priority Conversations and bubbles render
+  /// their preview from. Sender is tracked separately from the message
+  /// text (rather than one pre-formatted "sender: body" string, as before)
+  /// specifically so it can populate a real `Person` per message.
+  final Map<String, List<_PendingMessage>> _pendingMessages = {};
+  /// Downloaded room-avatar bytes, keyed by resolved URL (#664).
+  final Map<String, Uint8List> _avatarCache = {};
+
+  final _syncController = StreamController<BCSyncResult>.broadcast();
+  final _errorController = StreamController<String>.broadcast();
+  Stream<BCSyncResult> get onSync => _syncController.stream;
+  Stream<String> get onSyncError => _errorController.stream;
+
+  /// REQ-CALL-002/003: real Matrix VoIP call-signaling events
+  /// (m.call.invite/answer/candidates/hangup/reject) noticed in a room's
+  /// [BCRoom.newEvents] during a poll. This is how an incoming call ever
+  /// gets surfaced to the UI: unlike a normal chat message, there's no
+  /// separate "show incoming call" push path — the same sync poll that
+  /// already drives room-list updates and notifications is the only place
+  /// an `m.call.invite` from someone else is ever seen.
+  final _callSignalController = StreamController<BCCallSignal>.broadcast();
+  Stream<BCCallSignal> get onCallSignal => _callSignalController.stream;
+
+  List<BCRoom> get rooms => store.rooms;
+
+  /// purpose: Total unread messages across rooms (mirrors the launcher badge
+  /// logic) — rooms with new messages, excluding muted ones. Exposed so the
+  /// window title can show the count.
+  int get unreadCount {
+    final app = AppState();
+    return store.rooms.fold<int>(0, (sum, r) {
+      if (r.hasNewMessages && !app.isMuted(r.id)) return sum + r.unreadCount;
+      return sum;
+    });
+  }
+
+  /// [resolveMxc] resolves an `mxc://` room avatar URL to an https download
+  /// URL (mirrors `BareChatBackend.resolveMxc`) — passed in rather than
+  /// depending on `BareChatBackend` directly, since this class only knows
+  /// the narrower `MatrixBackend` interface. Null on platforms/tests that
+  /// don't wire it; avatar-in-notification (#664) then just degrades to no
+  /// large icon.
+  SyncUseCase(this._backend,
+      {String Function(String mxc)? resolveMxc,
+      void Function(NotificationResponse)? onNotificationResponse,
+      String? accountKey})
+      : _resolveMxc = resolveMxc,
+        _onNotificationResponse = onNotificationResponse,
+        _accountKey = accountKey;
+
+  /// REQ-PLAT-034 regression coverage: exposes the callback
+  /// [initNotifications] would hand to `.initialize()`, without needing to
+  /// actually drive the platform channel (impossible in the unit-test
+  /// sandbox — see this file's own tests' doc comments on why `.initialize()`
+  /// itself can't be observed directly). Lets a test prove a *later*
+  /// [SyncUseCase] construction (e.g. the one `BareChatBackend.init()`
+  /// builds on every account switch) was handed the real handler rather
+  /// than silently defaulting to null.
+  @visibleForTesting
+  void Function(NotificationResponse)? get debugOnNotificationResponse => _onNotificationResponse;
+
+  /// Effective Android/iOS notification group key for this instance — see
+  /// [_accountKey]'s doc comment.
+  String get _groupKey =>
+      _accountKey == null ? _kNotificationGroupKey : '$_kNotificationGroupKey:$_accountKey';
+
+  /// Effective Android group-summary notification id for this instance —
+  /// distinct per account so two concurrently-syncing accounts' summaries
+  /// never overwrite each other (see [_accountKey]'s doc comment).
+  int get _groupSummaryId =>
+      _accountKey == null ? _kGroupSummaryId : _kGroupSummaryId ^ _accountKey.hashCode;
+
+  /// Only the active/foreground account's SyncUseCase (accountKey == null)
+  /// updates the shared OS launcher badge. With multiple concurrent
+  /// SyncUseCase instances (one per signed-in account, see
+  /// AccountManager/BackgroundAccountSession), letting every one of them
+  /// independently call the badge API would make the badge flicker between
+  /// whichever account's poll happened to run last instead of showing a
+  /// stable count. A true cross-account total is real future work (see
+  /// this session's REQ-PUSH-008 audit gap) — this just keeps today's
+  /// single-account-accurate badge from regressing into something actively
+  /// wrong once background accounts start polling too.
+  bool get _updatesBadge => _accountKey == null;
+
+  /// Quick-action categories for iOS/macOS (Reply / Mark as read,
+  /// #228/#250/#294). Not `const` — `DarwinNotificationAction.text`/`.plain`
+  /// are factories with computed bodies.
+  static final List<DarwinNotificationCategory> _darwinCategories = [
+    DarwinNotificationCategory(_kMessageNotificationCategoryId, actions: [
+      DarwinNotificationAction.text('reply', 'Reply', buttonTitle: 'Send'),
+      DarwinNotificationAction.plain('mark_read', 'Mark as read'),
+    ]),
+  ];
+
+  /// purpose: Initialize local notifications plugin.
+  ///
+  /// REQ-PLAT-034 (real, reachable bug found and fixed): `.initialize()` on
+  /// `FlutterLocalNotificationsPlugin()` is not per-instance state — the
+  /// class's factory constructor always returns the same process-wide
+  /// singleton (flutter_local_notifications-22.2.0's
+  /// `flutter_local_notifications_plugin.dart:26`), and its Android/Darwin
+  /// platform implementation unconditionally overwrites the stored
+  /// response-callback field on every call
+  /// (`platform_flutter_local_notifications.dart:942` et al.), even to
+  /// `null` if the caller omits it. This method used to omit the callback
+  /// entirely, relying on `PushUseCase.init()` (lib/barechat/app/
+  /// push_usecase.dart) — which supplies the real
+  /// `handleNotificationResponse`, the only place a tapped reply action's
+  /// text actually becomes a sent Matrix message — to always run *after*
+  /// it and "win". That held for cold-start-then-login, but not for
+  /// account switching: `AccountManager.switchTo` (reachable from the
+  /// "Switch account" swap-icon button in chat_list.dart's app bar, and
+  /// from user_settings.dart) calls `BareChatBackend.init()` again, which
+  /// constructs a *new* `SyncUseCase` and re-awaits [initNotifications] —
+  /// this always runs *after* `PushUseCase.init()` already registered the
+  /// real callback (switching accounts is only reachable once already
+  /// logged in and past the room list, i.e. after `push.init()` ran), so
+  /// every account switch used to silently null out the reply/mark-read
+  /// callback for the rest of the process — a typed reply would vanish
+  /// with no visible error. Fixed by threading the real handler in from
+  /// [BareChatBackend] ([_onNotificationResponse], sourced from
+  /// `BareChatBackend.notificationResponseHandler`, set once by
+  /// `PushUseCase.init()` and never cleared) so every `.initialize()` call
+  /// — including ones from later account switches — passes the same real
+  /// callback, rather than depending on call order.
+  Future<void> initNotifications() async {
+    _notifPlugin = FlutterLocalNotificationsPlugin();
+    try {
+      await _notifPlugin!.initialize(
+        settings: InitializationSettings(
+          android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(notificationCategories: _darwinCategories),
+          linux: LinuxInitializationSettings(
+            defaultActionName: 'Open BareChat',
+          ),
+          // #2590: without macOS-specific settings, initialize() throws on
+          // macOS ("macOS settings must be set when targeting macOS
+          // platform") and the catch below swallowed it silently — no local
+          // notification of any kind could ever show on macOS.
+          macOS: DarwinInitializationSettings(notificationCategories: _darwinCategories),
+        ),
+        onDidReceiveNotificationResponse: _onNotificationResponse,
+      );
+    } catch (_) {
+      // Notifications are best-effort on desktop — never crash the app.
+      _notifPlugin = null;
+    }
+    // REQ-PUSH-016: restore the previous session's "already notified" cache
+    // before sync (and so _poll) ever runs — see [_loadKnownLatestEvents]'s
+    // own doc comment.
+    await _loadKnownLatestEvents();
+  }
+
+  /// purpose: Restore [_knownLatestEvents] from disk (REQ-PUSH-016) so a
+  /// fresh app start doesn't treat every room's already-seen latest event as
+  /// new. Always awaited from [initNotifications], which itself is awaited
+  /// by `BareChatBackend.init()` before anything can call [start] — so this
+  /// completes before the first [_poll] ever runs. Best-effort: any failure
+  /// (corrupt/missing prefs entry) just means starting with an empty cache,
+  /// same as before this fix — never worse than the pre-existing behavior.
+  Future<void> _loadKnownLatestEvents() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kKnownLatestEventsPrefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        for (final entry in decoded.entries) {
+          final key = entry.key;
+          final value = entry.value;
+          if (key is String && value is String) _knownLatestEvents[key] = value;
+        }
+      }
+    } catch (_) {
+      // Best-effort — see doc comment above.
+    }
+  }
+
+  /// purpose: Persist [_knownLatestEvents] (REQ-PUSH-016) so the "already
+  /// notified" cache survives a full app restart — awaited from [_poll]
+  /// every time a room's entry changes, so the record is safely on disk
+  /// before the poll reports itself complete (rather than racing a
+  /// fire-and-forget write against the app being killed moments later).
+  /// Best-effort: a failed write just means the next restart might re-show
+  /// one notification, no worse than the bug this fix closes.
+  Future<void> _persistKnownLatestEvents() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kKnownLatestEventsPrefsKey, jsonEncode(_knownLatestEvents));
+    } catch (_) {
+      // Best-effort — see doc comment above.
+    }
+  }
+
+  /// purpose: Start sync loop. Resets state.
+  void start() {
+    stop();
+    _started = true;
+    _consecutiveErrors = 0;
+    // REQ-MISC-024: seed the room list from the local store BEFORE the first
+    // sync response can arrive, so a relaunch after process death shows the
+    // rooms immediately instead of an empty chat list. Deliberately not
+    // awaited — a slow store read must never delay starting the sync loop.
+    unawaited(_seedRoomsFromLocalStore());
+    // Kick off the Rust-side background sync; poll its results every second
+    // by default, or at the user-configured interval (#2548/#2919).
+    _backend.syncStart();
+    _schedulePoll(_pollInterval());
+  }
+
+  /// REQ-MISC-024: restore the joined-room list from the on-disk store.
+  ///
+  /// Before this, [store] was populated from exactly one place — a sync poll
+  /// result (see [_poll]'s `store.merge(result.rooms)`). So after the process
+  /// died, the chat list stayed empty until a sync round trip completed, even
+  /// though every joined room was already on disk. `barechat_get_rooms` reads
+  /// matrix-sdk's own `client.joined_rooms()`, which is backed by the
+  /// persisted state store, so this needs no network at all.
+  ///
+  /// That FFI call, its Dart binding and a [BareChatBackend] forwarder all
+  /// already existed — with no caller anywhere. `scripts/check_backend_reachability.py`
+  /// now fails CI on that shape, because every other FFI checker in this
+  /// project passed while this bug was live.
+  ///
+  /// Only seeds while [store] is still empty: if a sync result has already
+  /// landed by the time this resolves, that data is strictly fresher (it
+  /// carries this tick's `newEvents`, unread counts and memberships) and must
+  /// win. That also makes this a pure cold-start path which cannot perturb
+  /// live sync behaviour. Best-effort: on failure the caller simply gets the
+  /// old "empty until first sync" behaviour back.
+  Future<void> _seedRoomsFromLocalStore() async {
+    try {
+      final cached = await _backend.getRooms();
+      if (cached.isEmpty || !store.isEmpty) return;
+      store.merge(cached);
+      // Empty nextBatch: this is not a sync response and carries no token.
+      // Nothing persists BCSyncResult.nextBatch (it is read only by this
+      // file's own poll loop), so this cannot corrupt a saved sync position.
+      _syncController.add(BCSyncResult('', rooms: store.rooms));
+    } catch (_) {
+      // Best-effort — see doc comment above.
+    }
+  }
+
+  /// User-configurable "sync check interval" (default 1s, matching prior
+  /// hardcoded behavior) — trades battery for notification latency (#2919).
+  Duration _pollInterval() {
+    final secs = AppState().doubleOf('pollIntervalSeconds').round().clamp(1, 10);
+    return Duration(seconds: secs);
+  }
+
+  /// Poll at [interval], backing off after consecutive failures so a broken
+  /// network doesn't hammer the backend every second (FC #2345).
+  void _schedulePoll(Duration interval) {
+    _pollTimer?.cancel();
+    _pollTimer = Timer(interval, _poll);
+  }
+
+  Duration _backoff(int consecutive) {
+    if (consecutive <= 0) return const Duration(seconds: 1);
+    if (consecutive == 1) return const Duration(seconds: 3);
+    if (consecutive == 2) return const Duration(seconds: 8);
+    return const Duration(seconds: 20);
+  }
+
+  Future<void> _poll() async {
+    if (!_started) return;
+    try {
+      final result = await _backend.syncPoll();
+      _consecutiveErrors = 0;
+      // result is null when the Rust side has no new batch ready yet (a
+      // non-blocking "nothing since your last poll" marker, not an error) —
+      // still reschedule so the loop keeps running instead of dying here.
+      if (result != null) {
+        if (result.rooms.isNotEmpty) {
+          for (final room in result.rooms) {
+            _emitCallSignals(room);
+            final latestId = room.latestEvent?.id;
+            if (latestId != null && latestId != _knownLatestEvents[room.id]) {
+              final app = AppState();
+              final ev = room.latestEvent;
+              final previouslyUnread = store.byId(room.id)?.hasNewMessages ?? false;
+              // REQ-PUSH-012: only the room actually on screen right now is
+              // suppressed while the app is foregrounded — `_isAppActive`
+              // alone (with no room check) used to suppress every room's
+              // notification just because *some* screen was open, so a
+              // message arriving in room B while room A was open produced
+              // no notification either. `app.activeRoomId` is set/cleared
+              // by BCChatView as rooms open/close (see its own doc comment).
+              final suppressed = (_isAppActive && app.activeRoomId == room.id) ||
+                  ev?.senderId == _backend.userId ||
+                  !app.shouldNotify(room.id, ev?.body, ev?.senderId, myUserId: _backend.userId) ||
+                  isEventTypeMuted(ev) ||
+                  isRoomKindMuted(room) ||
+                  (app.boolOf('notifyFirstUnreadOnly') && previouslyUnread);
+              if (!suppressed) {
+                await _showRoomNotification(room, ev);
+              }
+              _knownLatestEvents[room.id] = latestId;
+              await _persistKnownLatestEvents();
+            }
+          }
+          // REQ-ROOM-032 (#2892): auto-join invites *before* merging, so a
+          // room that gets silently accepted this tick still merges in with
+          // whatever membership the join call actually achieved (an invite
+          // that fails to auto-join just merges in as a normal, still-
+          // pending invite — no different from the setting being off).
+          await _autoAcceptInvites(result.rooms);
+          // Merge incremental updates into the full list.
+          store.merge(result.rooms);
+          if (_updatesBadge) _updateBadge();
+        }
+        // Emit on every successful poll (not just when rooms changed) so
+        // "Sending disabled · offline" clears even on empty long-poll responses.
+        _syncController.add(BCSyncResult(result.nextBatch, rooms: store.rooms));
+      }
+      _schedulePoll(_pollInterval());
+    } catch (e) {
+      _consecutiveErrors++;
+      _errorController.add(e.toString());
+      _schedulePoll(_backoff(_consecutiveErrors));
+    }
+  }
+  /// purpose: When "Automatically accept room invitations" (REQ-ROOM-032,
+  /// #2892) is on, silently join every room in this poll's [batch] that has
+  /// [BCMembership.invite] — the same [MatrixBackend.joinRoom] call
+  /// chat_list.dart's `_acceptInvite` makes — instead of leaving it for the
+  /// user to Accept/Decline. Runs from [_poll] itself, not the UI, so it
+  /// fires the moment sync sees a new (or, on the very first post-launch
+  /// poll, pre-existing) invite even if the chat-list screen is never
+  /// opened. Best-effort per room: a failed join just leaves that room a
+  /// normal, still-pending invite (identical to the setting being off)
+  /// rather than throwing out of the sync loop.
+  Future<void> _autoAcceptInvites(List<BCRoom> batch) async {
+    if (!AppState().boolOf('autoAcceptInvites')) return;
+    for (final room in batch) {
+      if (room.membership != BCMembership.invite) {
+        // No longer (or never was) pending — safe to retry a future invite
+        // for this same room id from a clean slate.
+        _autoJoiningRoomIds.remove(room.id);
+        continue;
+      }
+      if (!_autoJoiningRoomIds.add(room.id)) continue; // already joining
+      try {
+        await _backend.joinRoom(room.id);
+      } catch (_) {
+        // Best-effort — leave it pending; the next poll (or a manual Accept
+        // in the UI) can retry.
+        _autoJoiningRoomIds.remove(room.id);
+      }
+    }
+  }
+
+  /// purpose: Stop sync loop.
+  void stop() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+    _started = false;
+  }
+
+  /// purpose: Suppress local notifications while the app is in the foreground.
+  /// Reading WidgetsBinding requires the binding to exist; in headless tests
+  /// it isn't initialized, so fall back to showing notifications.
+  bool get _isAppActive {
+    try {
+      return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// purpose: Build notification text for a latest event with no body (e.g. a
+  /// reaction) — "👍" or "Reacted with 👍" (#2220).
+  String? reactionNotificationText(BCEvent? ev) => _reactionText(ev);
+
+  /// purpose: Full notification body — applies "Show message content"
+  /// (#49/#1588) on top of [_reactionText] / message body. When content is
+  /// shown, prefixes the sender's short name (FC #3101).
+  String notificationBody(BCEvent? ev) {
+    if (!AppState().boolOf('showContent')) return 'New message';
+    final body = ev?.body?.isNotEmpty == true ? ev!.body! : _reactionText(ev);
+    if (body == null || body.isEmpty) return '';
+    final sender = ev?.senderId;
+    if (sender == null || ev?.eventType == 'm.reaction') return body;
+    // Short localpart: @alice:example.org -> alice
+    final local = sender.split(':').first;
+    final name = local.startsWith('@') ? local.substring(1) : local;
+    return '$name: $body';
+  }
+
+  String? _reactionText(BCEvent? ev) {
+    if (ev == null) return null;
+    final relatesTo = ev.content?['m.relates_to'];
+    if (relatesTo is Map && ev.eventType == 'm.reaction') {
+      final key = relatesTo['key']?.toString() ?? 'reacted';
+      return 'Reacted with $key';
+    }
+    return null;
+  }
+
+  /// purpose: True when this event's type has been toggled off in
+  /// Notification settings (#2220 reactions, #2251 avatar changes, #3130
+  /// edits, #566/#2914 redactions) — independent of per-room mute/mentions.
+  bool isEventTypeMuted(BCEvent? ev) {
+    if (ev == null) return false;
+    final app = AppState();
+    if (ev.eventType == 'm.reaction') return !app.boolOf('notifyReactions');
+    if (ev.eventType == 'm.room.avatar') return !app.boolOf('notifyAvatarChanges');
+    if (ev.isRedaction) return !app.boolOf('notifyRedactions');
+    if (ev.isEdited) return !app.boolOf('notifyEdits');
+    return false;
+  }
+
+  /// purpose: Scan [room]'s [BCRoom.newEvents] (this poll's timeline delta)
+  /// for Matrix call-signaling events and publish each on [onCallSignal]
+  /// (REQ-CALL-002/003). This is the ONLY place in the app that ever
+  /// notices an `m.call.invite`/`m.call.candidates`/`m.call.answer`/
+  /// `m.call.hangup` — there is no separate call-specific sync path, it
+  /// rides the same per-room timeline delta everything else does.
+  void _emitCallSignals(BCRoom room) {
+    for (final ev in room.newEvents) {
+      final type = ev.eventType;
+      if (type == null || !type.startsWith('m.call.')) continue;
+      final content = ev.content;
+      final callId = content?['call_id']?.toString();
+      if (callId == null || callId.isEmpty) continue;
+      _callSignalController.add(BCCallSignal(
+        roomId: room.id,
+        callId: callId,
+        type: type.substring('m.call.'.length),
+        senderId: ev.senderId ?? '',
+        originServerTs: ev.originServerTs,
+        content: content ?? const {},
+      ));
+    }
+  }
+
+  /// purpose: True when this room's kind (direct message vs. group room) has
+  /// been toggled off entirely (#2764, #2878) — independent of per-room
+  /// mute/mentions-only.
+  bool isRoomKindMuted(BCRoom room) {
+    final app = AppState();
+    return room.isDirectChat ? !app.boolOf('notifyDirectMessages') : !app.boolOf('notifyGroupRooms');
+  }
+
+  /// purpose: Download+cache a room's avatar image, resolved via the
+  /// [_resolveMxc] callback, for use as a notification icon/attachment
+  /// (#664). Best-effort: any failure (no network, no avatar, no callback)
+  /// just means no icon, never an exception.
+  Future<Uint8List?> _avatarBytes(BCRoom room) async {
+    final resolve = _resolveMxc;
+    final mxc = room.avatarUrl;
+    if (resolve == null || mxc == null || mxc.isEmpty) return null;
+    final url = resolve(mxc);
+    final cached = _avatarCache[url];
+    if (cached != null) return cached;
+    try {
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+      if (_avatarCache.length >= 30) _avatarCache.remove(_avatarCache.keys.first);
+      _avatarCache[url] = res.bodyBytes;
+      return res.bodyBytes;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// purpose: Write the room avatar to a stable temp file for Darwin's
+  /// notification attachment API, which needs a file path, not raw bytes
+  /// (#664, iOS/macOS only).
+  Future<String?> _avatarAttachmentPath(BCRoom room) async {
+    if (!(Platform.isIOS || Platform.isMacOS)) return null;
+    final bytes = await _avatarBytes(room);
+    if (bytes == null) return null;
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/bc_avatar_${room.id.hashCode}.jpg');
+      await file.writeAsBytes(bytes, flush: true);
+      return file.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// purpose: Resolve the effective sound *name* for a room: its own
+  /// override if set, else the app-wide default (#1556/#1636, #1930) — one
+  /// of 'default' (platform system sound), 'chime' (BareChat's own bundled
+  /// tone, REQ-PUSH-003/017), or 'silent'.
+  @visibleForTesting
+  String effectiveSoundNameFor(String roomId) {
+    final app = AppState();
+    final perRoom = app.roomSound(roomId);
+    return perRoom.isNotEmpty ? perRoom : app.notificationSound;
+  }
+
+  /// purpose: Whether [soundName] should play any sound at all (REQ-PUSH-003).
+  bool _soundEnabled(String soundName) => soundName != 'silent';
+
+  /// purpose: Android `(channelId, channelName, sound)` for [soundName]
+  /// (REQ-PUSH-003/017). A `NotificationChannel`'s sound is fixed the
+  /// *first* time Android creates it — channel settings (including sound)
+  /// are immutable afterward on Android 8+, so `AndroidNotificationDetails`'
+  /// `playSound`/`sound` fields on a later `.show()` call are silently
+  /// ignored once a channel with that id already exists (confirmed against
+  /// the plugin's own Android source: `createNotificationChannel` is a
+  /// no-op when the channel id is already registered). That means a single
+  /// shared 'messages' channel could never actually offer more than
+  /// whichever sound it happened to be created with the very first time —
+  /// each distinct choice needs its own channel id so a user who already
+  /// has a 'messages' channel from before this fix still gets the new
+  /// 'chime'/'silent' options working the first time they're selected.
+  /// `notification_chime.ogg` (android/app/src/main/res/raw/) is the same
+  /// audio as `assets/sounds/notification.ogg`/`ios/Runner/notification.caf`
+  /// — real, bundled, audibly distinct from the platform default, not a
+  /// placeholder.
+  @visibleForTesting
+  ({String channelId, String channelName, AndroidNotificationSound? sound})
+      androidChannelFor(String soundName) {
+    switch (soundName) {
+      case 'chime':
+        return (
+          channelId: 'messages_chime',
+          channelName: 'Messages (Chime)',
+          sound: const RawResourceAndroidNotificationSound('notification_chime'),
+        );
+      case 'silent':
+        return (channelId: 'messages_silent', channelName: 'Messages (Silent)', sound: null);
+      default:
+        return (channelId: 'messages', channelName: 'Messages', sound: null);
+    }
+  }
+
+  /// purpose: iOS/macOS custom sound filename for [soundName], or null to
+  /// let the OS play its platform-default sound (REQ-PUSH-003/017).
+  /// 'notification.caf' is already bundled into the iOS Runner target's
+  /// Resources build phase (ios/Runner.xcodeproj/project.pbxproj) — the
+  /// exact Darwin-format conversion of the same source audio as
+  /// 'notification_chime.ogg' above, so "chime" is the same real sound on
+  /// every platform, not merely present on Android.
+  @visibleForTesting
+  String? darwinSoundFor(String soundName) => soundName == 'chime' ? 'notification.caf' : null;
+
+  /// purpose: Short sender display name for a room notification's `Person`
+  /// object (REQ-PLAT-031) — prefers the resolved [BCEvent.senderName],
+  /// falling back to the same "@alice:example.org -> alice" localpart
+  /// shortening [notificationBody] applies as its text prefix, so a
+  /// missing display name still degrades gracefully.
+  String _shortSenderName(BCEvent? ev) {
+    final displayName = ev?.senderName;
+    if (displayName != null && displayName.isNotEmpty) return displayName;
+    final sender = ev?.senderId;
+    if (sender == null) return 'Someone';
+    final local = sender.split(':').first;
+    return local.startsWith('@') ? local.substring(1) : local;
+  }
+
+  /// purpose: The message text alone, honoring "Show message content"
+  /// (#49/#1588) — same content [notificationBody] shows, minus the sender
+  /// prefix, since REQ-PLAT-031's `Person`-per-[Message] already carries
+  /// the sender separately.
+  String _bareMessageText(BCEvent? ev) {
+    if (!AppState().boolOf('showContent')) return 'New message';
+    final body = ev?.body?.isNotEmpty == true ? ev!.body! : _reactionText(ev);
+    return (body == null || body.isEmpty) ? 'New message' : body;
+  }
+
+  /// REQ-PLAT-034: the Reply/Mark-as-read actions shown on a room
+  /// notification. Android Auto's car notification UI (and Wear OS)
+  /// specifically look for an action tagged with `SEMANTIC_ACTION_REPLY` to
+  /// decide which action is *the* hands-free reply affordance — a plain
+  /// action with a `RemoteInput` attached but no semantic tag is not
+  /// guaranteed to be recognized as one by either surface, even though it
+  /// already renders fine as an ordinary phone-notification button (which is
+  /// why this went unnoticed: the reply button visibly worked on the
+  /// phone itself the whole time). Likewise `mark_read` is tagged
+  /// `SEMANTIC_ACTION_MARK_AS_READ`. Extracted as its own list (rather than
+  /// inlined in the `AndroidNotificationDetails` below) so the exact
+  /// actions/semantic tags are unit-testable without a real
+  /// notification-plugin platform channel, same rationale as
+  /// [messagingStyleFor] below.
+  @visibleForTesting
+  static const List<AndroidNotificationAction> messageNotificationActions = [
+    AndroidNotificationAction(
+      'reply', 'Reply',
+      inputs: [AndroidNotificationActionInput(label: 'Message')],
+      semanticAction: SemanticAction.reply,
+    ),
+    AndroidNotificationAction(
+      'mark_read', 'Mark as read',
+      semanticAction: SemanticAction.markAsRead,
+    ),
+  ];
+
+  /// Builds the Android MessagingStyle notification content for [roomId]'s
+  /// currently pending (not-yet-shown) messages (REQ-PLAT-031) — this is
+  /// what Android renders inside a Priority Conversation/bubble's content
+  /// view, so its accuracy directly determines whether the bubble's
+  /// preview text and sender line match the room's latest message. Kept
+  /// separate from the notification-showing path below so it's
+  /// unit-testable without a real notification-plugin platform channel.
+  /// Returns null when nothing is pending for [roomId] (nothing to show).
+  @visibleForTesting
+  MessagingStyleInformation? messagingStyleFor(
+    String roomId, {
+    required String conversationTitle,
+    required bool isGroup,
+    AndroidIcon<Object>? icon,
+  }) {
+    final pending = _pendingMessages[roomId];
+    if (pending == null || pending.isEmpty) return null;
+    return MessagingStyleInformation(
+      const Person(name: 'You'),
+      conversationTitle: isGroup ? conversationTitle : null,
+      groupConversation: isGroup,
+      messages: [
+        for (final m in pending)
+          Message(m.text, m.timestamp, Person(name: m.senderName, icon: icon, key: m.senderId)),
+      ],
+    );
+  }
+
+  /// purpose: Show (or update) the expandable, grouped, icon-carrying
+  /// notification for a room's new event, then refresh the cross-room group
+  /// summary (#61/#617/#242/#2763, #664, #228/#250/#294, #515).
+  Future<void> _showRoomNotification(BCRoom room, BCEvent? ev) async {
+    final pending = _pendingMessages.putIfAbsent(room.id, () => <_PendingMessage>[])
+      ..add((
+        senderId: ev?.senderId ?? room.id,
+        senderName: _shortSenderName(ev),
+        text: _bareMessageText(ev),
+        timestamp: DateTime.now(),
+      ));
+    if (pending.length > _kMaxInboxLines) {
+      pending.removeRange(0, pending.length - _kMaxInboxLines);
+    }
+    final avatarBytes = await _avatarBytes(room);
+    final attachmentPath = await _avatarAttachmentPath(room);
+    final effectiveSound = effectiveSoundNameFor(room.id);
+    final soundEnabled = _soundEnabled(effectiveSound);
+    final androidChannel = androidChannelFor(effectiveSound);
+    final darwinSound = darwinSoundFor(effectiveSound);
+    final title = room.displayName;
+    final payload = ev?.id == null || ev!.id.isEmpty ? room.id : '${room.id}|${ev.id}';
+    // REQ-PLAT-031: publish/refresh this room's dynamic conversation
+    // shortcut *before* the notification below that references it via
+    // `shortcutId` — Android needs a matching, already-published shortcut
+    // (Person + LocusId + CATEGORY_CONVERSATION, see MainActivity.kt's
+    // `im.barechat/shortcuts` channel) for a notification to be considered
+    // bubble-eligible at all; publishing it alongside/first avoids a race
+    // against whichever check Android's NotificationManager runs on
+    // `.show()`. No-ops on non-Android platforms and best-effort on
+    // failure, same as the notification-show call below.
+    await ConversationShortcuts.publish(
+      roomId: room.id,
+      shortLabel: title,
+      personName: pending.last.senderName,
+      personIcon: avatarBytes,
+    );
+    try {
+      await _notifPlugin?.show(
+        id: room.id.hashCode,
+        title: title,
+        body: notificationBody(ev),
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            androidChannel.channelId, androidChannel.channelName,
+            importance: Importance.high,
+            priority: Priority.high,
+            groupKey: _groupKey,
+            largeIcon: avatarBytes == null ? null : ByteArrayAndroidBitmap(avatarBytes),
+            playSound: soundEnabled,
+            sound: androidChannel.sound,
+            // REQ-PLAT-031: shortcutId + a real MessagingStyle (Person per
+            // message) is what Android's Priority Conversations/bubbles
+            // read their preview text and sender avatar from — the
+            // previous InboxStyle digest had no per-sender/avatar
+            // structure at all, so a bubble built from it would fall back
+            // to generic/blank content. shortcutId alone still doesn't
+            // make Android *offer* bubbling for this conversation on its
+            // own — that additionally needs a matching dynamic shortcut
+            // actually published via ShortcutManagerCompat, which is what
+            // the ConversationShortcuts.publish call above this try block
+            // does (native half: MainActivity.kt's `im.barechat/shortcuts`
+            // channel). Whether Android's notification UI actually offers
+            // the bubble affordance for real still needs on-device
+            // confirmation — see this requirement's audit entry.
+            shortcutId: room.id,
+            styleInformation: messagingStyleFor(
+              room.id,
+              conversationTitle: title,
+              isGroup: !room.isDirectChat,
+              icon: avatarBytes == null ? null : ByteArrayAndroidIcon(avatarBytes),
+            ),
+            // REQ-PLAT-034: `NotificationCompat.CATEGORY_MESSAGE` is the
+            // documented category for messaging notifications — Android
+            // Auto's car notification UI (and ranking generally) uses it to
+            // recognize this as a message rather than a generic alert.
+            category: AndroidNotificationCategory.message,
+            actions: messageNotificationActions,
+          ),
+          iOS: DarwinNotificationDetails(
+            categoryIdentifier: _kMessageNotificationCategoryId,
+            presentSound: soundEnabled,
+            sound: darwinSound,
+            threadIdentifier: room.id,
+            attachments: attachmentPath == null ? null : [DarwinNotificationAttachment(attachmentPath)],
+          ),
+          macOS: DarwinNotificationDetails(
+            categoryIdentifier: _kMessageNotificationCategoryId,
+            presentSound: soundEnabled,
+            sound: darwinSound,
+            threadIdentifier: room.id,
+            attachments: attachmentPath == null ? null : [DarwinNotificationAttachment(attachmentPath)],
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (_) {
+      // Never let a notification-plugin failure surface as a sync error —
+      // the sync itself succeeded; showing the notification is best-effort.
+    }
+    await _refreshGroupSummary();
+  }
+
+  /// purpose: Rooms with at least one not-yet-shown message right now —
+  /// the shared basis for both [shouldShowGroupSummary] and
+  /// [groupSummaryLines] (REQ-PUSH-010).
+  Iterable<MapEntry<String, List<_PendingMessage>>> get _roomsWithPending =>
+      _pendingMessages.entries.where((e) => e.value.isNotEmpty);
+
+  /// purpose: Whether the cross-room group-summary notification should be
+  /// showing right now (REQ-PUSH-010, #61/#617/#242/#2763) — Android only
+  /// groups multiple rooms' notifications together once at least 2 have
+  /// pending messages; a single room's own notification is already
+  /// expandable via its [MessagingStyleInformation]. `@visibleForTesting`
+  /// so the threshold is unit-testable without a real notification-plugin
+  /// platform channel (same rationale as [messagingStyleFor]).
+  @visibleForTesting
+  bool get shouldShowGroupSummary => _roomsWithPending.length >= 2;
+
+  /// purpose: The exact inbox lines the group-summary notification shows
+  /// right now — one `"<room name>: <latest message>"` line per room with
+  /// pending messages (REQ-PUSH-010). Mirrors precisely what
+  /// [_refreshGroupSummary] passes to [InboxStyleInformation]; extracted so
+  /// the grouped content itself (not just that grouping happens) is
+  /// unit-testable.
+  @visibleForTesting
+  List<String> get groupSummaryLines => [
+        for (final e in _roomsWithPending) '${store.byId(e.key)?.displayName ?? e.key}: ${e.value.last.text}',
+      ];
+
+  /// purpose: Android group-summary notification so multiple rooms' unread
+  /// messages collapse/expand together in the tray (#61/#617/#242/#2763).
+  /// Cancelled once fewer than 2 rooms have pending lines — a single room's
+  /// own notification is already expandable via [InboxStyleInformation].
+  Future<void> _refreshGroupSummary() async {
+    try {
+      if (!shouldShowGroupSummary) {
+        await _notifPlugin?.cancel(id: _groupSummaryId);
+        return;
+      }
+      final summaryLines = groupSummaryLines;
+      final roomCount = _roomsWithPending.length;
+      await _notifPlugin?.show(
+        id: _groupSummaryId,
+        title: 'BareChat',
+        body: '$roomCount rooms with new messages',
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'messages', 'Messages',
+            importance: Importance.high,
+            priority: Priority.high,
+            groupKey: _groupKey,
+            setAsGroupSummary: true,
+            styleInformation: InboxStyleInformation(
+              summaryLines,
+              contentTitle: '$roomCount rooms with new messages',
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      // Best-effort, same rationale as _showRoomNotification's catch.
+    }
+  }
+
+  /// purpose: Update the launcher badge with the total unread count, unless
+  /// badges are disabled (#2123, #2322).
+  void _updateBadge() {
+    final app = AppState();
+    Future<void> update() async {
+      try {
+        if (!app.boolOf('badgeCount')) {
+          await FlutterAppBadger.removeBadge();
+          return;
+        }
+        final unread = unreadCount;
+        if (unread > 0) {
+          // #2322: cap badge so it stays readable.
+          await FlutterAppBadger.updateBadgeCount(unread > 99 ? 99 : unread);
+        } else {
+          await FlutterAppBadger.removeBadge();
+        }
+      } catch (_) {
+        // Badge plugin has no implementation on some platforms (e.g. Linux) —
+        // best-effort, never crash the sync loop.
+      }
+    }
+
+    update();
+  }
+
+  /// purpose: Cancel notification for a specific room.
+  void cancelRoomNotification(String roomId) {
+    _notifPlugin?.cancel(id: roomId.hashCode);
+    _pendingMessages.remove(roomId);
+    unawaited(_refreshGroupSummary());
+    _updateBadge();
+  }
+
+  /// Test-only seam onto the private notification path, so REQ-PLAT-031's
+  /// MessagingStyle/Person content can be exercised (via [messagingStyleFor]
+  /// afterward) without driving a full fake sync-poll round trip.
+  @visibleForTesting
+  Future<void> debugShowRoomNotification(BCRoom room, BCEvent? ev) => _showRoomNotification(room, ev);
+
+  /// Test-only read-only view of [_knownLatestEvents] (REQ-PUSH-016) — lets
+  /// a test confirm the "already notified" cache survives a simulated
+  /// restart (a fresh [SyncUseCase] instance loading what a previous one
+  /// persisted) without depending on the separate mute/foreground
+  /// suppression logic that also happens to touch this same map.
+  @visibleForTesting
+  Map<String, String> get knownLatestEventsForTest => Map.unmodifiable(_knownLatestEvents);
+
+  void dispose() {
+    stop();
+    _syncController.close();
+    _errorController.close();
+    _callSignalController.close();
+  }
+}

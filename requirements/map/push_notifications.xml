@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the push_notifications area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<push_notifications_area>
+  <tap_notification_to_open_room_req ID="REQ-PUSH-001" ISSUES="9" OPEN="2">
+    <actor>User</actor>
+    <action>Taps a push notification</action>
+    <goal>The correct room opens, scrolled/positioned so the triggering message is visible, and with recent messages synced</goal>
+    <verify>Send a message from another account to a room while the app is closed; receive the notification and tap it; verify the app opens directly to that room with no error dialog, the view is scrolled so the message is visible, and recent messages are synced.</verify>
+    <issues>#41, #117, #210, #636, #1741, #2149, #2156, #2177, #2227</issues>
+  </tap_notification_to_open_room_req>
+  <show_message_preview_in_notification_req ID="REQ-PUSH-002" ISSUES="11" OPEN="5">
+    <actor>User</actor>
+    <action>Receives a push notification</action>
+    <goal>The notification shows the sender's name and the actual message text, with formatting and special characters preserved, not just a sender/room name, and never blank or placeholder text</goal>
+    <verify>Send text messages containing special characters and punctuation to a room; receive the notification with the app open, backgrounded, and closed; in each case verify the notification shows both the sender's name and the real message text, not blank, not a placeholder, and not corrupted.</verify>
+    <issues>#49, #230, #1588, #1609, #1990, #2129, #2711, #2846, #2861, #3057, #3097</issues>
+  </show_message_preview_in_notification_req>
+  <notification_audio_alerts_req ID="REQ-PUSH-003" ISSUES="2" OPEN="1">
+    <actor>User</actor>
+    <action>Configures notification sound settings</action>
+    <goal>Can choose a ringtone/sound and hear audio alerts when notifications arrive</goal>
+    <verify>Open notification settings on iOS/Android, select a custom notification sound, send a test message, and confirm the chosen sound plays.</verify>
+    <issues>#1556, #1636</issues>
+  </notification_audio_alerts_req>
+  <mute_and_silence_notifications_req ID="REQ-PUSH-004" ISSUES="4" OPEN="2">
+    <actor>User</actor>
+    <action>Enables mute, silent, or hide-content settings for notifications</action>
+    <goal>Notifications are suppressed or content hidden according to user preference without affecting other UI toggles</goal>
+    <verify>Enable mute mode, send a message, verify no notification sound/vibration; enable hide-content mode and verify notification shows no message text; toggle settings on/off and confirm only notification toggles change.</verify>
+    <issues>#109, #616, #1465, #1839</issues>
+  </mute_and_silence_notifications_req>
+  <register_for_push_notifications_req ID="REQ-PUSH-005" ISSUES="2" OPEN="2">
+    <actor>User</actor>
+    <action>Logs in or enables push notifications</action>
+    <goal>The app registers with the native push notification service so notifications are delivered to the device</goal>
+    <verify>Enable push notifications in settings, send a message from another session, and confirm it arrives on the first device within a few seconds.</verify>
+    <issues>#544, #1718</issues>
+  </register_for_push_notifications_req>
+  <unifiedpush_android_support_req ID="REQ-PUSH-006" ISSUES="2" OPEN="1">
+    <actor>User on Android</actor>
+    <action>Uses BareChat with an app distributor that provides UnifiedPush</action>
+    <goal>Notifications are delivered via UnifiedPush protocol to the distributor's push service</goal>
+    <verify>Install the app from a UnifiedPush-compliant distributor, enable notifications, and confirm messages trigger push notifications through the UnifiedPush gateway.</verify>
+    <issues>#187, #1799</issues>
+  </unifiedpush_android_support_req>
+  <ios_notifications_delivery_req ID="REQ-PUSH-007" ISSUES="2" OPEN="1">
+    <actor>User on iOS</actor>
+    <action>Receives a message in a room on another device</action>
+    <goal>A push notification is delivered to the iPhone via APNs (Apple Push Notification service)</goal>
+    <verify>Send a message from a web session, check that the iOS app receives a push notification within seconds and displays it in the notification center.</verify>
+    <issues>#1547, #1700</issues>
+  </ios_notifications_delivery_req>
+  <multi_account_notifications_req ID="REQ-PUSH-008" ISSUES="2" OPEN="1">
+    <actor>User</actor>
+    <action>Signs in to multiple accounts in the same app instance</action>
+    <goal>Receives notifications for messages in rooms across all signed-in accounts</goal>
+    <verify>Sign in with two accounts, send messages to each in different rooms, and verify both accounts' notifications are delivered.</verify>
+    <issues>#169, #599</issues>
+  </multi_account_notifications_req>
+  <notification_display_room_avatar_req ID="REQ-PUSH-009" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Receives a notification for a room with a custom avatar</action>
+    <goal>The notification's icon shows that room's/sender's own avatar image, not a stale or mismatched picture from a different room or contact</goal>
+    <verify>Send a message in a room with a custom avatar, receive the notification, and confirm the avatar image shown matches the room's avatar rather than another room's or a generic placeholder.</verify>
+    <issues>#664</issues>
+  </notification_display_room_avatar_req>
+  <notification_expansion_grouping_req ID="REQ-PUSH-010" ISSUES="4" OPEN="0">
+    <actor>User on Android</actor>
+    <action>Receives multiple notifications from the same room or account</action>
+    <goal>Notifications are grouped or expandable so the user can see multiple messages without opening the app</goal>
+    <verify>Send 3+ messages to the same room from another session, receive their notifications, and verify Android groups or allows expanding them to show all messages.</verify>
+    <issues>#61, #617, #242, #2763</issues>
+  </notification_expansion_grouping_req>
+  <honor_notification_settings_across_installs_req ID="REQ-PUSH-011" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Configures notification preferences (mute, hide content)</action>
+    <goal>Settings are persisted and respected regardless of installation method (Flatpak, APK, web, etc.)</goal>
+    <verify>Configure notification settings in Flatpak or another install method, send a test message, and verify the settings are applied.</verify>
+    <issues>#913</issues>
+  </honor_notification_settings_across_installs_req>
+  <suppress_notifications_when_active_req ID="REQ-PUSH-012" ISSUES="3" OPEN="1">
+    <actor>User</actor>
+    <action>Is actively viewing a room when a message arrives in that room</action>
+    <goal>No notification is sent for that room, but notifications still arrive for other rooms</goal>
+    <verify>Keep a room open, send a message to it from another session, and confirm no notification appears; send a message to a different room and confirm its notification does arrive.</verify>
+    <issues>#201, #532, #2476</issues>
+  </suppress_notifications_when_active_req>
+  <no_auto_open_on_notification_req ID="REQ-PUSH-013" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Receives a notification while using the app</action>
+    <goal>The app does not automatically switch to that room; the user can tap the notification to open it</goal>
+    <verify>Keep the app open in a different room, send a message to another room, and confirm the current room stays open until the user taps the notification.</verify>
+    <issues>#737</issues>
+  </no_auto_open_on_notification_req>
+  <avoid_spurious_system_notifications_req ID="REQ-PUSH-014" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Uses BareChat normally</action>
+    <goal>No unexpected system notifications appear (e.g., "pasted from keyboard" on Android 12)</goal>
+    <verify>Use the app for normal chat operations and confirm no spurious or fake system notifications appear.</verify>
+    <issues>#196</issues>
+  </avoid_spurious_system_notifications_req>
+  <receive_push_notifications_on_new_messages_req ID="REQ-PUSH-015" ISSUES="11" OPEN="2">
+    <actor>A user who has enabled push notifications</actor>
+    <action>Receives a message in a room they're not currently viewing</action>
+    <goal>A notification for that message is delivered to the device within a few seconds, and the delivery pipeline (including any push-helper process) keeps working across repeated messages</goal>
+    <verify>Send a message from another account to a room while the user is not viewing that room; verify a notification appears on the home screen or notification tray within a few seconds; repeat across several messages in a row and confirm no "push helper has crashed" error occurs and delivery keeps working.</verify>
+    <issues>#1938, #2146, #2387, #2414, #2812, #3241, #219, #2128, #2143, #2152, #2155</issues>
+  </receive_push_notifications_on_new_messages_req>
+  <prevent_duplicate_push_notifications_req ID="REQ-PUSH-016" ISSUES="3" OPEN="2">
+    <actor>A user</actor>
+    <action>Receives a single new message</action>
+    <goal>Exactly one notification appears for it — never zero, and never several duplicates for the same event</goal>
+    <verify>Send a single message and verify only one notification appears on the device, even under poor network conditions or when re-opening the app.</verify>
+    <issues>#1920, #1985, #2197</issues>
+  </prevent_duplicate_push_notifications_req>
+  <customize_notification_sounds_by_room_req ID="REQ-PUSH-017" ISSUES="1" OPEN="0">
+    <actor>A user</actor>
+    <action>Opens notification settings</action>
+    <goal>Can assign different notification sounds to specific rooms and a default app-wide sound</goal>
+    <verify>Navigate to Settings &gt; Notifications; assign a custom sound to a room; receive a message in that room and verify the assigned sound plays, then verify the default sound plays in a different room.</verify>
+    <issues>#1930</issues>
+  </customize_notification_sounds_by_room_req>
+  <display_notification_badge_on_app_icon_req ID="REQ-PUSH-018" ISSUES="3" OPEN="3">
+    <actor>A user with unread messages</actor>
+    <action>Returns to the home screen without opening the chat app</action>
+    <goal>The app icon displays an accurate badge count of unread messages, which clears when all messages are read</goal>
+    <verify>Receive messages without opening the app and verify the badge count matches unread rooms; mark all messages as read and verify the badge disappears or shows zero.</verify>
+    <issues>#2123, #3182, #3296</issues>
+  </display_notification_badge_on_app_icon_req>
+  <configure_unified_push_provider_req ID="REQ-PUSH-019" ISSUES="5" OPEN="4">
+    <actor>A user on Android</actor>
+    <action>Opens notification settings to pick which push transport carries notifications</action>
+    <goal>Can select which UnifiedPush provider (ntfy, Gotify, etc.) to use for receiving notifications, and the app respects that choice instead of auto-switching providers</goal>
+    <verify>In Settings &gt; Notifications, select a specific UnifiedPush provider; verify the app uses that provider for notifications and doesn't auto-switch to ntfy or another provider.</verify>
+    <issues>#2250, #2268, #2851, #3212, #3231</issues>
+  </configure_unified_push_provider_req>
+  <prevent_noisy_system_notifications_req ID="REQ-PUSH-020" ISSUES="4" OPEN="1">
+    <actor>A user</actor>
+    <action>Turns off notifications for specific non-message event types (avatar/icon changes, message edits, redactions) while leaving new-message notifications on</action>
+    <goal>Each of those event types stops producing a notification once its toggle is off, independent of the other toggles</goal>
+    <verify>In Settings, disable "Icon Changed" notifications, then have another user change their room avatar, and verify no notification appears; disable edit notifications, then edit a previously sent message (m.replace), and verify no notification appears; disable redacted-event notifications, then redact a message, and verify no notification appears; confirm a new text message still produces a notification throughout.</verify>
+    <issues>#2251, #3130, #566</issues>
+  </prevent_noisy_system_notifications_req>
+  <!-- REQ-PUSH-028 split out of REQ-PUSH-020 (2026-08-19): the typing/
+       read-receipt clause is structurally moot (see its own audit entry —
+       neither typing state nor read receipts exist as a notifiable event
+       in the domain model at all), a fundamentally different concern from
+       the 3 real event-type toggles above. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <typing_read_receipt_notification_toggle_req ID="REQ-PUSH-028" ISSUES="1" OPEN="1">
+    <actor>A user</actor>
+    <action>Turns off notifications for typing indicators and read receipts</action>
+    <goal>Typing/read-receipt activity stops producing a notification once its toggle is off</goal>
+    <verify>In Settings, disable typing/read-receipt notifications and verify neither appears</verify>
+    <issues>#2914</issues>
+  </typing_read_receipt_notification_toggle_req>
+  <dismiss_push_unavailable_dialog_permanently_req ID="REQ-PUSH-021" ISSUES="2" OPEN="1">
+    <actor>A user on Android</actor>
+    <action>Dismisses the "push notifications not available" dialog by choosing "do not show again"</action>
+    <goal>The app respects that choice: the dialog never reappears again on that install, including across screen orientation changes and app restarts</goal>
+    <verify>Trigger the dialog, tap "do not show again," rotate the device and verify the dialog doesn't reappear; also verify it doesn't show again after closing and reopening the app.</verify>
+    <issues>#2320, #2374</issues>
+  </dismiss_push_unavailable_dialog_permanently_req>
+  <configure_notification_delivery_and_timing_req ID="REQ-PUSH-022" ISSUES="5" OPEN="3">
+    <actor>A user</actor>
+    <action>Opens notification settings to adjust when and how already-delivered notifications behave (independent of which push transport/provider is used)</action>
+    <goal>Can choose delivery options like "only notify on the first unread message," sync interval, or separate controls for personal and room notifications</goal>
+    <verify>Navigate to Settings &gt; Notifications and find options to: (1) limit notifications to the first unread message, (2) set a sync/delivery interval, (3) toggle personal DM notifications separately from room notifications.</verify>
+    <issues>#2548, #2764, #2878, #2919, #533</issues>
+  </configure_notification_delivery_and_timing_req>
+  <add_macos_desktop_notification_support_req ID="REQ-PUSH-023" ISSUES="1" OPEN="1">
+    <actor>A macOS user</actor>
+    <action>Receives a new message in a room</action>
+    <goal>A native macOS desktop notification appears with the message content</goal>
+    <verify>On macOS, send a message to the user while the app is in the background; verify a native (system-level) notification appears in the notification center with sender and message text.</verify>
+    <issues>#2590</issues>
+  </add_macos_desktop_notification_support_req>
+  <maintain_session_when_opening_from_notification_req ID="REQ-PUSH-024" ISSUES="1" OPEN="1">
+    <actor>A user</actor>
+    <action>Taps a notification to open a message</action>
+    <goal>The app session remains active; the user is still logged in and can interact with the chat</goal>
+    <verify>Receive a notification while logged in, tap it, and verify the user is still authenticated (no login screen appears) and can immediately send messages or perform other authenticated actions.</verify>
+    <issues>#2615</issues>
+  </maintain_session_when_opening_from_notification_req>
+  <reduce_unified_push_notification_delay_req ID="REQ-PUSH-025" ISSUES="1" OPEN="0">
+    <actor>An Android user using UnifiedPush</actor>
+    <action>Receives a message on the server</action>
+    <goal>The notification arrives on the device with minimal latency (typically within a few seconds)</goal>
+    <verify>Send a message and measure the time from sending to notification arrival; verify it arrives promptly (no multi-minute delays) even when using UnifiedPush providers.</verify>
+    <issues>#2735</issues>
+  </reduce_unified_push_notification_delay_req>
+  <clear_notifications_on_message_read_req ID="REQ-PUSH-026" ISSUES="1" OPEN="1">
+    <actor>A user who has received notifications</actor>
+    <action>Reads a message in the app (opens the room and views the message)</action>
+    <goal>The corresponding notification automatically dismisses from the notification tray</goal>
+    <verify>Receive a notification for a message while the app is closed, open the app and navigate to that room, view the message, and verify the notification disappears from the notification tray.</verify>
+    <issues>#3167</issues>
+  </clear_notifications_on_message_read_req>
+  <perform_quick_actions_from_notification_req ID="REQ-PUSH-027" ISSUES="3" OPEN="0">
+    <actor>A user</actor>
+    <action>Receives a push notification and performs an action directly from it</action>
+    <goal>Can reply to a message or mark it as read without opening the app, reducing friction for quick responses</goal>
+    <verify>Receive a notification, swipe/tap to reveal quick actions, select "Reply" or "Mark as Read," and verify the action completes without opening the app (or the app opens with the action pre-filled).</verify>
+    <issues>#228, #250, #294</issues>
+  </perform_quick_actions_from_notification_req>
+  <push_notifications_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#264" reason="Test report, no feature requirement"/>
+    <issue ID="#639" reason="Test report v1.15.0"/>
+    <issue ID="#669" reason="Test report v1.15.1"/>
+    <issue ID="#710" reason="Test report v1.16.0"/>
+    <issue ID="#735" reason="Meta/tracking: SDK database feedback"/>
+    <issue ID="#758" reason="Test report v1.17.0"/>
+    <issue ID="#801" reason="Test report v1.17.1"/>
+    <issue ID="#962" reason="Test report v1.19.0"/>
+    <issue ID="#985" reason="Build issue: SQLite database setup"/>
+    <issue ID="#989" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1464" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1480" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1486" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1495" reason="Test report v1.23.0"/>
+    <issue ID="#1512" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1549" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1558" reason="Test report"/>
+    <issue ID="#1575" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1582" reason="Test report v1.24.0"/>
+    <issue ID="#1594" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1600" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1637" reason="Test report v1.25.0"/>
+    <issue ID="#1710" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1711" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1719" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1739" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1759" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1788" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1797" reason="Test report v1.26.0"/>
+    <issue ID="#1810" reason="Infrastructure: GitHub Action code injection"/>
+    <issue ID="#1849" reason="Test report v1.26.1"/>
+    <issue ID="#1903" reason="generic error widget report with no feature attached"/>
+    <issue ID="#1941" reason="test report"/>
+    <issue ID="#1975" reason="test report"/>
+    <issue ID="#2108" reason="test report"/>
+    <issue ID="#2121" reason="meaningless submission (&quot;Hello&quot;)"/>
+    <issue ID="#2125" reason="generic &quot;Issue&quot; report with no details"/>
+    <issue ID="#2130" reason="generic error report with no feature attached"/>
+    <issue ID="#2131" reason="meaningless submission (&quot;there are lice&quot;)"/>
+    <issue ID="#2133" reason="generic Android error with insufficient detail"/>
+    <issue ID="#2145" reason="generic error report with no feature attached"/>
+    <issue ID="#2158" reason="test report"/>
+    <issue ID="#2159" reason="test report"/>
+    <issue ID="#2162" reason="generic crash report with no feature attached"/>
+    <issue ID="#2262" reason="generic error widget report with no feature attached"/>
+    <issue ID="#2292" reason="test report"/>
+    <issue ID="#2324" reason="license discussion, not a user-facing requirement"/>
+    <issue ID="#2348" reason="test report"/>
+    <issue ID="#2372" reason="flatpak build/runtime issue, not a user-facing requirement"/>
+    <issue ID="#2487" reason="test report"/>
+    <issue ID="#2502" reason="test report"/>
+    <issue ID="#2511" reason="changelog maintenance, not a user-facing requirement"/>
+    <issue ID="#2583" reason="test report"/>
+    <issue ID="#2732" reason="test report"/>
+    <issue ID="#2856" reason="flatpak UI scaling issue, not notification-specific"/>
+    <issue ID="#2963" reason="meta issue (&quot;new random ideas&quot;), no specific requirement"/>
+    <issue ID="#2982" reason="device compatibility issue, not a notification requirement"/>
+    <issue ID="#2989" reason="test report"/>
+    <issue ID="#3042" reason="crash in native library, not a user-facing notification feature"/>
+    <issue ID="#3081" reason="test report"/>
+    <issue ID="#3091" reason="test report"/>
+    <issue ID="#3099" reason="test report"/>
+    <issue ID="#3124" reason="test report"/>
+    <issue ID="#3253" reason="test report"/>
+    <issue ID="#3254" reason="generic error after update, unclear requirement"/>
+    <issue ID="#3278" reason="generic startup crash, no clear notification feature"/>
+    <issue ID="#3303" reason="Android native layer issue, not a user-facing notification requirement"/>
+    <issue ID="#3308" reason="generic PushNotification error with no clear feature"/>
+    <issue ID="#3313" reason="generic crash with no details (&quot;😭 Oh no&quot;)"/>
+    <issue ID="#3334" reason="socket exception with no clear feature attached"/>
+  </push_notifications_noise>
+  <live_cross_account_notification_tap_req ID="REQ-PUSH-029" ISSUES="0" OPEN="0">
+    <actor>User whose app is fully closed</actor>
+    <action>Another real account sends a message; the resulting real push is tapped</action>
+    <goal>The app opens directly to the right room with the triggering message visible, from a genuinely real cross-account push, not a synthesized launch payload</goal>
+    <verify>Force-stop the app (not just background it). Have a genuinely independent account send a message. Receive the real push notification and tap it; verify the app opens to the correct room with the message visible.</verify>
+    <issues>BareChat</issues>
+  </live_cross_account_notification_tap_req>
+  <graceful_cold_launch_detection_on_unsupported_platforms_req ID="REQ-PUSH-030" ISSUES="0" OPEN="0">
+    <actor>User running the app on a platform whose notification plugin does not implement cold-launch tap detection (currently Linux)</actor>
+    <action>Starts the app normally, whether or not a notification was ever tapped</action>
+    <goal>The app does not repeat an unhandled-platform-call error to the log on every single startup, and initialization steps that come after the unsupported call still run on every platform, including the one where it fails</goal>
+    <verify>Launch the app fresh on Linux (no prior notification tap); inspect log output; verify there is no repeated "has not been implemented"/getNotificationAppLaunchDetails exception line printed on this and every subsequent normal startup. Confirm that whatever init steps follow that call in the code (e.g. the Android notification-permission request block) are structured so an exception from this one plugin call, on any platform, cannot prevent them from running on platforms where they matter.</verify>
+    <issues>BareChat</issues>
+  </graceful_cold_launch_detection_on_unsupported_platforms_req>
+</push_notifications_area>

@@ -697,7 +697,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username}があなたをFluffyChatに招待しました。\n1. FluffyChatをインストール:　fluffychat.im \n2. アカウントの作成、またはサインインを行う\n3. 招待リンクを開く\n {link}",
+    "inviteText": "{username}があなたをBareChatに招待しました。\n1. BareChatをインストール:　barechat.im \n2. アカウントの作成、またはサインインを行う\n3. 招待リンクを開く\n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -844,7 +844,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 FluffyChatに新しいメッセージがあります",
+    "newMessageInFluffyChat": "💬 BareChatに新しいメッセージがあります",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -2139,5 +2139,11 @@
     "today": "今日",
     "yesterday": "昨日",
     "replyInThread": "スレッドで返信",
-    "select": "選択"
+    "select": "選択",
+    "justNow": "たった今",
+    "minutesAgo": "{count, plural, =1{{count}分前} other{{count}分前}}",
+    "hoursAgo": "{count, plural, =1{{count}時間前} other{{count}時間前}}",
+    "daysAgo": "{count, plural, =1{{count}日前} other{{count}日前}}",
+    "todayAt": "今日 {time}",
+    "yesterdayAt": "昨日 {time}"
 }

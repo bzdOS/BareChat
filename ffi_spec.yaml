@@ -40,6 +40,9 @@ functions:
   - name: barechat_store_state
     params: [{name: db_path, type: string}]
     ret: string
+  - name: barechat_wipe_store
+    params: [{name: db_path, type: string}]
+    ret: i32
   - name: barechat_destroy
     params: [{name: handle, type: pointer}]
     ret: void
@@ -277,6 +280,36 @@ functions:
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
+    ret: string
+  # REQ-CHAT-064/065: list a room's still-pending (durably queued, not yet
+  # confirmed sent) messages — see barechat_get_pending_sends's own doc
+  # comment in native/barechat_core/src/lib.rs, and MatrixBackend.getPendingSends.
+  - name: barechat_get_pending_sends
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+    ret: string
+  # REQ-CHAT-064/065's own recorded gap: media/voice sends routed through
+  # matrix-sdk's persisted RoomSendQueue::send_attachment instead of the old
+  # barechat_upload_media_for_room + barechat_send_message two-step — see
+  # barechat_send_media's own doc comment in native/barechat_core/src/lib.rs.
+  # Excluded from auto-gen (two bytes/len pairs plus the job-await-free
+  # bounded-wait contract auto-gen can't produce) — hand-written override in
+  # scripts/ffi_overrides.tpl.dart, same as uploadMediaForRoom.
+  - name: barechat_send_media
+    params:
+      - {name: handle, type: pointer}
+      - {name: room_id, type: string}
+      - {name: data, type: bytes}
+      - {name: len, type: i32}
+      - {name: mime_type, type: string}
+      - {name: filename, type: string}
+      - {name: caption, type: string}
+      - {name: reply_event_id, type: string}
+      - {name: info_json, type: string}
+      - {name: thumb_data, type: bytes}
+      - {name: thumb_len, type: i32}
+      - {name: thumb_mime, type: string}
     ret: string
   - name: barechat_search_user_directory
     params:

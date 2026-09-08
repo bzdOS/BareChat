@@ -1861,5 +1861,11 @@
     "@unbanFromChat": {
         "type": "String",
         "placeholders": {}
-    }
+    },
+    "justNow": "এইমাত্র",
+    "minutesAgo": "{count, plural, =1{{count} মিনিট আগে} other{{count} মিনিট আগে}}",
+    "hoursAgo": "{count, plural, =1{{count} ঘণ্টা আগে} other{{count} ঘণ্টা আগে}}",
+    "daysAgo": "{count, plural, =1{{count} দিন আগে} other{{count} দিন আগে}}",
+    "todayAt": "আজ {time}",
+    "yesterdayAt": "গতকাল {time}"
 }

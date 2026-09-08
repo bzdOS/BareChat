@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the other area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<other_area>
+  <account_display_correct_settings_req ID="REQ-MISC-001" ISSUES="3" OPEN="0">
+    <actor>User</actor>
+    <action>Views their account information in settings</action>
+    <goal>Sees correct displayname, avatar, and account name even with special characters</goal>
+    <verify>Open Settings menu, verify displayname and avatar match actual account. Create account with Unicode characters in name, verify correct display throughout the app.</verify>
+    <issues>#37, #1821, #1634</issues>
+  </account_display_correct_settings_req>
+  <!-- REQ-MISC-022 split out of REQ-MISC-001 (2026-08-20): FC #3298 ("Global
+       profile avatar remains stale after a successful update") is a
+       structurally different concern from the displayname/Unicode-string
+       bugs the rest of this ID covers — it's about avatar CHANGES not
+       propagating to already-joined rooms' m.room.member state, not about
+       incorrect display of the current value. Genuinely still open, not a
+       safely-fixable bug: whether the client should proactively push a
+       member-state update to every joined room, or rely on homeserver-side
+       propagation, is a real product/architecture question. Hand-added
+       since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <propagate_avatar_change_to_joined_rooms_req ID="REQ-MISC-022" ISSUES="1" OPEN="1">
+    <actor>User who changes their global profile avatar</actor>
+    <action>Updates their account-level avatar while already a member of one or more rooms</action>
+    <goal>The new avatar is reflected for them in every room they're already joined to, not just newly-joined ones</goal>
+    <verify>Change the account avatar; open a room joined before the change; verify the member's displayed avatar in that room reflects the new image (not the stale one) within a reasonable time.</verify>
+    <issues>#3298</issues>
+  </propagate_avatar_change_to_joined_rooms_req>
+  <biometric_app_unlock_req ID="REQ-MISC-002" ISSUES="2" OPEN="0">
+    <actor>User</actor>
+    <action>Unlocks app using device biometric features</action>
+    <goal>Can unlock app using fingerprint, face recognition, or biometric authentication</goal>
+    <verify>Enable biometric unlock in settings, lock app, attempt unlock using fingerprint or face. Verify app unlocks and shows main interface.</verify>
+    <issues>#622, #945</issues>
+  </biometric_app_unlock_req>
+  <customize_ui_layout_sidebar_and_gestures_req ID="REQ-MISC-003" ISSUES="3" OPEN="0">
+    <actor>User</actor>
+    <action>Customizes app layout, navigation, and visual elements</action>
+    <goal>The chat list and navigation reflect the user's own layout preferences instead of a fixed, one-size-fits-all interface</goal>
+    <verify>Toggle sidebar visibility in settings and verify layout changes. Swipe from left edge to navigate back to list. Hide user status in chat list settings.</verify>
+    <issues>#607, #718, #784</issues>
+  </customize_ui_layout_sidebar_and_gestures_req>
+  <!-- REQ-MISC-020 split out of REQ-MISC-003 (2026-08-19): "green box
+       artifacts" (FC #1753) is a vague, stale, never-reproduced report,
+       structurally different from the other 3 concrete, fixed clauses
+       above — nothing concrete to reproduce or fix against, not a decided
+       won't-fix. Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <fix_green_box_rendering_artifacts_req ID="REQ-MISC-020" ISSUES="1" OPEN="1">
+    <actor>User</actor>
+    <action>Use the app under normal conditions</action>
+    <goal>No unexplained green box rendering artifacts appear anywhere in the UI</goal>
+    <verify>Observe app interface for absence of green box artifacts</verify>
+    <issues>#1753</issues>
+  </fix_green_box_rendering_artifacts_req>
+  <message_and_event_display_correct_req ID="REQ-MISC-004" ISSUES="3" OPEN="0">
+    <actor>App</actor>
+    <action>Renders message content and handles event display</action>
+    <goal>Story text aligns within its container without overlapping other elements, error events can be deleted, and code blocks with long lines display with horizontal scrolling</goal>
+    <verify>Open chat with story content and verify text aligns without overlapping or misalignment. Find an error event, delete it successfully. Send message with code block containing very long lines, verify horizontal scroll works without breaking layout.</verify>
+    <issues>#258, #756, #922</issues>
+  </message_and_event_display_correct_req>
+  <web_links_and_matrix_url_handling_req ID="REQ-MISC-005" ISSUES="2" OPEN="0">
+    <actor>User</actor>
+    <action>Taps on URLs and matrix.to links in messages and app</action>
+    <goal>matrix.to URLs with event IDs and web page links open to the intended destination as specified by the URL</goal>
+    <verify>Tap matrix.to URL with event ID in message, verify the correct event or room opens. Tap web link in message, verify browser or in-app view opens the intended page specified by the URL.</verify>
+    <issues>#154, #1491</issues>
+  </web_links_and_matrix_url_handling_req>
+  <location_sharing_and_data_privacy_config_req ID="REQ-MISC-006" ISSUES="4" OPEN="0">
+    <actor>User</actor>
+    <action>Enables location sharing and configures privacy settings</action>
+    <goal>Can share live location and understands what data is shared with third parties</goal>
+    <verify>Enable location sharing in settings and verify map feature works. Access app documentation or settings to review data sharing practices.</verify>
+    <issues>#64, #581, #1592, #2489</issues>
+  </location_sharing_and_data_privacy_config_req>
+  <submit_bug_reports_with_long_content_req ID="REQ-MISC-007" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Files a bug report including long error messages</action>
+    <goal>Can submit bug reports containing lengthy error messages and URLs without truncation</goal>
+    <verify>Trigger an error condition, attempt to submit bug report with very long error text and URL, verify report submits successfully without truncation.</verify>
+    <issues>#772</issues>
+  </submit_bug_reports_with_long_content_req>
+  <recover_from_app_error_states_req ID="REQ-MISC-008" ISSUES="42" OPEN="0">
+    <actor>User</actor>
+    <action>Encounters an error condition during app usage, including losing network connectivity mid-session</action>
+    <goal>See error messages displayed clearly with readable text and proper formatting instead of a silent failure or a raw exception, and can recover by dismissing or navigating away without permanent app breakage</goal>
+    <verify>Trigger various error conditions throughout the app (invalid server connection, permission denied, network failure, runtime exception). Verify error messages display with readable text, proper formatting, and clear information; user can dismiss or recover by navigating cleanly. Disable network connectivity while the app is open and in active use (e.g. mid-sync); verify a specific, readable message about the lost connection appears instead of the screen going unresponsive with no message, or showing a raw stack trace/exception dialog.</verify>
+    <issues>#716, #720, #755, #766, #977, #984, #1001, #1484, #1511, #1530, #1689, #1697, #1713, #1726, #1728, #1729, #1734, #1746, #1751, #1771, #1786, #1851, #65, #212, #609, #1647, #1814, #1927, #1934, #1940, #1853, #1854, #1864, #1868, #1870, #1906, #1953, #2000, #2022, #2047, #2161, #2202</issues>
+  </recover_from_app_error_states_req>
+  <!-- REQ-MISC-023 split out of REQ-MISC-008 (2026-08-20): FC #1514 is a
+       bare, vague "enhancement" title with no repro/detail anywhere in the
+       archive, structurally different from the 42 concrete issues the rest
+       of this ID's broad error-handling pattern genuinely addresses.
+       Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <improve_connection_error_ux_req ID="REQ-MISC-023" ISSUES="1" OPEN="1">
+    <actor>User experiencing a connection error</actor>
+    <action>Encounter a connection-related error the app doesn't yet handle well</action>
+    <goal>Connection error UX is improved beyond what's already built (friendlyError, offline
+      indicator, sync-retry screen)</goal>
+    <verify>Once a concrete reproduction or specific complaint is available for FC #1514, verify
+      the described connection-error UX improvement.</verify>
+    <issues>#1514</issues>
+  </improve_connection_error_ux_req>
+  <copy_access_token_from_session_req ID="REQ-MISC-009" ISSUES="1" OPEN="1">
+    <actor>User with an active session</actor>
+    <action>Request to retrieve and copy their current access token</action>
+    <goal>Obtain the token in a format they can share with developers or use in other applications</goal>
+    <verify>Navigate to session or account settings; locate a "Copy Access Token" option; click it and verify the token appears in the clipboard and can be pasted into a text editor.</verify>
+    <issues>#2817</issues>
+  </copy_access_token_from_session_req>
+  <user_can_set_custom_nicknames_req ID="REQ-MISC-010" ISSUES="2" OPEN="1">
+    <actor>User</actor>
+    <action>Set a custom nickname or alias in their profile or for a room</action>
+    <goal>Personalize how they appear in the app or rename rooms with custom names</goal>
+    <verify>Open user profile or room settings; find a nickname field; set a custom nickname; verify it displays in messages, member lists, or room headers.</verify>
+    <issues>#2827, #991</issues>
+  </user_can_set_custom_nicknames_req>
+  <add_app_version_identification_req ID="REQ-MISC-011" ISSUES="1" OPEN="1">
+    <actor>App</actor>
+    <action>Sends HTTP requests to servers</action>
+    <goal>User agents and HTTP requests include the FluffyChat version for server logging and debugging</goal>
+    <verify>Make an API request from the app and capture the HTTP headers sent. Verify the User-Agent or custom header includes the FluffyChat version number.</verify>
+    <issues>#912</issues>
+  </add_app_version_identification_req>
+  <manage_device_names_req ID="REQ-MISC-012" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Renames an active device session</action>
+    <goal>Can rename a device and the system prevents reuse of a previously deleted device name in the current session list</goal>
+    <verify>Rename a device in session settings, then delete it and attempt to rename another device with the same name. Verify the app rejects or prevents the duplicate device name from appearing in the session list.</verify>
+    <issues>#1655</issues>
+  </manage_device_names_req>
+  <recover_from_chat_backup_req ID="REQ-MISC-013" ISSUES="1" OPEN="0">
+    <actor>User</actor>
+    <action>Restores chat history from a backup</action>
+    <goal>Chat backup restoration preserves all messages, rooms, and metadata intact matching the backup contents</goal>
+    <verify>Create a backup of chat history, then restore it and verify all messages, rooms, and metadata appear in the restored state matching the backup file, with no data loss or corruption.</verify>
+    <issues>#1699</issues>
+  </recover_from_chat_backup_req>
+  <maintain_app_performance_req ID="REQ-MISC-014" ISSUES="5" OPEN="4">
+    <actor>App</actor>
+    <action>Renders UI and handles animations and async operations</action>
+    <goal>App maintains smooth frame rate and startup performance without lag, stuttering, or CPU spikes, even with many rooms or extended use</goal>
+    <verify>Launch app and monitor startup time and frame rate during normal use and animations. Join many rooms and verify app remains responsive without lag. Use performance monitoring tools to verify smooth 60fps or better and low CPU usage after extended use.</verify>
+    <issues>#2259, #2534, #2809, #2912, #1603</issues>
+  </maintain_app_performance_req>
+  <preserve_chat_history_req ID="REQ-MISC-015" ISSUES="1" OPEN="0">
+    <actor>App</actor>
+    <action>Manages chat data and message storage</action>
+    <goal>App preserves chat history and messages and does not unintentionally delete or lose user conversations</goal>
+    <verify>Send and receive messages, navigate away, and return to chat. Verify all messages remain present. Test account switching, app restart, and extended use. Confirm no message loss occurs.</verify>
+    <issues>#2467</issues>
+  </preserve_chat_history_req>
+  <customize_profile_fields_req ID="REQ-MISC-016" ISSUES="1" OPEN="1">
+    <actor>User</actor>
+    <action>Adds custom fields or metadata to their user profile</action>
+    <goal>Can extend user profile with custom fields for additional information display and customization</goal>
+    <verify>Access user profile settings and find an option to add custom fields. Add field entries and verify they display in the profile and are visible to other users.</verify>
+    <issues>#2626</issues>
+  </customize_profile_fields_req>
+  <prevent_chat_loss_req ID="REQ-MISC-017" ISSUES="1" OPEN="1">
+    <actor>App</actor>
+    <action>Manages room persistence and chat data synchronization</action>
+    <goal>Rooms remain visible and accessible in the chat list and do not disappear unexpectedly</goal>
+    <verify>Use the app normally with multiple group chats and perform sync operations, including backgrounding and returning to the app while the process stays alive. Verify all rooms remain visible in the chat list and no room disappears without user action — in particular that a room is never dropped on the strength of a single sync batch that momentarily reports it as left.</verify>
+    <issues>#2837</issues>
+  </prevent_chat_loss_req>
+  <configure_story_visibility_req ID="REQ-MISC-018" ISSUES="1" OPEN="0">
+    <actor>User with story feature enabled</actor>
+    <action>Configures privacy settings for who can view their story</action>
+    <goal>Can control which users (excluding bots and bridged users) are able to view their story</goal>
+    <verify>Open story settings and verify options to filter or restrict story visibility. Set visibility to exclude bots and bridged users; publish story and verify only intended users can view it.</verify>
+    <issues>#272</issues>
+  </configure_story_visibility_req>
+  <message_input_keyboard_handling_req ID="REQ-MISC-019" ISSUES="1" OPEN="0">
+    <actor>User typing messages in chat</actor>
+    <action>Opens keyboard to type messages in the message input field</action>
+    <goal>Message input field remains fully visible and usable without being obscured by the keyboard</goal>
+    <verify>Tap message input field to open keyboard and verify the last line of input is visible (not cut off).</verify>
+    <issues>#1867</issues>
+  </message_input_keyboard_handling_req>
+  <!-- REQ-MISC-021 split out of REQ-MISC-019 (2026-08-20): "strange chatbox
+       selection behavior" (FC #1993) has no repro steps or symptom detail
+       beyond its own one-line title (checked scripts/fc_issues_complete.md),
+       and could stem from several unrelated Flutter causes (stale
+       TextSelection after a rebuild, a Focus/gesture-arena conflict, a
+       recreated controller) — genuinely unclear, not a decided won't-fix,
+       structurally different from #1867's concrete, fixed, reproducible
+       clause above. Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <chatbox_selection_behavior_on_keyboard_toggle_req ID="REQ-MISC-021" ISSUES="1" OPEN="1">
+    <actor>User typing messages in chat</actor>
+    <action>Types a message while the on-screen keyboard shows or hides</action>
+    <goal>Text selection in the message input behaves predictably across a keyboard toggle, with no unexpected jumps or selection artifacts</goal>
+    <verify>Type a message and verify no strange selection behavior occurs when the keyboard appears or disappears. Verify smooth text input without jumping or selection artifacts.</verify>
+    <issues>#1993</issues>
+  </chatbox_selection_behavior_on_keyboard_toggle_req>
+  <restore_room_list_after_process_death_req ID="REQ-MISC-024" ISSUES="0" OPEN="1">
+    <actor>A user whose app process was killed — by the OS reclaiming memory, a force-stop, or a device reboot</actor>
+    <action>Reopens the app after the process is fully gone, with rooms already joined in an earlier session</action>
+    <goal>Every joined room is restored into the chat list from the local store, without waiting for a fresh full sync and without depending on whether the saved sync token still covers the batch that first delivered the join</goal>
+    <verify>Join or accept an invite to a room and let it appear in the chat list. Fully kill the app process (force-stop, not backgrounding) and relaunch it. Verify the room is present in the chat list immediately, before any new sync completes. Repeat after letting the sync token advance well past the point where that room's join was delivered, and verify it is still restored — the local store already holds its membership, so a stale token must not be able to hide it.</verify>
+    <issues>BareChat</issues>
+  </restore_room_list_after_process_death_req>
+  <!-- Hand-added, split from REQ-MISC-024 (data-loss/security audit 2026-08-27, scenario D5,
+       against the mrgd project's real Synapse at 127.0.0.1:8449). REQ-MISC-024 covers the chat
+       LIST reading from the local store while offline (confirmed still correct, room list AND
+       its last-message preview both restore); this covers a distinct gap found in the same
+       session: the per-room TIMELINE does not. Hand-added since the original map-generation
+       pipeline no longer exists in this repo — see HANDOFF.md. -->
+  <read_cached_room_history_offline_req ID="REQ-MISC-026" ISSUES="0" OPEN="1">
+    <actor>A user with no network connectivity (or a killed-and-relaunched process with no network)</actor>
+    <action>Opens a room they have previously synced and already has locally cached messages for</action>
+    <goal>Previously-received messages already present in the local store are readable by opening the room, without requiring a live network round trip</goal>
+    <verify>Receive and view a message in a room so it is genuinely cached locally (confirm the chat list's own last-message preview reflects it). Kill the app process, remove network connectivity, and relaunch. Open the room. Verify the previously-seen message is shown in the timeline, not just in the chat list's preview text.</verify>
+    <issues>BareChat</issues>
+  </read_cached_room_history_offline_req>
+  <delete_own_story_req ID="REQ-MISC-025" ISSUES="0" OPEN="1">
+    <actor>A user who has posted a story</actor>
+    <action>Opens their own story and removes it before it expires</action>
+    <goal>The story stops being visible to the people it was shared with, without waiting for expiry</goal>
+    <verify>Post a story. Open it as its author and find a delete action. Delete it, then confirm from a second account that it is no longer visible, and that it is gone from the author's own stories bar.</verify>
+    <issues></issues>
+  </delete_own_story_req>
+  <settings_screen_survives_optional_profile_endpoint_failure_req ID="REQ-MISC-028" ISSUES="0" OPEN="0">
+    <actor>User on a homeserver that doesn't implement an optional profile endpoint (e.g. returns 404 M_UNRECOGNIZED for the own-display-name lookup)</actor>
+    <action>Opens Settings</action>
+    <goal>The Settings screen still renders its other sections (password, encryption/device management, notifications, etc.) even when one optional profile field fails to load, instead of the whole screen being replaced by a single error line</goal>
+    <verify>Point the client at a homeserver (or a mock) that returns a 404/M_UNRECOGNIZED error for the own-display-name lookup; open Settings; verify the screen still shows its normal sections (not just a bare "Error: ..." message occupying the whole body), with the display-name field showing a field-level fallback/error instead of blanking every other setting.</verify>
+    <issues>BareChat</issues>
+  </settings_screen_survives_optional_profile_endpoint_failure_req>
+  <whats_new_meaningful_on_first_launch_req ID="REQ-MISC-029" ISSUES="0" OPEN="0">
+    <actor>Brand-new user installing the app for the very first time</actor>
+    <action>Completes their first launch, with no prior version recorded for this install</action>
+    <goal>The "What's New" sheet does not auto-open on a genuine first launch showing the entire historical feature list as if it were new, and when it does appear on a real version upgrade its entries read as user-facing feature descriptions rather than internal requirements/QA acceptance text</goal>
+    <verify>Fresh install with no `whats_new_seen_version` preference set; complete first launch; verify the What's New sheet does not auto-open showing all in-version entries (currently 328) as "new". Simulate an upgrade from an older recorded version; verify What's New auto-opens showing only the entries for the new version, and spot-check several entries' copy for phrasing that reads as an internal &lt;verify&gt;/&lt;goal&gt; requirements-document acceptance statement rather than a short end-user-facing feature description.</verify>
+    <issues>BareChat</issues>
+  </whats_new_meaningful_on_first_launch_req>
+  <other_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#43" reason="Website content, not app functionality"/>
+    <issue ID="#260" reason="Documentation meta-issue; not a user-facing requirement"/>
+    <issue ID="#573" reason="F-Droid version testing procedure, not a user-facing requirement"/>
+    <issue ID="#786" reason="Documentation typo, not a user-facing feature requirement"/>
+    <issue ID="#992" reason="Meta issue about repository mirroring and management"/>
+    <issue ID="#1695" reason="Unclear feature request, insufficiently specified"/>
+    <issue ID="#1852" reason="Corrupted or unclear issue record, no user-facing requirement"/>
+    <issue ID="#2288" reason="User-reported problem, non-English, insufficient detail"/>
+    <issue ID="#2303" reason="User-reported bug, non-English, insufficient detail"/>
+    <issue ID="#2371" reason="Non-English curse word, no discernible user action"/>
+    <issue ID="#2464" reason="User-reported problems with app, insufficient detail"/>
+    <issue ID="#2483" reason="Corrupted or gibberish input, unintelligible"/>
+    <issue ID="#2503" reason="Single unclear word with no actionable content"/>
+    <issue ID="#2530" reason="Email address only, no issue description"/>
+    <issue ID="#2551" reason="User-reported bug while using app, insufficient detail"/>
+    <issue ID="#2552" reason="Single-word crash report with no context"/>
+    <issue ID="#2607" reason="User name only, no issue description"/>
+    <issue ID="#2608" reason="User name only, no issue description"/>
+    <issue ID="#2675" reason="Email address only, no issue description"/>
+    <issue ID="#2695" reason="User name only, no issue description"/>
+    <issue ID="#2734" reason="User name only, no issue description"/>
+    <issue ID="#2823" reason="User name only, no issue description"/>
+    <issue ID="#2864" reason="UI modal behavior insufficient detail; cannot determine which popup or specific reproduction steps"/>
+    <issue ID="#2913" reason="Bare crash report with no feature context"/>
+    <issue ID="#2974" reason="User name only, no issue description"/>
+    <issue ID="#3179" reason="Gibberish input with no coherent meaning"/>
+    <issue ID="#3197" reason="User requesting assistance, insufficient detail"/>
+    <issue ID="#3223" reason="Gibberish input, non-actionable"/>
+    <issue ID="#3229" reason="Administrative closure note, not a feature request"/>
+    <issue ID="#3238" reason="User name only, no issue description"/>
+    <issue ID="#3252" reason="User name only, no issue description"/>
+    <issue ID="#3286" reason="User name only, no issue description"/>
+    <issue ID="#3318" reason="Vague technical terminology without intelligible problem"/>
+    <issue ID="#3333" reason="Single-word crash report with no context"/>
+  </other_noise>
+  <custom_profile_field_visible_to_others_req ID="REQ-MISC-027" ISSUES="0" OPEN="0">
+    <actor>A second, genuinely independent user</actor>
+    <action>Views another account's profile after that account added a custom field</action>
+    <goal>The custom field is genuinely visible to the second user, not just readable by the account that set it</goal>
+    <verify>Account A adds a custom profile field entry. Account B, a genuinely independent client, must see that field when viewing A's profile.</verify>
+    <issues>BareChat</issues>
+  </custom_profile_field_visible_to_others_req>
+</other_area>

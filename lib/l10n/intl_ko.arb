@@ -1062,7 +1062,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "newMessageInFluffyChat": "💬 FluffyChat에서 새로운 메시지",
+    "newMessageInFluffyChat": "💬 BareChat에서 새로운 메시지",
     "@newMessageInFluffyChat": {
         "type": "String",
         "placeholders": {}
@@ -1283,7 +1283,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "noGoogleServicesWarning": "이 휴대폰에 Firebase Cloud Messaging 서비스가 없는 것 같습니다. FluffyChat에서 푸시 알림을 받으려면 ntfy 사용을 추천합니다. ntfy 혹은 다른 푸시 알림 제공자를 사용하면 알림을 보안적인 방법으로 받을 수 있습니다. ntfy는 PlayStore와 F-Droid에서 설치 가능합니다.",
+    "noGoogleServicesWarning": "이 휴대폰에 Firebase Cloud Messaging 서비스가 없는 것 같습니다. BareChat에서 푸시 알림을 받으려면 ntfy 사용을 추천합니다. ntfy 혹은 다른 푸시 알림 제공자를 사용하면 알림을 보안적인 방법으로 받을 수 있습니다. ntfy는 PlayStore와 F-Droid에서 설치 가능합니다.",
     "@noGoogleServicesWarning": {
         "type": "String",
         "placeholders": {}
@@ -1498,7 +1498,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "inviteText": "{username}님이 당신을 FluffyChat에 초대했습니다.\n1. FluffyChat 설치: https://fluffychat.im \n2. 가입하거나 로그인 \n3. 초대 링크 열기: \n {link}",
+    "inviteText": "{username}님이 당신을 BareChat에 초대했습니다.\n1. BareChat 설치: https://barechat.im \n2. 가입하거나 로그인 \n3. 초대 링크 열기: \n {link}",
     "@inviteText": {
         "type": "String",
         "placeholders": {
@@ -1977,7 +1977,7 @@
     "importNow": "지금 불러오기",
     "invite": "초대",
     "storeSecurlyOnThisDevice": "이 기기에 안전하게 저장",
-    "screenSharingDetail": "FluffyChat에 당신의 화면을 공유하는중",
+    "screenSharingDetail": "BareChat에 당신의 화면을 공유하는중",
     "blockUsername": "유저 이름 무시",
     "block": "차단",
     "blockedUsers": "차단된 유저",
@@ -2407,5 +2407,11 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "justNow": "방금",
+    "minutesAgo": "{count, plural, =1{{count}분 전} other{{count}분 전}}",
+    "hoursAgo": "{count, plural, =1{{count}시간 전} other{{count}시간 전}}",
+    "daysAgo": "{count, plural, =1{{count}일 전} other{{count}일 전}}",
+    "todayAt": "오늘 {time}",
+    "yesterdayAt": "어제 {time}"
 }

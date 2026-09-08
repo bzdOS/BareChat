@@ -1,45 +1,41 @@
-name: fluffychat
-title: FluffyChat
+# SPDX-FileCopyrightText: 2019-Present Contributors to FluffyChat
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: barechat
+title: BareChat
 base: core24
-version: 2.8.0
+# Kept in lockstep with pubspec.yaml's version — enforced by
+# scripts/check_version_consistency.py (#86: this copy already
+# drifted once, to a stale upstream 2.8.0).
+version: '1.0.1+1'
 license: AGPL-3.0
-summary: The cutest messenger in the Matrix network
+summary: A Matrix client that is small, honest and verifiable
 description: |
-  FluffyChat is an open source, nonprofit and cute matrix messenger app. The app is easy to use but secure and decentralized.
+  BareChat is a Matrix client built on matrix-rust-sdk through dart:ffi, forked
+  from FluffyChat (AGPL-3.0-or-later).
+
+  It aims to be small, honest about what it does, and verifiable: what the app
+  claims on screen should be derivable from state it actually holds, and what the
+  project claims about itself should be checkable by running something.
 
 
-  ## Features
+  ## What it does
 
-  - Send all kinds of messages, images and files
-  - Voice messages
-  - Location sharing
-  - Push notifications
-  - Unlimited private and public group chats
-  - Public channels with thousands of participants
-  - Feature rich group moderation including all matrix features
-  - Discover and join public groups
-  - Dark mode
-  - Hides complexity of Matrix IDs behind simple QR codes
-  - Custom emotes and stickers
-  - Video calls via sharing links to Jitsi
-  - Spaces
-  - Compatible with Element, Nheko, NeoChat and all other Matrix apps
-  - End to end encryption
-  - Emoji verification & cross signing
-  - And much more...
+  - End-to-end encrypted messages, verified between two real clients
+  - Files, images, voice messages
+  - Public and private rooms, spaces
+  - Push notifications through UnifiedPush
+  - Dark and OLED themes, adjustable message text size
+  - Compatible with Element, Nheko, NeoChat and other Matrix clients
 
 
-  ## FluffyChat comes with a dream
+  ## What it does not do yet
 
-  Imagine a world where everyone can choose the messenger they like and is still able to chat with all of their friends.
+  Known gaps are written down in the repository rather than left to be
+  discovered: ROADMAP.md lists the work and the requirements audit records a
+  verdict and evidence per requirement, including the ones that are missing.
 
-  A world where there are no companies spying on you when you send selfies to friends and lovers.
-
-  And a world where apps are made for fluffyness and not for profit. ♥
-
-  Join the community: https://matrix.to/#/#fluffy-space:matrix.org
-  Website: http://fluffychat.im
-  Microblog: https://mastodon.art/@krille
+  Source and issues: https://github.com/bzdOS/BareChat
 
 grade: stable
 confinement: strict
@@ -76,7 +72,7 @@ parts:
       - llvm-18
     override-prime: ''
 
-  fluffychat:
+  barechat:
     after: [flutter-git]
     plugin: nil
     source: .
@@ -117,15 +113,15 @@ slots:
   dbus-svc:
     interface: dbus
     bus: session
-    name: chat.fluffy.fluffychat
+    name: im.barechat
 
 apps:
-  fluffychat:
+  barechat:
     # REQ-PLAT-005/011: this used to say `bin/fluffychat`, but
     # linux/CMakeLists.txt:9 sets `BINARY_NAME "barechat"` (and installs it
     # under that name at linux/CMakeLists.txt's `install(TARGETS
     # ${BINARY_NAME} ...)`), so `flutter build linux --release` (invoked by
-    # the `fluffychat` part's override-build below) has never produced a
+    # the `barechat` part's override-build below) has never produced a
     # `bin/fluffychat` executable for this to launch — only `bin/barechat`.
     command: bin/barechat
     extensions: [ gnome ]

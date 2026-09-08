@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the e2ee_crypto area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<e2ee_crypto_area>
+  <verify_device_with_peer_req ID="REQ-E2EE-001" ISSUES="8" OPEN="6">
+    <actor>User verifying another person's device</actor>
+    <action>Initiates device verification and compares emoji codes with the other party</action>
+    <goal>Confirm the other device is legitimate and prevent impersonation</goal>
+    <verify>Start verification from two devices; identical emoji sequence appears on both; accepting marks both devices as verified in each device's Devices list.</verify>
+    <issues>#961, #1576, #2332, #2136, #2157, #2547, #1650, #3158</issues>
+  </verify_device_with_peer_req>
+  <restore_encrypted_chat_from_backup_or_recovery_key_req ID="REQ-E2EE-002" ISSUES="20" OPEN="8">
+    <actor>User recovering chat history after device change or loss</actor>
+    <action>Uses recovery key or server backup to restore encrypted room keys</action>
+    <goal>Access all previously received encrypted messages in personal and room chats</goal>
+    <verify>Create backup with recovery key on first device; switch to second device and enter recovery key; previously encrypted messages from both DMs and group chats become readable with correct content.</verify>
+    <issues>#137, #1562, #551, #1789, #2504, #2518, #2557, #3047, #3138, #124, #601, #942, #1489, #1730, #1779, #1974, #2298, #2871, #3284, #3199</issues>
+  </restore_encrypted_chat_from_backup_or_recovery_key_req>
+  <send_receive_encrypted_messages_req ID="REQ-E2EE-003" ISSUES="10" OPEN="4">
+    <actor>User in end-to-end encrypted room</actor>
+    <action>Sends message in encrypted room and receives messages from others</action>
+    <goal>Messages are encrypted to all recipients and decrypt to the original plaintext on each recipient's device</goal>
+    <verify>User A sends message in encrypted room; User B on different device receives, decrypts, and reads identical content; verify storage shows message marked as encrypted.</verify>
+    <issues>#129, #550, #660, #2013, #2405, #2430, #100, #251, #3189, #2818</issues>
+  </send_receive_encrypted_messages_req>
+  <display_encryption_status_req ID="REQ-E2EE-004" ISSUES="4" OPEN="0">
+    <actor>User browsing chats and messages</actor>
+    <action>Views room list, room details, and individual messages</action>
+    <goal>Clearly see which conversations and messages are encrypted versus unencrypted</goal>
+    <verify>Open room list; encrypted rooms display encryption badge; open encrypted room; messages show encryption indicator; open unencrypted room; no encryption badge shown; tap message; details show encryption status.</verify>
+    <issues>#206, #520, #918, #936</issues>
+  </display_encryption_status_req>
+  <configure_encryption_req ID="REQ-E2EE-005" ISSUES="5" OPEN="1">
+    <actor>User or room administrator</actor>
+    <action>Sets default encryption for new direct messages, rooms, or respects server encryption policies</action>
+    <goal>New conversations use end-to-end encryption according to user preference and server settings</goal>
+    <verify>Disable encryption default; create new DM; verify unencrypted; toggle setting to enabled; create another DM; verify encrypted; join room with server-enforced encryption; encryption is enabled regardless of user preference.</verify>
+    <issues>#1796, #2717, #2718, #2857, #2872</issues>
+  </configure_encryption_req>
+  <encrypted_voice_calls_req ID="REQ-E2EE-006" ISSUES="1" OPEN="1">
+    <actor>User initiating or receiving a voice call</actor>
+    <action>Starts or accepts an incoming voice call in a room or direct chat</action>
+    <goal>Voice call is encrypted end-to-end so only participants hear the conversation</goal>
+    <verify>Initiate call; recipient answers; voice is transmitted and audible; call shows encryption status or lock icon; call log records encrypted status; end call.</verify>
+    <issues>#2830</issues>
+  </encrypted_voice_calls_req>
+  <recover_encrypted_messages_after_cache_clear_req ID="REQ-E2EE-007" ISSUES="1" OPEN="0">
+    <actor>User maintaining app performance</actor>
+    <action>Clears application cache through settings</action>
+    <goal>Cache clears without losing ability to decrypt previously received messages</goal>
+    <verify>Receive and display encrypted message; clear app cache; refresh message view or reopen room; previously received encrypted message is still readable with correct content.</verify>
+    <issues>#1958</issues>
+  </recover_encrypted_messages_after_cache_clear_req>
+  <enable_cross_signing_for_multi_account_verification_req ID="REQ-E2EE-008" ISSUES="4" OPEN="1">
+    <actor>User with multiple devices linked to one or more accounts</actor>
+    <action>Enables cross-signing and verifies devices across accounts or clients</action>
+    <goal>Establish trust across devices and accounts to prevent device impersonation across account boundaries</goal>
+    <verify>Create account A with device 1; enable cross-signing; verify device 2 on account A; create account B on device 3; cross-verify device 3 with devices on account A; device verification status shows as verified across accounts.</verify>
+    <issues>#145, #185, #189, #686</issues>
+  </enable_cross_signing_for_multi_account_verification_req>
+  <manage_device_lifecycle_and_security_req ID="REQ-E2EE-009" ISSUES="6" OPEN="0">
+    <actor>User managing their device list and multi-device setup</actor>
+    <action>Adds new users to a device, deletes devices, renames devices</action>
+    <goal>Manage device list securely with correct state persistence and proper password prompts</goal>
+    <verify>Delete device—password prompt appears; device removed from device list; add new user—existing user's keys are preserved; rename device—name updates on all clients.</verify>
+    <issues>#1822, #2266, #2354, #2358, #2584, #161</issues>
+  </manage_device_lifecycle_and_security_req>
+  <!-- REQ-E2EE-013 split out of REQ-E2EE-009 (2026-08-20): the original
+       <action> mentioned "supports dehydrated device lifecycle" but the
+       <verify> clause never actually tested it (delete/add-user/rename
+       only) — a mismatch discovered while splitting. Dehydrated-device
+       support (MSC3814) has zero code anywhere in this app AND zero
+       supporting API in the underlying matrix-sdk-crypto/matrix-sdk 0.18.0
+       dependency (confirmed by direct source grep) — a real, substantial,
+       entirely unstarted feature (a full client-side protocol
+       implementation against a crate with no scaffolding for it), not
+       something a quick fix or a product decision away, unlike the other
+       two now-closed clauses. Hand-added since the original map-generation
+       pipeline (scratchpad/map/{merge,promote}.py) no longer exists in
+       this repo — see HANDOFF.md. -->
+  <supports_dehydrated_device_lifecycle_req ID="REQ-E2EE-013" ISSUES="0" OPEN="0">
+    <actor>User whose account has no active sessions on any device for an extended period</actor>
+    <action>Rely on a dehydrated (offline, pre-uploaded) device to receive Megolm room keys addressed to them while genuinely offline</action>
+    <goal>Encrypted messages sent while the user has no live device online are still decryptable once they return, via the MSC3814 dehydrated-device mechanism</goal>
+    <verify>With no live device online, have another user send an encrypted message; bring a device back online and verify the message is still decryptable (not permanently undecryptable) via the dehydrated device's own key material.</verify>
+    <issues></issues>
+  </supports_dehydrated_device_lifecycle_req>
+  <support_self_destruct_messages_req ID="REQ-E2EE-010" ISSUES="1" OPEN="0">
+    <actor>User sending or receiving disappearing messages in encrypted chat</actor>
+    <action>Sends or receives message with self-destruct timer (MSC2312)</action>
+    <goal>Message disappears after timer without errors and encryption is maintained</goal>
+    <verify>Send self-destruct message in encrypted room; recipient sees timer; message disappears after expiration; no decryption errors shown.</verify>
+    <issues>#126</issues>
+  </support_self_destruct_messages_req>
+  <secure_recovery_key_handling_req ID="REQ-E2EE-011" ISSUES="1" OPEN="1">
+    <actor>User backing up encrypted messages with recovery key</actor>
+    <action>Creates or views recovery key for backup</action>
+    <goal>Recovery key is handled securely (not displayed in plaintext, protected from casual viewing)</goal>
+    <verify>Create backup; recovery key display uses secure format (QR code, masked text, or encrypted storage), not raw plaintext; copy recovery key; verify safe handling in clipboard.</verify>
+    <issues>#2673</issues>
+  </secure_recovery_key_handling_req>
+  <configurable_security_notification_display_req ID="REQ-E2EE-012" ISSUES="1" OPEN="1">
+    <actor>User with encrypted messages and multiple devices</actor>
+    <action>Configures visibility settings for security warnings and notifications</action>
+    <goal>Can hide or make less prominent the "unverified devices in the chat" message to reduce notification clutter while maintaining security awareness</goal>
+    <verify>Open settings and locate security notification options; configure the unverified devices message to be hidden or less prominent; return to chat and verify the message display follows the configured setting.</verify>
+    <issues>#3185</issues>
+  </configurable_security_notification_display_req>
+  <encrypt_session_tokens_at_rest_req ID="REQ-E2EE-014" ISSUES="0" OPEN="0">
+    <actor>A user whose device, disk image, or file-level backup is examined by somebody else</actor>
+    <action>Uses the app normally; the app persists the logged-in session to local storage and later restores it</action>
+    <goal>The stored access and refresh tokens are not readable from the app's data directory without the key held in the platform secure storage, so possession of the files alone does not let anyone act as this device</goal>
+    <verify>Log in, then read the `session.json` file in the app's storage directory directly: verify it contains no access token, no refresh token and no user ID in readable form, only a format tag and base64 ciphertext. Restart the app and verify the session is restored without asking for credentials again. Replace the key in the platform secure storage with a different one, restart, and verify the session is refused rather than restored from garbage. Take a `session.json` written by a build that predates at-rest encryption and verify it still loads, and that the next save rewrites it encrypted.</verify>
+    <issues>BareChat</issues>
+  </encrypt_session_tokens_at_rest_req>
+  <encrypt_local_message_store_at_rest_req ID="REQ-E2EE-015" ISSUES="0" OPEN="0">
+    <actor>A user whose device, disk image, or file-level backup is examined by somebody else</actor>
+    <action>Uses the app normally on a real device, so message history, room state and the device's crypto identity accumulate in the local sqlite store</action>
+    <goal>Those contents are encrypted in the store files, and the app still logs in, syncs, sends and receives normally against a real homeserver while they are</goal>
+    <verify>On a real device, install a build with no existing store, log in against a live homeserver, sync a room with history and send and receive a message. Then examine `matrix-sdk-state.sqlite3` and `matrix-sdk-crypto.sqlite3` on the device: verify message bodies, room names and user IDs do not appear as readable strings. Restart the app and verify history, room list and encrypted-room decryption all still work. Finally, point the same build at a store directory created by a build that predates at-rest encryption and verify it opens and syncs unchanged rather than losing its contents.</verify>
+    <issues>BareChat</issues>
+  </encrypt_local_message_store_at_rest_req>
+  <receive_and_decrypt_message_on_peer_device_req ID="REQ-E2EE-016" ISSUES="0" OPEN="0">
+    <actor>User B, a second real account/device in an end-to-end encrypted room</actor>
+    <action>Receives a message another real user (User A) sent into the room from their own independent device/process, against a real homeserver neither account controls</action>
+    <goal>The message renders as decrypted plaintext identical to what User A sent, not as an "unable to decrypt"/unsupported placeholder</goal>
+    <verify>Two genuinely independent BareChat clients (separate processes, separate HOME/store directories, no shared state), each logged in as its own real account, in the same real encrypted room on a real homeserver. User A sends a message; User B's client must render it as plaintext. Repeat in the other direction. Confirm server-side (homeserver's own `/keys/upload` one-time-key count for each account) whether any `/keys/claim` against the other party's device ever happened.</verify>
+    <issues>BareChat</issues>
+  </receive_and_decrypt_message_on_peer_device_req>
+  <restore_backup_on_second_device_req ID="REQ-E2EE-017" ISSUES="0" OPEN="0">
+    <actor>User with a fresh second device that never held the original room keys</actor>
+    <action>Logs into an existing account's real recovery-key backup on that new device</action>
+    <goal>Real, previously-sent historical message CONTENT (not just a non-error job result) becomes readable on the new device</goal>
+    <verify>Device A (existing account, real message history in an encrypted room) enables backup. A genuinely separate device B — its own store, no prior sync history for that room — logs into the same account, enters the recovery key, and must display A's actual historical message bodies afterward, not merely receive a successful `recover_backup` job result.</verify>
+    <issues>BareChat</issues>
+  </restore_backup_on_second_device_req>
+  <receiver_decrypts_encrypted_call_signal_req ID="REQ-E2EE-018" ISSUES="0" OPEN="0">
+    <actor>User receiving a call invite in a real end-to-end encrypted room</actor>
+    <action>Their client receives another real, independent account's `m.call.invite`</action>
+    <goal>The receiving client actually decrypts the call event and recovers the real offer SDP, not just that the server stores ciphertext</goal>
+    <verify>Two genuinely independent BareChat clients/accounts in a real encrypted room on a real homeserver. Account A sends `m.call.invite` with a real SDP offer. Account B's own independent client must decrypt it and recover the exact SDP A sent — not merely confirm the server's raw copy is ciphertext via A's own token.</verify>
+    <issues>BareChat</issues>
+  </receiver_decrypts_encrypted_call_signal_req>
+  <second_recipient_sees_self_destruct_message_req ID="REQ-E2EE-019" ISSUES="0" OPEN="0">
+    <actor>A second, genuinely independent recipient of a self-destructing message</actor>
+    <action>Receives a self-destructing message sent by another real account into a real encrypted room</action>
+    <goal>Their own client decrypts it, shows the countdown, and the message disappears from their timeline at expiry — not just that the sender's own re-read of its own message shows the expiry field intact</goal>
+    <verify>Two genuinely independent BareChat clients/accounts in a real encrypted room. Account A sends a self-destructing message with a short timer. Account B's own independent client must decrypt it, render the countdown badge, and lose access to it once the timer expires.</verify>
+    <issues>BareChat</issues>
+  </second_recipient_sees_self_destruct_message_req>
+  <chat_list_no_blanket_encryption_claim_req ID="REQ-E2EE-020" ISSUES="0" OPEN="0">
+    <actor>User browsing the chat list, and a user with an open chat screen whose room's encryption state changes on the server</actor>
+    <action>Views the room list, including rooms that are not end-to-end encrypted, and keeps a room's chat screen open across a live sync tick that flips that room's encryption state</action>
+    <goal>The app never claims encryption a room does not have, and never denies encryption a room does have: no room-list-wide banner asserts "Chats are encrypted end-to-end" unless every room shown actually is, and an open chat screen's own encryption indicator follows a live sync-delivered change in the room's real `m.room.encryption` state rather than staying on whatever value was read at the screen's last explicit refresh</goal>
+    <verify>Create a room via New Group without enabling encryption (encryptNewRoomsByDefault is off by default); open the chat list; verify no lock icon or "Chats are encrypted end-to-end" text appears anywhere in the list (not per-row, not as a list-wide banner) while any unencrypted room is present. Separately: with a chat screen already open for a room that then has its encryption enabled purely via a live sync tick (no pull-to-refresh, no re-navigation), verify the screen's own `isEncrypted`-derived indicator updates without requiring an app restart or manual refresh action. (Room-header membership-count staleness after a join/invite is split out to REQ-E2EE-023.)</verify>
+    <issues>BareChat</issues>
+  </chat_list_no_blanket_encryption_claim_req>
+  <room_header_membership_state_follows_live_sync_req ID="REQ-E2EE-023" ISSUES="0" OPEN="0">
+    <actor>User with an open room header (or app-bar subtitle) whose membership the server has already confirmed via a join/invite-accept on another client</actor>
+    <action>Views a room's app-bar member count/tooltip immediately after joining, or after another party joins/accepts an invite, with no app restart</action>
+    <goal>The room header does not keep showing "0 members"/a stale member count after the server has already confirmed the real membership — split out of REQ-E2EE-020 on 2026-08-28 because its root cause (and whether it is even still reproducible against today's code) was never isolated, so it cannot share that requirement's verdict</goal>
+    <verify>On two real, independent clients, enable encryption on a room from one and accept the resulting invite on the other; once the server confirms both accounts' membership, verify both clients' app-bar member-count subtitle/tooltip (chat_view.dart's `_membersSuffix`/`_memberTooltip`) updates to the real count within a bounded time, without requiring an app restart or manual pull-to-refresh.</verify>
+    <issues>BareChat</issues>
+  </room_header_membership_state_follows_live_sync_req>
+  <distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req ID="REQ-E2EE-021" ISSUES="0" OPEN="0">
+    <actor>User sending or receiving a message in an end-to-end encrypted room</actor>
+    <action>Receives an event that fails to decrypt, or sends a message when the room key cannot be shared to a recipient's device</action>
+    <goal>A failed decrypt is visibly distinguishable from a genuinely unsupported event type instead of sharing one generic placeholder, and a send that cannot share its key to all recipients is reported as a failure to the sender rather than silently reported as sent</goal>
+    <verify>Receive-side: construct a room event whose ciphertext cannot be decrypted (e.g. megolm session withheld) and one of a genuinely unrecognized event type; render both in the timeline; verify they show visibly different placeholders/copy (an "Unable to decrypt" state must not read identically to "Unsupported message type"). Send-side: send a message into an encrypted room where the room key cannot be shared to a known recipient device (e.g. simulate share_room_key completing against zero recipients); verify the UI reports this send as failed/blocked to the sender rather than showing the normal "sent" state.</verify>
+    <issues>BareChat</issues>
+  </distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req>
+  <surface_crypto_diagnostics_by_default_req ID="REQ-E2EE-022" ISSUES="0" OPEN="0">
+    <actor>Developer or support engineer diagnosing a crypto/key-sharing failure from collected logs</actor>
+    <action>Reproduces or is handed logs from a session where key sharing, device discovery, or decryption failed</action>
+    <goal>The failure is visible in the app's own logs without requiring foreknowledge of an undocumented environment variable, so a silent crypto failure like REQ-E2EE-016's/REQ-E2EE-020's does not also hide the evidence that would explain it</goal>
+    <verify>Run the app with no RUST_LOG set (the out-of-the-box default a real user or first-time triager would have); reproduce a matrix-sdk crypto-request failure (e.g. a warn!-level key-claim/key-share error); confirm the resulting log output includes that failure, not only ERROR-and-above output. A passing fix may raise the default level for crypto-relevant targets, add a dedicated always-on diagnostic channel, or equivalent — the bar is that the failure reaches the log without the operator already knowing to set RUST_LOG first.</verify>
+    <issues>BareChat</issues>
+  </surface_crypto_diagnostics_by_default_req>
+  <e2ee_crypto_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#1957" reason="Testing announcement meta-issue, not a user-facing requirement"/>
+    <issue ID="#3283" reason="Unintelligible bare complaint with no specific issue or requirement attached"/>
+  </e2ee_crypto_noise>
+  <no_silent_send_to_zero_recipients_req ID="REQ-E2EE-024" ISSUES="0" OPEN="0">
+    <actor>User sending the first message into an encrypted room with a recently-joined or freshly-registered recipient</actor>
+    <action>Sends when the recipient has no usable encryption keys — no device known to the homeserver, or a device that has published no one-time key yet</action>
+    <goal>The app either delivers a message the recipient can actually decrypt, or tells the user plainly that it could not, instead of reporting a successful send whose room key was shared with nobody</goal>
+    <verify>Against a real homeserver, with a recipient account that has registered but whose client has never uploaded device keys: send a message. The app must not report ordinary success. Repeat with a recipient whose device_keys are published but whose one-time keys are exhausted or absent, which the homeserver stores separately from device_keys, so /keys/query succeeds while /keys/claim returns nothing. In both cases assert what the user is shown, not only what the log says.</verify>
+    <issues>BareChat</issues>
+  </no_silent_send_to_zero_recipients_req>
+</e2ee_crypto_area>

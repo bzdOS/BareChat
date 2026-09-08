@@ -1,0 +1,561 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- @semantic-schema: barechat-requirements-1.0.0 -->
+<!-- @semantic-standard: the sema spec (external, not vendored here) -->
+<!--
+  Requirements for the platform area, derived from the FluffyChat
+  issue archive (scripts/fc_issues_complete.md).
+
+  Each requirement is Actor - Action - Goal (sema 5.1) with an
+  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
+  <issues> lists the archive issues that evidence the requirement.
+
+  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
+  contract of the function that implements it.
+-->
+<platform_area>
+  <supports_niche_and_legacy_os_req ID="REQ-PLAT-001" ISSUES="14" OPEN="3">
+    <actor>User on a legacy, low-spec, or niche mobile OS (old Android/iOS versions, KaiOS, or Ubuntu Touch/postmarketOS devices such as PinePhone, Librem 5, FP3+)</actor>
+    <action>Install and launch the app, log in, and perform basic chat actions (open a room, send/receive a message, switch accounts)</action>
+    <goal>The app stays usable on older OS versions and on alternative mobile operating systems the mainstream Android/iOS releases no longer target</goal>
+    <verify>Install and launch on Android 4.4 and Android 5.0 — verify the app reaches the login screen and a message can be sent. Install on iOS 12, an iPhone 6, and an iPad — verify the app opens a chat and navigates without a crash or grey screen. Install on a KaiOS device — verify login, sending, and receiving a message all work. Install on Ubuntu Touch or postmarketOS (PinePhone, Librem 5, FP3+) — verify the app launches, touchscreen taps register as clicks, and switching between accounts works.</verify>
+    <issues>#78, #535, #582, #602, #724, #1520, #2890, #8, #178, #283, #1627, #2222, #2490, #1991</issues>
+  </supports_niche_and_legacy_os_req>
+  <launches_reliably_across_locale_configurations_req ID="REQ-PLAT-002" ISSUES="2" OPEN="0">
+    <actor>User whose device system language list includes an uncommon combination (e.g. Finnish, Esperanto, English)</actor>
+    <action>Set the device's language list to an uncommon combination and launch the app</action>
+    <goal>BareChat's own code does not crash regardless of which languages are configured on the device</goal>
+    <verify>Set the device language list to Finnish + Esperanto + English (or another non-default combination); launch the app; verify it reaches the login or room list screen and a message can be sent, with no crash dialog at any point.</verify>
+    <issues>#89, #792</issues>
+  </launches_reliably_across_locale_configurations_req>
+  <!-- REQ-PLAT-045 split out of REQ-PLAT-002 (2026-08-20): FC #89 was
+       tagged "Needs upstream fix" by FluffyChat's own triage, meaning the
+       crash may occur inside the Flutter ENGINE itself (marshaling iOS's
+       native locale list into Dart) before any application code runs —
+       this app's own Dart-level fix (now implemented) cannot affect an
+       engine-level crash either way, and no iOS hardware exists in this
+       sandbox to determine whether the engine itself still crashes on a
+       current Flutter version. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <verify_ios_engine_locale_crash_req ID="REQ-PLAT-045" ISSUES="0" OPEN="0">
+    <actor>iOS user with an uncommon system language list (Finnish + Esperanto + English)</actor>
+    <action>Launch the app on a real iOS device with that exact language list configured</action>
+    <goal>The Flutter engine itself does not crash while marshaling the device's locale list, before any application code runs</goal>
+    <verify>On a real iOS device with the language list set to Finnish + Esperanto + English, launch the app and confirm no crash occurs at any point during engine startup, before BareChat's own Dart code ever gets a chance to run.</verify>
+    <issues>#89</issues>
+  </verify_ios_engine_locale_crash_req>
+  <handles_device_rotation_and_redraws_layout_req ID="REQ-PLAT-003" ISSUES="10" OPEN="0">
+    <actor>Mobile user in portrait or landscape orientation</actor>
+    <action>Rotate the device one or more times while in a chat, settings, or other in-app screen</action>
+    <goal>The screen layout redraws for the new orientation and the app stays usable</goal>
+    <verify>On iOS and Android, open a chat and rotate the device from portrait to landscape and back, including rotating twice in a row; verify no error-widget screen, black screen, or crash occurs, and that back/navigation controls respond within a second of the rotation completing.</verify>
+    <issues>#1643, #2376, #974, #1002, #1468, #1529, #1534, #1537, #1545, #1561</issues>
+  </handles_device_rotation_and_redraws_layout_req>
+  <preserves_in_progress_input_across_rotation_req ID="REQ-PLAT-004" ISSUES="2" OPEN="0">
+    <actor>Mobile user composing a message or capturing photo/video</actor>
+    <action>Rotate the device while typing a message or while a camera capture is in progress</action>
+    <goal>Content the user was entering or capturing is not lost because of a rotation</goal>
+    <verify>Type partial message text and rotate to landscape mid-typing — verify the text remains in the compose box. Start a photo or video capture and rotate the device before capture finishes — verify the capture completes and attaches to the message rather than being silently cancelled.</verify>
+    <issues>#19, #217</issues>
+  </preserves_in_progress_input_across_rotation_req>
+  <integrates_with_desktop_shell_req ID="REQ-PLAT-005" ISSUES="9" OPEN="2">
+    <actor>Linux desktop user (GNOME/X11, Wayland/Sway, KDE Plasma) and Linux mobile/convergent user</actor>
+    <action>Interact with the app's window chrome, taskbar/alt-tab icon, and system tray</action>
+    <goal>The app presents its own icon and name (not a generic placeholder) and its window/tray controls work as the desktop shell expects</goal>
+    <verify>GNOME/X11: double-click the title bar — verify the window maximizes to fill the screen. Sway: enter fullscreen — verify no crash. Wayland alt-tab switcher: verify the app's own icon is shown, not the generic Wayland placeholder. Snap install, any GTK theme: verify the window close button renders with themed assets, not a mismatched icon. KDE Plasma dark mode (e.g. Fedora KDE): verify window control buttons are visible against the titlebar and the titlebar height matches the OS default. Convergent/mobile Linux: enable "auto-hide title bar" — verify it hides during normal use. Taskbar/alt-tab icon and app name: verify they show the app's actual icon (not a generic/corrupted one) and the name has no typo. System tray (where available): verify a tray icon appears and its menu actions (open chat, mute, quit) work.</verify>
+    <issues>#2016, #2738, #1983, #280, #1628, #3319, #177, #2260, #1989</issues>
+  </integrates_with_desktop_shell_req>
+  <maintains_single_app_session_across_desktop_req ID="REQ-PLAT-006" ISSUES="3" OPEN="0">
+    <actor>Desktop user</actor>
+    <action>Launch a second instance of the app while one is already running, or switch the active desktop environment (e.g. GNOME to KDE) while the app keeps running</action>
+    <goal>The app keeps one running session that survives a desktop-environment change and never spawns a duplicate instance</goal>
+    <verify>With the app already running, launch it again via the icon or a deep link — verify no second window opens and the deep link, if any, reaches the running instance. Launch the app under GNOME, switch to a different desktop environment without closing the app, then return — verify the app is still logged in with no re-authentication prompt.</verify>
+    <issues>#1970, #1781, #2183</issues>
+  </maintains_single_app_session_across_desktop_req>
+  <bring_existing_instance_to_foreground_req ID="REQ-PLAT-052" ISSUES="0" OPEN="0">
+    <actor>Desktop user</actor>
+    <action>Double-click the app's icon (or otherwise launch it via a real user gesture) while an instance is already running</action>
+    <goal>The already-running instance is raised to the actual foreground/focus, not just left running off-screen behind other windows</goal>
+    <verify>With the app already running and a different window focused, double-click the app's icon again — verify the existing window is raised to the foreground and receives focus, on both Linux and Windows.</verify>
+    <issues></issues>
+  </bring_existing_instance_to_foreground_req>
+  <supports_non_standard_linux_system_services_req ID="REQ-PLAT-007" ISSUES="4" OPEN="3">
+    <actor>Linux user running Wayland without GNOME Shell, an init system other than systemd, or without NetworkManager</actor>
+    <action>Use the app on a Linux configuration that departs from a stock GNOME/systemd/NetworkManager desktop</action>
+    <goal>The app launches to the login screen, its UI loads, and it detects network state and syncs on Linux configurations that depart from the mainstream GNOME/systemd/NetworkManager desktop stack, without corrupting the shared GNOME keyring</goal>
+    <verify>On Wayland without GNOME Shell (e.g. Sway): verify libhandy-dependent UI loads without an assertion-failure crash. On an OpenRC-based distro (no systemd): verify the app launches to the login screen. On a system without NetworkManager: verify the app still detects network state and can sync. After a session: verify the GNOME keyring database is not corrupted (other apps can still read/write their own keyring entries).</verify>
+    <issues>#1860, #572, #2475, #2765</issues>
+  </supports_non_standard_linux_system_services_req>
+  <launches_reliably_on_native_linux_builds_req ID="REQ-PLAT-008" ISSUES="4" OPEN="1">
+    <actor>Linux desktop user installing the native (non-Flatpak) build</actor>
+    <action>Install and launch the native build on a mainstream Linux distribution and use text input fields</action>
+    <goal>The native Linux build starts up reliably and stays responsive during ordinary use</goal>
+    <verify>Install and launch on Ubuntu, Fedora, and Arch — verify the app reaches the login screen rather than failing to start. Use the app for a session and inspect /tmp afterward — verify no stray temp files are left behind. Click into a text input field — verify the UI responds to further clicks/taps within about a second, rather than freezing for 10+ seconds.</verify>
+    <issues>#506, #2018, #2424, #2783</issues>
+  </launches_reliably_on_native_linux_builds_req>
+  <supports_full_functionality_on_flatpak_req ID="REQ-PLAT-009" ISSUES="6" OPEN="1">
+    <actor>Linux user installing the app via Flatpak</actor>
+    <action>Install, launch, log in via SSO, and send audio messages and emoji through the Flatpak build</action>
+    <goal>The Flatpak build has the same functionality as the native build despite Flatpak's sandboxing</goal>
+    <verify>Install the Flatpak build on Ubuntu, Fedora, and Kubuntu 24.04 — verify it launches and completes first-run setup without a database-initialization error. Log in via SSO — verify the sandbox allows the system browser to open and complete the redirect. Send and receive an audio message — verify playback works. Send a message containing emoji — verify the emoji glyphs render instead of blank/tofu boxes.</verify>
+    <issues>#87, #231, #972, #1587, #1606, #2979</issues>
+  </supports_full_functionality_on_flatpak_req>
+  <bundles_required_native_libraries_req ID="REQ-PLAT-010" ISSUES="4" OPEN="2">
+    <actor>User installing a native (non-container) desktop build</actor>
+    <action>Install the native build for their OS</action>
+    <goal>The installed build includes every shared library it depends on, so it doesn't fail to start or open its database due to a missing library</goal>
+    <verify>Install on Ubuntu 22.04 and 23.10 — verify no sqlite3 shared-library error or GLIBC/GLIBCXX version-mismatch error appears at launch. Install the native Windows 10/11 build — verify libsqlcipher.dll is present alongside the executable and the encrypted database opens without a missing-DLL error.</verify>
+    <issues>#788, #2097, #1507, #2909</issues>
+  </bundles_required_native_libraries_req>
+  <publishes_platform_specific_installers_req ID="REQ-PLAT-011" ISSUES="19" OPEN="0">
+    <actor>User on Linux or Android looking to install the app through their platform's usual channels</actor>
+    <action>Look for and install the app via Debian packages, Linux archives, or the Play Store</action>
+    <goal>These three channels offer a complete, working, correctly-architected package, verified end-to-end</goal>
+    <verify>Debian packages: verify .deb builds are published for both x86_64 and aarch64. Play Store: verify the delivered Android package is sized for the device's CPU architecture rather than one oversized universal APK. Linux archives: verify tar.gz builds are published for both x64 and arm64.</verify>
+    <issues>#606, #1542, #2488, #2852, #76, #2294, #1526, #162, #1502, #1780, #2436, #2194, #2881, #62, #278, #934, #1756, #1987, #2525</issues>
+  </publishes_platform_specific_installers_req>
+  <!-- REQ-PLAT-049 split out of REQ-PLAT-011 (2026-08-20): 3 of the
+       original verify clause's channels are now genuinely done and
+       verified end-to-end; everything else in the original bundle remains
+       unbuilt. The original 19 issues span both sides too entangled to
+       cleanly divide per-issue, so the full list is honestly carried
+       forward here rather than arbitrarily split. Hand-added since the
+       original map-generation pipeline (scratchpad/map/{merge,promote}.py)
+       no longer exists in this repo — see HANDOFF.md. -->
+  <publish_remaining_distribution_channels_req ID="REQ-PLAT-049" ISSUES="19" OPEN="8">
+    <actor>User on Windows, macOS, or iOS, or anyone wanting to check a release's integrity/reproducibility, or install from outside the app's home region</actor>
+    <action>Look for and install the app via a Windows installer, a macOS build, AppImage, Snap Store, flathub-beta, iOS TestFlight/App Store, a regional/alternative store, or check a release's published signature hash or reproducible-build status</action>
+    <goal>Each of these remaining distribution channels offers a complete, working, verifiable package or listing</goal>
+    <verify>Snap Store: verify a Snap package is listed and installs. AppImage: verify a published AppImage runs directly without a separate install step. Windows: verify an installer for both Windows 10 and 11 is published, that it installs successfully, and that downloading a file attachment from a chat afterward saves it and can be opened. macOS: verify builds are published for both Apple Silicon and Intel Macs. Regional/alternative stores: verify the app is listed in the French and German Apple App Stores and on Accrescent, and that installing from the Play Store or App Store succeeds from outside the developer's home region. flathub-beta: verify release-candidate builds are published there ahead of the corresponding stable Flathub release. iOS release assets: verify the .ipa file is attached to the GitHub release, not published only to the App Store. Signature hash: verify a signature hash is published alongside the Android release APK, and that it matches the hash computed from the installed APK. F-Droid: verify the app's F-Droid listing shows the build as reproducible.</verify>
+    <issues>#606, #1542, #2488, #2852, #76, #2294, #1526, #162, #1502, #1780, #2436, #2194, #2881, #62, #278, #934, #1756, #1987, #2525</issues>
+  </publish_remaining_distribution_channels_req>
+  <desktop_keyboard_shortcuts_req ID="REQ-PLAT-012" ISSUES="2" OPEN="1">
+    <actor>Desktop user using keyboard shortcuts</actor>
+    <action>Use keyboard shortcut to access search; quit app with keyboard shortcut</action>
+    <goal>Common keyboard shortcuts work on desktop (search, quit, etc.)</goal>
+    <verify>Verify Ctrl+F or Cmd+F opens search on desktop. Verify Ctrl+Q or Cmd+Q quits the app. Test other documented shortcuts and verify they function.</verify>
+    <issues>#81, #2572</issues>
+  </desktop_keyboard_shortcuts_req>
+  <supports_command_line_arguments_req ID="REQ-PLAT-013" ISSUES="2" OPEN="1">
+    <actor>Desktop user launching the app from a terminal or script</actor>
+    <action>Launch the desktop build with a command-line argument, such as --version</action>
+    <goal>The desktop build accepts command-line arguments and can report its own version without opening the GUI</goal>
+    <verify>From a terminal, run the desktop executable with --version; verify it prints the app's version number to stdout and exits, without opening a window. Run the executable with an unrecognized flag; verify it prints a usage message rather than launching the GUI unchanged.</verify>
+    <issues>#105, #1500</issues>
+  </supports_command_line_arguments_req>
+  <desktop_app_contact_management_req ID="REQ-PLAT-014" ISSUES="2" OPEN="1">
+    <actor>Desktop user managing Matrix contacts</actor>
+    <action>Add a new contact from the app, or save an existing Matrix contact into the operating system's address book</action>
+    <goal>Contact creation works on desktop platforms, and a Matrix contact can be exported to the OS address book for use outside the app</goal>
+    <verify>Open the app on desktop (Linux/macOS); navigate to contacts; attempt to add a new contact; verify contact is created and saved. Open a user's profile; use a "Save to Contacts" or equivalent action; verify the contact appears in the OS address book application (e.g. GNOME Contacts, macOS Contacts) with the expected name and Matrix ID.</verify>
+    <issues>#597, #715</issues>
+  </desktop_app_contact_management_req>
+  <accepts_text_input_across_input_methods_req ID="REQ-PLAT-015" ISSUES="8" OPEN="0">
+    <actor>User typing into the app via a physical keyboard, an on-screen/IME keyboard, clipboard paste, or voice dictation</actor>
+    <action>Enter text using whichever input method their platform provides</action>
+    <goal>Every character they type arrives in the message, in the order typed, whichever input method their platform gives them</goal>
+    <verify>Android, physical keyboard connected: type a message and press Enter — verify the message sends. Android, Fleksy on-screen keyboard: use its "undo correction" gesture — verify it undoes the last autocorrection. Linux mobile, squeekboard on-screen keyboard: type a message — verify the characters appear in the order typed, not reversed. macOS, or an iPad/iOS build on an Apple Silicon Mac: click into a text field — verify no crash; copy text elsewhere and paste into the message field — verify the pasted text appears. iOS: dictate a message with voice-to-text, send it, then dictate a second message — verify the input clears after each send and no duplicate message appears in the chat history. Desktop/web: press Ctrl+Left/Right in the message input — verify the cursor jumps one whole word per press rather than one character.</verify>
+    <issues>#249, #60, #191, #183, #74, #66, #215, #647</issues>
+  </accepts_text_input_across_input_methods_req>
+  <!-- REQ-PLAT-044 split out of REQ-PLAT-015 (2026-08-20): the "Web, IME"
+       bullet (FC #135) is doubly blocked — the web target doesn't compile
+       at all (REQ-PLAT-021: dart:ffi/dart:io unconditionally imported, no
+       web-safe backend), and even independent of that, #135 was itself
+       tagged "Needs upstream fix" against Flutter's own web IME-handling
+       layer, the same class of blocker as REQ-PLAT-002's split-off
+       upstream-engine concern. Structurally impossible under this app's
+       current architecture, not a decided won't-fix. Hand-added since the
+       original map-generation pipeline (scratchpad/map/{merge,promote}.py)
+       no longer exists in this repo — see HANDOFF.md. -->
+  <web_ime_enter_key_handling_req ID="REQ-PLAT-044" ISSUES="1" OPEN="1">
+    <actor>User typing into the web app via an IME (e.g. Japanese input)</actor>
+    <action>Press Enter to confirm an in-progress IME composition</action>
+    <goal>Enter confirms the composition only, without also sending the message</goal>
+    <verify>Web, with an IME active: press Enter to confirm the IME composition — verify the composition completes and Enter does not also send the message.</verify>
+    <issues>#135</issues>
+  </web_ime_enter_key_handling_req>
+  <scrolls_content_across_input_devices_req ID="REQ-PLAT-016" ISSUES="3" OPEN="2">
+    <actor>User scrolling chat or list content with a mouse, stylus, or trackpad</actor>
+    <action>Scroll using a mouse wheel, a stylus on a tablet, or a trackpad</action>
+    <goal>Scroll input from any of these devices moves the content continuously</goal>
+    <verify>macOS: scroll a chat with the mouse wheel — verify the list moves in continuous small increments rather than jumping or freezing. Android/iPad tablet with a stylus: scroll a chat or list using only the pen — verify it scrolls without falling back to a finger touch. Linux desktop: open a message containing Markdown-formatted content (e.g. a long list) — verify the message body scrolls vertically with the mouse/trackpad.</verify>
+    <issues>#1982, #2287, #937</issues>
+  </scrolls_content_across_input_devices_req>
+  <manages_password_and_pin_credentials_req ID="REQ-PLAT-017" ISSUES="3" OPEN="2">
+    <actor>User managing their account password or app-lock PIN</actor>
+    <action>Change the account password, or enter/re-enter a PIN for app lock</action>
+    <goal>Password changes take effect and PIN entry accepts every digit, including edge cases like leading/trailing zeros and correcting a mistyped digit</goal>
+    <verify>Change the password in settings, log out, and log back in with the new password — verify it is accepted. Set an app-lock PIN with a leading or trailing zero (e.g. 00123); lock and unlock the app — verify the PIN is accepted. Enter an incorrect PIN digit, then press delete/backspace and enter the correct digit — verify the digit is removed and the corrected PIN can be submitted.</verify>
+    <issues>#2813, #2388, #2855</issues>
+  </manages_password_and_pin_credentials_req>
+  <mobile_biometric_app_lock_req ID="REQ-PLAT-018" ISSUES="4" OPEN="1">
+    <actor>Android user with biometric unlock (face or fingerprint), or any app-lock user who has forgotten their PIN</actor>
+    <action>Use biometric unlock (e.g., Pixel 4 face unlock) as app lock method, or tap a "Forgot PIN" option when the PIN cannot be recalled</action>
+    <goal>App lock accepts device biometric unlock methods, and a user locked out by a forgotten PIN has a way to regain access instead of being permanently locked out</goal>
+    <verify>Enable app lock on device with biometric capability; set biometric as unlock method; lock app and verify face/fingerprint unlock opens it. On the PIN entry screen, tap "Forgot PIN"; verify the app offers a recovery path (e.g. confirming the Matrix account password or another identity check) that unlocks the app without requiring the app to be reinstalled or its data wiped.</verify>
+    <issues>#54, #40, #99, #2826</issues>
+  </mobile_biometric_app_lock_req>
+  <handles_back_navigation_gesture_req ID="REQ-PLAT-019" ISSUES="3" OPEN="0">
+    <actor>Mobile user navigating with a back gesture, back button, or swipe</actor>
+    <action>Use the platform's back gesture/button, or a swipe, to leave a screen or dismiss a dialog</action>
+    <goal>Back navigation always does what the current screen implies (close a dialog, leave a room, go back a screen), never an unrelated action like logging out</goal>
+    <verify>Android: start the logout flow and, at the confirmation prompt, press the system back button — verify the dialog closes without logging out. Swipe from within a room to close it — verify it returns to the room list. iOS: from a room detail screen, use the edge swipe-back gesture — verify it returns to the room list without an error.</verify>
+    <issues>#1553, #2777, #594</issues>
+  </handles_back_navigation_gesture_req>
+  <!-- Split off from REQ-PLAT-019 (2026-08-19): 3 of the original 4 verify
+       bullets are real, code/test-verified and promoted above; this is the
+       one remaining bullet, kept as its own ID since its verification need
+       (real predictive-back preview-animation behavior with a dialog on
+       top) is categorically different from the other three's — this
+       repo's own map-generation pipeline (scratchpad/map/{merge,promote}.py)
+       no longer exists — see HANDOFF.md. -->
+  <predictive_back_gesture_with_popup_req ID="REQ-PLAT-043" ISSUES="2" OPEN="1">
+    <actor>Android user navigating with the predictive back gesture</actor>
+    <action>Uses the predictive back gesture while a popup (dialog) is open over a chat/settings screen</action>
+    <goal>Only the popup closes, not the screen underneath</goal>
+    <verify>Use the predictive back gesture while a popup is open over a chat/settings screen — verify only the popup closes, not the screen underneath.</verify>
+    <issues>#1835, #3272</issues>
+  </predictive_back_gesture_with_popup_req>
+  <respects_long_press_interaction_preferences_req ID="REQ-PLAT-020" ISSUES="2" OPEN="1">
+    <actor>User customizing long-press behavior for messages</actor>
+    <action>Adjust the system long-press delay (Android) or disable haptic feedback (iPhone), then long-press a message</action>
+    <goal>The app's long-press interaction honors the user's chosen delay and vibration preference</goal>
+    <verify>Android: change the long-press delay in system accessibility settings; long-press a message — verify the app waits for the configured delay before acting. iPhone: disable the haptic-feedback setting in app settings; long-press a message — verify no vibration occurs; re-enable it and verify vibration returns.</verify>
+    <issues>#2884, #785</issues>
+  </respects_long_press_interaction_preferences_req>
+  <!-- REQ-PLAT-040 (2026-08-19): a real, distinct finding earlier audit
+       passes on REQ-PLAT-020 folded into that entry's own gap even though
+       it's outside REQ-PLAT-020's own literal verify text above (which
+       only ever asked about "long-press a message", not the room list) —
+       carved out as its own tracked requirement rather than continuing to
+       drag down an ID whose own verify clause is fully met. Hand-added
+       since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <customizes_room_list_long_press_duration_req ID="REQ-PLAT-040" ISSUES="1" OPEN="1">
+    <actor>User customizing long-press behavior for the room list</actor>
+    <action>Adjust the system long-press delay (Android), then long-press a room in the chat list</action>
+    <goal>The room-list long-press interaction also honors the user's configured delay, matching per-message long-press</goal>
+    <verify>Android: change the long-press delay in system accessibility settings; long-press a room in the chat list — verify the app waits for the configured delay before acting</verify>
+    <issues>#2884</issues>
+  </customizes_room_list_long_press_duration_req>
+  <loads_reliably_across_web_browsers_req ID="REQ-PLAT-021" ISSUES="7" OPEN="3">
+    <actor>User accessing the app via a web browser</actor>
+    <action>Load the web app in a mainstream or privacy-focused browser and interact with it</action>
+    <goal>The web app loads and is usable across the browsers users actually run it in</goal>
+    <verify>Firefox: load the web app — verify the layout renders without broken/overlapping elements. General load: verify no uncaught JavaScript exception appears in the browser console during initial load. Safari on iOS 18.2+: verify the chat list and timeline can be scrolled. Tor Browser: verify the app connects to a homeserver and loads. Zoom the page to 150-200%: verify message text is still rendered, not blank. Reload the web app fresh: verify it reaches the login or room screen rather than staying blank.</verify>
+    <issues>#286, #628, #2429, #3228, #1538, #2319, #2523</issues>
+  </loads_reliably_across_web_browsers_req>
+  <opens_deep_links_to_target_room_req ID="REQ-PLAT-022" ISSUES="4" OPEN="0">
+    <actor>User clicking an im.fluffychat:// or matrix: link on Android, iOS, or Linux</actor>
+    <action>Click a custom-scheme Matrix deep link from outside the app</action>
+    <goal>The link opens directly to the room or chat it points to, without an intermediate share dialog or a routing error</goal>
+    <verify>Mobile: click an im.fluffychat:// link — verify it routes to the correct room rather than a "no routes for location" error. Linux: click a custom-scheme link from outside the app — verify it opens the room without crashing or showing an error widget.</verify>
+    <issues>#1750, #2791, #1679, #2983</issues>
+  </opens_deep_links_to_target_room_req>
+  <!-- REQ-PLAT-050 split out of REQ-PLAT-022 (2026-08-20): Web is
+       structurally, permanently blocked per REQ-PLAT-021 (the whole
+       Matrix backend is dart:ffi-based, no web/WASM implementation
+       exists or is planned) — a decided architectural limitation, not
+       an open question. Hand-added since the original map-generation
+       pipeline (scratchpad/map/{merge,promote}.py) no longer exists in
+       this repo — see HANDOFF.md. -->
+  <open_matrix_to_link_on_web_req ID="REQ-PLAT-050" ISSUES="0" OPEN="0">
+    <actor>User on the web version of BareChat</actor>
+    <action>Click a matrix.to link</action>
+    <goal>The web app opens the correct room directly, not a share/"choose an app" dialog</goal>
+    <verify>Web: click a matrix.to link — verify it opens the correct room directly, not a share/"choose an app" dialog.</verify>
+    <issues></issues>
+  </open_matrix_to_link_on_web_req>
+  <!-- REQ-PLAT-051 split out of REQ-PLAT-022 (2026-08-20): real, narrower,
+       genuinely unstarted pieces beyond the now-confirmed custom-scheme
+       mechanism. Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <claim_https_matrixto_scheme_and_flatpak_confirm_req ID="REQ-PLAT-051" ISSUES="0" OPEN="0">
+    <actor>User clicking a plain https://matrix.to link, or running the actual Flatpak-sandboxed build</actor>
+    <action>Click an https://matrix.to link on Linux or iOS, or use deep links from inside a real installed Flatpak sandbox</action>
+    <goal>https://matrix.to links are claimed by the app (not just the two custom schemes), and the mechanism is confirmed inside a real Flatpak sandbox, not just a bare process</goal>
+    <verify>Click a plain https://matrix.to link on Linux or iOS and confirm BareChat opens (not just im.barechat:/matrix: custom schemes). Install the real Flatpak package and confirm a deep link opens the room from inside the actual sandbox, including proper Snap MimeType registration.</verify>
+    <issues></issues>
+  </claim_https_matrixto_scheme_and_flatpak_confirm_req>
+  <renders_media_reliably_on_ios_req ID="REQ-PLAT-023" ISSUES="3" OPEN="0">
+    <actor>iOS user viewing images and video in a chat</actor>
+    <action>Open a chat containing images or a video attachment, including on an older/lower-memory device (e.g. iPhone XR)</action>
+    <goal>Image and video content displays without leaving the UI blank or crashing</goal>
+    <verify>Open a chat with .jpg and .png images, including a non-standard/malformed image — verify each image displays without the screen going blank. Play a video attachment — verify it plays to completion without a crash. Repeat both checks on an iPhone XR — verify the same result on lower-memory hardware.</verify>
+    <issues>#160, #683, #1773</issues>
+  </renders_media_reliably_on_ios_req>
+  <limits_battery_drain_during_media_playback_req ID="REQ-PLAT-024" ISSUES="1" OPEN="0">
+    <actor>iOS user playing video or other heavy media in a chat</actor>
+    <action>Play video or large media for an extended period</action>
+    <goal>Playing media does not leave the app consuming CPU/battery after playback stops</goal>
+    <verify>Play a video attachment continuously for 10 minutes, then stop; verify device CPU/activity usage for the app drops to idle within a few seconds of stopping, rather than continuing to drain the battery in the background.</verify>
+    <issues>#959</issues>
+  </limits_battery_drain_during_media_playback_req>
+  <ios_voiceover_accessibility_req ID="REQ-PLAT-025" ISSUES="1" OPEN="0">
+    <actor>iOS user with VoiceOver or accessibility features enabled</actor>
+    <action>Enable VoiceOver and interact with text fields and app elements</action>
+    <goal>Touching a text field announces it through VoiceOver without automatically giving it keyboard focus, and every UI element can be reached through VoiceOver gesture navigation</goal>
+    <verify>Enable VoiceOver on iOS; touch a text field and verify VoiceOver announces it without auto-focusing; perform gestures to navigate and verify all UI elements are accessible.</verify>
+    <issues>#35</issues>
+  </ios_voiceover_accessibility_req>
+  <manage_local_storage_growth_req ID="REQ-PLAT-026" ISSUES="2" OPEN="1">
+    <actor>User on any platform whose device storage is limited or shrinking over time</actor>
+    <action>Check the app's storage usage in system settings, and continue using the app over weeks or months of caching messages and media</action>
+    <goal>App storage footprint is visible in system settings, and old messages and cached media are pruned so local storage does not grow without bound</goal>
+    <verify>Open iOS Settings and navigate to General &gt; iPhone Storage (or the equivalent Android/desktop storage screen); find FluffyChat and verify a specific, non-zero storage size (e.g. in MB) is shown, not a blank or "calculating" value. Check that the app can still be opened and used on a device with under 500MB of free storage. Use the app for an extended period so cached media and message history accumulate, then check the app's storage footprint again; verify it does not keep increasing indefinitely — either an automatic cache-clearing/pruning policy has reduced it, or a manual "Clear cache" / "Clear old messages" action in settings brings it back down.</verify>
+    <issues>#138, #1523</issues>
+  </manage_local_storage_growth_req>
+  <ios_testflight_distribution_req ID="REQ-PLAT-027" ISSUES="1" OPEN="1">
+    <actor>iOS user beta testing via TestFlight</actor>
+    <action>Download and use app from TestFlight distribution channel</action>
+    <goal>New app versions are published to TestFlight ahead of public release, for beta testers to install</goal>
+    <verify>Open TestFlight on iOS; verify the latest FluffyChat beta build is listed and installs. Install a subsequent beta build over it; verify the app's About/Settings screen shows the new build's version number matching the TestFlight listing.</verify>
+    <issues>#2499</issues>
+  </ios_testflight_distribution_req>
+  <android_call_system_integration_req ID="REQ-PLAT-028" ISSUES="2" OPEN="0">
+    <actor>Android user during or preparing for a call</actor>
+    <action>Control speakerphone during call; device detects proximity during call</action>
+    <goal>Speakerphone button appears during calls; proximity sensor turns screen off when device is held to ear</goal>
+    <verify>Initiate a call from the app; verify speakerphone button is visible and toggles speaker state. During call, bring device to ear and verify screen turns off; move away and verify it turns back on.</verify>
+    <issues>#910, #563</issues>
+  </android_call_system_integration_req>
+  <android_data_backup_req ID="REQ-PLAT-029" ISSUES="1" OPEN="1">
+    <actor>Android user</actor>
+    <action>Create or restore chat backup</action>
+    <goal>Chat data backup and restore work without errors on Android</goal>
+    <verify>Open chat backup in settings; initiate backup and verify it completes. Restore from backup and verify chats reappear with message history intact.</verify>
+    <issues>#963</issues>
+  </android_data_backup_req>
+  <android_display_layout_req ID="REQ-PLAT-030" ISSUES="5" OPEN="0">
+    <actor>Android user on various devices with different display configurations</actor>
+    <action>Use the login screen with notches, display cutouts, or on-screen navigation buttons present</action>
+    <goal>The SafeArea/inset mechanism correctly keeps content clear of system bars, proven on real hardware for at least one screen</goal>
+    <verify>Launch the login screen on Android 16 with a gesture nav bar present; verify no content renders underneath it, confirmed via a real before/after on-device comparison.</verify>
+    <issues>#96, #793, #2144, #2165, #2375</issues>
+  </android_display_layout_req>
+  <!-- REQ-PLAT-047 split out of REQ-PLAT-030 (2026-08-20): the SafeArea
+       mechanism itself is now proven correct on real hardware for one
+       screen (login.dart) — this ID covers the remaining, genuinely
+       unswept question of whether every OTHER screen using the identical
+       mechanism (chat_list.dart, chat_view.dart, and any screen not yet
+       audited at all) is also clear, and whether the originally-reported
+       issues are genuinely closed app-wide. Hand-added since the original
+       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
+       longer exists in this repo — see HANDOFF.md. -->
+  <exhaustive_display_cutout_sweep_req ID="REQ-PLAT-047" ISSUES="3" OPEN="3">
+    <actor>Android user on various devices with different display configurations</actor>
+    <action>Use every screen of the app, not just login, with notches, display cutouts, or navigation buttons present</action>
+    <goal>No screen anywhere in the app renders content underneath a system bar or cutout</goal>
+    <verify>Launch on Android 16 with a notch and verify no phantom padding appears anywhere in the app. Check status bar visibility during normal use across every screen. Verify navigation buttons do not cover critical UI on any screen. Test on high-DPI devices.</verify>
+    <issues>#2144, #2165, #2375</issues>
+  </exhaustive_display_cutout_sweep_req>
+  <android_bubbles_messaging_req ID="REQ-PLAT-031" ISSUES="1" OPEN="0">
+    <actor>Android user receiving a message notification</actor>
+    <action>Receive a message notification built with a MessagingStyle and a published conversation shortcut</action>
+    <goal>The notification content is accurate and the shortcut is correctly published, laying the groundwork bubbles/Priority Conversations require</goal>
+    <verify>Receive a message notification; confirm it carries an accurate MessagingStyle preview (sender, message text, avatar) and that a real, correctly-attributed dynamic conversation shortcut is published for the room.</verify>
+    <issues>#515</issues>
+  </android_bubbles_messaging_req>
+  <!-- REQ-PLAT-046 split out of REQ-PLAT-031 (2026-08-20): live-verified on
+       real hardware that Android does NOT offer the bubble/Priority-
+       Conversation toggle for this notification, root-caused precisely to
+       flutter_local_notifications never calling setBubbleMetadata/
+       setConversationId anywhere in its own implementation — a definitive
+       negative, not an open question, so this isn't "partial" either.
+       Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <enable_conversation_bubble_affordance_req ID="REQ-PLAT-046" ISSUES="0" OPEN="0">
+    <actor>Android user viewing conversation bubbles</actor>
+    <action>Enable Priority Conversations or conversation bubble mode on Android</action>
+    <goal>Android actually offers the bubble/Priority-Conversation toggle for BareChat's notifications</goal>
+    <verify>Enable conversation bubbles in Android settings; launch FluffyChat from a bubble and verify the chat that opens matches the bubble clicked. With Priority Conversations enabled, verify the message preview text and sender avatar shown in the bubble match the room's latest message.</verify>
+    <issues>#515</issues>
+  </enable_conversation_bubble_affordance_req>
+  <android_image_permission_req ID="REQ-PLAT-032" ISSUES="1" OPEN="0">
+    <actor>Android user sending multiple images at once</actor>
+    <action>Select multiple images to send and confirm compression permission</action>
+    <goal>The app asks permission before compressing multiple selected images, and sends every one of them</goal>
+    <verify>Open chat and select "Send Image" or "Send File"; pick 2+ images at once; verify a permission dialog appears asking to compress. Confirm it; verify every selected image appears in the chat as a sent message and the compressed file size is smaller than the original.</verify>
+    <issues>#1531</issues>
+  </android_image_permission_req>
+  <android_tablet_variants_req ID="REQ-PLAT-033" ISSUES="1" OPEN="0">
+    <actor>Android tablet user (e.g., Google Pixel Tablet)</actor>
+    <action>Use the app's main chat-list/chat-view screen and 20 other swept screens on a large-screen Android tablet device</action>
+    <goal>No UI element is clipped or overlapping on those screens, and the side-by-side master/detail mechanism renders correctly on real tablet hardware</goal>
+    <verify>Install and launch on Pixel Tablet or similar Android tablet; verify no UI element is clipped or overlapping on the 20 swept screens; confirm the side-by-side room-list/chat-view layout genuinely renders on real hardware.</verify>
+    <issues>#565</issues>
+  </android_tablet_variants_req>
+  <!-- REQ-PLAT-048 split out of REQ-PLAT-033 (2026-08-20): the core
+       rendering mechanism is now real-device-confirmed for the screens
+       already swept — this ID covers the remaining, genuinely unstarted
+       pieces: screens never reached by any sweep, the off-by-default
+       product decision, and real Play Store tablet-listing assets.
+       Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <complete_tablet_listing_and_coverage_req ID="REQ-PLAT-048" ISSUES="1" OPEN="1">
+    <actor>Android tablet user, and the Play Store listing itself</actor>
+    <action>Use every remaining screen on a tablet (devices_page, room_directory, space_browser, thread_view, the three simple input dialogs) and check the app's actual Play Store tablet availability</action>
+    <goal>No UI element is clipped anywhere in the app on tablets, tablet mode is available by default or clearly discoverable, and the Play Store listing shows the app as tablet-available</goal>
+    <verify>Check the remaining unswept screens at tablet width for clipping/overlap. Check whether roomListSidebar should default on for tablet-class devices. Check the Play Store listing shows the app as available for tablets, with real phone/tablet screenshot assets.</verify>
+    <issues>#565</issues>
+  </complete_tablet_listing_and_coverage_req>
+  <android_auto_interfaces_req ID="REQ-PLAT-034" ISSUES="1" OPEN="0">
+    <actor>Android Auto user in vehicle</actor>
+    <action>Use app through Android Auto interface with voice commands</action>
+    <goal>App provides Android Auto voice interface for messaging</goal>
+    <verify>Connect device to Android Auto; launch FluffyChat through car interface; verify voice input is accessible and can be used to read/send messages hands-free.</verify>
+    <issues>#14</issues>
+  </android_auto_interfaces_req>
+  <mobile_camera_access_req ID="REQ-PLAT-035" ISSUES="1" OPEN="0">
+    <actor>Mobile user</actor>
+    <action>Access camera for photo or video messages</action>
+    <goal>Camera is accessible and functional for media capture</goal>
+    <verify>Open a chat; attempt to send a photo or video; verify camera opens, user can take a photo/video, and media is added to message.</verify>
+    <issues>#84</issues>
+  </mobile_camera_access_req>
+  <app_version_accuracy_req ID="REQ-PLAT-036" ISSUES="2" OPEN="0">
+    <actor>User</actor>
+    <action>Check app version in settings or system app info</action>
+    <goal>App version string matches the actual release version (e.g., 2.4.1 displays as 2.4.1, not 2.4.0)</goal>
+    <verify>Install a specific release version; open app settings or system app details; verify version string exactly matches the release tag.</verify>
+    <issues>#2493, #2509</issues>
+  </app_version_accuracy_req>
+  <ipad_macos_ui_sizing_req ID="REQ-PLAT-037" ISSUES="1" OPEN="0">
+    <actor>iPad or Mac user viewing contacts</actor>
+    <action>View and interact with app UI elements</action>
+    <goal>Contact list font size is readable and can be adjusted</goal>
+    <verify>Open settings on iPad or Mac; verify contact list text is legible; check if font size setting exists and affects UI size.</verify>
+    <issues>#530</issues>
+  </ipad_macos_ui_sizing_req>
+  <!-- REQ-PLAT-042 split out of REQ-PLAT-037 (2026-08-19): "menu text"
+       legibility is a vague, never-concretely-scoped clause (settings
+       pages? popup menus? app bars? never specified) — structurally
+       different from the contact-list clause above, which is real and
+       fixed. Hand-added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <adjustable_menu_text_size_req ID="REQ-PLAT-042" ISSUES="1" OPEN="1">
+    <actor>iPad or Mac user viewing app menus</actor>
+    <action>View and interact with app menu UI elements</action>
+    <goal>Menu font size is readable and can be adjusted</goal>
+    <verify>Open settings on iPad or Mac; verify menu text is legible and reflects the font size setting</verify>
+    <issues>#530</issues>
+  </adjustable_menu_text_size_req>
+  <respects_system_accessibility_preferences_req ID="REQ-PLAT-038" ISSUES="4" OPEN="1">
+    <actor>User with system accessibility settings for reduced motion</actor>
+    <action>Use app with system "remove animations" setting toggled</action>
+    <goal>App respects the system accessibility preference for animations</goal>
+    <verify>Enable "reduce motion" or disable animations in system settings; open app and verify animations are reduced/disabled.</verify>
+    <issues>#1966, #3234, #148, #932</issues>
+  </respects_system_accessibility_preferences_req>
+  <!-- REQ-PLAT-041 split out of REQ-PLAT-038 (2026-08-19): the cursor-blink
+       clause is a permanently-unresolvable Flutter-framework limitation
+       (see its own audit entry), structurally different from the
+       reduce-motion clause above, which is real and fully working. Hand-
+       added since the original map-generation pipeline
+       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
+       see HANDOFF.md. -->
+  <matches_system_cursor_blink_preference_req ID="REQ-PLAT-041" ISSUES="1" OPEN="1">
+    <actor>User with a system cursor-blinking accessibility preference</actor>
+    <action>Toggle cursor blinking in system settings, then focus a text field in the app</action>
+    <goal>The app's text-input cursor blinking state matches the system setting</goal>
+    <verify>Toggle cursor blinking in system settings; verify the app's text cursor blinking state matches the system setting</verify>
+    <issues>#932</issues>
+  </matches_system_cursor_blink_preference_req>
+  <adapts_layout_to_foldable_device_state_req ID="REQ-PLAT-039" ISSUES="3" OPEN="1">
+    <actor>User on a foldable Android device (e.g. Samsung Galaxy Z Fold)</actor>
+    <action>Fold and unfold the device, and switch between its different DPI configurations</action>
+    <goal>Layout and UI element scale adapt to the device's fold state so nothing becomes too small to use or fails to fit</goal>
+    <verify>Open the app folded — verify a single-pane layout. Unfold — verify it switches to a layout using the extra width (e.g. list and chat panel side by side) and that the conversation list can be collapsed. Switch between folded and unfolded DPI configurations — verify text size and tap targets stay at or above the platform's minimum touch-target size in both states.</verify>
+    <issues>#579, #580, #2736</issues>
+  </adapts_layout_to_foldable_device_state_req>
+  <store_visible_identity_self_consistent_req ID="REQ-PLAT-053" ISSUES="0" OPEN="0">
+    <actor>User or store reviewer encountering the app's identity across its different platform surfaces (main app, iOS Share extension, any other bundled extension)</actor>
+    <action>Inspects the app's name/bundle identifier as it appears in each surface's own build product, independent of which final name/icon/branding the project settles on</action>
+    <goal>Every surface's internal product identity (bundle identifier, target/product name, extension name) is consistent with the app's own actual product name — no surface still carries an unrenamed fork identity while others carry the real one, regardless of what that real identity is</goal>
+    <verify>Inspect ios/Runner.xcodeproj/project.pbxproj's PRODUCT_BUNDLE_IDENTIFIER for every target (Runner, the Share extension, the Notification Service Extension); verify none of them names a different product than the app's own main identifier does (e.g. a `FluffyChat`-branded identifier or target/product name sitting alongside an `im.barechat`-branded main target is a failure, independent of whether "BareChat" or some other name is the final answer). Repeat for every other platform's own extension/plugin targets that carry a product name distinct from their identifier (Android manifest package names, Windows/Linux/macOS bundle metadata) where applicable.</verify>
+    <issues>BareChat</issues>
+  </store_visible_identity_self_consistent_req>
+  <no_layout_overflow_at_narrow_screen_width_req ID="REQ-PLAT-054" ISSUES="0" OPEN="0">
+    <actor>User on a narrow-width Android phone screen (e.g. 720px-wide devices such as the TECNO BG6)</actor>
+    <action>Opens a room's timeline and its composer</action>
+    <goal>Neither the room header's icon row nor the composer's icon row overflows its bounds at narrow screen widths; no icon is clipped off-screen and no on-screen RenderFlex-overflow indicator appears</goal>
+    <verify>Run the app on, or emulate, a 720px-wide screen; open a room; visually inspect the room header icon row and the composer icon row for the yellow/black diagonal-striped "RenderFlex overflowed" banner or any clipped/missing icon. Repeat at the same width in a widget test using tester.takeException()/a FlutterError listener around the two Rows to catch the overflow programmatically, since it may not always render the visual banner outside debug mode.</verify>
+    <issues>BareChat</issues>
+  </no_layout_overflow_at_narrow_screen_width_req>
+  <flutter_overflow_errors_reach_platform_log_req ID="REQ-PLAT-055" ISSUES="0" OPEN="0">
+    <actor>Developer or QA agent relying on adb logcat to catch Flutter framework errors during manual/automated device testing</actor>
+    <action>Reproduces a RenderFlex overflow (or any other FlutterError-reported condition) on a real Android device and inspects the full adb logcat buffer afterward</action>
+    <goal>Open question, not yet a confirmed defect: whether FlutterError-level output (including the standard RenderFlex overflow banner text) reliably reaches adb logcat on this app's Android build, the way it does by default in an unmodified Flutter debug build</goal>
+    <verify>Clear the adb logcat buffer; reproduce an on-screen RenderFlex overflow (see REQ-PLAT-054); capture the full buffer (not filtered/grepped at capture time) and search it for the standard overflow banner text ("A RenderFlex overflowed by", "The overflowing RenderFlex", "The relevant error-causing widget was"). If absent, grep lib/ for any `FlutterError.onError` override and determine whether it discards/swallows the error before logging, versus the text being present but lost to vendor OEM log noise or ring-buffer eviction. Only after this is done should the verdict move off `unclear`.</verify>
+    <issues>BareChat</issues>
+  </flutter_overflow_errors_reach_platform_log_req>
+  <composer_text_field_has_own_semantics_node_req ID="REQ-PLAT-056" ISSUES="0" OPEN="0">
+    <actor>Screen-reader user, or an automated accessibility-tree dump, on Android</actor>
+    <action>Opens the timeline screen and inspects the semantics tree around the message composer</action>
+    <goal>The composer's text field is exposed as its own addressable semantics node (a node carrying the setText action and the textField flag), distinct from surrounding chrome such as the encryption banner and sync status — matching what the same code already produces on Linux</goal>
+    <verify>Capture a full accessibility-tree dump on the timeline screen on Android (e.g. via the platform accessibility API or an on-device equivalent of scripts/ui_snapshot.py) and confirm a node exists with a setText action or textField flag. Compare against a Linux capture of the identical build/commit, which must show a node equivalent to 'Message...' actions=tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus flags=textField,multiline. Separately, and this has not yet been done: enable TalkBack on the Android device, swipe/explore to the composer, and record directly whether TalkBack announces it as a text field and whether it can be reached and focused at all — do not infer this from the semantics dump alone.</verify>
+    <issues>BareChat</issues>
+  </composer_text_field_has_own_semantics_node_req>
+  <composer_controls_meet_minimum_touch_target_req ID="REQ-PLAT-057" ISSUES="0" OPEN="0">
+    <actor>Mobile user, in particular a screen-reader or motor-impaired user</actor>
+    <action>Taps the composer's quick-reaction row (the 👍❤️😂😮🙏 buttons shown above the formatting toolbar)</action>
+    <goal>Every interactive control in the composer meets the platform's minimum touch target size (48x48dp on Android), not only the IconButtons REQ-PLAT-039 already fixed in this same file</goal>
+    <verify>Inflate BCChatInput's reaction row (the `for (final emoji in const ['👍','❤️','😂','😮','🙏'])` loop building a TextButton per emoji in lib/barechat/ui/widgets/chat_input.dart) and call tester.getSize() on each TextButton's rendered box; assert both dimensions are &gt;=48. Today the source declares `TextButton.styleFrom(minimumSize: const Size(32, 32), ...)` for this loop — well below the target regardless of how much any theme/padding widens it at render time.</verify>
+    <issues>BareChat</issues>
+  </composer_controls_meet_minimum_touch_target_req>
+  <platform_noise>
+    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
+    <issue ID="#52" reason="TLS certificate warnings—networking/security layer, not platform-specific"/>
+    <issue ID="#98" reason="Build/database corruption—build system issue, not user-facing platform requirement"/>
+    <issue ID="#112" reason="Run from IPFS—deployment infrastructure, not platform requirement"/>
+    <issue ID="#122" reason="TextTheme Flutter version incompatibility—build dependency issue"/>
+    <issue ID="#123" reason="UI freezes on heavy load—general performance issue, not platform-specific"/>
+    <issue ID="#175" reason="Passphrase requested at launch—authentication flow, belongs to auth_login area"/>
+    <issue ID="#190" reason="No connection to server on Android—general server connectivity issue, not platform-specific"/>
+    <issue ID="#218" reason="Hardened build flags—build infrastructure configuration"/>
+    <issue ID="#224" reason="Issue template platform selection—meta/tracking issue"/>
+    <issue ID="#246" reason="Server connection—general connectivity, not platform-specific"/>
+    <issue ID="#297" reason="isScheme null error—Flutter runtime bug, build infrastructure"/>
+    <issue ID="#508" reason="F-Droid repo issues—distribution management, not user-facing requirement"/>
+    <issue ID="#523" reason="Flatpak logs—build logging, not platform requirement"/>
+    <issue ID="#534" reason="fdroid metadata for donations—distribution metadata, not platform"/>
+    <issue ID="#575" reason="Linux release package structure missing top folder—packaging breakage, no ongoing user requirement"/>
+    <issue ID="#586" reason="1.14.1 update broke Android—deployment versioning issue"/>
+    <issue ID="#640" reason="Missing library in binary release—build artifact issue"/>
+    <issue ID="#917" reason="navigation routing—logic feature, not platform-specific"/>
+    <issue ID="#1551" reason="Flatpak build error: undefined symbol—build system issue, not runtime requirement"/>
+    <issue ID="#1597" reason="HTTP/3 network support—network protocol layer, not platform-specific"/>
+    <issue ID="#1633" reason="Window size resets custom status text field—UI bug, not platform-specific"/>
+    <issue ID="#1696" reason="app updates—update mechanism, not platform-specific"/>
+    <issue ID="#1737" reason="Push server IPv6 reachability—infrastructure/network issue"/>
+    <issue ID="#1757" reason="Permission denied joining Matrix support group—auth/networking, belongs to auth_login or e2ee area"/>
+    <issue ID="#2186" reason="Fastlane issues—CI/build tool configuration, not user-facing requirement"/>
+    <issue ID="#2230" reason="Privacy policy access blocked by GitHub—web feature/content, not platform"/>
+    <issue ID="#2289" reason="Advanced config screen pagination—UI pagination feature, belongs to ui_theme area"/>
+    <issue ID="#2301" reason="Enabling ARM/Apple-Silicon hardware memory tagging (MTE) is an internal hardening choice made by the build/compiler, not a user-facing requirement"/>
+    <issue ID="#2428" reason="User reporting service slowness—external service issue"/>
+    <issue ID="#2452" reason="CPU performance—general performance, not platform-specific"/>
+    <issue ID="#2646" reason="Server info fails to load for hosts that don't federate—server behavior, not platform"/>
+    <issue ID="#2720" reason="Android version code lower in newer release—build versioning issue, not platform compatibility requirement"/>
+    <issue ID="#2973" reason="User reporting service slowness—external service issue"/>
+    <issue ID="#3139" reason="Update failure v2.6.0 to v2.7.0—update/deployment mechanism"/>
+    <issue ID="#3143" reason="fluffy.chat domain doesn't exist—web infrastructure/domain management, not platform"/>
+    <issue ID="#3190" reason="Privacy button leads to 404—web feature/content issue, not platform"/>
+    <issue ID="#3216" reason="User inquiry regarding passphrase—general user support inquiry, not a platform requirement"/>
+    <issue ID="#3265" reason="Settings privacy link broken—web feature/content issue, not platform"/>
+  </platform_noise>
+  <android_control_names_reach_the_platform_tree_req ID="REQ-PLAT-058" ISSUES="0" OPEN="0">
+    <actor>Android user relying on TalkBack to operate the chat list and the composer</actor>
+    <action>Moves screen-reader focus onto the chat-search field and onto the composer's attachment and formatting buttons</action>
+    <goal>Each control announces its own name, instead of being reported to Android as an unnamed node whose description sits on a parent it does not expose</goal>
+    <verify>With TalkBack enabled on a real device, take a uiautomator dump of the chat list and of the timeline. No node carrying a tap action may have NAF="true". Specifically: the chat-search android.widget.EditText must carry its own content-desc rather than leaving it on the parent, and every android.widget.Button in the composer's attachment and formatting rows must do the same. Report the bounds of any node that still fails, since the width is what tells you whether it is also a tap-target defect.</verify>
+    <issues>BareChat</issues>
+  </android_control_names_reach_the_platform_tree_req>
+</platform_area>

@@ -6,10 +6,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 git apply ./scripts/enable-android-google-services.patch
-FLUFFYCHAT_ORIG_GROUP="im.fluffychat"
+FLUFFYCHAT_ORIG_GROUP="im.barechat"
+# Upstream FluffyChat's Team ID. Kept only as the string a stale checkout may
+# still contain, so this script can replace it; it is no longer in any project
+# file here. Signing with someone else's team is not possible anyway -- the
+# certificate is theirs -- so leaving it in place only produced a build that
+# failed later and less clearly.
 FLUFFYCHAT_ORIG_TEAM="4NXF6Z997G"
 #FLUFFYCHAT_NEW_GROUP="com.example.fluffychat"
-#FLUFFYCHAT_NEW_TEAM="ABCDE12345"
+# Set APPLE_TEAM_ID in the environment, or edit this line. Ten characters, from
+# the Membership page of your Apple Developer account; it exists nowhere else.
+FLUFFYCHAT_NEW_TEAM="${APPLE_TEAM_ID:-}"
 
 # In some cases (ie: running beta XCode releases) some pods haven't updated their minimum version
 # but XCode will reject the package for using too old of a minimum version. 
@@ -41,7 +48,7 @@ If something later in the build explodes, and looks possibly related to App IDs:
     - Ask it to repair the certificates/register app IDs/etc
 2. Fix it yourself
     - Go to https://developer.apple.com/account/resources/identifiers/list
-    - Ensure that Xcode created the App ID successfully (for fluffychat.app and fluffychat.app.FluffyChat-Share)
+    - Ensure that Xcode created the App ID successfully (for im.barechat.app and im.barechat.app.FluffyChat-Share)
     - Under "App Groups", make sure it registered your group
     - Back "App IDs", check that the App Group was added to each App ID's entitlements
 EOHELP
