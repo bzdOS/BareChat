@@ -1196,7 +1196,7 @@
         "type": "String",
         "description": "Usage hint for the command /send"
     },
-    "createNewSpace": "Gune berria",
+    "createNewSpace": "Espazio berria",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
@@ -1413,7 +1413,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "addToSpace": "Gehitu gunera",
+    "addToSpace": "Gehitu espaziora",
     "badServerLoginTypesException": "Zerbitzariak ondorengo aukerak onartzen ditu saioa hasteko:\n{serverVersions}\nBaina aplikazioak hauek onartzen ditu bakarrik:\n{supportedVersions}",
     "@badServerLoginTypesException": {
         "type": "String",
@@ -1701,12 +1701,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "Gunea publikoa da",
+    "spaceIsPublic": "Espazioa publikoa da",
     "@spaceIsPublic": {
         "type": "String",
         "placeholders": {}
     },
-    "spaceName": "Gunearen izena",
+    "spaceName": "Espazioaren izena",
     "@spaceName": {
         "type": "String",
         "placeholders": {}
@@ -1744,7 +1744,7 @@
     },
     "messageInfo": "Mezuaren xehetasunak",
     "sender": "Igorlea",
-    "removeFromSpace": "Kendu gunetik",
+    "removeFromSpace": "Kendu espaziotik",
     "reportUser": "Salatu erabiltzailea",
     "youJoinedTheChat": "Txatera batu zara",
     "youAcceptedTheInvitation": "👍 Gonbidapena onartu duzu",
@@ -1853,7 +1853,7 @@
     "doNotShowAgain": "Ez erakutsi berriro",
     "fileIsTooBigForServer": "Ezin da bidali! Zerbitzariak gehienez {max}-ko eranskinak onartzen ditu.",
     "noOtherDevicesFound": "Ez da beste gailurik aurkitu",
-    "newSpaceDescription": "Guneek txatak taldekatzea ahalbidetzen dute eta komunitate pribatu edo publikoak osatzea.",
+    "newSpaceDescription": "Espazioek txatak taldekatzea ahalbidetzen dute eta komunitate pribatu edo publikoak osatzea.",
     "disableEncryptionWarning": "Segurtasun arrazoiak direla-eta, ezin duzu lehendik zifratuta zegoen txat bateko zifratzea ezgaitu.",
     "encryptThisChat": "Zifratu txata",
     "commandHint_hug": "Bidali besarkada",
@@ -2001,7 +2001,7 @@
     "blockUsername": "Ezikusi erabiltzaile-izena",
     "databaseMigrationTitle": "Datu-basea optimizatu da",
     "databaseMigrationBody": "Itxaron, litekeena da tarte bat behar izatea.",
-    "publicSpaces": "Gune publikoak",
+    "publicSpaces": "Espazio publikoak",
     "passwordIsWrong": "Sartu duzun pasahitza okerra da",
     "pleaseEnterYourCurrentPassword": "Sartu oraingo pasahitza",
     "nothingFound": "Ez da ezer aurkitu…",
@@ -2009,9 +2009,9 @@
     "passwordsDoNotMatch": "Pasahitzak ez datoz bat",
     "select": "Hautatu",
     "pleaseChooseAStrongPassword": "Aukeratu pasahitz sendo bat",
-    "addChatOrSubSpace": "Gehitu txata edo azpi-gunea",
+    "addChatOrSubSpace": "Gehitu txata edo azpiespazioa",
     "leaveEmptyToClearStatus": "Utzi hutsik zure egoera garbitzeko.",
-    "joinSpace": "Batu gunera",
+    "joinSpace": "Batu espaziora",
     "searchForUsers": "Bilatu @erabiltzaileak…",
     "thisDevice": "Gailu hau:",
     "initAppError": "Errorea aplikazioa abiaraztean",
@@ -2166,8 +2166,8 @@
     "swipeRightToLeftToReply": "Herrestatu eskuin-ezker erantzuteko",
     "noMoreChatsFound": "Ez da beste txatik aurkitu...",
     "unread": "Irakurtzeke",
-    "space": "Gunea",
-    "goToSpace": "Joan {space} gunera",
+    "space": "Espazioa",
+    "goToSpace": "Joan {space} espaziora",
     "@goToSpace": {
         "type": "String",
         "space": {}
@@ -2392,7 +2392,7 @@
     "longPressToRecordVoiceMessage": "Sakatuta mantendu ahots-mezua grabatzeko.",
     "pause": "Gelditu",
     "resume": "Jarraitu",
-    "removeFromSpaceDescription": "Txata gunetik kenduko da, baina txaten zerrendan mantenduko da.",
+    "removeFromSpaceDescription": "Txata espaziotik kenduko da, baina txaten zerrendan mantenduko da.",
     "countChats": "{chats} txat",
     "@countChats": {
         "type": "String",
@@ -2402,7 +2402,7 @@
             }
         }
     },
-    "spaceMemberOf": "{spaces} guneko kidea",
+    "spaceMemberOf": "{spaces} espazioko kidea",
     "@spaceMemberOf": {
         "type": "String",
         "placeholders": {
@@ -2411,7 +2411,7 @@
             }
         }
     },
-    "spaceMemberOfCanKnock": "{spaces} guneko kideak sartzeko baimena eska dezake",
+    "spaceMemberOfCanKnock": "{spaces} espazioko kideak sartzeko baimena eska dezake",
     "@spaceMemberOfCanKnock": {
         "type": "String",
         "placeholders": {
@@ -2526,7 +2526,7 @@
     },
     "showMore": "Erakutsi gehiago",
     "showLess": "Erakutsi gutxiago",
-    "hideRoomsInSpaces": "Ezkutatu gune batean dauden gelak",
+    "hideRoomsInSpaces": "Ezkutatu espazio batean dauden gelak",
     "possibleByYou": "Bertsio hau zure laguntzari esker izan da posible. BareChat-ek doakoa, kode irekikoa eta guztiz komunitarioa izaten jarraitzen du.",
     "showThumbnailsInTimeline": "Erakutsi irudi eta bideoen iruditxoa",
     "appSubtitle": "[matrix] komunikazio segurua",

@@ -512,7 +512,7 @@
             }
         }
     },
-    "createNewSpace": "Uus kogukond",
+    "createNewSpace": "Uus ruum",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
@@ -1402,12 +1402,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "Kogukond on avalik",
+    "spaceIsPublic": "Ruum on avalik",
     "@spaceIsPublic": {
         "type": "String",
         "placeholders": {}
     },
-    "spaceName": "Kogukonna nimi",
+    "spaceName": "Ruumi nimi",
     "@spaceName": {
         "type": "String",
         "placeholders": {}
@@ -1686,7 +1686,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "addToSpace": "Lisa kogukonda",
+    "addToSpace": "Lisa ruumi",
     "scanQrCode": "Skaneeri QR-koodi",
     "sendOnEnter": "Saada sõnum sisestusklahvi vajutusel",
     "bundleName": "Köite nimi",
@@ -1702,8 +1702,8 @@
     "time": "Kellaaeg",
     "sender": "Saatja",
     "openGallery": "Ava galerii",
-    "removeFromSpace": "Eemalda kogukonnast",
-    "commandHint_discardsession": "Loobu sessioonist",
+    "removeFromSpace": "Eemalda ruumist",
+    "commandHint_discardsession": "Loobu seansist",
     "@commandHint_discardsession": {
         "type": "String",
         "description": "Usage hint for the command /discardsession"
@@ -1817,7 +1817,7 @@
             }
         }
     },
-    "dehydrate": "Ekspordi sessiooni teave ja kustuta nutiseadmest rakenduse andmed",
+    "dehydrate": "Ekspordi seansi teave ja kustuta nutiseadmest rakenduse andmed",
     "dehydrateWarning": "Seda tegevust ei saa tagasi pöörata. Palun kontrolli, et sa oled varukoopia turvaliselt salvestanud.",
     "hydrate": "Taasta varundusfailist",
     "user": "Kasutaja",
@@ -1835,7 +1835,7 @@
     "commandHint_markasgroup": "Märgi jututoaks",
     "commandHint_markasdm": "Märgi otsevestluseks antud Matrixi ID jaoks",
     "whyIsThisMessageEncrypted": "Miks see sõnum pole loetav?",
-    "noKeyForThisMessage": "See võib juhtuda, kui sõnum oli saadetud enne, kui siin seadmes oma kontoga sisse logisid.\n\nSamuti võib juhtuda siis, kui saatja on lugemises selles seadmes blokeerinud või on tekkinud tõrkeid veebiühenduses.\n\nAga mõnes teises seadmes saad seda sõnumit lugeda? Siis sa võid sõnumi sealt üle tõsta. Ava Seadistused -> Seadmed ning kontrolli, et kõik sinu seadmed on omavahel verifitseeritud. Kui avad selle vestluse või jututoa ning mõlemad sessioonid on avatud, siis vajalikud krüptovõtmed saadetakse automaatset.\n\nKas sa soovid vältida krüptovõtmete kadumist väljalogimisel ja seadmete vahetusel? Siis palun kontrolli, et seadistuses on krüptovõtmete varundus sisse lülitatud.",
+    "noKeyForThisMessage": "See võib juhtuda, kui sõnum oli saadetud enne, kui siin seadmes oma kontoga sisse logisid.\n\nSamuti võib juhtuda siis, kui saatja on lugemises selles seadmes blokeerinud või on tekkinud tõrkeid veebiühenduses.\n\nAga mõnes teises seadmes saad seda sõnumit lugeda? Siis sa võid sõnumi sealt üle tõsta. Ava Seadistused -> Seadmed ning kontrolli, et kõik sinu seadmed on omavahel verifitseeritud. Kui avad selle vestluse või jututoa ning mõlemad seansid on avatud, siis vajalikud krüptovõtmed saadetakse automaatset.\n\nKas sa soovid vältida krüptovõtmete kadumist väljalogimisel ja seadmete vahetusel? Siis palun kontrolli, et seadistuses on krüptovõtmete varundus sisse lülitatud.",
     "newSpace": "Uus kogukond",
     "screenSharingTitle": "ekraani jagamine",
     "foregroundServiceRunning": "See teavitus toimib siis, kui esiplaaniteenus töötab.",
@@ -1883,7 +1883,7 @@
     "encryptThisChat": "Krüpti see vestlus",
     "disableEncryptionWarning": "Kui vestluses on krüptimine kasutusele võetud, siis turvalisuse huvides ei saa seda hiljem välja lülitada.",
     "sorryThatsNotPossible": "Vabandust... see ei ole võimalik",
-    "newSpaceDescription": "Kogukonnad võimaldavad sul koondada erinevaid vestlusi ning korraldada avalikku või privaatset ühistegevust.",
+    "newSpaceDescription": "Ruumid võimaldavad sul koondada erinevaid vestlusi ning korraldada avalikku või privaatset ühistegevust.",
     "reopenChat": "Alusta vestlust uuesti",
     "noOtherDevicesFound": "Muid seadmeid ei leidu",
     "noBackupWarning": "Hoiatus! Kui sa ei lülita sisse vestluse varundust, siis sul puudub hiljem ligipääs krüptitud sõnumitele. Me tungivalt soovitame, et palun lülita vestluse varundamine sisse enne väljalogimist.",
@@ -2002,7 +2002,7 @@
     "searchChatsRooms": "Otsi #vestlusi, @kasutajaid...",
     "databaseMigrationBody": "Palun oota üks hetk. Natuke võib kuluda aega.",
     "thisDevice": "See seade:",
-    "publicSpaces": "Avalikud kogukonnad",
+    "publicSpaces": "Avalikud ruumid",
     "passwordIsWrong": "Sinu sisestatud salasõna on vale",
     "pleaseEnterYourCurrentPassword": "Palun sisesta oma praegune salasõna",
     "nothingFound": "Ei leidnud mitte midagi...",
@@ -2012,10 +2012,10 @@
     "pleaseChooseAStrongPassword": "Palun sisesta korralik salasõna",
     "addChatOrSubSpace": "Lisa vestlus või jututuba",
     "leaveEmptyToClearStatus": "Senise oleku eemaldamiseks jäta väärtus tühjaks.",
-    "joinSpace": "Liitu kogukonnaga",
+    "joinSpace": "Liitu ruumiga",
     "searchForUsers": "Otsi kasutajat @kasutajanimi ...",
     "initAppError": "Rakenduse käivitamisel tekkis viga",
-    "sessionLostBody": "Sinu sessioon on kadunud. Palun teata sellest veast arendajatele siin: {url} märkides veateate: {error}",
+    "sessionLostBody": "Sinu seanss on kadunud. Palun teata sellest veast arendajatele siin: {url} märkides veateate: {error}",
     "@sessionLostBody": {
         "type": "String",
         "placeholders": {
@@ -2027,7 +2027,7 @@
             }
         }
     },
-    "restoreSessionBody": "Nüüd üritab rakendus taastada sinu sessiooni varukoopiast. Palun teata sellest veast arendajatele siin: {url} märkides veateate: {error}",
+    "restoreSessionBody": "Nüüd üritab rakendus taastada sinu seansi varukoopiast. Palun teata sellest veast arendajatele siin: {url} märkides veateate: {error}",
     "@restoreSessionBody": {
         "type": "String",
         "placeholders": {
@@ -2166,8 +2166,8 @@
     "swipeRightToLeftToReply": "Vastamiseks viipa paremalt vasakule",
     "noMoreChatsFound": "Rohkem vestlusi ei leidu...",
     "unread": "Lugemata",
-    "space": "Kogukond",
-    "goToSpace": "Ava kogukond: {space}",
+    "space": "Ruum",
+    "goToSpace": "Ava ruum: {space}",
     "@goToSpace": {
         "type": "String",
         "space": {}
@@ -2392,7 +2392,7 @@
     "longPressToRecordVoiceMessage": "Pika vajutusega saad salvestada häälsõnumi.",
     "pause": "Peata",
     "resume": "Jätka",
-    "removeFromSpaceDescription": "See vestlus eemaldatakse nüüd kogukonnast, kuid on jätkuvalt nähtav sinu vestluste loendis.",
+    "removeFromSpaceDescription": "See vestlus eemaldatakse nüüd ruumist, kuid on jätkuvalt nähtav sinu vestluste loendis.",
     "countChats": "{chats} vestlust",
     "@countChats": {
         "type": "String",
@@ -2402,7 +2402,7 @@
             }
         }
     },
-    "spaceMemberOf": "Kogukonna liige: {spaces}",
+    "spaceMemberOf": "Ruumi liige: {spaces}",
     "@spaceMemberOf": {
         "type": "String",
         "placeholders": {
@@ -2411,7 +2411,7 @@
             }
         }
     },
-    "spaceMemberOfCanKnock": "{spaces} kogukonna liige võib uksele koputada",
+    "spaceMemberOfCanKnock": "{spaces} ruumi liige võib uksele koputada",
     "@spaceMemberOfCanKnock": {
         "type": "String",
         "placeholders": {
@@ -2524,7 +2524,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "hideRoomsInSpaces": "Peida jututoad, mis on osa kogukonnast",
+    "hideRoomsInSpaces": "Peida jututoad, mis on osa ruumist",
     "possibleByYou": "Selle versiooni väljaandmine oli võimalik vaid sinu toetusele. BareChat jääb vabaks, avatud lähtekoodi põhiseks ja kogukonnakeskseks.",
     "showThumbnailsInTimeline": "Näita piltide ja videote pisipilte",
     "appSubtitle": "Turvaline suhtlus [matrix]'i võrgus",
@@ -2577,7 +2577,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "restoreBootstrapDevicesDescription": "Selle sessiooni verifitseerimiseks palun vali üks oma muudets seadmetest:",
+    "restoreBootstrapDevicesDescription": "Selle seansi verifitseerimiseks palun vali üks oma muudets seadmetest:",
     "@restoreBootstrapDevicesDescription": {
         "type": "String",
         "placeholders": {}
@@ -2622,7 +2622,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "resetAccountWarning": "Kui sa lähtestad oma kasutajakonto, siis kaotad igaveseks ligipääsu oma vanadele sõnumitele. Lisaks vajavad kõik sinu praegused seadmed uuesti verifitseerimist. Palun võta selline toiming ette vaid siis, kui sul pole jäänud alles enam mitte ühtegi teist seadet oma sessiooni verifitseerimiseks ning sa oled kaotanud oma taastevõtme ja salafraasi!",
+    "resetAccountWarning": "Kui sa lähtestad oma kasutajakonto, siis kaotad igaveseks ligipääsu oma vanadele sõnumitele. Lisaks vajavad kõik sinu praegused seadmed uuesti verifitseerimist. Palun võta selline toiming ette vaid siis, kui sul pole jäänud alles enam mitte ühtegi teist seadet oma seansi verifitseerimiseks ning sa oled kaotanud oma taastevõtme ja salafraasi!",
     "@resetAccountWarning": {
         "type": "String",
         "placeholders": {}
