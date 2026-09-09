@@ -2657,11 +2657,10 @@ pub extern "C" fn barechat_bootstrap_cross_signing(
 }
 
 /// Retry bootstrap_cross_signing with a UIA password response — REQ-AUTH-026.
-/// Re-runs the whole handshake (rather than reusing a session id captured
-/// from an earlier failed Dart-side call) because UIA session state is
-/// server-managed and short-lived; redoing it here keeps all the UIA
-/// plumbing (session id, stages) inside Rust, so Dart only needs to know
-/// "a password is needed" and supply one.
+/// Loops up to 4 iterations (matching register_with_uia_loop's own retry
+/// budget), re-running the whole handshake on each pass so the UIA session
+/// id is always fresh from the server's latest response — never cached from
+/// an earlier call that may have expired or been superseded.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_bootstrap_cross_signing_with_password(
     handle: *mut BareChatClient,
@@ -2672,21 +2671,35 @@ pub extern "C" fn barechat_bootstrap_cross_signing_with_password(
     let client = match &bc.client { Some(c) => c.clone(), None => { set_err(bc, "not logged in"); return -1 } };
     let uid = match client.user_id() { Some(u) => u.to_string(), None => { set_err(bc, "not logged in"); return -1 } };
     let res = bc.rt.block_on(async {
-        match client.encryption().bootstrap_cross_signing(None).await {
-            Ok(()) => Ok(()),
-            Err(e) => {
-                let Some(info) = e.as_uiaa_response() else { return Err(e.to_string()) };
-                let mut auth = uiaa::Password::new(
-                    uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(uid)),
-                    pw,
-                );
-                auth.session = info.session.clone();
-                client.encryption()
-                    .bootstrap_cross_signing(Some(uiaa::AuthData::Password(auth)))
-                    .await
-                    .map_err(|e| e.to_string())
+        for attempt in 0..4 {
+            match client.encryption().bootstrap_cross_signing(None).await {
+                Ok(()) => return Ok(()),
+                Err(e) => {
+                    let Some(info) = e.as_uiaa_response() else { return Err(e.to_string()) };
+                    let mut auth = uiaa::Password::new(
+                        uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(uid.clone())),
+                        pw.clone(),
+                    );
+                    auth.session = info.session.clone();
+                    match client.encryption()
+                        .bootstrap_cross_signing(Some(uiaa::AuthData::Password(auth)))
+                        .await
+                    {
+                        Ok(()) => return Ok(()),
+                        Err(e2) => {
+                            // If the retry itself returns UIA (session expired,
+                            // server needs another stage), loop and try again
+                            // with a fresh session from the next attempt.
+                            if e2.as_uiaa_response().is_some() && attempt < 3 {
+                                continue;
+                            }
+                            return Err(e2.to_string());
+                        }
+                    }
+                }
             }
         }
+        Err("cross-signing bootstrap requires more UIA attempts than expected".to_string())
     });
     match res { Ok(()) => 0, Err(e) => { set_err(bc, e); -1 } }
 }
