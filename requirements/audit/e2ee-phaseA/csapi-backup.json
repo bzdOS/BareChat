@@ -1,0 +1,55 @@
+{
+  "endpoint": "POST /_matrix/client/v3/room_keys/version + related",
+  "description": "Key backup version management and session storage",
+  "timestamp": "2026-09-09T07:20:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "results": [
+    {
+      "test": "Create backup version",
+      "endpoint": "POST /_matrix/client/v3/room_keys/version",
+      "request": {
+        "algorithm": "m.megolm.v1.aes-sha2",
+        "auth_data": {"test": "auth_data_placeholder"},
+        "version": 1
+      },
+      "response": {"version": "1"},
+      "status": "PASS",
+      "notes": "Server accepts backup version creation"
+    },
+    {
+      "test": "List backup versions",
+      "endpoint": "GET /_matrix/client/v3/room_keys/version",
+      "response": {
+        "algorithm": "m.megolm.v1.aes-sha2",
+        "auth_data": {"test": "auth_data_placeholder"},
+        "count": 0,
+        "etag": "0",
+        "version": "1"
+      },
+      "status": "PASS",
+      "notes": "Returns created backup version with correct metadata"
+    },
+    {
+      "test": "Store session key in backup",
+      "endpoint": "PUT /_matrix/client/v3/room_keys/keys/{roomId}/{sessionIndex}",
+      "request": {"session_data": {"ciphertext": "test_megolm_session_data"}},
+      "response": {"count": 1, "etag": "1"},
+      "status": "PASS",
+      "notes": "Server accepts and stores encrypted session data"
+    },
+    {
+      "test": "Retrieve stored session key",
+      "endpoint": "GET /_matrix/client/v3/room_keys/keys/{roomId}/{sessionIndex}?version=1",
+      "response": {"session_data": {"ciphertext": "test_megolm_session_data"}},
+      "status": "PASS",
+      "notes": "Server returns stored session data correctly"
+    },
+    {
+      "test": "Delete stored session key",
+      "endpoint": "DELETE /_matrix/client/v3/room_keys/keys/{roomId}/{sessionIndex}?version=1",
+      "response": {"count": 0, "etag": "2"},
+      "status": "PASS",
+      "notes": "Server correctly deletes session and updates etag"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "endpoint": "POST /_matrix/client/v3/keys/upload",
+  "description": "Upload device keys and one-time keys (OTKs)",
+  "timestamp": "2026-09-09T07:20:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "test_accounts": ["@bc_phase_a_alice:localhost", "@bc_phase_a_bob:localhost"],
+  "results": [
+    {
+      "test": "Alice uploads device keys + 2 OTKs",
+      "request": {
+        "device_keys": {
+          "user_id": "@bc_phase_a_alice:localhost",
+          "device_id": "DEVICE1",
+          "algorithms": ["m.olm.v1.curve25519-aes-sha2", "m.megolm.v1.aes-sha2"],
+          "keys": {"curve25519:DEVICE1": "placeholder_key_alice", "ed25519:DEVICE1": "placeholder_sig_alice"}
+        },
+        "one_time_keys": {
+          "signed_curve25519:AAAAAQ": {"k": "otk_alice_1"},
+          "signed_curve25519:AAAABA": {"k": "otk_alice_2"}
+        }
+      },
+      "response": {"one_time_key_counts": {"signed_curve25519": 2}},
+      "status": "PASS",
+      "notes": "Server accepts keys and returns correct OTK count"
+    },
+    {
+      "test": "Bob uploads device keys + 3 OTKs",
+      "request": {
+        "device_keys": {
+          "user_id": "@bc_phase_a_bob:localhost",
+          "device_id": "DEVICE1",
+          "algorithms": ["m.olm.v1.curve25519-aes-sha2", "m.megolm.v1.aes-sha2"],
+          "keys": {"curve25519:DEVICE1": "placeholder_key_bob", "ed25519:DEVICE1": "placeholder_sig_bob"}
+        },
+        "one_time_keys": {
+          "signed_curve25519:AAAAAQ": {"k": "otk_bob_1"},
+          "signed_curve25519:AAAABA": {"k": "otk_bob_2"},
+          "signed_curve25519:AAAABB": {"k": "otk_bob_3"}
+        }
+      },
+      "response": {"one_time_key_counts": {"signed_curve25519": 3}},
+      "status": "PASS",
+      "notes": "Server accepts keys and returns correct OTK count"
+    }
+  ]
+}

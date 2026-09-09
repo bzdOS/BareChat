@@ -1,0 +1,36 @@
+{
+  "endpoint": "POST /_matrix/client/v3/keys/claim",
+  "description": "Claim one-time keys from other users' devices",
+  "timestamp": "2026-09-09T07:20:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "results": [
+    {
+      "test": "Alice claims one of Bob's OTKs (critical E2EE endpoint)",
+      "request": {
+        "one_time_keys": {
+          "@bc_phase_a_bob:localhost": {
+            "DEVICE1": "signed_curve25519"
+          }
+        }
+      },
+      "response": {
+        "one_time_keys": {
+          "@bc_phase_a_bob:localhost": {
+            "DEVICE1": {
+              "signed_curve25519:AAAAAQ": {"k": "otk_bob_1"}
+            }
+          }
+        }
+      },
+      "status": "PASS",
+      "notes": "CRITICAL: This is the endpoint REQ-E2EE-016 found the client never called. Server correctly returns the OTK and decrements count."
+    },
+    {
+      "test": "Verify OTK count decremented after claim",
+      "request": {"description": "Empty key upload to read back OTK counts"},
+      "response": {"one_time_key_counts": {"signed_curve25519": 2}},
+      "status": "PASS",
+      "notes": "Bob's OTK count dropped from 3 to 2 after one was claimed. Server tracks OTK lifecycle correctly."
+    }
+  ]
+}

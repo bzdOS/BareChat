@@ -1,0 +1,31 @@
+{
+  "endpoint": "POST /_matrix/client/v3/keys/query",
+  "description": "Query device keys for users",
+  "timestamp": "2026-09-09T07:20:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "results": [
+    {
+      "test": "Alice queries Bob's device keys",
+      "request": {"device_keys": {"@bc_phase_a_bob:localhost": []}},
+      "response": {
+        "device_keys": {
+          "@bc_phase_a_bob:localhost": {
+            "DEVICE1": {
+              "algorithms": ["m.olm.v1.curve25519-aes-sha2", "m.megolm.v1.aes-sha2"],
+              "device_id": "DEVICE1",
+              "keys": {"curve25519:DEVICE1": "placeholder_key_bob", "ed25519:DEVICE1": "placeholder_sig_bob"},
+              "user_id": "@bc_phase_a_bob:localhost"
+            }
+          }
+        },
+        "failures": {},
+        "master_keys": {},
+        "one_time_key_counts": {"signed_curve25519": 2},
+        "self_signing_keys": {},
+        "user_signing_keys": {}
+      },
+      "status": "PASS",
+      "notes": "Returns Bob's device keys correctly. OTK count shows 2 (one was claimed). Cross-signing keys empty (not uploaded)."
+    }
+  ]
+}

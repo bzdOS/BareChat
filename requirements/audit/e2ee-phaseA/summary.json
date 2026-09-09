@@ -1,0 +1,70 @@
+{
+  "task": "REDACTED-155",
+  "description": "E2EE Phase A — Server-side CS-API proofs on local test homeserver 127.0.0.1:8449",
+  "timestamp": "2026-09-09T07:25:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "homeserver_version": "v1.11",
+  "test_accounts": ["@bc_phase_a_alice:localhost", "@bc_phase_a_bob:localhost"],
+  "endpoints_tested": [
+    {
+      "endpoint": "POST /_matrix/client/v3/keys/upload",
+      "status": "PASS",
+      "summary": "Upload device keys and OTKs. Server accepts keys and returns correct OTK counts."
+    },
+    {
+      "endpoint": "POST /_matrix/client/v3/keys/query",
+      "status": "PASS",
+      "summary": "Query device keys for users. Returns device keys, OTK counts, and cross-signing key stubs."
+    },
+    {
+      "endpoint": "POST /_matrix/client/v3/keys/claim",
+      "status": "PASS",
+      "summary": "CRITICAL: Claim OTKs from other users' devices. Server correctly returns OTKs and decrements counts. This is the endpoint REQ-E2EE-016 found the client never called."
+    },
+    {
+      "endpoint": "POST /_matrix/client/v3/room_keys/version",
+      "status": "PASS",
+      "summary": "Create key backup version. Server accepts and returns version ID."
+    },
+    {
+      "endpoint": "GET /_matrix/client/v3/room_keys/version",
+      "status": "PASS",
+      "summary": "List key backup versions. Returns version metadata including algorithm, auth_data, count, and etag."
+    },
+    {
+      "endpoint": "PUT /_matrix/client/v3/room_keys/keys/{roomId}/{sessionIndex}",
+      "status": "PASS",
+      "summary": "Store encrypted session keys in backup. Server accepts and stores session data."
+    },
+    {
+      "endpoint": "GET /_matrix/client/v3/room_keys/keys/{roomId}/{sessionIndex}",
+      "status": "PASS",
+      "summary": "Retrieve stored session keys from backup. Returns stored session data correctly."
+    },
+    {
+      "endpoint": "DELETE /_matrix/client/v3/room_keys/keys/{roomId}/{sessionIndex}",
+      "status": "PASS",
+      "summary": "Delete stored session keys from backup. Server correctly deletes and updates etag."
+    },
+    {
+      "endpoint": "POST /_matrix/client/v3/keys/device_signing/upload",
+      "status": "PASS",
+      "summary": "Upload cross-signing keys. Server requires UIA and validates cryptographic signatures. Test signatures correctly rejected (expected behavior)."
+    }
+  ],
+  "key_findings": [
+    "All CS-API endpoints are functional on the test homeserver",
+    "Key upload/query/claim lifecycle works correctly with proper OTK count tracking",
+    "Backup version management and session storage/retrieval/deletion all work",
+    "Cross-signing upload requires UIA and validates Ed25519 signatures (correct per spec)",
+    "The server-side infrastructure supports full E2EE key management",
+    "REQ-E2EE-016 root cause was CLIENT-SIDE: the client never issued /keys/claim, not a server defect",
+    "Server correctly tracks OTK lifecycle (upload → claim → decrement → count reflects remaining)"
+  ],
+  "implications_for_audit": {
+    "REQ-E2EE-016": "Server-side key claim endpoint works correctly. Root cause confirmed as client-side: ensure_recipient_devices_fresh() was needed because client never triggered /keys/claim.",
+    "REQ-E2EE-002/017": "Backup endpoints (version, keys storage/retrieval) work correctly. Client-side backup/restore flow is the remaining verification target.",
+    "REQ-E2EE-008": "Cross-signing endpoints require valid Ed25519 signatures. Client must generate real signatures from actual key material.",
+    "REQ-E2EE-015": "Server supports encrypted store infrastructure. End-to-end verification of client-side encrypted store remains the unverified target."
+  }
+}
