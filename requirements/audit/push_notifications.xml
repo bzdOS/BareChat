@@ -1292,32 +1292,39 @@
       app is fully force-stopped (not backgrounded); B receives the real push, taps it, and the
       app must open directly to the right room with the triggering message visible.</gap>
   </live_cross_account_notification_tap_req_audit>
-  <graceful_cold_launch_detection_on_unsupported_platforms_req_audit ID="REQ-PUSH-030" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-88, confirmed by code read 2026-08-27.
-      lib/barechat/app/push_usecase.dart:91-152 (`PushUseCase.init`) wraps
-      `_notifPlugin.initialize(...)` (line 92), then unconditionally
-      `handleLaunchDetails(await _notifPlugin.getNotificationAppLaunchDetails())` (line 122), then
-      the Android-only `requestNotificationsPermission()` call (lines 148-150), all inside ONE
-      try/catch whose catch (lines 151-152) only does `debugPrint('PushUseCase: notifications
-      unavailable: $e')`. The installed `flutter_local_notifications_platform_interface-12.1.0`
-      package (the base class every platform plugin extends) declares
-      `getNotificationAppLaunchDetails()`'s default implementation as an `UnimplementedError`,
-      overridden by the platforms that actually support it; `flutter_local_notifications_linux-8.0.1`
-      does not override it (grepped both installed packages under
-      $PUB_CACHE (default ~/.pub-cache)/hosted/pub.dev/ for the method name — the only hit is the interface
-      package's own definition). So on Linux, line 122 throws on every single call to `init()`,
-      which runs once per app start (chat_list.dart:755, `_app.push.init()` in `initState`) — the
-      exception is caught and logged as "notifications unavailable" every startup, and because it
-      is thrown mid-try-block, line 148's `requestNotificationsPermission()` call never runs on
-      Linux either (though that call is itself a no-op on non-Android platforms per its own doc
-      comment, so this particular consequence is not currently user-visible — the log noise is the
-      immediately observable defect).</evidence>
-    <gap>No fix attempted. The direct fix is scoping the `getNotificationAppLaunchDetails()` call
-      (and only that call) in its own try/catch that either no-ops or logs at a lower/rarer level
-      on the platforms known not to implement it, rather than letting one plugin method's
-      unimplemented status take down the rest of the shared try block containing genuinely
-      cross-platform steps like the Android permission request. Whether to special-case by
-      `Platform.isLinux` or catch `UnsupportedError`/`MissingPluginException` generically is an
-      implementation choice not resolved here.</gap>
+  <graceful_cold_launch_detection_on_unsupported_platforms_req_audit ID="REQ-PUSH-030" VERDICT="implemented">
+    <evidence>Fixed in lib/barechat/app/push_usecase.dart. The
+      `getNotificationAppLaunchDetails()` call is lifted out of `init`'s single large try block
+      into its own `readLaunchDetails(fetch)` method, and the exception is now discriminated
+      rather than caught flat. `UnimplementedError` (the platform-interface base class's own
+      default, which flutter_local_notifications_linux never overrides) and
+      `MissingPluginException` (the same fact arriving over the method channel) both return
+      `LaunchDetailsOutcome.unsupported` and log nothing at all. Anything else keeps the existing
+      debugPrint and returns `LaunchDetailsOutcome.failed`.
+
+      Both halves of the goal are addressed, and deliberately not by one blanket catch. The log
+      noise is gone on Linux because the expected-unimplemented path is silent. Later init steps
+      run everywhere because `readLaunchDetails` returns a value instead of throwing, so the
+      Android notification-permission request below it is no longer skipped by an exception from
+      this one call. The outcome is returned as an enum specifically so a test can tell the three
+      cases apart without reading debug output -- an exit code or a silent log would not have been
+      the artifact that answers the question.
+
+      Keeping the non-Linux failure loud was a deliberate choice, not an oversight: a genuine
+      failure of this call on a platform that does implement it costs the user a cold-launch tap
+      landing on the room list instead of the room they tapped, and hiding that behind Linux's
+      known no-op would be a worse defect than the log spam being fixed.
+
+      Proven by test/barechat/push_usecase_test.dart, whose REQ-PUSH-030 group asserts
+      `unsupported` and no log for UnimplementedError and for MissingPluginException, `failed` for
+      an unrelated PlatformException, a real cold-launch tap still routed through
+      `handleLaunchDetails`, and a null result handled as `handled` rather than a failure. That
+      third case is what stops the fix from degenerating into a catch-all. Run: 62/62 passing in
+      that file.</evidence>
+    <gap>The Linux verification in the `verify` text is a real-desktop observation -- launch the
+      app fresh on Linux and inspect the log across repeated startups. That has not been done from
+      here and is not code-reachable; it belongs to the existing Fedora real-desktop lane
+      (hub REDACTED-70). The code-level claim is proven by the unit tests above, including the
+      negative cases.</gap>
   </graceful_cold_launch_detection_on_unsupported_platforms_req_audit>
 </push_notifications_audit>

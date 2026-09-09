@@ -10,7 +10,7 @@
   Regenerate area ids/counts: python3 scripts/promote_requirements.py
 -->
 <barechat_requirements_index>
-  <annotation>432 requirements across 16 areas, derived from 1453 upstream issues. 203 requirements still have at least one open issue.</annotation>
+  <annotation>433 requirements across 16 areas, derived from 1453 upstream issues. 203 requirements still have at least one open issue.</annotation>
   <auth_login_ref FILE="requirements/map/auth_login.xml" PREFIX="REQ-AUTH" REQUIREMENTS="33" WITH_OPEN_ISSUES="14" NOISE="16"/>
   <build_ci_ref FILE="requirements/map/build_ci.xml" PREFIX="REQ-BUILD" REQUIREMENTS="3" WITH_OPEN_ISSUES="1" NOISE="3"/>
   <calls_voip_ref FILE="requirements/map/calls_voip.xml" PREFIX="REQ-CALL" REQUIREMENTS="5" WITH_OPEN_ISSUES="2" NOISE="0"/>
@@ -21,7 +21,7 @@
   <media_files_ref FILE="requirements/map/media_files.xml" PREFIX="REQ-MEDIA" REQUIREMENTS="52" WITH_OPEN_ISSUES="19" NOISE="23"/>
   <misc_small_ref FILE="requirements/map/misc_small.xml" PREFIX="REQ-SMALL" REQUIREMENTS="6" WITH_OPEN_ISSUES="2" NOISE="3"/>
   <moderation_ref FILE="requirements/map/moderation.xml" PREFIX="REQ-MOD" REQUIREMENTS="4" WITH_OPEN_ISSUES="3" NOISE="0"/>
-  <other_ref FILE="requirements/map/other.xml" PREFIX="REQ-MISC" REQUIREMENTS="29" WITH_OPEN_ISSUES="13" NOISE="34"/>
+  <other_ref FILE="requirements/map/other.xml" PREFIX="REQ-MISC" REQUIREMENTS="30" WITH_OPEN_ISSUES="13" NOISE="34"/>
   <platform_ref FILE="requirements/map/platform.xml" PREFIX="REQ-PLAT" REQUIREMENTS="58" WITH_OPEN_ISSUES="27" NOISE="38"/>
   <push_notifications_ref FILE="requirements/map/push_notifications.xml" PREFIX="REQ-PUSH" REQUIREMENTS="30" WITH_OPEN_ISSUES="20" NOISE="70"/>
   <search_filter_ref FILE="requirements/map/search_filter.xml" PREFIX="REQ-FIND" REQUIREMENTS="16" WITH_OPEN_ISSUES="5" NOISE="5"/>

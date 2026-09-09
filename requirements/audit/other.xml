@@ -913,27 +913,33 @@
       genuinely independent client, must be able to see it (e.g. via `fetch_user_profile` or a
       member-info view) on A's profile.</gap>
   </custom_profile_field_visible_to_others_req_audit>
-  <settings_screen_survives_optional_profile_endpoint_failure_req_audit ID="REQ-MISC-028" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-82, confirmed by code read 2026-08-27.
-      lib/barechat/ui/user_settings.dart:77-93 (`_load`) does catch the exception from
-      `_backend.getOwnDisplayName()` (line 79) — `_error = e.toString(); _loading = false;` — so
-      this is not an uncaught crash. The defect is in the build method: lines 783-786 make the
-      ENTIRE Scaffold body a three-way `_loading ? ... : _error != null ? Center(child:
-      Text(l10n.errorWithMessage(_error!))) : normal settings content` — so when the display-name
-      lookup fails (confirmed reachable: a real homeserver returned `getOwnDisplayName failed:
-      [404/M_UNRECOGNIZED]` for this endpoint), the entire settings body becomes a single centered
-      error line, discarding every other section (password change, device/E2EE management,
-      notification preferences, etc.) even though none of them depend on the display name having
-      loaded. Confirms the requirement's premise directly: the same `_load` already treats the
-      avatar fetch as non-fatal (`try { avatar = await _backend.getOwnAvatarUrl(); } catch (_) {}`
-      at line 81, swallowed silently) — display name is the one field on this screen NOT given that
-      same non-fatal treatment, and it is the one whose failure takes the whole screen down.</evidence>
-    <gap>No fix attempted. The direct analog to the avatar handling already on line 81 would be to
-      catch `getOwnDisplayName()`'s failure the same way (falling back to a placeholder/empty name
-      with an inline error), rather than setting the page-level `_error` that gates the entire
-      body. That still leaves the question of what to show as a display name and whether to warn
-      the user their name couldn't be fetched inline (not a whole-page failure) — an actual UX
-      decision, not just a code fix.</gap>
+  <settings_screen_survives_optional_profile_endpoint_failure_req_audit ID="REQ-MISC-028" VERDICT="implemented">
+    <evidence>Verdict corrected from missing. The whole-page-failure defect this entry described is
+      no longer present, and the entry's own evidence had gone stale: it cited `_load` setting the
+      page-level `_error` for a display-name failure, but
+      lib/barechat/ui/user_settings.dart:77-110 now wraps the `getOwnDisplayName()` call in its own
+      inner try/catch that logs and continues, exactly the non-fatal shape the avatar fetch beside
+      it already used. `_error` is therefore never set by this failure, so the three-way body gate
+      in `build` cannot blank the screen. No lib change was needed in this pass -- the code was
+      already correct and only the verdict was wrong.
+
+      Locked in by test/barechat/user_settings_partial_profile_failure_test.dart, which drives the
+      page with a backend whose own-display-name lookup throws M_UNRECOGNIZED and asserts the body
+      still renders its sections, the public-profile heading is present, no spinner is stuck, and
+      no whole-page error line replaces the body. A third case asserts a genuinely working fetch
+      still populates the field, so the test cannot pass by the page being broken in the other
+      direction. Run: 3/3 passing.
+
+      Falsified in both directions, which is what makes the pass meaningful: deleting the inner
+      try/catch so the failure reaches the outer handler again turned 2 of the 3 cases red
+      (the body-renders case and the no-whole-page-error case), and restoring it turned them green.
+      Without that check the test would have proved only that the fixture happened not to fail.</evidence>
+    <gap>The `goal` is met and proven. One clause of the `verify` text is NOT: it asks for the
+      display-name field to show "a field-level fallback/error" so the user learns the fetch
+      failed, and the current code only writes a debugPrint. The user sees an empty name field with
+      no explanation. That is a user-facing UX addition needing a new user-facing string, and
+      therefore a new key in the l10n template and all 57 locales -- out of scope for a verdict
+      correction. Split out as REQ-MISC-030 rather than left as a partial verdict here.</gap>
   </settings_screen_survives_optional_profile_endpoint_failure_req_audit>
   <whats_new_meaningful_on_first_launch_req_audit ID="REQ-MISC-029" VERDICT="missing">
     <evidence>New requirement, hub REDACTED-87, confirmed by code read 2026-08-27.
@@ -960,4 +966,23 @@
       "What's New" feature (and its whole per-version design) doesn't fit this project's actual
       release history, which is a product question, not a code fix this pass should resolve.</gap>
   </whats_new_meaningful_on_first_launch_req_audit>
+  <settings_display_name_fetch_failure_visible_to_user_req_audit ID="REQ-MISC-030" VERDICT="missing">
+    <evidence>Split out of REQ-MISC-028 when that entry's verdict was corrected to implemented,
+      so that a proven half and an unimplemented half would not sit behind one partial verdict.
+
+      REQ-MISC-028's goal -- the Settings screen surviving a failed optional profile fetch -- is
+      met and test-proven. This entry carries the one clause of its `verify` text that is not:
+      "with the display-name field showing a field-level fallback/error". Today
+      lib/barechat/ui/user_settings.dart:80-87 catches the failure and writes only a debugPrint,
+      so the user sees an empty display-name field with no indication that anything failed.
+
+      The consequence is worth stating because it is more than cosmetic: the field is editable and
+      its content is what gets saved. A user who sees it blank, types nothing, and saves some other
+      setting has no way to know the server still holds a name they cannot see.</evidence>
+    <gap>No fix attempted. Needs a field-level error or fallback affordance on the display-name
+      field only, distinguishable from a genuinely-empty name, plus a decision on whether to
+      offer a retry. It requires a new user-facing string, which means a new key in
+      lib/l10n/intl_en.arb and therefore in all 57 locale files -- which is why it was scoped out
+      of the verdict correction rather than bundled into it.</gap>
+  </settings_display_name_fetch_failure_visible_to_user_req_audit>
 </other_audit>

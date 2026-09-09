@@ -11,7 +11,7 @@
   Regenerate with scripts/promote_audit.py, passing the write flag.
 -->
 <barechat_audit_index>
-  <annotation>432 requirements audited against the codebase: 339 implemented, 74 missing, 9 unclear, 10 closed.
+  <annotation>433 requirements audited against the codebase: 342 implemented, 72 missing, 9 unclear, 10 closed.
     Re-audited 2026-08-09 against Wave 1 (SAS device verification, app lock PIN/biometric,
     backup restore, unified/multi-select media picker, clipboard paste, space hierarchy
     management, notification settings overhaul) — see HANDOFF.md.</annotation>
@@ -25,9 +25,9 @@
   <media_files_ref FILE="requirements/audit/media_files.xml" REQUIREMENTS="52" IMPLEMENTED="44" PARTIAL="0" MISSING="8" UNCLEAR="0" CLOSED="0"/>
   <misc_small_ref FILE="requirements/audit/misc_small.xml" REQUIREMENTS="6" IMPLEMENTED="5" PARTIAL="0" MISSING="1" UNCLEAR="0" CLOSED="0"/>
   <moderation_ref FILE="requirements/audit/moderation.xml" REQUIREMENTS="4" IMPLEMENTED="3" PARTIAL="0" MISSING="0" UNCLEAR="0" CLOSED="1"/>
-  <other_ref FILE="requirements/audit/other.xml" REQUIREMENTS="29" IMPLEMENTED="19" PARTIAL="0" MISSING="7" UNCLEAR="3" CLOSED="0"/>
-  <platform_ref FILE="requirements/audit/platform.xml" REQUIREMENTS="58" IMPLEMENTED="32" PARTIAL="0" MISSING="19" UNCLEAR="3" CLOSED="4"/>
-  <push_notifications_ref FILE="requirements/audit/push_notifications.xml" REQUIREMENTS="30" IMPLEMENTED="25" PARTIAL="0" MISSING="4" UNCLEAR="0" CLOSED="1"/>
+  <other_ref FILE="requirements/audit/other.xml" REQUIREMENTS="30" IMPLEMENTED="20" PARTIAL="0" MISSING="7" UNCLEAR="3" CLOSED="0"/>
+  <platform_ref FILE="requirements/audit/platform.xml" REQUIREMENTS="58" IMPLEMENTED="33" PARTIAL="0" MISSING="18" UNCLEAR="3" CLOSED="4"/>
+  <push_notifications_ref FILE="requirements/audit/push_notifications.xml" REQUIREMENTS="30" IMPLEMENTED="26" PARTIAL="0" MISSING="3" UNCLEAR="0" CLOSED="1"/>
   <search_filter_ref FILE="requirements/audit/search_filter.xml" REQUIREMENTS="16" IMPLEMENTED="15" PARTIAL="0" MISSING="1" UNCLEAR="0" CLOSED="0"/>
   <spaces_rooms_ref FILE="requirements/audit/spaces_rooms.xml" REQUIREMENTS="42" IMPLEMENTED="34" PARTIAL="0" MISSING="7" UNCLEAR="0" CLOSED="1"/>
   <ui_theme_ref FILE="requirements/audit/ui_theme.xml" REQUIREMENTS="36" IMPLEMENTED="30" PARTIAL="0" MISSING="5" UNCLEAR="0" CLOSED="1"/>

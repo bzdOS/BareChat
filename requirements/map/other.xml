@@ -255,6 +255,19 @@
     <verify>Fresh install with no `whats_new_seen_version` preference set; complete first launch; verify the What's New sheet does not auto-open showing all in-version entries (currently 328) as "new". Simulate an upgrade from an older recorded version; verify What's New auto-opens showing only the entries for the new version, and spot-check several entries' copy for phrasing that reads as an internal &lt;verify&gt;/&lt;goal&gt; requirements-document acceptance statement rather than a short end-user-facing feature description.</verify>
     <issues>BareChat</issues>
   </whats_new_meaningful_on_first_launch_req>
+  <settings_display_name_fetch_failure_visible_to_user_req ID="REQ-MISC-030" ISSUES="0" OPEN="0">
+    <actor>User on a homeserver that returns an error for the own-display-name lookup</actor>
+    <action>Opens Settings and looks at the display-name field</action>
+    <goal>The user can tell that their display name could not be fetched, instead of seeing an
+      empty field indistinguishable from having no display name set -- and in particular is not
+      led into overwriting a name that exists on the server with a blank one</goal>
+    <verify>Point the client at a homeserver (or a mock) that errors on the own-display-name
+      lookup; open Settings; verify the display-name field carries a field-level indication that
+      the current value could not be loaded, distinct from the empty state shown when the lookup
+      succeeds and the user genuinely has no name set. Confirm the rest of the screen is
+      unaffected, which REQ-MISC-030 inherits as already proven by REQ-MISC-028.</verify>
+    <issues>BareChat</issues>
+  </settings_display_name_fetch_failure_visible_to_user_req>
   <other_noise>
     <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
     <issue ID="#43" reason="Website content, not app functionality"/>

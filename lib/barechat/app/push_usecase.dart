@@ -552,7 +552,6 @@ class PushUseCase {
   /// can be driven directly with a fake [NotificationAppLaunchDetails] (a
   /// plain constructible data class — no platform channel needed) instead
   /// of requiring an actual cold launch.
-  @visibleForTesting
   /// REQ-PUSH-030: fetch the cold-launch notification tap (if any) and route
   /// it through [handleLaunchDetails], isolating this ONE plugin call's
   /// failure from the rest of [init].
@@ -592,6 +591,15 @@ class PushUseCase {
     try {
       handleLaunchDetails(await fetch());
       return LaunchDetailsOutcome.handled;
+    } on UnimplementedError {
+      // The platform-interface base class's own default. Expected on Linux,
+      // once per startup, forever — see the doc comment on why this one is
+      // deliberately silent.
+      return LaunchDetailsOutcome.unsupported;
+    } on MissingPluginException {
+      // The same "no implementation here" fact arriving over the method
+      // channel instead of from the Dart base class.
+      return LaunchDetailsOutcome.unsupported;
     } catch (e) {
       debugPrint('PushUseCase: getNotificationAppLaunchDetails failed: $e');
       return LaunchDetailsOutcome.failed;

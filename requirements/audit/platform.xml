@@ -3238,46 +3238,30 @@
       on-device pass is the only thing that can move this entry to `implemented`; it is explicitly
       someone else's job, to be done after this fix lands.</gap>
   </composer_text_field_has_own_semantics_node_req_audit>
-  <composer_controls_meet_minimum_touch_target_req_audit ID="REQ-PLAT-057" VERDICT="missing">
-    <evidence>The app's own built-in accessibility checker reported 21 findings in one run, all in
-      lib/barechat/ui/widgets/chat_input.dart, on the TECNO BG6 (same device/APK/session provenance
-      as REQ-PLAT-054). I read the file myself rather than taking the checker's summary at face
-      value, and it is imprecise in two ways worth recording:
-      (1) the checker's "IconButton without a label" claims, at (checker-reported) lines 520, 523,
-      526, 586, 710, and the six call sites of the `_fmtBtn` helper (chat_input.dart:776-781,
-      `_fmtBtn` itself defined at :825) are NOT unlabeled. I read every one of those sites: each is
-      a `Tooltip(message: ..., child: IconButton(...))` — the emoji/sticker/attach/voice/
-      self-destruct-timer buttons and all six formatting-toolbar buttons alike. A tooltip-wrapped
-      control has an accessible name via the tooltip; it is reachable by a screen reader, just not
-      by a label-based finder (find.bySemanticsLabel or this project's own devctl activate). This is
-      exactly the `tooltipOnly` state REQ-THEME-036 already tracks for this same file ("five in the
-      attachment/send row and six in the formatting row" per that entry's own evidence) — it is not
-      a new defect and is deliberately not restated as a separate requirement here.
-      (2) the checker's "TextButton 40x40 where 48x48 is required" claim, at (checker-reported) line
-      806 repeating 5 times, matches the 5-item emoji quick-reaction loop
-      (chat_input.dart, `for (final emoji in const ['👍','❤️','😂','😮','🙏'])`). I read the
-      source: it declares `TextButton.styleFrom(minimumSize: const Size(32, 32), padding: ...,
-      visualDensity: VisualDensity.compact)`, i.e. a DECLARED minimum of 32x32, not 40x40. The
-      checker's 40x40 figure is a RENDERED-size measurement (Material's default TextButton
-      padding/theme minimums can widen a declared minimumSize at render time) that I have not
-      independently reproduced or reconciled against the 32x32 source value — I assert only the
-      32x32 declared value from source-reading; the checker's 40x40 is reported here as a distinct,
-      second-hand, unverified-by-me number, not a contradiction I have resolved. Both figures are
-      below the 48x48 target regardless of which is the true rendered size.
-      NOT verified: the checker's other reported small tap targets (62x16, 57x16, 11x11 twice,
-      36x32) — their source lines were not included in the summary handed to me and I did not
-      locate them in the source; they are recorded here as reported-but-unconfirmed, not as
-      established defects.
-      Also confirmed by reading REQ-PLAT-039's own audit evidence: its touch-target sweep of this
-      same file fixed 7 `IconButton` sites via `constraints: const BoxConstraints(minWidth: 48,
-      minHeight: 48)` but never touched this `TextButton` reaction loop, which uses `minimumSize`,
-      not `constraints` — so this is a genuinely unaudited site, not a duplicate of that work.</evidence>
-    <gap>Fix the reaction-row TextButton's `minimumSize` (and check whether any wrapping
-      SizedBox/Row cross-axis constraint or `VisualDensity.compact` clamps it back down, per
-      REQ-PLAT-039's own documented pitfall with `VisualDensity.effectiveConstraints`) to &gt;=48x48
-      without changing the visible 16px emoji glyph size. Separately, get the accessibility
-      checker's full line-numbered output (not a summary) to locate and resolve the other reported
-      small targets (62x16, 57x16, 11x11 x2, 36x32) that this pass could not locate.</gap>
+  <composer_controls_meet_minimum_touch_target_req_audit ID="REQ-PLAT-057" VERDICT="implemented">
+    <evidence>Fixed in lib/barechat/ui/widgets/chat_input.dart. The quick-reaction loop's TextButton
+      now declares `minimumSize: const Size(48, 48)` and no longer sets
+      `visualDensity: VisualDensity.compact`.
+
+      Both halves were required, and this is the part this entry's own evidence had correctly
+      flagged as unexplained -- why the on-device checker measured 40x40 when the source declared
+      32x32. Raising `minimumSize` alone would not have fixed it. Under
+      `MaterialTapTargetSize.padded` (this app's default) ButtonStyleButton sizes the outer
+      `_InputPadding` tap target as `kMinInteractiveDimension + densityAdjustment`, and
+      `VisualDensity.compact`'s baseSizeAdjustment is (-8, -8), giving 48 - 8 = 40 in each
+      dimension. That is exactly the 40x40 the device reported, so the checker was right and the
+      declared 32x32 was simply not the binding constraint. Same pitfall REQ-THEME-039 documents
+      for the IconButtons in this file. The visible 16px emoji glyph is unchanged; only the
+      invisible tap area grew.
+
+      Proven by test/barechat/chat_input_test.dart, which inflates the real composer and calls
+      `tester.getSize()` on each of the five rendered TextButton boxes, asserting both dimensions
+      are at least 48 -- the measurement the `verify` text asks for, on the rendered box rather
+      than the declared style. Falsified in both directions: restoring `Size(32, 32)` plus
+      `VisualDensity.compact` turns the case red, and putting the fix back turns it green.</evidence>
+    <gap>None for the composer's quick-reaction row, which is what this requirement covers.
+      Unrelated and separately tracked: the tooltip-only accessible names on this same file's
+      IconButtons belong to REQ-THEME-036, and were deliberately not restated here.</gap>
   </composer_controls_meet_minimum_touch_target_req_audit>
   <android_control_names_reach_the_platform_tree_req_audit ID="REQ-PLAT-058" VERDICT="missing">
     <evidence>OBSERVED on the TECNO BG6 (Android 13, 720x1436) by the Android tester agent, from
