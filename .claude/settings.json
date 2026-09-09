@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(export DISPLAY=:99)",
+      "Bash(unset http_proxy https_proxy)",
+      "Bash(unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY)",
+      "Bash(virsh domstate *)",
+      "Bash(virsh dumpxml *)",
+      "Bash(virsh list *)",
+      "mcp__hubd__hub_task_list",
+      "mcp__hubd__hub_search",
+      "mcp__hubd__hub_context",
+      "mcp__hubd__hub_status",
+      "mcp__hubd__hub_presence",
+      "mcp__hubd__hub_get",
+      "mcp__hubd__hub_resource_get",
+      "mcp__hubd__hub_task_get",
+      "mcp__hubd__hub_resource_list",
+      "mcp__hubd__hub_recall",
+      "mcp__hubd__hub_whatsnew"
+    ]
+  }
+}
