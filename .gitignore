@@ -214,3 +214,14 @@ matrix-sdk-*.sqlite3*
 .claude/settings.local.json
 .claude/settings.local.json.tmp.*
 .claude/worktrees/
+
+# Ad-hoc debug artifacts from device/GUI sessions: machine-specific, never shared.
+# devctl's screenshot pair, the synapse test store's WAL/SHM sidecars, throwaway
+# adb login scripts, and other tools' local state directories.
+devctl-shot.png
+devctl-shot.state.json
+integration_test/synapse/data/homeserver.db-shm
+integration_test/synapse/data/homeserver.db-wal
+login_retry.sh
+/.schema
+/.commandcode/
