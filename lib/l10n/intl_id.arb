@@ -638,7 +638,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "addToSpace": "Tambah ke space",
+    "addToSpace": "Tambah ke ruang kerja",
     "addEmail": "Tambah email",
     "@addEmail": {
         "type": "String",
@@ -1158,12 +1158,12 @@
             }
         }
     },
-    "spaceName": "Nama space",
+    "spaceName": "Nama ruang kerja",
     "@spaceName": {
         "type": "String",
         "placeholders": {}
     },
-    "spaceIsPublic": "Space publik",
+    "spaceIsPublic": "Ruang kerja publik",
     "@spaceIsPublic": {
         "type": "String",
         "placeholders": {}
@@ -1511,7 +1511,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "createNewSpace": "Space baru",
+    "createNewSpace": "Ruang kerja baru",
     "@createNewSpace": {
         "type": "String",
         "placeholders": {}
@@ -1701,7 +1701,7 @@
     "time": "Waktu",
     "sender": "Pengirim",
     "openGallery": "Buka galeri",
-    "removeFromSpace": "Hilangkan dari space",
+    "removeFromSpace": "Hilangkan dari ruang kerja",
     "commandHint_clearcache": "Bersihkan tembolok",
     "@commandHint_clearcache": {
         "type": "String",
@@ -1879,7 +1879,7 @@
             }
         }
     },
-    "newSpaceDescription": "Fitur space bisa membantu untuk memisahkan obrolanmu dan membuat komunitas pribadi atau publik.",
+    "newSpaceDescription": "Fitur ruang kerja bisa membantu untuk memisahkan obrolanmu dan membuat komunitas pribadi atau publik.",
     "sorryThatsNotPossible": "Maaf... itu tidak mungkin",
     "encryptThisChat": "Enkripsi obrolan ini",
     "disableEncryptionWarning": "Demi keamanan kamu tidak bisa menonaktifkan enkripsi dalam sebuah obrolan di mana sebelumbya sudah diaktifkan.",
@@ -1983,7 +1983,7 @@
     "wrongRecoveryKey": "Maaf... ini sepertinya bukan kunci pemulihan yang benar.",
     "addChatOrSubSpace": "Tambahkan percakapan atau subspace",
     "pleaseChooseAStrongPassword": "Silakan pilih kata sandi yang kuat",
-    "joinSpace": "Bergabung ke space",
+    "joinSpace": "Bergabung ke ruang kerja",
     "acceptedKeyVerification": "{sender} menerima verifikasi kunci",
     "@acceptedKeyVerification": {
         "type": "String",
@@ -2073,7 +2073,7 @@
             }
         }
     },
-    "publicSpaces": "Space publik",
+    "publicSpaces": "Ruang kerja publik",
     "commandHint_sendraw": "Kirim JSON mentah",
     "sendReadReceiptsDescription": "Anggota lain dalam percakapan dapat melihat ketika kamu membaca sebuah pesan.",
     "block": "Blokir",
@@ -2166,7 +2166,7 @@
     "sendCanceled": "Pengiriman dibatalkan",
     "noChatsFoundHere": "Belum ada chat di sini. Mulai chat baru dengan seseorang menggunakan tombol di bawah. ⤵️",
     "markAsUnread": "Tandai sebagai belum dibaca",
-    "goToSpace": "Pergi ke space: {space}",
+    "goToSpace": "Pergi ke ruang kerja: {space}",
     "@goToSpace": {
         "type": "String",
         "space": {}
@@ -2208,7 +2208,7 @@
     "loginWithMatrixId": "Masuk dengan ID Matrix",
     "doesNotSeemToBeAValidHomeserver": "Sepertinya bukan homeserver yang kompatibel. URL salah?",
     "unread": "Tidak dibaca",
-    "space": "Space",
+    "space": "Ruang kerja",
     "noMoreChatsFound": "Tidak ada chat lagi yang ditemukan...",
     "changelog": "Catatan perubahan",
     "sendRoomNotifications": "Kirim notifikasi @room",
@@ -2393,7 +2393,7 @@
     "resume": "Lanjut",
     "changedTheChatDescription": "{username} mengubah deskripsi obrolan",
     "changedTheChatName": "{username} mengubah nama obrolan",
-    "removeFromSpaceDescription": "Obrolan akan dihapus dari space tetapi masih muncul di daftar obrolan Anda.",
+    "removeFromSpaceDescription": "Obrolan akan dihapus dari ruang kerja tetapi masih muncul di daftar obrolan Anda.",
     "countChats": "{chats} obrolan",
     "@countChats": {
         "type": "String",
@@ -2403,7 +2403,7 @@
             }
         }
     },
-    "spaceMemberOf": "Anggota space dari {spaces}",
+    "spaceMemberOf": "Anggota ruang kerja dari {spaces}",
     "@spaceMemberOf": {
         "type": "String",
         "placeholders": {
@@ -2412,7 +2412,7 @@
             }
         }
     },
-    "spaceMemberOfCanKnock": "Anggota space dari {spaces} dapat mengetuk",
+    "spaceMemberOfCanKnock": "Anggota ruang kerja dari {spaces} dapat mengetuk",
     "@spaceMemberOfCanKnock": {
         "type": "String",
         "placeholders": {
@@ -2525,7 +2525,7 @@
     },
     "showMore": "Tampilkan lebih banyak",
     "showLess": "Tampilkan lebih sedikit",
-    "hideRoomsInSpaces": "Sembunyikan room yang berada dalam sebuah space",
+    "hideRoomsInSpaces": "Sembunyikan room yang berada dalam sebuah ruang kerja",
     "possibleByYou": "Rilis ini hanya dapat terwujud berkat dukungan Anda. BareChat tetap gratis, open-source, dan sepenuhnya digerakkan oleh komunitas.",
     "showThumbnailsInTimeline": "Tampilkan thumbnail gambar dan video",
     "appSubtitle": "Komunikasi [matrix] yang aman",

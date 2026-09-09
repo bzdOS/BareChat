@@ -1,6 +1,6 @@
 {
     "@@locale": "kab",
-    "repeatPassword": "Ales awal n uɛeddi",
+    "repeatPassword": "Ales awal uffir",
     "notAnImage": "Mačči d afaylu n tugna.",
     "remove": "Kkes",
     "@remove": {
@@ -41,7 +41,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "activatedEndToEndEncryption": "🔐 {username} irmed awgelhen seg yixef ɣer yixef",
+    "activatedEndToEndEncryption": "🔐 {username} irmed awgur seg yixef ɣer yixef",
     "@activatedEndToEndEncryption": {
         "type": "String",
         "placeholders": {
@@ -239,7 +239,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "chooseAStrongPassword": "Fren awal n uɛeddi iǧehden",
+    "chooseAStrongPassword": "Fren awal uffir iǧehden",
     "@chooseAStrongPassword": {
         "type": "String",
         "placeholders": {}
@@ -262,7 +262,7 @@
         "type": "String",
         "description": "Usage hint for the command /clearcache"
     },
-    "commandHint_create": "Snulfu-d agraw n udiwenni ilem\nSeqdec -- war awgelhen i tukksa n uwgelhen",
+    "commandHint_create": "Snulfu-d agraw n udiwenni ilem\nSeqdec -- war awgur i tukksa n uwgur",
     "@commandHint_create": {
         "type": "String",
         "description": "Usage hint for the command /create"
@@ -272,7 +272,7 @@
         "type": "String",
         "description": "Usage hint for the command /discardsession"
     },
-    "commandHint_dm": "Senker adiwenni usrid\nSeqdec --war awgelhen i tukksa n uwgelhen",
+    "commandHint_dm": "Senker adiwenni usrid\nSeqdec --war awgur i tukksa n uwgur",
     "@commandHint_dm": {
         "type": "String",
         "description": "Usage hint for the command /dm"
@@ -410,12 +410,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "encryption": "Awgelhen",
+    "encryption": "Awgur",
     "@encryption": {
         "type": "String",
         "placeholders": {}
     },
-    "encryptionNotEnabled": "Awgelhen ur yettwarmed ara",
+    "encryptionNotEnabled": "Awgur ur yettwarmed ara",
     "@encryptionNotEnabled": {
         "type": "String",
         "placeholders": {}
@@ -703,12 +703,12 @@
         "type": "String",
         "placeholders": {}
     },
-    "enableEncryption": "Rmed awgelhen",
+    "enableEncryption": "Rmed awgur",
     "@enableEncryption": {
         "type": "String",
         "placeholders": {}
     },
-    "enableEncryptionWarning": "Ur tettizmireḍ ara ad tessenseḍ awgelhen syagi ɣer zdat. Tetḥeqqeḍ s tidet?",
+    "enableEncryptionWarning": "Ur tettizmireḍ ara ad tessenseḍ awgur syagi ɣer zdat. Tetḥeqqeḍ s tidet?",
     "@enableEncryptionWarning": {
         "type": "String",
         "placeholders": {}
@@ -778,7 +778,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "noEncryptionForPublicRooms": "Tzemreḍ kan ad tesremdeḍ awgelhen akken kan ara tuɣal taxxamt s war anekcum azayez.",
+    "noEncryptionForPublicRooms": "Tzemreḍ kan ad tesremdeḍ awgur akken kan ara tuɣal taxxamt s war anekcum azayez.",
     "@noEncryptionForPublicRooms": {
         "type": "String",
         "placeholders": {}
@@ -801,7 +801,7 @@
         }
     },
     "shareInviteLink": "Bḍu aseɣwen n tinubga",
-    "noPasswordRecoveryDescription": "Mazal ur terniḍ ara tarrayt akken ad terreḍ awal-ik·im n uɛeddi.",
+    "noPasswordRecoveryDescription": "Mazal ur terniḍ ara tarrayt akken ad terreḍ awal uffir-ik·im.",
     "@noPasswordRecoveryDescription": {
         "type": "String",
         "placeholders": {}
@@ -856,23 +856,23 @@
         "type": "String",
         "placeholders": {}
     },
-    "password": "Awal n uɛeddi",
+    "password": "Awal uffir",
     "@password": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordForgotten": "Awal n uɛeddi yettwattun",
+    "passwordForgotten": "Awal uffir yettwattun",
     "@passwordForgotten": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordHasBeenChanged": "Awal n uɛeddi yettusnifel",
+    "passwordHasBeenChanged": "Awal uffir yettusnifel",
     "@passwordHasBeenChanged": {
         "type": "String",
         "placeholders": {}
     },
-    "passwordRecoverySettings": "Iɣewwaṛen n tririt n wawal n uɛeddi",
-    "passwordRecovery": "Tiririt n wawal n uɛeddi",
+    "passwordRecoverySettings": "Iɣewwaṛen n tririt n wawal uffir",
+    "passwordRecovery": "Tiririt n wawal uffir",
     "@passwordRecovery": {
         "type": "String",
         "placeholders": {}
@@ -1027,7 +1027,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "withTheseAddressesRecoveryDescription": "S tansiwin-agi i tzemreḍ ad terreḍ awal-ik·im n uɛeddi.",
+    "withTheseAddressesRecoveryDescription": "S tansiwin-agi i tzemreḍ ad terreḍ awal uffir-ik·im.",
     "@withTheseAddressesRecoveryDescription": {
         "type": "String",
         "placeholders": {}
@@ -1557,7 +1557,7 @@
         }
     },
     "pleaseEnterANumber": "Ma ulac aɣilif sekcem amḍan yugaren 0",
-    "unknownEncryptionAlgorithm": "Alguritm n uwgelhen d arussin",
+    "unknownEncryptionAlgorithm": "Alguritm n uwgur d arussin",
     "@unknownEncryptionAlgorithm": {
         "type": "String",
         "placeholders": {}
@@ -1775,7 +1775,7 @@
     "logs": "Iɣmisen",
     "join": "Ttekki",
     "owner": "Amli",
-    "changePassword": "Asnifel n wawal n uɛeddi",
+    "changePassword": "Asnifel n wawal uffir",
     "@changePassword": {
         "type": "String",
         "placeholders": {}
@@ -1808,7 +1808,7 @@
     },
     "learnMore": "Issin ugar",
     "groupName": "Isem n ugraw",
-    "newPassword": "Awal n uɛeddi amaynut",
+    "newPassword": "Awal uffir amaynut",
     "thisDevice": "Ibenk-a:",
     "searchMore": "Nadi ugar…",
     "allDevices": "Akk ibenkan",
@@ -1850,13 +1850,13 @@
     "takeAPhoto": "Ṭṭef tawlaft",
     "recordAVideo": "Sekles tavidyut",
     "createNewAccount": "Snulfu-d amiḍan amaynut",
-    "pleaseEnterYourPassword": "Ma ulac aɣilif, sekcem-d awal-ik n uɛeddi",
+    "pleaseEnterYourPassword": "Ma ulac aɣilif, sekcem-d awal uffir-ik",
     "@pleaseEnterYourPassword": {
         "type": "String",
         "placeholders": {}
     },
     "doNotShowAgain": "Ur t-id-sskan ara tikkelt nniḍen",
-    "passwordsDoNotMatch": "Awalen n uɛeddi mgarraden",
+    "passwordsDoNotMatch": "Awalen uffiren mgarraden",
     "searchIn": "Nadi deg udiwenni \"{chat}\"...",
     "@searchIn": {
         "type": "String",
@@ -1995,7 +1995,7 @@
             }
         }
     },
-    "passwordIsWrong": "Ur iṣeḥḥa ara wawal-ik n uɛeddi i d-teskecmeḍ",
+    "passwordIsWrong": "Ur iṣeḥḥa ara wawal uffir-ik i d-teskecmeḍ",
     "@changedTheGuestAccessRulesTo": {
         "type": "String",
         "placeholders": {
@@ -2227,7 +2227,7 @@
             }
         }
     },
-    "pleaseChooseAStrongPassword": "Ttxil, fren awal n uɛeddi iǧehden, ma ulac aɣilif",
+    "pleaseChooseAStrongPassword": "Ttxil, fren awal uffir iǧehden, ma ulac aɣilif",
     "@commandHint_unban": {
         "type": "String",
         "description": "Usage hint for the command /unban"
