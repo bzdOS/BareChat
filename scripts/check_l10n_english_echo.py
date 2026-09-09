@@ -33,6 +33,20 @@ at all for a long identical string: if the target language does not use the Lati
 alphabet, an identical multi-word value is a copy.
 
 Exit 0 clean, 1 on a finding, 2 if the inputs cannot be read.
+
+`--porcelain` prints one `locale:key` line per finding and nothing else, with
+the same exit codes. The grouped default output exists because a human reading
+it needs the value and the script's reasoning, but that shape has already cost
+this project a real miss: the per-locale header reads
+`  he (non-Latin script, 1 finding(s)):` with the key on an indented line under
+it, so a coordinator who grepped the output for `he:appVersionLabel` -- the
+exact form used in ALLOWED, and the form a person would naturally search --
+matched nothing and merged the branch. The finding was there; the format hid
+it. The default output also truncates each locale to eight rows with an
+`... and N more` line, so grep against it can miss a finding that IS spelled
+out elsewhere in the same run. Porcelain has no headers, no truncation and no
+prose, so a naive grep for a locale or a `locale:key` pair cannot come back
+empty while the finding exists.
 """
 import glob
 import json
@@ -142,7 +156,8 @@ def locale_of(path):
     return os.path.basename(path)[len('intl_'):-len('.arb')]
 
 
-def main():
+def main(argv=()):
+    porcelain = '--porcelain' in argv
     tpl_path = os.path.join(ARB_DIR, TEMPLATE)
     if not os.path.exists(tpl_path):
         print(f'check_l10n_english_echo: no template at {tpl_path}', file=sys.stderr)
@@ -187,6 +202,14 @@ def main():
                 continue
             findings.append((loc, key, value))
 
+    # One line per finding, in a stable order, and nothing else on stdout --
+    # not the scanned count, not the closing prose. Anything else printed here
+    # would be a line a consumer has to learn to skip.
+    if porcelain:
+        for loc, key, _value in sorted(findings):
+            print(f'{loc}:{key}')
+        return 1 if findings else 0
+
     print(f'check_l10n_english_echo: {scanned} value(s) identical to the '
           f'English template across all locales.')
 
@@ -220,4 +243,4 @@ def main():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
