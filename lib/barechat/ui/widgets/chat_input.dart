@@ -870,11 +870,28 @@ class _BCInputBarState extends State<BCInputBar> {
               ),
               const SizedBox(width: 8),
               for (final emoji in const ['👍', '❤️', '😂', '😮', '🙏'])
+                // REQ-PLAT-057: 48dp minimum tap target. Two things had to
+                // change together here — raising `minimumSize` alone would
+                // NOT have worked:
+                //   * `minimumSize: const Size(32, 32)` was the declared
+                //     minimum for the inner ConstrainedBox;
+                //   * `visualDensity: VisualDensity.compact` shrank the
+                //     OUTER `_InputPadding` tap target too. With
+                //     `MaterialTapTargetSize.padded` (this app's default),
+                //     ButtonStyleButton computes that box as
+                //     `kMinInteractiveDimension + densityAdjustment`, and
+                //     VisualDensity.compact's baseSizeAdjustment is
+                //     (-8, -8) — i.e. 40x40, exactly the rendered size the
+                //     on-device accessibility checker reported, which is
+                //     why it saw 40 rather than the declared 32. See
+                //     /opt/flutter/packages/flutter/lib/src/material/button_style_button.dart:578-586.
+                // Same pitfall REQ-PLAT-039 documents for the IconButtons in
+                // this file. The visible 16px emoji glyph is unchanged; only
+                // the invisible tap area grew.
                 TextButton(
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(32, 32),
+                    minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    visualDensity: VisualDensity.compact,
                   ),
                   onPressed: () => _insertReaction(emoji),
                   child: Text(emoji, style: const TextStyle(fontSize: 16)),

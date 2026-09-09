@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/push_usecase.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -549,6 +550,96 @@ void main() {
     test('null launch details (plugin unavailable) does nothing and never throws', () {
       final useCase = PushUseCase(BareChatBackend());
       expect(() => useCase.handleLaunchDetails(null), returnsNormally);
+    });
+  });
+
+  // REQ-PUSH-030: `getNotificationAppLaunchDetails()` has no implementation
+  // on Linux (the platform-interface base class declares it as an
+  // UnimplementedError; flutter_local_notifications_linux never overrides
+  // it), and it used to sit unguarded inside init()'s one big try block —
+  // so on Linux it threw past the Android notification-permission request
+  // that follows it, AND logged the same unactionable line on every single
+  // app start, since init() runs once per launch.
+  //
+  // Driven through `readLaunchDetails`, which takes the fetch as a
+  // parameter: the plugin instance itself is a hard-coded final field with
+  // no injection seam, and its real `initialize()` cannot run in this
+  // sandbox at all, so init() can never reach this call here. The outcome
+  // enum is what makes "expected, silent" distinguishable from "real
+  // failure, logged" without scraping debugPrint output.
+  // covers: REQ-PUSH-030
+  group('readLaunchDetails (REQ-PUSH-030: unsupported platform must not be fatal or noisy)', () {
+    test('an UnimplementedError (Linux) is expected: no throw, and not logged', () async {
+      final useCase = PushUseCase(BareChatBackend());
+      var tapped = false;
+      useCase.onNotificationTap = (_, _) => tapped = true;
+
+      final outcome = await useCase.readLaunchDetails(
+        () async => throw UnimplementedError(
+            'getNotificationAppLaunchDetails() has not been implemented.'),
+      );
+
+      expect(outcome, LaunchDetailsOutcome.unsupported);
+      expect(tapped, isFalse);
+    });
+
+    test('a MissingPluginException is treated the same way', () async {
+      final useCase = PushUseCase(BareChatBackend());
+
+      final outcome = await useCase.readLaunchDetails(
+        () async => throw MissingPluginException(
+            'No implementation found for method getNotificationAppLaunchDetails'),
+      );
+
+      expect(outcome, LaunchDetailsOutcome.unsupported);
+    });
+
+    // The half that keeps this fix from becoming a worse bug than the one it
+    // fixes: a genuine failure on a platform that DOES implement this call
+    // (Android/iOS/macOS) loses a real cold-launch tap, and must not be
+    // silently absorbed into the same "expected on Linux" bucket.
+    test('any other error is still reported as a real failure, not swallowed as expected', () async {
+      final useCase = PushUseCase(BareChatBackend());
+
+      final outcome = await useCase.readLaunchDetails(
+        () async => throw PlatformException(code: 'INTERNAL', message: 'boom'),
+      );
+
+      expect(outcome, LaunchDetailsOutcome.failed);
+    });
+
+    test('a working fetch still routes a real cold-launch tap through handleLaunchDetails', () async {
+      // Negative control: proves the try/catch above did not break, or quietly
+      // skip, the path this call exists for in the first place (REQ-PUSH-001).
+      final useCase = PushUseCase(BareChatBackend());
+      String? tappedRoom;
+      String? tappedEvent;
+      useCase.onNotificationTap = (id, eventId) {
+        tappedRoom = id;
+        tappedEvent = eventId;
+      };
+
+      final outcome = await useCase.readLaunchDetails(
+        () async => const NotificationAppLaunchDetails(
+          true,
+          notificationResponse: NotificationResponse(
+            notificationResponseType: NotificationResponseType.selectedNotification,
+            payload: '!room:localhost|\$event1',
+          ),
+        ),
+      );
+
+      expect(outcome, LaunchDetailsOutcome.handled);
+      expect(tappedRoom, '!room:localhost');
+      expect(tappedEvent, '\$event1');
+    });
+
+    test('a null result (nothing to recover) is handled, not a failure', () async {
+      final useCase = PushUseCase(BareChatBackend());
+      expect(
+        await useCase.readLaunchDetails(() async => null),
+        LaunchDetailsOutcome.handled,
+      );
     });
   });
 

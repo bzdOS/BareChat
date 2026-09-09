@@ -542,6 +542,57 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(minTarget.width));
       expect(size.height, greaterThanOrEqualTo(minTarget.height));
     });
+
+    // REQ-PLAT-057: the quick-reaction row is the one composer control the
+    // REQ-PLAT-039 sweep above never touched — it is a TextButton styled
+    // with `minimumSize`, not an IconButton with `constraints`, so that
+    // sweep's finder never saw it. It declared `Size(32, 32)` plus
+    // `visualDensity: VisualDensity.compact`, and the compact density also
+    // shrank the outer `_InputPadding` tap box from
+    // kMinInteractiveDimension (48) to 40 — which is why the on-device
+    // accessibility checker measured 40x40 while the source said 32x32.
+    // Measured on the TextButton's own render box (the tappable area), not
+    // the 16px emoji glyph inside it, which is deliberately unchanged.
+    // covers: REQ-PLAT-057
+    testWidgets('quick-reaction emoji buttons meet the 48dp minimum', (tester) async {
+      final controller = TextEditingController();
+      final focusNode = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focusNode.dispose);
+
+      // Wide enough that the row's horizontal SingleChildScrollView
+      // (REQ-THEME-018) does not need to scroll, so every one of the five
+      // buttons is laid out and measurable rather than only the ones
+      // inside the viewport.
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: BCInputBar(controller: controller, focusNode: focusNode, onSend: () {}, onPickMedia: () {}),
+      )));
+
+      const emojis = ['👍', '❤️', '😂', '😮', '🙏'];
+      for (final emoji in emojis) {
+        final button = find.ancestor(
+          of: find.text(emoji),
+          matching: find.byType(TextButton),
+        );
+        expect(button, findsOneWidget, reason: 'no TextButton found for $emoji');
+        final size = tester.getSize(button);
+        expect(size.width, greaterThanOrEqualTo(minTarget.width),
+            reason: '$emoji reaction button is only ${size.width}dp wide');
+        expect(size.height, greaterThanOrEqualTo(minTarget.height),
+            reason: '$emoji reaction button is only ${size.height}dp tall');
+      }
+
+      // A dense row by design: raising the tap target must not introduce an
+      // overflow (the row is inside a horizontal scroll view, so this is
+      // the assertion that would catch a vertical clip in the surrounding
+      // Column).
+      expect(tester.takeException(), isNull);
+    });
   });
 
   // REQ-E2EE-010: self-destruct timer picker + sticky "armed" bar. See

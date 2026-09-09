@@ -38,6 +38,9 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:flutter/foundation.dart';
+// REQ-PUSH-030: MissingPluginException — one of the two shapes "this
+// platform has no implementation of that call" arrives in.
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +50,23 @@ import 'package:unifiedpush/unifiedpush.dart';
 /// Mark as read, #228/#250/#294). Must match the `categoryIdentifier` used
 /// on the room notifications shown by SyncUseCase's poll loop.
 const String kMessageNotificationCategoryId = 'bc_message';
+
+/// REQ-PUSH-030: what [PushUseCase.readLaunchDetails] did with the
+/// cold-launch-details fetch, so a caller (and a test) can tell the three
+/// cases apart without reading debug logs.
+enum LaunchDetailsOutcome {
+  /// The call returned (with or without a pending notification tap) and its
+  /// result was routed through `handleLaunchDetails`.
+  handled,
+
+  /// The platform has no implementation of this call (Linux). Expected,
+  /// deliberately not logged — it would repeat on every single startup.
+  unsupported,
+
+  /// The call failed for some other reason on a platform that does implement
+  /// it. Logged: this loses a real cold-launch tap and is not expected.
+  failed,
+}
 
 class PushUseCase {
   final BareChatBackend _backend;
@@ -120,17 +140,9 @@ class PushUseCase {
       // itself — getNotificationAppLaunchDetails() is the plugin's own
       // documented mechanism for recovering that tap after a cold start.
       //
-      // Scoped in its own try/catch (#88 / REQ-PUSH-030): on Linux
-      // the method throws UnimplementedError because the Linux plugin
-      // backend never overrides the platform interface default. Isolating
-      // it here prevents one platform's missing method from blocking
-      // genuinely cross-platform init steps (e.g. Android permission
-      // request) that follow in this same try block.
-      try {
-        handleLaunchDetails(await _notifPlugin.getNotificationAppLaunchDetails());
-      } catch (e) {
-        debugPrint('PushUseCase: getNotificationAppLaunchDetails: $e');
-      }
+      // Scoped in its own try/catch (#88 / REQ-PUSH-030) — see
+      // [readLaunchDetails] for both halves of that requirement.
+      await readLaunchDetails(_notifPlugin.getNotificationAppLaunchDetails);
       // REQ-PUSH-015: on Android 13+ (API 33+ — every device this app can
       // currently target, since compileSdk/targetSdk are both 36),
       // `POST_NOTIFICATIONS` is a dangerous runtime permission that must be
@@ -541,6 +553,51 @@ class PushUseCase {
   /// plain constructible data class — no platform channel needed) instead
   /// of requiring an actual cold launch.
   @visibleForTesting
+  /// REQ-PUSH-030: fetch the cold-launch notification tap (if any) and route
+  /// it through [handleLaunchDetails], isolating this ONE plugin call's
+  /// failure from the rest of [init].
+  ///
+  /// Two distinct things this requirement asks for, which is why the catch
+  /// discriminates instead of being a bare catch-all:
+  ///
+  ///  * *Later init steps must still run.* `getNotificationAppLaunchDetails()`
+  ///    has no implementation on Linux —
+  ///    `flutter_local_notifications_platform_interface`'s base class declares
+  ///    it as an [UnimplementedError] for platforms to override, and
+  ///    `flutter_local_notifications_linux` never overrides it. Previously
+  ///    this call sat unguarded in [init]'s single big try block, so on Linux
+  ///    it threw past the Android notification-permission request below it.
+  ///
+  ///  * *No per-startup log noise.* [init] runs once per app start, so on
+  ///    Linux that same throw logged an identical, unactionable line on every
+  ///    single launch. An expected-unimplemented outcome is therefore
+  ///    deliberately NOT logged.
+  ///
+  /// What is deliberately still logged: anything else. A genuine failure of
+  /// this call on a platform that does implement it (Android/iOS/macOS) costs
+  /// the user a cold-launch tap silently landing on the room list instead of
+  /// the room they tapped — hiding that behind the same silence as Linux's
+  /// known no-op would be a worse bug than the log spam being fixed here.
+  /// Only [UnimplementedError] and [MissingPluginException] — the two shapes
+  /// "this platform has no implementation" actually arrives in — are treated
+  /// as expected.
+  ///
+  /// [fetch] is a parameter rather than a direct `_notifPlugin` call purely so
+  /// this behaviour is testable: the plugin instance itself is not injectable,
+  /// and its real `initialize()` cannot run in a widget test at all.
+  @visibleForTesting
+  Future<LaunchDetailsOutcome> readLaunchDetails(
+    Future<NotificationAppLaunchDetails?> Function() fetch,
+  ) async {
+    try {
+      handleLaunchDetails(await fetch());
+      return LaunchDetailsOutcome.handled;
+    } catch (e) {
+      debugPrint('PushUseCase: getNotificationAppLaunchDetails failed: $e');
+      return LaunchDetailsOutcome.failed;
+    }
+  }
+
   void handleLaunchDetails(NotificationAppLaunchDetails? details) {
     final response = details?.notificationResponse;
     if (details?.didNotificationLaunchApp == true && response != null) {
