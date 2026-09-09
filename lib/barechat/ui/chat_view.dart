@@ -640,20 +640,24 @@ mixin ChatSlashCommands on BCChatViewState {
   }
 
   Widget _slashHelpItem(String cmd, String args, String desc) {
-    return InkWell(
-      onTap: () => _insertSlashCommand(cmd),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            Text(cmd, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
-            if (args.isNotEmpty) ...[
-              const SizedBox(width: 4),
-              Text(args, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+    return Semantics(
+      button: true,
+      label: '$cmd — $desc',
+      child: InkWell(
+        onTap: () => _insertSlashCommand(cmd),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Text(cmd, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
+              if (args.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                Text(args, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+              ],
+              const Spacer(),
+              Text(desc, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
             ],
-            const Spacer(),
-            Text(desc, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ],
+          ),
         ),
       ),
     );
@@ -5262,16 +5266,20 @@ class BCChatViewController extends BCChatViewState
                       children: [
                         Tooltip(
                           message: l10n.chatViewJumpFirstUnreadTooltip,
-                          child: InkWell(
-                            onTap: _jumpToUnread,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
-                              child: Text(
-                                l10n.chatViewNewMessagesCount(_newCount),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                          child: Semantics(
+                            button: true,
+                            label: l10n.chatViewNewMessagesCount(_newCount),
+                            child: InkWell(
+                              onTap: _jumpToUnread,
+                              borderRadius: BorderRadius.circular(12),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
+                                child: Text(
+                                  l10n.chatViewNewMessagesCount(_newCount),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                  ),
                                 ),
                               ),
                             ),
@@ -6180,18 +6188,22 @@ class BCChatViewController extends BCChatViewState
                       child: Material(
                         color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.9),
                         borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => _scrollToEvent(_ctrl.events.first.id),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            child: Text(
-                              _stickyDayLabel(_ctrl.events.first.originServerTs),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.2,
+                        child: Semantics(
+                          button: true,
+                          label: _stickyDayLabel(_ctrl.events.first.originServerTs),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => _scrollToEvent(_ctrl.events.first.id),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              child: Text(
+                                _stickyDayLabel(_ctrl.events.first.originServerTs),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0.2,
+                                ),
                               ),
                             ),
                           ),
@@ -7116,6 +7128,10 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
 
   @override
   Widget build(BuildContext context) {
+    // A11y: _HoverReactionBar is intentionally pointer-hover-gated and
+    // unreachable by keyboard focus. All actions (react, reply, reply
+    // privately, copy) are accessible via the bubble long-press context
+    // menu, so no keyboard focus path is needed here.
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
@@ -7136,11 +7152,15 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   for (final e in _quick)
-                    InkWell(
-                      onTap: () => widget.onReact(e),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                        child: Text(e, style: const TextStyle(fontSize: 18)),
+                    Semantics(
+                      button: true,
+                      label: 'React with $e',
+                      child: InkWell(
+                        onTap: () => widget.onReact(e),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                          child: Text(e, style: const TextStyle(fontSize: 18)),
+                        ),
                       ),
                     ),
                   if (widget.onReply != null) ...[

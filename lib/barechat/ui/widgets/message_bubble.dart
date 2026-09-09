@@ -820,49 +820,32 @@ class BCMessageBubble extends StatelessWidget {
                     else if (event.messageType == 'm.file')
                       Tooltip(
                         message: l10n?.openFile ?? 'Open file',
-                        child: InkWell(
-                          onTap: () async {
-                            // FC #2009: open file by default
-                            final file = event.content?['file'];
-                            if (file is Map) {
-                              final path = await EncryptedMediaCache.resolve(
-                                event.id, file.cast<String, dynamic>(),
+                        child: Semantics(
+                          button: true,
+                          label: l10n?.openFile ?? 'Open file',
+                          child: InkWell(
+                            onTap: () async {
+                              // FC #2009: open file by default
+                              final file = event.content?['file'];
+                              if (file is Map) {
+                                final path = await EncryptedMediaCache.resolve(
+                                  event.id, file.cast<String, dynamic>(),
+                                );
+                                if (path != null) await launchUrl(Uri.file(path));
+                                return;
+                              }
+                              final url = resolveMxc(
+                                event.content?['url']?.toString() ?? '',
                               );
-                              if (path != null) await launchUrl(Uri.file(path));
-                              return;
-                            }
-                            final url = resolveMxc(
-                              event.content?['url']?.toString() ?? '',
-                            );
-                            if (await canLaunchUrl(Uri.parse(url)))
-                              await launchUrl(Uri.parse(url));
-                          },
-                          child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (fileSizeText.isEmpty)
-                              Tooltip(
-                                message: l10n?.openFile ?? 'Open file',
-                                child: mimeType.isNotEmpty
-                                    ? Tooltip(
-                                        message: 'File type: $mimeType',
-                                        child: Icon(
-                                          Icons.insert_drive_file,
-                                          size: isMediaFile ? 28 : null,
-                                          color: fileIconColor,
-                                        ),
-                                      )
-                                    : Icon(
-                                        Icons.insert_drive_file,
-                                        size: isMediaFile ? 28 : null,
-                                        color: fileIconColor,
-                                      ),
-                              )
-                            else
-                              Tooltip(
-                                message: l10n?.openFile ?? 'Open file',
-                                child: Tooltip(
-                                  message: 'File size: $fileSizeText',
+                              if (await canLaunchUrl(Uri.parse(url)))
+                                await launchUrl(Uri.parse(url));
+                            },
+                            child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (fileSizeText.isEmpty)
+                                Tooltip(
+                                  message: l10n?.openFile ?? 'Open file',
                                   child: mimeType.isNotEmpty
                                       ? Tooltip(
                                           message: 'File type: $mimeType',
@@ -877,8 +860,28 @@ class BCMessageBubble extends StatelessWidget {
                                           size: isMediaFile ? 28 : null,
                                           color: fileIconColor,
                                         ),
+                                )
+                              else
+                                Tooltip(
+                                  message: l10n?.openFile ?? 'Open file',
+                                  child: Tooltip(
+                                    message: 'File size: $fileSizeText',
+                                    child: mimeType.isNotEmpty
+                                        ? Tooltip(
+                                            message: 'File type: $mimeType',
+                                            child: Icon(
+                                              Icons.insert_drive_file,
+                                              size: isMediaFile ? 28 : null,
+                                              color: fileIconColor,
+                                            ),
+                                          )
+                                        : Icon(
+                                            Icons.insert_drive_file,
+                                            size: isMediaFile ? 28 : null,
+                                            color: fileIconColor,
+                                          ),
+                                  ),
                                 ),
-                              ),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Column(
@@ -1026,7 +1029,8 @@ class BCMessageBubble extends StatelessWidget {
                           ],
                         ),
                       ),
-                    )
+                    ),
+                  )
                     else if (event.messageType == 'm.audio')
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1588,33 +1592,39 @@ class BCMessageBubble extends StatelessWidget {
                     if (threadReplyCount > 0 && onOpenThread != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: InkWell(
-                          onTap: onOpenThread,
-                          borderRadius: BorderRadius.circular(8),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.forum_outlined,
-                                size: 13,
-                                color: outgoing
-                                    ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
-                                    : theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                threadReplyCount == 1
-                                    ? '1 reply'
-                                    : '$threadReplyCount replies',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                        child: Semantics(
+                          button: true,
+                          label: threadReplyCount == 1
+                              ? '1 reply'
+                              : '$threadReplyCount replies',
+                          child: InkWell(
+                            onTap: onOpenThread,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.forum_outlined,
+                                  size: 13,
                                   color: outgoing
                                       ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
                                       : theme.colorScheme.primary,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  threadReplyCount == 1
+                                      ? '1 reply'
+                                      : '$threadReplyCount replies',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: outgoing
+                                        ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
+                                        : theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
