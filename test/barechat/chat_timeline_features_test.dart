@@ -737,6 +737,7 @@ void main() {
           File('lib/l10n/intl_en.arb').readAsStringSync()) as Map<String, dynamic>;
 
       final untranslated = <String, List<String>>{};
+      final codes = <String>[];
       for (final f in Directory('lib/l10n')
           .listSync()
           .whereType<File>()
@@ -745,17 +746,68 @@ void main() {
             .replaceFirst('intl_', '')
             .replaceFirst('.arb', '');
         final arb = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
+        codes.add(code);
         final missing = accessors.keys.where((k) => arb[k] is! String).toList();
         if (missing.isNotEmpty) untranslated[code] = missing;
       }
 
-      // If every locale translates all of them, this test can no longer observe
-      // the fallback. That is a good problem, and it must be said out loud
-      // rather than passing silently — a test that cannot fail is not evidence.
+      // Before drawing any conclusion from `untranslated`, prove the scan that
+      // produced it actually ran. An empty result is the interesting case
+      // below, and "no gaps found" and "nothing was read" are the same value —
+      // which is precisely how an instrument comes to hide the class it exists
+      // to find.
+      expect(codes.length, greaterThanOrEqualTo(50),
+          reason: 'the ARB scan read ${codes.length} locale file(s); this '
+              'project ships 57, so an empty gap list would mean the scan '
+              'failed, not that coverage is complete');
+      for (final key in accessors.keys) {
+        expect(en[key], isA<String>(),
+            reason: '$key must exist in intl_en.arb for this test to have '
+                'anything to compare a fallback against');
+      }
+
+      // The fallback this test was written to prove is now unreachable through
+      // this project's own ARB files: every one of the 57 locales translates
+      // every template key, so gen-l10n never has to compile an English
+      // literal into a locale class. The property is still real — it is
+      // Flutter's, not ours — but there is no longer an input that exercises
+      // it, and a test cannot observe a path that nothing takes.
+      //
+      // Two things this must NOT become. Deleting it would discard the
+      // knowledge of how the chain works (three links, not two: a region
+      // variant resolves to its base language before the template — written
+      // as two links, this test once failed on pt_BR rendering 'agora mesmo'
+      // from `pt`, entirely correctly). Leaving the previous `fail()` in place
+      // would leave a permanently red test asserting nothing but its own
+      // obsolescence.
+      //
+      // So it does double duty. With no gaps it asserts the invariant that
+      // makes the fallback unobservable, plus the weaker runtime property that
+      // still holds: the accessors are wired to real per-locale translations
+      // and not silently all returning English. The moment any ARB loses a
+      // key, `untranslated` fills and the original chain verification below
+      // runs again unchanged.
       if (untranslated.isEmpty) {
-        fail('every locale now translates ${accessors.keys.join(", ")}, so this '
-            'test can no longer exercise the ARB fallback. Point it at a key '
-            'that is still untranslated somewhere, or delete it and say why.');
+        final renderings = <String, String>{};
+        for (final code in codes) {
+          final parts = code.split('_');
+          final locale =
+              parts.length > 1 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
+          for (final entry in accessors.entries) {
+            renderings['$code:${entry.key}'] =
+                entry.value(await lookupL10n(locale));
+          }
+        }
+        for (final key in accessors.keys) {
+          final differing = renderings.entries
+              .where((e) => e.key.endsWith(':$key') && e.value != en[key])
+              .length;
+          expect(differing, greaterThan(0),
+              reason: 'no locale renders $key as anything but the English '
+                  '"${en[key]}" — the accessor is not reading per-locale ARB '
+                  'values at all, which would make every other assertion in '
+                  'this group meaningless');
+        }
       }
 
       // The chain has three links, not two: a region variant falls back to its
