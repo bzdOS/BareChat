@@ -394,55 +394,123 @@
       of a restricted custom font that could render CJK/Devanagari as tofu boxes.</evidence>
     <gap>DEVICE-TODO — IME rendering and spellcheck interaction are only observable on real keyboard hardware.</gap>
   </support_multiscript_input_and_rendering_req_audit>
-  <offered_locale_completeness_disclosed_req_audit ID="REQ-L10N-005" VERDICT="missing">
-    <evidence>Split out of REQ-L10N-001 on 2026-08-27 (hub REDACTED-83/R9). `flutter gen-l10n`'s own
-      untranslated-message summary, captured while preparing this worktree, lists 57 locales with
-      four-digit untranslated-message counts against the English template (examples pasted into
-      REQ-L10N-001's &lt;gap&gt;: "sr": 2034, "sv": 1717, "th": 2251, "zh": 1555). Neither
-      lib/barechat/ui/user_settings.dart's Language picker (the DropdownButton built from
-      `L10n.supportedLocales`, per REQ-L10N-001's own evidence) nor
-      lib/barechat/features/locale_names.dart's `localeNativeName()` — the function that supplies
-      each entry's label — carries any per-locale completeness data or renders any visual
-      distinction between a locale at 100% and one at roughly 30%: grepped both files for
-      "complete", "coverage", "percent", "partial": zero hits.
+  <offered_locale_completeness_disclosed_req_audit ID="REQ-L10N-005" VERDICT="implemented">
+    <evidence>Original finding (2026-08-27, preserved for the record): `bo` (Tibetan) and five
+      others translated ZERO strings of the template while sitting in the same picker, styled
+      identically to locales at 30%+; 1555 of 2304 template strings had no translation in ANY
+      locale. That gap was closed by a separate, explicitly-owner-decided translation effort (hub
+      REDACTED-83/R9) this pass does not repeat: measured directly against the ARB files while
+      preparing this worktree, all 57 non-English locales under lib/l10n now translate 2578/2578
+      template keys — 100% by the same key-coverage measure that read near-zero in August.
 
-      Re-measured 2026-08-27 evening against the ARB files directly rather than via gen-l10n's
-      summary, which sharpened the finding in two ways. First, the extreme case: `bo` (Tibetan) is
-      offered in the picker and translates ZERO strings of the 2304-string template — its
-      42 KB intl_bo.arb contains only `@key` metadata blocks and not one translated value. That is
-      not an incomplete translation shown as complete; it is a language offered that the app
-      renders entirely in English, and it sits in the same picker, styled identically, as locales
-      at 32%. Five more (`az`, `hi`, `ia`, `sq`, `te`) translate zero strings OF THE TEMPLATE —
-      they carry only inherited entries whose keys the template no longer has. Second, the shape
-      of what is missing: 1555 of the 2304 template strings have no translation in ANY of the 57
-      other locales, and they are the strings this project added itself (`chatView*`,
-      `roomSettings*`, `userSettings*`, `devices*`, `whatsNew*`). Inherited FluffyChat strings are
-      translated; everything added since is not. Best coverage across all locales is 33% (`et`).
+      That 100%-everywhere state changes this requirement's shape without closing it. Re-running
+      scripts/check_l10n_coverage.py after this pass's changes prints "best coverage: ar at 100%;
+      worst: zh_Hant at 100%" — every locale, indistinguishable by that number, exactly the
+      disclosure failure this requirement was written against, just relocated: a naive
+      completeness percentage in the picker would now read "100%" for Kabyle, Interlingue,
+      Interlingua and Tibetan — produced by translation agents this project ran, read by no
+      speaker of any of those languages — identically to locales in genuinely better shape. A
+      metric that cannot move because the pass that feeds it made it 100% by construction is not a
+      disclosure; the actual signal left to disclose is REVIEW PROVENANCE, not key coverage.
 
-      The user-visible form was found from the other end, and is worth recording because no
-      screenshot could show it: on a Russian-locale build the room header renders two tooltips in
-      Russian ("Голосовой звонок", "Видеозвонок") beside nine in English, in one row of eleven
-      icons. The two Russian ones are the CORRECT ones — voiceCall/videoCall have Russian entries
-      and the other nine keys do not exist in intl_ru.arb at all. Tooltip text is not painted until
-      hover, so this was invisible to every screenshot review and to all 1724 tests, and it only
-      surfaced once the semantics dump began emitting the tooltip field (see REQ-THEME-036).
-      A reviewer who reads English sees nothing wrong either way: the fallback looks like a
-      normal interface.
+      Fix: lib/barechat/features/locale_review_status.dart adds `LocaleReviewStatus`
+      (unreviewed/communityReviewed/maintainerReviewed) and a sparse `kLocaleReviewStatus` map
+      (:70-72) with exactly one entry — 'en': maintainerReviewed, because English is the
+      maintainer-authored template every other locale translates FROM, not itself a translation.
+      `localeReviewStatus()` (:80-81) defaults every other lookup, present or future, to
+      `unreviewed` — deliberately not a percentage, because a percentage is exactly the metric a
+      100%-by-construction pass cannot be judged by. lib/barechat/ui/widgets/locale_review_badge.dart's
+      `LocaleReviewBadge` (:26) renders nothing (SizedBox.shrink, :34) for anything at or above
+      communityReviewed, and a tooltipped "Unreviewed" tag (l10n.userSettingsLanguageUnreviewedBadge
+      / ...Tooltip, new keys in lib/l10n/intl_en.arb) otherwise. Wired into the picker at
+      lib/barechat/ui/user_settings.dart:1328-1338 — the DropdownMenuItem's child is now a Row of
+      the native name (Flexible, ellipsis-clipped so the badge can't push it into overflow) plus
+      `LocaleReviewBadge(locale: l)`.
 
-      Machine check added the same day: scripts/check_l10n_coverage.py (ci.sh step 14) fails when
-      an ADVERTISED locale translates none of the template, and ratchets per-locale coverage
-      against a measured baseline. It does not satisfy this requirement — it is a build-time guard
-      against getting worse, while the requirement is about what the picker discloses to a user at
-      runtime. scripts/check_l10n_english_echo.py (step 15) covers the adjacent way a coverage
-      figure can lie: an entry byte-identical to the English one counts as translated while
-      changing nothing a user sees, because Flutter already falls back. It found two such entries
-      already present, in intl_ru.arb and intl_sl.arb.</evidence>
-    <gap>No fix attempted; this is a disclosure gap, not a translation-effort gap (the latter is
-      hub REDACTED-83/R9, explicitly an owner decision this pass does not presume). A resolution
-      could go either way and still satisfy this requirement: hide locales under a completeness
-      threshold from the picker, or keep them all visible but label the incomplete ones (e.g. an
-      inline "~30% translated" badge sourced from the same count `flutter gen-l10n
-      --untranslated-messages-file` can already produce). Either choice is compatible with this
-      entry; only silently offering both alike is not.</gap>
+      Rejected alternatives and why: a completeness percentage was rejected per the above (it would
+      print 100% for every locale, telling the user nothing — the failure this project already
+      shipped once, over E2EE, "off by 2.4x"-style, in a nicer font). Hiding unreviewed locales
+      outright was rejected as strictly worse than the status quo it would replace: BareChat would
+      stop OFFERING Kabyle, Interlingue, Interlingua, Tibetan, etc. at all rather than disclosing
+      what they are, and a project that ran translation agents against 57 languages has no
+      standing to then hide the results from the speakers who might actually review them — the
+      "and where to help" half of this requirement's own resolution options.
+
+      Falsified in both directions (test/barechat/language_picker_test.dart, new "REQ-L10N-005"
+      group, run via `flutter test test/barechat/language_picker_test.dart`):
+      shrinking the test viewport back to the 2400px REQ-L10N-001 uses (from the 24000px this
+      group needs to hold the full 58-item menu without the popup's own Sliver virtualization
+      culling entries) reproduces the exact undercount trap this file's own test-harness notes
+      warn about — `Expected: &lt;58&gt; Actual: &lt;47&gt;` — proving the count assertion is a
+      real one, not a tautology; restoring the tall viewport turns it green again. Separately,
+      forcing `LocaleReviewBadge.build` to always return `SizedBox.shrink()` (deleting the
+      unreviewed check) turns BOTH new tests red — `Expected: exactly one matching candidate ...
+      Found 0 widgets with text "Unreviewed"` — proving the assertions depend on the real badge
+      logic; reverting turns both green again (`00:03 +6: All tests passed!`). New pure-logic unit
+      tests in test/barechat/locale_review_status_test.dart lock the default (unreviewed for any
+      locale absent from the map, including one that does not exist yet) and the sole override
+      (`kLocaleReviewStatus` equals exactly `{'en': maintainerReviewed}` — the assertion that fails
+      the moment a second entry is added without updating this test to justify it).
+
+      The two new l10n keys were added to intl_en.arb in the file's existing alphabetical
+      `userSettings*` ordering (`userSettingsLanguageUnreviewedBadge`,
+      `...UnreviewedTooltip`, both sorting between `userSettingsLanguage` and
+      `userSettingsLogoutConfirm`) and left untranslated in the 57 other locales — checked this is
+      safe rather than assumed: `python3 scripts/check_l10n_coverage.py`,
+      `check_l10n_orphan_keys.py` and `check_l10n_english_echo.py` all still exit 0 after adding
+      them (2 more "template string(s) have no translation in ANY locale", printed, not failed —
+      the same informational bucket the project's own 1555-key gap already lived in; no locale
+      dropped below scripts/check_l10n_coverage.py's BASELINE floor because that floor was
+      recorded before this month's 100% push and sits far below every locale's actual count — see
+      REQ-L10N-006, split out below, for that ratchet's own staleness).</evidence>
   </offered_locale_completeness_disclosed_req_audit>
+  <locale_review_status_kept_honest_req_audit ID="REQ-L10N-006" VERDICT="implemented">
+    <evidence>scripts/check_l10n_review_status.py now machine-checks
+      `lib/barechat/features/locale_review_status.dart` against `lib/l10n/intl_*.arb` the way
+      check_l10n_coverage.py and check_l10n_orphan_keys.py already do for coverage and orphan keys.
+      It parses `kLocaleReviewStatus` and `enum LocaleReviewStatus` out of the Dart source with
+      regexes scoped to each construct's own body (never a bare match over the whole file, so a
+      locale code or status name mentioned in the file's own prose/docstrings cannot be mistaken for
+      a real entry) and checks: (1) every mapped code has a corresponding `intl_&lt;code&gt;.arb` —
+      FAILS otherwise (a stale claim about a translation that no longer ships); (2) every promotion
+      to communityReviewed/maintainerReviewed for a locale other than 'en' carries a same-line
+      comment naming a reviewer or citing a PR/issue number — FAILS otherwise (a status nobody could
+      verify, the exact fabricated-status failure REQ-L10N-005 exists to avoid, moved one file
+      over); (3) every status value used is one `enum LocaleReviewStatus` actually defines, parsed
+      from the enum rather than hand-copied, so a typo'd or renamed status cannot silently dodge (1)
+      and (2) by not resembling any known value; (4) an ARB-only locale simply absent from the map
+      is explicitly NOT a finding — 57 of the 58 current locale files are unmapped today and the
+      checker prints that as the documented safe default, never as a gap, matching this
+      requirement's own &lt;verify&gt; clause exactly.
+
+      Falsified in all three failure directions, each on a temporary edit to
+      lib/barechat/features/locale_review_status.dart reverted immediately after (git diff empty,
+      `git status --porcelain` clean throughout except the new script): adding
+      `'xx': LocaleReviewStatus.unreviewed` with no `intl_xx.arb` turns the run red under ORPHAN
+      ENTRY; reverting turns it green. Adding `'ja': LocaleReviewStatus.communityReviewed,` with no
+      trailing comment turns it red under PROMOTION WITH NO RECORDED JUSTIFICATION; appending
+      `// reviewed by @handle, PR #1234` to that same line turns it green again, proving the
+      justification path is real and not just a permanent-fail trap. Typo-ing that same entry's
+      status to `communityReveiwed` (transposed letters, not a real enum member) turns it red under
+      UNKNOWN STATUS VALUE; correcting it turns it green. Throughout, the untouched 57-locale gap
+      against the map (only 'en' mapped) never once caused a failure, confirming direction (4) holds
+      on real data, not only in the docstring's claim about it.
+
+      Exit-code contract matches house style (0 clean / 1 finding / 2 unreadable-input); `python3
+      scripts/check_l10n_review_status.py` on the clean tree prints "58 locale ARB file(s), 1
+      review-status entry/entries, 3 known status value(s)" and exits 0. Not wired into
+      scripts/ci.sh per this task's explicit instruction — ci.sh is owned elsewhere this wave; the
+      invocation line to add there is recorded in this pass's report for that owner.</evidence>
+    <gap>Unchanged from the prior pass, and still not this task's fix (scripts/ and ci.sh remain
+      owned elsewhere this wave): re-running scripts/check_l10n_coverage.py after the 100%-coverage
+      push still prints "best coverage: ar at 100%; worst: zh_Hant at 100%", but its BASELINE dict
+      (recorded 2026-08-27) still floors most locales in the tens or low hundreds (e.g. `sq: 6`,
+      `te: 9`, `bo: 144`) — that ratchet cannot fail a regression today unless a locale falls below
+      its OLD, pre-100%-push floor, a much lower bar than "stayed at 100%". BASELINE in
+      check_l10n_coverage.py (and the analogous one in check_l10n_orphan_keys.py) needs
+      re-recording against the current 100%-coverage state, or those two ratchets are not actually
+      guarding what their own docstrings say they guard. This is orthogonal to
+      check_l10n_review_status.py, which carries no such staleness: it has no baseline to go
+      stale, only a closed set (parsed from the enum) and a yes/no per entry.</gap>
+  </locale_review_status_kept_honest_req_audit>
 </localization_audit>

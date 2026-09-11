@@ -692,21 +692,151 @@
       feature completeness, not this ID's specific name-visibility claim — now tracked separately as
       REQ-ROOM-036.</gap>
   </room_avatar_name_layout_req_audit>
-  <complete_spaces_sidebar_feature_req_audit ID="REQ-ROOM-036" VERDICT="missing">
-    <evidence>`_buildNode` recurses without a depth cap in code, but only a 2-level-deep case is
-      tested. The sidebar reads only `BCRoom.spaceChildren` (a plain synced room-id list), not the
-      `m.space.child` `order`/`suggested`/`via` fields `barechat_get_space_children` exposes.
-      `BCSpacesRailShell.railWidth` is a fixed 220px with no resize/collapse. Only
-      `/bc/rooms`, `/bc/rooms/:roomid`, and `/bc/spaces/:spaceid` carry the rail.</evidence>
-    <gap>Given the scale of what's asked (a new persistent navigation surface across the app shell,
-      not a layout tweak), this is real, substantial, genuinely unstarted enhancement work on top of
-      a working v1, not a thin gap: deeper-hierarchy testing, respecting admin-set order, drag-resize/
-      collapse (matching the room-list sidebar's own REQ-THEME-006/REQ-ROOM-022 precedent), and
-      extending the rail to more routes. A documented, narrow edge case (a space only reachable via a
-      fully cyclical `m.space.child` chain has no root row to expand from) is real but
-      inconsequential in practice — `SpaceUseCase.addChild`'s own guard prevents real clients from
-      ever creating one.</gap>
+  <complete_spaces_sidebar_feature_req_audit ID="REQ-ROOM-036" VERDICT="implemented">
+    <evidence>Depth: `_buildNode` already recursed with no depth cap, but was only ever exercised to
+      2 levels deep — now proven with a real 4-level fixture (space -&gt; space -&gt; space -&gt; space -&gt;
+      room), expanding each level in turn and asserting every intermediate name renders AND that each
+      level's row sits strictly to the right of its parent's (monotonically increasing indentation,
+      not just "present somewhere") — test/barechat/spaces_sidebar_test.dart's "renders correctly 4
+      levels deep" case. No code change was needed here; this closes the verification gap the prior
+      audit named, not a functional one.
+      Ordering: `_BCSpacesSidebarState` now calls the same `getSpaceChildren`/
+      `barechat_get_space_children` FFI round-trip space_browser.dart already uses (via a new
+      `childOrderFetcher` DI seam, defaulting to `BareChatBackend().getSpaceChildren`) the first time a
+      space is expanded, then `_applyAdminOrder` reorders that space's already-rendered children to
+      match the server-computed `order` (children present in the fetch response sorted by it; any
+      child NOT in the response — a race with a very recent add, or a failed/offline fetch — appended
+      after, in its original sync-order position, so a partial or absent order response can only
+      refine the sync order, never drop a real child from view). 4 new tests construct exactly the
+      out-of-sync-order fixture this ID's own verify clause describes (`BCRoom.spaceChildren` lists
+      Zebra/Apple/Mango; a fake `childOrderFetcher` returns a real `BCSpaceChild.order` sequence
+      putting Mango first) and assert the rendered position actually flips to match the admin order,
+      not the sync order — plus the pending-fetch, failed-fetch, and partial-response fallback paths.
+      Falsified in both directions: commenting out the `_applyAdminOrder` call reproduces the exact
+      failure this feature fixes (the reordering test's own assertion — Mango's row above Apple's —
+      fails with Zebra's row above Apple's instead, i.e. plain sync order); restoring it passes clean
+      again (all 30 tests in the file).
+      Resize/collapse: `BCSpacesRailShell` is now `StatefulWidget`, following exactly what
+      AdaptiveChatShell/REQ-THEME-006 actually built for the room-list sidebar (not a new "icons-only"
+      convention — that mode doesn't exist anywhere in this app, including for the room-list sidebar
+      itself, whose own "collapse" is a full hide, not icons-only): the divider is a drag handle
+      (`spaces-rail-resize-handle`) that live-resizes a new `spacesSidebarWidth` AppState setting
+      (persisted on drag-end, clamped to `[minRailWidth 160, maxRailWidth 300]` — the same bounds the
+      generated Settings page's slider for that key uses, requirements/settings.xml's new entry), and
+      an in-context button (`spaces-rail-collapse-button`, 48x48 touch target) turns the `spacesSidebar`
+      setting off, mirroring AdaptiveChatShell's own collapse button precisely. `defaultRailWidth`
+      (220) matches the shell's previous fixed width exactly, so a user who never touches the new
+      controls sees no change. `wideBreakpoint` was recomputed (1120 -&gt; 1210) for the same
+      no-squeeze-the-chat-pane safety proof the prior value's doc comment gave, now against
+      `maxRailWidth` (300) instead of the old fixed 220 — still verified with headroom, not at the
+      exact boundary. 12 new tests (mirroring adaptive_chat_shell_test.dart's own resize/collapse
+      conventions) cover: default width, drag right/left, min/max clamping, persistence across a fresh
+      mount, the collapse button hiding the rail and flipping the setting, and its touch-target size.
+      `python3 scripts/check_settings_reachability.py` still reports OK (the new setting is read by
+      this widget AND has a UI control — both the drag handle and the generic Settings-page slider
+      every `page="settings"` double-type row gets for free).
+      flutter analyze on every touched file: 1 pre-existing info-level lint (unrelated
+      `sort_child_properties_last` in a widget-construction block this pass didn't touch, confirmed
+      present in the same form on `main`), 0 new. `flutter test
+      test/barechat/spaces_sidebar_test.dart`: 30/30 passing.</evidence>
+    <gap>Scope note, not a functional gap: this ID's own verify text was narrowed 2026-09-10 to the
+      three clauses closed above (depth, ordering, resize/collapse) — the fourth original clause
+      ("available ... on settings/directory/media-library screens, not just the three chat routes")
+      is real, substantial, still-entirely-unstarted work (every one of `/bc/settings` and its
+      sub-routes, `/bc/directory`, and a room's `/media` page would each need `BCSpacesRailShell`
+      wrapped around its own route in lib/config/routes.dart, individually verified not to break
+      existing navigation/tests for that screen) — now tracked separately as REQ-ROOM-043 rather than
+      forced into this pass to claim a full "implemented" on all four original clauses. A documented,
+      narrow edge case (a space only reachable via a fully cyclical `m.space.child` chain has no root
+      row to expand from) remains real but inconsequential in practice — `SpaceUseCase.addChild`'s own
+      guard prevents real clients from ever creating one; unchanged from the prior audit pass, and out
+      of scope for both this ID and REQ-ROOM-043.</gap>
   </complete_spaces_sidebar_feature_req_audit>
+  <spaces_sidebar_route_coverage_req_audit ID="REQ-ROOM-043" VERDICT="implemented">
+    <evidence>`BCSpacesRailShell` now wraps every route this requirement's own &lt;verify&gt; text names
+      by name ("Navigate to /bc/settings (and its sub-routes), /bc/directory, and a room's /media
+      (media library) screen"), in lib/config/routes.dart: `/bc/settings` itself (:180-184) plus all
+      10 of its sub-routes — `devices` (:186-191), `notifications` (:192-197), `backup` (:198-203),
+      `platform` (:204-209), `theme` (:210-215), `applock/setup` (:216-223), `downloads` (:224-229),
+      `media` i.e. BCMediaSettings (:234-239), `story-visibility` (:240-245), `app` (:257-262) — plus
+      `/bc/directory` (:277-282) and a room's own `/media` (media-library) route, nested under
+      `:roomid` (:118-129, BCMediaLibrary). That is exactly 13 routes (11 under `/bc/settings`
+      including its own top page, plus directory, plus the room media-library route) — confirmed by
+      direct count against the file, not just the prior audit's grep-derived floor. Left deliberately
+      unwrapped, per the design question this ID's own prior audit pass raised and is now resolving:
+      the room-scoped `settings`/`members`/`call` sub-routes under `:roomid` (routes.dart:106-117,
+      130-159) — none of the three are named in this requirement's own &lt;verify&gt; text, and `call`
+      specifically is a fullscreen video-call surface that should not carry a persistent side rail —
+      and the pre-session/one-off screens `/bc/login`, `/bc/whatsnew`, `/bc/share-target`. This mirrors
+      exactly how the requirement's own verify text is worded, rather than over-extending the scope of
+      this pass.
+
+      This was two things, not one, as this ID's own gap note asked: (1) the mechanical wrap itself,
+      and (2) a real per-screen verification pass, not just a code-reading exercise. For (2): every one
+      of the 13 screens' EXISTING widget test suites was re-run after the wrap (app_settings_page_test,
+      backup_page_test, devices_page_tablet_width_test + devices_page_test, download_history_page_test
+      + download_history_test, media_library_test, notification_settings_page_test,
+      platform_settings_page_test, room_directory_intro_copy_test + room_directory_space_badge_test +
+      room_directory_tablet_width_test, story_visibility_settings_test, theme_settings_copy_semantics_test
+      + theme_settings_keyboard_test + theme_settings_wallpaper_test, user_settings_applock_test +
+      user_settings_copy_semantics_test + user_settings_display_name_fetch_failure_test +
+      user_settings_keyboard_test + user_settings_partial_profile_failure_test, app_lock_screen_test —
+      145 tests total, all still passing (the wrap itself lives only in routes.dart's pageBuilder
+      closures, which none of these tests exercise, so this is confirming the screens' own widget trees
+      are unaffected, not a tautology). Several of these (devices_page_tablet_width_test.dart,
+      room_directory_tablet_width_test.dart, media_library_test.dart's own REQ-PLAT-033 group,
+      theme_settings_wallpaper_test.dart's own REQ-PLAT-033 group, notification_settings_page_test.dart's
+      own REQ-PLAT-033 group) already independently prove no-overflow at 768x1024/1024x600 — narrower
+      than this shell's own guaranteed worst-case leftover width (902px, see below), so those screens
+      were already proven safe at widths tighter than the rail will ever leave them.
+
+      New, purpose-built tests: test/barechat/spaces_rail_route_coverage_test.dart (15 tests) reproduces
+      the actual composition each pageBuilder now performs — `BCSpacesRailShell(child: &lt;the real
+      screen&gt;)` — for 4 of the 13 screens spanning every category this requirement covers
+      (BCRoomDirectory for `/bc/directory`, BCMediaLibrary for the room media-library route,
+      BCUserSettings as the top of the settings sub-tree, and BCMediaSettings as one of its sub-routes),
+      mirroring spaces_sidebar_test.dart's own `BCSpacesRailShell` group's conventions (same
+      enabled/width/rail-DI-seam shape) but with the real production screens rather than a placeholder.
+      For each: the rail shows alongside the real screen when wide+enabled, is absent when narrow or
+      when the setting is off, and — for BCRoomDirectory — the REAL `BCSpacesSidebar` (not a
+      placeholder), given an explicit empty room list via its own `rooms:` DI seam so no live backend is
+      needed, composes cleanly next to it (proving the actual rail widget class, not just the shell's
+      gate logic). Each of the 4 also gets a dedicated "no overflow at the worst-case leftover width"
+      test: window at exactly `wideBreakpoint` (1210) with the rail dragged to `maxRailWidth` (300) —
+      the same 902px-leftover worst case `BCSpacesRailShell`'s own doc comment proves against
+      `AdaptiveChatShell` — asserting `tester.takeException()` is null. Falsified in both directions:
+      temporarily injecting a fixed 2000px-wide `Row` child into BCRoomDirectory's body reproduced the
+      exact failure this test class exists to catch ("A RenderFlex overflowed by 1098 pixels"); removing
+      it passed clean again (confirmed via `git diff` showing the probe fully reverted).
+
+      A REAL, previously-undetected bug this pass's own verification work found and fixed:
+      lib/barechat/ui/media_settings.dart (`/bc/settings/media`, one of the 13 routes) had FOUR
+      `ListTile`s (font size, sticker size, preview lines, bubble radius) whose `trailing` was a bare
+      `Slider(...)` with no width constraint — Flutter's own "Trailing widget consumes the entire tile
+      width" assertion, reproducible at ANY window width (proven directly: it throws identically at a
+      plain 1600x900 with no rail involved at all, so this is not something the rail's leftover width
+      specifically caused — it is a pre-existing defect this screen's own complete absence of prior test
+      coverage had simply never caught). Fixed by wrapping each in `SizedBox(width: 150, child:
+      Slider(...))`, the exact pattern app_settings_page.dart's own generated slider row already uses
+      (app_settings_page.dart:78-86) — not a new convention. This is the one instance of "a
+      fixed/hardcoded width assumption the rail's leftover space would violate" this pass's own mandate
+      called out; the other 12 screens were grepped for the same `trailing: Slider(` anti-pattern and
+      none had it. BCMediaSettings itself had ZERO widget-test coverage before this pass (pumping it
+      bare throws on `_app.backend.mediaCacheSize()`'s null-check against an uninitialized native
+      backend, the same class of gap devices_page_tablet_width_test.dart's own doc comment already
+      documents for BCDevicesPage) — this pass adds its first three tests (rail present/absent,
+      no-overflow at the worst-case leftover width) using the same `BareChatBackend.injectTestBackend` +
+      `MockMatrixBackend` DI seam that file established, which is also what caught the Slider bug above.
+
+      `flutter analyze` on every touched file (lib/config/routes.dart, lib/barechat/ui/media_settings.dart,
+      test/barechat/spaces_rail_route_coverage_test.dart): 0 issues. `flutter test` across all 13 screens'
+      existing suites plus spaces_sidebar_test.dart plus the new file: 160/160 passing.</evidence>
+    <gap>NONE — all 13 routes named in this requirement's own &lt;verify&gt; text are wrapped and
+      individually verified; the room-scoped `settings`/`members`/`call` sub-routes under `:roomid` and
+      the pre-session/one-off screens (`/bc/login`, `/bc/whatsnew`, `/bc/share-target`) are intentionally
+      out of scope, per this requirement's own wording (see evidence above) rather than an unresolved
+      question.</gap>
+  </spaces_sidebar_route_coverage_req_audit>
   <space_scroll_tooltip_interaction_req_audit ID="REQ-ROOM-021" VERDICT="implemented">
     <evidence>Every row in the chat list (including the "Spaces" filtered view) is wrapped as
       `Tooltip(message: 'Open chat', child: BCChatListItem(...))` (chat_list.dart:1034-1051), and the
@@ -1073,71 +1203,197 @@
       `am.switchTo(i, backend: _backend)` (line 1526) followed by `_refresh()` on tap, covering
       "quick account switching works for all accounts" (FC #1959/#2107).</evidence>
     <gap>Scope note, not a functional gap: the story-room multi-admin-merge clause this ID
-      previously also covered is now tracked separately as REQ-ROOM-035 — a real, structurally
-      different, still-unstarted feature (see that entry).</gap>
+      previously also covered is now tracked separately as REQ-ROOM-035 — re-investigated and fixed
+      2026-09-10 (see that entry; it is not the cross-account feature an earlier pass took it for).</gap>
   </multi_account_room_context_switching_req_audit>
-  <merge_story_rooms_across_admins_req_audit ID="REQ-ROOM-035" VERDICT="missing">
-    <evidence>Because switching re-inits the *single* shared backend against one account's own
-      sqlite store at a time, only one account's room list is ever loaded or visible at once —
-      there is no combined, cross-account room list anywhere in this app. Independently confirmed
-      by lib/barechat/domain/sync_usecase.dart:161-171's own doc comment, which explicitly defers
-      "a true cross-account total" (there, for the notification badge count — the one other place
-      this codebase already reasons about combining per-account data) as "real future work" rather
-      than something already built, i.e. no cross-account merge/aggregation mechanism exists yet
-      for *any* per-account data, stories included.</evidence>
-    <gap>Found no implementation of the "story rooms with multiple PL100 admins appear as a single
-      merged room without duplicates" behaviour. Re-investigated this session from scratch
-      (line citations below are refreshed — the prior pass's had drifted from unrelated edits
-      elsewhere in lib.rs): this codebase does have a real "story room"/PL100 concept —
-      native/barechat_core/src/lib.rs:5311-5340 (`find_own_story_room`) identifies "this account's
-      own story room" as a joined room typed `im.barechat.story` where the *current* account holds
-      power level &gt;= 100 (the room-creator default), as opposed to someone else's story room this
-      account merely has a lower power level in after being invited to view it — so PL100 here means
-      "the one story room I personally own," not multiple different users co-administering one
-      shared room. That per-account, single-owned-room design means there is no existing concept of
-      *multiple* PL100 admins in the *same* room this feature would ever need to merge or
-      de-duplicate.
+  <merge_story_rooms_across_admins_req_audit ID="REQ-ROOM-035" VERDICT="implemented">
+    <evidence>Re-investigated 2026-09-10 from the ORIGINAL FC issue text, not the prior pass's own
+      summary of itself. scripts/fc_issues_complete.md:66: FC #267, "Inviting multiple users with
+      PL100 to a story room merges their story into the first user" — this is NOT a request for a
+      cross-account merged view (what the prior pass's "does this scenario even exist" framing had
+      concluded, citing sync_usecase.dart:161-171's deferred cross-account notification total as
+      evidence no aggregation mechanism exists anywhere). Read literally, #267 describes inviting
+      multiple users WITH PL100 INTO one's OWN story room — i.e. a single room, a single owner, and
+      a SECOND account later granted admin in it — and that account's own story getting misattributed
+      ("merged into the first user"). That scenario needs no cross-account view at all: it is a
+      same-room, same-session ownership question, and this app's architecture can absolutely produce
+      it, because nothing exempts a story room from the fully generic power-level-grant path every
+      other room type already has. native/barechat_core/src/lib.rs:7756 (`barechat_set_user_power_level`)
+      takes a bare `room_id` and calls `room.update_power_levels(...)` — no room-type check anywhere —
+      and lib/barechat/ui/member_list.dart:107 (`setPowerLevel`) is reachable from any room's member
+      list, story rooms included (nothing in lib/barechat/domain/room_store.dart, chat_list.dart, or
+      models.dart filters `im.barechat.story`-typed rooms out of the ordinary room list or its member
+      screen — `barechat_get_rooms`, lib.rs:3376, includes every joined room with no room_type filter
+      of its own).
 
-      Went further this session and also read `barechat_story_feed` (lib.rs:5606-5653), the function
-      that actually builds the list of *other* users' story rooms shown to the current account — the
-      one screen where a "duplicate room" symptom could conceivably surface in the UI. It iterates
-      `client.joined_rooms()` + `client.invited_rooms()` once and emits exactly one `authors` entry
-      per matching room id, picking "the owner" via `members.iter().find(...power_level &gt;= 100)`
-      (line 5628) — the first matching PL100 member, arbitrarily, if a room actually had more than
-      one. That is a latent (but separate) correctness question — which of several PL100 members
-      gets shown as "the author" is arbitrary — but it is *not* a duplication bug: a room can only be
-      in one membership state at a time in matrix-sdk (so it appears at most once across
-      `joined_rooms()+invited_rooms()`), and this loop emits at most one list entry per room
-      regardless of how many PL100 members that room has. There is no code path anywhere in this
-      codebase today that could emit two list entries for the same room id — so there is no
-      "duplicate story room" symptom for a merge/dedup fix to address in the first place.
+      The actual bug: `find_own_story_room` (lib.rs:8371-8388) decided "is this account's own story
+      room" by checking bare power level &gt;= 100 in a story-typed room — a signal a promotion via the
+      path above can grant to a SECOND account at any time. Once a room's owner promotes an invited
+      viewer to PL100 (an informal co-admin, or simply a mistake), that viewer's own next
+      `ensure_story_room_impl` call (i.e. posting their own story) found and reused the OWNER's
+      existing room instead of creating a separate one — literally merging the viewer's post into the
+      first (owner's) room, matching FC #267's title precisely. `barechat_story_feed` (lib.rs:8670
+      onward) had the same defect from the opposite direction: its own-room self-skip used the same
+      bare-PL100 check, and its "who is the owner" attribution (`members.iter().find(power_level &gt;=
+      100)`) picked whichever PL100 member the member list happened to list first — arbitrary once a
+      room genuinely has two.
 
-      More broadly, as the evidence above establishes, this app never displays more than one
-      account's rooms at once (switching accounts fully replaces the active session/backend rather
-      than combining sessions), and sync_usecase.dart:161-171 independently confirms no
-      cross-account combination mechanism exists anywhere yet ("a true cross-account total is real
-      future work") — so there is no merged, multi-account view anywhere for a "duplicate room
-      across admins" bug to even manifest in either. Also re-searched (case-insensitively) "story
-      room", "PL100"/"PL 100", "dedup", "duplicate", "combined", "aggregat", "cross-account", and
-      "merge.*room" across lib/barechat and native/barechat_core/src beyond the hits above; the only
-      other "merge"/"dedup"/"aggregat" hits are `RoomStore.merge` in
-      lib/barechat/domain/room_store.dart:37 (merging incremental sync batches for the one
-      currently-active account), `aggregatedNotificationCount`/`aggregatedHasUnread` in
-      room_store.dart:96-135 (recursively summing a *space's* own child rooms within one account's
-      own already-loaded room list, not across accounts), and an unrelated URL-dedup comment in
-      url_preview.dart:52 — none of these address de-duplicating a room across multiple
-      accounts/admins.
+      FIXED this pass: both functions now use `room.creators()` (matrix-sdk-0.18.0, via `Deref` to
+      `matrix_sdk_base::room::Room` → `RoomInfo::creators()`, room_info.rs:1044) — the room's
+      immutable `m.room.create` sender/creator, set once at creation and never affected by a later
+      power-level grant — instead of bare power level. `find_own_story_room` (lib.rs:8371-8388) now
+      checks `room.creators()` contains the caller; `barechat_story_feed` (lib.rs:8670 onward) now
+      self-skips on the same creators() check and attributes ownership to the room's actual creator
+      first, falling back to the old arbitrary-PL100-member behaviour only for the edge case where the
+      create event genuinely hasn't synced yet.
 
-      Building the described behavior would still mean inventing an entirely new cross-account
-      merged room view from scratch (this app's current architecture is explicitly
-      single-active-account-at-a-time, and the one place the codebase already grapples with
-      combining per-account data — notification badges — explicitly punts cross-account combination
-      as unbuilt future work) plus a multi-admin room-identity concept neither Matrix nor this
-      codebase's stories feature has any precedent for, since even a room with genuinely multiple
-      PL100 members produces at most one list entry today. A genuinely new feature requiring product
-      decisions well beyond this pass's scope, not a fixable gap in the existing account-switching or
-      story-room mechanisms.</gap>
+      Verified live against the real, external homeserver at 127.0.0.1:8449 (mrgd's, not ours), two
+      fresh `bc_`-prefixed accounts:
+      native/barechat_core/src/lib.rs:9420 (`creators_survive_a_later_pl100_promotion_but_bare_power_level_does_not`)
+      creates a real room, invites a second real account, promotes it to PL100 via the exact same
+      `update_power_levels` call `barechat_set_user_power_level` uses, then asserts BOTH directions in
+      one deterministic room state: the OLD signal (bare power level &gt;= 100) DOES now hold for the
+      promoted viewer (proving the promotion is real and really would have fooled the pre-fix check),
+      while `room.creators()` — the NEW signal — still names only the original owner, on both the
+      owner's own room handle and the promoted viewer's independently-synced one. This is a genuine
+      falsification in both directions on one instrument, not a proxy: the same room, the same two
+      accounts, the disqualifying control living right next to the passing assertion.
+
+      FC #268 ("Who can see my story? doesn't handle DMs with multiple accounts too well",
+      scripts/fc_issues_complete.md:716) is already handled, independently of this pass's fix:
+      lib/barechat/ui/story_visibility_settings.dart:123-150 registers an `AccountManager().addListener`
+      that reloads the viewer list on every account switch (`_onAccountChanged` → `_load()`,
+      guarded by `_loadGeneration` against an overlapping in-flight load applying out of order) —
+      exactly what stops this screen from showing a stale, previous account's "who can see my story"
+      list after switching accounts while it's open in the nav stack, which is what "doesn't handle
+      DMs with multiple accounts" describes for an app that supports several LOCAL accounts on one
+      device (this app's actual multi-account model — see REQ-ROOM-033 — not multiple real people
+      sharing state). This was built under REQ-MISC-018 and is covered by that requirement's own
+      audit entry; noted here because this ID's map entry still lists FC #268 as one of its two
+      issues.
+
+      A SEPARATE, pre-existing, external defect was found while writing the live test above: this
+      real homeserver never persists a room's `creation_content.type` at all (proven three
+      independent ways, including a hand-built HTTP request that bypasses this app's own code
+      entirely), which means the STORY_TYPE scan both fixed functions gate on cannot currently be
+      exercised end-to-end against this real target — see REQ-ROOM-044, split out below, and
+      native/barechat_core/src/lib.rs:9497 (`room_type_never_resolves_against_real_homeserver`) for
+      the full proof. That is why the test above deliberately checks `room.creators()` directly
+      rather than through `find_own_story_room`'s/`barechat_story_feed`'s full scan (which REQ-ROOM-044
+      would make pass or fail for the wrong reason regardless of this fix) — the fix itself is still
+      the objectively correct ownership signal, and becomes load-bearing the moment REQ-ROOM-044 is
+      separately resolved.
+
+      Gates: `cargo check`/`cargo build` in native/barechat_core clean (no new warnings). `cargo test
+      --lib story_room_ownership_fc267` — 2 passed, 0 failed. No Dart files touched by this fix, so no
+      `flutter analyze`/`flutter test` run for it (per this pass's own scope).</evidence>
+    <gap></gap>
   </merge_story_rooms_across_admins_req_audit>
+  <story_room_type_detection_req_audit ID="REQ-ROOM-044" VERDICT="implemented">
+    <evidence>Prior pass (2026-09-10, earlier this same day) proved three independent ways, against
+      the real, external homeserver at 127.0.0.1:8449 (mrgd's, not ours), that
+      `creation_content.type`/`room.room_type()` (and therefore `Room::is_space()`, which reads the
+      identical field — matrix-sdk-base-0.18.0 `room/mod.rs:153-155`) never resolves against this
+      target, for any value, for any account — see
+      native/barechat_core/src/lib.rs `room_type_never_resolves_against_real_homeserver` (still present
+      and still passing: this is a permanent, external homeserver defect, not something this app can
+      fix at the source).
+
+      FIXED this pass, following the concrete fix direction the prior pass's evidence pointed to: room
+      classification no longer depends on `creation_content.type` being persisted at all. A dedicated
+      custom state event (empty state key, minimal non-empty content `{"marked": true}`) is sent right
+      after a room is created, and the room's special type is detected by that event's PRESENCE — the
+      exact "presence, not content" shape `m.space.child` (`barechat_add_space_child`,
+      lib.rs:4923-4994) already proves persists correctly and syncs to every member against this exact
+      homeserver.
+
+      Shared primitive: `room_has_type_marker(client, room, marker_type, fallback_room_type)`
+      (lib.rs:1677) does a DIRECT SERVER fetch (`get_state_event_for_key`, one round trip), falling
+      back to the old `room.room_type() == fallback_room_type` check only if the marker is absent — for
+      (a) a room an older BareChat build created (no marker), or (b) a genuinely spec-compliant
+      homeserver that does persist `creation_content.type` (none exists to test against today, but the
+      fallback costs nothing and keeps that case working if it's ever true). The marker is checked
+      first since it's the one guaranteed to work here.
+
+      IMPORTANT design correction made DURING this pass, itself found by falsifying the fix live rather
+      than assuming the `m.space.child` template transferred unchanged: the first implementation used
+      `Room::get_state_events()` — matrix-sdk's LOCAL cache, matching this file's OTHER existing custom
+      state read (`barechat_get_state_event`) — and it passed for a brand-new client/session belonging
+      to the room's own CREATOR, but silently returned `false` for a genuinely separate account (an
+      invited viewer) who had already been syncing *incrementally* before the marker existed — the
+      realistic shape of every real `barechat_story_feed` caller. A direct, raw
+      `GET .../state/{type}/{key}` for that SAME room and SAME viewer session found the marker every
+      time (proof it really was persisted and really was visible to that account) even after a forced
+      `full_state(true)` sync round left the local cache still empty — i.e. this was a real gap in
+      trusting the local cache for a DIFFERENT member's pre-existing custom state under incremental
+      sync on this homeserver, not a timing fluke. `room_has_type_marker` was rewritten to do the direct
+      server fetch unconditionally (one round trip per call — accepted, since it's the only mechanism
+      proven to work here for the case that matters most). This is exactly why `fetch_space_child_events`
+      (lib.rs:1596, pre-existing) was already built the same way, for the same underlying reason its own
+      doc comment gives ("the local cache only reflects a state write once the next background sync
+      happens to pick it up") — this pass's first attempt didn't take that warning seriously enough
+      for a case beyond the one it was originally written for, and a live falsification test caught it
+      before it shipped.
+
+      STORY ROOMS: `STORY_ROOM_MARKER_TYPE` = `im.barechat.story_room` (lib.rs:8473).
+      `ensure_story_room_impl` (lib.rs:8529) sends it AFTER `enable_encryption()` succeeds, deliberately
+      — state events are never megolm-encrypted regardless of a room's encryption state, so this has no
+      bearing on the marker's own visibility, but it preserves the invariant that a room
+      `find_own_story_room` can find via the marker is guaranteed to already be encrypted (FC #520): if
+      the marker were sent first and `enable_encryption()` then failed, a retried call could find and
+      return that half-set-up, unencrypted room via the marker. `find_own_story_room` (lib.rs:8502) and
+      `barechat_story_feed` (lib.rs:8818) both now scan via `room_has_type_marker` instead of bare
+      `room.room_type()`.
+
+      SPACES: `SPACE_ROOM_MARKER_TYPE` = `im.barechat.space_room` (lib.rs:1620). `barechat_create_space`
+      (lib.rs:4862) sends it right after `create_room` (no `enable_encryption()` step exists in that
+      function to order against — spaces aren't encrypted by this app). `room_to_json_async`
+      (lib.rs:1695) now computes `"is_space"` via `room_has_type_marker` instead of `room.is_space()`,
+      overwriting `room_to_json`'s own `room.is_space()`-based sync default (same pattern as the
+      pre-existing `is_archived` field) — this is the ONLY integration point that needed to change:
+      every Dart `BCRoom.isSpace` consumer (chat_list.dart, spaces_sidebar.dart, space_browser.dart,
+      chat_view.dart, room_store.dart, utils.dart, chat_controller.dart, models.dart — ~30 call sites)
+      reads that single JSON field, so none of them needed touching. `space_children_ids` (lib.rs:1607)
+      no longer re-checks `is_space` itself (its one caller already gates on the value
+      `room_to_json_async` just computed, avoiding a second redundant network round trip).
+
+      NOT migrated, deliberately: `room_directory.dart:470`'s public-room-SEARCH `room_type` field
+      (`isSpaceEntry = room['room_type']?.toString() == 'm.space'`). This is a structurally different
+      mechanism — the server's own `/publicRooms` chunk metadata for rooms this account may not even be
+      a member of yet, not this client's own synced room state — so a presence-based state-event marker
+      cannot retrofit it (this app cannot read a not-yet-joined room's state to check for the marker in
+      general, and the directory response is authoritative for potentially many rooms per request, not
+      one this client controls). Whether that badge is currently correct for a real search result
+      against this homeserver (it likely inherits the same "server never fills in the field" symptom,
+      since it's the same underlying `creation_content.type` this pass proved is dropped) was not
+      re-verified this pass — this is the same category of "different homeserver/different mechanism"
+      exclusion REQ-ROOM-035's own audit entry used for FC #268, and REQ-ROOM-012 (which already covers
+      that directory badge) is the requirement that owns it if it does need fixing, not this one.
+
+      Live proof, both against the real homeserver at 127.0.0.1:8449, exercising the REAL production
+      functions (not a reimplementation of their logic):
+      native/barechat_core/src/lib.rs `story_room_marker_req_room_044::
+      story_room_marker_resolves_for_fresh_session_and_other_members` (lib.rs:9778) — creates a real
+      story room via `ensure_story_room_impl`, then proves, in one deterministic scenario: (1) a FRESH
+      client/session for the room's own creator (brand-new `Client`/sqlite store, no prior local cache)
+      resolves the marker AND `find_own_story_room`'s real scan; (2) a genuinely separate account (an
+      invited viewer who joined after already syncing incrementally, never the creator) resolves the
+      SAME marker on the owner's room — the exact `barechat_story_feed` case that caught the local-cache
+      design's gap above; (3) FALSIFICATION, checked first: an ordinary room with no marker is not
+      misclassified as a story room by either the primitive or `find_own_story_room`'s real scan.
+      native/barechat_core/src/lib.rs `space_marker_req_room_044::
+      space_marker_resolves_via_room_to_json_for_creator_and_other_member` (lib.rs:9915) — the identical
+      three-way proof for Spaces, through `room_to_json_async`'s real `"is_space"` field rather than a
+      lower-level primitive, closing this pass's own prior "not re-verified end-to-end" flag on the
+      Spaces side.
+
+      Gates: `cargo build` in native/barechat_core clean (no new warnings). `cargo test --lib
+      req_room_044` — 2 passed, 0 failed. `cargo test --lib story_room_ownership_fc267` (REQ-ROOM-035's
+      own tests, re-run to confirm no regression from `find_own_story_room`'s changed scan) — 2 passed,
+      0 failed. No Dart files touched (the single Rust-side `room_to_json_async` change already covers
+      every Dart consumer — see above), so no `flutter analyze`/`flutter test` run for this fix.</evidence>
+    <gap></gap>
+  </story_room_type_detection_req_audit>
   <display_name_visible_to_other_users_req_audit ID="REQ-ROOM-037" VERDICT="missing">
     <evidence>Split out of REQ-ROOM-016 on 2026-08-27 (two-party-audit pass). No evidence exists
       of a genuinely second, independent account observing a room member's display name — every

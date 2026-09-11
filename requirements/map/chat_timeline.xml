@@ -19,6 +19,7 @@
     <actor>A user</actor>
     <action>sends a text message or views messages in a room</action>
     <goal>the message text appears and persists in the conversation without vanishing, and messages are ordered chronologically</goal>
+    <user_summary>See every text message stay in the conversation in the right order without vanishing.</user_summary>
     <verify>Send a text message in a room and navigate away, then return; verify the message appears exactly as sent with no missing or garbled text. Send a message from a device with poor connectivity; verify the message appears in the correct chronological order relative to other messages once delivered.</verify>
     <issues>#3, #13, #68, #139</issues>
   </display_text_messages_req>
@@ -26,6 +27,7 @@
     <actor>A user</actor>
     <action>selects and sends multiple files or images in one message action</action>
     <goal>all selected files are uploaded and delivered as a single message unit</goal>
+    <user_summary>Select several files at once and send them together as one message.</user_summary>
     <verify>Select 3 files (images, documents, etc.) and send them in one action; verify all files appear in the message and are deliverable on the recipient side.</verify>
     <issues>#4, #90</issues>
   </send_multiple_files_req>
@@ -33,6 +35,7 @@
     <actor>A user</actor>
     <action>attempts to send a message and the send operation fails</action>
     <goal>a failed or pending send is clearly indicated in the timeline and can be retried or recovered, while the timeline stays scrollable and readable</goal>
+    <user_summary>See exactly which sends failed and retry them, without the timeline locking up.</user_summary>
     <verify>Send a message with an intentional network failure (turn off connectivity); verify the message shows a distinct "failed" or "pending" status icon instead of silently disappearing. Restore connectivity; verify the message either resends automatically or offers a retry action that resends it. While the send is pending or failed, verify other messages in the timeline can still be scrolled and read.</verify>
     <issues>#195, #702</issues>
   </retry_failed_message_send_req>
@@ -40,6 +43,7 @@
     <actor>A user</actor>
     <action>marks a message or conversation as unread</action>
     <goal>a visual indicator shows which messages are unread</goal>
+    <user_summary>Mark chats as unread and see clearly which messages you haven't read yet.</user_summary>
     <verify>Mark a message as unread; verify a clear visual marker (e.g., a dot or highlight) appears in the timeline and room list.</verify>
     <issues>#5</issues>
   </mark_messages_unread_req>
@@ -47,6 +51,7 @@
     <actor>A user or moderator</actor>
     <action>deletes a message from the timeline</action>
     <goal>the deleted message is removed from the view and replaced with a deletion marker if needed</goal>
+    <user_summary>Delete a message and have it disappear from the conversation right away for everyone.</user_summary>
     <verify>Delete a message; verify it immediately disappears from the timeline. If deletion is attributed (shown as "deleted by"), verify the attribution is correct and remains stable even with many deletions.</verify>
     <issues>#27, #44, #221, #269, #149, #775, #2066</issues>
   </delete_messages_req>
@@ -54,6 +59,7 @@
     <actor>A user</actor>
     <action>taps a message to reply or quote it</action>
     <goal>the reply shows the original message context and links the two messages together</goal>
+    <user_summary>Reply to any message and see the original context linked clearly with your reply.</user_summary>
     <verify>Long-press or tap-and-hold a message to activate reply; the original message context appears in the reply composer. Send the reply; verify it links to and visually highlights the original message when tapped.</verify>
     <issues>#21, #28, #48, #67, #85, #103, #263</issues>
   </reply_to_messages_req>
@@ -61,6 +67,7 @@
     <actor>A user</actor>
     <action>sends a message and later views its delivery and read status, across sessions and devices</action>
     <goal>the user knows whether the message was delivered and which members have read it, with the read-receipt status updating in real time without a manual refresh</goal>
+    <user_summary>Know instantly who has read your message and when it was delivered, without needing to refresh.</user_summary>
     <verify>Send a message and open the message info; verify it shows delivery status (sent/delivered). Tap to see read receipts; verify a list of members who read it appears, with timestamps, including for older messages. On a second device showing the same sent message, have the recipient read it; verify the read-receipt badge updates within a few seconds, without the user backgrounding/foregrounding the app or manually refreshing.</verify>
     <issues>#71, #205, #225, #549, #1678, #1723, #2331, #2032, #970, #2563</issues>
   </view_read_status_req>
@@ -68,6 +75,7 @@
     <actor>A user</actor>
     <action>records a voice message and sends it, or plays back a voice message it sent</action>
     <goal>the voice message is recorded, encoded, sent, and can be played back locally with working audio controls at correct quality</goal>
+    <user_summary>Record a voice message, send it, and play it back with clear audio and working controls.</user_summary>
     <verify>Record a voice message by holding a button and speaking, then release to send; verify it appears in the timeline. Tap to play; verify audio plays from the device speaker, playback can be paused and resumed, and the audio is not garbled or silent.</verify>
     <issues>#15, #16, #33, #39, #592, #595, #2901, #3125</issues>
   </record_and_playback_voice_messages_req>
@@ -91,6 +99,7 @@
     <actor>A user</actor>
     <action>scrolls up in the timeline to view older messages</action>
     <goal>older messages load from the server and appear in chronological order without gaps</goal>
+    <user_summary>Scroll up to load older messages and see the full history in order without gaps.</user_summary>
     <verify>Scroll to the top of a room's message timeline; verify older messages load progressively. In a room with hundreds or thousands of messages and many non-message events, scroll up and verify no messages are missing or hidden. Load a previously-visited room; verify its history is accessible.</verify>
     <issues>#143, #176, #209, #216</issues>
   </load_message_history_req>
@@ -98,6 +107,7 @@
     <actor>A user</actor>
     <action>types a @ symbol or uses an autocomplete feature to mention another user</action>
     <goal>the mention inserts the user's display name (not user ID) and notifies the mentioned user</goal>
+    <user_summary>Mention someone by display name and make sure they get notified.</user_summary>
     <verify>Type "@" in a message to trigger mention autocomplete; select a user from the list; verify the display name (not raw user ID) appears in the message. Send the message; verify the mention pill shows the user's display name on a highlighted background (not the raw user ID) and the mentioned user receives a notification, even when switching between multiple accounts.</verify>
     <issues>#69, #214, #30</issues>
   </mention_users_in_messages_req>
@@ -105,6 +115,7 @@
     <actor>A system</actor>
     <action>displays a message with a special event type (m.notice, emote)</action>
     <goal>the message renders with appropriate formatting and styling for its type</goal>
+    <user_summary>See special message types like notices and emotes styled appropriately for what they are.</user_summary>
     <verify>Receive or send an m.notice message (bot notification) and an /me emote command; verify each renders with distinct visual styling (e.g., italics for emotes). Edit an emote message; verify markdown characters (like *) are not parsed as formatting.</verify>
     <issues>#118, #131</issues>
   </render_special_message_event_types_req>
@@ -112,6 +123,7 @@
     <actor>A user</actor>
     <action>pastes an image from clipboard into the message input, or receives a message with an image</action>
     <goal>the image is sent as a message attachment or auto-downloaded for viewing</goal>
+    <user_summary>Paste an image from your clipboard and have it sent as an attachment or opened automatically.</user_summary>
     <verify>Copy an image from another app and paste into the message input field; verify a preview appears and it sends as an attachment. In another message, enable auto-download and receive an image; verify it automatically downloads without user action. Tap to view the full image inline.</verify>
     <issues>#589, #590</issues>
   </paste_and_auto_download_images_req>
@@ -119,6 +131,7 @@
     <actor>A user</actor>
     <action>opens the details of a sent message</action>
     <goal>the user sees when the message was sent, delivered, and read by others</goal>
+    <user_summary>Open message details to see when it was sent, delivered and read.</user_summary>
     <verify>Long-press a message and tap "Message Info" or similar; verify timestamps are shown for sent, delivered, and read states. Verify the read timestamp updates if the recipient reads after you check.</verify>
     <issues>#531</issues>
   </view_message_timing_info_req>
@@ -126,6 +139,7 @@
     <actor>A user</actor>
     <action>uses a setting or gesture to change the size of displayed messages</action>
     <goal>message text scales to the preferred size without breaking layout</goal>
+    <user_summary>Adjust message text size to what suits you without breaking the layout.</user_summary>
     <verify>Open Settings and adjust message font size; return to the timeline and verify message text is larger or smaller as selected. Pinch-zoom on a message; verify it scales dynamically.</verify>
     <issues>#517</issues>
   </adjust_message_display_size_req>
@@ -133,6 +147,7 @@
     <actor>A user</actor>
     <action>types a slash command (e.g., /alias, /shrug, /lenny) in the message input</action>
     <goal>the command is recognized and executed or replaced with its output</goal>
+    <user_summary>Type slash commands like /shrug and see them run instantly.</user_summary>
     <verify>Type /lenny in a message input and send; verify it outputs the lenny face emoticon. Type /shrug and send; verify it outputs the shrug emoticon. Create and use a custom alias command; verify it executes.</verify>
     <issues>#163, #281, #245</issues>
   </use_slash_commands_in_messages_req>
@@ -140,6 +155,7 @@
     <actor>A user</actor>
     <action>receives a story message or media content in the timeline</action>
     <goal>the story displays with proper context and related metadata</goal>
+    <user_summary>Watch stories and media messages with their full context and metadata.</user_summary>
     <verify>Receive a story response; verify it shows the original story context (not just a timezone/language hint) in the response. View a redacted story; verify it no longer appears as an empty placeholder.</verify>
     <issues>#276, #277, #265, #275</issues>
   </view_story_and_media_messages_req>
@@ -147,6 +163,7 @@
     <actor>A user on mobile</actor>
     <action>swipes on a message to trigger reply, or performs other gestures (scrolling, long-press) that should not trigger it</action>
     <goal>a deliberate left swipe opens the reply composer with clear visual feedback, while ordinary scrolling or unrelated gestures do not open it unintentionally</goal>
+    <user_summary>Swipe left on any message to reply, with clear feedback and no accidental triggers while scrolling.</user_summary>
     <verify>Swipe left on a message with a clear horizontal gesture; verify a reply composer opens with the original message shown and visual feedback (ripple or animation) appears during the swipe. Perform a vertical scroll and a plain long-press without swiping; verify neither of these opens the reply composer.</verify>
     <issues>#505, #957, #2163</issues>
   </interact_messages_via_swipe_req>
@@ -154,6 +171,7 @@
     <actor>A user</actor>
     <action>types a message and then rotates the device</action>
     <goal>the message text in the input field is preserved across rotation</goal>
+    <user_summary>Keep what you're typing when you rotate the screen — nothing gets lost.</user_summary>
     <verify>Type a partial message in the input field. Rotate the device; verify the message text remains in the input field and is not cleared.</verify>
     <issues>#111</issues>
   </clear_message_input_on_rotation_req>
@@ -161,6 +179,7 @@
     <actor>User</actor>
     <action>Opens a chat room, or scrolls to load message history, including in rooms with large histories</action>
     <goal>Messages load and display without errors or blank screens, and scrolling through large histories is fast and smooth without stuttering</goal>
+    <user_summary>Open any chat and scroll through even large histories smoothly without blank screens or stutter.</user_summary>
     <verify>Open a room with existing messages; verify the message list populates without "Unable to load timeline" errors. Scroll up to load older messages and confirm they appear. Open a room with 1000+ messages and scroll to the top; verify messages load without stuttering or long pauses.</verify>
     <issues>#721, #753, #763, #789, #794, #799, #802, #1466, #1469, #1499, #1557, #20, #1681, #1715, #1598</issues>
   </load_timeline_from_server_req>
@@ -168,6 +187,7 @@
     <actor>User on Android or Linux</actor>
     <action>Tap a voice message attachment in the timeline to play audio</action>
     <goal>Audio plays through the device speaker or connected earbuds, including bridged and alternate-format messages</goal>
+    <user_summary>Play voice messages through your speaker or earbuds, even from bridged chats.</user_summary>
     <verify>In a room with voice messages (including WhatsApp-bridged and Element-sent), tap each to play. Verify sound plays through device speaker and Bluetooth earbuds without crashes or playback errors.</verify>
     <issues>#603, #612, #713, #797, #926, #928, #964, #966, #1000, #1472, #1586</issues>
   </play_voice_messages_from_timeline_req>
@@ -192,6 +212,7 @@
     <actor>User</actor>
     <action>Tap a video message in the timeline to view or play it</action>
     <goal>Video messages open and play with synced audio and video across a range of file sizes and formats, including large files that would otherwise trigger an out-of-memory error</goal>
+    <user_summary>Tap any video message and watch it play with synced sound, even large files that used to run out of memory.</user_summary>
     <verify>Send and receive a video message; tap it to view; verify it opens and plays with synced audio and video. Tap a large video (50MB+); verify it opens and plays instead of failing with an out-of-memory error.</verify>
     <issues>#929, #960, #975</issues>
   </display_and_play_video_messages_req>
@@ -199,6 +220,7 @@
     <actor>User</actor>
     <action>View a message that contains a forwarded message tag (tg-forward) from a bridge</action>
     <goal>The forwarded tag renders visibly in the message display without missing content</goal>
+    <user_summary>See forwarded messages clearly marked without losing their content.</user_summary>
     <verify>Receive a tg-forward-tagged message from a Telegram bridge; verify a "Forwarded" label appears above the message body and the original forwarded text is fully visible, not truncated or shown as a raw tg-forward tag.</verify>
     <issues>#655, #730</issues>
   </render_forwarded_messages_in_timeline_req>
@@ -206,6 +228,7 @@
     <actor>User with permission</actor>
     <action>Pins, unpins, or views pinned messages in a room, or follows a link to a reply or pinned message</action>
     <goal>Pinning highlights a message and unpinning removes the highlight immediately, a pinned message that is later redacted automatically unpins or hides, and reply/pin links navigate to the correct message without error</goal>
+    <user_summary>Pin important messages to highlight them, unpin to clear them, and tap pinned links to jump straight to the message.</user_summary>
     <verify>Pin a message from another user; verify a pin highlight/badge appears. Unpin the message; verify the highlight disappears immediately, with no typo in the confirmation text. Pin a message and then have it redacted; verify it auto-unpins (or its highlight is removed) and it no longer appears in the pinned list. Click a reply or pin link; verify it navigates to the correct message without an error dialog.</verify>
     <issues>#649, #658, #714, #729, #2078, #2085, #2004</issues>
   </manage_pinned_messages_in_chat_req>
@@ -213,6 +236,7 @@
     <actor>User</actor>
     <action>Send a message while offline or with no internet, or copy a message from another room and send it</action>
     <goal>Sent message appears in the timeline even without internet, and copied messages send without user interaction</goal>
+    <user_summary>See messages you sent while offline appear in the chat and get delivered automatically when you're back online.</user_summary>
     <verify>Turn off network, send a voice or text message, verify it appears in the local timeline. Turn network back on and confirm it sends. Copy a message from another room and paste/send; verify it appears without extra confirmations.</verify>
     <issues>#630, #631, #760</issues>
   </display_sent_messages_when_offline_req>
@@ -227,6 +251,7 @@
     <actor>User who sent one or more messages while offline</actor>
     <action>Regains network connectivity while the app keeps running, or restarts the app after connectivity returns</action>
     <goal>Every message queued while offline is actually delivered, exactly once each, in the order composed — both if connectivity returns while the app keeps running, and if the app is restarted (cleanly or via a kill) before connectivity returns</goal>
+    <user_summary>Have every message you queued while offline delivered automatically once you're back online, in order and without duplicates.</user_summary>
     <verify>Take the app offline, send three text messages in the same room, and confirm they render locally as unsent/pending, in order. Restore connectivity while the app keeps running; verify all three are delivered to the server within a reasonable time, exactly once each. Repeat, but this time kill and relaunch the app (network still down) before restoring connectivity; verify the three pending messages are still present locally after relaunch, and still deliver once connectivity returns.</verify>
     <issues>BareChat</issues>
   </resend_queued_offline_messages_on_reconnect_req>
@@ -238,6 +263,7 @@
     <actor>User who just pressed send/Enter on a message</actor>
     <action>The app process is killed (SIGKILL, e.g. OS OOM-kill or force-stop) before the send's HTTP request completes</action>
     <goal>The message is not silently lost: on relaunch it is either still queued locally for retry/manual resend, or restored as a draft in the composer — never simply gone with no trace on the sender's device</goal>
+    <user_summary>Never lose a message you hit send on, even if the app is killed mid-send — it will still be there or delivered after restart.</user_summary>
     <verify>Compose a message, press Enter/send, and immediately SIGKILL the app process before the send could plausibly have reached the server (confirm server-side via `/messages` that it did not arrive). Relaunch the app. Verify the message reappears — as a pending/failed send in the room timeline, or as a restored composer draft — rather than vanishing with no trace on both the timeline and the composer.</verify>
     <issues>BareChat</issues>
   </preserve_message_on_kill_mid_send_req>
@@ -245,6 +271,7 @@
     <actor>User</actor>
     <action>Type a message and send it using the Send button or Enter key, including in rapid succession; delete an unsent draft</action>
     <goal>Send button appears and works, Enter key can send (including on iOS), drafts can be deleted, and sending several messages back-to-back delivers all of them</goal>
+    <user_summary>Type and send messages reliably with a working Send button and Enter key, even on iOS, and clear drafts when you don't need them.</user_summary>
     <verify>Type a message and verify the Send button is visible and clickable. Set "Send on Enter" and press Enter to send; on iOS, verify enabling Send on Enter makes the Enter key send instead of inserting a newline. Begin typing then delete the unsent message; verify delete action completes. Send 10 messages in rapid succession; verify the app remains responsive and does not hang.</verify>
     <issues>#632, #711, #752, #944, #1777, #1691, #2784</issues>
   </compose_message_and_send_req>
@@ -252,6 +279,7 @@
     <actor>User</actor>
     <action>Double-tap an image or view a WebP image thumbnail in the timeline</action>
     <goal>Images zoom on double-tap and WebP thumbnails maintain correct aspect ratio</goal>
+    <user_summary>Double-tap any image to zoom in and see WebP thumbnails at the correct shape.</user_summary>
     <verify>Double-tap a landscape image in the timeline and verify zoom-in animation. View a WebP image thumbnail and verify it displays as landscape if the original is landscape, not stretched to square.</verify>
     <issues>#665, #1559, #2242</issues>
   </interact_with_images_in_timeline_req>
@@ -259,6 +287,7 @@
     <actor>iOS user</actor>
     <action>Configure a setting to always show message timestamps</action>
     <goal>Each message displays a timestamp regardless of scroll position or message grouping</goal>
+    <user_summary>Always see when each message was sent, no matter how you scroll or how messages are grouped.</user_summary>
     <verify>Open Settings and enable "Always Show Timestamps" (if available). View the timeline and verify every message displays its time, not just on hover.</verify>
     <issues>#1590</issues>
   </always_display_message_timestamps_req>
@@ -266,6 +295,7 @@
     <actor>User</actor>
     <action>Read older messages while new messages arrive in the timeline</action>
     <goal>Timeline does not auto-scroll to newest message unless user is already at the bottom</goal>
+    <user_summary>Stay where you're reading when new messages arrive — the timeline only jumps to the bottom if you were already there.</user_summary>
     <verify>Scroll to old messages in a busy room. Have someone send a new message. Verify the timeline does not jump to the bottom, staying on the old messages you were reading.</verify>
     <issues>#1522</issues>
   </prevent_auto_scroll_on_new_messages_req>
@@ -273,6 +303,7 @@
     <actor>User</actor>
     <action>Open a newly created direct message or room</action>
     <goal>The first message appears in the timeline immediately</goal>
+    <user_summary>See your first message appear in a brand-new chat the moment you send it.</user_summary>
     <verify>Create a new DM or room, send a message immediately. In a fresh client instance, open that room and verify the first message displays without being missed.</verify>
     <issues>#1645</issues>
   </display_first_message_in_new_chat_req>
@@ -280,6 +311,7 @@
     <actor>Desktop user</actor>
     <action>Send a message, then press a key combination to edit the last message (web/desktop)</action>
     <goal>Last sent message can be edited from the keyboard without selecting it</goal>
+    <user_summary>Press Up to instantly edit your last message without hunting for it.</user_summary>
     <verify>On web or desktop, send a message. Press the configured edit-last-message key (e.g., up arrow). Verify the message text appears in the composer for editing.</verify>
     <issues>#723</issues>
   </edit_last_message_on_key_up_req>
@@ -287,6 +319,7 @@
     <actor>A user</actor>
     <action>Selects text within a message (desktop click-drag, mobile long-press, or a message's options menu) and copies it, including code blocks and a whole message or matrix handle/alias</action>
     <goal>The selected text — partial, whole-message, or a code block — is copied to the clipboard and pastes elsewhere with the expected content preserved</goal>
+    <user_summary>Select any part of a message — or a whole code block — and copy it to keep formatting intact.</user_summary>
     <verify>On desktop, click-and-drag to select partial text in a message; verify the text highlights and a context menu with a copy option appears. On mobile, long-press to select text; verify a menu with copy and other options appears, and partial selection (not just the whole message) works. Use the message options menu to copy a whole message or a user's matrix handle/alias; paste into another app and verify the text matches exactly. Copy a code block from a message in the browser; paste it and verify the code text is retrieved, not empty or truncated.</verify>
     <issues>#598, #980, #202, #552, #53, #55</issues>
   </select_and_copy_text_in_messages_req>
@@ -294,6 +327,7 @@
     <actor>User</actor>
     <action>Open a message detail sheet or bottom sheet (e.g., reactions, options)</action>
     <goal>The sheet opens over the timeline and, once dismissed, leaves the timeline scrolled where it was</goal>
+    <user_summary>Open message details or reaction sheets over the timeline and return to exactly where you were when you close them.</user_summary>
     <verify>Tap a message to open its options sheet. Tap the back button or outside the sheet to close it. Verify the sheet closes and the timeline is visible again without errors.</verify>
     <issues>#644</issues>
   </display_and_close_message_sheets_req>
@@ -301,6 +335,7 @@
     <actor>Desktop user</actor>
     <action>Hover over a message or long-press on mobile</action>
     <goal>Selection checkboxes or icons appear on hover to allow bulk operations</goal>
+    <user_summary>Hover or long-press a message to reveal selection controls for bulk actions.</user_summary>
     <verify>Hover over a message on desktop and verify a checkbox or selection icon appears. Use it to select multiple messages for bulk actions (delete, forward, etc.).</verify>
     <issues>#771, #923, #1596, #2075</issues>
   </show_selection_icons_on_message_hover_req>
@@ -308,6 +343,7 @@
     <actor>User</actor>
     <action>Send a reply to a message in the timeline</action>
     <goal>The reply preview (quoted message) displays in the correct color for light/dark theme</goal>
+    <user_summary>Read reply previews in the right colours for light or dark mode.</user_summary>
     <verify>Send a reply to a message. Verify the quoted message preview displays in a readable color (not invisible or wrong contrast) in both light and dark modes.</verify>
     <issues>#968</issues>
   </fix_reply_preview_color_in_timeline_req>
@@ -315,6 +351,7 @@
     <actor>A user reading a conversation</actor>
     <action>Opens a room, waits for new messages to arrive, or unlocks the device after leaving the room open while the device was locked</action>
     <goal>See all messages displayed in chronological order without data loss, corruption, or missed arrivals, and without the message list visibly flickering</goal>
+    <user_summary>Scroll through every message in order without missing messages or flicker.</user_summary>
     <verify>Open a room with 100+ message history. Scroll up to load earlier messages and down to newer messages. Verify no messages are duplicated, missing, or reordered. Send a message before sync completes—verify it lands in the correct position after sync finishes. Lock the device while a room is open; have another user send a message; unlock the device and verify the new message appears in the timeline without a manual refresh. Keep the app open and actively receiving messages for 5 minutes; verify the message list does not visibly flicker or repaint beyond the normal arrival of new messages.</verify>
     <issues>#1687, #1704, #1770, #1776, #1795, #1912, #1928, #2017, #2089, #2106, #2243, #1782, #1848, #2290, #1724, #2347, #1834, #1801, #1819, #1467, #1527, #1680, #685, #1871</issues>
   </load_and_display_messages_in_timeline_req>
@@ -322,6 +359,7 @@
     <actor>A user interacting with modern Matrix message features</actor>
     <action>View messages with image captions, spoiler content, and special emoji sequences</action>
     <goal>See message captions rendered, spoilers hidden until clicked, and emoji displayed at correct size</goal>
+    <user_summary>See image captions, hidden spoilers and emoji shown at the right size.</user_summary>
     <verify>Send a message with an image caption (MSC2530). Verify caption appears below or with the image. Send a spoiler message. Verify spoiler content is hidden and clickable to reveal. Send text with three Hiragana characters. Verify they display at normal size, not enlarged.</verify>
     <issues>#1705, #2246, #1790, #2031, #270</issues>
   </support_captions_emoji_and_special_content_req>
@@ -329,6 +367,7 @@
     <actor>A user clicking links in messages</actor>
     <action>Click or interact with links, geo URIs, and email addresses in message text</action>
     <goal>http links open in the browser, geo: URIs open the map application, email addresses are recognized without breaking adjacent URLs, and right-click copy works on links</goal>
+    <user_summary>Tap links to open them in the browser, maps for geo links, and copy any link with a right-click — with emails and URLs kept intact.</user_summary>
     <verify>Send messages with http links, geo: URIs, and email addresses in text. Right-click a link and verify copy option appears and works. Click a geo: URI and verify it opens the map application. Send text with email addresses and verify URLs in the same message are not mangled by the @ character.</verify>
     <issues>#1945, #2210, #2444, #1762</issues>
   </handle_links_and_uris_in_message_text_req>
@@ -336,6 +375,7 @@
     <actor>A user reading conversations with multiple participants</actor>
     <action>View a message from another user or check the unread message count</action>
     <goal>Long or Unicode user names display in full without overflow, bridge bot names are hidden in DMs, unread count badges stay fully visible on narrow screens, and message timestamps track the device's current UTC offset</goal>
+    <user_summary>Read full long or Unicode names without cut-off, see unread counts clearly on narrow screens, and get timestamps that match your current time zone.</user_summary>
     <verify>Send messages from accounts with very long user names or Unicode characters. Verify the name displays in full without overflow. In a DM marked as such, verify bridge bot names are hidden and only the user name and icon appear. On a narrow screen, verify the unread message count badge is fully visible in the room list. Check message timestamps display the correct UTC offset from the locale at app startup, and update to the new offset without requiring an app restart when the device timezone changes.</verify>
     <issues>#1954, #1774, #2116, #1911, #2306, #2120, #2327</issues>
   </display_user_names_avatars_and_unread_counts_req>
@@ -343,6 +383,7 @@
     <actor>A user jumping to older messages or scrolling through history</actor>
     <action>Click a link to an older message or scroll to load more message history</action>
     <goal>Links to history work reliably, scrolling does not jump unexpectedly, and dark mode image text is readable</goal>
+    <user_summary>Follow links into history reliably, scroll without unexpected jumps, and read image captions clearly in dark mode.</user_summary>
     <verify>Click a link to jump to a message 50+ messages up in history. Click it again and verify it jumps to the same message again (not just once). Scroll down from an old message when more messages are being loaded. Verify the view does not jump to the bottom before all messages are loaded. Send a message with an image in dark mode. Verify text overlaid on the image is readable and does not blend into the background.</verify>
     <issues>#2346, #2029, #101, #1657</issues>
   </navigate_and_scroll_through_message_history_req>
@@ -357,6 +398,7 @@
     <actor>A user in a chat</actor>
     <action>Selects a file or video, or records a video, and sends it as an attachment</action>
     <goal>The file or video is transmitted and can be downloaded or played by recipients without error messages</goal>
+    <user_summary>Send a file or video and have the recipient open or play it without errors.</user_summary>
     <verify>Send various file types and a video file; download or play them on a receiving device and confirm successful retrieval with correct content, with no error messages appearing (e.g., no silently-inserted error text in place of the file, no "error sending" failures).</verify>
     <issues>#2984, #2900, #2462</issues>
   </send_files_in_messages_req>
@@ -364,6 +406,7 @@
     <actor>A user in a chat</actor>
     <action>Edits an already-sent message, replies to a specific message, or forwards a message to another room or user</action>
     <goal>Edits are saved and propagate to all clients, replies are threaded beneath the quoted original text, and forwards deliver the original content (including formatting, media, and spoiler state) to the destination</goal>
+    <user_summary>Edit sent messages, reply with quoted context, and forward messages with all formatting, media and spoilers intact.</user_summary>
     <verify>Open a sent message in edit mode, change the text, and confirm the send button appears and the edit is saved and appears on all clients; press back or swipe to exit edit mode and confirm the original message text is not lost from the composer. On iOS, double-tap a message and confirm the edit option appears. Reply to a message and confirm the reply is threaded and shows the quoted text, and that the reply mention does not flicker on send. Forward a message (including one with spoiler content, or with an image attachment) to another room or user and confirm it arrives with the original content and formatting intact, with spoiler state preserved rather than revealed.</verify>
     <issues>#2595, #2535, #650, #2862, #2571, #3275, #227, #1926, #507, #1806, #1950, #1943, #1949, #2019, #2082, #1964, #288</issues>
   </edit_reply_and_forward_messages_req>
@@ -371,6 +414,7 @@
     <actor>A user in a chat who writes right-to-left text</actor>
     <action>Types and composes a message in RTL script (Arabic, Hebrew, etc.)</action>
     <goal>RTL scripts display right-to-left in both the composer and the timeline, with sentence-final punctuation at the left end of the line and embedded English words or numbers reading left-to-right within the line</goal>
+    <user_summary>Write and read messages in Arabic or Hebrew with correct right-to-left layout, punctuation and mixed English words included.</user_summary>
     <verify>Compose and send a message in Arabic or Hebrew script; verify it displays right-to-left in both the composer and the timeline, with sentence-final punctuation at the left end of the line, and an embedded English word or number reading left-to-right inside the right-to-left sentence.</verify>
     <issues>#2505</issues>
   </compose_rtl_text_req>
@@ -378,6 +422,7 @@
     <actor>A user viewing messages in a chat</actor>
     <action>Views messages containing formatting: bold, italic, code, links, markdown, spoilers, strikethrough, footnotes, HTML tags, and mixed content</action>
     <goal>Text formatting renders according to its encoding — bold, italic, code, links, spoilers, strikethrough, and bullet points render visually rather than as literal source — and special characters (&lt;, &gt;, @) display as characters rather than being misinterpreted</goal>
+    <user_summary>See bold, italic, code, spoilers and bullet points rendered as intended, with special characters shown correctly.</user_summary>
     <verify>Send messages with bold/italic/code/links/spoilers/inline-code-with-gt-lt/HTML-b-tags/strikethrough/markdown tables/footnotes, and a link followed by two line breaks; confirm: bold, italic, code blocks, bullet points, strikethrough, and line breaks all render visually rather than as raw tags or asterisks; the link stays clickable and formatted as a link even after the line breaks; code snippets show &lt; and &gt; as literal characters; spoiler text is hidden until tapped, with the reveal not blocked by underlying link underlines; the message author's name stays readable above a quoted reply; font size in formatted text matches plain text and follows the user's font-size setting; and a long message can be expanded with a "Show More" button instead of running off-screen.</verify>
     <issues>#2501, #2506, #2468, #2578, #2728, #2731, #2745, #2754, #2918, #2923, #3023, #3036, #3209, #3173, #3140, #3224, #2565, #2899, #2445, #562, #1662, #1816, #1818, #1996, #2014, #2393, #2370, #2323, #2084, #2411, #2239</issues>
   </render_message_formatting_req>
@@ -385,6 +430,7 @@
     <actor>A user viewing messages in a chat</actor>
     <action>Views message timestamps and mentions of users</action>
     <goal>Timestamps display in the user's preferred format, and mentions include the m.mentions field in the underlying Matrix event</goal>
+    <user_summary>See timestamps in your preferred format and mentions that correctly notify the person.</user_summary>
     <verify>View messages and confirm timestamps can be displayed in Discord style; send a mention and verify the m.mentions field is included in the event; confirm mentions with invalid syntax are either fixed or reported</verify>
     <issues>#2680, #2945</issues>
   </timestamp_and_mention_in_messages_req>
@@ -392,6 +438,7 @@
     <actor>A user in a chat</actor>
     <action>Shares their location as a one-off pin, starts sharing a live location that keeps updating for a chosen duration, or receives a location from another user</action>
     <goal>Location data is transmitted and displayed without OpenStreetMap policy violations and without access errors, and a shared live location continues to update on recipients' screens for the chosen duration instead of freezing at the first position</goal>
+    <user_summary>Share your current location or a live-updating location that recipients can follow without map errors.</user_summary>
     <verify>Share location from the chat composer; verify it appears as an embedded map in the timeline; receive a location from another user and confirm it displays; ensure no OpenStreetMap 403 errors appear. Start sharing a live location for a set duration (e.g. 15 minutes); verify the recipient's map marker moves as the sender's position changes during that window, and verify sharing stops once the duration elapses.</verify>
     <issues>#2706, #2570, #3279</issues>
   </share_location_in_messages_req>
@@ -399,6 +446,7 @@
     <actor>A user in a chat</actor>
     <action>Composes a message and chooses to send it at a later time</action>
     <goal>The message is queued and sent at the scheduled time</goal>
+    <user_summary>Schedule a message to send later and have it delivered at the exact time you chose.</user_summary>
     <verify>Compose a message, select Send Later, choose a time in the future; confirm the message sends at that time and appears in the timeline</verify>
     <issues>#2686, #3264</issues>
   </schedule_message_sending_req>
@@ -406,6 +454,7 @@
     <actor>A user in a chat</actor>
     <action>Navigates the timeline by scrolling, gestures, or keyboard; interacts with the chat view</action>
     <goal>Gestures (back, swipe) work intuitively; expanded elements stay open while scrolling; timestamps and sender names display; the user can close the chat or return to list</goal>
+    <user_summary>Move through the timeline with swipes and gestures that feel natural, with timestamps and names in place.</user_summary>
     <verify>Open a chat with expanded details or emoji picker; scroll and confirm the element stays expanded; try swipe-left to reply and swipe-right to close; press Esc on desktop and confirm chat closes; click a group link for the same group and confirm it opens without looping; scroll through a large timeline and confirm long bot messages are capped to a fixed preview height (e.g., collapsing after roughly 10 lines) with a control to expand, rather than stretching to fill the screen; confirm unverified device warnings can be hidden via feature flag</verify>
     <issues>#2556, #2652, #2709, #2729, #3017, #2461, #2820, #3146, #3282, #1591, #2010, #2160</issues>
   </timeline_layout_and_navigation_req>
@@ -424,13 +473,15 @@
     <actor>A user in a chat with the on-screen keyboard visible</actor>
     <action>Uses the Android system back gesture while composing a message</action>
     <goal>The back gesture closes the chat (returns to the room list), not merely dismissing the keyboard first</goal>
+    <user_summary>Use the back gesture while typing and see the keyboard dismiss first; a second back takes you back to the chat list.</user_summary>
     <verify>With the on-screen keyboard visible in a chat, use the Android back gesture and confirm the chat closes rather than only dismissing the keyboard.</verify>
-    <issues></issues>
+    <issues>BareChat</issues>
   </back_gesture_keyboard_precedence_req>
   <media_upload_and_format_support_req ID="REQ-CHAT-049" ISSUES="3" OPEN="3">
     <actor>A user sending media in a chat</actor>
     <action>Uploads images, videos, or other media; the system validates and processes files</action>
     <goal>Media uploads of several images in quick succession finish without stalling, invalid files are rejected with a specific error message identifying the problem, and modern formats such as AVIF are accepted</goal>
+    <user_summary>Upload several images at once without stalling, get clear errors for bad files, and use modern formats like AVIF.</user_summary>
     <verify>Upload a non-image file as wallpaper and confirm a clear validation error appears (not generic error); upload several images in quick succession and confirm performance is acceptable since v2.4.0; send images in AVIF format and confirm they are supported</verify>
     <issues>#2533, #2835, #3114</issues>
   </media_upload_and_format_support_req>
@@ -438,6 +489,7 @@
     <actor>A user in a chat with E2E encryption</actor>
     <action>Initiates device verification and cancels or completes it</action>
     <goal>Cancelling or failing a device-verification attempt shows a specific, human-readable status message instead of a blank screen or a raw technical error</goal>
+    <user_summary>If device verification fails or you cancel, see a clear human explanation instead of a blank error.</user_summary>
     <verify>Start device verification with another session and cancel it; verify the UI displays the text "Verification cancelled" rather than closing silently. Force a verification failure (e.g., a mismatched emoji confirmation); verify the UI shows a specific message describing the failure (e.g., "Verification failed: keys did not match") rather than a blank screen or a raw stack trace.</verify>
     <issues>#2466, #2470, #2522</issues>
   </verify_device_in_messages_req>
@@ -445,6 +497,7 @@
     <actor>A user in a multi-language chat</actor>
     <action>Selects a language for the app or initiates message translation</action>
     <goal>Messages are translated in-app; localization respects user language choice</goal>
+    <user_summary>Translate messages right inside the app in your chosen language.</user_summary>
     <verify>Set app language to non-English; verify UI strings and message content are translated; use the translate feature in a message and confirm translation appears in the timeline</verify>
     <issues>#2603, #3080</issues>
   </translate_messages_req>
@@ -452,6 +505,7 @@
     <actor>A developer or advanced user</actor>
     <action>Sends custom state events from the client</action>
     <goal>The client allows sending well-formed custom state events to the room</goal>
+    <user_summary>Send custom state updates to a room when your workflow or integration needs them.</user_summary>
     <verify>From the app, send a custom state event (e.g., via a developer menu or advanced composer); verify it arrives in the room and other clients can receive it</verify>
     <issues>#2542</issues>
   </custom_state_event_support_req>
@@ -459,6 +513,7 @@
     <actor>A user with multiple accounts</actor>
     <action>Sets up message backup and history recovery on a second device or account</action>
     <goal>Chat history is backed up and recoverable without errors</goal>
+    <user_summary>Back up your chat history and recover it on another device or account, without losing any messages.</user_summary>
     <verify>Set up chat backup on a second account; restore it and confirm chat history is recovered; test with multiple accounts on the same device</verify>
     <issues>#2630</issues>
   </message_persistence_and_backup_req>
@@ -466,6 +521,7 @@
     <actor>A user in a chat</actor>
     <action>Selects an image to send and chooses to edit it before sending</action>
     <goal>The user can crop, rotate, or draw on the image before sending</goal>
+    <user_summary>Crop, rotate or draw on a photo before you hit send.</user_summary>
     <verify>Select an image from the composer; access the image editor; crop and rotate; confirm the edited image is sent in the timeline</verify>
     <issues>#3048</issues>
   </pre_send_image_editing_req>
@@ -473,6 +529,7 @@
     <actor>A user in a chat</actor>
     <action>Creates a poll message or votes on an existing poll in the timeline</action>
     <goal>Polls are created, displayed, and votes are recorded without errors</goal>
+    <user_summary>Create polls and vote on them without errors.</user_summary>
     <verify>Create a new poll in a chat with multiple answer options. Verify it displays as a poll with voting buttons. Vote on the poll and verify the vote is recorded and displayed to all participants.</verify>
     <issues>#292</issues>
   </support_polls_in_messages_req>
@@ -480,6 +537,7 @@
     <actor>A user in a chat</actor>
     <action>Sends a message containing a URL or receives a message with link preview</action>
     <goal>Links display with preview cards (title, description, image) without OpenStreetMap errors</goal>
+    <user_summary>See links unfurl into neat preview cards with title, description and image.</user_summary>
     <verify>Turn on Settings -&gt; Media -&gt; "Show link previews" (off by default, so no link is fetched until the user asks for it). Send a message with a URL to a website. Verify a preview card appears with the page title and description. Receive a message with multiple links and verify each link shows its own distinct preview card matching its title, description, and image, with no preview missing or mixed up between links. Verify no 403 errors occur. Then turn the setting back off and verify a message with a link shows the muted "Show preview" hint row instead of a card, and that tapping that row reveals a card for that one message only.</verify>
     <issues>#583, #3075</issues>
   </handle_link_previews_in_messages_req>
@@ -487,6 +545,7 @@
     <actor>A user in a chat</actor>
     <action>Configures a toggle or setting to hide certain system events from the timeline</action>
     <goal>Account events and unnecessary join/leave notices can be hidden, reducing visual clutter</goal>
+    <user_summary>Hide system join/leave noise and keep your timeline focused on real messages.</user_summary>
     <verify>Enable "Hide Account Events" toggle in settings. Return to a chat and verify account-related events (login, logout, device events) do not appear. Verify join/leave events for profile updates are hidden when toggled.</verify>
     <issues>#765</issues>
   </filter_system_events_in_timeline_req>
@@ -494,6 +553,7 @@
     <actor>A user in a chat</actor>
     <action>Creates a thread from an existing message or replies within a thread</action>
     <goal>Threads are created from messages, replies are organized in a thread view, and thread scroll position is preserved</goal>
+    <user_summary>Start a thread from any message and keep replies organised with scroll position preserved.</user_summary>
     <verify>Right-click a message and select "Start a thread" or similar. Verify a thread opens with the original message as context. Reply in the thread and verify replies nest under the thread. Navigate away and back; verify scroll position in the thread is restored. Verify a feature to list all threads is accessible.</verify>
     <issues>#2126, #2874, #3037</issues>
   </support_message_threading_req>
@@ -501,6 +561,7 @@
     <actor>A user in a chat</actor>
     <action>Waits for a message while another user is typing</action>
     <goal>A visual indicator with animation shows that another user is typing</goal>
+    <user_summary>See who is typing right now with a smooth animated indicator.</user_summary>
     <verify>Open a chat with another active user. Have them start typing. Verify a typewriter animation or animated dots appear showing "[User] is typing...". Verify the animation stops when they finish or send the message.</verify>
     <issues>#2850</issues>
   </display_typing_indicators_req>
@@ -508,6 +569,7 @@
     <actor>A user in a chat</actor>
     <action>Views messages from other users and their presence status</action>
     <goal>User presence status (online, away, offline) is displayed in the timeline or sender information</goal>
+    <user_summary>See at a glance whether someone is online, away or offline right in the timeline.</user_summary>
     <verify>Open a chat with multiple users. Verify each sender shows their current presence status (online/away/offline). Change presence on another device and verify the status updates in the timeline.</verify>
     <issues>#3213</issues>
   </display_user_presence_in_messages_req>

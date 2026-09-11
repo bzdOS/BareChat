@@ -119,7 +119,7 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
     final sending = _sending != null;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.shareTargetPageTitle),
+        title: Semantics(header: true, child: Text(l10n.shareTargetPageTitle)),
         leading: IconButton(
           tooltip: l10n.cancel,
           icon: const Icon(Icons.close),

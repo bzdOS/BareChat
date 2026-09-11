@@ -19,5 +19,8 @@
       "mcp__hubd__hub_recall",
       "mcp__hubd__hub_whatsnew"
     ]
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "sonnet"
   }
 }

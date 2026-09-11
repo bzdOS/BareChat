@@ -19,6 +19,7 @@
     <actor>End user</actor>
     <action>Select preferred app language and view all UI text translated</action>
     <goal>User can choose their preferred language and see the entire UI translated without hard-coded strings</goal>
+    <user_summary>Switch the whole app to your preferred language instantly.</user_summary>
     <verify>Open Settings &gt; Language and select a different language; verify all UI text (buttons, menus, dialogs, sign-in screens) appears in that language without requiring app restart</verify>
     <issues>#253, #946, #1994, #2147, #2134, #2135, #3150, #3059</issues>
   </provide_language_selection_req>
@@ -26,6 +27,7 @@
     <actor>End user in right-to-left language region</actor>
     <action>Use app in Arabic, Hebrew, or other RTL language</action>
     <goal>Text direction, alignment, and UI layout automatically adapt to RTL rendering requirements</goal>
+    <user_summary>Use the app in Arabic or Hebrew and have layout and text direction adapt automatically.</user_summary>
     <verify>Switch app language to Arabic or Hebrew; verify message text flows right-to-left, the timestamp sits at the left end of each message row and the sender name at the right, the back arrow points right, and the chat list slides in from the right edge</verify>
     <issues>#63, #132, #157, #930</issues>
   </support_rtl_text_rendering_req>
@@ -33,6 +35,7 @@
     <actor>End user</actor>
     <action>View dates and times in messages and UI</action>
     <goal>Dates, times, and clock formats display in the format appropriate for user's locale and region</goal>
+    <user_summary>See dates and times formatted for your locale and region.</user_summary>
     <verify>Change device locale to a different region (e.g., from US to Germany to France); open chat history and verify timestamps display in regional format (e.g., DD.MM.YYYY vs MM/DD/YYYY), and clock display respects 12/24-hour format preference</verify>
     <issues>#94, #2148</issues>
   </format_dates_times_per_locale_req>
@@ -40,6 +43,7 @@
     <actor>End user in non-Latin script regions</actor>
     <action>Type messages using native keyboard input and view text in their script</action>
     <goal>Keyboard input methods accept native character input, characters render without corruption, and spellcheck respects the user's language</goal>
+    <user_summary>Type in any script with your native keyboard and see it render correctly without corruption.</user_summary>
     <verify>Enable Japanese keyboard on Android and type hiragana; verify characters appear as input (not oversized or corrupted). Switch to Chinese and Hangul input and send messages; verify text displays in conversation without oversized or corrupted characters. Check that spellcheck does not interfere with non-Latin scripts</verify>
     <issues>#130, #1567, #2164, #2602, #2008</issues>
   </support_multiscript_input_and_rendering_req>
@@ -47,7 +51,16 @@
     <actor>User choosing a language in Settings &gt; Language</actor>
     <action>Selects a locale from the picker that is not fully translated</action>
     <goal>An offered locale is either genuinely complete, or the app makes clear it is a partial translation before or as the user selects it — no locale is presented identically to a fully-translated one while most of its strings silently fall back to English</goal>
+    <user_summary>See clearly whether a language you pick is fully translated or only partial.</user_summary>
     <verify>Run `flutter gen-l10n` and check its own "N untranslated message(s)" summary for a locale (e.g. one currently well under a defined completeness bar); open the Language picker for that locale; verify it is either absent from the list, or shown with a visible partial-translation indicator distinguishing it from a fully-translated entry — not rendered as an equally-complete option with no signal to the user.</verify>
     <issues>BareChat</issues>
   </offered_locale_completeness_disclosed_req>
+  <locale_review_status_kept_honest_req ID="REQ-L10N-006" ISSUES="0" OPEN="0">
+    <actor>Project maintainer adding a locale, or promoting one's review status</actor>
+    <action>Edits lib/l10n (adds/changes an ARB file) or lib/barechat/features/locale_review_status.dart</action>
+    <goal>The per-locale review-status data REQ-L10N-005's picker badge relies on cannot silently drift from the locales BareChat actually ships: a newly added locale is never missed and defaults safely to unreviewed, and a status is never promoted above unreviewed without a machine-checkable reason on record</goal>
+    <user_summary>Keep the review-status badges in the locale picker honest about what translations are actually shipped.</user_summary>
+    <verify>Run the (not yet written — see this requirement's audit gap) locale-review-status checker against lib/l10n/intl_*.arb and lib/barechat/features/locale_review_status.dart; verify it fails when kLocaleReviewStatus names a locale with no corresponding ARB file, and fails when an entry other than 'en' claims communityReviewed/maintainerReviewed with no recorded justification, while NOT failing when an ARB-only locale is simply absent from the map (its correct default)</verify>
+    <issues>BareChat</issues>
+  </locale_review_status_kept_honest_req>
 </localization_area>

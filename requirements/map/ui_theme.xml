@@ -1,19 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- @semantic-schema: barechat-requirements-1.0.0 -->
-<!-- @semantic-standard: the sema spec (external, not vendored here) -->
-<!--
-  Requirements for the ui_theme area, derived from the FluffyChat
-  issue archive (scripts/fc_issues_complete.md).
-
-  Each requirement is Actor - Action - Goal (sema 5.1) with an
-  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
-  <issues> lists the archive issues that evidence the requirement.
-
-  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
-  contract of the function that implements it.
--->
+<?xml version='1.0' encoding='UTF-8'?>
 <ui_theme_area>
   <custom_accent_color_req ID="REQ-THEME-001" ISSUES="3" OPEN="2">
     <actor>User</actor>
@@ -21,91 +6,91 @@
     <goal>Their chosen accent color shows up in buttons, highlights, and other interactive elements throughout the app, and each subsequent color change takes effect the same way</goal>
     <verify>Navigate to Settings, select a custom accent color, return to chat view, and confirm the selected color appears in buttons, highlights, and interactive elements throughout the app. Change the color multiple times; verify the app applies the change without crashing.</verify>
     <issues>#7, #1581, #3332</issues>
-  </custom_accent_color_req>
+  <user_summary>Pick a custom accent color that shows up in buttons and highlights across the app.</user_summary></custom_accent_color_req>
   <white_flash_dark_theme_req ID="REQ-THEME-002" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Launch the app with dark theme enabled</action>
     <goal>App starts without displaying a white flash or light screen before applying dark theme</goal>
     <verify>Fully close and relaunch the app with dark theme configured; observe that the app displays immediately with dark colors without any brief white flash.</verify>
     <issues>#51</issues>
-  </white_flash_dark_theme_req>
+  <user_summary>Launch in dark mode without a white flash before the theme applies.</user_summary></white_flash_dark_theme_req>
   <scrollbar_styling_req ID="REQ-THEME-003" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Scroll within list views in the app</action>
     <goal>Scrollbar appearance matches and adapts to the current theme</goal>
     <verify>Scroll through a long room list or message list in both light and dark themes; confirm the scrollbar color and style is appropriate for each theme.</verify>
     <issues>#58</issues>
-  </scrollbar_styling_req>
+  <user_summary>See scrollbars that match the current theme as you scroll.</user_summary></scrollbar_styling_req>
   <dark_theme_navigation_bar_req ID="REQ-THEME-004" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Use the app with dark theme enabled on EMUI devices</action>
     <goal>Bottom navigation bar respects and displays in dark theme colors</goal>
     <verify>Enable dark theme on an EMUI device; confirm the bottom navigation bar displays with dark-appropriate colors instead of defaulting to light.</verify>
     <issues>#59</issues>
-  </dark_theme_navigation_bar_req>
+  <user_summary>Use dark theme on EMUI with the bottom navigation bar respecting the dark colors.</user_summary></dark_theme_navigation_bar_req>
   <dark_gray_theme_variant_req ID="REQ-THEME-005" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Open theme selection settings</action>
     <goal>Choose from multiple dark theme variants, including a dark gray option alongside pure black</goal>
     <verify>Navigate to theme settings and confirm at least two distinct dark theme options are available: one pure black and one dark gray.</verify>
     <issues>#80</issues>
-  </dark_gray_theme_variant_req>
+  <user_summary>Choose from multiple dark theme variants, including dark gray alongside pure black.</user_summary></dark_gray_theme_variant_req>
   <room_list_visual_improvements_req ID="REQ-THEME-006" ISSUES="3" OPEN="0">
     <actor>User</actor>
     <action>View the room list in the main chat view, including favorites and collapsible sections</action>
     <goal>Room list displays with appealing and polished visual styling, supporting collapsible favorites and sidebar resizing</goal>
     <verify>Open the app and examine the room list; confirm spacing, typography, and overall visual presentation are clean and well-designed; verify favorites section can be collapsed; confirm room sidebar can be resized.</verify>
     <issues>#95, #23, #2566</issues>
-  </room_list_visual_improvements_req>
+  <user_summary>See a polished room list with collapsible favorites and sidebar resizing.</user_summary></room_list_visual_improvements_req>
   <system_theme_detection_windows_req ID="REQ-THEME-007" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Set system theme to light or dark in Windows settings</action>
     <goal>App automatically applies the system theme preference when launched</goal>
     <verify>Change Windows system theme to light, close and restart the app; it should display in light mode. Repeat with dark system theme; app should display in dark mode.</verify>
     <issues>#140</issues>
-  </system_theme_detection_windows_req>
+  <user_summary>Switch system theme to light or dark on Windows and have the app follow automatically.</user_summary></system_theme_detection_windows_req>
   <lock_screen_theme_adherence_req ID="REQ-THEME-008" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Enable app lock and then trigger the lock screen</action>
     <goal>Lock screen displays with the selected app theme colors and styling</goal>
     <verify>Configure app lock with a PIN; lock the app; confirm the lock screen displays in the configured theme (light or dark) rather than a default appearance.</verify>
     <issues>#155</issues>
-  </lock_screen_theme_adherence_req>
+  <user_summary>See the lock screen styled with your chosen theme colors.</user_summary></lock_screen_theme_adherence_req>
   <app_lock_theme_compliance_req ID="REQ-THEME-009" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Enable app lock protection with a PIN or biometric</action>
     <goal>App lock screens obey and display with the configured theme settings</goal>
     <verify>Enable app lock, set the app theme to a specific color, trigger app lock, and confirm all lock-related screens display in the configured theme.</verify>
     <issues>#207</issues>
-  </app_lock_theme_compliance_req>
+  <user_summary>Use app lock with PIN or biometrics and have it obey your theme.</user_summary></app_lock_theme_compliance_req>
   <multi_account_orientation_reset_req ID="REQ-THEME-010" ISSUES="5" OPEN="0">
     <actor>User with multiple accounts</actor>
     <action>Rotate device between portrait and landscape while using the app</action>
     <goal>The app's layout reorients for the new screen orientation, and the previously selected non-primary account stays selected afterward</goal>
     <verify>Configure multiple accounts, select a non-primary account, rotate the device multiple times; confirm the app reorients cleanly without crashes or error widgets, and the selected account view persists after rotation.</verify>
     <issues>#511, #1004, #1005, #1518, #1714</issues>
-  </multi_account_orientation_reset_req>
+  <user_summary>Rotate the screen and keep your selected account and layout intact.</user_summary></multi_account_orientation_reset_req>
   <hide_state_events_persistence_req ID="REQ-THEME-011" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Toggle the "Hide unimportant state events" setting in preferences</action>
     <goal>Setting choice persists across app restarts</goal>
     <verify>Enable or disable "Hide unimportant state events" in settings, close the app completely, relaunch it, and confirm the setting retains the chosen value.</verify>
     <issues>#615</issues>
-  </hide_state_events_persistence_req>
+  <user_summary>Toggle 'hide unimportant state events' and have the choice persist across restarts.</user_summary></hide_state_events_persistence_req>
   <system_buttons_status_bar_theming_req ID="REQ-THEME-012" ISSUES="1" OPEN="1">
     <actor>User</actor>
     <action>Start the app in dark mode on Android</action>
     <goal>System buttons and status bar display with correct dark theme colors</goal>
     <verify>Configure app to dark mode, launch on Android; inspect the status bar and system navigation buttons to confirm they display in appropriate dark colors.</verify>
     <issues>#726</issues>
-  </system_buttons_status_bar_theming_req>
+  <user_summary>See correct dark theme colors in the Android system buttons and status bar.</user_summary></system_buttons_status_bar_theming_req>
   <transparent_avatar_background_rendering_req ID="REQ-THEME-013" ISSUES="1" OPEN="1">
     <actor>User</actor>
     <action>View channels or avatars with transparent background parts</action>
     <goal>Transparent areas render without unwanted or incorrectly colored backgrounds</goal>
     <verify>Navigate to a channel or room with an avatar containing transparency; confirm the transparent parts show the page background behind them, unchanged when the theme is switched, rather than a black or white fill.</verify>
     <issues>#727</issues>
-  </transparent_avatar_background_rendering_req>
+  <user_summary>View transparent areas in avatars and channels without unwanted background colors.</user_summary></transparent_avatar_background_rendering_req>
   <keyboard_ui_performance_req ID="REQ-THEME-014" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Tap on message input field to open soft keyboard, then close it</action>
@@ -119,19 +104,8 @@
     <goal>App startup is fast, with no long blocking delay before a usable screen appears</goal>
     <verify>Launch the app and verify startup performance is fast and smooth.</verify>
     <issues>#136</issues>
-  </rendering_performance_optimization_req>
-  <!-- REQ-THEME-033 split out of REQ-THEME-015 (2026-08-20): the original
-       verify clause bundled 5 separate performance complaints (startup,
-       scrolling, dialogs, animations, framerate) under one ID. #136
-       (startup) has a real, verified fix (immediate splash-screen render +
-       async backend init) — the other 4 remain completely unaddressed
-       (re-grepped, zero hits for any of their issue numbers or the
-       behaviors they describe), and 3 of the 4 are still open (🔴) in the
-       issue archive itself. Genuinely still-open work, not vague/
-       unreproducible — kept as a new `partial`, not `unclear`. Hand-added
-       since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+  <user_summary>Launch the app fast with no long blocking delay before a usable screen.</user_summary></rendering_performance_optimization_req>
+  
   <scrolling_dialog_animation_framerate_performance_req ID="REQ-THEME-033" ISSUES="4" OPEN="3">
     <actor>User</actor>
     <action>Scroll through lists, open message dialogs, and view animations throughout the app</action>
@@ -145,14 +119,14 @@
     <goal>Window opens with a 16:9 aspect ratio by default</goal>
     <verify>Launch the app on desktop (Windows, Mac, Linux); confirm the initial window size has a 16:9 aspect ratio rather than a different default.</verify>
     <issues>#2118</issues>
-  </window_default_aspect_ratio_req>
+  <user_summary>Open the desktop app and get a 16:9 window by default.</user_summary></window_default_aspect_ratio_req>
   <app_switcher_privacy_display_req ID="REQ-THEME-017" ISSUES="1" OPEN="1">
     <actor>User</actor>
     <action>Use the device app switcher or overview screen</action>
     <goal>App content is hidden from the app switcher preview to protect privacy</goal>
     <verify>While viewing app switcher/recent apps screen on the device, confirm that FluffyChat shows a blank or generic preview instead of message content.</verify>
     <issues>#2453</issues>
-  </app_switcher_privacy_display_req>
+  <user_summary>Switch apps and see hidden content in the app switcher preview for privacy.</user_summary></app_switcher_privacy_display_req>
   <accessibility_max_font_input_req ID="REQ-THEME-018" ISSUES="1" OPEN="1">
     <actor>User with accessibility needs</actor>
     <action>Set Android font size and display size to maximum in accessibility settings</action>
@@ -166,13 +140,8 @@
     <goal>Interactive elements are keyboard-operable, screen-reader-labeled, and show a visible focus indicator</goal>
     <verify>Use keyboard navigation and screen reader features across the app's real screens; confirm interactive elements are reachable, labeled, and show visible focus.</verify>
     <issues>#3120</issues>
-  </web_accessibility_compliance_req>
-  <!-- REQ-THEME-034 split out of REQ-THEME-019 (2026-08-20): the literal
-       "visit FluffyChat web in a modern browser" scenario is structurally
-       impossible — the web target doesn't compile at all (REQ-PLAT-021).
-       Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+  <user_summary>Navigate the app with keyboard, screen reader, or focus with visible focus indicators.</user_summary></web_accessibility_compliance_req>
+  
   <access_web_interface_in_browser_req ID="REQ-THEME-034" ISSUES="0" OPEN="0">
     <actor>User</actor>
     <action>Access FluffyChat's web interface using a browser</action>
@@ -180,158 +149,193 @@
     <verify>Visit FluffyChat web in a modern browser; use keyboard navigation and screen reader features against the real running web app.</verify>
     <issues>#3120</issues>
   </access_web_interface_in_browser_req>
-  <!-- REQ-THEME-035 split out of REQ-THEME-019 (2026-08-20): a full formal
-       WCAG audit (contrast, landmarks, ARIA live regions) beyond the real
-       semantics/keyboard/focus work already done, genuinely unstarted.
-       Hand-added since the original map-generation pipeline
-       (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. -->
+  
   <complete_formal_wcag_audit_req ID="REQ-THEME-035" ISSUES="1" OPEN="1">
     <actor>Accessibility auditor</actor>
     <action>Perform a full, formal WCAG audit of the app's markup and rendering (color contrast, landmark structure, ARIA-equivalent live regions)</action>
     <goal>The app meets WCAG accessibility criteria beyond keyboard operability and screen-reader labels</goal>
     <verify>Run a formal WCAG audit tool or checklist against the app's real screens; confirm color contrast ratios, landmark/heading structure, and live-region announcements meet WCAG criteria.</verify>
     <issues>#3120</issues>
-  </complete_formal_wcag_audit_req>
+  <user_summary>Rely on the app meeting WCAG accessibility criteria for contrast, structure and announcements.</user_summary></complete_formal_wcag_audit_req>
+  
+  <wcag_contrast_met_req ID="REQ-THEME-038" ISSUES="1" OPEN="0">
+    <actor>User relying on a screen reader or with low vision</actor>
+    <action>Read message bubbles and muted/caption text throughout the app</action>
+    <goal>Every text/background pair actually painted meets its real WCAG AA contrast bar for its text size, with low-emphasis text expressed via a color role rather than opacity</goal>
+    <verify>Run scripts/check_theme_contrast.py; it must exit 0 with no unaccounted-for failing pair (a tracked, ratio-baselined pair remains an allowed exception, per the file's own BASELINE comment).</verify>
+    <issues>#3120</issues>
+  <user_summary>Read message bubbles and muted captions clearly, with contrast that meets WCAG AA in every theme.</user_summary></wcag_contrast_met_req>
+  
+  <wcag_headings_and_live_regions_met_req ID="REQ-THEME-040" ISSUES="1" OPEN="0">
+    <actor>User relying on a screen reader</actor>
+    <action>Navigate to any screen's title, and read dynamic status text that changes without the user re-requesting it (new-message counts, sync state, typing indicator, REQ-CHAT-047's scheduled-send/self-destruct-armed state)</action>
+    <goal>Each screen's title is exposed as a heading/landmark, and each of those status texts is announced automatically as it changes, via Flutter's real semantics-tree mechanisms for both (there is no HTML/ARIA target — REQ-THEME-034/REQ-PLAT-021)</goal>
+    <verify>Grep lib/ for `header: true`, `liveRegion:`, and `SemanticsRole.`; each screen's AppBar title and each of the dynamic status texts named above must use one.</verify>
+    <issues>#3120</issues>
+  <user_summary>Have screen titles announced as headings and changing status text read aloud automatically.</user_summary></wcag_headings_and_live_regions_met_req>
+  <bubble_color_theme_extension_has_no_callers_req ID="REQ-THEME-039" ISSUES="0" OPEN="0">
+    <actor>Developer, or an automated checker, reading lib/config/themes.dart to find out what
+      color an outgoing message bubble is painted</actor>
+    <action>Finds BubbleColorTheme.bubbleColor / onBubbleColor, a correct-looking tone-paired
+      helper pair, and treats it as the authority on the bubble's colors</action>
+    <goal>There is exactly one place that decides the bubble's background and foreground, and it
+      is the place the widget actually uses -- so that reading the theme cannot give an answer
+      the rendered app contradicts</goal>
+    <verify>grep all of lib/ for `bubbleColor` and `onBubbleColor`. Either every bubble
+      background/foreground in message_bubble.dart is painted through them, or they do not exist.
+      A defined-but-uncalled pair that disagrees with what the widget paints is the failing
+      state, and it has already produced one concrete false conclusion: REQ-THEME-038's contrast
+      instrument modelled these helpers, reported dark-mode bubble text at 1.41:1, and was
+      wrong.</verify>
+    <issues>BareChat</issues>
+  <user_summary>See message bubbles painted with one consistent color scheme that matches your chosen theme.</user_summary></bubble_color_theme_extension_has_no_callers_req>
   <dark_theme_rendering_req ID="REQ-THEME-020" ISSUES="5" OPEN="1">
     <actor>User</actor>
     <action>Enable dark theme, switch between light and dark themes, and use the app with dark theme enabled</action>
     <goal>Dark theme renders with sufficient contrast and visibility, proper colors on all platforms, and theme switching works without errors</goal>
     <verify>Enable dark theme and verify all text is legible against the background (messages not invisible, adequate contrast for readability). Switch between light and dark themes three times and verify no screen keeps the previous theme background. Test on web and mobile; verify the theme colors display accurately on all platforms (not washed out or wrong colors). Verify theme switching does not cause crashes or color rendering errors.</verify>
     <issues>#32, #156, #1686, #2190, #981</issues>
-  </dark_theme_rendering_req>
+  <user_summary>Switch between light and dark themes with correct colors and no errors on all platforms.</user_summary></dark_theme_rendering_req>
   <typography_consistency_req ID="REQ-THEME-021" ISSUES="6" OPEN="2">
     <actor>User</actor>
     <action>View text content in messages, code blocks, and various UI elements across the app</action>
     <goal>All text renders with consistent, readable typography using the intended fonts at appropriate sizes</goal>
     <verify>Open app; verify Roboto font is used instead of system defaults; check that font sizes are consistent across text formatting, HTML messages, and code blocks; confirm monospaced font is used for code blocks.</verify>
     <issues>#188, #537, #577, #642, #2582, #1642</issues>
-  </typography_consistency_req>
+  <user_summary>Read messages, code blocks, and UI text with consistent, readable typography.</user_summary></typography_consistency_req>
   <ui_scaling_and_sizing_req ID="REQ-THEME-022" ISSUES="6" OPEN="3">
     <actor>User</actor>
     <action>Use the app on high-DPI displays (4K, 2K), large desktop monitors, or tablets with varying screen sizes, or adjust message density in settings</action>
     <goal>UI elements scale responsively to display size and remain readable and usable on all screen densities, and the vertical space between messages can be tightened so more of the conversation fits on screen</goal>
     <verify>Test on 4K display; verify text is legible (minimum 12pt equivalent), and UI elements are visible without requiring zoom. Test on large desktop monitors; verify badge sizing and floating date marks are proportional and visible. Test on mobile; verify elements are not oversized. Verify unread badge sizing is consistent and readable across all display sizes. Open display/appearance settings, select a denser message spacing option, and return to a chat; verify the vertical padding between consecutive messages is visibly reduced and more messages are visible in the same screen height.</verify>
     <issues>#47, #255, #719, #988, #2322, #241</issues>
-  </ui_scaling_and_sizing_req>
+  <user_summary>Use the app on high-DPI displays, large monitors, or tablets with responsive scaling.</user_summary></ui_scaling_and_sizing_req>
   <material_you_dynamic_theming_req ID="REQ-THEME-023" ISSUES="3" OPEN="1">
     <actor>User on Android 12+</actor>
     <action>Use the app on Android 12+ devices with Material You system theme enabled</action>
     <goal>App respects Material You dynamic color theming and displays with system-generated accent colors</goal>
     <verify>On Android 12+, enable Material You theming in system settings; verify app displays with dynamically generated accent colors from system theme; test theme switching on app restart; confirm dynamic colors apply on Android.</verify>
     <issues>#107, #1977, #2073</issues>
-  </material_you_dynamic_theming_req>
+  <user_summary>Match the app's colors to your Android 12+ wallpaper with Material You dynamic theming.</user_summary></material_you_dynamic_theming_req>
   <theme_aware_ui_elements_req ID="REQ-THEME-024" ISSUES="3" OPEN="1">
     <actor>User</actor>
     <action>Interact with select menus, dialogs, and other UI components across light and dark themes</action>
     <goal>All UI elements adapt to light and dark themes with consistent colors and styling</goal>
     <verify>Open select menus in both light and dark themes; verify text is legible with appropriate contrast, backgrounds match theme (not default system colors), and interactive elements are styled consistently. Check theme-aware text interaction prompts display with foreground and background colors that match the current theme. Verify menu and chat list backgrounds use the same color palette in light and dark modes.</verify>
     <issues>#503, #578, #3044</issues>
-  </theme_aware_ui_elements_req>
+  <user_summary>See menus, dialogs and every control follow the light or dark theme you pick.</user_summary></theme_aware_ui_elements_req>
   <custom_theme_configuration_req ID="REQ-THEME-025" ISSUES="2" OPEN="1">
     <actor>User</actor>
     <action>Access theme customization options in app settings</action>
     <goal>User can customize app appearance via theme file configuration and sub-theme variants</goal>
     <verify>Navigate to theme settings; verify option to change appearance via custom theme file is available. Check theme selection screen shows multiple theme variants/sub-themes available for selection.</verify>
     <issues>#1572, #2589</issues>
-  </custom_theme_configuration_req>
+  <user_summary>Choose sub-theme variants and theme-file settings to tune how the app looks.</user_summary></custom_theme_configuration_req>
   <amoled_theme_variant_req ID="REQ-THEME-026" ISSUES="1" OPEN="0">
     <actor>User with OLED display</actor>
     <action>Select theme options in app settings</action>
     <goal>AMOLED-optimized theme variant is available for use on OLED displays</goal>
     <verify>Navigate to Settings &gt; Theme; verify AMOLED theme option is available; select it and confirm the app displays with pure black background optimized for OLED displays.</verify>
     <issues>#2766</issues>
-  </amoled_theme_variant_req>
+  <user_summary>Pick a true-black AMOLED theme that saves power on OLED screens.</user_summary></amoled_theme_variant_req>
   <text_direction_rendering_req ID="REQ-THEME-027" ISSUES="1" OPEN="1">
     <actor>User</actor>
     <action>View text in languages with right-to-left script (Arabic, Hebrew, Farsi) or left-to-right languages</action>
     <goal>Arabic, Hebrew, and Farsi messages display right-to-left and Latin-script messages display left-to-right, with mixed RTL/LTR content in the same message keeping each script's own direction and no stray or overlapping glyphs</goal>
     <verify>Send and view messages in RTL languages; verify text direction is correct. Check that mixed RTL/LTR content displays with proper directionality. Verify no text rendering artifacts with directional text.</verify>
     <issues>#3302</issues>
-  </text_direction_rendering_req>
+  <user_summary>Read Arabic, Hebrew and Farsi right-to-left while Latin text stays left-to-right, even mixed in one message.</user_summary></text_direction_rendering_req>
   <transparent_navbar_variant_req ID="REQ-THEME-028" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Use the app on Android with system navigation bar visible</action>
     <goal>App supports transparent navigation bar display as a UI variant</goal>
     <verify>Navigate to theme or display settings; verify transparent navbar option is available (or displays transparently by default on supported Android versions). Verify app respects transparent navbar setting.</verify>
     <issues>#56</issues>
-  </transparent_navbar_variant_req>
+  <user_summary>See a transparent Android navigation bar that blends with the app's theme.</user_summary></transparent_navbar_variant_req>
   <scroll_visualization_req ID="REQ-THEME-029" ISSUES="1" OPEN="0">
     <actor>User</actor>
     <action>Scroll through story/carousel content with text overlays</action>
     <goal>Scroll position visualization is clear and visible while scrolling through content</goal>
     <verify>Navigate to story or carousel view with text; scroll through content and verify scroll position indicator/visualization is visible and helps user understand scroll position.</verify>
     <issues>#274</issues>
-  </scroll_visualization_req>
+  <user_summary>Keep track of your position while scrolling through stories and carousels.</user_summary></scroll_visualization_req>
   <avatar_display_customization_req ID="REQ-THEME-030" ISSUES="2" OPEN="1">
     <actor>User</actor>
     <action>Configures profile and avatar display settings in chat and user settings</action>
     <goal>Can hide their profile picture in chat settings and resize the chat avatar on the chat screen</goal>
     <verify>Open chat settings and find the profile picture visibility option; toggle it off and verify profile picture is hidden. Navigate to chat view and verify avatar resizing option is available; resize avatar and confirm size change is applied and persisted.</verify>
     <issues>#618, #3299</issues>
-  </avatar_display_customization_req>
+  <user_summary>Hide your profile picture in chats or resize avatars on the chat screen.</user_summary></avatar_display_customization_req>
   <modal_state_after_room_kick_req ID="REQ-THEME-031" ISSUES="1" OPEN="1">
     <actor>User viewing room details while being kicked from room</actor>
     <action>User is kicked from a room while the room details page is open</action>
     <goal>Details page closes automatically when user is kicked or is no longer a room member</goal>
     <verify>Open a room details page; have another user or bot kick your account from that room; verify the details page automatically closes and returns to the main chat view instead of remaining open.</verify>
     <issues>#1968</issues>
-  </modal_state_after_room_kick_req>
+  <user_summary>Have an open room details page close itself automatically when you are removed from the room.</user_summary></modal_state_after_room_kick_req>
   <match_menu_icons_to_actions_req ID="REQ-THEME-032" ISSUES="1" OPEN="1">
     <actor>User opening a room or chat action menu</actor>
     <action>Open a menu such as the room options menu and look at the icon shown next to each action</action>
     <goal>Each menu action's icon visually matches what the action does, so a notable action like leaving a room is not paired with an unrelated or misleading icon</goal>
     <verify>Open a room's options menu and locate "Leave room"; verify its icon depicts leaving/exiting (e.g. a door or exit arrow) rather than an icon reused from an unrelated action.</verify>
     <issues>#2254</issues>
-  </match_menu_icons_to_actions_req>
+  <user_summary>Trust that every menu icon matches the action next to it, including leaving a room.</user_summary></match_menu_icons_to_actions_req>
   <interactive_control_addressable_by_label_req ID="REQ-THEME-036" ISSUES="0" OPEN="0">
     <actor>An automated test, or any coordinate-free driver of the UI (this project's own devctl, a widget test using find.bySemanticsLabel)</actor>
     <action>Locate and activate an interactive control by its accessible name</action>
     <goal>Every interactive control carries a semantics LABEL, not only a tooltip. A tooltip alone satisfies a screen reader and leaves the control unreachable to every label-based finder, so a control named only by a tooltip is addressable by coordinates and nothing else — and no control may be reachable only by coordinates</goal>
     <verify>Capture the semantics tree of a screen with scripts/ui_snapshot.py against a running debug build and run scripts/check_ui_snapshot.py over it. For every node reported tooltipOnly (a tap/longPress target with an empty label and a non-empty tooltip), confirm a label is present instead of, or in addition to, the tooltip. Separately confirm the negative case the missing tooltip field was hiding: a node with NEITHER label nor tooltip must be reported unlabeledActionable rather than silently omitted, and must not exist on a shipped screen. Measured 2026-08-27 on a Linux GUI build: all eleven room-header icons were tooltip-only and twelve composer controls carried no name at all — and none of it was visible until the dump began emitting the tooltip field.</verify>
     <issues>BareChat</issues>
-  </interactive_control_addressable_by_label_req>
+  <user_summary>Reach every button and control by its spoken name instead of guessing a position.</user_summary></interactive_control_addressable_by_label_req>
+  
+  <scrolled_content_addressable_by_label_req ID="REQ-THEME-037" ISSUES="0" OPEN="0">
+    <actor>An automated test, or any coordinate-free driver of the UI (this project's own devctl, a widget test using find.bySemanticsLabel)</actor>
+    <action>Scroll a long/scrollable screen (chat_view's timeline, chat_input's composer, or any other screen a semantics capture reported still offering scrollUp/scrollDown) fully to its end before capturing and checking its interactive controls</action>
+    <goal>The tooltipOnly/unlabeledActionable sweep REQ-THEME-036 completed covers content below the fold too, not only the first viewport a capture happens to see before scrolling</goal>
+    <verify>Re-run scripts/ui_snapshot.py against a running debug build with each candidate screen scrolled to its actual end first, then scripts/check_ui_snapshot.py over that capture; confirm no additional tooltipOnly or unlabeledActionable node appears beyond the 25 REQ-THEME-036 already fixed.</verify>
+    <issues>BareChat</issues>
+  </scrolled_content_addressable_by_label_req>
   <ui_theme_noise>
-    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
-    <issue ID="#45" reason="Web UI overlap issue (video call icon), belongs in web/calls area not UI theme"/>
-    <issue ID="#86" reason="Platform-specific input method issue (Alt Gr key), not a UI theme requirement"/>
-    <issue ID="#113" reason="Message spacing enhancement request, belongs in message/timeline area not UI theme"/>
-    <issue ID="#147" reason="Generic null error with no user-facing requirement attached"/>
-    <issue ID="#181" reason="Black screen at app unlock, app state/security issue not UI rendering artifact"/>
-    <issue ID="#273" reason="Message timestamp display ('seen a long time ago'), belongs in message/filtering area, not UI theme"/>
-    <issue ID="#908" reason="Build system issue (F-Droid), not a user-facing requirement"/>
-    <issue ID="#911" reason="Generic error widget report without feature context"/>
-    <issue ID="#933" reason="Generic error widget report without feature context"/>
-    <issue ID="#939" reason="Generic error widget report without feature context"/>
-    <issue ID="#954" reason="Build system issue, not a user-facing requirement"/>
-    <issue ID="#958" reason="Build system issue (sudo requirement), not a user-facing requirement"/>
-    <issue ID="#967" reason="Generic error widget report without feature context"/>
-    <issue ID="#983" reason="Generic error widget report without feature context"/>
-    <issue ID="#987" reason="Generic error widget report without feature context"/>
-    <issue ID="#990" reason="Generic error widget report without feature context"/>
-    <issue ID="#995" reason="Generic error widget report without feature context"/>
-    <issue ID="#997" reason="Generic error widget report without feature context"/>
-    <issue ID="#1669" reason="Generic error widget report without feature context"/>
-    <issue ID="#1783" reason="Generic error widget report without feature context"/>
-    <issue ID="#1798" reason="Generic error widget report without feature context"/>
-    <issue ID="#1804" reason="Generic error widget report without feature context"/>
-    <issue ID="#1805" reason="Generic error widget report without feature context"/>
-    <issue ID="#1811" reason="Generic error widget report without feature context"/>
-    <issue ID="#1813" reason="Generic error widget report without feature context"/>
-    <issue ID="#1820" reason="Generic error widget report without feature context"/>
-    <issue ID="#1828" reason="Generic error widget report without feature context"/>
-    <issue ID="#1847" reason="Generic error widget report without feature context"/>
-    <issue ID="#1863" reason="Generic error widget report without feature context"/>
-    <issue ID="#1924" reason="Generic error widget report without feature context"/>
-    <issue ID="#1929" reason="Library dependency issue, not a user-facing requirement"/>
-    <issue ID="#1939" reason="Generic error widget report without feature context"/>
-    <issue ID="#1944" reason="Legal meta issue (license violation), not a user-facing requirement"/>
-    <issue ID="#1961" reason="Generic error widget report without feature context"/>
-    <issue ID="#2021" reason="Generic error widget report without feature context"/>
-    <issue ID="#2460" reason="HTML line break rendering, belongs in message formatting area not UI theme"/>
-    <issue ID="#2606" reason="Unintelligible report (single word), no user-facing requirement"/>
-    <issue ID="#2964" reason="Build artifact version issue, not a user-facing requirement"/>
-    <issue ID="#3098" reason="Generic error widget report without feature context"/>
-    <issue ID="#3289" reason="HTML whitespace rendering, belongs in message formatting area not UI theme"/>
+    
+    <issue ID="#45" reason="Web UI overlap issue (video call icon), belongs in web/calls area not UI theme" />
+    <issue ID="#86" reason="Platform-specific input method issue (Alt Gr key), not a UI theme requirement" />
+    <issue ID="#113" reason="Message spacing enhancement request, belongs in message/timeline area not UI theme" />
+    <issue ID="#147" reason="Generic null error with no user-facing requirement attached" />
+    <issue ID="#181" reason="Black screen at app unlock, app state/security issue not UI rendering artifact" />
+    <issue ID="#273" reason="Message timestamp display ('seen a long time ago'), belongs in message/filtering area, not UI theme" />
+    <issue ID="#908" reason="Build system issue (F-Droid), not a user-facing requirement" />
+    <issue ID="#911" reason="Generic error widget report without feature context" />
+    <issue ID="#933" reason="Generic error widget report without feature context" />
+    <issue ID="#939" reason="Generic error widget report without feature context" />
+    <issue ID="#954" reason="Build system issue, not a user-facing requirement" />
+    <issue ID="#958" reason="Build system issue (sudo requirement), not a user-facing requirement" />
+    <issue ID="#967" reason="Generic error widget report without feature context" />
+    <issue ID="#983" reason="Generic error widget report without feature context" />
+    <issue ID="#987" reason="Generic error widget report without feature context" />
+    <issue ID="#990" reason="Generic error widget report without feature context" />
+    <issue ID="#995" reason="Generic error widget report without feature context" />
+    <issue ID="#997" reason="Generic error widget report without feature context" />
+    <issue ID="#1669" reason="Generic error widget report without feature context" />
+    <issue ID="#1783" reason="Generic error widget report without feature context" />
+    <issue ID="#1798" reason="Generic error widget report without feature context" />
+    <issue ID="#1804" reason="Generic error widget report without feature context" />
+    <issue ID="#1805" reason="Generic error widget report without feature context" />
+    <issue ID="#1811" reason="Generic error widget report without feature context" />
+    <issue ID="#1813" reason="Generic error widget report without feature context" />
+    <issue ID="#1820" reason="Generic error widget report without feature context" />
+    <issue ID="#1828" reason="Generic error widget report without feature context" />
+    <issue ID="#1847" reason="Generic error widget report without feature context" />
+    <issue ID="#1863" reason="Generic error widget report without feature context" />
+    <issue ID="#1924" reason="Generic error widget report without feature context" />
+    <issue ID="#1929" reason="Library dependency issue, not a user-facing requirement" />
+    <issue ID="#1939" reason="Generic error widget report without feature context" />
+    <issue ID="#1944" reason="Legal meta issue (license violation), not a user-facing requirement" />
+    <issue ID="#1961" reason="Generic error widget report without feature context" />
+    <issue ID="#2021" reason="Generic error widget report without feature context" />
+    <issue ID="#2460" reason="HTML line break rendering, belongs in message formatting area not UI theme" />
+    <issue ID="#2606" reason="Unintelligible report (single word), no user-facing requirement" />
+    <issue ID="#2964" reason="Build artifact version issue, not a user-facing requirement" />
+    <issue ID="#3098" reason="Generic error widget report without feature context" />
+    <issue ID="#3289" reason="HTML whitespace rendering, belongs in message formatting area not UI theme" />
   </ui_theme_noise>
 </ui_theme_area>

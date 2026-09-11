@@ -151,17 +151,25 @@ class _StoriesBarState extends State<StoriesBar> {
     return List<dynamic>.from(result as List);
   }
 
-  void _open(int index) {
+  Future<void> _open(int index) async {
     if (widget.onOpenAuthor != null) {
       widget.onOpenAuthor!(context, _authors, index);
       return;
     }
-    Navigator.of(context).push(
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) =>
             StoryViewerScreen(authors: _authors, initialIndex: index),
       ),
     );
+    // REQ-MISC-025: the viewer may have just deleted (or the sync loop may
+    // have marked seen) something in the list this bar is showing — reload
+    // the feed on return so a fully-deleted author's ring disappears right
+    // away instead of waiting for the next unrelated rebuild/sync. Only the
+    // real push path needs this: the `onOpenAuthor` DI seam above hands
+    // control entirely to the caller (used only by tests), which owns its
+    // own reload decision if it wants one.
+    if (mounted) _load();
   }
 
   double get _barHeight => widget.avatarRadius * 2 + 52;

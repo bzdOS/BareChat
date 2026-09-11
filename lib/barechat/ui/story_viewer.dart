@@ -100,6 +100,7 @@ class StoryItem {
 
 typedef StoryItemsLoader = Future<List<dynamic>> Function(String roomId);
 typedef StoryMarkSeen = Future<void> Function(String roomId, String eventId);
+typedef StoryDelete = Future<void> Function(String roomId, String eventId);
 
 class StoryViewerScreen extends StatefulWidget {
   final List<StoryAuthor> authors;
@@ -110,6 +111,18 @@ class StoryViewerScreen extends StatefulWidget {
 
   /// Test/DI seam — defaults to the real backend call. See file doc comment.
   final StoryMarkSeen? onMarkSeen;
+
+  /// REQ-MISC-025 test/DI seam — defaults to the real `deleteStory` FFI
+  /// call (`BareChatBackend().deleteStory`). Lets a widget test assert what
+  /// happens on confirm/failure without a live homeserver.
+  final StoryDelete? onDeleteStory;
+
+  /// REQ-MISC-025 test/DI seam for "who am I" — defaults to
+  /// `BareChatBackend().userId`. The delete action is gated on this
+  /// matching a [StoryItem.sender], which is the event's own server-stamped
+  /// sender field (see [StoryItem.fromJson]), never a client-displayed
+  /// name, so authorship can't be spoofed by editing a display name.
+  final String? currentUserId;
 
   /// Reply affordance hook — a sibling block (reply flow) wires the actual
   /// reply UI/logic to this; this screen only shows a tappable "Reply"
@@ -127,6 +140,8 @@ class StoryViewerScreen extends StatefulWidget {
     required this.initialIndex,
     this.itemsLoader,
     this.onMarkSeen,
+    this.onDeleteStory,
+    this.currentUserId,
     this.onReply,
     this.imageDuration = const Duration(seconds: 5),
   });
@@ -136,7 +151,7 @@ class StoryViewerScreen extends StatefulWidget {
 }
 
 class _StoryViewerScreenState extends State<StoryViewerScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, ErrorHandler<StoryViewerScreen> {
   int _authorIndex = 0;
   int _itemIndex = 0;
   List<StoryItem> _items = const [];
@@ -231,6 +246,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     await backend.markStorySeen(roomId, eventId);
   }
 
+  // REQ-MISC-025: deleteStory is a real (non-dynamic) BareChatBackend method
+  // — unlike getStoryItems/markStorySeen above, it was never behind the
+  // sibling-worktree contract gap this file's doc comment describes — so
+  // this calls it directly rather than through a `dynamic` cast.
+  static Future<void> _defaultDeleteStory(String roomId, String eventId) =>
+      BareChatBackend().deleteStory(roomId, eventId);
+
   // ── item navigation ───────────────────────────────────────────────
 
   /// Lands on the first non-redacted item in the current direction from
@@ -287,6 +309,88 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
   void _close() {
     if (!mounted) return;
     Navigator.of(context).maybePop();
+  }
+
+  // ── delete (REQ-MISC-025) ────────────────────────────────────────────
+
+  /// Gate for showing the delete action: the item's own server-stamped
+  /// `sender` (never a client-editable display name — see [StoryItem]'s doc
+  /// comment) must match the viewing user's own id.
+  bool _isAuthor(StoryItem item) {
+    var me = widget.currentUserId;
+    if (me == null) {
+      try {
+        me = BareChatBackend().userId;
+      } catch (_) {
+        // BareChatBackend()'s `_auth` is a `late` field, only set by
+        // `.init()`/`injectTestBackend` — reading `.userId` before either
+        // has run throws LateInitializationError rather than returning
+        // null. Every pre-existing widget test in this file pumps
+        // StoryViewerScreen with no live backend and no `currentUserId`
+        // override at all, so this has to fail closed (no identity to
+        // prove authorship with → don't offer the delete action) instead
+        // of crashing `build()`.
+        me = null;
+      }
+    }
+    return me != null && me == item.sender;
+  }
+
+  Future<void> _confirmAndDeleteStory(StoryItem item, String roomId) async {
+    _pause();
+    final l10n = L10n.of(context);
+    final confirm = await confirmDialog(
+      context,
+      title: l10n.deleteStoryTitle,
+      message: l10n.deleteStoryMessage,
+      confirmLabel: l10n.delete,
+      destructive: true,
+    );
+    if (!confirm) {
+      if (mounted) _resume();
+      return;
+    }
+    try {
+      await (widget.onDeleteStory ?? _defaultDeleteStory)(roomId, item.eventId);
+    } catch (e) {
+      if (!mounted) return;
+      showError(e, label: l10n.chatViewLabelDeleteFailed);
+      _resume();
+      return;
+    }
+    if (!mounted) return;
+    _dropDeletedItem(item);
+  }
+
+  /// Marks [item] redacted in the local `_items` list (without waiting for
+  /// a sync) and re-enters navigation from the same index — reusing the
+  /// exact same "skip a redacted item" engine [_enterItem] already has for
+  /// server-redacted stories, rather than duplicating that skip logic here.
+  void _dropDeletedItem(StoryItem item) {
+    final idx = _items.indexWhere((i) => i.eventId == item.eventId);
+    if (idx == -1) return;
+    setState(() {
+      _items = [
+        for (var i = 0; i < _items.length; i++)
+          if (i == idx)
+            StoryItem(
+              eventId: item.eventId,
+              sender: item.sender,
+              ts: item.ts,
+              redacted: true,
+            )
+          else
+            _items[i],
+      ];
+    });
+    // Unlike a redacted item found already-skipped on load (which never had
+    // its own controller started), the just-deleted item's `_progress`/
+    // `_video` are live and mid-playback right up to this call — stop them
+    // now rather than leaving an un-disposed, still-forwarding
+    // AnimationController behind when there's no next item to hand it off
+    // to via `_startItem` (e.g. deleting the last item closes the viewer).
+    _disposeItemControllers();
+    _enterItem(fromBack: false);
   }
 
   // ── per-item playback (image timer / video controller) ─────────────
@@ -515,6 +619,13 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                         ),
                       ),
                     ),
+                    if (_isAuthor(item))
+                      IconButton(
+                        key: const Key('story-delete-button'),
+                        tooltip: L10n.of(context).deleteStoryTooltip,
+                        icon: const Icon(Icons.delete_outline, color: Colors.white),
+                        onPressed: () => _confirmAndDeleteStory(item, author.roomId),
+                      ),
                     IconButton(
                       tooltip: L10n.of(context).close,
                       icon: const Icon(Icons.close, color: Colors.white),

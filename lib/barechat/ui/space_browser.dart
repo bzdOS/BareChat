@@ -328,7 +328,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: Semantics(header: true, child: Row(
           children: [
             Tooltip(
               message: l10n.spaceAvatarTooltip,
@@ -355,7 +355,7 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
               ),
             ],
           ],
-        ),
+        )),
         actions: [
           if (_canManage) ...[
             IconButton(

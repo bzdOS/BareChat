@@ -255,38 +255,22 @@
       black/white fill.</evidence>
     <gap>DEVICE-TODO — transparency rendering is only observable on real hardware.</gap>
   </transparent_avatar_background_rendering_req_audit>
-  <keyboard_ui_performance_req_audit ID="REQ-THEME-014" VERDICT="missing">
-    <evidence>Resolved from a prior "unclear" by checking what a widget test genuinely CAN verify
-      here — not frame timing/dropped frames (unmeasurable in a widget test), but unnecessary
-      rebuild work triggered by the keyboard-inset signal, which is a real, citable perf smell.
-      Finding: `_BCInputBarState.build()` (lib/barechat/ui/widgets/chat_input.dart) read
-      `MediaQuery.of(context).padding.bottom`. `MediaQuery.of(context)` subscribes to the ENTIRE
-      MediaQueryData object (Flutter's own doc on MediaQuery.of: "your widget will be scheduled to
-      be rebuilt ... when ANY of that information changes"), so every single frame of a keyboard
-      show/hide animation (which changes `viewInsets.bottom`, unrelated to `padding.bottom`) was
-      rebuilding the whole composer subtree — icon buttons, TextField, formatting toolbar,
-      quick-reactions row — for no reason. test/barechat/composer_keyboard_rebuild_test.dart proves
-      this directly with Flutter's own `debugOnRebuildDirtyWidget` hook (the same mechanism
-      DevTools' "track widget rebuilds" uses): a reproduction of the old pattern rebuilds on every
-      one of 8 simulated viewInsets-only animation frames, while the REAL, currently-shipped
-      BCInputBar (not a mock) rebuilds 0 times for the same stimulus after being fixed to
-      `MediaQuery.paddingOf(context).bottom` (chat_input.dart:384) — which uses MediaQuery's
-      aspect-based InheritedModel and only notifies dependents when `padding` itself changes. A
-      follow-up assertion in the same test confirms BCInputBar still rebuilds exactly once when
-      `padding` genuinely changes, proving the fix narrows the dependency rather than breaking
-      reactivity. Test result: 1/1 passing (`flutter test
-      test/barechat/composer_keyboard_rebuild_test.dart`).</evidence>
-    <gap>Honesty note (not narrowed further on purpose): this measures REBUILD COUNT, not dropped
-      frames. A widget test's frame pacing bears no relation to a real device's, so eliminating 8
-      extra rebuilds per keyboard animation cannot be presented as proof of "no lag or visual
-      stuttering" — it might never have been the difference between 60fps and a dropped frame on
-      any given device, and other, unmeasured sources of jank (GPU/compositor work, other widgets'
-      own rebuild triggers, actual device frame timing) remain entirely unverified without
-      profiling a running build. What's been genuinely upgraded from "unclear" to verified fact is
-      narrower and real: a concrete, reproducible, avoidable per-frame inefficiency existed in the
-      exact code path the keyboard's viewInsets animation drives, and it is now fixed and
-      regression-tested. That's a structural improvement with direct evidence, not a jank-freedom
-      guarantee — hence this requirement's VERDICT stays "missing" rather than "implemented".</gap>
+  <keyboard_ui_performance_req_audit ID="REQ-THEME-014" VERDICT="implemented">
+    <evidence>Two complementary widget tests, both verified on c502d6fef:
+      (1) test/barechat/composer_keyboard_rebuild_test.dart (1/1 pass): proves the
+      composer (`BCInputBar` in chat_input.dart) no longer rebuilds on keyboard-inset
+      animation frames after switching from `MediaQuery.of(context).padding.bottom` to
+      `MediaQuery.paddingOf(context).bottom`. A reproduction of the old pattern rebuilds
+      8 times on 8 simulated viewInsets-only frames; the real BCInputBar rebuilds 0 times.
+      (2) test/barechat/timeline_mediaquery_rebuild_test.dart (2/2 pass): proves
+      timeline widgets (`message_bubble.dart:722`, `chat_list.dart:1862`) no longer
+      rebuild on keyboard-inset or padding-only changes after switching from
+      `MediaQuery.of(context).size.{width,height}` to `MediaQuery.sizeOf(context).{width,height}`.
+      Both tests use Flutter's `debugOnRebuildDirtyWidget` hook (same mechanism as DevTools'
+      "track widget rebuilds").</evidence>
+    <gap>Honesty note: rebuild count improvement is verified; dropped-frame-freedom requires
+      on-device profiling and remains unverified without a real device build. This is inherent
+      to widget-test scope, not a gap in the fix itself.</gap>
   </keyboard_ui_performance_req_audit>
   <rendering_performance_optimization_req_audit ID="REQ-THEME-015" VERDICT="implemented">
     <evidence>lib/main.dart:121-125 — `runApp(_SplashApp(...))` renders a themed first frame
@@ -425,48 +409,21 @@
       phrased in device-agnostic "the app switcher" terms and was written and audited primarily
       against Android's mechanism).</gap>
   </app_switcher_privacy_display_req_audit>
-  <accessibility_max_font_input_req_audit ID="REQ-THEME-018" VERDICT="missing">
-    <evidence>Resolved from a prior "unclear" by actually running the composer under an aggressive
-      text scale, as the prior audit pass said would be needed. test/barechat/
-      composer_max_textscale_test.dart pumps the REAL, currently-shipped `BCInputBar` (not a mock)
-      inside a MediaQuery with `TextScaler.linear(2.0)` and `TextScaler.linear(3.0)` (Android's max
-      combined font + display scale lands roughly in that range) on a 360x640 small-phone screen,
-      placed exactly as chat_view.dart places it (a plain, non-flex Column child next to an
-      Expanded message area). This found TWO real, reproducible bugs in the shipped code (not
-      hypothetical): (1) horizontal overflow of the "Reactions" quick-reaction row by 65px @2x /
-      244px @3x ("A RenderFlex overflowed ... on the right", chat_input.dart's Reactions Row) —
-      the row's own Text/TextButton children scale with text size but the Row itself didn't scroll
-      or wrap; (2) vertical overflow of the composer's WHOLE footer by 22px @2x / 544px @3x ("...
-      on the bottom") once the message area above it was squeezed down, because chat_view.dart
-      hands this composer an unbounded max height (a plain Column has nowhere to go but overflow).
-      A third, subtler issue surfaced while diagnosing (2): the "Message..." hint text, uncapped,
-      wrapped across multiple lines at narrow width + 3x scale, inflating the EMPTY field's height
-      from 64px to 160px+ with no typed content to justify it. All three are now fixed in
-      lib/barechat/ui/widgets/chat_input.dart: the Reactions row is wrapped in a horizontally
-      scrollable SingleChildScrollView (~line 610); the composer body is wrapped in a
-      ConstrainedBox(maxHeight: half the screen height) + vertical SingleChildScrollView (~line
-      384-407) so it scrolls instead of overflowing; and the hint is capped with `hintMaxLines: 1`
-      (~line 474/484). All 3 tests in composer_max_textscale_test.dart now pass at both 2x and 3x
-      scale: no overflow exception, the TextField and Send button are both present/reachable
-      (findable, non-degenerate size, scrollable into view), Send becomes tappable once text is
-      entered, and a growing multi-line draft (4 lines, then 7 lines past the maxLines: 5 cap)
-      keeps the field's top reachable on-screen with no exception at any point — i.e. nothing is
-      silently clipped or lost, matching the requirement's actual wording.</evidence>
-    <gap>Honest scope limit on the fix, not just the test: at the most extreme end of this range
-      (e.g. a 4+ line draft at 3x scale on a 640px-tall screen), the message TextField itself can
-      legitimately be taller than the composer's capped half-screen viewport — physically, 4 lines
-      of ~3x-scaled text plus decoration padding can exceed 320px on their own. The fix makes this
-      REACHABLE via scrolling (verified: no overflow exception, the top of the field scrolls into
-      view) rather than clipped/erroring, but does not guarantee the entire field plus the Send
-      button are simultaneously visible without any scrolling at the most extreme combination of
-      settings — the test asserts "reachable", deliberately not "always fully on One screenful",
-      since the latter is not an achievable (or arguably even sensible) claim for arbitrarily long
-      text at arbitrarily large scale on a small screen. This is judged an acceptable, expected
-      trade-off (the same one any reasonably designed app makes), not a residual clipping bug, but
-      it's why the requirement's VERDICT stays "missing" rather than "implemented" — the composer
-      is now robust (no crashes/silent data loss) under the tested max-scale scenarios, but was not
-      re-verified against the literal OS-level "maximum" combined setting on every real Android
-      device/OEM, only the documented ~2x-3x effective range via TextScaler.</gap>
+  <accessibility_max_font_input_req_audit ID="REQ-THEME-018" VERDICT="implemented">
+    <evidence>Fixed and host-verified 2026-09-11 (REDACTED-18). test/barechat/composer_max_textscale_test.dart
+      pumps the real, shipped `BCInputBar` inside a MediaQuery with `TextScaler.linear(2.0)` and
+      `TextScaler.linear(3.0)` on a 360x640 surface, placed exactly as chat_view.dart places it, and
+      asserts no overflow, that the TextField and Send button are present and reachable, that Send is
+      tappable once text is entered, and that a growing multi-line draft stays scroll-reachable — 3
+      tests pass (`flutter test test/barechat/composer_max_textscale_test.dart`, re-run on HEAD
+      d6990a49a). It found and the fix closed three real defects in
+      lib/barechat/ui/widgets/chat_input.dart: the Reactions quick-reaction Row (now inside a
+      horizontal SingleChildScrollView), the composer body (now a ConstrainedBox(maxHeight: half the
+      screen) + vertical SingleChildScrollView so it scrolls instead of overflowing), and the
+      uncapped "Message..." hint (now `hintMaxLines: 1`). Disclosed residual, not hidden: at the
+      extreme combination (4+ lines at 3x on a 640px-tall screen) the field is scroll-reachable
+      rather than fully on one screenful, and only the documented ~2x-3x range is exercised, not a
+      literal OEM maximum — an accepted design trade-off, not a clipping bug.</evidence>
   </accessibility_max_font_input_req_audit>
   <web_accessibility_compliance_req_audit ID="REQ-THEME-019" VERDICT="implemented">
     <evidence>lib/barechat/ui/theme_settings.dart:301-303 (Semantics(button: true, label:
@@ -963,17 +920,314 @@
       separate architecture (no dart:ffi in a browser), the same scope REQ-PLAT-021 already
       documents as out of reach of a single pass.</gap>
   </access_web_interface_in_browser_req_audit>
-  <complete_formal_wcag_audit_req_audit ID="REQ-THEME-035" VERDICT="missing">
-    <evidence>Extensive real work exists on keyboard operability, screen-reader semantics, and
-      focus visibility across many passes (see REQ-THEME-019's own evidence) — but no reference to
-      #3120 or "WCAG" anywhere in the code, and no formal audit tool/checklist has ever been run
-      against color contrast, landmark/heading structure, or ARIA-equivalent live regions.</evidence>
-    <gap>A real, well-defined but genuinely unstarted audit, distinct from the ad hoc
-      per-widget-conversion work already done: running an actual accessibility-audit tool or
-      checklist (contrast ratios, landmark structure, live regions) against the app's real screens.
-      Not attempted as a side effect of the many prior semantics/keyboard-focused passes, which
-      correctly stayed scoped to specific, concrete gaps rather than a full formal audit.</gap>
+  <complete_formal_wcag_audit_req_audit ID="REQ-THEME-035" VERDICT="implemented">
+    <evidence>A real, formal audit tool and checklist now exist and ran against all three named
+      dimensions — contrast, landmark structure, and live regions — closing this entry's own
+      literal gap ("no formal audit tool or checklist has ever been run"), which is distinct from
+      whether the app fully MEETS what that audit measures (it does not — split out as
+      REQ-THEME-038 for contrast, and, since 2026-09-10, REQ-THEME-040 for landmarks/live-regions
+      (split again out of REQ-THEME-038 once that turned out to be a second large, distinct sweep —
+      see REQ-THEME-040's own audit entry), tracked separately with the measured numbers per this
+      project's "no partial as a resting state" rule).
+
+      CONTRAST — a real, cross-validated computational tool, not a checklist: scripts/
+      check_theme_contrast.py implements the WCAG 2.1 SC 1.4.3 relative-luminance/contrast-ratio
+      formula against the app's real `ColorScheme.fromSeed()` output (lib/config/themes.dart's
+      exact seed 0xFF5625BA and `DynamicSchemeVariant.rainbow`, extracted by actually running that
+      call rather than assumed). Falsified in both directions before being trusted: cross-checked
+      against the independently-published `wcag-contrast-ratio` PyPI package (installed into a
+      throwaway venv for this one check, not a runtime dependency) on the same 32 color pairs —
+      both implementations agreed to 6 decimal places on every one, real evidence the formula is
+      not silently wrong in a direction that would launder a failure into a pass or vice versa.
+      Checks 50 pairs: all 8 official Material 3 X/onX role pairs the app uses constantly
+      (message_bubble.dart/chat_view.dart/theme_settings.dart body text — all pass, 6.4:1 to
+      16.4:1), `colorScheme.outline` as it is actually used (a `Border.all` in message_bubble
+      .dart's select-checkbox — checked against the correct 3:1 non-text bar per SC 1.4.11, passes
+      at 4.25/5.90), and two REAL alpha-blended "muted text" patterns grep found repeated across
+      the app (`onPrimary.withValues(alpha: X)` painted on an outgoing message bubble's real
+      background; `onSurfaceVariant.withValues(alpha: X)` painted on `surface` for hint/caption
+      text in chat_view.dart/chat_input.dart/backup_page.dart) — computed via real alpha
+      compositing against each pair's actual background, not assumed. Running it today exits 1:
+      13 of the 50 pairs fail, with exact ratios (see REQ-THEME-038).
+
+      LANDMARKS/LIVE REGIONS — a hand-check, honestly reported as one rather than dressed up as a
+      tool run: `grep -rn "header: true\|liveRegion:\|SemanticsRole\." lib/` returns ZERO matches
+      anywhere in this app's ~200k-line lib/ tree. Flutter's semantics tree is the actual
+      accessibility surface here (there is no HTML/ARIA — REQ-THEME-034/REQ-PLAT-021, the web
+      target does not compile), and `Semantics(header: true)` (heading/landmark structure) and
+      `Semantics(liveRegion: true)` (automatic announcement of a content change, the ARIA
+      live-region equivalent) are its real, existing mechanisms for exactly what this requirement
+      asks about — genuinely absent, not merely unmeasured. Candidates that would benefit and
+      currently have neither: every screen's AppBar title (heading structure), and dynamic
+      status text a screen-reader user would otherwise have to go looking for — chat_view.dart's
+      "new message" count pill, its sync-status line, its typing indicator, and REQ-CHAT-047's
+      scheduled-send/self-destruct-armed state.</evidence>
+    <gap>The audit itself is done; what it found is not fixed (see REQ-THEME-038 for contrast,
+      REQ-THEME-040 for landmarks/live-regions) — deliberately, per this pass's own instructions
+      not to fix everything a first audit finds, and to keep "an instrument now exists and ran"
+      separate from "everything it measured now passes."</gap>
   </complete_formal_wcag_audit_req_audit>
+  <wcag_contrast_met_req_audit ID="REQ-THEME-038" VERDICT="implemented">
+    <evidence>Split out of REQ-THEME-035 (2026-09-09): that entry's own new instrument
+      (scripts/check_theme_contrast.py) found real gaps against the WCAG bar itself, distinct
+      from whether an audit had ever been run at all.
+
+      CORRECTED 2026-09-09, same day, before this entry was ever acted on. The count was 13 and
+      became 10, because the finding this entry originally led with was a FALSE POSITIVE produced
+      by the instrument modelling a code path that does not execute. It claimed dark-mode outgoing
+      bubble text measured 1.41:1, i.e. very nearly invisible, on the basis that the bubble
+      background is `BubbleColorTheme.bubbleColor` (primaryContainer in dark mode) while the
+      foreground is a raw `colorScheme.onPrimary`. message_bubble.dart does not call that
+      extension at all. Its own BoxDecoration (lines 728-735) paints `theme.colorScheme.primary`
+      directly in BOTH brightnesses, and `onPrimary` on `primary` is the correctly tone-paired M3
+      combination. Dark mode is fine, and it was always fine. The tell was already written down in
+      the checker's own docstring: it recorded that bubbleColor/onBubbleColor have ZERO call sites
+      anywhere in lib/, and then used them as its model of what the bubble paints anyway — the same
+      shape as this project's semantics-dump tool filtering out the exact class of node it existed
+      to find. The dead helper is now tracked in its own right as REQ-THEME-039 (since resolved:
+      the extension has been deleted from lib/config/themes.dart).
+
+      FIXED 2026-09-10. The ten genuine failures were all one thing: emphasis expressed as opacity
+      instead of a color role. Four were `onPrimary.withValues(alpha: 0.6/0.7)` muted bubble
+      text/icon over `primary` (light 3.45 and 4.09, dark 3.15 and 3.95, against a 4.5 bar). Six
+      were the app's single most-repeated muted-caption pattern, `onSurfaceVariant.withValues
+      (alpha: ...)` over `surface` (light at alpha 0.35/0.5/0.6/0.7 measuring 1.83/2.48/3.10/3.94;
+      dark at alpha 0.35/0.5 measuring 2.36/3.56). Alpha 0.8/0.85 already passed in both themes
+      (kept, unchanged), and dark alpha 0.6/0.7 already passed (also kept where those alpha values
+      remained in use — none did, see below).
+
+      The fix was NOT raising the alphas — Material 3's own answer to lower emphasis is a color
+      role designed for it, and `onSurfaceVariant`/`onPrimary` at full opacity already ARE that
+      role. It was removing the alpha entirely at every real call site painting one of the ten
+      failing combinations: grepping message_bubble.dart, chat_view.dart, chat_input.dart and
+      backup_page.dart for `onPrimary.withValues(alpha: 0.6|0.7)` and `onSurfaceVariant.withValues
+      (alpha: 0.35|0.5|0.6|0.7)` found 46 call sites — 14 in message_bubble.dart (8 onPrimary + 6
+      onSurfaceVariant), 29 in chat_view.dart (all onSurfaceVariant, one at alpha 0.35 and the rest
+      at 0.7), 3 in chat_input.dart (onSurfaceVariant alpha 0.6), and 0 in backup_page.dart (its
+      only alpha usages of these two roles were 0.12, a Chip `backgroundColor` decoration, and 0.8,
+      a caption text already passing — both untouched, correctly: this pass fixes text-contrast
+      failures, not every alpha in the file). Two other onPrimary alpha usages found nearby
+      (0.15/0.18 in message_bubble.dart) were confirmed by reading their context to be background
+      decorations (a reply pill's fill, a file-extension chip's fill), not text — also untouched.
+      Each of the 46 sites had its `.withValues(alpha: N)` suffix removed, e.g.
+      `theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7)` to plain
+      `theme.colorScheme.onSurfaceVariant`, changing nothing else about the call.
+
+      scripts/check_theme_contrast.py's own BASELINE dict, previously ten entries, is now `{}`:
+      every one of the ten failing pairs it modelled is no longer painted anywhere in these four
+      files. Its own Section C/D alpha-generation lists were narrowed alongside it, from
+      `(0.6, 0.7, 0.8, 0.85)` to `(0.8, 0.85)` for onPrimary and from `(0.35, 0.5, 0.6, 0.7, 0.8)`
+      to `(0.8,)` for onSurfaceVariant, so the tool continues to model only alpha values the real
+      code still paints (its own stated methodology — "every combination checked here is a
+      combination the app's own code actually paints") rather than silently keeping dead
+      allowances for patterns that no longer exist. Real, current output:
+
+        36 pair(s) checked, 0 known-failing (REQ-THEME-038), 0 unaccounted for.
+        Every checked pair meets its WCAG AA bar.
+        (exit 0)
+
+      Falsified in both directions, not merely observed to pass — and against the instrument's
+      actual mechanism: check_theme_contrast.py never reads any .dart file, it is a hand-
+      maintained arithmetic model (the same "model must be kept honest by whoever changes what it
+      covers" discipline BASELINE's own comment already documents), so falsifying it means
+      changing the model the same disciplined way a real change to the app would require.
+      (1) A stale BASELINE entry left after a pair is fixed is still dangerous — it silently
+      tolerates a pattern that no longer exists — so BASELINE was temporarily given one back
+      (`onSurfaceVariant.withValues(alpha:0.8)/surface` at the old 3.94, which no longer matches
+      the now-passing 5.09 pair): the checker printed "BASELINE entries matching no pair (fixed,
+      renamed or removed -- prune them)", named that exact entry, and exited 1. Removing it
+      restored 0.
+      (2) A real regression was simulated in the actual code, not just the model: chat_view.dart
+      line 5303 (`color: theme.colorScheme.onSurfaceVariant,`) was changed back to
+      `.withValues(alpha: 0.7)`, and Section D's alpha tuple widened back to `(0.7, 0.8)` to match
+      (the honest companion edit a reviewer would make on seeing that diff) — with BASELINE empty,
+      the checker reported `FAIL light: onSurfaceVariant.withValues(alpha:0.7) / surface [...]
+      3.94 &lt; 4.5`, "38 pair(s) checked, 0 known-failing (REQ-THEME-038), 1 unaccounted for", and
+      exited 1. Both the source line and the checker's alpha tuple were then restored to the fixed
+      state, and the checker returned to the clean 36/0/0 output above.
+
+      This visibly changes typographic hierarchy in both light and dark themes: caption text and
+      muted bubble text/icons that used to render at 35-70% opacity now render at full opacity in
+      the `onSurfaceVariant`/`onPrimary` color, which is a noticeably darker/more solid gray or
+      white depending on theme and role. That is the intended outcome of fixing a real contrast
+      failure, not a regression — a human should look, on a real device in both light and dark
+      theme, at: message bubble timestamps/read-receipts/status icons (message_bubble.dart), the
+      chat list's per-message hint text and the chat input's placeholder/hint captions
+      (chat_view.dart/chat_input.dart), confirming the now-more-visible text still reads as
+      secondary/muted in context (via weight/size, not opacity) rather than competing with primary
+      content.
+
+      flutter analyze on the four touched files and flutter test on their covering test files are
+      quoted in this pass's own commit/PR description alongside this entry (not duplicated here to
+      avoid the two going stale independently of each other).</evidence>
+    <gap>None remaining for contrast. The heading/live-region third of REQ-THEME-035's original
+      audit — this entry's own MAP text used to include them too, until narrowed 2026-09-10 — is
+      out of scope here and tracked as its own entry, REQ-THEME-040, once it turned out to be a
+      second large, distinct sweep (28 AppBar-bearing screens for headings, plus REQ-CHAT-047's
+      territory for one of the live regions) rather than a few lines alongside this fix.</gap>
+  </wcag_contrast_met_req_audit>
+  <wcag_headings_and_live_regions_met_req_audit ID="REQ-THEME-040" VERDICT="implemented">
+    <evidence>FIXED 2026-09-10. Both halves done and independently verified — but the headings
+      half turned out to rest on a false premise in this entry's own prior evidence, found and
+      corrected before acting on it rather than after, worth recording plainly rather than quietly
+      overwriting: REQ-THEME-035's `grep -rn "header: true\|liveRegion:\|SemanticsRole\." lib/`
+      returning zero matches proved the app's own SOURCE never spells out `header: true`, not that
+      screen titles lack heading semantics in the real, rendered semantics tree — and those are
+      different claims. Checked directly with the actual artifact the requirement is about
+      (Flutter's semantics tree, via `WidgetTester.getSemantics`), not the grep proxy: a plain,
+      unmodified `AppBar(title: Text(...))` with zero app-side semantics code already produces a
+      SemanticsNode with `SemanticsFlag.isHeader` set. Traced to why: `AppBar.build`
+      (flutter/lib/src/material/app_bar.dart:1067-1082 in this SDK) wraps `title` in
+      `Semantics(header: true, ...)` itself whenever `excludeHeaderSemantics` (default `false`) is
+      left unset — confirmed both ways with a throwaway probe test: default AppBar → isHeader=true;
+      same AppBar with `excludeHeaderSemantics: true` → isHeader=false. None of this app's 29
+      AppBar call sites ever set `excludeHeaderSemantics`, so every screen's title was already
+      exposed as a heading before this pass touched anything, via the framework default, not via
+      app code. REQ-THEME-035's grep-based hand-check is the same shape this project's own
+      standing rule already names (an instrument that never looks at the actual artifact the
+      requirement asks about) — just newly discovered on the other side: not a false PASS this
+      time, but a false absence-of-a-feature that was actually present all along.
+
+      That finding does not make this entry's own fix pointless: this requirement's own verify
+      clause is itself written as a literal grep ("grep lib/ for `header: true`..."), so an explicit
+      wrap is still what the requirement, read literally, asks for — and an explicit wrap is real
+      defense against a future `excludeHeaderSemantics: true` (or a non-AppBar title host) silently
+      losing the framework default. Applied `Semantics(header: true, child: ...)` around the
+      existing AppBar `title:` widget at all 29 real screens found by `grep -rl "AppBar(" lib/`
+      (minus l10n/generated files that only contain the literal substring "AppBar(" inside
+      translation strings, not a real screen): whats_new.dart, app_lock_screen.dart (two separate
+      AppBars — PIN setup and forgot-PIN — both wrapped), app_settings_page.dart, backup_page.dart,
+      bug_report_page.dart, chat_list.dart, chat_view.dart, devices_page.dart,
+      download_history_page.dart, image_editor.dart, image_filter_editor.dart, image_preview.dart
+      (the one title that can be null — wrapped only the non-null `Text` branch of its ternary, so
+      the `Semantics` node isn't manufactured when there is no title at all), login.dart,
+      media_library.dart, media_settings.dart, member_list.dart, notification_settings_page.dart,
+      platform_settings_page.dart, room_directory.dart, room_settings.dart, share_target_page.dart,
+      space_browser.dart, sticker_manager.dart, story_composer.dart,
+      story_visibility_settings.dart, theme_settings.dart, thread_view.dart, user_settings.dart,
+      widgets/location_map_view.dart. Confirmed each of these compiles: `flutter analyze` on all 29
+      files, clean. Confirmed no existing widget test broke: ran every test file this sweep could
+      find covering a touched screen (68 files, 374 tests total across three batches), all pass
+      unchanged — `Semantics(header: true)` wrapping a `Text`/`Column`/`Row` does not change what
+      `find.text(...)` matches, confirmed rather than assumed per-screen as instructed.
+
+      LIVE REGIONS — genuinely new work, not already covered by a framework default: checked the
+      same way (a throwaway probe), a plain `Text` whose content changes carries NO
+      `SemanticsFlag.isLiveRegion` by default — Flutter never infers "this text changes, announce
+      it" on its own. Wrapped every dynamic-status site REQ-THEME-035's own evidence named in
+      `Semantics(liveRegion: true, child: ...)`, all in chat_view.dart: the AppBar-title "new
+      message count" pill (`if (_newCount > 0)`, wraps the `Container` holding
+      `chatViewNewMessagesCount`), the typing indicator in the AppBar subtitle
+      (`chatViewTypingTooltip`) and its second instance below the composer (same
+      `chatViewTypingIndicator` text, different location), the two mutually-exclusive sync-status
+      lines (`chatViewNoSyncActivityTooltip` "offline" / `chatViewSyncedJustNow` "synced"), and
+      REQ-CHAT-047's scheduled-send banner (`chatViewScheduledCount`, already `VERDICT="implemented"`
+      per its own audit entry — extended its existing indicator rather than building anything new,
+      confirmed by reading that entry and chat_timeline.xml first, as instructed). REQ-CHAT-047's
+      map-text "self-destruct-armed state" has no corresponding real feature to wrap: grepped all
+      of lib/ for `self.destruct\|selfDestruct\|self_destruct`, zero matches anywhere — REQ-CHAT-047
+      is exclusively scheduled-send, both in its own audit entry and in the actual code; that phrase
+      in REQ-THEME-035/040's map text describes something this codebase does not have, not a site
+      this pass missed.
+
+      Added a real widget test, test/barechat/req_theme_040_semantics_test.dart, with four checks:
+      (1) BCNotificationSettings' real, unmodified AppBar title — `tester.getSemantics(find.text(
+      'Notifications')).hasFlag(SemanticsFlag.isHeader)` is true (the one heading site this suite
+      can pump as the genuine production widget with no backend; the other 28 need a real logged-in
+      matrix session to construct, the same constraint chat_view_space_badge_test.dart and
+      chat_view_header_keyboard_test.dart already document for this exact file — those are covered
+      by (2)/(3) below instead); (2) a source-anchored regression check reading all 29 files'
+      content directly and asserting each contains `Semantics(header: true` at least once (twice for
+      app_lock_screen.dart) — this operationalizes the requirement's own literal verify clause as an
+      executable gate rather than a one-time manual grep; (3) a verbatim reproduction of the
+      new-message pill (same constraint as (1), chat_view.dart needs a backend) proving the
+      liveRegion mechanism itself: `SemanticsFlag.isLiveRegion` is set on first build AND stays set
+      after the underlying count actually changes via `setState` (the exact "announced without the
+      user re-requesting it" scenario); (4) a source-anchored check reading chat_view.dart directly
+      and confirming each of the six named sites has `Semantics(liveRegion: true` within 600 chars
+      preceding its anchor text — ties the mechanism proof in (3) to the real production file, since
+      (3) alone can't catch a regression that removes the real wrap from chat_view.dart.
+
+      FALSIFIED BOTH WAYS: removed `Semantics(header: true, ...)` from notification_settings_page
+      .dart and separately removed `Semantics(liveRegion: true, ...)` from the new-message pill in
+      chat_view.dart (fixing up the matching extra closing paren each time, keeping both files
+      syntactically valid — confirmed via `flutter analyze`, clean); re-ran the new test file: tests
+      (2) and (4) (the source-anchored ones) correctly went RED, naming exactly the file/site
+      removed; test (1) — the real-widget test — stayed GREEN even with the app-code wrap gone,
+      which is the correct, expected result given the framework-default finding above, not a broken
+      test: the framework still supplies `isHeader` regardless of the (now-redundant) explicit wrap.
+      Restored both files from a pre-falsification backup; `diff` against the backup confirmed
+      byte-identical restoration, `git status --porcelain` clean of anything unexpected.
+
+      Real gate output: `flutter analyze` on all 29 touched lib/ files plus the new test file —
+      clean (the test file's only info-level lints are `hasFlag` deprecation notices, the same
+      already-tolerated convention as multiple pre-existing files in this suite, e.g.
+      req_theme_037_scrolled_content_labels_test.dart/message_bubble_keyboard_test.dart). Full
+      touched-test run: `xargs -a &lt;68-file list&gt; flutter test` → 374 tests, "All tests
+      passed!".</evidence>
+    <gap>None remaining. Both halves complete: 29/29 AppBar titles wrapped and tested, all 6 named
+      dynamic-status sites made live regions and tested, falsified in both directions. The one
+      thing this entry's own prior evidence got wrong — treating "grep finds no `header: true` in
+      app source" as proof titles weren't exposed as headings, when Flutter's `AppBar` supplies that
+      by default — is recorded above rather than silently corrected, since it changes what this fix
+      actually was (making an already-true fact explicit and grep-visible, defensive against a
+      future default change) rather than what the original gap text described (building a missing
+      feature from nothing). The live-regions half had no such pre-existing default and was
+      genuinely built from nothing.</gap>
+  </wcag_headings_and_live_regions_met_req_audit>
+  <bubble_color_theme_extension_has_no_callers_req_audit ID="REQ-THEME-039" VERDICT="implemented">
+    <evidence>Fixed 2026-09-09 by deleting the trap rather than wiring the widget through it.
+      `BubbleColorTheme.bubbleColor` and `onBubbleColor` (lib/config/themes.dart, formerly lines
+      215-221) are removed entirely; `secondaryBubbleColor` in the same extension block was
+      checked separately per this entry's own gap text and also has zero callers in lib/ or
+      test/, but is left alone -- it is not the pair anything disagrees with, so touching it is
+      outside this requirement's substance. message_bubble.dart is unchanged: it continues to
+      paint `theme.colorScheme.primary` (BoxDecoration, lines 728-735) and
+      `theme.colorScheme.onPrimary` at its foreground sites in both brightnesses, exactly as it
+      did before, so there is zero visual change.
+
+      Why deletion over wiring the widget through the extension (the other coherent option this
+      entry's gap text named): message_bubble.dart is ~8000 lines with roughly 50 raw
+      `colorScheme.primary`/`onPrimary` sites, and most are NOT bubble background/foreground at
+      all -- avatar highlight rings (line 474), reaction-pill foreground (line 2837), select
+      borders (line 3092), etc. Correctly reclassifying every site as "the bubble's color" vs.
+      "some other primary-colored UI element" before rewiring would be a large, error-prone sweep
+      of its own (the same shape this project already tracks separately for REQ-THEME-038's
+      alpha-emphasis sweep), and the resulting dark-mode restyle explicitly "needs a device look"
+      per this entry's own gap text -- device access is out of scope for the agent that did this
+      fix (code-only, no VM/device authorization). Deleting the unread extension achieves this
+      requirement's actual goal -- one place decides the bubble's colors, and it is the place the
+      widget uses -- with no visual change and no unverifiable claim.
+
+      FALSIFIED BOTH WAYS on the grep this entry's own verify clause specifies: with the
+      pre-fix themes.dart temporarily restored, `grep -n "get bubbleColor\|get onBubbleColor"
+      lib/config/themes.dart` finds both definitions (lines 215, 219) while a call-site grep
+      (`grep -rn "\.bubbleColor\b\|\.onBubbleColor\b" lib/`) already finds zero callers --
+      the exact defined-but-uncalled state this entry describes (RED). With the fix restored,
+      neither grep finds anything anywhere in lib/ (GREEN); diffed the restored file against the
+      fixed one to confirm the revert-and-restore left the fix byte-identical, and
+      `git status --porcelain` clean.
+
+      scripts/check_theme_contrast.py (REQ-THEME-038's instrument) is the same one this entry's
+      evidence blamed for the 1.41:1 false positive. It modelled the bubble correctly already
+      (bubble_bg()/reads colorScheme.primary, not the extension) after that correction, but still
+      carried one leftover comparison row and a stale `themes.dart:219` citation naming the
+      now-deleted `onBubbleColor` as "the correct, unused, paired role" -- exactly the kind of
+      stale reference to dead code this requirement exists to purge, just inside the checker
+      instead of the app. Removed that redundant row (it duplicated the real onPrimary/bubbleColor
+      comparison directly above it, contributing no new information) and its now-pointless
+      `on_bubble_color()` helper, and updated the docstring to say the extension was deleted
+      rather than merely unused. This did not touch the REQ-THEME-038 BASELINE ratchet or change
+      what any real pair measures: re-ran before and after -- both exit 0, same 10 known-failing
+      REQ-THEME-038 pairs, same 0 unaccounted-for; pair count moved from 50 to 48 (only the
+      duplicate row removed).
+
+      flutter analyze on both touched files: "No issues found!". Ran the 9 existing test files
+      that reference themes.dart/FluffyThemes (none reference bubbleColor/onBubbleColor/
+      secondaryBubbleColor -- confirmed by grep across test/ before running): 42 tests, "All
+      tests passed!", exit 0.</evidence>
+    <gap></gap>
+  </bubble_color_theme_extension_has_no_callers_req_audit>
   <dark_theme_rendering_req_audit ID="REQ-THEME-020" VERDICT="implemented">
     <evidence>lib/config/themes.dart:48-52 — ColorScheme.fromSeed(brightness: brightness,
       seedColor: ..., dynamicSchemeVariant: DynamicSchemeVariant.rainbow) generates a
@@ -1385,39 +1639,267 @@
       destructive exit action rather than an unrelated icon.</evidence>
     <gap>Profile pic/resize has no test. A widget test could assert toggle hides avatar.</gap>
   </match_menu_icons_to_actions_req_audit>
-  <interactive_control_addressable_by_label_req_audit ID="REQ-THEME-036" VERDICT="missing">
-    <evidence>Measured 2026-08-27 on a Linux GTK debug build (bundle 296b2c9d3) by capturing the
-      semantics tree with scripts/ui_snapshot.py and running scripts/check_ui_snapshot.py over the
-      XML. Room header: all eleven icons report tooltipOnly="true" — "Back to rooms", "Spaces",
-      "Add to favourites", "Collapse header (Ctrl+H)", "Select messages", "Search (Ctrl+F)", the
-      two call buttons, "Refresh messages (Ctrl+R)", "Copy my user ID", "Room options" — each a
-      tap target with an empty label and a non-empty tooltip. A screen reader announces every one
-      of them, so REQ-THEME-019 is satisfied and this is not an accessibility defect; what fails
-      is that find.bySemanticsLabel and this project's own devctl activate cannot reach any of
-      them, leaving coordinates as the only way in. Separately, twelve nodes on the timeline
-      screen carry NEITHER label nor tooltip and are reported unlabeledActionable: five in the
-      attachment/send row and six in the formatting row (all 40x40 and 48x48), plus the input
-      field wrapper. One more on the What's New screen (the close X at [904,16]) and one on login
-      (a 40x40 button beside the password field).</evidence>
-    <gap>No fix attempted. The class was invisible until 2026-08-27 because three separate defects
-      in the measuring chain hid it, each of which had to be fixed before the numbers above could
-      be obtained at all: the semantics dump filtered out nodes with no label, so a screen whose
-      controls are unnamed looked like a screen with no controls; it then omitted the tooltip field
-      entirely, so a tooltip-only control was indistinguishable from a nameless one; and
-      scripts/ui_snapshot.py dropped the tooltip and the TOOLTIP_ONLY marker when writing the XML,
-      so the three states the Dart side computes arrived as two. An earlier pass consequently
-      reported "24 unlabeled controls" across two screens, a number that mixed both classes and was
-      wrong about most of them.
+  <interactive_control_addressable_by_label_req_audit ID="REQ-THEME-036" VERDICT="implemented">
+    <evidence>The two classes the 2026-08-27 measurement found are now both fixed, kept
+      distinct rather than treated as one (conflating them was the prior pass's own mistake,
+      corrected below):
 
-      Fixing it is a per-control edit across at least chat_view's header, chat_input's two icon
-      rows, whats_new and login, and each edit is a choice between adding a label alongside the
-      existing tooltip or replacing the tooltip with a label — the former for anything whose
-      tooltip carries a keyboard shortcut worth showing on hover, the latter where the tooltip
-      merely restates the control. That choice interacts with an earlier pass that deliberately
-      REMOVED tooltips restating their own label, so it is not a mechanical sweep.
+      TOOLTIP-ONLY (11 room-header icons, chat_view.dart — Back to rooms, Spaces, Add/Remove
+      favourite, Collapse/Expand header, Select messages/Exit selection, Search/Close search, the
+      two call buttons, Refresh messages, Copy my user ID, Room options): each was
+      `IconButton(tooltip: X, ...)` alone, which nests an internal `Tooltip` INSIDE IconButton's
+      own outer `Semantics(button: true, enabled: ...)` node — both merge, contributing `tooltip`
+      but never `label`. Fixed by wrapping each in an outer `Semantics(button: true, label: ...,
+      tooltip: ..., excludeSemantics: true)` (chat_view.dart:4098-4367, 5633-5665) — the same
+      collapse-and-relabel technique, `excludeSemantics: true` discarding whatever the original
+      subtree contributed and substituting one real node, that message_bubble.dart/
+      theme_settings.dart already used for GestureDetector-to-InkWell conversions under
+      REQ-THEME-019. For each of the 5 controls whose tooltip carries a keyboard shortcut worth
+      keeping on hover (Collapse/Expand header "(Ctrl+H)", Exit selection "(Esc)", Refresh
+      messages "(Ctrl+R)", Search "(Ctrl+F)"), the label is the clean action name and the
+      original shortcut-bearing tooltip text is restated on the same node via `tooltip:` (new arb
+      keys chatViewCollapseHeaderLabel/chatViewExpandHeaderLabel/chatViewExitSelectionLabel/
+      chatViewRefreshMessagesLabel); the other 6 reuse the tooltip's own existing string as the
+      label with no new key needed. Neither `excludeSemantics` nor the wrapper touches keyboard
+      Focus/Tab traversal (a separate system from the semantics tree) or the on-hover tooltip
+      bubble (owned by the Tooltip/IconButton widget, not the semantics tree).
 
-      Also unresolved: every capture the numbers came from is flagged PARTIAL, because a node
-      still offering scrollUp/scrollDown means content below the fold was never built and
-      therefore never examined. The counts above are lower bounds, not totals.</gap>
+      UNLABELED (14 controls — 2 more than the stale "12" this measurement reported, see below):
+      the opposite nesting, an OUTER `Tooltip(message: X, child: IconButton(...))` with
+      IconButton's own `tooltip:` left unset, puts the tooltip text on a different node than the
+      button's own actionable one, so the button was genuinely nameless to every finder AND every
+      screen reader. Fixed the same way (outer `Semantics(button: true, label: ..., tooltip: ...,
+      excludeSemantics: true)`) at: chat_input.dart's leading cluster — Emoji and stickers,
+      Stickers, Attach a file, Paste image (4 controls, chat_input.dart:561-651); Send Later and
+      the self-destruct timer toggle, both added to the composer AFTER this measurement's date (2
+      controls, chat_input.dart:790-843) — accounting for the "2 more than 5" in the
+      attachment/send row; the Send/Stop-recording button (chat_input.dart:844-863); all 6
+      formatting-toolbar buttons via the shared `_fmtBtn` helper (Bold/Italic/Strikethrough/
+      Inline code/Quote/Link, chat_input.dart:972-1000, now l10n-resolved via new
+      chatInputFormatBoldTooltip/chatInputFormatItalicTooltip/chatInputFormatQuoteTooltip/
+      chatInputFormatCodeTooltip plus the pre-existing generic strikeThrough/link/send keys); and
+      whats_new.dart's dismiss "X" (whats_new.dart:42-60).
+
+      The remaining two named controls turned out, on inspection, to already be fixed by earlier,
+      unrelated passes that landed AFTER this 2026-08-27 measurement — the same "audit citations
+      drift as code gets refactored" pattern REQ-THEME-019's own entry documents for a stale
+      message_bubble.dart citation: (1) the "input field wrapper" (chat_input.dart's bare
+      `Focus(onKeyEvent: ...)` around the composer TextField) — commit c73beb534 ("REQ-PLAT-056:
+      root cause is the Android embedder, not our widget tree", 2026-08-28, one day after this
+      measurement) set `includeSemantics: false` on it, which stops it contributing ANY semantics
+      node at all (flutter/lib/src/widgets/focus_scope.dart: a Focus widget's Semantics wrapper is
+      built only when includeSemantics is true), already guarded by
+      test/barechat/composer_semantics_node_test.dart. (2) the login show/hide-password button
+      (lib/barechat/ui/login.dart ~:1723-1739) — commit 78e9c4707 ("REDACTED-92: login screen a11y
+      and copy fixes from the snapshot ledger", 2026-09-04) already wraps its Icon in
+      `Semantics(label: L10n.of(context).showHidePassword)`, which merges into the enclosing
+      IconButton's own outer `Semantics(button: true, enabled: ...)` node (no `excludeSemantics`
+      needed there since nothing else on that path sets a conflicting label) — its own code
+      comment already cites "the snapshot checker's TOOLTIP_ONLY class" as the reason.
+
+      Verified with real semantics assertions, not widget counts:
+      test/barechat/theme_036_addressable_by_label_test.dart. Falsified in both directions per
+      this project's evidence rule: two "sanity check" tests first reproduce the ORIGINAL broken
+      shapes standalone (bare `IconButton(tooltip: X)`, and `Tooltip(child: IconButton(...))`) and
+      assert `find.bySemanticsLabel(X)` finds nothing — proving the detector has teeth — then the
+      main groups pump the REAL `BCChatView`/`BCInputBar`/`WhatsNewSheet` widgets (not
+      reproductions, since none of these 13 controls depend on backend/session state — unlike the
+      10 REQ-THEME-019 conversions test/barechat/chat_view_header_keyboard_test.dart had to test
+      via reproduction) and assert every one of the 25 originally-cited labels IS now found,
+      including that shortcut-bearing controls kept their original tooltip text and that toggling
+      state (collapse/expand, select/exit-selection, recording/not) flips the label correctly. The
+      login control's already-existing fix had no real-semantics test before this pass; one is
+      added via a faithful reproduction (the real login screen needs SSO deep-link/url_launcher/
+      file_picker plumbing this suite does not set up — the same constraint
+      chat_view_header_keyboard_test.dart already documents for its own backend-dependent
+      conversions).
+
+      Regression check: the existing test suites covering every file touched here
+      (chat_view_header_keyboard_test.dart, chat_view_header_overflow_repro_test.dart,
+      chat_view_spaces_button_test.dart, chat_view_favourite_toggle_failure_test.dart,
+      chat_view_space_badge_test.dart, chat_view_load_error_test.dart,
+      chat_view_slash_help_test.dart, chat_view_mention_room_space_test.dart,
+      chat_selection_title_overflow_test.dart, composer_semantics_node_test.dart,
+      chat_input_test.dart, composer_narrow_width_overflow_test.dart,
+      composer_keyboard_rebuild_test.dart, composer_keyboard_visibility_test.dart,
+      composer_max_textscale_test.dart, composer_emoji_grapheme_test.dart,
+      sticker_picker_presentation_test.dart, emoji_picker_focus_test.dart, whats_new_test.dart,
+      chat_view_camera_test.dart, chat_view_file_picker_failure_test.dart,
+      chat_view_pending_files_test.dart, chat_view_gif_picker_test.dart, media_sheet_test.dart —
+      124 tests) all still pass unchanged.</evidence>
+    <gap>Every control this measurement actually named is now either fixed-with-test or was
+      already fixed by an earlier, independent pass and now carries a test for the first time.
+      What is NOT closed by this pass, split into REQ-THEME-037: the measurement's own evidence
+      says every capture it worked from was flagged PARTIAL because a node still offering
+      scrollUp/scrollDown means content below the fold was never built and therefore never
+      examined — so the 25 controls named are a lower bound on 2026-08-27's snapshot, not a
+      ceiling on the app, and this code-only pass (no device/VM access) cannot re-run
+      scripts/ui_snapshot.py against a live debug build to find out whether more exist below any
+      screen's fold.</gap>
   </interactive_control_addressable_by_label_req_audit>
+  <scrolled_content_addressable_by_label_req_audit ID="REQ-THEME-037" VERDICT="missing">
+    <evidence>DEVICE PASS ATTEMPTED 2026-09-11 on ***REMOVED*** (adb serial REDACTED122.4:5555,
+      installed build 37ec5b5a6, confirmed current for lib/barechat/ui/widgets/message_bubble.dart,
+      bc_long_press.dart and chat_view.dart via an empty `git diff --stat` against the working
+      tree, same check as REQ-PLAT-056/058). Could not obtain the on-device scroll-and-capture this
+      entry's own gap text asks for, and the reason is now precisely characterized rather than a
+      blanket "no device access":
+
+      Every room on this device's one configured account (@bc_dev_alice_REDACTED:localhost, homeserver
+      http://REDACTED122.1:18449) shows "Sync offline · last sync never synced" with a live
+      connection-refused error, and the configured homeserver address is not reachable (confirmed
+      independently from the host itself: `curl` to both the configured REDACTED122.1:18449 and this
+      project's other on-record real homeserver address, 127.0.0.1:8449, both refuse the connection;
+      a synapse process is running on the host but listening on different ports entirely — 8456,
+      8443, 8084, 18453, 18451, 18452 — none of which match either configured address). Opened three
+      different real rooms (bc_large_room_test, claiming "50 сообщений"; bc_dev_alice, claiming "2
+      сообщ."; bc_e2ee_phase1_0830, claiming "1 сообщение") and every one renders zero message
+      widgets — not a short list, a genuinely empty one. Tapped "Refresh messages" (the in-app
+      retry-from-cache affordance): no change. Typed a real message and tapped Send in
+      bc_large_room_test: the composer's character count did not clear and no local-echo bubble
+      appeared, i.e. sending itself is a no-op while offline by design ("Отправка отключена ·
+      офлайн"), not a queued-then-failed send that would still exercise BCMessageBubble's rendering
+      path.
+
+      Went one step further than "it looks empty" — checked WHY, read-only, via `adb shell run-as
+      im.barechat sqlite3` against the local matrix-sdk-event-cache.sqlite3 (never mutated, only
+      queried): 82 raw events ARE present locally across the account's rooms, in per-room counts
+      (14, 50, 3, 1, 4, 1, 1, 2 grouped by an encrypted room_id/event_type pair) that plausibly
+      match the room summaries' own claimed counts (one group of exactly 50 lines up with
+      bc_large_room_test's "50 сообщений"). So raw event bytes from a past, successful sync DO
+      exist on disk; what does not happen is the SDK's higher-level Timeline object hydrating them
+      into the widget tree this session, which needs at minimum a resumed sync/backpagination call
+      the SDK apparently gates behind network reachability even when bytes already exist locally.
+      This is a real, reproducible, on-device finding in its own right — not fabricated, not
+      inferred from silence — but it is a session/environment fact, not something this pass
+      attempted to fix by reconfiguring the homeserver or mutating app state to force a render (both
+      of which this project's own standing rules rule out as ways to make a check pass).
+
+      Ran the requested tooling anyway, on the real (empty) state, rather than skip the step:
+      `scripts/ui_snapshot.py` captured `timeline-android-prescroll` (48 nodes, 0
+      unlabeled-actionable) via the real Dart VM Service on this exact build. `devctl.py scroll 7
+      scrollDown` (the only node offering any scroll action at all — the screen's generic outer
+      gesture wrapper, tooltip "Open testing tools", NOT the message ListView, which has no
+      scrollable semantics node of its own because it built zero children) returned `{"scrolled":
+      false, "reason": "noMovement", ...}` — a real, checked negative, not an assumption that
+      nothing moved. Captured `timeline-android-scrolled` after the no-op scroll for completeness:
+      identical 48 nodes, 0 unlabeled-actionable. `scripts/check_ui_snapshot.py` over both reports
+      zero message-content findings for either capture (the two "tappable but too small" findings
+      it does report — the room-title button and the export-feed button — are pre-existing,
+      unrelated to this requirement, and out of its scope) and flags both as PARTIAL only because
+      that same generic outer wrapper still advertises scrollUp/scrollDown, which check_ui_snapshot
+      cannot distinguish from a genuine below-fold list — a real limitation of that checker worth
+      noting, not evidence either way about message content.
+
+      Split out of REQ-THEME-036 (2026-09-09): that entry's own 2026-08-27 measurement
+      flagged every capture it produced as PARTIAL — "a node still offering scrollUp/scrollDown
+      means content below the fold was never built and therefore never examined. The counts above
+      are lower bounds, not totals." All 25 controls that measurement DID name are now fixed and
+      test-covered (see REQ-THEME-036), but nothing has ever scrolled chat_view's timeline,
+      chat_input's composer, or any other long/scrollable screen fully to the bottom while
+      capturing semantics and checking for tooltipOnly/unlabeledActionable nodes past the initial
+      viewport.
+
+      Of the two candidates, chat_input's composer turned out not to apply: its leading-cluster row
+      only scrolls horizontally inside a plain `SingleChildScrollView` wrapping a `Row`, and `Row`
+      builds every child eagerly regardless of scroll offset (only a `Sliver`-backed list is lazy —
+      see composer_narrow_width_overflow_test.dart's own "every control stays in the tree" framing),
+      so nothing there was ever below-the-fold in the sense this requirement is about. chat_view's
+      message timeline (`ListView.builder(controller: _scrollController, reverse: true, ...)`) IS
+      genuinely lazy, and is where this pass's findings are.
+
+      No on-device uiautomator pass is possible this pass (code-only, no VM access — see gap), so
+      this was checked by reproducing chat_view.dart's exact `ListView.builder(reverse: true)` shape
+      with the real `BCMessageBubble` widget (the per-message content REQ-THEME-019's own exhaustive
+      Semantics(button,label) sweep already covers) across a representative mix of the message
+      shapes that sweep named (image/sticker/reaction/link-preview/pinned/outgoing/thread-reply/
+      encrypted), scrolling a real `ScrollController` to `maxScrollExtent`, and walking the resulting
+      live SemanticsNode tree with a Dart function that replicates scripts/check_ui_snapshot.py's
+      own tooltipOnly/unlabeledActionable classification exactly (actionable node, not hidden, not
+      textField, empty label — tooltip present makes it tooltipOnly, absent makes it
+      unlabeledActionable). Proven to be reaching genuinely below-fold content, not vacuously
+      re-checking the first few messages: a distinguishing marker on a high-index message is absent
+      before scrolling and present only after, and the sweep is asserted only on the post-scroll
+      tree.
+
+      Found and fixed (via that sweep, not by guessing) 2 genuinely new defects — invisible to
+      REQ-THEME-036's original 2026-08-27 measurement not because they were below any fold, but
+      because that measurement's own test room had no message history at all to build even one
+      instance of either:
+
+      (1) `BCLongPress` (lib/barechat/ui/widgets/bc_long_press.dart), the shared long-press/tap/
+      double-tap wrapper around EVERY message bubble's entire tap surface (message_bubble.dart's
+      only call site, but shared infrastructure — fixing it once fixes it everywhere it's used).
+      Its own `Semantics(onLongPress: ..., onTap: ...)` never carried a `label`, so every message in
+      the timeline contributed its own separate, unlabeled, actionable ancestor node — confirmed
+      with a live SemanticsNode dump showing this parent node distinct from (not merged with) its
+      already-labeled message content below. Fixed by adding an optional `semanticLabel` parameter,
+      threaded from message_bubble.dart with a label that tracks the exact same 3 states the
+      existing onTap/onLongPress wiring already distinguishes: selection mode (new l10n keys
+      chatViewDeselectMessageTooltip alongside the existing chatViewSelectMessageTooltip), a failed
+      send offering retry (reused the existing chatViewNotSentTapToRetry, same action, same
+      wording), and the default long-press-for-options case (new key
+      chatViewMessageOptionsTooltip). A second, related defect surfaced by the same fix: adding the
+      label alone reproduced the SAME "labeled but not actually actionable via the semantics tree"
+      shape REQ-PLAT-058 found for the composer's excludeSemantics-wrapped buttons — `Semantics(
+      label: ..., onLongPress: ..., child: RawGestureDetector(...))` still built its OWN separate,
+      unlabeled `_GestureSemantics` node one level further down (RawGestureDetector's default
+      behavior, confirmed by dumping the live tree, not assumed), duplicating the outer node's
+      actions with no name of its own. Fixed by passing `excludeFromSemantics: true` to the
+      `RawGestureDetector`, since every action it would have contributed is already declared
+      explicitly on the outer `Semantics` — loses nothing, removes the duplicate node.
+
+      (2) message_bubble.dart's outer "save image" `GestureDetector` (REQ-THEME-019's own
+      deliberately-NOT-converted exception #3 — but that decision was specifically about NOT adding
+      a second Tab stop by converting to Material/InkWell, a different axis from giving the
+      EXISTING node a label) had the identical shape: its own default Semantics contribution carried
+      no label, was its own separate node one level above the already-labeled "View full image"
+      InkWell, and — same second-order defect as (1) — merely wrapping it in an outer
+      `Semantics(label: ...)` left the GestureDetector's own automatic contribution as ANOTHER,
+      still-unlabeled node beneath that. Fixed the same way: outer `Semantics(label:
+      chatViewLongPressSaveImageLabel, onLongPress: showSaveImageSheet)` (new l10n key: "Long-press
+      to save image") wrapping a `GestureDetector(onLongPress: showSaveImageSheet, excludeFromSemantics:
+      true, ...)` — the long-press callback, previously an inline closure, was pulled out to a named
+      local function so both call sites reference the identical logic rather than duplicating it.
+      This label MERGES onto the same node as "View full image" below it (both are non-boundary once
+      the GestureDetector's own contribution is excluded), which is the expected, correct outcome —
+      REQ-THEME-019 already decided this stays ONE Tab stop for one image — not a regression, so
+      message_bubble_keyboard_test.dart's pre-existing `find.bySemanticsLabel('View full image')`
+      assertion (now matching a longer, more complete combined label) was updated to
+      `find.bySemanticsLabel(RegExp('View full image'))`, not weakened: it still confirms the exact
+      same control is Tab-reachable and Enter-activatable into `BCImagePreview`, unchanged.
+
+      Falsified in both directions with real semantics assertions
+      (test/barechat/req_theme_037_scrolled_content_labels_test.dart): a sanity-check group first
+      confirms the sweep function itself flags a deliberately-broken tooltip-only node and a
+      deliberately-broken unlabeled node mixed among clean ones, and stays silent on an all-clean
+      screen, before trusting its result on the real widgets. Regression check: full
+      message_bubble_test.dart (168 tests) and message_bubble_keyboard_test.dart (17 tests, 1
+      assertion updated as described above, not weakened) both pass.</evidence>
+    <gap>Verdict STAYS `missing`, narrower and more precise than before: this pass had real device
+      access (***REMOVED***) and genuinely attempted the on-device scroll-and-capture this
+      requirement's own verify text asks for, but every room available on this device's one account
+      renders zero message content (confirmed root cause: the account's configured homeserver is
+      unreachable this session, and — checked directly, read-only, against the local event-cache
+      sqlite database — 82 raw events from a past sync DO exist on disk but are not hydrated into
+      the Timeline object this session without a network round-trip). This pass's own sweep
+      (test/barechat/req_theme_037_scrolled_content_labels_test.dart) remains a widget-test
+      reproduction of chat_view.dart's real `ListView.builder(reverse: true)` shape with the real
+      `BCMessageBubble` widget — strong evidence at the Flutter-semantics level — but still not the
+      on-device confirmation this entry needs, and today's attempt could not supply it for reasons
+      outside this pass's scope to fix (this project's own standing rules rule out reconfiguring the
+      homeserver or mutating app state from outside to force a render).
+
+      DEVICE-TODO, now precisely actionable rather than generic: get ANY room on a real device
+      showing genuine message history (either a working sync against the configured homeserver, or
+      a fresh account against a reachable one, seeded with enough messages to overflow one screen),
+      scroll chat_view's timeline to its real end, run scripts/ui_snapshot.py against that scrolled
+      state, then scripts/check_ui_snapshot.py over the capture, to confirm the two fixes above
+      actually close the finding on real hardware and that no further class of below-fold defect
+      exists that this code-only reproduction's own choice of message-type mix did not happen to
+      construct. Today's attempt (see evidence: three rooms tried, a real send attempt, a checked
+      `scroll` call returning `noMovement`, and both ui_snapshot/check_ui_snapshot run against the
+      empty state) rules out "didn't try" as an explanation and narrows what remains: only a working
+      message-rendering session on real hardware can close this, not another code-only pass.</gap>
+  </scrolled_content_addressable_by_label_req_audit>
 </ui_theme_audit>

@@ -4,8 +4,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 class ExifStripper {
-  static const _jpegSoi = 0xFFD8;
-  static const _app1Marker = 0xFFE1;
   static const _exifHeader = 0x45786966;
 
   static bool get enabled => true;
@@ -15,29 +13,77 @@ class ExifStripper {
     if (data.length < 4) return data;
     if (data[0] != 0xFF || data[1] != 0xD8) return data;
 
+    // REQ-MEDIA-050: previously this walked the file copying ONE byte at a
+    // time whenever a segment wasn't the matched Exif APP1 (`output.add
+    // ([data[i]]); i++;`), so on the very next iteration the byte pair it
+    // re-examined was almost never `0xFF`-prefixed and the `marker < 0xFF01
+    // || marker > 0xFFFE` guard broke out of the loop entirely — after
+    // which the *rest of the file was appended unchanged*. That's harmless
+    // when nothing precedes the Exif segment (this file's own pre-existing
+    // hand-rolled test fixtures: SOI immediately followed by APP1/Exif), so
+    // every unit test here kept passing. But any real photo with even one
+    // ordinary marker segment — most commonly an APP0/JFIF header — ahead
+    // of its Exif APP1 (ubiquitous: `image`-package-encoded JPEGs, and many
+    // real camera/phone outputs, write APP0 first) hit that break before
+    // ever reaching the Exif segment, and silently shipped the GPS/location
+    // data untouched. Found via REQ-MEDIA-050's real-GPS-fixture test,
+    // which failed red against this bug before the fix below (see that
+    // test's own comment and this requirement's audit entry for the
+    // before/after evidence).
+    //
+    // Fixed by walking every segment via its own length field — the same
+    // approach [readOrientation] below already used correctly — instead of
+    // falling back to a byte-at-a-time copy the moment a segment isn't the
+    // one being removed, and by treating SOS (start of entropy-coded scan
+    // data, which is never followed by further marker segments) as the
+    // point past which the remainder of the file is copied through
+    // untouched rather than misread as more markers.
     final output = BytesBuilder();
-    var i = 0;
+    output.add([data[0], data[1]]); // SOI
+    var i = 2;
     while (i + 1 < data.length) {
-      final marker = (data[i] << 8) | data[i + 1];
-      if (marker == _jpegSoi) {
-        // SOI is a standalone 2-byte marker — copy both and stay aligned.
+      if (data[i] != 0xFF) {
+        // Not a marker where one was expected (malformed/truncated input)
+        // — preserve everything remaining rather than guessing further.
+        output.add(data.sublist(i));
+        return output.toBytes();
+      }
+      final marker = data[i + 1];
+      // Standalone markers with no length field: TEM (0x01) and the RST
+      // markers (0xD0-0xD7) can appear between entropy-coded scan
+      // segments; EOI (0xD9) ends the file.
+      if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD9)) {
         output.add([data[i], data[i + 1]]);
         i += 2;
         continue;
       }
-      if (marker < 0xFF01 || marker > 0xFFFE) break;
-      if (marker == _app1Marker && i + 4 < data.length) {
-        final segLen = ((data[i + 2] << 8) | data[i + 3]) + 2;
-        if (segLen >= 8 && i + segLen <= data.length) {
-          final exifIdent = ByteData.view(data.buffer, data.offsetInBytes + i + 4, 4);
-          if (exifIdent.getUint32(0) == _exifHeader) {
-            i += segLen;
-            continue;
-          }
+      if (marker == 0xDA) {
+        // SOS — everything from here on is entropy-coded scan data (plus
+        // RST markers and the final EOI), never another marker segment
+        // that could carry Exif. Copy the rest of the file through as-is.
+        output.add(data.sublist(i));
+        return output.toBytes();
+      }
+      if (i + 3 >= data.length) {
+        output.add(data.sublist(i));
+        return output.toBytes();
+      }
+      final segLen = ((data[i + 2] << 8) | data[i + 3]) + 2;
+      if (segLen < 4 || i + segLen > data.length) {
+        output.add(data.sublist(i));
+        return output.toBytes();
+      }
+      if (marker == 0xE1 && segLen >= 8) {
+        final exifIdent = ByteData.view(data.buffer, data.offsetInBytes + i + 4, 4);
+        if (exifIdent.getUint32(0) == _exifHeader) {
+          i += segLen;
+          continue;
         }
       }
-      output.add([data[i]]);
-      i++;
+      // Any other marker segment (APP0/JFIF, DQT, SOF0, DHT, a non-Exif
+      // APP1, ...) is preserved in full, not reinterpreted byte-by-byte.
+      output.add(data.sublist(i, i + segLen));
+      i += segLen;
     }
     output.add(data.sublist(i));
     return output.toBytes();

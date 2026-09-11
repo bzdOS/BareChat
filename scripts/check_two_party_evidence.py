@@ -195,6 +195,12 @@ REVIEWED = {
     'REQ-MEDIA-027': ('NARROWED',
         'strip() exists and is wired in; it has never run against a real '
         'photo with GPS data on any device — split to REQ-MEDIA-050'),
+    'REQ-MEDIA-055': ('NOT-TWO-PARTY',
+        '"open a room" only names where the composer under test lives; the '
+        'requirement itself (a picked file staging in the pending-'
+        'attachment bar, including after a simulated process-death '
+        'recovery) is single-account, single-process — no second device or '
+        'account is needed to prove it, and none is used in the evidence'),
     'REQ-MEDIA-045': ('NARROWED',
         'real OS-level AGC/echo-cancel/noise-suppress flags proven passed '
         'to the recorder; second-user audibility split to REQ-MEDIA-049'),
@@ -241,6 +247,44 @@ REVIEWED = {
         "live kick test: alice kicks bob, bob's own independent sync "
         'reports membership=leave, confirming the real protocol assumption '
         '_checkStillMember relies on'),
+    'REQ-E2EE-021': ('PROVEN',
+        'receive-side verify text asks to CONSTRUCT a synthetic undecryptable '
+        'event, not to obtain one from a live second party -- message_bubble_test.dart '
+        'does exactly that. Send-side is the same live test as REQ-E2EE-024/025: a '
+        "recipient's zero-device state is confirmed by a genuine /keys/query round trip "
+        'against the real homeserver, which is the arbiter this verify text names, not '
+        'either client\'s in-process state'),
+    'REQ-E2EE-024': ('PROVEN',
+        "e2ee_zero_recipient_send::true_zero_recipient_devices_blocks_the_checked_send: "
+        "bob is a real registered account whose client never once calls sync_once, so "
+        "matrix-sdk never uploads his device_keys (upload is a side effect of "
+        "send_outgoing_requests, only ever invoked from sync_once/sync_stream). A live "
+        "/keys/query against the real homeserver at 127.0.0.1:8449 confirms zero known "
+        "devices -- the verify text's own bar ('confirmed via a live /keys/query') -- and "
+        "the checked send correctly errors where the raw primitive still 'succeeds'. Both "
+        "clients run in one test process, which is sufficient here and is NOT the "
+        "REQ-E2EE-003 shape (a sender trivially holding its own megolm session): the fact "
+        "under test is server-side state (does the homeserver have any keys for bob), not "
+        "client-side state either process could fake by sharing memory"),
+    'REQ-E2EE-025': ('PROVEN',
+        'e2ee_no_olm_withheld: a real device is published via a raw, direct POST '
+        '/keys/upload this test builds itself (never through sync_once), with device_keys '
+        'present and one_time_keys deliberately left at their empty default -- exactly '
+        "the verify text's own scenario. The send observably proceeds as ordinary success "
+        "today (an m.room_key.withheld/m.no_olm to-device message replaces the real share, "
+        "silently) confirmed against the live server, which is what makes this PROVEN "
+        "rather than NARROWED: the defect and the fix both rest on the homeserver's real "
+        "/keys/claim response, not on any one-process shortcut"),
+    'REQ-MISC-025': ('PROVEN',
+        "this entry's own evidence is single-process (author-gating, local-viewer "
+        "removal) and would only be NARROWED on its own. But the verify text's two-party "
+        "half is fully proven, just in a linked entry rather than this one's own text: "
+        "REQ-MISC-032 (VERDICT=implemented) uses two genuinely separate OS processes "
+        "(tool/harness/req_misc_032_story_delete.dart, modeled on phase1_e2ee.dart's "
+        "proven two-independent-FFI-clients shape) to confirm the deletion is a real "
+        "server-side redaction a second, independent account observes. The claim as a "
+        "whole is proven; it is simply split across two requirement entries instead of "
+        "carried by one"),
 }
 
 

@@ -117,8 +117,14 @@ abstract class AppRoutes {
             ),
             GoRoute(
               path: 'media',
+              // REQ-ROOM-043: a room's media-library screen is one of the
+              // three surfaces that requirement's <verify> names by name
+              // ("a room's /media (media library) screen") — see
+              // BCSpacesRailShell's own doc comment for the shell itself.
               pageBuilder: (context, state) => MaterialPage(
-                child: BCMediaLibrary(roomId: state.pathParameters['roomid']!),
+                child: BCSpacesRailShell(
+                  child: BCMediaLibrary(roomId: state.pathParameters['roomid']!),
+                ),
               ),
             ),
             GoRoute(
@@ -160,39 +166,66 @@ abstract class AppRoutes {
         ),
       ],
     ),
+    // REQ-ROOM-043: /bc/settings and every one of its sub-routes are named
+    // directly in that requirement's own <verify> text ("Navigate to
+    // /bc/settings (and its sub-routes) ... verify the rail is still
+    // visible alongside each rather than disappearing") — each pageBuilder
+    // below is its own separate MaterialPage (nesting under '/bc/settings'
+    // in the route tree does not itself carry a parent's rail down to a
+    // child route), so each needs its own BCSpacesRailShell wrap. See
+    // BCSpacesRailShell's own doc comment for the shell itself, and this
+    // ID's audit entry for the per-screen verification pass that went with
+    // this wrap (existing widget tests re-run per screen, tablet-width
+    // coverage already in place for several of these from REQ-PLAT-048).
     GoRoute(
       path: '/bc/settings',
-      pageBuilder: (context, state) => MaterialPage(child: const BCUserSettings()),
+      pageBuilder: (context, state) => MaterialPage(
+        child: BCSpacesRailShell(child: const BCUserSettings()),
+      ),
       routes: [
         GoRoute(
           path: 'devices',
-          pageBuilder: (context, state) => MaterialPage(child: const BCDevicesPage()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCDevicesPage()),
+          ),
         ),
         GoRoute(
           path: 'notifications',
-          pageBuilder: (context, state) => MaterialPage(child: const BCNotificationSettings()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCNotificationSettings()),
+          ),
         ),
         GoRoute(
           path: 'backup',
-          pageBuilder: (context, state) => MaterialPage(child: const BCBackupPage()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCBackupPage()),
+          ),
         ),
         GoRoute(
           path: 'platform',
-          pageBuilder: (context, state) => MaterialPage(child: const BCPlatformSettings()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCPlatformSettings()),
+          ),
         ),
         GoRoute(
           path: 'theme',
-          pageBuilder: (context, state) => MaterialPage(child: const BCThemeSettings()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCThemeSettings()),
+          ),
         ),
         GoRoute(
           path: 'applock/setup',
           pageBuilder: (context, state) => MaterialPage(
-            child: PinSetupScreen(onDone: (saved) => context.pop(saved)),
+            child: BCSpacesRailShell(
+              child: PinSetupScreen(onDone: (saved) => context.pop(saved)),
+            ),
           ),
         ),
         GoRoute(
           path: 'downloads',
-          pageBuilder: (context, state) => MaterialPage(child: const BCDownloadHistory()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCDownloadHistory()),
+          ),
         ),
         // REQ-MEDIA-034: BCMediaSettings (auto-load images/videos, link
         // previews, image captions, sticker size, media cache) existed but
@@ -200,11 +233,15 @@ abstract class AppRoutes {
         // user_settings.dart's "Media & Display" button below.
         GoRoute(
           path: 'media',
-          pageBuilder: (context, state) => MaterialPage(child: const BCMediaSettings()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCMediaSettings()),
+          ),
         ),
         GoRoute(
           path: 'story-visibility',
-          pageBuilder: (context, state) => MaterialPage(child: const BCStoryVisibilitySettings()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCStoryVisibilitySettings()),
+          ),
         ),
         // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every generated
         // `page="settings"` row from requirements/settings.xml — includes
@@ -219,7 +256,9 @@ abstract class AppRoutes {
         // separate settings screen.
         GoRoute(
           path: 'app',
-          pageBuilder: (context, state) => MaterialPage(child: const BCAppSettings()),
+          pageBuilder: (context, state) => MaterialPage(
+            child: BCSpacesRailShell(child: const BCAppSettings()),
+          ),
         ),
       ],
     ),
@@ -237,7 +276,10 @@ abstract class AppRoutes {
     ),
     GoRoute(
       path: '/bc/directory',
-      pageBuilder: (context, state) => MaterialPage(child: const BCRoomDirectory()),
+      // REQ-ROOM-043: named directly in that requirement's <verify> text.
+      pageBuilder: (context, state) => MaterialPage(
+        child: BCSpacesRailShell(child: const BCRoomDirectory()),
+      ),
     ),
     GoRoute(
       path: '/bc/spaces/:spaceid',

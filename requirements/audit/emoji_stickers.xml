@@ -243,42 +243,439 @@
       run directly or grouped with its siblings (verified above).</evidence>
     <gap></gap>
   </sticker_pack_management_req_audit>
-  <sticker_busy_background_removal_req_audit ID="REQ-EMOJI-021" VERDICT="missing">
-    <evidence>Split off from REQ-EMOJI-004 (2026-08-19) — see that entry's own
-      evidence for the fully-implemented name-import/duplicate-dialog/
-      reorder/solid-background-removal quartet, unaffected by this split.
-      This entry covers specifically automatic background removal for a
-      "busy" (photographic/complex) background, which the promoted
-      entry's own flood-fill heuristic deliberately and safely refuses to
-      touch (its own safety gate: returns the image byte-for-byte
-      unchanged whenever the four corners don't agree with each other on
-      one color — exactly what a busy/photographic background produces).
-      A real, current, maintained, genuinely cross-platform ML package now
-      exists on pub.dev for this specifically — `image_background_remover`
-      2.0.1 (BSD-3-Clause, published 2026-07-27) on top of
-      `flutter_onnxruntime` 1.6.1, a real offline ONNX-based
-      subject-segmentation package bundling a compact ~4.5MB model,
-      declaring plugin support for all 6 platforms this app ships
-      (contradicting an earlier, stale "no mature package exists"
-      finding).</evidence>
-    <gap>Deliberately not wired in yet, for three concrete reasons: (1) it
-      is a native platform-channel plugin with no fake/mock seam in its
-      own singleton API (`BackgroundRemover.instance`), so its actual
-      mask-quality/correctness cannot be verified with a real `flutter
-      test` the way REQ-EMOJI-004's own heuristic is tested; (2) it
-      bundles native ONNX Runtime shared libraries per platform/ABI on top
-      of the model asset, a binary-size and per-platform-build risk that
-      could not be build-verified across all 6 of this app's shipped
-      targets from a Linux-only dev sandbox (no iOS/macOS/Windows
-      toolchains or device access); (3) its own docs flag it as unusable
-      inside a Dart isolate (asset loading needs `rootBundle`), so every
-      call runs on the main isolate — a multi-image pack import (this
-      app's actual entry point) would run it serially, blocking the UI
-      thread for seconds per pack. None of that makes it unsafe in
-      principle — it is a credible, well-identified follow-up — but it
-      was not "genuinely safe to verify" from this sandbox, so it wasn't
-      wired in.</gap>
+  <sticker_busy_background_removal_req_audit ID="REQ-EMOJI-021" VERDICT="implemented">
+    <evidence>Re-investigated 2026-09-10. Split off from REQ-EMOJI-004
+      (2026-08-19) — see that entry's own evidence for the
+      fully-implemented name-import/duplicate-dialog/reorder/solid-
+      background-removal quartet, unaffected by this split. This entry
+      covers automatic background removal for a "busy" (photographic/
+      complex) background, which REQ-EMOJI-004's own flood-fill heuristic
+      deliberately and safely refuses to touch (its own safety gate:
+      returns the image byte-for-byte unchanged whenever the four corners
+      don't agree with each other on one color).
+      This pass's own prior evidence block found `image_background_remover`
+      2.0.1 (BSD-3-Clause) on top of `flutter_onnxruntime` — a real offline
+      ONNX-based subject-segmentation package bundling a ~4.5MB model,
+      declaring plugin support for all 6 platforms this app ships — but
+      deliberately did not wire it in, for three reasons. All three are now
+      individually addressed, not just re-asserted:
+      (1) DI/test seam — real, and this is now genuinely testable.
+      lib/barechat/features/sticker_background_removal.dart adds
+      `typedef BusyBackgroundRemover = Future&lt;Uint8List&gt; Function(Uint8List)`
+      (the same "nullable/defaulted function-typed constructor field"
+      DI-seam shape this codebase already uses elsewhere, e.g.
+      story_viewer.dart's `StoryItemsLoader`) plus `hasBusyBackground()`
+      (a pure re-derivation of removeSolidBackground's own corner-
+      agreement safety check, additive only — every existing
+      REQ-EMOJI-004 test still passes unchanged, confirmed by re-running
+      them) and `removeBackgroundAutomatically()`, the real combined
+      pipeline: tries the free flood-fill heuristic first, escalates to
+      the injected `busyBackgroundRemover` only when `hasBusyBackground`
+      says there's no single background to key on. `BCStickerManager` gets
+      a `busyBackgroundRemover` constructor field (default
+      `defaultBusyBackgroundRemover`, the real plugin-backed
+      implementation) threaded through to `_importPack`'s per-entry
+      `removeBackgroundAutomatically` call, replacing its prior direct
+      `removeSolidBackgroundBytes` call.
+      Verified with real pixel-level tests using the new seam — not a
+      presence check — in test/barechat/sticker_bg_removal_logic_test.dart
+      (8 new tests, REQ-EMOJI-021 groups): `hasBusyBackground` true/false
+      cases (disagreeing corners / solid background / all-transparent /
+      tiny image); the pipeline escalating a busy image to an injected
+      fake and using its transparent-background result; a **falsification
+      test proving the instrument isn't vacuous** — the same busy input
+      through an identity (no-op) fake comes back still opaque, so the
+      first test's pass genuinely depended on the fake actually removing
+      the background, not on the assertion being unconditionally true;
+      the pipeline NOT escalating (busy remover never called, tracked via
+      a captured flag, not a `fail()` inside the fake — that would be
+      silently swallowed by the pipeline's own catch-all) for a plain
+      solid-background image, which the free heuristic still handles
+      itself; and a throwing fake falling back to the original bytes
+      rather than crashing the import. Independently re-verified by
+      deliberately breaking the pipeline (forcing it to never escalate)
+      and confirming the "escalates" test fails with a real, specific
+      assertion mismatch, then restoring the fix and confirming all 16
+      tests in the file (8 pre-existing REQ-EMOJI-004 + 8 new) pass again
+      — falsified in both directions, not just asserted clean.
+      (2) binary-size/per-platform-build risk — now resolved for Android
+      specifically, with real build-*and*-package evidence, not a
+      re-assertion of the risk: `image_background_remover: ^2.0.1` added
+      to pubspec.yaml (`archive` bumped `^3.6.1` → `^4.2.0` to satisfy its
+      transitive `image: ^4.5.2` → `archive ^4.0.2` requirement — checked
+      first that sticker_manager.dart is the ONLY file in lib/ that
+      imports `package:archive` at all, and that its exact call shape
+      (`ZipDecoder().decodeBytes`, `ArchiveFile.isFile`/`.name`/`.content`)
+      is unchanged in archive 4.2.0, read directly from that version's own
+      source rather than assumed from its CHANGELOG — confirmed by
+      `flutter pub get` resolving cleanly and every existing sticker/import
+      test in this file's own suite still passing). `flutter build apk
+      --debug` (real Gradle 8 + NDK toolchain, this sandbox's Android SDK)
+      builds clean; the resulting APK was inspected directly (`unzip -l`,
+      not just "the build succeeded") and genuinely contains
+      `lib/arm64-v8a/libonnxruntime.so` (19MB), `lib/armeabi-v7a/
+      libonnxruntime.so` (14MB), `lib/x86_64/libonnxruntime.so` (23MB),
+      each ABI's `libonnxruntime4j_jni.so`, and
+      `assets/flutter_assets/packages/image_background_remover/assets/
+      model.onnx` (4,574,861 bytes, matching the package's own bundled
+      model exactly) — everything `BackgroundRemover.instance` needs at
+      runtime is genuinely present in the shipped artifact, not just
+      compiled. `isBusyBackgroundRemovalSupported` gates the real call to
+      exactly `defaultTargetPlatform == TargetPlatform.android &amp;&amp;
+      !kIsWeb` (the `!kIsWeb` guard matters on its own: Flutter web derives
+      `defaultTargetPlatform` from the browser's reported OS, so an
+      Android-Chrome web visitor would otherwise also read as
+      `TargetPlatform.android` despite the native plugin never existing on
+      web) — every other platform gets `defaultBusyBackgroundRemover`
+      as a plain pass-through rather than an unverified/crashing call; see
+      REQ-EMOJI-023 for exactly why each of those platforms was left there,
+      including a genuine, concretely-found defect on Linux desktop (not
+      merely "untried"). No Android emulator/device was used to actually
+      *run* the built APK — this sandbox's own rules forbid touching any
+      VM/device on this host — so "the ONNX model produces a good mask on
+      a real Android device" remains unverified from here; that specific
+      residual gap is also tracked under REQ-EMOJI-023 rather than glossed
+      over by this entry's own "implemented" verdict.
+      (3) main-isolate constraint — confirmed real (the package's own
+      `WHY_NO_ISOLATES.md` explicitly documents it; read directly, not
+      assumed), and honestly disclosed rather than silently shipped.
+      sticker_manager.dart's `_importPack` already showed a real,
+      non-frozen progress indicator for the whole import
+      (`ImportPackState.importing` → a `CircularProgressIndicator` +
+      "Importing sticker pack..." row, plus the AppBar's own "+" button
+      swapping to a spinner) before this pass — confirmed still wired
+      through the new `removeBackgroundAutomatically` call site
+      unchanged. That indicator is per-*pack*, not per-*image*: this pass
+      did not add a per-image "processing image N of M" counter, since the
+      package's own isolate restriction rules out offloading the
+      CPU-bound resize/tensor/mask-processing steps (all pure Dart in
+      `image_background_remover`'s own `src/utils/*.dart`, not native code)
+      off the main isolate at all — see this entry's own &lt;gap&gt; for
+      the honest, undressed-up statement of what that leaves unaddressed.</evidence>
+    <gap>Android-scoped by design, not accidentally: this verdict covers
+      exactly what was build-and-package-verified (see evidence). Two
+      residual, honestly-named limits: (a) the multi-image import's
+      progress feedback stays pack-level, not per-image — a busy-heavy
+      pack (several photos each needing the ML pass, not just the free
+      flood fill) can still visibly stutter during each image's own
+      synchronous main-isolate resize/tensor/mask work, with only the
+      existing "Importing sticker pack..." spinner (not a frozen dialog,
+      but also no per-image count) to show for it; (b) "a real Android
+      device runs this and produces a correct mask" is unverified from
+      this sandbox (build/package-content-verified only, no
+      emulator/device access permitted here). Every other platform this
+      app ships is tracked separately and does not pretend to share this
+      verdict — see REQ-EMOJI-023.</gap>
   </sticker_busy_background_removal_req_audit>
+  <sticker_busy_background_removal_linux_req_audit ID="REQ-EMOJI-023" VERDICT="implemented">
+    <evidence>Split off from REQ-EMOJI-021 (2026-09-10) when that entry was
+      narrowed to Android-only — see its own evidence for the real DI seam
+      this fix builds on (`removeBackgroundAutomatically`/
+      `BusyBackgroundRemover`/`isBusyBackgroundRemovalSupported`, all in
+      lib/barechat/features/sticker_background_removal.dart). A prior pass
+      this same day found Linux desktop genuinely broken (not merely
+      untried): `flutter build linux --debug` compiled clean, but
+      `build/linux/x64/debug/bundle/lib/libonnxruntime.so` shipped as a
+      dangling symlink — the real ~21MB `libonnxruntime.so.1.22.0` binary
+      never reached the bundle, because flutter_onnxruntime 1.8.5's own
+      linux/CMakeLists.txt hands Flutter's bundler only the first hop of a
+      3-hop symlink chain (`libonnxruntime.so -&gt; .so.1 -&gt; .so.1.22.0`).
+      This pass fixed it, following the REQ-MEDIA-041 vendoring precedent
+      exactly (local fork under third_party/, wired via
+      `dependency_overrides`, original LICENSE preserved, PATCH.md
+      documenting the defect/fix/upstream-issue-search):
+      third_party/flutter_onnxruntime/ (1.8.5, from the exact pub-cache
+      copy pubspec.lock resolves) with one patch to its own
+      linux/CMakeLists.txt: (1) walks the *entire* symlink chain starting
+      from the top symlink using CMake's own `IS_SYMLINK`/
+      `file(READ_SYMLINK ...)` primitives (not a hardcoded hop count or a
+      literal "libonnxruntime.so.1" name, so a future ONNXRUNTIME_VERSION
+      bump that changes the chain's depth or naming doesn't silently
+      regress this again), collecting every hop plus the final real file
+      into a new `ONNXRUNTIME_BUNDLE_FILES` list that both the plugin's
+      own post-build copy step and the actual
+      `flutter_onnxruntime_bundled_libraries` (what Flutter's generated
+      linux/CMakeLists.txt reads to populate the shipped bundle's lib/)
+      now use instead of the single top-symlink path; also bundles
+      `libonnxruntime_providers_shared.so` (a real, non-symlink companion
+      file the original code never even looked at — confirmed with `ldd`
+      that libonnxruntime.so.1.22.0 itself has no NEEDED entry for it, so
+      ONNX Runtime dlopen()s it on demand for certain execution providers
+      rather than linking it, meaning a missing copy would only surface as
+      a runtime failure, never a build/link one).
+      This first fix alone was NOT sufficient, and that was falsified
+      directly rather than assumed: with only the bundling-list fix
+      applied, re-running the exact same falsification method the prior
+      pass used (hide the local build-cache directory, `ldd` the shipped
+      bundle) still reported `libonnxruntime.so.1 =&gt; not found` —
+      `readelf -d` on the shipped `libflutter_onnxruntime_plugin.so`
+      showed its own embedded RUNPATH was a hardcoded absolute path into
+      the local dev build tree's download cache, with no `$ORIGIN` entry,
+      because Flutter's own plugin-bundling mechanism uses a plain
+      `install(FILES "$&lt;TARGET_FILE:...&gt;")` (a raw byte-copy) rather
+      than `install(TARGETS ...)`, so the target's build-tree RPATH (CMake's
+      default: the absolute directories of everything it was linked
+      against) ships into the final bundle completely unpatched. Fixed
+      with a second, equally necessary patch: `set_target_properties(
+      ${PLUGIN_NAME} PROPERTIES BUILD_RPATH "$ORIGIN")` (BUILD_RPATH, not
+      INSTALL_RPATH — the latter only takes effect via a proper
+      `install(TARGETS)`/`cmake --install` rpath-rewrite, which never runs
+      here), adding "$ORIGIN" alongside CMake's automatic absolute entries
+      so the plugin's own compiled `.so` also resolves its sibling
+      libraries from wherever it itself ships, independent of the local
+      dev machine's build cache.
+      Falsified end-to-end with both patches applied, real commands, real
+      output: `flutter build linux --debug` (real clang/cmake/ninja,
+      ONNX Runtime 1.22.0 downloaded fresh from GitHub and linked for
+      real) succeeds; `build/linux/x64/debug/bundle/lib/` inspected
+      directly now contains `libonnxruntime.so` -&gt; `libonnxruntime.so.1`
+      -&gt; `libonnxruntime.so.1.22.0` (the full chain, the last a real
+      21,042,416-byte file matching the upstream release exactly) plus
+      `libonnxruntime_providers_shared.so` (14,632 bytes); `readelf -d` on
+      the shipped `libflutter_onnxruntime_plugin.so` shows `$ORIGIN` now
+      present in its RUNPATH. The prior pass's exact falsification method,
+      repeated: the local build-cache directory
+      (`build/linux/x64/debug/plugins/flutter_onnxruntime/onnxruntime/`)
+      was moved aside, and `ldd` against the shipped bundle's main
+      executable and its plugin `.so` — the ONLY thing that could satisfy
+      the dynamic link with that directory absent — now resolves
+      `libonnxruntime.so.1` from the bundle's own lib/ directory instead
+      of reporting "not found"; a full sweep of every `.so` in the shipped
+      bundle plus the main executable via `ldd` found zero "not found"
+      lines anywhere; the cache directory was restored afterward (a real,
+      reusable download cache, not a throwaway). This is the artifact that
+      answers the question — not the green build alone, which the
+      previous (broken) state also had.
+      `isBusyBackgroundRemovalSupported` (lib/barechat/features/
+      sticker_background_removal.dart) is updated to include
+      `TargetPlatform.linux` alongside `TargetPlatform.android`. Verified
+      with real, falsified-in-both-directions tests in
+      test/barechat/sticker_bg_removal_logic_test.dart (5 new tests, this
+      requirement's own group): the gate reads true for Linux and (still)
+      Android, false for iOS/macOS/Windows/fuchsia; and an end-to-end
+      falsification of `defaultBusyBackgroundRemover` itself — since this
+      sandbox's `flutter test` has no native flutter_onnxruntime platform
+      channel registered on ANY platform, an unsupported platform gets a
+      silent pass-through (asserted via reference identity) while Linux
+      now genuinely *attempts* the real ONNX-backed call, observably
+      different (it throws, rather than silently passing the input
+      through) — the same sandbox-cannot-touch-a-real-device honesty
+      REQ-EMOJI-021's own Android verification already carried. Falsified
+      in both directions: temporarily reverting the gate back to
+      Android-only and re-running showed exactly the 2 new tests
+      depending on the fix fail (with real, specific mismatches — `false`
+      where `true` was expected, and a silent pass-through where a throw
+      was expected), all 3 others plus every pre-existing test in the file
+      still passing; restoring the real fix brought all 21 tests in the
+      file back to green.
+      No matching upstream issue exists for this defect: searched
+      github.com/masicai/flutter_onnxruntime's issues (open and closed)
+      for `linux`, `symlink`, `bundle`, `dangling`, `libonnxruntime.so.1`,
+      `packaging`, `release build` — nothing describes it, so none is
+      linked in the dependency_overrides comment or PATCH.md.
+      No real Linux desktop GUI run of the actual end-to-end pipeline
+      against a live display was done from here — this sandbox's own
+      rules forbid touching any VM/device on this host, and a headless
+      `flutter test` run is a different thing from a real windowed
+      session — so "the ONNX model produces a good mask on a real Linux
+      desktop, end-to-end through the real UI" remains unverified from
+      here; see REQ-EMOJI-024's own gap for the same caveat applied to
+      Windows desktop (2026-09-11: build-and-run verified there instead,
+      at the function level rather than through the real UI — see that
+      entry), and REQ-EMOJI-025's own evidence for the platforms still
+      fully open.</evidence>
+    <gap>What remains unverified even with the packaging/gating fix
+      landed: an actual windowed Linux desktop session driving the real
+      UI (pick a busy photo, import it as a sticker, see a genuinely
+      transparent result on screen) was not run from this sandbox — build
+      and package-content verification plus a real `flutter test` gate
+      falsification stand in for it here, the same honest limit
+      REQ-EMOJI-021's own Android verdict carries for on-device behavior.
+      If a future flutter_onnxruntime release changes its upstream
+      linux/CMakeLists.txt to fix this itself (or restructures the release
+      archive so the symlink chain no longer exists), this vendored fork's
+      patch becomes unnecessary — see third_party/flutter_onnxruntime/
+      PATCH.md for the exact condition to drop it.</gap>
+  </sticker_busy_background_removal_linux_req_audit>
+  <sticker_busy_background_removal_windows_req_audit ID="REQ-EMOJI-024" VERDICT="implemented">
+    <evidence>Split off from REQ-EMOJI-023 (2026-09-10) when that entry was
+      narrowed to Linux desktop only, itself split off from REQ-EMOJI-021
+      the same day. This pass (2026-09-11) closes the Windows desktop
+      portion for real, on a real windows11 VM (virsh domain), not a guess.
+
+      Code change: `isBusyBackgroundRemovalSupported` (lib/barechat/
+      features/sticker_background_removal.dart) now includes
+      `TargetPlatform.windows` alongside `.android`/`.linux`. Unlike
+      REQ-EMOJI-023's Linux half, no CMake/packaging patch was needed for
+      Windows at all: `flutter_onnxruntime`'s own upstream
+      windows/CMakeLists.txt has no symlink-chain bug (that was a
+      Linux-specific packaging defect) — the same `dependency_overrides`
+      entry that carries the Linux patch (third_party/flutter_onnxruntime/)
+      leaves windows/ completely untouched, and a plain `flutter build
+      windows --debug` on this VM already produced a genuine
+      `flutter_onnxruntime_plugin.dll` plus a real ~12.4MB `onnxruntime.dll`
+      in `build\windows\x64\runner\Debug\` before any Dart-side change in
+      this pass (confirmed by listing that directory directly on the VM).
+
+      Unit-level evidence: test/barechat/sticker_bg_removal_logic_test.dart
+      gained a REQ-EMOJI-024 group mirroring REQ-EMOJI-023's own Linux
+      group exactly (4 new tests: gate reads true on Windows, still true on
+      Android/Linux, still false on iOS/macOS/fuchsia; and the same
+      throw-vs-pass-through end-to-end falsification REQ-EMOJI-023 uses,
+      applied to Windows) — all 25 tests in the file pass. Falsified in
+      both directions in `flutter test` first: temporarily reverting the
+      gate to exclude Windows again and re-running showed exactly the 2
+      new tests that depend on the fix fail, with real, specific
+      mismatches (`false` where `true` was expected, and a silent
+      pass-through where a throw was expected), every other test in the
+      file (including the pre-existing REQ-EMOJI-023 group) unaffected;
+      restoring the fix brought all 25 back to green.
+
+      Real build-and-run verification on the actual VM, not just
+      `flutter test`: a standalone Dart entry point,
+      tool/win_bg_removal_selftest.dart (built only for this one-off
+      verification — its own doc comment says so, never part of the
+      shipped app, no change to lib/main.dart or the real sticker-import
+      UI), calls the exact production `hasBusyBackground`/
+      `removeBackgroundAutomatically` functions (the same ones
+      sticker_manager.dart's real import path calls, not copies) against a
+      real photographic test image — a public-domain cat photo from
+      Wikimedia Commons (upload.wikimedia.org/wikipedia/commons/3/3a/
+      Cat03.jpg, 1600x1598, 279,603 bytes JPEG), pushed to
+      `C:\barechat\selftest\input.jpg`. Built with `flutter build windows
+      --debug -t tool\win_bg_removal_selftest.dart` (PATH set explicitly
+      to include `C:\flutter\bin`/`C:\rust\cargo\bin`/nasm/nuget, and
+      `PUB_CACHE=C:\pubcache` — the same guest-exec PATH and pub-cache
+      workarounds this session's own build-environment fix established
+      earlier the same day); confirmed the rebuild was real and not a
+      no-op by checking `build\windows\x64\runner\Debug\data\
+      flutter_assets\kernel_blob.bin`'s own timestamp exactly matched the
+      build's wall-clock time (76,661,240 bytes) while the native runner
+      `barechat.exe` stayed byte-identical (993,280 bytes) — exactly what
+      is expected when only the Dart entry point changes, not the native
+      shell.
+
+      Launched with genuine interactive desktop standing, not the guest
+      agent's own non-interactive session 0: confirmed via `query user`
+      that the VM's interactive user (`advtest1`) already held an active
+      console session (SessionId 1), then used the same Scheduled-Task
+      technique REQ-PLAT-006/052 already established on this VM
+      (`schtasks /create /tn BareChatSelfTest /tr "C:\barechat\build\
+      windows\x64\runner\Debug\barechat.exe" /sc once /st 23:59 /ru
+      advtest1 /rl highest /f`, then `schtasks /run /tn
+      BareChatSelfTest`) rather than a bare guest-exec launch.
+
+      Real output, from a real run: `log.txt` (written by the selftest
+      tool itself, pulled back afterward) reports
+      `isBusyBackgroundRemovalSupported = true`,
+      `hasBusyBackground(input) = true` (a real photo genuinely has
+      disagreeing corners, so this run took the ML escalation path, not
+      the free flood-fill heuristic), and
+      `removeBackgroundAutomatically completed in 2033ms` (first run) /
+      `1227ms` (confirmatory rerun after restoring the fix, see below) —
+      real ONNX inference latency, not instantaneous — producing a
+      1,924,297-byte PNG both times (identical byte count on both runs,
+      consistent with deterministic inference on the same input and
+      model). The output PNG was pulled back (`file` confirms: "PNG image
+      data, 1600 x 1598, 8-bit/color RGBA, non-interlaced") and inspected
+      two independent ways: (1) numerically, via a histogram the selftest
+      tool itself computes before any file transfer — 40.9% of pixels
+      fully transparent (alpha=0), 58.8% fully opaque (alpha=255), 0.3%
+      partial (anti-aliased edge pixels), and a coarse 4x4 spatial grid of
+      mean alpha per region ranging from 0.0 to 255.0 — a real,
+      spatially-varying shape, not a uniform wash (which this same check
+      would have caught: a uniform wash would show a near-zero
+      min/max delta across every region); (2) visually, the pulled PNG
+      was viewed directly and shows a clean, well-segmented cutout of the
+      cat's head/shoulders against full transparency — a genuine
+      subject-segmentation result, not merely "the plugin loaded without
+      crashing."
+
+      Falsified in the other direction on the real VM too, not only in
+      `flutter test`: temporarily reverted the gate to exclude Windows
+      again, rebuilt (kernel_blob.bin regenerated a second time, 16.8s),
+      reran the identical Scheduled Task against the identical input
+      image — `log.txt` now reported `isBusyBackgroundRemovalSupported =
+      false` and `removeBackgroundAutomatically completed in 51ms`
+      (roughly 40x faster than the real-ONNX run) returning exactly
+      279,603 bytes: byte-for-byte identical in size to the original
+      input JPEG, which is exactly the plain identity pass-through
+      `defaultBusyBackgroundRemover` takes on an unsupported platform (its
+      own source: `if (!isBusyBackgroundRemovalSupported) return
+      imageBytes;`) rather than a real ML call. Restored the real fix,
+      rebuilt a third time (kernel_blob.bin regenerated again, confirmed
+      by timestamp), reran, and got the real-ONNX-call signature back
+      (gate true, ~1.2s, 1,924,297-byte output — matching the very first
+      run's byte count exactly).
+
+      One unrelated, honestly-disclosed environmental snag on that last
+      confirmatory rerun, noted for completeness rather than glossed
+      over: an earlier pull attempt against that same `output.png` path
+      had failed partway (the qemu guest agent's own `guest-file-read`
+      intermittently stopped responding on this file when read in a
+      single 1MB chunk — worked around by switching to a 32KB-per-call
+      pull script instead) and left a stale open read-handle inside the
+      guest-agent process itself, which then blocked the Dart tool's own
+      later write to that same filename with a Windows sharing-violation
+      (errno 32) on that one rerun. This happened strictly after the
+      pipeline itself had already run and logged its complete result
+      (gate reading, timing, output byte count) — so it is a known,
+      VM-transfer-side artifact (the same "a stale open handle blocks
+      reuse of the same name" caveat this task was given for pushes,
+      found here to apply equally to a failed pull), not a defect in the
+      code under test, and it did not prevent collecting the evidence
+      above.</evidence>
+    <gap>Two residual, honestly-named limits, both narrower than what was
+      just proven: (a) this verification drove the underlying
+      `removeBackgroundAutomatically`/`hasBusyBackground` functions
+      directly through a standalone Dart entry point, not by clicking
+      through the real sticker_manager.dart pack-import UI on Windows end
+      to end (no real button-driven import flow was exercised) — the same
+      honest "function-level, not full manual UI click-through" limit
+      REQ-EMOJI-021's own Android verdict already carries; (b) exactly one
+      real test image (a single photo) was used — not a stress/variety
+      pass across many different busy-background photos, sizes, or edge
+      cases (e.g. a photo whose subject itself touches all four corners,
+      which would reach the same ML path by a different route through
+      `hasBusyBackground`). Android's own residual gap (a real
+      device/emulator run) and Linux desktop's own residual gap (a real
+      windowed GUI session) are unchanged by this pass — see
+      REQ-EMOJI-021/023 respectively, not restated here. iOS, macOS, and
+      web are still fully open — see REQ-EMOJI-025.</gap>
+  </sticker_busy_background_removal_windows_req_audit>
+  <sticker_busy_background_removal_ios_macos_web_req_audit ID="REQ-EMOJI-025" VERDICT="missing">
+    <evidence>Split off from REQ-EMOJI-024 (2026-09-11) when that entry was
+      narrowed to Windows desktop only — see that entry's own evidence for
+      why Windows was promotable this pass (no CMake patch needed, real
+      build-and-run verification on a live windows11 VM). iOS, macOS, and
+      web were not attempted at all this pass, same as every prior pass
+      this requirement descends from: this sandbox has an Android SDK/NDK
+      toolchain, a Linux desktop toolchain, and (as of this pass) access to
+      a windows11 VM for Windows — no Xcode, no real iOS/macOS device or
+      simulator, and no investigation yet into whether
+      `flutter_onnxruntime`'s own web plugin target is real and working at
+      all, so a build attempt for any of these three could not have been
+      anything but a guess.</evidence>
+    <gap>What a real verification would need, per platform: iOS and macOS
+      need a real Xcode toolchain and (for on-device behavior, not just a
+      simulator build) a real device to run `flutter build ios`/`flutter
+      build macos` and confirm both the build succeeds and the resulting
+      mask quality is real. Web needs someone to first confirm whether
+      `flutter_onnxruntime`'s own web plugin target (declared in its
+      pubspec) is real and working at all — its docs focus on native
+      platforms — before deciding whether web is even a candidate for this
+      feature or a documented "not supported on web" instead. Android's own
+      residual gap (a real device/emulator actually running the built APK
+      and producing a correct mask — see REQ-EMOJI-021's own gap), Linux
+      desktop's own residual gap (a real windowed session actually running
+      the fixed pipeline end-to-end — see REQ-EMOJI-023's own gap), and
+      Windows desktop's own two residual gaps (function-level rather than
+      full UI click-through verification, and a single test image rather
+      than a variety pass — see REQ-EMOJI-024's own gap) all need the same
+      kind of thing this entry still lacks entirely: real hardware/
+      toolchain/display access this sandbox does not have for these three
+      platforms specifically.</gap>
+  </sticker_busy_background_removal_ios_macos_web_req_audit>
   <reaction_creation_and_management_req_audit ID="REQ-EMOJI-005" VERDICT="implemented">
     <evidence>lib/barechat/ui/widgets/message_bubble.dart:1992 — `_buildReactionChips` reads
       `BareChatBackend().userId` fresh on every build (not cached), so switching the active

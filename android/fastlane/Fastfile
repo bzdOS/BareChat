@@ -39,15 +39,19 @@ platform :android do
   end
 
   lane :deploy_internal_test do
-    versions = google_play_track_version_codes(
-        track: "internal",
-        json_key: "./keys.json"
-      )
-    last_version = versions[0].to_i
+    # REQ-BUILD-003: do NOT compute versionCode here. This lane used to
+    # re-query google_play_track_version_codes on its own and pass
+    # `version_code: last_version+1` — a second, independently-computed
+    # answer that disagreed by construction with the versionCode
+    # `set_build_code_internal` already wrote into pubspec.yaml (last_version+2)
+    # and that `flutter build appbundle` already embedded into the .aab being
+    # uploaded right here. supply (upload_to_play_store) reads the versionCode
+    # straight out of the .aab when `version_code:` is omitted, so the value
+    # Google Play is told to expect is now, by construction, the same number
+    # actually embedded in the artifact — one source of truth, not two.
     upload_to_play_store(
       track: 'internal',
       aab: '../build/app/outputs/bundle/release/app-release.aab',
-      version_code: "#{last_version+1}",
     )
   end
 

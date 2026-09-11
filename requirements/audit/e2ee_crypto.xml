@@ -1139,82 +1139,322 @@
       self-destruct message at all" half.</evidence>
     <gap></gap>
   </second_recipient_sees_self_destruct_message_req_audit>
-  <distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req_audit ID="REQ-E2EE-021" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-79, code-read confirmed 2026-08-27.
-      lib/barechat/ui/widgets/message_bubble.dart's `_isUnsupported` and `_unsupportedBody` (this
-      file's own "Unsupported message type" placeholder, cited already by REQ-E2EE-016's
-      compounding-defect note) are the single rendering path for both a genuinely unrecognized
-      event type AND a failed decrypt — grepped `lib/barechat/` for "unable to decrypt" and its
-      usual variants ("failed to decrypt", "decryption failed"): zero hits anywhere in the tree, so
-      no distinct state exists to render even if the underlying FFI layer distinguished the two
-      cases. Send-side: no code path in lib/barechat/backend/rust_sdk_backend.dart's send methods
-      or native/barechat_core/src/lib.rs's send/share_room_key path reports a job failure back to
-      the UI specifically for "shared with zero recipients" — REQ-E2EE-016's own evidence already
-      established that `share_room_key` can succeed with zero known devices and the send completes
-      normally with no error, no warning, at the protocol level; nothing downstream in the Dart
-      send path adds a check the FFI layer omits.</evidence>
-    <gap>Needs, in order: (1) the FFI/Rust layer to report decrypt failures as a distinct
-      result/error variant rather than surfacing them identically to an unrecognized event type,
-      so the Dart layer has something to render differently; (2) message_bubble.dart to gain a
-      second placeholder state for that variant, distinguishable from `_unsupportedBody` in both
-      icon and copy; (3) the send path to treat "0 recipients received the key" as a failure
-      condition it actively checks for and surfaces, not merely a state a caller could inspect if
-      it thought to. None of the three exist today. Blocked on REQ-E2EE-016/REQ-E2EE-020 for a
-      live repro of the failing-decrypt case; the silent-send-success case is independently
-      reproducible today per REQ-E2EE-016's own device-discovery-race finding.</gap>
+  <distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req_audit ID="REQ-E2EE-021" VERDICT="implemented">
+    <evidence>2026-09-09 re-audit: the triage line and this entry's own prior evidence (dated
+      2026-08-27) are BOTH stale — the project's own warning that TRIAGE-missing.md can describe
+      already-fixed bugs applies to this entry itself. Re-read fresh against current code, not
+      against the old evidence text.
+
+      RECEIVE-SIDE (was "missing", now already fixed by an unrelated commit found by git-blame,
+      not by this pass): commit 5be3cfa00 ("fix: overflow + decrypt-failure wording  REDACTED-52)",
+      2026-09-04 — 8 days after this entry's "missing" evidence was written) added
+      `BCMessageBubble._isDecryptFailure`/`_decryptFailureBody` in
+      lib/barechat/ui/widgets/message_bubble.dart. `_isDecryptFailure` does NOT rely on the
+      upstream dart-matrix-sdk `body` convention this project doesn't follow; it reads the real
+      shape this app's own Rust core delivers an undecrypted event in
+      (`timeline_event_to_json`/`raw_timeline_to_json`, native/barechat_core/src/lib.rs):
+      `event_type` stays `m.room.encrypted` with empty `msgtype`/`body`, which a *successfully*
+      decrypted event never has (it arrives with its real inner type and populated fields) — so
+      `m.room.encrypted` + empty msgtype/body can only mean a decrypt failure, a structural signal
+      rather than a string-sniff. `_decryptFailureBody` renders a red lock icon +
+      "Unable to decrypt" / "The encryption key for this message is not available on this device."
+      (`chatViewUnableToDecrypt`/`chatViewUnableToDecryptDescription`, added to intl_en.arb/intl_ru.arb
+      by that same commit), visibly distinct from `_unsupportedBody`'s muted help icon + "Unsupported
+      message type". Re-ran the existing falsification test live this pass (not just read):
+      `flutter test test/barechat/message_bubble_test.dart --plain-name "REQ-E2EE-016"` →
+      "00:00 +2: All tests passed!" — both directions asserted in one run: an undecryptable event
+      (`m.room.encrypted`, empty msgtype/body) renders "Unable to decrypt" and NOT "Unsupported
+      message type"; a genuinely unknown msgtype/event type renders "Unsupported message type" and
+      NOT "Unable to decrypt". This half of the requirement needed no new code this pass — only
+      recognizing it was already done, which the stale triage/evidence had obscured.
+
+      SEND-SIDE (was genuinely missing; fixed this pass): native/barechat_core/src/lib.rs gained
+      `RecipientDeviceCheck`/`check_recipient_devices` (counts known devices, via the same
+      LOCAL-only `Encryption::get_user_devices` `ensure_recipient_devices_fresh` already uses, for
+      every ACTIVE — joined or invited — room member other than the sender) and
+      `send_text_message_checked` (the `barechat_send_message` FFI function's body, extracted
+      verbatim except for one new guard so it can be called directly, with a real `Room`, from
+      this crate's own tests without a nested-runtime panic). Immediately after
+      `ensure_recipient_devices_fresh` has had its one chance to force a live `/keys/query`, a
+      confirmed `ZeroRecipients` result (other ACTIVE members exist, total known devices among
+      them is 0) now returns `Err(ZERO_RECIPIENT_DEVICES_ERROR)` instead of proceeding to queue the
+      send — which `barechat_send_message`'s existing `Err(e) => { set_err(bc, &amp;e); err_json(&amp;e) }`
+      arm already turns into `{"error": ...}`, which rust_sdk_backend.dart's `sendMessage` already
+      turns into a thrown `Exception`, which chat_controller.dart's `sendText` already catches and
+      marks `BCEventStatus.error` on the outgoing bubble (a red `Icons.error_outline` + tap-to-retry,
+      per `_StatusIcon`/`_showMenu` in message_bubble.dart) — ALL of that Dart-side wiring is
+      pre-existing and unmodified; it already handles every other real send failure identically, so
+      no new UI/l10n code was needed for the failure to become visible, only a real Rust-side
+      failure to feed it. `NoOtherMembers` (sender is the room's only ACTIVE member) is explicitly
+      NOT treated as an error, per the requirement's own instruction.
+
+      Falsified live against the real, external homeserver at 127.0.0.1:8449 (three new
+      `#[tokio::test(flavor = "multi_thread")]`s, `native/barechat_core/src/lib.rs`'s
+      `e2ee_zero_recipient_send` module, `cargo test --lib e2ee_zero_recipient_send -- --nocapture
+      --test-threads=1` → "test result: ok. 3 passed; 0 failed"):
+      (1) `true_zero_recipient_devices_blocks_the_checked_send` — Bob registers a real account but
+      this process never calls `sync_once` for his client even once (matrix-sdk only ever uploads
+      device_keys as a side effect of `send_outgoing_requests`, itself only ever invoked from
+      inside `sync_once`/`sync_stream` — confirmed by reading matrix-sdk-0.18.0's `client/mod.rs`),
+      so he genuinely has zero devices on the server, confirmed directly
+      ("bob's known device count after a live /keys/query: 0") — not a sync-timing race, a real
+      answer to a real `/keys/query`, exactly REQ-E2EE-024's own scenario (1) ("a recipient account
+      that has registered but whose client has never uploaded device keys"). Two-sided proof in one
+      run: the RAW send primitive (`Room::send_raw`, what every `racefix_*.rs` example already uses)
+      "SUCCEEDED: event_id=$HZ7z..." with zero recipients — reproducing the exact silent-success
+      bug live — while the CHECKED path (`send_text_message_checked`) returned
+      `Err("zero_recipient_devices: this message could not be shared with any other member's device
+      in this room")` in the same run against the same room. (2) A negative control on the guard
+      itself: temporarily changed the new guard's condition to `if false &amp;&amp;
+      check_recipient_devices(...)` and reran — the same test now FAILED
+      ("checked send must be reported as a failure, not Sent(...) — the zero-recipient guard did not
+      fire"), confirming the test is actually sensitive to the fix and not vacuously green; restored
+      the guard and reran — "3 passed; 0 failed" again. (3) No false positives, direction A —
+      `real_recipient_devices_do_not_block_the_checked_send`: Carol's client DOES sync
+      ("carol's known device count: 1"), and the checked send proceeds normally
+      (`Ok(Sent("$y3fa..."))`) — the guard does not block a room with a real recipient.
+      (4) No false positives, direction B — `alone_in_the_room_is_not_reported_as_a_failure`: a
+      fresh encrypted room with nobody invited reads as `NoOtherMembers`
+      (never `ZeroRecipients`), and the checked send proceeds normally
+      (`Ok(Sent("$8WqN..."))`) — the exact "must not be reported as an error" case this
+      requirement calls out explicitly.
+
+      Regression check on the refactor (extracting `send_text_message_checked` out of
+      `barechat_send_message`'s FFI body): reran `chat_064_065_repro::kill_mid_send_survives_and_
+      is_recoverable` (the test most directly exercising this same function's exact durable-queue
+      contract). First run FAILED after 101s of the relaunched process seeing `rooms.joined=0`
+      repeatedly — but a same-session run of the SAME test against the unmodified baseline (git
+      stash of this pass's lib.rs diff) passed in 3.37s, and re-running the modified code
+      immediately after ALSO passed in 3.34s — the single failure did not reproduce on either side
+      of the diff, indicating transient homeserver/environment load (plausible: multiple agents
+      sharing this homeserver concurrently), not a regression this change introduced.
+      `e2ee_rootcause_diagnostic`'s existing (non-ignored) tests were also rerun unmodified:
+      "4 passed; 0 failed".
+
+      Neither half of this fix needed a new l10n key: the receive-side strings were added by the
+      commit that fixed that half (already reconciled into intl_en.arb/intl_ru.arb before this
+      pass); the send-side failure string is FFI/log-facing only (never rendered to the user — the
+      existing failed-send UI is content-agnostic about the reason, same as every other real send
+      failure this codebase already surfaces this way).</evidence>
+    <gap></gap>
   </distinguish_undecryptable_from_unsupported_and_block_unshareable_send_req_audit>
-  <surface_crypto_diagnostics_by_default_req_audit ID="REQ-E2EE-022" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-80, confirmed empirically 2026-08-27.
-      native/barechat_core/src/lib.rs:1262 (`init_logging`) configures
-      `tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env())`
-      — `EnvFilter::from_default_env()` with `RUST_LOG` unset resolves to the crate's own default
-      filter, which passes ERROR-level events only. matrix-sdk logs crypto-request failures (the
-      exact class REQ-E2EE-016 root-caused) at `warn!`, one level below what reaches the log with
-      no environment variable set. Confirmed by direct observation: hours of GUI-driven session
-      logs collected during today's E2EE investigation contain zero INFO/WARN/DEBUG lines from any
-      target, only the ERROR-level output the default filter allows through.</evidence>
-    <gap>No fix attempted — this entry records the defect, not a proposed patch, per this project's
-      instruction not to write code fixes in a reconciliation pass. A plausible direction: a
-      per-target default (e.g. `matrix_sdk_crypto=warn,matrix_sdk::encryption=warn`) folded into
-      `EnvFilter::from_default_env()`'s fallback via `EnvFilter::try_new(...).unwrap_or_else(...)`
-      instead of the bare crate default, so RUST_LOG remains an override rather than the only way
-      to see anything above ERROR.</gap>
+  <surface_crypto_diagnostics_by_default_req_audit ID="REQ-E2EE-022" VERDICT="implemented">
+    <evidence>Verdict corrected from missing (fixed this pass, agent/req-native). This entry's own
+      original finding — bare `EnvFilter::from_default_env()`, ERROR-only with no `RUST_LOG` set —
+      had already gone stale before this pass started: an intervening commit (REDACTED-80,
+      2d0035165) had changed `init_logging` to fall back to a BLANKET `EnvFilter::new("warn")`
+      instead, which does raise matrix-sdk's crypto warnings but also raises every other
+      dependency's warn! (sqlx, hyper, rustls, tokio, ...), which is its own way of hiding the
+      signal in noise. Narrowed here (native/barechat_core/src/lib.rs, `init_logging`/
+      `DEFAULT_LOG_FILTER`) to a per-target default:
+      `"error,matrix_sdk_crypto=warn,matrix_sdk::encryption=warn"` — only the two crates that
+      actually emit the crypto-relevant warnings (REQ-E2EE-016/020's dropped-request warnings live
+      in `matrix_sdk_crypto`; matrix-sdk's own backup/key-bundle/OTK-claim glue is
+      `matrix_sdk::encryption`) are raised; every other target stays at the quiet ERROR-only
+      default. An explicit `RUST_LOG` still wins entirely: `EnvFilter::try_from_default_env()` only
+      fails over to this default when `RUST_LOG` is unset or unparsable.
+
+      Checked for secret material before widening anything, per this requirement's own text: read
+      every `warn!` call site (102 in matrix-sdk-crypto-0.18.0, plus matrix-sdk-0.18.0's
+      encryption/backups/recovery/secret_storage modules) in the cargo registry checkout of
+      matrix-sdk-crypto-0.18.0/src/ and matrix-sdk-0.18.0/src/. None
+      interpolate a private/secret value. The two closest calls —
+      matrix-sdk-crypto's `backups/mod.rs::enable_backup_v1` (`backup_key = ?key`) and
+      matrix-sdk's `encryption/backups/mod.rs` backup-mismatch warning (`derived_key`,
+      `downloaded_key`) — both log `MegolmV1BackupKey`/`.megolm_v1_public_key()`, whose own doc
+      comment calls it "the public part of a backup key" (the same value uploaded to
+      `/room_keys/version`). Everything else logged across all 102 sites is a user/device/session/
+      room id, a curve25519/ed25519 *identity* key (public by protocol design, published via
+      `/keys/upload`), or an error value; matrix-sdk's `secret_storage/secret_store.rs` calls
+      `secret.zeroize()` immediately after logging the *error*, never the secret itself.
+
+      Falsified in both directions via a dedicated, network-free harness
+      (native/barechat_core/examples/log_filter_check.rs — calls the real `init_logging()`, then
+      emits `warn!(target: "matrix_sdk_crypto", ...)`, `warn!(target: "some_unrelated_dep", ...)`,
+      `error!(target: "some_unrelated_dep", ...)`), run as three separate processes (a
+      `tracing_subscriber` global subscriber can only be installed once per process):
+      (1) fixed code, `RUST_LOG` unset: the crypto-targeted warn! line appears, the unrelated dep's
+      warn! does NOT (proving this is narrower than a blanket `warn`), the unrelated error always
+      appears; (2) `DEFAULT_LOG_FILTER` reverted to bare `"error"` (this entry's original bug),
+      `RUST_LOG` unset: the crypto-targeted warn! line is ABSENT — reproduces the exact defect this
+      entry describes; (3) fixed code, `RUST_LOG=error` set explicitly: the crypto-targeted warn!
+      line is again ABSENT, proving an explicit `RUST_LOG` overrides the new default rather than
+      being ANDed with it. Independently corroborated by the crate's own real (non-network-mocked)
+      test suite: `cargo test --lib` (native/barechat_core) with `RUST_LOG` unset now prints real
+      `matrix_sdk_crypto::backups`/`matrix_sdk_crypto::identities::manager`/`matrix_sdk_crypto::machine`
+      and `matrix_sdk::encryption` WARN lines to stderr during ordinary test runs — 39 passed, 0
+      failed, 6 ignored.</evidence>
+    <gap>None — this pass closes it in full: the filter routing, the secret-material check, and
+      falsification in both directions are all done and evidenced above.</gap>
   </surface_crypto_diagnostics_by_default_req_audit>
-  <no_silent_send_to_zero_recipients_req_audit ID="REQ-E2EE-024" VERDICT="missing">
-    <evidence>Split out of REQ-E2EE-016 on 2026-08-28 rather than reopening it. REQ-E2EE-016's own
-      verify text is about two real clients exchanging decryptable messages, and that is proven with
-      two separate OS processes and both halves of the evidence; this entry carries the case its fix
-      deliberately does not cover, so that neither claim overstates the other.
+  <no_silent_send_to_zero_recipients_req_audit ID="REQ-E2EE-024" VERDICT="implemented">
+    <evidence>Split out of REQ-E2EE-016 on 2026-08-28 rather than reopening it, and split AGAIN on
+      2026-09-09 (this pass, while implementing REQ-E2EE-021's send-side half) — this entry
+      originally carried two independent "recipient has no usable keys" scenarios in one `missing`
+      verdict; only scenario (1) below is resolved by this pass's fix, so scenario (2) is now its
+      own entry, REQ-E2EE-025, rather than this one overstating what got proven. This entry's own
+      scope narrows to scenario (1) accordingly.
 
-      OBSERVED in native/barechat_core/src/lib.rs: ensure_recipient_devices_fresh() forces a
-      /keys/query for any member with zero locally-known devices, and then RETURNS regardless of the
-      outcome — the query result is discarded (`let _ = ...`) and the send proceeds. That is correct
-      for the race the fix targets, where the query populates the device list and the subsequent
-      claim succeeds. It is not correct for the state where the recipient genuinely has no usable
-      keys: the message is then encrypted, accepted by the server, shown to the sender as sent, and
-      decryptable by nobody. The sender is told a successful send happened.
-
-      Two independent ways to reach that state, both reported by the homeserver's own author after
-      reading their server source, and recorded here as their statements rather than as our
-      measurements: (1) device_keys and one_time_keys are stored in SEPARATE maps, so a device can
-      be visible to /keys/query while /keys/claim returns nothing for it — a freshly registered
-      client that has published device_keys but not yet one-time keys is exactly that. The
-      sufficient signal is therefore not "query returned a device" but "query returned a device AND
-      claim returned a one-time key". (2) On that homeserver, device_keys and device_otks are
-      node-local and not replicated across its mesh, so /keys/query against a node that did not
-      receive the upload answers empty while the keys exist elsewhere. The second does not bite the
-      current single-node test setup and is recorded as a boundary, not a defect in this client.
-
-      NOT YET MEASURED by this project: neither case has been reproduced here. They are credible,
-      specific, and come from the code that would produce them, but this entry stays `missing` on
-      that basis rather than on our own evidence, and says so.</evidence>
-    <gap>Needs (1) a reproduction of each case against the real homeserver — a recipient that never
-      uploaded device keys, and one whose one-time keys are absent; (2) a decision about what the
-      sender is told, which is a UI surface this app does not have at all today: "the recipient's
-      keys are not ready" is a different fact from "sending failed" and from "sent". Not sending is
-      not automatically right either — Matrix's own m.room_key_request lets a recipient ask for the
-      key after the fact, so an honest "sent, not yet readable by them" state may be better than
-      refusing. That is a product decision, not a code one, and it should be made before the code
-      is written.</gap>
+      Scenario (1) — "a recipient account that has registered but whose client has never uploaded
+      device keys": RESOLVED. This is the exact same code path and evidence as
+      REQ-E2EE-021's send-side fix (native/barechat_core/src/lib.rs's `RecipientDeviceCheck`/
+      `check_recipient_devices`/`send_text_message_checked` — see that entry's own evidence for the
+      full account); it is recorded again here only because this entry asked the question first and
+      in more specific terms ("no device known to the homeserver ... /keys/query succeeds while
+      /keys/claim returns nothing" is scenario (2), kept separate below). Live, both-directions
+      proof (`e2ee_zero_recipient_send::true_zero_recipient_devices_blocks_the_checked_send`,
+      real homeserver at 127.0.0.1:8449): a real account ("bob") whose client never once calls
+      `sync_once` (matrix-sdk only uploads device_keys as a side effect of
+      `send_outgoing_requests`, itself only ever invoked from inside `sync_once`/`sync_stream`) has
+      a confirmed-zero known-device count after a live `/keys/query`; the raw send primitive
+      (`Room::send_raw`) still "succeeds" against him (the bug, reproduced live); the fixed,
+      checked send path (`send_text_message_checked`, what `barechat_send_message` now delegates
+      to) returns a real error instead. This also answers this entry's own previously-open product
+      question ("a decision about what the sender is told ... that is a product decision, not a
+      code one, and it should be made before the code is written"): REQ-E2EE-021's own verify text
+      made that call explicitly (report the send as "failed/blocked", not a softer "sent, not yet
+      readable" state), so this pass implements that decision rather than inventing its own.</evidence>
+    <gap></gap>
   </no_silent_send_to_zero_recipients_req_audit>
+  <recipient_with_exhausted_one_time_keys_still_reports_send_success_req_audit ID="REQ-E2EE-025" VERDICT="implemented">
+    <evidence>Split out of REQ-E2EE-024 on 2026-09-09 (see that entry's own evidence for why): its
+      scenario (2), device_keys published (so /keys/query succeeds and a device is visible to
+      REQ-E2EE-021/024's device-count check) but that device's one-time keys are exhausted or
+      absent, so the homeserver's /keys/claim returns nothing for it. This same pass's earlier
+      re-audit of this entry recorded it as "credible-but-unmeasured" and blocked on two open
+      questions; both are now answered, live, not by inspection.
+
+      ROOT CAUSE, confirmed by reading the vendored matrix-sdk-crypto-0.18.0 crate (not guessed):
+      `check_recipient_devices` (REQ-E2EE-021/024) counts KNOWN DEVICES via the LOCAL-only
+      `Encryption::get_user_devices`, which is exactly the signal this scenario defeats — the
+      device IS known and IS counted as a real recipient, so that guard correctly does not fire.
+      `Room::preshare_room_key` (room/mod.rs:2396, reached via `room/futures.rs:535` from the same
+      future `RoomSendQueue::send_raw` polls to completion — confirmed this runs and fully resolves
+      strictly BEFORE the send this function awaits can ever report `SentEvent`) calls
+      `client.claim_one_time_keys`, which can still come back empty for that one device.
+      matrix-sdk-crypto does not error the overall send in that case:
+      `session_manager/group_sessions/mod.rs`'s `encrypt_for_devices` turns a device with no
+      claimable one-time key into `MaybeEncryptedRoomKey::MissingSession`, which becomes an
+      `m.room_key.withheld` to-device message carrying the `m.no_olm` code instead of a failure —
+      the outer send proceeds and resolves as ordinary success once the real
+      (undecipherable-by-that-device) event lands. This is the exact silent-success gap
+      REQ-E2EE-021/024's own device-count check cannot close by itself.
+
+      THE FIX (native/barechat_core/src/lib.rs): `known_recipient_devices` (every known
+      `(user, device)` pair among a room's other ACTIVE members) and `no_olm_withheld_flags` (reads
+      `Device::was_withheld_code_sent` — identities/device.rs in the vendored crate, "Returns true
+      if the `m.no_olm` withheld code was already sent to this device" — for a list of devices) are
+      new. `send_text_message_checked` now snapshots `no_olm_withheld_flags` for the room's known
+      devices immediately BEFORE queuing the send, and re-reads the same list immediately after a
+      `SentEvent` confirms; `all_known_devices_newly_went_no_olm` returns true only when EVERY
+      known device's flag went from false to true as a direct effect of THIS send (never when the
+      snapshot is empty, and never when ANY device's flag was already stale-true beforehand — see
+      that function's own doc comment for why: `was_withheld_code_sent` is a sticky latch with no
+      reset call anywhere in the vendored crate, confirmed by grepping the whole crate for one, so
+      a single post-send read cannot tell "just failed" apart from "failed once, long ago, and the
+      flag never cleared" — treating the latter as proof of THIS send's failure would itself be a
+      false positive). When true, `send_text_message_checked` returns
+      `Err(NO_OLM_WITHHELD_DEVICES_ERROR)` instead of `Ok(Sent(..))` — routed through the exact same
+      pre-existing Dart-side failed-send handling REQ-E2EE-021/024 already wired up (no new UI/l10n
+      code needed, same as that entry).
+
+      `Device::was_withheld_code_sent`/`Account`/`Account::with_device_id`/`Account::device_keys`
+      are all genuinely PUBLIC matrix-sdk-crypto API (not `_for_testing`), so none of this needed
+      vendoring the crate — closing the second of the two open questions this entry's prior
+      "missing" evidence left blocked on.
+
+      FALSIFIED LIVE against the real, external homeserver at 127.0.0.1:8449 (mrgd's, not ours),
+      `native/barechat_core/src/lib.rs`'s new `e2ee_no_olm_withheld` module, `cargo test --lib
+      e2ee_no_olm_withheld -- --nocapture --test-threads=1` → "test result: ok. 2 passed; 0
+      failed":
+      (1) `known_device_with_no_claimable_one_time_keys_is_not_reported_as_ordinary_success` closes
+      this entry's FIRST open question live: bob (a real, freshly-registered account) gets his
+      `device_keys` published via a raw, self-built `/keys/upload` this test constructs itself
+      (using `matrix_sdk_crypto::Account::with_device_id` + `.device_keys()` for a REAL, correctly
+      self-signed key — his own matrix-sdk `Client` never syncs, so its OlmMachine plays no part),
+      deliberately uploading ZERO one-time keys — exactly the requirement's own "a device that
+      uploaded zero one-time keys from the start" construction, not a proxy. Confirmed live and in
+      order: alice's `/keys/query` sees exactly one known device for bob ("bob's known device count
+      after a live /keys/query: 1" — unlike REQ-E2EE-024's true-zero-devices case);
+      `check_recipient_devices` reads `HasRecipients`, not `ZeroRecipients` — proving this really is
+      the gap REQ-E2EE-021/024 cannot see, not a repeat of that entry's own case; a raw, independent
+      `/keys/claim` alice's client issues herself for bob's device comes back with no entry at all
+      ("raw /keys/claim for bob's device: None") — the live confirmation this requirement's own
+      verify text demands before asserting on app behavior. THE FIX: `send_text_message_checked`
+      returns `Err("room_key_withheld_no_olm: the room key could not actually be delivered to any
+      known recipient device (one-time keys exhausted or absent)")` for message #1, and bob's
+      device is independently confirmed to now have `was_withheld_code_sent() == true` — the fix's
+      own signal, read back from a second, separate call, not just its own return value.
+      NEGATIVE CONTROL on the guard itself (same method REQ-E2EE-021 used): temporarily changed
+      `if all_known_devices_newly_went_no_olm(...)` to `if false &amp;&amp;
+      all_known_devices_newly_went_no_olm(...)` and reran the same test — it now FAILED
+      ("checked send must be reported as a failure, not Sent(\"$mMLV...\") — bob's device never
+      actually got the room key"), reproducing the exact silent-success bug this requirement
+      describes, live, and confirming the test is genuinely sensitive to the fix; restored the
+      guard and reran — "2 passed; 0 failed" again.
+      (2) No false positives — `real_recipient_with_claimable_keys_does_not_block_the_checked_send`:
+      carol's client DOES sync (uploading real device_keys AND real one-time keys together), her
+      checked send resolves `Ok(Sent(..))`, and her device is independently confirmed to have
+      `was_withheld_code_sent() == false` afterward — the diff-based check does not fire on an
+      ordinary, fully-deliverable send.
+      Regression check: reran `e2ee_zero_recipient_send`'s existing three tests unmodified — "test
+      result: ok. 3 passed; 0 failed" — this fix's new pre/post snapshot calls (both LOCAL-only,
+      same `get_user_devices` REQ-E2EE-021/024's own guard already uses, no new network round trip)
+      do not change that guard's own behavior. Also reran `e2ee_rootcause_diagnostic`'s existing
+      non-ignored tests ("4 passed; 0 failed") and REQ-CHAT-064/065's own
+      `chat_064_065_repro::kill_mid_send_survives_and_is_recoverable` ("1 passed; 0 failed", 3.62s)
+      — this fix's two new snapshot reads happen either before `queue.send_raw` is ever called
+      (local-only, no stall risk added to the durable-write-before-network step REQ-CHAT-065 cares
+      about) or strictly after the queue has already confirmed the send, so neither can newly lose
+      a message on a kill.
+
+      RESIDUAL GAP, live-proven rather than merely reasoned about, and the reason this entry closes
+      with a narrower scope than its own goal text rather than claiming the whole thing: because
+      `was_withheld_code_sent` never resets, a SECOND message into the SAME room, to the SAME
+      still-unreachable device, is NOT caught — the pre-send snapshot already reads `true` for bob
+      (stale from message #1), which this fix's own false-positive guard deliberately treats as
+      ambiguous rather than re-flag. Measured live in the same test: message #2 into bob's room
+      resolves `Ok(Sent("$I0DGs0T..."))` despite bob's device being exactly as unreachable as
+      before. This is a real, understood, and now separately tracked gap — see REQ-E2EE-026 (split
+      out today) — not something this entry's "implemented" verdict is glossing over: the SCENARIO
+      this requirement's own verify text describes (device known-but-unclaimable, confirmed live,
+      not reported as ordinary success) is genuinely fixed for the case that scenario is actually
+      about — a fresh, previously-unseen no_olm failure — and the narrower repeated-failure case is
+      REQ-E2EE-026's to own.
+
+      `python3 scripts/check_requirements_index.py --fix` then a plain re-run: both report the
+      indexes already match (see this file's own top-level run output recorded alongside this
+      pass's other index updates).</evidence>
+    <gap></gap>
+  </recipient_with_exhausted_one_time_keys_still_reports_send_success_req_audit>
+  <stale_no_olm_withheld_flag_hides_repeated_undelivered_sends_req_audit ID="REQ-E2EE-026" VERDICT="missing">
+    <evidence>Split out of REQ-E2EE-025 on 2026-09-09, the moment that entry's own fix was
+      falsified live (see its evidence): the fix that entry adds is a sticky-latch diff
+      (`Device::was_withheld_code_sent` snapshotted before a send and re-read after), which by
+      construction cannot re-detect a device whose withheld flag was ALREADY true before the
+      current send started — doing so would itself be a false positive (a device that got its
+      one-time keys replenished and is now perfectly reachable would still show a stale `true`).
+      Proven live, not merely reasoned about: in the same test that proves REQ-E2EE-025's fix
+      (`e2ee_no_olm_withheld::known_device_with_no_claimable_one_time_keys_is_not_reported_as_
+      ordinary_success`), a second message sent into the same room, to the same still-unreachable
+      device (its one-time-key situation never changed), resolves `Ok(Sent(..))` — ordinary
+      success, exactly the defect this requirement area is about, for a device this project's own
+      code already independently knows was unreachable moments earlier.</evidence>
+    <gap>Needs a live, NON-stale per-device signal of "can a room key currently reach this device",
+      not the one-shot `was_withheld_code_sent` notification latch REQ-E2EE-025's fix reads.
+      Candidates not yet attempted: (1) a genuine, fresh `/keys/claim` re-attempt for exactly the
+      devices a pending send targets, immediately before that send, accepting the real cost this
+      file's own `ensure_recipient_devices_fresh` doc comment already discusses for the analogous
+      `/keys/query` case (a real network round trip) — complicated by the fact that a raw claim
+      call this crate makes itself would consume any one-time key it DOES find without creating a
+      usable Olm session from it (that step is `pub(crate)` inside matrix-sdk's own
+      `Client::claim_one_time_keys`/`OlmMachine::mark_request_as_sent`), which could waste a
+      device's last real key on a probe and turn a send that would have succeeded into one that
+      now fails for real — this needs to be solved before such a probe is safe to add, not treated
+      as a minor detail. (2) matrix-sdk-crypto's own internal "does an Olm session currently exist
+      for this device" check (inside `get_missing_sessions`, session_manager/sessions.rs) has no
+      public accessor either — reaching it would need the same kind of vendored-crate reading
+      REQ-E2EE-016 did. Not yet attempted this pass; blocked on choosing between these (or another)
+      approaches before either can be built honestly.</gap>
+  </stale_no_olm_withheld_flag_hides_repeated_undelivered_sends_req_audit>
 </e2ee_crypto_audit>

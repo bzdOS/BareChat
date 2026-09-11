@@ -147,7 +147,7 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.bugReportPageTitle),
+        title: Semantics(header: true, child: Text(l10n.bugReportPageTitle)),
         actions: [
           IconButton(
             icon: const Icon(Icons.list_alt),

@@ -947,7 +947,12 @@
     } finally { malloc.free(r); if (f != nullptr) malloc.free(f); }
     final data = await _awaitJob('messages', action: 'GetMessages');
     final events = (data['events'] as List?)?.map((e) => BCEvent.fromJson(e as Map<String, dynamic>)).toList() ?? [];
-    return BCMessagesResult(events, end: data['end']?.toString() ?? '', start: data['start']?.toString() ?? '');
+    return BCMessagesResult(
+      events,
+      end: data['end']?.toString() ?? '',
+      start: data['start']?.toString() ?? '',
+      fromCache: data['fromCache'] == true,
+    );
   }
 
   @override

@@ -3,7 +3,9 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Verify every hand-maintained copy of the app version agrees with pubspec.
+"""Verify every hand-maintained copy of the app version agrees with pubspec,
+and that Android's fastlane release lanes cannot independently disagree
+about versionCode (REQ-BUILD-003).
 
 REDACTED-86 (measured, not assumed): pubspec.yaml's own comment asks for the
 version in /snap/snapcraft.yaml to be bumped by hand on every version bump,
@@ -21,8 +23,26 @@ drift quietly. If a store genuinely requires the bare core version, change
 BOTH the copy and this checker's parsing in the same commit and record the
 reason — a checker weakened silently is worse than no checker.
 
+Second rule, android/fastlane/Fastfile (also REDACTED-86, found the same audit
+pass): the Fastfile used to have TWO lanes that each independently called
+`google_play_track_version_codes` against Play's live track state and each
+computed their own versionCode from it — `set_build_code_internal` wrote
+`last_version+2` into pubspec.yaml (what `flutter build appbundle` actually
+embeds into the .aab), while `deploy_internal_test` separately computed
+`last_version+1` and passed THAT to `upload_to_play_store`'s `version_code:`
+parameter — two different numbers for what should be one, by construction,
+not merely under a race. The fix was to delete the second, redundant
+computation and let `upload_to_play_store` read the versionCode straight out
+of the .aab it is uploading (its documented behavior when `version_code:` is
+omitted). This checker enforces that fix stays in place: at most one lane in
+the Fastfile may call `google_play_track_version_codes` (today:
+`set_build_code_internal`), and no `upload_to_play_store` call may pass an
+explicit `version_code:` — reintroducing either is the exact REDACTED-86 class
+of bug.
+
 Usage: python3 scripts/check_version_consistency.py
-Exit 0 = every copy matches pubspec. Exit 1 = drift.
+Exit 0 = every copy matches pubspec and the Fastfile has one source of
+truth for versionCode. Exit 1 = drift.
 """
 import os
 import re
@@ -30,6 +50,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBSPEC = os.path.join(ROOT, 'pubspec.yaml')
+FASTFILE = os.path.join(ROOT, 'android', 'fastlane', 'Fastfile')
 # Every file that hand-copies the app version. Add to this list, never
 # around it: a new store descriptor belongs under the same gate.
 COPIES = [
@@ -43,6 +64,43 @@ def read(path: str):
             return fh.read()
     except OSError:
         return None
+
+
+def check_fastfile(problems: list) -> None:
+    """Guard against the REDACTED-86 two-lane versionCode disagreement:
+    `set_build_code_internal` writes the real versionCode into pubspec.yaml
+    (what the .aab actually embeds); nothing else may independently compute
+    a second answer for the same number."""
+    text = read(FASTFILE)
+    rel = os.path.relpath(FASTFILE, ROOT)
+    if text is None:
+        problems.append(f'cannot read {rel}')
+        return
+
+    queries = len(re.findall(r'google_play_track_version_codes\s*\(', text))
+    if queries > 1:
+        problems.append(
+            f'{rel} calls `google_play_track_version_codes` {queries} times '
+            f'across its lanes — only one lane may derive a versionCode from '
+            f"Play's live track state (today: set_build_code_internal). A "
+            f'second independent call is exactly the REDACTED-86 bug: two '
+            f'lanes computing two different answers (last_version+2 vs '
+            f'last_version+1) for what should be one number.')
+
+    for call in re.finditer(r'upload_to_play_store\s*\(([^)]*)\)', text,
+                             re.S):
+        body = call.group(1)
+        vc = re.search(r'\bversion_code\s*:', body)
+        if vc:
+            problems.append(
+                f'{rel} passes an explicit `version_code:` to '
+                f'`upload_to_play_store`. supply reads the versionCode '
+                f'straight out of the .aab being uploaded when this '
+                f'parameter is omitted — supplying a second, '
+                f'independently-computed value is what caused the .aab\'s '
+                f'own embedded versionCode and the versionCode Play was '
+                f'told to expect to disagree (REDACTED-86). Remove the '
+                f'parameter and let supply read the artifact.')
 
 
 def main() -> int:
@@ -83,14 +141,17 @@ def main() -> int:
                 f'exists for already shipped once (REDACTED-86: snap 2.8.0 vs '
                 f'pubspec 1.0.1+1).')
 
+    check_fastfile(problems)
+
     if problems:
-        print('check_version_consistency: version strings have drifted.')
+        print('check_version_consistency: version drift found.')
         for p in problems:
             print(f'  {p}')
         return 1
 
     print(f'check_version_consistency: OK — every copy carries pubspec '
-          f'version {version}.')
+          f'version {version}, and android/fastlane/Fastfile has one '
+          f'source of truth for versionCode.')
     return 0
 
 

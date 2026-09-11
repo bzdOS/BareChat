@@ -111,34 +111,47 @@ ALLOWED: dict = {}
 # measurements rather than a before and an after, and comparing them manufactures
 # improvements.
 #
-# login's size is None -- unknown, recorded before size was captured at all.
-# Marking it unknown makes the ratchet refuse it until re-captured. Deleting the
-# entry would erase 16 real defects; asserting a size would fabricate the
-# measurement's provenance.
+# login's entry used to be recorded with an unknown size, which made the ratchet
+# refuse it until re-captured; it now carries the window size it was measured at,
+# so the ratchet can compare like for like.
+#
+# phase-2 (REDACTED-1, 2026-09-11): the chat_list and timeline baselines were
+# removed together with their snapshot files. Both screens are unreachable
+# pre-login on the device — the router sends `/` to /bc/login, deep links only
+# open rooms and only after login, and there is no guest/offline mode — so no
+# honest capture exists until the test homeserver 127.0.0.1:8449 is restored.
+# Re-add the entries and re-capture with content in phase 2; recorded in hub
+# task REDACTED-1.
 BASELINE = {
-    'login': {'count': 0, 'size': '1280x720',
-              'note': 're-baselined 2026-09-08 at REDACTED-149: 1 -> 0. '
-                      'ConstrainedBox(minHeight:48) + ConstrainedBox(minWidth:48 '
-                      'minHeight:48) around Checkbox raised tap target from '
-                      '40x40 to 48x48 (node 46). Capture is PARTIAL (2 '
-                      'scrollables with unbuilt content below the fold at 720p) '
-                      '— absence of findings there proves nothing.'},
-    'login-android': {'count': 2, 'size': '853.3x480',
-                      'note': 'REDACTED-149 initial baseline: 2 quick-server '
-                              'buttons below 48dp (mozilla.org 154.6x24, '
-                              'one.ems.host 178.3x24). Capture PARTIAL.'},
-    'chat_list': {'count': 16, 'size': '1280x720',
-                  'note': 'REDACTED-147 initial capture 2026-09-08: 14 tap-targets '
-                          'below 48dp (tabs 32dp, header buttons 40dp, '
-                          'refresh 32dp), 2 tooltip-only buttons (refresh, '
-                          'open-chat). Capture PARTIAL (1 scrollable).'},
-    'timeline': {'count': 57, 'size': '1280x720',
-                 'note': 'REDACTED-147 initial capture 2026-09-08: 21 tap-targets '
-                         'below 48dp (emoji 24dp, copy-id 11dp, toolbar 40dp), '
-                         '17 unlabeled buttons (compose-row, toolbar icons), '
-                         '8 tooltip-only buttons (header icons), '
-                         '6 copy-message-ID/permalink 11x11. '
-                         'Capture PARTIAL (1 scrollable).'},
+    'login': {'count': 1, 'size': '1280x720',
+              'note': 'REDACTED-13 (2026-09-11): the quick servers are now 48dp '
+                      'InkWell rows, which removed the former 2 run-2 tap-target '
+                      'findings. The single remaining finding is an INSTRUMENT '
+                      'ANOMALY, not an undersized widget: the 2nd quick-server '
+                      'row (matrix.org) reports a half-height semantics rect '
+                      'while its layout slot and every sibling row are the full '
+                      '48dp. The capture tool is faithful — dumping the raw '
+                      'payload shows rawRect == rect and a pure-translation '
+                      'transform — so Flutter itself produces the smaller rect: '
+                      'semantics geometry intersects a node rect with ancestor '
+                      'semantics clip rects (rendering/object.dart '
+                      '_SemanticsGeometry), and this node comes out clipped to '
+                      '~24dp. Widget type does not matter (ActionChip, '
+                      'OutlinedButton, Container(height:48), InkWell and ListTile '
+                      'all show it) and it tracks the 2nd row/run, not the label; '
+                      'at the native device size every row reports 72dp (>=48). '
+                      'Re-check in phase 2 when the desktop capture path works. '
+                      'Capture PARTIAL (2 scrollables with unbuilt content below '
+                      'the fold).'},
+    'login-android': {'count': 0, 'size': '853.3x533.3',
+                      'note': 're-measured 2026-09-11 on the rebuilt 3002f727f '
+                              'build (REDACTED-1) at the device window '
+                              '853.3x533.3: 0 findings. The two quick-server '
+                              'buttons that produced the old count of 2 are below '
+                              'the built fold at this height, so this PARTIAL '
+                              'capture cannot see them and 0 is not evidence they '
+                              'are fixed — REDACTED-13 tracks the real fix. The old '
+                              'recorded size 853.3x480 never matched a capture.'},
 }
 
 

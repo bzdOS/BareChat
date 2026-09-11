@@ -477,6 +477,11 @@ class _BCInputBarState extends State<BCInputBar> {
 
   @override
   Widget build(BuildContext context) {
+    // REQ-THEME-036: resolved once here (not just inside the LayoutBuilder
+    // below) so the formatting toolbar's _fmtBtn calls can pass a real
+    // label/tooltip through l10n instead of the hardcoded English literals
+    // they used before.
+    final l10n = Localizations.of<L10n>(context, L10n);
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -522,7 +527,7 @@ class _BCInputBarState extends State<BCInputBar> {
             'Attach a file, image or voice message.',
             style: TextStyle(
               fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -541,13 +546,57 @@ class _BCInputBarState extends State<BCInputBar> {
           final l10n = Localizations.of<L10n>(context, L10n);
           final isNarrow = rowConstraints.maxWidth < _composerWideMinWidth;
           final leadingCluster = Row(children: [
-          Tooltip(message: l10n?.chatInputEmojiStickersTooltip ?? 'Emoji and stickers', child: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: widget.onEmoji)),
+          // REQ-THEME-036: this bare `Tooltip(child: IconButton(...))`
+          // shape (IconButton's OWN `tooltip:` param left unset) puts the
+          // tooltip text on a separate ancestor node from the button's
+          // actionable one, so the button itself carries neither label nor
+          // tooltip — measured 2026-08-27 as "unlabeledActionable", worse
+          // than the room-header IconButtons (REQ-THEME-036/audit), which
+          // set IconButton's own tooltip: param and so at least stay
+          // screen-reader-reachable via that field. `excludeSemantics: true`
+          // collapses the whole Tooltip+IconButton subtree into one node
+          // carrying a real label, without touching the visual hover
+          // tooltip (driven by the Tooltip widget itself, independent of
+          // the semantics tree) or keyboard focus/activation.
+          //
+          // REQ-PLAT-058: `excludeSemantics: true` discards the IconButton's
+          // OWN semantics node too, including the `tap` action it carried —
+          // proven by a widget test that dumps the raw SemanticsNode tree:
+          // without an explicit `onTap:` here, the node Android sees ends up
+          // named but with NO tap action at all (not "NAF", but silently
+          // inert to a screen reader's activate gesture, which is worse and
+          // invisible to a NAF-only check). Passing the same callback given
+          // to the IconButton's own `onPressed` below as `onTap:` here keeps
+          // the label AND restores a real, working tap action on the same
+          // merged node.
+          Semantics(
+            button: true,
+            label: l10n?.chatInputEmojiStickersTooltip ?? 'Emoji and stickers',
+            tooltip: l10n?.chatInputEmojiStickersTooltip ?? 'Emoji and stickers',
+            excludeSemantics: true,
+            onTap: widget.onEmoji,
+            child: Tooltip(message: l10n?.chatInputEmojiStickersTooltip ?? 'Emoji and stickers', child: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: widget.onEmoji)),
+          ),
           if (widget.onSticker != null) ...[
             const SizedBox(width: 4),
-            Tooltip(message: l10n?.chatInputStickersTooltip ?? 'Stickers', child: IconButton(icon: const Icon(Icons.auto_awesome), onPressed: widget.onSticker)),
+            Semantics(
+              button: true,
+              label: l10n?.chatInputStickersTooltip ?? 'Stickers',
+              tooltip: l10n?.chatInputStickersTooltip ?? 'Stickers',
+              excludeSemantics: true,
+              onTap: widget.onSticker,
+              child: Tooltip(message: l10n?.chatInputStickersTooltip ?? 'Stickers', child: IconButton(icon: const Icon(Icons.auto_awesome), onPressed: widget.onSticker)),
+            ),
           ],
           const SizedBox(width: 4),
-          Tooltip(message: l10n?.chatInputAttachFileTooltip ?? 'Attach a file', child: IconButton(key: const ValueKey('chat_composer_attach_file'), icon: const Icon(Icons.attach_file_outlined), onPressed: widget.onPickMedia)),
+          Semantics(
+            button: true,
+            label: l10n?.chatInputAttachFileTooltip ?? 'Attach a file',
+            tooltip: l10n?.chatInputAttachFileTooltip ?? 'Attach a file',
+            excludeSemantics: true,
+            onTap: widget.onPickMedia,
+            child: Tooltip(message: l10n?.chatInputAttachFileTooltip ?? 'Attach a file', child: IconButton(key: const ValueKey('chat_composer_attach_file'), icon: const Icon(Icons.attach_file_outlined), onPressed: widget.onPickMedia)),
+          ),
           if (widget.onVoice != null) ...[
             const SizedBox(width: 4),
             // REQ-CHAT-008: press-and-hold to record, release to send —
@@ -607,7 +656,14 @@ class _BCInputBarState extends State<BCInputBar> {
             const SizedBox(width: 4),
             // REQ-MEDIA-014 (mobile): a visible affordance to paste a
             // clipboard image, since there's no physical Ctrl+V on a phone.
-            Tooltip(message: l10n?.chatInputPasteImageTooltip ?? 'Paste image from clipboard', child: IconButton(icon: const Icon(Icons.content_paste), onPressed: widget.onPasteImage)),
+            Semantics(
+              button: true,
+              label: l10n?.chatInputPasteImageTooltip ?? 'Paste image from clipboard',
+              tooltip: l10n?.chatInputPasteImageTooltip ?? 'Paste image from clipboard',
+              excludeSemantics: true,
+              onTap: widget.onPasteImage,
+              child: Tooltip(message: l10n?.chatInputPasteImageTooltip ?? 'Paste image from clipboard', child: IconButton(icon: const Icon(Icons.content_paste), onPressed: widget.onPasteImage)),
+            ),
           ],
           const SizedBox(width: 4),
           ]);
@@ -752,13 +808,25 @@ class _BCInputBarState extends State<BCInputBar> {
             const SizedBox(width: 4),
             // REQ-CHAT-047: "Send Later" — schedule the currently-typed
             // message for a chosen future time instead of sending now.
-            Tooltip(
-              message: 'Send later',
-              child: IconButton(
-                icon: const Icon(Icons.schedule_send_outlined),
-                onPressed: widget.controller.text.trim().isEmpty || widget.isRecording
-                    ? null
-                    : widget.onScheduleSend,
+            Semantics(
+              button: true,
+              label: l10n?.chatInputScheduleSendTooltip ?? 'Send later',
+              tooltip: l10n?.chatInputScheduleSendTooltip ?? 'Send later',
+              excludeSemantics: true,
+              // REQ-PLAT-058: mirrors the IconButton's own onPressed
+              // condition exactly, so the merged node's tap action is
+              // enabled/disabled in lockstep with the visible control.
+              onTap: widget.controller.text.trim().isEmpty || widget.isRecording
+                  ? null
+                  : widget.onScheduleSend,
+              child: Tooltip(
+                message: l10n?.chatInputScheduleSendTooltip ?? 'Send later',
+                child: IconButton(
+                  icon: const Icon(Icons.schedule_send_outlined),
+                  onPressed: widget.controller.text.trim().isEmpty || widget.isRecording
+                      ? null
+                      : widget.onScheduleSend,
+                ),
               ),
             ),
           ],
@@ -768,33 +836,55 @@ class _BCInputBarState extends State<BCInputBar> {
             // outgoing messages. Icon switches to a filled/error-colored
             // clock while armed so the state is visible even with the
             // composer collapsed.
-            Tooltip(
-              message: widget.selfDestructTimer == null
-                  ? 'Self-destruct timer (off)'
-                  : 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}',
-              child: IconButton(
-                icon: Icon(
-                  widget.selfDestructTimer == null ? Icons.timer_outlined : Icons.timer,
-                  color: widget.selfDestructTimer == null
-                      ? null
-                      : Theme.of(context).colorScheme.error,
+            Semantics(
+              button: true,
+              label: widget.selfDestructTimer == null
+                  ? (l10n?.chatInputSelfDestructOffTooltip ?? 'Self-destruct timer (off)')
+                  : (l10n?.chatInputSelfDestructOnTooltip(selfDestructDurationLabel(widget.selfDestructTimer!)) ?? 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
+              tooltip: widget.selfDestructTimer == null
+                  ? (l10n?.chatInputSelfDestructOffTooltip ?? 'Self-destruct timer (off)')
+                  : (l10n?.chatInputSelfDestructOnTooltip(selfDestructDurationLabel(widget.selfDestructTimer!)) ?? 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
+              excludeSemantics: true,
+              // REQ-PLAT-058: same onPressed condition as the IconButton below.
+              onTap: widget.isRecording ? null : _pickSelfDestructTimer,
+              child: Tooltip(
+                message: widget.selfDestructTimer == null
+                    ? (l10n?.chatInputSelfDestructOffTooltip ?? 'Self-destruct timer (off)')
+                    : (l10n?.chatInputSelfDestructOnTooltip(selfDestructDurationLabel(widget.selfDestructTimer!)) ?? 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
+                child: IconButton(
+                  icon: Icon(
+                    widget.selfDestructTimer == null ? Icons.timer_outlined : Icons.timer,
+                    color: widget.selfDestructTimer == null
+                        ? null
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: widget.isRecording ? null : _pickSelfDestructTimer,
                 ),
-                onPressed: widget.isRecording ? null : _pickSelfDestructTimer,
               ),
             ),
           ],
           const SizedBox(width: 4),
-          Tooltip(
-            message: widget.isRecording ? 'Stop recording' : 'Send',
-            child: IconButton(
-              key: const ValueKey('chat_send_button'),
-              icon: Icon(widget.isRecording ? Icons.mic : Icons.send),
-              color: widget.isRecording ? Colors.red : Theme.of(context).colorScheme.primary,
-              // A staged clipboard image (REQ-MEDIA-014/015/033) is enough to
-              // send on its own, even with no typed text.
-              onPressed: (widget.controller.text.trim().isEmpty && !widget.hasPendingAttachment) || widget.isRecording
-                  ? null
-                  : widget.onSend,
+          Semantics(
+            button: true,
+            label: widget.isRecording ? (l10n?.chatInputStopRecordingTooltip ?? 'Stop recording') : (l10n?.send ?? 'Send'),
+            tooltip: widget.isRecording ? (l10n?.chatInputStopRecordingTooltip ?? 'Stop recording') : (l10n?.send ?? 'Send'),
+            excludeSemantics: true,
+            // REQ-PLAT-058: same onPressed condition as the IconButton below.
+            onTap: (widget.controller.text.trim().isEmpty && !widget.hasPendingAttachment) || widget.isRecording
+                ? null
+                : widget.onSend,
+            child: Tooltip(
+              message: widget.isRecording ? (l10n?.chatInputStopRecordingTooltip ?? 'Stop recording') : (l10n?.send ?? 'Send'),
+              child: IconButton(
+                key: const ValueKey('chat_send_button'),
+                icon: Icon(widget.isRecording ? Icons.mic : Icons.send),
+                color: widget.isRecording ? Colors.red : Theme.of(context).colorScheme.primary,
+                // A staged clipboard image (REQ-MEDIA-014/015/033) is enough to
+                // send on its own, even with no typed text.
+                onPressed: (widget.controller.text.trim().isEmpty && !widget.hasPendingAttachment) || widget.isRecording
+                    ? null
+                    : widget.onSend,
+              ),
             ),
           ),
           ]);
@@ -806,7 +896,7 @@ class _BCInputBarState extends State<BCInputBar> {
               'Hold to record a voice message.',
               style: TextStyle(
                 fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -816,7 +906,7 @@ class _BCInputBarState extends State<BCInputBar> {
             'Enter to send • Shift+Enter for newline',
             style: TextStyle(
               fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -840,12 +930,12 @@ class _BCInputBarState extends State<BCInputBar> {
         SizedBox(
           height: 48,
           child: Row(children: [
-            _fmtBtn(Icons.format_bold, 'Bold', '**', '**'),
-            _fmtBtn(Icons.format_italic, 'Italic', '_', '_'),
-            _fmtBtn(Icons.format_strikethrough, 'Strikethrough', '~~', '~~'),
-            _fmtBtn(Icons.code, 'Inline code', '`', '`'),
-            _fmtBtn(Icons.format_quote, 'Quote', '> ', ''),
-            _fmtBtn(Icons.link, 'Link', '[', '](https://)'),
+            _fmtBtn(Icons.format_bold, l10n?.chatInputFormatBoldTooltip ?? 'Bold', '**', '**'),
+            _fmtBtn(Icons.format_italic, l10n?.chatInputFormatItalicTooltip ?? 'Italic', '_', '_'),
+            _fmtBtn(Icons.format_strikethrough, l10n?.strikeThrough ?? 'Strikethrough', '~~', '~~'),
+            _fmtBtn(Icons.code, l10n?.chatInputFormatCodeTooltip ?? 'Inline code', '`', '`'),
+            _fmtBtn(Icons.format_quote, l10n?.chatInputFormatQuoteTooltip ?? 'Quote', '> ', ''),
+            _fmtBtn(Icons.link, l10n?.link ?? 'Link', '[', '](https://)'),
           ]),
         ),
         // Quick reactions (always shown)
@@ -907,19 +997,35 @@ class _BCInputBarState extends State<BCInputBar> {
   }
 
   Widget _fmtBtn(IconData icon, String label, String left, String right) {
-    return Tooltip(
-      message: label,
-      child: IconButton(
-        icon: Icon(icon, size: 18),
-        padding: EdgeInsets.zero,
-        // REQ-PLAT-039: 48dp minimum tap target — dropped
-        // `visualDensity: VisualDensity.compact` deliberately: it would
-        // shrink this same constraint back down by ~8dp per axis (see
-        // VisualDensity.effectiveConstraints), silently undoing the fix.
-        // The icon itself (size 18, zero padding) is unchanged, so the
-        // toolbar still looks exactly as compact as before.
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        onPressed: () => _wrapSelection(left, right),
+    // REQ-THEME-036: same bare `Tooltip(child: IconButton(...))` shape as
+    // the leading-cluster buttons above — measured 2026-08-27 as one of six
+    // formatting-row nodes carrying neither label nor tooltip on their
+    // actionable node. `excludeSemantics: true` gives each a real label
+    // without touching the visual hover tooltip or keyboard activation.
+    return Semantics(
+      button: true,
+      label: label,
+      tooltip: label,
+      excludeSemantics: true,
+      // REQ-PLAT-058: without this, excludeSemantics discards the
+      // IconButton's own tap action along with everything else it would
+      // have contributed, leaving the merged node named but not actually
+      // actionable to a screen reader's activate gesture.
+      onTap: () => _wrapSelection(left, right),
+      child: Tooltip(
+        message: label,
+        child: IconButton(
+          icon: Icon(icon, size: 18),
+          padding: EdgeInsets.zero,
+          // REQ-PLAT-039: 48dp minimum tap target — dropped
+          // `visualDensity: VisualDensity.compact` deliberately: it would
+          // shrink this same constraint back down by ~8dp per axis (see
+          // VisualDensity.effectiveConstraints), silently undoing the fix.
+          // The icon itself (size 18, zero padding) is unchanged, so the
+          // toolbar still looks exactly as compact as before.
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: () => _wrapSelection(left, right),
+        ),
       ),
     );
   }

@@ -640,7 +640,7 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
     final sortedDevices = [...currentDevices, ...verifiedDevices, ...otherDevices];
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        title: Semantics(header: true, child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -680,7 +680,7 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
               ),
             ),
           ],
-        ),
+        )),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),

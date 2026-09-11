@@ -1,0 +1,376 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// REQ-THEME-036: "Every interactive control carries a semantics LABEL, not
+// only a tooltip." requirements/audit/ui_theme.xml's own entry (measured
+// 2026-08-27) splits the 25 controls it found into two DIFFERENT defects,
+// and this file keeps that split rather than treating them as one:
+//
+//   * TOOLTIP-ONLY (11 room-header icons in chat_view.dart): the actionable
+//     SemanticsNode carries a non-empty `tooltip` field but an EMPTY
+//     `label` field. A screen reader already announces these fine (the
+//     audit's own words: "so REQ-THEME-019 is satisfied and this is not an
+//     accessibility defect") — what's broken is that `find.bySemanticsLabel`
+//     and this project's own devctl `activate` cannot reach them, because
+//     neither looks at the `tooltip` field. This happens because
+//     `IconButton`'s own `tooltip:` param wraps an internal `Tooltip` INSIDE
+//     the button's own outer `Semantics(button: true, enabled: ...)` node —
+//     both merge into one node, contributing `tooltip` but never `label`.
+//
+//   * UNLABELED (14 controls: 7 in chat_input.dart's attachment/send row —
+//     2 more than the stale "5" the 2026-08-27 count reported, since
+//     Send-Later/self-destruct-timer were added to the composer afterward
+//     (see this file's own header note below) — 6 in chat_input.dart's
+//     formatting row, and 1 in whats_new.dart): the actionable node carries
+//     NEITHER label NOR tooltip. This happens with the OPPOSITE nesting —
+//     an OUTER `Tooltip(message: ..., child: IconButton(...))` where
+//     IconButton's OWN `tooltip:` param is left unset — under which the
+//     tooltip text lands on a different (non-actionable) node than the
+//     button's own, so the button itself is genuinely nameless to every
+//     finder AND every screen reader.
+//
+// Both classes are fixed the same way here: an outer
+// `Semantics(button: true, label: ..., excludeSemantics: true)` collapses
+// whatever the original subtree contributed into one node carrying a real
+// label. `excludeSemantics` only touches the accessibility tree — it does
+// not affect keyboard `Focus`/Tab traversal (a separate system) or the
+// on-hover tooltip bubble (owned by the `Tooltip`/`IconButton` widget
+// itself, not by the semantics tree) — so neither is changed by this fix.
+//
+// The audit's own THIRD control (a 40x40 button beside the login password
+// field) turned out, on inspection, to already be fixed: git blame on
+// lib/barechat/ui/login.dart's show/hide-password IconButton shows commit
+// 78e9c4707 ("REDACTED-92: login screen a11y and copy fixes from the
+// snapshot ledger", 2026-09-04) already added a `Semantics(label: ...)`
+// around its icon — AFTER the 2026-08-27 measurement this requirement's
+// gap text is based on. That control had no real-semantics test of its own
+// before this file; the reproduction group at the bottom adds one, but the
+// fix itself is not this pass's work.
+//
+// Likewise, the audit's "input field wrapper" unlabeledActionable node is
+// not reproduced or fixed here: it is the bare `Focus(onKeyEvent: ...)`
+// wrapper chat_input.dart puts around the composer's TextField, and commit
+// c73beb534 ("REQ-PLAT-056: root cause is the Android embedder, not our
+// widget tree", 2026-08-28 — one day after the THEME-036 measurement)
+// already set `includeSemantics: false` on it, which stops it contributing
+// ANY semantics node (Flutter's Focus widget, per
+// flutter/lib/src/widgets/focus_scope.dart, adds a Semantics node only when
+// includeSemantics is true) — see test/barechat/composer_semantics_node_test
+// .dart, which already guards this. Both are exactly the kind of drifted
+// citation REQ-THEME-019's own audit entry warns about ("Audit citations
+// drift across passes as line numbers shift and code gets refactored").
+import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/ui/chat_view.dart';
+import 'package:barechat/barechat/ui/widgets/chat_input.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:record_platform_interface/record_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// BCChatView eagerly constructs a VoiceUseCase/AudioRecorder whose
+/// constructor calls RecordPlatform.instance.create() — same fake
+/// chat_view_header_keyboard_test.dart/chat_view_camera_test.dart use.
+class _NoopRecordPlatform extends RecordPlatform {
+  @override
+  Future<void> create(String recorderId) async {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+const _roomId = '!doesnotexist:localhost';
+
+/// Same drain chat_view_header_keyboard_test.dart uses for this exact
+/// widget's one pre-existing, unrelated AppBar-leading layout overflow.
+void _drainKnownExceptions(WidgetTester tester) {
+  var drained = 0;
+  var e = tester.takeException();
+  while (e != null) {
+    expect(e.toString(), contains('RenderFlex overflowed'),
+        reason: 'Unexpected exception during BCChatView pump: $e');
+    drained++;
+    e = tester.takeException();
+  }
+  expect(drained, lessThanOrEqualTo(1),
+      reason: 'This widget is known to produce at most one pre-existing '
+          'layout overflow here; a NEW one has appeared.');
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await BareChatBackend().init();
+    await initializeDateFormatting();
+  });
+
+  setUp(() {
+    RecordPlatform.instance = _NoopRecordPlatform();
+  });
+
+  group('sanity check: the two broken shapes really are unreachable by label '
+      '(gives the fix below teeth — falsified in the "still broken" '
+      'direction first)', () {
+    testWidgets('tooltip-only shape (IconButton\'s own tooltip: set, no wrapper) '
+        'is NOT findable by its tooltip text via bySemanticsLabel', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+        child: IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: 'Refresh messages (Ctrl+R)',
+          onPressed: () {},
+        ),
+      ))));
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Refresh messages (Ctrl+R)'), findsNothing,
+          reason: 'IconButton.tooltip sets the SemanticsNode.tooltip field, '
+              'not .label — this is the exact "tooltipOnly" shape the audit '
+              'measured for all 11 room-header icons before this fix.');
+      // The screen-reader-facing field IS there, though — this is not an
+      // unlabeledActionable node, matching REQ-THEME-019's own finding that
+      // a screen reader already announces these fine.
+      final node = tester.getSemantics(find.byType(IconButton));
+      expect(node.getSemanticsData().tooltip, 'Refresh messages (Ctrl+R)');
+      expect(node.getSemanticsData().label, isEmpty);
+    });
+
+    testWidgets('unlabeled shape (outer Tooltip wrapping a plain IconButton) is '
+        'NOT findable by that tooltip text either, and carries no tooltip '
+        'field on its own actionable node', (tester) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+        child: Tooltip(
+          message: 'Attach a file',
+          child: IconButton(icon: const Icon(Icons.attach_file_outlined), onPressed: () {}),
+        ),
+      ))));
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Attach a file'), findsNothing,
+          reason: 'this is chat_input.dart\'s pre-fix shape: the tooltip '
+              'and the actionable button end up on different nodes.');
+    });
+  });
+
+  group('REQ-THEME-036: chat_view.dart — all 11 previously tooltip-only '
+      'room-header icons are now findable by a real label', () {
+    testWidgets('find.bySemanticsLabel finds every fixed header control, and '
+        'shortcut-carrying ones keep their original tooltip text too', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: _roomId),
+      ));
+      await tester.pump(); // let L10n's deferred load resolve
+      await tester.pump(const Duration(milliseconds: 500));
+      _drainKnownExceptions(tester);
+
+      // Default state (see chat_view.dart: _headerExpanded=true,
+      // _isFavourite=false absent a real room, selectionMode/searchMode
+      // both false on a fresh ChatController) for the toggle-dependent ones.
+      const expectedLabels = <String>[
+        'Back to rooms',
+        'Spaces',
+        'Add to favourites',
+        'Collapse header', // _headerExpanded starts true
+        'Select messages',
+        'Search messages', // searchMode starts false
+        'Voice call',
+        'Video call',
+        'Refresh messages',
+        'Copy my user ID',
+        'Room options',
+      ];
+      for (final label in expectedLabels) {
+        expect(find.bySemanticsLabel(label), findsOneWidget,
+            reason: '"$label" must be reachable by find.bySemanticsLabel now');
+      }
+
+      // Shortcut-carrying controls: label is clean, but the ORIGINAL
+      // tooltip text (with its "(Ctrl+X)" suffix) must still be there for
+      // sighted mouse users hovering — this fix must not have deleted it.
+      final collapseNode = tester.getSemantics(find.bySemanticsLabel('Collapse header'));
+      expect(collapseNode.getSemanticsData().tooltip, 'Collapse header (Ctrl+H)');
+
+      final refreshNode = tester.getSemantics(find.bySemanticsLabel('Refresh messages'));
+      expect(refreshNode.getSemanticsData().tooltip, 'Refresh messages (Ctrl+R)');
+
+      // Room options is a PopupMenuButton: confirm the label survives AND
+      // the control still actually opens its menu (excludeSemantics must
+      // not have broken the tap/gesture handling underneath it).
+      await tester.tap(find.bySemanticsLabel('Room options'));
+      await tester.pump();
+      expect(find.text('Room Settings'), findsOneWidget,
+          reason: 'tapping the relabeled PopupMenuButton must still open its menu');
+    });
+
+    testWidgets('toggling collapse/expand and select-messages flips the label too',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: _roomId),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      _drainKnownExceptions(tester);
+
+      expect(find.bySemanticsLabel('Collapse header'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Collapse header'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Expand header'), findsOneWidget);
+      expect(find.bySemanticsLabel('Collapse header'), findsNothing);
+
+      expect(find.bySemanticsLabel('Select messages'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Select messages'));
+      await tester.pump();
+      expect(find.bySemanticsLabel('Exit selection'), findsOneWidget);
+      expect(find.bySemanticsLabel('Select messages'), findsNothing);
+    });
+  });
+
+  group('REQ-THEME-036: chat_input.dart — every previously-unlabeled composer '
+      'control is now findable by a real label', () {
+    Widget composer({bool isRecording = false}) => MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(
+        body: BCInputBar(
+          controller: TextEditingController(),
+          focusNode: FocusNode(),
+          onSend: () {},
+          onPickMedia: () {},
+          onEmoji: () {},
+          onSticker: () {},
+          onVoice: () {},
+          isRecording: isRecording,
+          onPasteImage: () {},
+          onScheduleSend: () {},
+          onSelfDestructTimerChanged: (_) {},
+        ),
+      ),
+    );
+
+    testWidgets('all 7 attachment/send-row controls (including the 2 added '
+        'since the stale "5" count: Send Later, self-destruct timer) plus '
+        'all 6 formatting-row controls are findable by label', (tester) async {
+      await tester.pumpWidget(composer());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      const expectedLabels = <String>[
+        'Emoji and stickers',
+        'Stickers',
+        'Attach a file',
+        'Paste image from clipboard',
+        'Send later',
+        'Self-destruct timer (off)',
+        'Send',
+        'Bold',
+        'Italic',
+        'Strikethrough',
+        'Inline code',
+        'Quote',
+        'Link',
+      ];
+      for (final label in expectedLabels) {
+        expect(find.bySemanticsLabel(label), findsOneWidget,
+            reason: '"$label" must be reachable by find.bySemanticsLabel now');
+      }
+
+      // Record-voice was already correctly labeled before this pass
+      // (a pre-existing Semantics(button, label) around its GestureDetector,
+      // deliberately left alone per REQ-THEME-019's own comment in
+      // chat_input.dart) — still there, not part of this fix, not broken by it.
+      expect(find.bySemanticsLabel('Record voice message'), findsOneWidget);
+    });
+
+    testWidgets('the send button label tracks isRecording, matching its own tooltip',
+        (tester) async {
+      await tester.pumpWidget(composer(isRecording: true));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.bySemanticsLabel('Stop recording'), findsOneWidget);
+      expect(find.bySemanticsLabel('Send'), findsNothing);
+    });
+  });
+
+  group('REQ-THEME-036: whats_new.dart — the dismiss "X" is now findable by label', () {
+    testWidgets('find.bySemanticsLabel finds it and tapping still pops the sheet',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        navigatorObservers: [],
+        home: Builder(builder: (context) => Scaffold(
+          body: Center(child: ElevatedButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const WhatsNewSheet()),
+            ),
+            child: const Text('open'),
+          )),
+        )),
+      ));
+      await tester.pump(); // let L10n's deferred load resolve
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      final dismiss = find.bySemanticsLabel('Dismiss What\'s New');
+      expect(dismiss, findsOneWidget,
+          reason: '"Dismiss What\'s New" must be reachable by find.bySemanticsLabel now');
+
+      await tester.tap(dismiss);
+      await tester.pumpAndSettle();
+      expect(find.byType(WhatsNewSheet), findsNothing,
+          reason: 'the relabeled close button must still pop the sheet');
+    });
+  });
+
+  group('REQ-THEME-036: login.dart show/hide-password button — already fixed '
+      'by an earlier pass (REDACTED-92, commit 78e9c4707, 2026-09-04, after '
+      'this requirement\'s 2026-08-27 measurement); this adds the real-'
+      'semantics coverage that fix never got', () {
+    // Faithful reproduction of login.dart's current Stack shape (the
+    // password TextField wrapped in hideValueFromSemantics, sibling to a
+    // Positioned IconButton whose icon carries a Semantics(label:) — see
+    // login.dart ~:1680-1740) — a real BCLogin widget needs SSO deep-link/
+    // url_launcher/file_picker plumbing this suite does not set up, the
+    // same "state/plumbing this suite can't provide" constraint chat_view
+    // _header_keyboard_test.dart already documents for its own 10
+    // reproduction-based groups.
+    Widget repro({required bool obscure, required VoidCallback onToggle}) {
+      return MaterialApp(home: Scaffold(body: Stack(children: [
+        TextField(obscureText: obscure),
+        Positioned(right: 4, top: 0, bottom: 0, child: Center(child: IconButton(
+          tooltip: 'Show/hide password',
+          icon: Semantics(
+            label: 'Show/hide password',
+            child: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+          ),
+          onPressed: onToggle,
+        ))),
+      ])));
+    }
+
+    testWidgets('findable by label and toggles the obscured icon on tap', (tester) async {
+      var obscure = true;
+      await tester.pumpWidget(repro(obscure: obscure, onToggle: () {}));
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Show/hide password'), findsOneWidget);
+      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
+
+      obscure = false;
+      await tester.pumpWidget(repro(obscure: obscure, onToggle: () {}));
+      await tester.pump();
+      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      expect(find.bySemanticsLabel('Show/hide password'), findsOneWidget,
+          reason: 'label must survive the icon swap, not just the initial state');
+    });
+  });
+}

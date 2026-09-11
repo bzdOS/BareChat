@@ -24,7 +24,15 @@ environment:
 
 dependencies:
   app_links: ^7.2.1
-  archive: ^3.6.1
+  # REQ-EMOJI-021: bumped from ^3.6.1 — image_background_remover's own
+  # `image: ^4.5.2` dependency transitively requires `archive ^4.0.2`, and
+  # this is the only file in lib/ that calls into `package:archive` at all
+  # (sticker_manager.dart's `ZipDecoder().decodeBytes`/`ArchiveFile.isFile`/
+  # `.name`/`.content` — all unchanged in 4.x's public API, confirmed by
+  # reading archive-4.2.0's own source, not assumed from its CHANGELOG
+  # alone), so this bump needed no code changes at the one call site that
+  # actually uses it.
+  archive: ^4.2.0
   audioplayers: ^6.8.1
   collection: ^1.18.0
   dynamic_color: ^1.8.1
@@ -86,7 +94,30 @@ dependencies:
   gtk: ^2.1.0
   go_router: ^17.3.0
   http: ^1.6.0
+  # REQ-EMOJI-021 ("busy"/photographic sticker background removal): real,
+  # offline, no-API-key ONNX-based subject segmentation (see
+  # requirements/audit/emoji_stickers.xml's REQ-EMOJI-004/REQ-EMOJI-021
+  # entries for the pub.dev evaluation this pass builds on). Declares plugin
+  # support for all 6 platforms this app ships, but see
+  # lib/barechat/features/sticker_background_removal.dart for which of those
+  # this pass actually build-verified before wiring the call in for real —
+  # unverified platforms are guarded to no-op rather than risk a runtime
+  # crash on a toolchain this sandbox can't check.
+  image_background_remover: ^2.0.1
   image_picker: ^1.2.3
+  # Pulled in transitively via image_picker already (see pubspec.lock);
+  # declared directly here too since
+  # lib/barechat/features/android_photo_picker.dart imports
+  # `package:image_picker_android/image_picker_android.dart` directly, not
+  # just through image_picker's own facade API (REQ-MEDIA-039: opting into
+  # `ImagePickerAndroid.useAndroidPhotoPicker` needs the concrete Android
+  # platform class, which image_picker itself doesn't re-export). Range
+  # matches the version pubspec.lock already resolves image_picker 1.2.3 to
+  # (0.8.13+19), so this changes nothing about what gets resolved.
+  image_picker_android: ^0.8.13
+  # Only the type `ImagePickerPlatform`/`ImagePickerPlatform.instance` from
+  # here — same direct-import reasoning as image_picker_android above.
+  image_picker_platform_interface: ^2.11.1
   intl: any
   # `flutter_map`'s own `LatLng`/marker-position type — pulled in
   # transitively via flutter_map already, declared directly here too since
@@ -158,6 +189,13 @@ dev_dependencies:
   # config at some point — declaring the dependency makes that the one real
   # source of truth again instead of a config nobody can run.
   flutter_launcher_icons: ^0.14.4
+  # Used directly in test/barechat/exif_stripper_test.dart (REQ-MEDIA-050) to
+  # build a real JPEG with a real EXIF GPS IFD (not hand-rolled zero bytes)
+  # and to independently re-decode a stripped image's pixels — an EXIF/JPEG
+  # codec this project didn't write, so the test isn't just ExifStripper
+  # checking its own homework. Otherwise only a transitive dependency pulled
+  # in by flutter_image_compress/image_picker's own decode paths.
+  image: ^4.3.0
 flutter:
   generate: true
   uses-material-design: true
@@ -244,3 +282,23 @@ msix_config:
 # 2. Always link an (upstream?) issue
 # 3. Explain how and when this can be removed (overrides must be temporarily)
 dependency_overrides:
+  # REQ-MEDIA-041: local fork of receive_sharing_intent 1.9.0 with one
+  # targeted patch — a real, fatal SecurityException crash when BareChat
+  # is selected from the real Android share sheet (see
+  # third_party/receive_sharing_intent/PATCH.md for the crash, the root
+  # cause, the exact patch, the upstream issue
+  # github.com/KasemJaffer/receive_sharing_intent#173, and the condition
+  # for removing this override).
+  receive_sharing_intent:
+    path: third_party/receive_sharing_intent
+  # REQ-EMOJI-023 (Linux desktop half): local fork of flutter_onnxruntime
+  # 1.8.5 with one targeted patch — its own linux/CMakeLists.txt bundled
+  # only the top hop of a 3-hop symlink chain
+  # (libonnxruntime.so -> .so.1 -> .so.1.22.0), shipping a dangling symlink
+  # with the real ~21MB binary missing from a real `flutter build linux`
+  # bundle (see third_party/flutter_onnxruntime/PATCH.md for the exact
+  # defect, the falsification evidence, and the condition for removing
+  # this override — no matching upstream issue was found after searching
+  # github.com/masicai/flutter_onnxruntime's issues, so none is linked).
+  flutter_onnxruntime:
+    path: third_party/flutter_onnxruntime

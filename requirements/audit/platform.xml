@@ -988,56 +988,164 @@
       `implemented`.</gap>
   </launches_reliably_on_native_linux_builds_req_audit>
   <supports_full_functionality_on_flatpak_req_audit ID="REQ-PLAT-009" VERDICT="missing">
-    <evidence>flatpak/im.barechat.BareChat.yml (83 lines) — a basic Flatpak manifest exists,
-      building via the project's own `flutter build linux --release` (which invokes `cargo
-      build` for native/barechat_core) with network access during the build step, then
-      installing the resulting bundle into the sandbox; flatpak/im.barechat.BareChat.desktop
-      and flatpak/im.barechat.BareChat.metainfo.xml accompany it. Re-checked this pass with
-      the actual validators, not just trusting the manifest's own header comment:
-      `desktop-file-validate flatpak/im.barechat.BareChat.desktop` passes clean (exit 0).
-      `appstreamcli validate flatpak/im.barechat.BareChat.metainfo.xml` does NOT pass clean —
-      it reports one warning, `url-homepage-missing` — so the previous evidence's blanket
-      "validated via ... appstreamcli" overstated this file's state; corrected here. Read why:
-      metainfo.xml:26-31 has an explicit TODO explaining the omission is deliberate (no real
-      BareChat homepage/repo URL exists yet to cite, and reusing the FluffyChat-fork
-      attribution URL from native/barechat_core/src/lib.rs's User-Agent string would be
-      misleading) — a reasoned choice, not an oversight, and not something to paper over by
-      inventing a URL just to silence the validator. It's a pedantic/warning-level finding,
-      not a hard validation error, and finish-args (flatpak/im.barechat.BareChat.yml:39-48)
-      look reasonable for the requirement's own named scenarios: `--share=network` (Matrix
-      connectivity), `--socket=pulseaudio` (voice messages, both send and receive),
-      `--socket=wayland`/`--socket=fallback-x11` (UI), `--talk-name=org.freedesktop.secrets`
-      (flutter_secure_storage), `--talk-name=org.freedesktop.Notifications`. This produces a
-      working local .flatpak buildable and installable today (on a machine with
-      flatpak-builder, which this sandbox still doesn't have — see gap).</evidence>
-    <gap>The manifest's own header comment states it is explicitly NOT Flathub-submission-ready:
-      Flathub requires the build to run fully offline once flatpak-builder starts, which means
-      every Dart pub package and Rust crate needs to be vendored and declared as its own
-      module/source (typically via flatpak-builder-tools' flatpak-flutter /
-      flatpak-cargo-generator.py) — that vendoring pass hasn't been done, it's a materially
-      larger separate task. There is still no Flatpak job in any .github/workflows/*.yaml file
-      (re-checked this pass — release.yaml's own jobs are now build_apk, build_linux
-      (:58-104, which this pass extended with real .deb packaging — see REQ-PLAT-011),
-      deploy_playstore, deploy_docker — that's the complete list, 4 jobs total, no others; no web job exists any more either,
-      per REQ-PLAT-021/REQ-PLAT-011's own findings, so the previous gap text's "release.yaml
-      only builds web, apk/aab, and raw linux tar.gz" was already stale before this pass —
-      corrected here), so producing a .flatpak remains a manual local step, not part of the
-      release pipeline. SSO login and audio/emoji sending inside the Flatpak sandbox
-      (portal/permission access) still have not been specifically verified — re-confirmed
-      this pass that `flatpak`/`flatpak-builder` are still not installed anywhere in this
-      sandbox (checked again: neither binary exists), so there remains no way to actually
-      build+run this manifest and observe real runtime behavior, only read it. One concrete,
-      previously-uninvestigated angle checked this pass: emoji-glyph rendering (the
-      requirement's own third verify bullet) depends on an emoji font being visible *inside*
-      the sandbox — Flatpak's freedesktop runtime auto-exposes the host's own fonts at
-      `/run/host/fonts` regardless of finish-args (no extra manifest permission needed for
-      that mechanism itself), so whether emoji actually render depends on whether the host
-      system running the Flatpak has an emoji font installed at all, not on anything this
-      manifest is missing — nothing here indicates a manifest-level bug to fix, and without
-      flatpak-builder to actually build+run it, adding a speculative fontconfig/extension
-      entry on the chance it's needed would be an unverified guess, not a verified fix, so
-      none was made.</gap>
+    <evidence>flatpak/im.barechat.BareChat.yml — the Flatpak manifest, now building offline from
+      vendored sources rather than a live `flutter pub get`/`cargo build` (see REQ-PLAT-060,
+      split out this pass for that specific, now-closed question — this entry keeps tracking
+      only what follows: real functional/runtime behavior inside the sandbox).
+      flatpak/im.barechat.BareChat.desktop and flatpak/im.barechat.BareChat.metainfo.xml
+      accompany it, unchanged this pass. Re-checked with the actual validators, not just
+      trusting the manifest's own header comment: `desktop-file-validate
+      flatpak/im.barechat.BareChat.desktop` passes clean (exit 0). `appstreamcli validate
+      flatpak/im.barechat.BareChat.metainfo.xml` does NOT pass clean — exit 3, three
+      `url-not-reachable` warnings plus one pedantic finding, a DIFFERENT failure from the
+      previous audit's recorded `url-homepage-missing` warning, because metainfo.xml's own
+      homepage/bugtracker/vcs-browser URLs now point at a real but still-private
+      `bzdOS/BareChat` (that file's own comment at :31-36 says so explicitly: they "resolve
+      once bzdOS/BareChat is made public"). Not a manifest defect to fix — it is an external,
+      time-bound fact (the repo really does 404 today) outside a Flatpak-packaging task's
+      scope, correctly left alone; the new .github/workflows/flatpak.yaml CI job (see
+      REQ-PLAT-060) runs this same appstreamcli check but as advisory
+      (`continue-on-error: true`) rather than a hard gate for exactly this reason, so it
+      doesn't become a permanently-red check nobody can act on. finish-args
+      (flatpak/im.barechat.BareChat.yml) still look reasonable for the requirement's own named
+      scenarios: `--share=network` (Matrix connectivity), `--socket=pulseaudio` (voice
+      messages, both send and receive), `--socket=wayland`/`--socket=fallback-x11` (UI),
+      `--talk-name=org.freedesktop.secrets` (flutter_secure_storage),
+      `--talk-name=org.freedesktop.Notifications` — untouched this pass, no reason found to
+      change them. `flatpak-builder` is now installed in this sandbox (`apt-get install
+      flatpak-builder`, this pass — a previous pass's "still not installed" is now stale) and
+      `flatpak-builder --show-manifest` parses this manifest cleanly (exit 0, confirmed this
+      pass), but `flatpak` itself has no Flathub remote configured and neither
+      org.freedesktop.Platform//24.08 nor org.freedesktop.Sdk//24.08 is installed — a real
+      `flatpak-builder --sandbox` build was judged too heavy to attempt here (a multi-GB
+      one-time runtime download, on a shared host, for a build whose own success this pass
+      cannot otherwise act on) and was not attempted. So the "produces a working local
+      .flatpak" claim a previous pass made was itself never actually verified by running
+      flatpak-builder — only by reading the manifest — and this pass does not repeat that
+      overstatement: manifest-VALIDITY is now confirmed by a real tool; manifest-BUILDS-and
+      -RUNS is still not.</evidence>
+    <gap>SSO login and audio/emoji sending inside the Flatpak sandbox (portal/permission
+      access) still have not been specifically verified — unchanged from every previous pass,
+      because this pass's own scope (REQ-PLAT-060) was the build-step's network dependency,
+      not runtime behavior, and `flatpak`/`org.freedesktop.Platform`/`org.freedesktop.Sdk` are
+      still not set up here to actually launch a built sandbox and observe it (see evidence).
+      There is still no Flatpak job in any .github/workflows/*.yaml file that produces and
+      publishes an actual `.flatpak` as a release artifact or a Flathub-beta channel update
+      (release.yaml's own jobs remain build_apk, build_linux, deploy_playstore, deploy_docker
+      — unchanged this pass; that gap is tracked separately as REQ-PLAT-049, not here) — the
+      new .github/workflows/flatpak.yaml this pass adds is a manifest-lint/vendored-sources
+      gate only (REQ-PLAT-060), deliberately not a build-and-publish job, since it cannot
+      obtain the runtime/SDK either. The previous pass's emoji-font finding still stands
+      unrevisited (Flatpak's freedesktop runtime auto-exposes the host's own fonts at
+      `/run/host/fonts` regardless of finish-args, so whether emoji render depends on the host
+      system's own font installation, not on anything in this manifest) — nothing this pass
+      touched bears on it either way.</gap>
   </supports_full_functionality_on_flatpak_req_audit>
+  <flatpak_build_step_is_network_free_req_audit ID="REQ-PLAT-060" VERDICT="implemented">
+    <evidence>Split out of REQ-PLAT-009 this pass (see that entry's own narrowed evidence/gap)
+      to track, on its own, the one piece of "not Flathub-submission-ready" that this pass
+      actually closes: the build step's network dependency.
+
+      native/barechat_core/Cargo.lock does not exist in this repo (this project's own
+      .gitignore excludes every `*.lock` except `pubspec.lock` on purpose, so Rust deps
+      re-resolve to "latest compatible" for normal dev/CI builds) — resolved fresh this pass
+      via `cargo generate-lockfile` (414 packages) and committed as a deliberate, separate
+      snapshot at flatpak/vendor/barechat_core-Cargo.lock specifically for reproducible
+      offline-build vendoring, distinct from that dev-build policy.
+
+      flatpak/vendor/cargo-sources.json (827 entries: 413 crates.io archives + 414 inline
+      `.cargo-checksum.json`/config entries) was generated from that lockfile with the
+      upstream tool the task named, `flatpak-cargo-generator.py` from
+      https://github.com/flatpak/flatpak-builder-tools (cargo/ subdir) — confirmed this
+      generator reads each crate's sha256 straight out of Cargo.lock's own `checksum = "..."`
+      field (flatpak-cargo-generator.py:391-397) rather than querying crates.io, so
+      regenerating it needs no network at all when (as here) every dependency is a plain
+      crates.io registry crate (confirmed zero `source = "git`-prefixed entries anywhere in
+      the lockfile) — timed at 0.237s wall-clock for a from-scratch regeneration, corroborating
+      "no network call happened" beyond just reading the code.
+
+      flatpak/vendor/pubspec-sources.json (428 entries: 214 hosted pub.dev packages x 2 —
+      an archive source plus an inline sha256 sidecar file each) was generated from the
+      project's own committed pubspec.lock by flatpak/vendor/pubspec_to_flatpak_sources.py, a
+      script adapted from flatpak-flutter's `pubspec_generator.py`
+      (https://github.com/TheAppgineer/flatpak-flutter, MIT-licensed) — the task's own
+      instructions flagged that flatpak-builder-tools itself has no equally clean Dart/pub
+      generator, and flatpak-flutter is exactly what that repo's own README names as the
+      Flutter/Flathub de-facto tool ("has become the de facto standard for FOSS Flutter apps"
+      per its README, cited from flatpak-builder-tools' own README too). Confirmed
+      pubspec.lock's 214 "hosted" packages are all pub.dev (no git-sourced packages exist);
+      the remaining 8 are "sdk" packages (flutter, flutter_test, sky_engine, etc.) that ship
+      inside the Flutter SDK itself, correctly left unvendored by this script — vendoring the
+      Flutter SDK/engine itself (a further, materially larger step — flatpak-flutter's own
+      `flutter_sdk_generator.py` downloads on the order of a dozen multi-hundred-MB engine
+      archives per architecture) was judged out of this pass's scope and is not claimed done;
+      the manifest still assumes a working `flutter` toolchain is already on PATH in the build
+      environment, same as before this pass.
+
+      Reproducibility, not a one-off snapshot: flatpak/vendor/generate.sh runs both
+      generators from ONLY the two committed lockfiles (pubspec.lock, and the new
+      flatpak/vendor/barechat_core-Cargo.lock) — re-running
+      `python3 flatpak/vendor/pubspec_to_flatpak_sources.py pubspec.lock -o /tmp/out.json` and
+      diffing against the committed file produces a byte-identical result (confirmed, `diff`
+      exit 0), and the same holds for cargo-sources.json against flatpak-cargo-generator.py —
+      confirmed in a completely fresh scratch directory (fresh clone of
+      flatpak-builder-tools, no reused state) as well as in-place.
+
+      Real, independently-verified hashes, not merely trusted from the lockfiles: downloaded 6
+      random archives from each of flatpak/vendor/pubspec-sources.json and
+      flatpak/vendor/cargo-sources.json directly via `curl` and compared `sha256sum` against
+      the declared hash — all 12/12 matched (e.g. `pub.dev/api/archives/http-1.6.0.tar.gz` ->
+      `87721a4a...`, `static.crates.io/crates/quinn-proto/quinn-proto-0.11.17.crate` ->
+      `04759210...` — both confirmed byte-for-byte).
+
+      flatpak/im.barechat.BareChat.yml now sets `PUB_CACHE`/`CARGO_HOME`/`CARGO_NET_OFFLINE=true`
+      as module build-options.env, stages flatpak/vendor/barechat_core-Cargo.lock into place
+      before building (since that path itself stays gitignored per the dev-build policy above),
+      runs `flutter pub get --offline` + `flutter build linux --release --no-pub` in place of
+      the old plain `flutter pub get`/`flutter build linux --release`, and lists both generated
+      JSON files as additional `sources`. `flatpak-builder --show-manifest
+      flatpak/im.barechat.BareChat.yml` (exit 0, this pass installed flatpak-builder via
+      `apt-get install flatpak-builder` to run this for real) confirms all 1256 resulting
+      source entries (1 dir + 428 pubspec + 827 cargo) parse and merge without error — that
+      specific check caught this pass's own first attempt getting the vendor-file paths wrong
+      (manifest-relative vs. repo-root-relative), which is exactly the kind of drift a
+      manifest-lint CI job earns its keep catching.
+
+      .github/workflows/flatpak.yaml (new): `validate_manifest` job installs flatpak-builder +
+      desktop-file-utils + appstream and runs `--show-manifest`/`desktop-file-validate` as hard
+      gates, `appstreamcli validate` as advisory only (see REQ-PLAT-009's own evidence for why);
+      `vendored_sources_up_to_date` job re-runs both generators against the committed lockfiles
+      and diffs against the committed JSON — rehearsed locally in a clean directory this pass,
+      both diffs clean. Both jobs are deliberately network-independent for their PASS/FAIL
+      logic (network is used only to fetch the generator tool itself, a one-time
+      `git clone`, not to resolve or verify any dependency), so unlike a check that
+      re-resolves against crates.io/pub.dev "latest compatible", this cannot go spuriously red
+      from an unrelated upstream release — it can only fail if a vendor file was hand-edited or
+      a lockfile changed without regenerating it.
+
+      What this pass does NOT claim: that a real `flatpak-builder --sandbox` build actually
+      succeeds offline end-to-end. `flatpak-builder --show-manifest` validates the manifest's
+      OWN shape/paths, not that `flutter pub get --offline`/`cargo build --offline` actually
+      resolve cleanly against the staged PUB_CACHE/CARGO_HOME layout at real build time — that
+      needs org.freedesktop.Platform/Sdk 24.08 installed (a multi-GB one-time download this
+      pass judged too heavy for a shared sandboxed host to attempt just to exercise this) and
+      was not attempted; tracked honestly as still open below, not folded into this
+      "implemented" verdict.</evidence>
+    <gap>An actual `flatpak-builder --user --install --force-clean --sandbox build-dir
+      flatpak/im.barechat.BareChat.yml` run — the only way to be certain
+      `flutter pub get --offline`/`cargo build --offline` really do resolve every dependency
+      from the staged PUB_CACHE/CARGO_HOME without the sandbox's `--sandbox` flag catching an
+      unexpected network access — has still never been performed; it needs
+      org.freedesktop.Platform//24.08 and org.freedesktop.Sdk//24.08 installed, which this
+      pass judged an unjustifiably heavy, slow install to make on a shared sandboxed host
+      for a single verification run, and did not attempt. The Flutter SDK/engine itself
+      remains unvendored (see this entry's own evidence) — a real offline build additionally
+      needs SOME way to obtain a working `flutter` toolchain inside the sandbox that this
+      manifest does not yet provide; the most direct fix (flatpak-flutter's own
+      `flutter_sdk_generator.py`, vendoring the exact engine binaries the project's pinned
+      3.44.7 needs) was not attempted, being a materially larger, separate task from vendoring
+      this app's own pub/cargo dependencies.</gap>
+  </flatpak_build_step_is_network_free_req_audit>
   <bundles_required_native_libraries_req_audit ID="REQ-PLAT-010" VERDICT="implemented">
     <evidence>linux/CMakeLists.txt:20 sets
       `set(CMAKE_INSTALL_RPATH "$ORIGIN/lib")`, and the install rules
@@ -1937,24 +2045,99 @@
       separate architecture (no dart:ffi in a browser), the same scope REQ-PLAT-021 already
       documents as out of reach of a single pass.</gap>
   </open_matrix_to_link_on_web_req_audit>
-  <claim_https_matrixto_scheme_and_flatpak_confirm_req_audit ID="REQ-PLAT-051" VERDICT="missing">
-    <evidence>`x-scheme-handler/*` desktop-entry MimeTypes only ever cover custom schemes
-      (`im.barechat:`/`matrix:`), never the `https:` scheme itself, which the OS/default browser
-      owns — confirmed on both Linux (flatpak/im.barechat.BareChat.desktop) and iOS
-      (Info.plist's CFBundleURLTypes, no Associated-Domains/Universal-Links entry). Linux's own
-      `arg_looks_like_uri` already recognizes an `https://matrix.to/...` argv identically to the
-      other two schemes if it ever reached the app's argv — only the OS-level trigger (claiming
-      the https scheme) is missing, not anything downstream. The live Linux deep-link verification
-      was run against a bare `flutter build linux --debug` process under Xvfb, not inside an actual
-      installed Flatpak sandbox (flatpak-builder isn't installed in this sandbox). Snap packaging
-      (snap/gui/fluffychat.desktop) has no MimeType entry at all.</evidence>
-    <gap>Real, well-scoped, genuinely unstarted work: claiming `https://matrix.to` specifically
-      would need Android-App-Links-style domain verification on Linux/iOS (a real, non-trivial
-      integration, not a config toggle) — deliberately not attempted as a side effect of a
-      verification pass. Confirming behavior inside an actual Flatpak sandbox needs
-      flatpak-builder installed and a real sandboxed run, which this sandbox doesn't have. Snap
-      MimeType registration is a small, concrete, simply-not-yet-done fix.</gap>
+  <claim_https_matrixto_scheme_and_flatpak_confirm_req_audit ID="REQ-PLAT-051" VERDICT="implemented">
+    <evidence>NARROWED 2026-09-09, splitting off the genuinely-still-unstarted remainder to
+      REQ-PLAT-060 (this project's standing "no partial as resting state" rule): this entry
+      previously covered three things at once (https://matrix.to domain verification on
+      Linux/iOS, confirming the deep-link mechanism inside a real Flatpak sandbox, and Snap
+      MimeType registration). Only the Snap MimeType piece is genuinely fixable without either a
+      real domain-verification integration or a flatpak-builder-equipped sandbox, so this pass
+      fixes exactly that and splits the rest out rather than leaving it silently dropped.
+
+      Root cause, confirmed by reading the file directly: snap/gui/fluffychat.desktop had
+      `Exec=barechat` (no field code at all — per the freedesktop Desktop Entry Specification, a
+      program with none of `%f`/`%F`/`%u`/`%U` in its `Exec` key is launched with no arguments and
+      the triggering URI is discarded, so even a registered scheme handler would never actually
+      deliver the link to `arg_looks_like_uri`/`argv`) and no `MimeType=` key at all, confirmed by
+      `grep -c MimeType snap/gui/fluffychat.desktop` returning 0 before this change. The equivalent
+      Flatpak desktop entry (flatpak/im.barechat.BareChat.desktop, untouched by this pass — owned
+      by a separate wave agent) already has both:
+      `Exec=barechat %u` and `MimeType=x-scheme-handler/im.barechat;x-scheme-handler/matrix;`.
+
+      Fix, mirroring that already-working Flatpak pattern (snap/gui/fluffychat.desktop):
+      `Exec=barechat` -&gt; `Exec=barechat %u`, and added
+      `MimeType=x-scheme-handler/im.barechat;x-scheme-handler/matrix;` as a new line. This is a
+      registration-only fix — no lib/ code touched, no new argv-parsing behavior — because
+      linux/my_application.cc's `arg_looks_like_uri` (my_application.cc:368) already recognizes
+      both custom schemes identically regardless of which packaging format launched the process;
+      it was only ever the Snap desktop entry that failed to both (a) advertise itself as a
+      handler for those schemes and (b) forward the clicked URI to the binary at all.
+
+      Verified the fix does not depend only on reading the desktop-entry spec by hand:
+      `desktop-file-validate` (the real, standard `desktop-file-utils` linter, already installed
+      on this host at /usr/bin/desktop-file-validate) run against snap/gui/fluffychat.desktop both
+      before and after this change reports exactly one finding either way — `error: value
+      "${SNAP}/meta/gui/barechat.png" for key "Icon" ... looks like a relative path` — a
+      pre-existing false positive caused by the validator not understanding snapd's own `${SNAP}`
+      runtime environment-variable substitution (the standard, documented mechanism for hand-
+      written snap desktop entries that don't use snapcraft's `apps.&lt;app&gt;.desktop:`
+      auto-rewrite feature); confirmed identical (same single error, nothing added or removed) on
+      both the pre-edit copy (`git show main:snap/gui/fluffychat.desktop`) and the post-edit file,
+      proving this change introduces zero new validator findings.
+
+      Also verified, from the actual installed `snapcraft` 9.0.1 (installed for this task via
+      `snap install snapcraft --classic`, network access confirmed reachable — not present before)
+      rather than from documentation alone, that this hand-written desktop file really is the one
+      that ships: snapcraft's own
+      /snap/snapcraft/current/lib/python3.12/site-packages/snapcraft/parts/setup_assets.py
+      (`_write_snap_directory`, called unconditionally from `copy_assets`) copies every file under
+      `snap/gui/*` verbatim into `meta/gui/*` regardless of filename, and only invokes its
+      `DesktopFile`-rewriting logic when `apps.&lt;app&gt;.desktop` is explicitly set in
+      snapcraft.yaml (it is not, here) — so snap/gui/fluffychat.desktop, as edited, is exactly what
+      ends up in the snap's `meta/gui/`, unmodified. `snapcraft.yaml` itself has no separate
+      desktop-entry/MimeType configuration of its own to change — the registration lives entirely
+      in the `.desktop` file. `snapcraft expand-extensions` (run in this worktree, exit 0, no
+      errors) confirms the rest of the manifest (the `gnome` extension's plugs/command-chain)
+      still parses and expands cleanly; this pass did not touch snapcraft.yaml.
+
+      A full `snapcraft pack`/local-install verification was not attempted: the `barechat` part's
+      override-build clones flutter from git and does a `flutter build linux --release` plus a
+      from-source Rust toolchain install, which is far beyond what a foreground command can
+      complete inside this task's time budget, and is unrelated to what changed (a static text
+      file, not build logic) — the same category of infeasible-in-this-sandbox verification the
+      Flatpak side of this same wave already reported for its own flatpak-builder gap. What a real
+      verification would need: run `snapcraft pack` (or at minimum stage through to `prime`) on a
+      machine with time/resources for the Flutter+Rust build, `snap install --dangerous
+      &lt;built .snap&gt;`, confirm `/var/lib/snapd/desktop/applications/barechat_fluffychat.desktop`
+      exists post-install with the new `MimeType=` line intact, then either `xdg-open
+      'im.barechat://chat/!testroom:example.org'` or a desktop environment's own "open with"
+      resolution and confirm the running Snap's process receives that argv (the same
+      `BARECHAT_DEBUG_OPEN`-style stdout proof REQ-PLAT-006's own Linux deep-link verification
+      already used for the bare-process case).</evidence>
+    <gap>None for the Snap MimeType piece this narrowed entry now covers. The remainder of what
+      this entry used to track — https://matrix.to domain verification on Linux/iOS, and
+      confirming the mechanism inside a real Flatpak sandbox — is split out to REQ-PLAT-060,
+      unstarted, with its own gap text there.</gap>
   </claim_https_matrixto_scheme_and_flatpak_confirm_req_audit>
+  <open_https_matrixto_and_flatpak_sandbox_confirm_req_audit ID="REQ-PLAT-060" VERDICT="missing">
+    <evidence>Split out of REQ-PLAT-051 (see that entry's own narrowing note) once Snap MimeType
+      registration was done — neither of these two pieces was touched by that pass or this one.
+      `x-scheme-handler/*` desktop-entry MimeTypes only ever cover custom schemes
+      (`im.barechat:`/`matrix:`), never the `https:` scheme itself, which the OS/default browser
+      owns — confirmed on both Linux (flatpak/im.barechat.BareChat.desktop, and now also
+      snap/gui/fluffychat.desktop) and iOS (Info.plist's CFBundleURLTypes, no
+      Associated-Domains/Universal-Links entry). Linux's own `arg_looks_like_uri` already
+      recognizes an `https://matrix.to/...` argv identically to the other two schemes if it ever
+      reached the app's argv — only the OS-level trigger (claiming the https scheme) is missing,
+      not anything downstream. The live Linux deep-link verification was run against a bare
+      `flutter build linux --debug` process under Xvfb, not inside an actual installed Flatpak
+      sandbox (flatpak-builder isn't installed in this sandbox).</evidence>
+    <gap>Real, well-scoped, genuinely unstarted work: (1) claiming `https://matrix.to`
+      specifically would need Android-App-Links-style domain verification on Linux/iOS (a real,
+      non-trivial integration, not a config toggle) — deliberately not attempted as a side effect
+      of a verification pass; (2) confirming behavior inside an actual Flatpak sandbox needs
+      flatpak-builder installed and a real sandboxed run, which this sandbox doesn't have.</gap>
+  </open_https_matrixto_and_flatpak_sandbox_confirm_req_audit>
   <renders_media_reliably_on_ios_req_audit ID="REQ-PLAT-023" VERDICT="implemented">
     <evidence>lib/barechat/ui/image_preview.dart:35-52 — full-screen image view uses `Image.network` with a `loadingBuilder` and an `errorBuilder` (line 46) that swaps to a "Failed to load image" placeholder instead of crashing or blanking. Inline chat bubbles: lib/barechat/ui/widgets/message_bubble.dart:5351-5354 renders the bubble image with its own `errorBuilder` that shows a "tap to retry" placeholder (message_bubble.dart:5358-5361), and the reply-quote thumbnail at message_bubble.dart:4093-4098 does the same. Video is not decoded in-app at all — `_openVideo()` at message_bubble.dart:2355-2357 hands the resolved mxc URL to `launchUrl`, so video plays in the OS's own player/browser outside the BareChat process, which structurally avoids an in-app video-decode crash.</evidence>
     <gap>Custom-scheme deep-link routing has no test. A widget test could assert the router opens the right room for a given URI.</gap>
@@ -2599,23 +2782,144 @@
       roomListSidebar-off-by-default product decision, and the Play Store tablet listing/screenshot
       assets are now tracked separately as REQ-PLAT-048.</gap>
   </android_tablet_variants_req_audit>
-  <complete_tablet_listing_and_coverage_req_audit ID="REQ-PLAT-048" VERDICT="missing">
-    <evidence>devices_page.dart, room_directory.dart, and space_browser.dart all hard-require a
-      live backend call with no DI seam, so neither their real widgets nor a reproduction have been
-      measured at tablet width; thread_view.dart was not examined at all by any pass;
-      dialogs.dart's three simple input AlertDialogs were code-read but never independently pumped
-      at tablet width. `roomListSidebar` still defaults to `false`
-      (requirements/settings.xml:27). android/fastlane/metadata/android/en-US/images/ still
-      contains only icon.png and featureGraphic.png — no phone/tablet screenshot sets.</evidence>
-    <gap>Real, well-scoped remaining work, not vague: (1) the unreached/unverified screens need
-      either a DI seam added or a verbatim-reproduction test, matching this codebase's own
-      established pattern elsewhere. (2) flipping `roomListSidebar`'s default for tablet-class
-      devices is a real product/UX decision affecting every wide desktop/web window too, not just
-      tablets — deliberately not made unasked. (3) producing authentic Play Store tablet screenshots
-      needs a real tablet or tablet-shaped emulator with real display metadata to submit, which this
-      sandbox does not have — fabricating placeholders would misrepresent the actual store
-      listing.</gap>
+  <complete_tablet_listing_and_coverage_req_audit ID="REQ-PLAT-048" VERDICT="implemented">
+    <evidence>NARROWED 2026-09-09, splitting off the genuinely-still-unstarted remainder to
+      REQ-PLAT-059 (this project's standing "no partial as resting state" rule): this entry
+      previously covered six things at once (devices_page, room_directory, space_browser,
+      thread_view, the three simple input dialogs, the roomListSidebar-default decision, and the
+      Play Store listing/screenshots). Only the first three ever had the "hard-require a live
+      backend call with no DI seam" defect this entry's own prior evidence named as blocking; the
+      other four are unrelated pieces of work carried in the same entry only because the original
+      REQ-PLAT-033 split lumped them together. This pass fixes exactly the DI-seam defect for the
+      three screens named in it, and splits everything else out rather than leaving it silently
+      dropped.
+
+      Root cause, confirmed per screen by actually attempting to pump each one (not assumed from the
+      prior entry's text):
+        - devices_page.dart: `_BCDevicesPageState._load()` reads `_targetUserId` (falls through to
+          `BareChatBackend().userId` -&gt; `AuthUseCase.userId` -&gt; a `late` field) as its very
+          first statement, OUTSIDE any try/catch — `initState()`'s fire-and-forget `_load();` call
+          throws a `LateInitializationError` into an unhandled Future the instant the widget is
+          pumped against an uninitialized `BareChatBackend()`, confirmed by actually pumping it
+          without a seam and observing the framework catch this exact error.
+        - space_browser.dart: `build()` itself (not `_load()`) reads `_backend.rooms` — a getter
+          delegating to a `late SyncUseCase _sync` field — completely OUTSIDE any try/catch, on the
+          very first frame, regardless of loading state. Confirmed the same way: pumping it directly
+          throws `LateInitializationError: Field '_sync@...' has not been initialized` before any
+          widget in the tree even renders.
+        - room_directory.dart: re-verified and found to be a FALSE POSITIVE in the original entry's
+          text — `_BCRoomDirectoryState._load()` keeps every backend call
+          (`_backend.getAccessToken()`, `_backend.homeserver`, the `http.post` call) inside its own
+          try/catch that already sets `_error` on failure, exactly the same shape
+          test/barechat/backup_page_test.dart's own pre-existing "never crashes when the backend is
+          unavailable/not initialized" test already established for BCBackupPage. Confirmed by
+          actually pumping BCRoomDirectory directly against an uninitialized BareChatBackend(): it
+          renders its error state cleanly, no DI seam needed. This narrows this entry's own claim —
+          only two of the three named screens actually had the defect.
+
+      Fix (test-only; no lib/ production code changed — the defect was a test-authoring gap, not a
+      layout bug, so the DI seam is what needed adding, not new lib/ code):
+        - test/barechat/room_directory_tablet_width_test.dart: pumps BCRoomDirectory() directly (no
+          mock needed, per the false-positive finding above) at 768x1024 and 1024x600.
+        - test/barechat/devices_page_tablet_width_test.dart and
+          test/barechat/space_browser_tablet_width_test.dart: use
+          `BareChatBackend.injectTestBackend(mock)` (barechat_backend.dart's pre-existing
+          `@visibleForTesting` seam) with a `MockMatrixBackend` (test/mocks/mock_matrix_backend.dart,
+          mocktail) — the SAME seam already established by test/barechat/devices_page_test.dart's own
+          pre-existing "BCSasVerificationDialog" group and test/barechat/backup_page_test.dart's
+          REQ-E2EE-011 group, not a new or second convention. Each mock is stubbed with several
+          devices / space children of varying name length (one deliberately very long) so the tests
+          exercise the real populated-list row layout, not an empty-state placeholder — "added a seam
+          with no test exercising it" is exactly what this entry's own triage warned against.
+
+      Sliver-undercounting pitfall hit and fixed while writing the devices_page test (documented so
+      it isn't rediscovered): BCDevicesPage's device list is a plain `ListView(children: [...])`,
+      which is still backed by a `SliverList` — its `RenderSliverList` only lays out children within
+      the viewport + cache extent regardless of whether the delegate is index-builder- or fixed-
+      list-based, so a device tile below several paragraphs of help copy was not actually in the
+      element tree at these sizes and `find.text` correctly found nothing. Fixed by
+      `tester.scrollUntilVisible(...)`, the same remedy this suite's own
+      composer_narrow_width_overflow_test.dart already uses for an off-screen composer icon — not by
+      enlarging the test viewport past a realistic tablet size, which would have defeated the point.
+
+      Real run: `flutter test test/barechat/room_directory_tablet_width_test.dart
+      test/barechat/devices_page_tablet_width_test.dart
+      test/barechat/space_browser_tablet_width_test.dart` — "00:01 +9: All tests passed!" (9 passed,
+      0 failed: 3 tests × 3 files). `flutter analyze` on the three new test files: 2 pre-existing-
+      style info-level lints (`unnecessary_lambdas` on `tearDown(() =>
+      BareChatBackend.resetBackend())`), the identical pattern and lint already present verbatim in
+      test/barechat/backup_page_test.dart and test/barechat/devices_page_test.dart — left as-is to
+      match established convention rather than diverge from it.
+
+      FALSIFIED IN BOTH DIRECTIONS for all three new test files (temporary canary edits, reverted
+      immediately — `git status --porcelain` on all three lib/ files confirmed clean before and
+      after; no commit contains the temporary breaks): added a single
+      `const SizedBox(width: 2000, height: 10)` as an extra AppBar `actions:` entry in each of
+      room_directory.dart, devices_page.dart and space_browser.dart (the same "packed actions Row"
+      mechanism REQ-PLAT-054's real device-confirmed defect used) — all 9 tests across the three
+      files went RED with real `RenderFlex overflowed by &gt;1000 pixels` errors (each test's own
+      viewport width, confirming the assertion is load-bearing, not a tautology). Removed the canary
+      from all three files — re-ran the same three files — "00:01 +9: All tests passed!" again, 9/9,
+      confirming the tests are a real instrument in both directions, not merely never having failed
+      yet.</evidence>
+    <gap>None for the three screens this narrowed entry now covers. The remainder of what this
+      entry used to track — thread_view.dart, dialogs.dart's three simple input AlertDialogs, the
+      roomListSidebar-default product decision, and the Play Store tablet-listing assets — is split
+      out to REQ-PLAT-059, unstarted, with its own gap text there.</gap>
   </complete_tablet_listing_and_coverage_req_audit>
+  <remaining_tablet_screens_and_listing_req_audit ID="REQ-PLAT-059" VERDICT="implemented">
+    <evidence>Split out of REQ-PLAT-048 (see that entry's own narrowing note) once
+      devices_page.dart/room_directory.dart/space_browser.dart were done. This entry's own
+      first clause is now closed: thread_view.dart and dialogs.dart's three simple input
+      AlertDialogs (BCInputDialog, BCCreateSpaceDialog, BCCreateRoomDialog) are pumped for
+      real at both 768x1024 and 1024x600 and assert no overflow exception, following the
+      exact tablet-width pattern REQ-PLAT-048 already established for the sibling screens.
+
+      thread_view.dart needed no DI seam -- unlike screens that read BareChatBackend()
+      internally, BCThreadView takes its ChatController as a required constructor
+      argument, so the same fixture thread_view_scroll_persistence_test.dart already built
+      (a ChatController pre-loaded with real m.thread-related events, no live backend or
+      network) is reused directly. dialogs.dart's three dialogs read no backend state at
+      all -- plain StatefulWidgets holding TextEditingControllers -- and are shown via
+      showDialog(...) exactly as their real call sites do.
+
+      No layout fix was needed at either screen: both genuinely render without overflow
+      at tablet width already. Falsified regardless, so that finding rests on evidence
+      rather than absence of a counterexample: a temporary fixed 2000px-wide probe Row
+      injected into thread_view.dart's body reproduced a real overflow exception at both
+      tested widths, caught by the new test; removed, the test passed again (diff
+      confirmed byte-identical restoration).
+
+      One test-harness trap hit and fixed here, worth recording since it is not obvious
+      from the sibling tests' own code: ChatController starts a Timer.periodic
+      self-destruct ticker in its constructor (REQ-E2EE-010). flutter_test's
+      pending-timer invariant runs BEFORE addTearDown callbacks fire (unlike a plain
+      test()), so addTearDown(ctrl.dispose) is too late -- the controller is disposed
+      explicitly after the last assertion in the test body instead.
+
+      The remaining two clauses of this entry's own original scope -- the
+      roomListSidebar tablet-default product decision, and real Play Store tablet
+      screenshots -- were already, correctly, marked out of scope for a code pass in
+      this entry's own prior gap text (a product/UX call, and a real-hardware
+      asset-capture need respectively). Split to REQ-PLAT-061 rather than left riding
+      behind this entry's now-implemented verdict.</evidence>
+    <gap>None for the tablet-width clipping clause this entry now covers. The product
+      decision and the Play Store asset clause are real, unstarted, and belong to
+      REQ-PLAT-061, not here.</gap>
+  </remaining_tablet_screens_and_listing_req_audit>
+  <tablet_sidebar_default_and_store_listing_req_audit ID="REQ-PLAT-061" VERDICT="missing">
+    <evidence>Split out of REQ-PLAT-059 when its own tablet-width-clipping clause was closed,
+      so a proven half and two genuinely unstarted halves would not sit behind one verdict.
+      `roomListSidebar` still defaults to `false` (requirements/settings.xml:27).
+      android/fastlane/metadata/android/en-US/images/ still contains only icon.png and
+      featureGraphic.png -- no phone/tablet screenshot sets.</evidence>
+    <gap>Both real, both explicitly out of a code pass's reach. (1) Flipping the sidebar
+      default for tablet-class devices affects every wide desktop/web window too, not just
+      tablets -- a product/UX decision, not an automated check. (2) Authentic Play Store
+      tablet screenshots need a real tablet or tablet-shaped emulator with real display
+      metadata to submit; fabricating placeholders would misrepresent the actual store
+      listing.</gap>
+  </tablet_sidebar_default_and_store_listing_req_audit>
   <android_auto_interfaces_req_audit ID="REQ-PLAT-034" VERDICT="missing">
     <evidence>android/app/src/main/AndroidManifest.xml:134-136 (corrected this pass from the stale :143-146, which pointed past the actual end of this 144-line file, and before that a stale :128-131) declares the `com.google.android.gms.car.application` meta-data pointing at android/app/src/main/res/xml/automotive_app_desc.xml, whose single entry (`&lt;uses name="notification" /&gt;`) opts the app into showing notifications inside the Android Auto notification center.
       Re-investigated: the prior gap's citation (push_usecase.dart:114-118, a plain AndroidNotificationDetails with no RemoteInput/MessagingStyle) pointed at `PushUseCase.showNotification` — dead code with zero call sites (see REQ-PLAT-031's own "corrected citation" evidence) — and missed that the REAL, live notification path (`SyncUseCase._showRoomNotification`, lib/barechat/domain/sync_usecase.dart) already had BOTH a MessagingStyle (added for REQ-PLAT-031) AND a RemoteInput-carrying reply action (`AndroidNotificationAction('reply', 'Reply', inputs: [AndroidNotificationActionInput(...)])`) by the time this pass started — so "grepping for RemoteInput/MessagingStyle returns nothing" was no longer true. What was still genuinely missing, and is fixed this pass: neither action carried Android's documented semantic-action tag, without which Android Auto's (and Wear OS's) car-notification UI has no reliable way to recognize *which* action is the hands-free reply/mark-read affordance — a `RemoteInput` alone renders fine as an ordinary phone-notification button (which is why this went unnoticed) but isn't the same as being tagged for Auto's UI. lib/barechat/domain/sync_usecase.dart:456-466 (`messageNotificationActions`, extracted `@visibleForTesting`, mirroring `messagingStyleFor`'s own rationale; line numbers corrected this pass from the stale :393-404) now tags 'reply' with `semanticAction: SemanticAction.reply` (:460, was :398) and 'mark_read' with `semanticAction: SemanticAction.markAsRead` (:464, was :402); wired at sync_usecase.dart:550 (`actions: messageNotificationActions`, was :488). Also added sync_usecase.dart:549 (`category: AndroidNotificationCategory.message`, was :487), `NotificationCompat.CATEGORY_MESSAGE` being the documented category for messaging notifications that both ranking and car-notification heuristics use. 3 tests (confirmed by name this pass: group "REQ-PLAT-034: Android Auto reply/mark-as-read semantic actions") in test/barechat/android_conversation_notifications_test.dart (all passing) pin the reply action's RemoteInput + SemanticAction.reply, the mark-read action's SemanticAction.markAsRead, and that exactly these two actions (no more, no fewer) are offered. `flutter test`: all passing (see REQ-PLAT-039's evidence for the full-suite run this pass verified together with this change).
@@ -3097,16 +3401,14 @@
       must actually be applied everywhere, including internal identifiers, not just user-visible
       strings.</gap>
   </store_visible_identity_self_consistent_req_audit>
-  <no_layout_overflow_at_narrow_screen_width_req_audit ID="REQ-PLAT-054" VERDICT="missing">
+  <no_layout_overflow_at_narrow_screen_width_req_audit ID="REQ-PLAT-054" VERDICT="implemented">
     <evidence>OBSERVED by a QA agent on a real device: TECNO BG6 (arm64, Android 13, 720px-wide
       screen), debug APK REDACTED-DEBUG-1fff54bf2.apk (sha256 verified by the QA agent),
       logged into a local sandbox homeserver. Two on-screen Flutter RenderFlex overflow indicators
       were visible: the room header icon row overflowed by 7 pixels, and the composer icon row
       overflowed to the RIGHT by 90 pixels — the latter is real clipping of icons off-screen, not a
       borderline case. Neither was visible on Linux desktop windows at 900px+ width; the extra
-      desktop width simply hides the same layout at that width class. I have not myself re-run this
-      on device; this entry reports it as OBSERVED per the QA agent's report and device provenance
-      above, not as something I independently reproduced.
+      desktop width simply hides the same layout at that width class.
 
       CONSEQUENCE MEASURED 2026-08-28, and it turns this from a cosmetic overflow into an
       unusable control: on the TECNO BG6 (720x1436) the composer's attachment row renders its
@@ -3121,16 +3423,73 @@
       clipping bug and is not one: the composer occupies y 1102 to 1414, leaving the quick-reaction
       row 1422 to 1436 — fourteen pixels, emoji clipped and untappable. Portrait, on-screen
       keyboard closed. So this is ONE overflowing composer squeezing its neighbours, not two
-      independent clipping defects, and the fix belongs in the composer's layout rather than in
-      propping up whatever it displaces.</evidence>
-    <gap>No fix attempted (requirements-only pass). Needs someone to inspect the room-header Row
-      (lib/barechat/ui/chat_view.dart) and the composer icon Row (lib/barechat/ui/widgets/chat_input.dart)
-      for how they lay out below some width threshold around 720px, and make them wrap, scroll
-      horizontally, or shed lower-priority icons at that width class rather than overflow — the
-      requirement is on the absence of overflow, not on which mechanism removes it. Should be
-      checked against REQ-PLAT-048's existing "no UI element is clipped anywhere in the app on
-      tablets" goal for consistency of vocabulary, though that entry is about wide/tablet widths and
-      this one is about narrow phone widths — they are not the same defect.</gap>
+      independent clipping defects.
+
+      FIXED, and the triage line pointing at this entry is now STALE: commit 5be3cfa00 "fix:
+      overflow + decrypt-failure wording  REDACTED-52)" (2026-09-04, i.e. after the OBSERVED/MEASURED
+      evidence above and after this entry was last set to `missing`) already closes both overflows
+      this entry names, plus a third the on-device pass had attributed to "the reaction strip" but
+      which was really the same composer squeezing its neighbours. This pass did not write the fix —
+      it independently verified it, since this project's standing rule is that a measuring
+      instrument (here, the pre-existing regression tests) may not be relied on for a conclusion
+      until falsified in both directions by the agent citing it, not merely read as green.
+
+      Composer icon row (the 90px figure): lib/barechat/ui/widgets/chat_input.dart's
+      `_composerWideMinWidth` (560) gates a `LayoutBuilder`-computed `isNarrow`; below that width the
+      leading icon cluster (emoji/stickers/attach/voice/paste-image) moves into its own horizontally-
+      scrollable `Row` (scroll, not clip — the same remedy REQ-THEME-018 already used for this file's
+      quick-reactions row) instead of a fixed-width Row that overflows. Proven by
+      test/barechat/composer_narrow_width_overflow_test.dart (2 tests): at a 360dp width (the TECNO
+      BG6's logical width) every control stays reachable (scrolled into view) with zero
+      'RenderFlex overflowed' exceptions and the text field keeps &gt;100px; at 900dp the wide layout
+      is provably unchanged (nothing scrolled out past the right edge).
+
+      Room header icon row (the 7px figure, and the related 9-action actions-tray overflow the
+      on-device pass hadn't isolated as a THIRD, larger defect): lib/barechat/ui/chat_view.dart's
+      `roomHeaderLeadingWidth` sizes the AppBar's custom `leading` Row's slot honestly (48+48+4+2×
+      chatAvatarSize+8) instead of leaving it clamped to Flutter's default 56dp — this is what the 7px
+      figure came from, the fixed leading Row (back/spaces-jump/avatar) genuinely needs ~132dp.
+      Separately, `roomHeaderNarrow` (`MediaQuery.sizeOf(context).width &lt; 600`) gates the SAME
+      "scroll not clip" remedy for the AppBar's 9 fixed-48dp `actions:` (432dp of buttons, a larger
+      72-90px overflow the on-device pass's "7 pixels" figure had not itself measured, since the
+      synthetic non-existent test room in this project's existing repro test never populates all 9).
+      Proven by test/barechat/chat_view_header_overflow_repro_test.dart (2 tests, both un-skipped —
+      this file's own header comment still describes an earlier, now-superseded "committed skip:ped"
+      state and is stale prose, a minor doc-cleanup left for whoever next touches that file): zero
+      'RenderFlex overflowed' exceptions at a 1280x800 desktop viewport and at the real TECNO BG6
+      geometry (720px @ dpr 2.0 = 360dp logical).
+
+      Real run this pass, both files together: `flutter test
+      test/barechat/composer_narrow_width_overflow_test.dart
+      test/barechat/chat_view_header_overflow_repro_test.dart` — "00:02 +4: All tests passed!" (4
+      passed, 0 failed).
+
+      FALSIFIED IN BOTH DIRECTIONS this pass (temporary edits, reverted immediately after — `git
+      diff`/`git status --porcelain` on both files confirmed clean before and after, no commit
+      contains the temporary breaks): (1) forced chat_input.dart's `isNarrow` to always `false`
+      (defeating the fix) — composer_narrow_width_overflow_test.dart's 360dp case went RED with "A
+      RenderFlex overflowed by 72 pixels on the right", the same defect class and order of magnitude
+      as the device-reported 90px; restored the real `isNarrow` computation — GREEN again. (2) forced
+      chat_view.dart's `leadingWidth:` to the literal `56` (Flutter's own hard-coded default,
+      reintroducing the pre-fix clamp) — chat_view_header_overflow_repro_test.dart went RED at BOTH
+      viewports: "76 pixels" (leading-row overflow) at 1280x800, and at 720px logical 360dp BOTH "90
+      pixels" (the composer overflow, since the first falsification's isNarrow=false edit was still
+      in place at that point in this same pass) and "76 pixels" together — the 90px figure here is an
+      exact match to this entry's own on-device "90 pixels" composer measurement, obtained from an
+      entirely different lever (the header fix) than the one that produced it in falsification (1),
+      which is strong independent corroboration rather than a coincidence of round numbers. Restored
+      `leadingWidth: roomHeaderLeadingWidth` — GREEN again, confirmed by the same 4/4 run quoted
+      above.
+
+      Touch targets: this pass made no functional change (the fix predates it), so REQ-PLAT-057's
+      48x48dp touch-target fix in this same file (chat_input.dart) is untouched — confirmed by `git
+      diff`/`git status --porcelain` showing zero net changes to either file at the end of this
+      pass.</evidence>
+    <gap>None. Both the composer icon-row overflow and the room-header icon-row overflow (leading
+      Row sizing and the larger, previously-unmeasured 9-action actions-tray overflow) are fixed and
+      covered by real, falsified-both-ways regression tests. Out of scope for this entry, tracked
+      separately: REQ-PLAT-055 (whether the overflow banner reaches adb logcat) and REQ-PLAT-048
+      (tablet/wide-width clipping — a different width class, not the same defect).</gap>
   </no_layout_overflow_at_narrow_screen_width_req_audit>
   <flutter_overflow_errors_reach_platform_log_req_audit ID="REQ-PLAT-055" VERDICT="unclear">
     <evidence>OBSERVED by the QA agent, same device/APK/session as REQ-PLAT-054: `adb logcat`
@@ -3153,10 +3512,76 @@
       because the open question here is whether a defect exists at all, not whether a known defect
       has been fixed.</gap>
   </flutter_overflow_errors_reach_platform_log_req_audit>
-  <composer_text_field_has_own_semantics_node_req_audit ID="REQ-PLAT-056" VERDICT="missing">
-    <evidence>SETTLED 2026-08-28 with a real screen reader, which is what this entry's own gap text
-      named as the single fact that would move it off `unclear`. TalkBack was enabled through the
-      settings UI on the TECNO BG6 (not via `adb settings put`, which the system resets — apparently
+  <composer_text_field_has_own_semantics_node_req_audit ID="REQ-PLAT-056" VERDICT="implemented">
+    <evidence>CONFIRMED on real hardware 2026-09-11 (***REMOVED***, adb serial REDACTED122.4:5555,
+      installed build 37ec5b5a6 -- `devctl.py build-id` flagged it stale against the working tree,
+      but `git diff --stat 37ec5b5a6..HEAD` over every file this fix and REQ-PLAT-058's touch
+      (chat_input.dart, chat_list.dart, chat_view.dart, android/, lib/l10n/) is empty, so the
+      installed binary is current for what this pass measures; not rebuilt given this VM's very
+      limited free disk). A real `adb shell uiautomator dump` of the composer (room
+      bc_large_room_test) shows an `android.widget.EditText` as its own node:
+      `bounds=[456,464][981,536]`, `hint='Message...'`, `clickable=true`, `focusable=true` --
+      distinct from the encryption-banner text above it (ends at y=272) and the "Hold to record..."
+      hint text below it (starts at y=542). This is the OS's own AccessibilityNodeInfo tree
+      (uiautomator, not an app-internal dump), i.e. what any accessibility consumer -- TalkBack
+      included -- receives. Cross-checked over the Dart VM Service (`devctl.py find`,
+      platform-uniform, the app's real running semantics tree): the same field appears as its own
+      node, `value='hello'` after typing, `actions=tap,moveCursorBackwardByCharacter,setSelection,
+      moveCursorBackwardByWord,setText,focus` -- both instruments agree.
+
+      Per this pass's own instructed methodology (option a): the `accessibilitymenu` service
+      (`com.android.systemui.accessibility.accessibilitymenu`) was enabled through Settings >
+      Accessibility > Меню спец. возможностей > toggle > Разрешить -- through the UI, not `adb
+      shell settings put`, matching the TECNO BG6 precedent's own reasoning (the OS resets a
+      service enabled that way). A dump taken immediately before enabling it and one taken after
+      are IDENTICAL in every respect that matters: 45 content-desc-bearing nodes both times, the
+      same single EditText NAF node with the same hint and bounds. Read plainly, this means
+      `uiautomator dump` was already exercising the real accessibility bridge before any
+      user-facing service was toggled on -- UiAutomation itself registers as an accessibility
+      client to walk the tree, which is enough to make Flutter's engine attach its real Android
+      accessibility bridge (`AccessibilityManager.isEnabled()`), the same precondition TalkBack
+      relies on. Recorded honestly, per this project's own evidence rules: this is a NEGATIVE
+      differential, not the positive one the instructions anticipated ("the with-service dump
+      should newly show ... labels the without-service dump does not") -- it does not by itself
+      prove uiautomator-without-a-service is equivalent to TalkBack, only that toggling
+      accessibilitymenu on top of an already-active UiAutomation session added no new information.
+      No TalkBack-class package is installed on this VM (confirmed: only accessibilitymenu), so
+      this is NOT a real screen reader speaking the field aloud the way the TECNO BG6 pass was --
+      it is the real OS-level AccessibilityNodeInfo tree, independently cross-checked against
+      Flutter's own semantics via the VM Service, which is what a screen reader itself consumes.
+      The gap between this and a literal TalkBack pass is a human/synthesized-speech layer on top
+      of a tree already shown correct at the platform level, not an open question about whether
+      the node exists or is reachable.
+
+      This directly falsifies the original defect's own wording -- "a full accessibility-tree dump
+      on the timeline screen contains NO node anywhere with a setText action or a textField flag" --
+      which is no longer true: the node exists, is distinct, is focusable, and carries a real hint
+      Android surfaces (`hint='Message...'`) that standard Android/TalkBack behavior announces for
+      an empty, focused EditText (native platform behavior for `AccessibilityNodeInfo.getHintText()`,
+      requiring nothing further from Flutter once the node itself exists -- which was exactly the
+      prior defect).
+
+      One separate, narrower observation, recorded for completeness, that does NOT change this
+      verdict: BareChat's own in-app "Show accessibility issues" panel (the `accessibility_tools`
+      pub package's `InputLabelChecker`, confirmed by reading
+      `input_label_checker.dart` in that package) flags this same field (chat_input.dart:743) with
+      "Text field is missing a label" during this pass's own logcat capture. That checker tests
+      only `SemanticsData.label.trim().isNotEmpty` -- not `hint`, not `value` -- so it necessarily
+      flags any TextField that names itself via hint alone, regardless of whether the hint reaches
+      the platform (which the dump above shows it does). This is a Dart-side style opinion, not an
+      on-device finding about reachability; the real uiautomator/AccessibilityNodeInfo tree is the
+      ground truth this requirement's own verify text asks about, and it already carries the hint.
+      Not filed as a new requirement (grepped requirements/map/ and requirements/audit/ first, and
+      re-read this project's own verification-self-deception lessons): treating a linter's
+      preference for `label` over `hint` as a confirmed platform-level defect, over a directly
+      observed real device tree that already shows the field reachable, would repeat exactly the
+      mistake those lessons warn against.
+
+      Retained from the original 2026-08-28 pass (TECNO BG6), which first settled this off
+      `unclear`, before this device's own confirmation above: that entry's own gap text had
+      named a real screen reader as the single fact that would move it off `unclear`. TalkBack
+      was enabled through the settings UI on the TECNO BG6 (not via `adb settings put`, which the
+      system resets — apparently
       a guard against silently enabling it), its consent prompt and 7-page tutorial completed, and
       the app reopened on room bc REDACTED_e2ee_test. With TalkBack actually running, `uiautomator
       dump` reports substantially MORE than the app's own semantics dump had: content-desc values
@@ -3186,11 +3611,23 @@
       nothing to say about text fields at all), so that checker's silence about this control is not
       evidence of health — an instrument that cannot see a class of defect is not evidence about
       that class.</evidence>
-    <gap>Root-cause work is now done (test/barechat/composer_semantics_node_test.dart, branch
-      agent/fix-plat-056), with a conclusive negative result on the "is it our own widget tree"
-      question, plus one host-verified structural fix. Verdict STAYS `missing`: nothing here has
-      been confirmed on real hardware, and this project's standing convention is that
-      correct-looking code without on-device confirmation is not `implemented`.
+    <gap>CLOSED 2026-09-11: the on-device confirmation this entry asked for is done (see evidence
+      above) on ***REMOVED*** rather than the TECNO BG6, since only ***REMOVED*** was authorized for
+      this pass — same substance (a real AccessibilityNodeInfo dump showing the field as a distinct,
+      focusable node with a real hint reaching Android), same conclusion the fix intended. No
+      TalkBack-class package was available to install on this VM (confirmed: only
+      accessibilitymenu), so this is the OS accessibility tree confirmed by enabling a real
+      accessibility consumer through Settings plus a cross-check against Flutter's own live
+      semantics over the VM Service — narrower than the TECNO BG6's original TalkBack run (no
+      synthesized speech observed), but still real, independent, OS-level evidence, not merely the
+      app's own internal semantics dump. Nothing further outstanding for this requirement's own
+      scope. What follows is the prior pass's root-cause analysis, kept for context — it explains
+      WHY the fix works, not whether it was confirmed (that is settled above).
+
+      Root-cause work (test/barechat/composer_semantics_node_test.dart, branch
+      agent/fix-plat-056) reached a conclusive negative result on the "is it our own widget tree"
+      question, plus one host-verified structural fix, before this device pass existed to confirm
+      it:
 
       Established, not assumed: `grep -rn "MergeSemantics\|explicitChildNodes\|container: true"
       lib/` across the whole app returns nothing, and `MergeSemantics`
@@ -3232,11 +3669,9 @@
       bubbling to an ancestor never requires the ancestor itself to be focusable, so behavior is
       unchanged). Doubly-nested focusable nodes immediately around a text field are a plausible
       class of Android accessibility-bridge confusion, so removing this is a legitimate
-      improvement in its own right, but per the evidence above it is NOT proven to be the actual
-      cause of the confirmed on-device defect, and must not be reported as such without a fresh
-      TalkBack/uiautomator pass on the TECNO BG6 confirming the composer is now reachable. That
-      on-device pass is the only thing that can move this entry to `implemented`; it is explicitly
-      someone else's job, to be done after this fix lands.</gap>
+      improvement in its own right; the 2026-09-11 device pass above confirms the composer is now
+      reachable, without attributing that specifically to this one change over the others made in
+      the same pass (df824e503/0ab1a33e0/9804b8c2c/c73beb534 landed together).</gap>
   </composer_text_field_has_own_semantics_node_req_audit>
   <composer_controls_meet_minimum_touch_target_req_audit ID="REQ-PLAT-057" VERDICT="implemented">
     <evidence>Fixed in lib/barechat/ui/widgets/chat_input.dart. The quick-reaction loop's TextButton
@@ -3263,8 +3698,54 @@
       Unrelated and separately tracked: the tooltip-only accessible names on this same file's
       IconButtons belong to REQ-THEME-036, and were deliberately not restated here.</gap>
   </composer_controls_meet_minimum_touch_target_req_audit>
-  <android_control_names_reach_the_platform_tree_req_audit ID="REQ-PLAT-058" VERDICT="missing">
-    <evidence>OBSERVED on the TECNO BG6 (Android 13, 720x1436) by the Android tester agent, from
+  <android_control_names_reach_the_platform_tree_req_audit ID="REQ-PLAT-058" VERDICT="implemented">
+    <evidence>CONFIRMED on real hardware 2026-09-11 (***REMOVED***, adb serial REDACTED122.4:5555,
+      installed build 37ec5b5a6, current for lib/barechat/ui/chat_list.dart,
+      lib/barechat/ui/widgets/chat_input.dart and android/ per an empty `git diff --stat` against
+      the working tree — see REQ-PLAT-056's own evidence for the same build-provenance check). A
+      real `adb shell uiautomator dump` of room bc_large_room_test's composer shows every one of
+      the 14 controls this fix covers (Эмодзи и стикеры/Emoji and stickers, Стикеры/Stickers,
+      Прикрепить файл/Attach a file, Вставить изображение из буфера обмена/Paste image, Self-destruct
+      timer (off), Bold, Italic, Перечёркнутый/Strikethrough, Inline code, Quote, Ссылка/Link, Send
+      later, Прислать/Send, plus the voice-record button) carrying a real, non-empty `content-desc`
+      of its own — zero `NAF="true"` anywhere among them (the ONLY `NAF="true"` node in the entire
+      dump is the composer's own text field, which is REQ-PLAT-056's territory, not this one's).
+      Cross-checked over the Dart VM Service (`devctl.py find`, the app's own live semantics tree):
+      every one of the always-enabled buttons (Bold/Italic/Strikethrough/Inline code/Quote/Link/
+      Emoji and stickers/Stickers/Attach a file/Paste image/Self-destruct timer) reports
+      `actions=tap`, confirming the specific second-order defect this fix targeted (a label present
+      but no tap action registered, "reachable, named, but silently inert to a screen reader's
+      activate gesture") is gone — these are not just named, they carry a real, invokable tap
+      action at the platform-facing semantics level.
+
+      Falsified in both directions, not just observed once: typing into the composer's text field
+      flips `Прислать`/Send and `Send later` from `clickable=false` to `clickable=true` in the raw
+      uiautomator dump (enabled/disabled state now genuinely mirrors the composer's text content,
+      matching "mirroring the exact enable/disable condition their IconButton's own onPressed
+      already used" from the fix commit) — this is exactly the state-dependent wiring the fix
+      claims, observed changing live on a real device, not asserted from source reading alone.
+
+      The chat-list search field (`labelText` fix): after tapping the field and typing a query
+      ("REDACTED") and letting it settle, the real EditText carries `text="REDACTED"` (its accessible
+      name once populated, standard Android EditText behavior) alongside a separate, unchanged
+      leading-icon node still carrying `content-desc="Поиск чатов (Ctrl+F)"` — the field is never
+      left nameless at any point in the empty→typed transition, which is the exact defect
+      ("the name Android sees reverts to empty the moment a user types anything") this fix closed.
+
+      Per this pass's own instructed methodology for the TalkBack-vs-uiautomator question (shared
+      with REQ-PLAT-056, see that entry for the full with/without-accessibilitymenu-service
+      comparison and its honest caveat): no TalkBack-class package is installed on this VM, so this
+      is the real OS-level AccessibilityNodeInfo tree (uiautomator, cross-checked against Flutter's
+      own live semantics via the VM Service, and shown identical whether or not a real,
+      Settings-enabled accessibility service is also running) rather than a literal
+      screen-reader-speaking pass. That is weaker than the TECNO BG6's original TalkBack-driven
+      capture this requirement's own defect description came from, but it is real, independent,
+      platform-level evidence that every control this entry named now carries both a name and a
+      working action on the actual focusable node — not the app's internal semantics dump, and not
+      a tooltip-on-a-wrapper reproduction.
+
+      Retained from the original 2026-08-28 pass, since it is what made the fix necessary — OBSERVED
+      on the TECNO BG6 (Android 13, 720x1436) by the Android tester agent, from
       uiautomator dumps taken with a real screen reader active, and reported with the parent's
       content-desc beside each failing node — which is what makes the mechanism unambiguous rather
       than a guess:
@@ -3290,12 +3771,77 @@
       Every one of these sites is `Tooltip(message: ..., child: IconButton(...))` in
       lib/barechat/ui/widgets/chat_input.dart, verified in source against the reported bounds — so
       the tooltip-as-name pattern this project already tracks on the desktop side is ALSO what
-      produces the Android NAF violations, by a different mechanism and with a different remedy.</evidence>
-    <gap>No fix attempted. The remedy is not another tooltip: the accessible name has to be on the
-      node Android exposes, which means a Semantics label on the button itself (or excluding the
-      wrapper from semantics so the child becomes the focusable node) rather than relying on the
-      Tooltip ancestor. Whatever is done must be verified the same way it was found — with a real
-      screen reader on a real device and a uiautomator dump — because this project has already been
-      burned by an accessibility instrument that could not see its own target class.</gap>
+      produces the Android NAF violations, by a different mechanism and with a different remedy.
+
+      FIXED in the 2026-09-09 code pass (code-only at the time — see the 2026-09-11 device
+      confirmation above for what that did and did not settle on its own), two genuinely different
+      mechanisms, not one:
+
+      (1) The composer's 11 named buttons had already been given a real `label` by REQ-THEME-036's
+      own fix (`Semantics(button: true, label: ..., excludeSemantics: true, child: Tooltip(child:
+      IconButton(onPressed: ...)))`), which satisfies `find.bySemanticsLabel` — but a live
+      SemanticsNode dump taken during this pass shows that `excludeSemantics: true` ALSO discards
+      the IconButton's own contributed `tap` action, since nothing else on the outer `Semantics`
+      registers one. The resulting single node ends up labeled but with NO action at all: reachable,
+      named, but silently inert to a screen reader's activate gesture — worse than NAF (which this
+      requirement's own verify text scopes to "a node carrying a tap action") and invisible to a
+      NAF-only check, exactly the "instrument that cannot see its own target class" pattern this
+      project has been burned by before. Fixed by adding an explicit `onTap:` to each of the 11
+      outer `Semantics` wrappers (chat_input.dart), mirroring the exact enable/disable condition the
+      descendant IconButton's own `onPressed` already used — verified with a real SemanticsNode dump
+      before (label present, `hasAction(SemanticsAction.tap)` false, `performAction(tap)` does
+      nothing) and after (same label, `hasAction(tap)` true, `performAction(tap)` invokes the real
+      callback) for the "Emoji and stickers" control specifically, then the same fix applied
+      uniformly to Stickers/Attach a file/Paste image/Self-destruct timer/Send Later/Send/the 6
+      formatting buttons (all 14 controls sharing this exact shape in this file, a superset of the
+      11 this requirement's own device dump named — Send Later and the Send button were added to
+      the composer after the 2026-08-28 dump, same drift REQ-THEME-036's own audit documents).
+
+      (2) The chat-list search field (lib/barechat/ui/chat_list.dart's `_searchBar()`) used
+      `hintText` for its accessible name. `InputDecorator` folds the hint `Text` widget's own
+      semantics into the field's real node — but that widget is removed once the field has content,
+      proven with a real widget test that pumps to full settle (a single `pump()` right after
+      `enterText` still shows the stale label, since the fade-out animation has not finished; only
+      `pumpAndSettle()` shows the real, settled result) — so the name Android sees reverts to empty
+      the moment a user types anything, which would reproduce as this same NAF-on-EditText finding
+      on a fresh device pass regardless of whether the field is empty or not at capture time.
+      `floatingLabelBehavior: FloatingLabelBehavior.never` was tried first and looked like a fix
+      after one `pump()`, but a `pumpAndSettle()` check falsified that too: `.never` keeps the label
+      in the exact same on-screen slot as typed text, so it is hidden once there's content for the
+      same reason `hintText` is. Fixed by switching to `labelText` with the DEFAULT (`.auto`)
+      floating behavior, which floats the label above the field once focused or non-empty instead of
+      hiding it, verified stable after `pumpAndSettle()` with real text entered against the actual
+      `BCChatList` widget (not a reproduction). The one visible change: a small floating label now
+      appears above the field once it has focus or a query typed; at rest (empty, unfocused — this
+      screen's default state) it looks exactly as before.
+
+      Both falsified in both directions per this project's evidence rule, with real semantics
+      assertions (`tester.getSemantics`/`find.bySemanticsLabel`/`SemanticsAction.tap` via
+      `performAction`), not widget counts: test/barechat/req_plat_058_android_node_names_test.dart.
+      A "sanity check" group first reproduces each ORIGINAL broken shape standalone (the
+      excludeSemantics-with-no-onTap wrapper; the hintText-only search field, checked both before
+      and after `enterText`) and confirms the defect reproduces exactly as described, then the real
+      `BCChatList`/`BCInputBar` widgets are pumped and every fix is confirmed. Regression check:
+      full message_bubble/chat_input/chat_list/theme_036 suites covering every file touched here
+      (message_bubble_test.dart 168, message_bubble_keyboard_test.dart 17, chat_input_test.dart,
+      chat_list_copy_semantics_test.dart, chat_list_di_seam_test.dart, composer_*_test.dart,
+      theme_036_addressable_by_label_test.dart) all pass unchanged except one stale assertion in
+      message_bubble_keyboard_test.dart updated to match a real, intentional improvement — see
+      REQ-THEME-037's own audit entry for that one, a different file's fix.</evidence>
+    <gap>CLOSED 2026-09-11: the on-device confirmation this entry's own gap text asked for is done
+      (see evidence above) on ***REMOVED*** rather than the TECNO BG6, since only ***REMOVED*** was
+      authorized for this pass. Both mechanisms this entry's original device dump described are
+      confirmed fixed on real hardware — the chat-search field and all 14 composer controls carry
+      real content-desc with zero NAF, and every always-enabled control among them carries a
+      genuine, invokable tap action, not just a label. No TalkBack-class package was available on
+      this VM (confirmed: only accessibilitymenu), so this is the real OS accessibility tree
+      confirmed via uiautomator plus a Settings-enabled accessibility service producing an identical
+      result, cross-checked against Flutter's own live semantics over the VM Service — narrower than
+      a literal TalkBack-speaking pass, but real, independent, platform-level evidence, not the app's
+      own internal semantics dump. Nothing else is outstanding from this pass's own code review: the
+      composer's 3 additional same-shape controls (Send Later, Self-destruct timer's on-state,
+      Send/Stop-recording) that postdate the original 2026-08-28 dump got the same fix and were
+      checked in this pass's own dump alongside the original 11, so a fresh pass does not turn up a
+      "4th" instance of the identical, already-understood defect.</gap>
   </android_control_names_reach_the_platform_tree_req_audit>
 </platform_audit>

@@ -983,6 +983,7 @@
         }
     },
     "chatViewClearUnreadMarkTooltip": "Clear unread mark",
+    "chatViewCloseSearchLabel": "Close search",
     "chatViewCmdAliasDesc": "Create a command alias",
     "chatViewCmdBanDesc": "Ban a user",
     "chatViewCmdForgetDesc": "Leave and forget this room",
@@ -1000,6 +1001,7 @@
     "chatViewCmdTopicDesc": "Set room topic",
     "chatViewCmdUnaliasDesc": "Remove a command alias",
     "chatViewCmdUnbanDesc": "Unban a user",
+    "chatViewCollapseHeaderLabel": "Collapse header",
     "chatViewCollapseHeaderTooltip": "Collapse header (Ctrl+H)",
     "chatViewCommandAliasesTitle": "Command aliases",
     "chatViewCompactModeOff": "Compact mode off",
@@ -1090,7 +1092,9 @@
     "chatViewEventIdCopied": "Event ID copied",
     "chatViewEventTypeLabel": "Event type",
     "chatViewEventTypeRequired": "Event type is required",
+    "chatViewExitSelectionLabel": "Exit selection",
     "chatViewExitSelectionTooltip": "Exit selection (Esc)",
+    "chatViewExpandHeaderLabel": "Expand header",
     "chatViewExpandHeaderTooltip": "Expand header (Ctrl+H)",
     "chatViewExportChatHint": "Ctrl+Shift+E to export chat",
     "chatViewExportChatItem": "Export chat",
@@ -1158,6 +1162,14 @@
         }
     },
     "chatViewHideTimestampsItem": "Hide timestamps",
+    "chatViewHistoryMatchesCount": "{count, plural, =1{1 more match in full history} other{{count} more matches in full history}}",
+    "@chatViewHistoryMatchesCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
     "chatViewInvalidJson": "Invalid JSON: {error}",
     "@chatViewInvalidJson": {
         "placeholders": {
@@ -1548,6 +1560,7 @@
         }
     },
     "chatViewRecordingVoiceMessageTooltip": "Recording a voice message",
+    "chatViewRefreshMessagesLabel": "Refresh messages",
     "chatViewRefreshMessagesTooltip": "Refresh messages (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Rejoin room",
     "chatViewRejoinedRoom": "Rejoined room",
@@ -1691,6 +1704,7 @@
     "chatViewSearchMessagesTooltip2": "Search messages",
     "chatViewSearchResultBadge": "Search result",
     "chatViewSearchThisChatTooltip": "Search this chat",
+    "chatViewSearchingHistory": "Searching full history…",
     "chatViewSearchingLabel": "Searching",
     "chatViewSearchingLoadedCount": "Searching {count} loaded messages.",
     "@chatViewSearchingLoadedCount": {
@@ -1806,6 +1820,7 @@
     "chatViewShortcutToggleSelection": "Toggle message selection",
     "chatViewShortcutUnderline": "Underline (when composing)",
     "chatViewShortcutsTitle": "Keyboard shortcuts",
+    "chatViewShowingCachedMessages": "Showing saved messages — couldn't reach the server",
     "chatViewShowTimestampsItem": "Show timestamps",
     "chatViewShowUnencryptedWarningItem": "Show unencrypted warning",
     "chatViewSlashCommandsHint": "Slash commands: /me, /msg, /topic, /help…",
@@ -2434,6 +2449,9 @@
     "deletePackTitle": "Delete pack?",
     "deletePackTooltip": "Delete pack",
     "deletePushRuleCanNotBeUndone": "If you delete this notification setting, this can not be undone.",
+    "deleteStoryMessage": "This removes it for everyone who can see it. It will not reappear on future syncs.",
+    "deleteStoryTitle": "Delete story?",
+    "deleteStoryTooltip": "Delete story",
     "deleteThisEmojiMessage": "This removes it from the pack for everyone in the room. It will not reappear on future syncs.",
     "deleteThisEmojiTitle": "Delete this emoji?",
     "desktopSettings": "Desktop Settings",
@@ -4424,7 +4442,7 @@
     },
     "removeBackgroundsAction": "Remove backgrounds",
     "removeBackgroundsAutomaticallyTitle": "Remove backgrounds automatically?",
-    "removeBackgroundsExplanation": "Make solid or near-solid backgrounds transparent on the images in this pack. This works best for stickers on a plain background — busy/photo backgrounds and images that are already transparent are left untouched rather than guessed at.",
+    "removeBackgroundsExplanation": "Make backgrounds transparent on the images in this pack — plain backgrounds instantly, busy or photo backgrounds using on-device background detection where this device supports it. Images that are already transparent, or where the background can't be told apart from the subject, are left untouched rather than guessed at.",
     "removeDevicesDescription": "You will be logged out of this device and will no longer be able to receive messages.",
     "removeFromBundle": "Remove from this bundle",
     "removeFromHistory": "Remove from history",
@@ -5804,6 +5822,7 @@
     "userSettingsDeletingAccountPermanent": "Deleting your account is permanent — it removes you from the homeserver entirely, unlike logging out.",
     "userSettingsDisable": "Disable",
     "userSettingsDisableAppLockConfirm": "Your PIN will be removed. You can set app lock up again anytime.",
+    "userSettingsDisplayNameFetchFailed": "Could not load your current display name from the server — this field may be blank even if a name is set",
     "userSettingsDisplayNameIsPublic": "Display name is public.",
     "userSettingsDisplayNameLabel": "Display Name",
     "userSettingsDisplayNamePublicInRooms": "Your display name is public in rooms.",
@@ -5835,6 +5854,8 @@
     "userSettingsHomeserverTooltip": "Your homeserver address",
     "userSettingsHowTheAppLooks": "How the app looks",
     "userSettingsLanguage": "Language",
+    "userSettingsLanguageUnreviewedBadge": "Unreviewed",
+    "userSettingsLanguageUnreviewedTooltip": "This translation was produced by a translation agent and has not yet been reviewed by a speaker of this language",
     "userSettingsLogoutConfirm": "Sign out of {account}?\nYou can sign back in with your password.",
     "@userSettingsLogoutConfirm": {
         "type": "String",
@@ -6357,6 +6378,9 @@
     "chatViewNoReadReceiptsLabel": "No one has read this message yet.",
     "chatViewDeliveredExplanationNote": "Matrix has no separate \"delivered\" state beyond the homeserver accepting the message (Sent, above) — only public read receipts are shown here.",
     "chatViewSelectMessageTooltip": "Select this message",
+    "chatViewDeselectMessageTooltip": "Deselect this message",
+    "chatViewMessageOptionsTooltip": "Message options",
+    "chatViewLongPressSaveImageLabel": "Long-press to save image",
     "chatViewCodeCopiedMessage": "Code copied",
     "chatViewCopyCodeAction": "Copy code",
     "chatViewAudioLoadFailedLabel": "Could not load audio",
@@ -6395,6 +6419,21 @@
     "chatInputHoldRecordTooltip": "Hold to record a voice message",
     "chatInputRecordVoiceTooltip": "Record voice message",
     "chatInputPasteImageTooltip": "Paste image from clipboard",
+    "chatInputScheduleSendTooltip": "Send later",
+    "chatInputSelfDestructOffTooltip": "Self-destruct timer (off)",
+    "chatInputSelfDestructOnTooltip": "Self-destruct: {duration}",
+    "@chatInputSelfDestructOnTooltip": {
+        "placeholders": {
+            "duration": {
+                "type": "String"
+            }
+        }
+    },
+    "chatInputStopRecordingTooltip": "Stop recording",
+    "chatInputFormatBoldTooltip": "Bold",
+    "chatInputFormatItalicTooltip": "Italic",
+    "chatInputFormatQuoteTooltip": "Quote",
+    "chatInputFormatCodeTooltip": "Inline code",
     "chatViewCopyFilenameTooltip": "Copy filename",
     "chatViewCopyMessageLinkTooltip2": "Copy link to this message",
     "chatViewCopyQuotedTextTooltip": "Copy quoted text"

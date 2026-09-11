@@ -19,6 +19,7 @@
     <actor>A user composing a reaction to a message</actor>
     <action>Opens the emoji picker and types a search term or looks for frequent reactions</action>
     <goal>Quickly find the desired emoji or reaction without scrolling through all emoji categories</goal>
+    <user_summary>Search for reactions by name instead of scrolling through every category.</user_summary>
     <verify>Open emoji picker, type a search term like "fire"; relevant emoji appear. Close picker, react again; frequent reactions appear in a suggested row at the top.</verify>
     <issues>#290, #502</issues>
   </emoji_reaction_search_autocomplete_req>
@@ -26,6 +27,7 @@
     <actor>A user selecting emoji from the picker</actor>
     <action>Navigates emoji options with arrow keys and closes the picker with ESC</action>
     <goal>Select emoji and manage the picker using keyboard only, without reaching for the mouse</goal>
+    <user_summary>Pick emoji with just the keyboard — arrows and Esc, no mouse needed.</user_summary>
     <verify>Open emoji picker, press arrow keys to move through emoji, press Enter to select, press ESC; picker closes and focus returns to message input.</verify>
     <issues>#943, #1506</issues>
   </emoji_picker_keyboard_navigation_req>
@@ -33,6 +35,7 @@
     <actor>A user with a custom app theme (light or dark)</actor>
     <action>Opens the emoji or sticker picker</action>
     <goal>The picker's background, text, and controls match the app's current theme</goal>
+    <user_summary>See the emoji and sticker pickers match the app's current theme.</user_summary>
     <verify>Toggle app theme (dark to light or vice versa), open emoji picker; picker background and text are readable and match the theme without manual adjustment.</verify>
     <issues>#504, #1536</issues>
   </emoji_sticker_picker_theming_req>
@@ -40,6 +43,7 @@
     <actor>A user with custom sticker packs</actor>
     <action>Imports sticker packs, rearranges their order, handles duplicate names or non-Latin characters, or uploads a new image as a sticker with a solid background</action>
     <goal>Organize custom sticker collections efficiently, handle import conflicts, support international character sets, and have an uploaded solid-background sticker's background made transparent automatically</goal>
+    <user_summary>Import and organise sticker packs, handle duplicates and non-Latin names, and have solid backgrounds made transparent.</user_summary>
     <verify>Import a sticker pack with a non-Latin name; it accepts the name. Attempt to import a pack with a duplicate name; dialog offers "Replace" or "Skip All" options. Rearrange pack order in settings; changes persist. Upload a photo with a solid background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one.</verify>
     <issues>#509, #1725, #3163, #3164</issues>
   </sticker_pack_management_req>
@@ -50,18 +54,107 @@
        subject segmentation, not a flood fill) with a different, still-open
        solution path. This repo's own map-generation pipeline
        (scratchpad/map/{merge,promote}.py) no longer exists — see
-       HANDOFF.md. -->
-  <sticker_busy_background_removal_req ID="REQ-EMOJI-021" ISSUES="1" OPEN="1">
-    <actor>A user with custom sticker packs</actor>
+       HANDOFF.md.
+
+       Narrowed to Android-only (2026-09-10): a real ML subject-segmentation
+       plugin (image_background_remover + flutter_onnxruntime) is now wired
+       in behind a DI/test seam, and Android specifically is build-*and*
+       package-verified from this sandbox (a real `flutter build apk`, its
+       output APK inspected directly to confirm it genuinely bundles
+       per-ABI libonnxruntime.so + the model asset). The same feature on
+       every other platform this app ships is NOT verified the same way —
+       Linux desktop was tried and found to have a real upstream packaging
+       bug, iOS/macOS/Windows/web have no toolchain/device access from this
+       sandbox at all — so that remainder is split out to REQ-EMOJI-023
+       rather than left implied by this entry's own now Android-scoped
+       wording. -->
+  <sticker_busy_background_removal_req ID="REQ-EMOJI-021" ISSUES="1" OPEN="0">
+    <actor>A user with custom sticker packs, on Android</actor>
     <action>Uploads a photo with a busy (photographic/complex) background as a new sticker</action>
     <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background</goal>
-    <verify>Upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one.</verify>
+    <user_summary>Upload a photo with a busy background and get a clean sticker with the background removed.</user_summary>
+    <verify>On Android, upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one.</verify>
     <issues>#1755</issues>
   </sticker_busy_background_removal_req>
+  <!-- Split off from REQ-EMOJI-021 (2026-09-10): see that entry's own
+       comment above for why Android was promotable and every other
+       platform was not.
+
+       Narrowed to Linux desktop only (2026-09-10, same day): Linux's own
+       genuine defect (flutter_onnxruntime 1.8.5's linux/CMakeLists.txt
+       bundling only the top hop of a 3-hop symlink chain, shipping a
+       dangling symlink instead of the real ~21MB ONNX Runtime binary) is
+       now fixed with a vendored, patched copy of the plugin
+       (third_party/flutter_onnxruntime/, wired via dependency_overrides)
+       and build-*and*-falsification verified from this sandbox: a real
+       `flutter build linux` (debug mode), its shipped bundle inspected
+       directly to confirm the full symlink chain plus the
+       libonnxruntime_providers_shared.so companion are genuinely present,
+       and the exact same falsification method the prior pass used
+       (hiding the local build-cache copy, then `ldd` against the shipped
+       bundle alone) now resolves instead of reporting "not found". The
+       remaining platforms (iOS/macOS/Windows/web) were not attempted —
+       no toolchain/device access for the first three from this sandbox,
+       and web needs its own separate investigation into whether
+       flutter_onnxruntime's own web plugin target is real at all — so
+       that remainder is split out to REQ-EMOJI-024 rather than left
+       implied by this entry's own now Linux-scoped wording. -->
+  <sticker_busy_background_removal_linux_req ID="REQ-EMOJI-023" ISSUES="1" OPEN="0">
+    <actor>A user with custom sticker packs, on Linux desktop</actor>
+    <action>Uploads a photo with a busy (photographic/complex) background as a new sticker</action>
+    <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background</goal>
+    <user_summary>Upload a photo with a busy background on Linux and have the background removed automatically for a clean sticker.</user_summary>
+    <verify>On Linux desktop, upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one, with no crash, hang, or silently-skipped removal.</verify>
+    <issues>#1755</issues>
+  </sticker_busy_background_removal_linux_req>
+  <!-- Split off from REQ-EMOJI-023 (2026-09-10) when that entry was
+       narrowed to Linux desktop only — see that entry's own comment above
+       for why Linux was promotable and every other remaining platform was
+       not.
+
+       Narrowed to Windows desktop only (2026-09-11): the upstream
+       `flutter_onnxruntime` plugin's windows/CMakeLists.txt needed no
+       patch at all (unlike Linux — no symlink-chain bug on this platform),
+       so a plain `flutter build windows` (debug mode) on a real windows11 VM
+       already shipped `flutter_onnxruntime_plugin.dll` + `onnxruntime.dll`
+       genuinely. This pass build-*and*-run verified it end-to-end on that
+       real VM: a standalone Dart entry point
+       (tool/win_bg_removal_selftest.dart) drove the exact production
+       `removeBackgroundAutomatically` function against a real photographic
+       test image, launched with genuine interactive (SessionId 1) desktop
+       standing via a Scheduled Task naming the interactive user (the same
+       technique REQ-PLAT-006/052 already established on this VM), and the
+       resulting output file's actual pixel/alpha data was pulled back and
+       inspected — both numerically (a histogram proving a spatially
+       non-uniform, genuinely-shaped cutout, not a uniform wash) and
+       visually (the decoded PNG was viewed directly and shows a clean
+       subject cutout). iOS, macOS, and web remain untried from this
+       sandbox (no Xcode/device access for the first two; web's own
+       flutter_onnxruntime target was never even investigated for
+       existing) — that remainder is split out to REQ-EMOJI-025 rather
+       than left implied by this entry's own now Windows-scoped wording. -->
+  <sticker_busy_background_removal_windows_req ID="REQ-EMOJI-024" ISSUES="1" OPEN="0">
+    <actor>A user with custom sticker packs, on Windows desktop</actor>
+    <action>Uploads a photo with a busy (photographic/complex) background as a new sticker</action>
+    <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background</goal>
+    <verify>On Windows desktop, upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one, with no crash, hang, or silently-skipped removal.</verify>
+    <issues>#1755</issues>
+  </sticker_busy_background_removal_windows_req>
+  <!-- Split off from REQ-EMOJI-024 (2026-09-11) when that entry was
+       narrowed to Windows desktop only — see that entry's own comment
+       above for why Windows was promotable and iOS/macOS/web were not. -->
+  <sticker_busy_background_removal_ios_macos_web_req ID="REQ-EMOJI-025" ISSUES="1" OPEN="1">
+    <actor>A user with custom sticker packs, on iOS, macOS, or web</actor>
+    <action>Uploads a photo with a busy (photographic/complex) background as a new sticker</action>
+    <goal>The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background, on every platform this app ships — not just Android, Linux desktop, and Windows desktop</goal>
+    <verify>On each of iOS, macOS, and web, upload a photo with a busy background as a new sticker; verify the app applies automatic background removal before saving it to the pack, and the resulting sticker displays with a transparent background rather than the original one — with no crash, hang, or silently-skipped removal on any of them.</verify>
+    <issues>#1755</issues>
+  </sticker_busy_background_removal_ios_macos_web_req>
   <reaction_creation_and_management_req ID="REQ-EMOJI-005" ISSUES="6" OPEN="0">
     <actor>Users of a shared room reacting to messages</actor>
     <action>Create reactions, unreact, and view reactions from different users</action>
     <goal>React to messages without interference from account switching, avoid duplicate reactions, maintain reaction order, and distinguish reactions from different users</goal>
+    <user_summary>React to messages cleanly without duplicates and see reactions in order per user.</user_summary>
     <verify>React from Account A, switch to Account B, react to same message; only Account B's reaction appears. Tap reaction twice; first tap adds, second tap removes (no duplicates). View a message with multiple reactions; each user's reaction appears once and in consistent order.</verify>
     <issues>#150, #261, #670, #675, #952, #1568</issues>
   </reaction_creation_and_management_req>
@@ -69,6 +162,7 @@
     <actor>A user in a room with custom emoji packs</actor>
     <action>Sends or receives messages with custom emoji, or the app loads custom emoji packs</action>
     <goal>Custom emoji load promptly and display with correct colors and transparency</goal>
+    <user_summary>See custom emoji load quickly with correct colours and transparency.</user_summary>
     <verify>Join a room with custom emoji, send a message; custom emoji appear instantly without a loading spinner. Custom emoji in .webp format display with transparent backgrounds (not black). Emoji packs load within 2 seconds.</verify>
     <issues>#1640, #1988, #2050, #2263, #2559, #252, #722</issues>
   </custom_emoji_display_and_loading_req>
@@ -76,6 +170,7 @@
     <actor>A user sending a message containing only emoji characters</actor>
     <action>Sends the message</action>
     <goal>The message is rendered as text, not as a static image</goal>
+    <user_summary>Send emoji as text that renders, not as a static image.</user_summary>
     <verify>Send a message with only emoji characters (e.g., "🎉😀🔥"); the message displays as editable text in the timeline, not as a rendered image.</verify>
     <issues>#623, #1515</issues>
   </emoji_in_message_content_req>
@@ -83,6 +178,7 @@
     <actor>A user creating text-based reactions (custom text instead of emoji)</actor>
     <action>Types multi-word text reactions and views them in messages</action>
     <goal>Text reactions accept multiple words without truncation and display fully</goal>
+    <user_summary>Send multi-word text reactions that display in full without cutting off.</user_summary>
     <verify>Create a text reaction with multiple words (e.g., "very nice"); the full text appears in the reaction bubble, not cut off after the first letter.</verify>
     <issues>#2543, #3165</issues>
   </text_reaction_input_handling_req>
@@ -90,6 +186,7 @@
     <actor>A user viewing stickers in messages and the sticker picker</actor>
     <action>Sends stickers, opens the sticker picker, and uses sticker size settings</action>
     <goal>Stickers display at a consistent size across the app that the user can adjust in settings, and the sticker picker opens near the bottom of the screen without covering the message list</goal>
+    <user_summary>Adjust sticker size in settings and see them render consistently, with the picker not covering your messages.</user_summary>
     <verify>Send a few stickers; all display at the same size. Open settings, enable a sticker size toggle, change the size; stickers resize. Open sticker picker; it appears at the bottom without covering critical UI (not too high).</verify>
     <issues>#538, #539, #2491, #3181</issues>
   </sticker_sizing_and_layout_req>
@@ -104,6 +201,7 @@
     <actor>A user sending or viewing animated GIF stickers</actor>
     <action>Sends or views GIFs in messages</action>
     <goal>GIFs animate at their correct playback speed, not too fast</goal>
+    <user_summary>Watch GIFs play at their intended speed, not too fast.</user_summary>
     <verify>Send a GIF sticker or attach an animated GIF; it plays at the speed specified by the file metadata, with smooth frame timing.</verify>
     <issues>#29, #22</issues>
   </gif_animation_performance_req>
@@ -111,6 +209,7 @@
     <actor>A user tapping on a sticker to expand it</actor>
     <action>Taps a sticker message to view the full image</action>
     <goal>The full sticker image appears, not a placeholder, the wrong image, or a blank frame</goal>
+    <user_summary>Tap a sticker to see the full image, not a placeholder or broken frame.</user_summary>
     <verify>Send a sticker, tap it to expand; the full sticker image appears without corruption, placeholder images, or missing data.</verify>
     <issues>#1749</issues>
   </sticker_image_expansion_display_req>
@@ -118,6 +217,7 @@
     <actor>A user viewing emoji in messages and reactions</actor>
     <action>Sends or receives emoji</action>
     <goal>Emoji display with their correct colors (not monochrome or desaturated)</goal>
+    <user_summary>See emoji in full colour, not washed out or monochrome.</user_summary>
     <verify>Send a multicolored emoji (e.g., 🌈, 👨‍👩‍👧‍👦); it displays with full color. View reactions with colored emoji; all colors are vibrant and correct.</verify>
     <issues>#1803</issues>
   </emoji_color_rendering_req>
@@ -125,6 +225,7 @@
     <actor>A user receiving a sticker they like</actor>
     <action>Long-presses or right-clicks a sticker to save it</action>
     <goal>Save stickers sent by others to a personal collection for quick reuse</goal>
+    <user_summary>Save stickers from chats to your own collection for quick reuse.</user_summary>
     <verify>Receive a sticker in a message, save it via context menu; it appears in a "Saved Stickers" section in the sticker picker.</verify>
     <issues>#2658</issues>
   </save_and_collection_stickers_req>
@@ -132,6 +233,7 @@
     <actor>A user who has received a reaction on their message</actor>
     <action>Another user reacts to the user's message</action>
     <goal>The user receives a notification about the new reaction</goal>
+    <user_summary>Get notified when someone reacts to your message.</user_summary>
     <verify>Send a message, have another user react to it; a notification arrives (push or in-app) indicating the reaction.</verify>
     <issues>#2220</issues>
   </reaction_notification_req>
@@ -139,6 +241,7 @@
     <actor>A user managing custom emoji in a room pack</actor>
     <action>Deletes an emoji from the pack</action>
     <goal>The correct emoji is removed, stays removed, and does not reappear later</goal>
+    <user_summary>Delete an emoji and have it stay deleted without reappearing.</user_summary>
     <verify>Open a custom emoji pack, delete an emoji; verify that the correct emoji was removed and stays deleted. Check that the adjacent emoji remain unchanged. Reload the pack; deleted emoji do not reappear.</verify>
     <issues>#2484, #2579</issues>
   </emoji_deletion_accuracy_req>
@@ -146,6 +249,7 @@
     <actor>A user composing messages who does not want emoji suggestions</actor>
     <action>Disables emoji autocompletion in the text input settings</action>
     <goal>Type colons or emoji names without the autocomplete popup appearing</goal>
+    <user_summary>Turn off emoji autocomplete so typing colons doesn't pop up suggestions.</user_summary>
     <verify>Enable emoji autocomplete setting, type ":fi" in message input; emoji suggestions appear. Disable the setting, type ":fi" again; no popup appears.</verify>
     <issues>#2500</issues>
   </emoji_autocomplete_control_req>
@@ -153,6 +257,7 @@
     <actor>A user who just selected an emoji from the picker</actor>
     <action>Sends the message containing the emoji</action>
     <goal>The emoji picker closes automatically when sending</goal>
+    <user_summary>Have the emoji picker close itself automatically when you send.</user_summary>
     <verify>Open emoji picker, select an emoji, send the message; the picker closes and returns focus to the input field for the next message.</verify>
     <issues>#1915</issues>
   </emoji_picker_send_behavior_req>
@@ -160,6 +265,7 @@
     <actor>A user inputting emoji or custom emoji in messages</actor>
     <action>Inserts emoji using keyboard input methods, views custom emoji with specific fonts, and sees appropriate emoji in reactions</action>
     <goal>Keyboard emoji insertion works, custom emoji fonts render, and the emoji picker suggests contextually appropriate emoji</goal>
+    <user_summary>Type emoji from your keyboard and see custom fonts render with smart suggestions.</user_summary>
     <verify>Use GKeyboard or similar to insert combined emoji like skin tone modifiers; the combined emoji insert as a single unit, not as separate characters. View custom emoji with custom fonts applied; fonts display using the custom font properties, not fallback substitutions. React to a message; suggested emoji match the message context rather than random choices.</verify>
     <issues>#194, #284, #285, #585, #2598, #12, #2594</issues>
   </custom_emoji_input_and_fonts_req>
@@ -167,6 +273,7 @@
     <actor>A user on iOS, Linux, or desktop platforms viewing and interacting with emoji and stickers</actor>
     <action>Views emoji in messages, sends stickers, and interacts with the emoji/sticker picker</action>
     <goal>See emoji and stickers at their intended shape and size on every platform, and pick a sticker without squinting at the thumbnails</goal>
+    <user_summary>See emoji and stickers at the right shape and size on any platform, with a picker that's easy to browse.</user_summary>
     <verify>On iOS, send a message with emoji; emoji display fully without cropping. On Linux, send stickers; they display without distortion or pixelation. Sticker selection window is large enough to display thumbnails clearly.</verify>
     <issues>#97, #951, #1659, #1663, #1956, #3322</issues>
   </render_emoji_and_stickers_across_platforms_req>

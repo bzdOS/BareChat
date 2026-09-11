@@ -19,6 +19,7 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
+import 'package:barechat/barechat/features/android_photo_picker.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
 import 'package:barechat/barechat/features/call_ringtone.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
@@ -109,6 +110,14 @@ void main(List<String> args) async {
   // silently goes stale on every version bump — see cliArgsResult above,
   // which already does this for --version.
   WidgetsFlutterBinding.ensureInitialized();
+  // REQ-MEDIA-039: opt into AndroidX's real Photo Picker contract for every
+  // "Photos & Videos" pick, on devices that have one, instead of always
+  // falling back to DocumentsUI's generic "Files" browser — see
+  // android_photo_picker.dart's own doc comment for the on-device
+  // root-cause this closes. Synchronous, cheap, and must run before any
+  // picker use, so it belongs this early rather than alongside the
+  // AppState()-dependent setup further down.
+  enableAndroidPhotoPicker();
   // Build provenance, first line in the log: see lib/config/build_info.dart
   // for why (a device pass once spent a long stretch debugging a stale
   // binary, with nothing available to reveal that it was stale).

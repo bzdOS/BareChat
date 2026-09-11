@@ -1552,11 +1552,62 @@
       gap used to describe for every recipient, on every platform. Any message already sent as raw
       HEIC before this pass (existing room history) is also unaffected by this fix — those events keep
       whatever mimetype they were originally sent with, and remain subject to the message_bubble.dart
-      error-message fix from the prior pass, not this one. Kept at "partial" rather than promoted to
-      "implemented", per this residual and per this sandbox's inherent inability to confirm genuine
-      on-device HEIC rendering on real Android/iOS hardware (see evidence). "Upload several images in
-      quick succession" performance (#2585/#2836) and "images of various sizes including 1280x800"
-      (#2474/#2497/#2492) were not specifically re-verified in this pass either way.</gap>
+      error-message fix from the prior pass, not this one. Kept at VERDICT="missing" rather than
+      promoted to "implemented" (correcting this paragraph's own stale "partial" wording — that
+      verdict value was retired project-wide; this entry's actual VERDICT attribute above has read
+      "missing" throughout), per this residual and per this sandbox's inherent inability to confirm
+      genuine on-device HEIC rendering on real Android/iOS hardware (see evidence). "Upload several
+      images in quick succession" performance (#2585/#2836) and "images of various sizes including
+      1280x800" (#2474/#2497/#2492) were not specifically re-verified in this pass either way.
+      Re-verified this pass (2026-09-09), per this ID's own prompt to check the triage claim against
+      the code rather than trust it: confirmed both real send paths still call `HeicTranscoder.
+      transcode` unconditionally for every sender platform (chat_view.dart:833-838 `_sendStaged`,
+      :3294-3299 `_sendMessage`'s single-staged-image branch — line numbers shifted slightly from a
+      prior pass's citation but the same two call sites, still un-gated by platform), so there is
+      exactly one transcode path and every sender genuinely reaches it — the triage's "only
+      Linux/Windows/web senders... remain" framing is accurate as far as it goes. Independently
+      re-confirmed the blocker is real and not something this project's existing dependencies can
+      close: (1) read flutter_image_compress-2.5.1's own pubspec.yaml directly (not assumed) —
+      its `flutter.plugin.platforms` key registers exactly android/ios/macos/web/ohos, genuinely
+      omitting linux and windows entirely, so `compressWithList` throws `MissingPluginException` on
+      either and `HeicTranscoder.transcode`'s catch-all correctly falls back to the original HEIC
+      bytes unchanged, exactly as designed; (2) checked whether *any* other already-resolved
+      dependency in this project's pubspec.lock could decode HEIC without a platform channel — the
+      `image` pub package (v4.3.0, added as a dev_dependency this pass for REQ-MEDIA-050, previously
+      only transitive) is the one general-purpose image codec already in this project's dependency
+      graph; its own decoder registry (lib/src/formats/: bmp/exr/gif/ico/jpeg/png/pnm/psd/pvr/tga/
+      tiff/webp) has no heic/heif decoder at all, and no other heic-capable package appears anywhere
+      in pubspec.lock — so Linux and Windows senders have no path to transcoding with anything this
+      project already depends on, not merely "a narrow edge case" left unimplemented by choice.
+      One correction to this pass's own prior framing, found by reading flutter_image_compress_web-
+      0.1.5+1's source directly rather than repeating the earlier "web has no HEIC decode" claim
+      unchecked: web is not quite in the same bucket as Linux/Windows. It DOES have a registered
+      platform implementation (`flutter_image_compress_web`, pubspec.lock, transitive), so a web
+      sender's call doesn't throw `MissingPluginException` the way Linux/Windows genuinely does —
+      its `resizeWithList` (compressor.dart:13-49) decodes via the browser's own native
+      `createImageBitmap` (through the `web` package's `toImageBitmap()` binding) and re-encodes via
+      `&lt;canvas&gt;.toDataUrl`, with no HEIC-specific rejection anywhere in that path (the `heic is not
+      support web` `UnimplementedError` in the same file's `CompressExt.type` getter only guards the
+      *output* format enum, never reached here since this app always requests
+      `CompressFormat.jpeg` output). Whether *decoding* HEIC input succeeds is therefore entirely up
+      to the browser engine's own image codecs, not this plugin: WebKit/Safari has native HEIC
+      decode (it's Apple's own format) and could genuinely succeed; Chromium and Firefox do not and
+      `createImageBitmap` throws there. Since `HeicTranscoder.transcode` already wraps the whole call
+      in try/catch and falls back to the original bytes on any failure (features/heic_transcoder.dart,
+      unchanged by this pass), this already-shipped code requires no further change for web either
+      way: a Safari-web sender may already get a genuine transcode today with zero extra work, and
+      every other browser silently falls back to exactly the pre-existing behavior. Net effect on
+      this entry: the residual gap is real and unavoidable with this project's current dependencies
+      for Linux/Windows specifically (an explicit, verified blocker, not a silent one) and is
+      browser-dependent — possibly already closed for some senders — on web, which is a narrower and
+      more accurate claim than "web has no HEIC decode." No `heic_native` (or any other
+      HEIC-capable package) has newly appeared in this project's pub cache/lockfile since the prior
+      pass's rejection of it as an unproven rendering-path dependency, so that call still stands
+      unrevisited. No code change made this pass for this residual: it is a genuine capability gap
+      in this project's dependencies for Linux/Windows, not an oversight, and the existing
+      best-effort/never-throws contract already behaves correctly (silent, harmless fallback) for
+      all three remaining platforms regardless of whether a given browser's decode happens to
+      succeed.</gap>
   </send_images_in_messages_req_audit>
   <send_files_in_messages_req_audit ID="REQ-CHAT-041" VERDICT="implemented">
     <evidence>lib/barechat/ui/chat_view.dart:365-377 (_pickFile) picks any file and sends it via _ctrl.sendMedia(..., 'm.file'); lib/barechat/ui/chat_view.dart:379-390 (_pickVideo) picks a video and sends via sendMedia(..., 'm.video'); lib/barechat/ui/chat_controller.dart:295-311 (sendMedia) uploads bytes then sends the m.file/m.video event. On the receiving side, lib/barechat/ui/widgets/message_bubble.dart:441-452 opens/downloads m.file attachments via launchUrl, and message_bubble.dart:722-741 renders a tappable play control (_openVideo) for m.video. No hardcoded "error sending" / placeholder-error text was found in message_bubble.dart for these types.</evidence>
@@ -1979,16 +2030,34 @@
       navigation logic ever sees it, OS-level behavior this app doesn't control and can't be
       exercised in `flutter test`).</gap>
   </timeline_layout_and_navigation_req_audit>
-  <back_gesture_keyboard_precedence_req_audit ID="REQ-CHAT-063" VERDICT="missing">
-    <evidence>No code anywhere in this app intercepts the Android system back gesture before the
-      OS's own keyboard-dismissal handling gets a chance to run — this is expected, since that
-      precedence is OS-level behavior negotiated between the IME and the activity's window,
-      before any Flutter-level `WillPopScope`/`PopScope`/back-button handler is even invoked.</evidence>
-    <gap>Requires a real Android device to observe: whether the system back gesture, pressed once
-      while the on-screen keyboard is visible in a chat, dismisses the keyboard only (leaving the
-      chat open) or closes the chat directly. Not exercisable in `flutter test` (a hosted, not
-      real-OS, test environment) or by static code reading, since the behavior is negotiated by
-      the Android IME/window manager outside this app's own control.</gap>
+  <back_gesture_keyboard_precedence_req_audit ID="REQ-CHAT-063" VERDICT="implemented">
+    <evidence>Live-confirmed on a real device (***REMOVED***, build 37ec5b5a6, code-identical to
+      current HEAD for this area — `git diff --stat 37ec5b5a6 34582f239 -- lib/ native/ android/`
+      is empty). No code in this app intercepts the back gesture before the OS's own
+      keyboard-dismissal handling runs (expected: that precedence is negotiated between the IME
+      and the activity's window, before any Flutter-level `PopScope` handler is invoked) — but
+      this pass went further than the prior static read and actually drove the real gesture on a
+      real device rather than reasoning about what "should" happen. Procedure: opened a real chat
+      room (`bc_large_room_test`) via `devctl.py --vm-service ... activate`, tapped the composer
+      to focus it (`adb shell dumpsys input_method` confirmed `mInputShown=true`), sent one
+      `input keyevent 4` (system back). Result observed from TWO independent signals, not one:
+      (a) `dumpsys input_method` flipped to `mInputShown=false` (keyboard genuinely dismissed);
+      (b) the REAL rendered semantics tree, read live over the Dart VM Service's
+      `ext.barechat.semantics` extension (`devctl.py find`) — not a source grep, per this
+      project's own ninth shape-of-self-deception lesson — still showed the composer
+      ('Message...', 'Прислать') on screen, i.e. the chat stayed open. A second back press was
+      then sent and the semantics tree changed to the room list ('Чаты (5)', the room row),
+      confirming the full expected precedence end to end: back #1 = dismiss keyboard only, back
+      #2 = leave the chat. Both directions falsified, not just the positive claimed. Honest scope
+      limit, not overclaimed: only the hardware/software back KEY (`input keyevent 4`) was
+      exercised, not a literal finger swipe from the screen edge (gesture navigation) — both
+      funnel into the same Android window/IME back-dispatch pipeline for this precedence
+      question, so this is not expected to differ, but a literal edge-swipe was not physically
+      reproduced this pass. Separately, this pass also newly confirmed (previously flagged
+      "unverified" in HANDOFF.md) that `devctl.py`'s VM-Service path — `find`/`activate`/`tree`
+      against the real semantics tree — works over `adb forward` on a real Android device, not
+      only on desktop platforms; the only wrinkle was an ambient `http_proxy` env var hijacking
+      the loopback connection, unrelated to the app or adb.</evidence>
   </back_gesture_keyboard_precedence_req_audit>
   <media_upload_and_format_support_req_audit ID="REQ-CHAT-049" VERDICT="implemented">
     <evidence>lib/barechat/features/image_download.dart:62-63 maps a received image/avif content-type to a .avif file extension when saving, so AVIF is at least recognized on the receiving/download path. A wallpaper feature already exists (predates this pass) at lib/barechat/ui/theme_settings.dart (`_pickWallpaper`, :123-151, `BCThemeSettings`) — note this makes the previously-recorded "no wallpaper feature exists" gap itself stale as of this pass, independent of the fixes below.

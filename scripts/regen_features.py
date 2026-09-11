@@ -16,6 +16,16 @@ Deliberately excludes partial/missing/unclear: "What's New" claims something
 works, and a partial requirement (evidence exists but a real gap remains) is not
 an honest "shipped" claim.
 
+Each <feature>'s description text comes from an OPTIONAL <user_summary> child
+tag on the requirement in requirements/map/<area>.xml when one has been
+authored — a short, present-tense, plain-language sentence a user would read as
+a feature announcement — falling back to polish(<goal> or <action>) when it
+hasn't (REQ-MISC-031: <goal>/<action> are QA/engineering acceptance clauses
+written for testers, not user-facing copy, and today only a small sample of
+requirements carries a <user_summary>; migrating the rest is ongoing content
+work, not a one-pass job — see requirements/audit/other.xml REQ-MISC-033 for
+the count still outstanding).
+
 Usage: python3 regen_features.py [--write]
 """
 import glob
@@ -91,6 +101,22 @@ def polish(desc):
     return desc
 
 
+def describe(el, action, goal):
+    """What's New copy for one requirement: prefer its own <user_summary> — a
+    short, present-tense, plain-language sentence an end user would read as a
+    feature announcement — and fall back to polish(goal or action) when the
+    requirement doesn't carry one yet (REQ-MISC-031: <goal>/<action> are
+    QA/engineering acceptance clauses, not user copy, and today only a small
+    hand-migrated sample of requirements has a <user_summary>). The fallback
+    path is byte-for-byte what shipped before this field existed, so adding
+    the tag to the schema and this preference is zero-visible-effect for every
+    requirement that doesn't use it yet."""
+    user_summary = (el.findtext('user_summary') or '').strip()
+    if user_summary:
+        return polish(user_summary)
+    return polish(goal or action)
+
+
 def esc(t):
     return (t or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
 
@@ -120,7 +146,7 @@ def main():
             ids = re.findall(r'#\d+', issues_text)
             features.append({
                 'tag': el.tag, 'area': area, 'title': title_from_tag(el.tag),
-                'desc': polish(goal or action), 'icon': bump_icon(f'{el.tag} {action} {goal}', area),
+                'desc': describe(el, action, goal), 'icon': bump_icon(f'{el.tag} {action} {goal}', area),
                 'issue': canonical_issue(ids) if ids else '',
                 # Provenance label for a requirement that did NOT come from the
                 # FluffyChat issue archive. Every requirement in the original

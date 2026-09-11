@@ -68,7 +68,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Scaffold(
-    appBar: AppBar(title: Tooltip(message: l10n.mediaPreferencesTooltip, child: Text(l10n.mediaAndDisplay))),
+    appBar: AppBar(title: Semantics(header: true, child: Tooltip(message: l10n.mediaPreferencesTooltip, child: Text(l10n.mediaAndDisplay)))),
     body: ListView(children: [
       Padding(
         padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
@@ -80,7 +80,7 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
           ),
         ),
       ),
-      ListTile(title: Text(l10n.messageFontSize), subtitle: Text('${_app.doubleOf('fontSize')}'), trailing: Slider(value: _app.doubleOf('fontSize'), min: 11, max: 22, onChanged: (v) => _app.setDouble('fontSize', v), divisions: 11), leading: const Icon(Icons.format_size)),
+      ListTile(title: Text(l10n.messageFontSize), subtitle: Text('${_app.doubleOf('fontSize')}'), trailing: SizedBox(width: 150, child: Slider(value: _app.doubleOf('fontSize'), min: 11, max: 22, onChanged: (v) => _app.setDouble('fontSize', v), divisions: 11)), leading: const Icon(Icons.format_size)),
       Tooltip(message: l10n.loadImagesAutomaticallyTooltip, child: SwitchListTile(title: Text(l10n.autoLoadImages), subtitle: const Text('FC #1747'), value: _app.boolOf('autoImages'), onChanged: (v) => _app.setBool('autoImages', v), secondary: const Icon(Icons.image))),
       Padding(
         padding: const EdgeInsets.only(left: 16, right: 16, top: 4),
@@ -121,9 +121,9 @@ class _BCMediaSettingsState extends State<BCMediaSettings> {
       ),
       SwitchListTile(title: Text(l10n.showLinkPreviews), subtitle: Text(l10n.showLinkPreviewsDescription), value: _app.boolOf('linkPreviews'), onChanged: (v) => _app.setBool('linkPreviews', v), secondary: const Icon(Icons.link)),
       SwitchListTile(title: Text(l10n.showImageCaptions), subtitle: Text(l10n.showImageCaptionsDescription), value: _app.boolOf('showCaptions'), onChanged: (v) => _app.setBool('showCaptions', v), secondary: const Icon(Icons.subtitles)),
-      ListTile(title: Text(l10n.stickerSize), subtitle: Text('${_app.doubleOf('stickerSize').toInt()}%'), trailing: Slider(value: _app.doubleOf('stickerSize'), min: 50, max: 150, onChanged: (v) => _app.setDouble('stickerSize', v), divisions: 10), leading: const Icon(Icons.auto_awesome)),
-      ListTile(title: Text(l10n.messagePreviewLines), subtitle: Text('${_app.doubleOf('previewLines').toInt()}'), trailing: Slider(value: _app.doubleOf('previewLines') == 0 ? 2 : _app.doubleOf('previewLines'), min: 1, max: 5, onChanged: (v) => _app.setDouble('previewLines', v), divisions: 4), leading: const Icon(Icons.subject)),
-      ListTile(title: Text(l10n.bubbleRadius), subtitle: Text('${_app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius')}'), trailing: Slider(value: _app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius'), min: 4, max: 20, onChanged: (v) => _app.setDouble('bubbleRadius', v), divisions: 8), leading: const Icon(Icons.rounded_corner)),
+      ListTile(title: Text(l10n.stickerSize), subtitle: Text('${_app.doubleOf('stickerSize').toInt()}%'), trailing: SizedBox(width: 150, child: Slider(value: _app.doubleOf('stickerSize'), min: 50, max: 150, onChanged: (v) => _app.setDouble('stickerSize', v), divisions: 10)), leading: const Icon(Icons.auto_awesome)),
+      ListTile(title: Text(l10n.messagePreviewLines), subtitle: Text('${_app.doubleOf('previewLines').toInt()}'), trailing: SizedBox(width: 150, child: Slider(value: _app.doubleOf('previewLines') == 0 ? 2 : _app.doubleOf('previewLines'), min: 1, max: 5, onChanged: (v) => _app.setDouble('previewLines', v), divisions: 4)), leading: const Icon(Icons.subject)),
+      ListTile(title: Text(l10n.bubbleRadius), subtitle: Text('${_app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius')}'), trailing: SizedBox(width: 150, child: Slider(value: _app.doubleOf('bubbleRadius') == 0 ? 12 : _app.doubleOf('bubbleRadius'), min: 4, max: 20, onChanged: (v) => _app.setDouble('bubbleRadius', v), divisions: 8)), leading: const Icon(Icons.rounded_corner)),
       Padding(
         padding: const EdgeInsets.only(left: 16, right: 16, top: 8),
         child: Text(

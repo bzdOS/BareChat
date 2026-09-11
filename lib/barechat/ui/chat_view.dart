@@ -729,6 +729,64 @@ mixin ChatMediaSender on BCChatViewState {
   Future<void> _pickMediaMulti() async {
     final files = await ImagePicker().pickMultipleMedia();
     if (files.isEmpty) return;
+    await _stagePickedMedia(files);
+  }
+
+  /// REQ-MEDIA-039: on Android, image_picker's own plugin persists a
+  /// picked file's path to its on-disk cache whenever the Dart-side call
+  /// that launched the pick is no longer around to receive the result --
+  /// which is exactly what happens if Android kills BareChat's whole
+  /// process while the user is still browsing the native picker Activity.
+  /// That's a real, common outcome on a memory-constrained device, and it
+  /// got *more* likely here specifically because of another effect this
+  /// same ID's audit found: a device with no dedicated Android Photo
+  /// Picker falls "Photos & Videos" back to the plain DocumentsUI "Files"
+  /// browser (image_picker's own generic `ACTION_GET_CONTENT` fallback,
+  /// `type("*/*")`, doesn't match the narrower `image/*`/`video/*`
+  /// intent-filter the system Photo Picker's own GET_CONTENT interception
+  /// registers under -- confirmed on-device via `adb logcat`'s
+  /// `ActivityTaskManager: START ... cmp=com.android.documentsui/.picker.
+  /// TrampolineActivity`), which is heavier and slower to browse than a
+  /// lightweight photo grid, giving Android more time and more reason to
+  /// reclaim BareChat's process in the background.
+  ///
+  /// Without calling `retrieveLostData()` on the next launch, that cached
+  /// result is simply never read back: the picker closes, the app
+  /// cold-starts back into this same room (REQ-PUSH-012's `activeRoomId`
+  /// restore), and the picked file is silently gone -- no exception, and
+  /// nothing in `adb logcat`, because nothing actually failed on
+  /// image_picker's side. This is called once per [BCChatViewController]
+  /// creation (from `initState`, alongside the other one-time recovery
+  /// this constructor already does) rather than from [_pickMediaMulti]
+  /// itself, since the whole point is recovering from a pick whose
+  /// *original* call site (and its whole Isolate) no longer exists.
+  Future<void> _recoverLostMediaPick() async {
+    try {
+      final response = await ImagePicker().retrieveLostData();
+      if (response.isEmpty || response.exception != null || !mounted) return;
+      final files = response.files ?? const <XFile>[];
+      final recovered = files.isNotEmpty
+          ? files
+          : (response.file != null ? [response.file!] : const <XFile>[]);
+      if (recovered.isEmpty) return;
+      await _stagePickedMedia(recovered);
+    } catch (e) {
+      // Best-effort recovery, same posture as _loadMemberAvatars above: a
+      // failure here just means a lost pick (if there even was one this
+      // launch) stays lost, same as before this fix existed — not worth an
+      // interruptive error, but worth a trace for whoever debugs this next.
+      debugPrint('ChatView: recovering a lost image_picker result failed: $e');
+    }
+  }
+
+  /// Shared staging logic for a batch of picked/recovered media files —
+  /// used by both a normal [_pickMediaMulti] pick and a
+  /// [_recoverLostMediaPick] recovery, so there is exactly one
+  /// implementation of "what happens to files once image_picker hands
+  /// them back," matching this mixin's existing "exactly one pipeline"
+  /// precedent for the send side ([_sendStaged]'s own doc comment).
+  Future<void> _stagePickedMedia(List<XFile> files) async {
+    if (files.isEmpty) return;
     // REQ-MEDIA-047: a single picked image (not a video, and not a batch)
     // gets staged for review — including an "Edit" (crop/rotate/filter)
     // option — the same way a pasted clipboard image already is, instead of
@@ -1329,6 +1387,19 @@ class BCChatViewController extends BCChatViewState
       _ctrl.startReply(widget.initialReplyTo!);
     }
     AppState().syncFromServer(widget.roomId);
+    // REQ-MEDIA-039: recover an image_picker pick that was in flight when
+    // Android killed this app's process — see _recoverLostMediaPick's own
+    // doc comment. Not gated to Android here: retrieveLostData() throws
+    // UnimplementedError on every other real platform, and
+    // _recoverLostMediaPick's own try/catch already absorbs that harmlessly
+    // (same cost either way — one throw/catch per chat screen open — and
+    // this way a test's fake ImagePickerPlatform can exercise the real
+    // initState call site on a non-Android test host, the same seam
+    // FoldState.startListeningForTest/SystemLongPress.fetchAndApply already
+    // establish for other Android-gated platform calls). Fire-and-forget:
+    // there is nothing to await it against — a normal fresh launch just
+    // gets back an empty response and this is a no-op.
+    unawaited(_recoverLostMediaPick());
     _scrollController.addListener(_onScroll);
     _textController.addListener(_onTextChanged);
     _backend.cancelRoomNotification(widget.roomId);
@@ -2202,7 +2273,7 @@ class BCChatViewController extends BCChatViewState
 
   /// Compact muted 'icon + count' unit used by the media summary line.
   Widget _mediaTypeChip(IconData icon, int count, String label) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Tooltip(
       message: label,
       child: Row(
@@ -2639,6 +2710,40 @@ class BCChatViewController extends BCChatViewState
     final index = (_searchMatchIndex - 1 + matches.length) % matches.length;
     _scrollToEvent(matches[index].id);
     setState(() => _searchMatchIndex = index);
+  }
+
+  /// REQ-FIND-016: shows the extra matches [ChatController.historyMatches]
+  /// found via the server's full-history search that aren't in the loaded
+  /// timeline yet — tapping one closes this sheet and hands the event id to
+  /// the SAME jump-to-context path a tapped matrix.to permalink or
+  /// notification already uses ([jumpToEvent]): it pages further back
+  /// (`_ctrl.loadMore()`) until that specific event is loaded, then scrolls
+  /// to and highlights it, exactly like any other "jump to a specific
+  /// message not currently on screen" action in this screen.
+  void _showHistoryMatches(List<BCSearchResult> results) {
+    final theme = Theme.of(context);
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetCtx) => SafeArea(
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: results.length,
+          itemBuilder: (itemCtx, i) {
+            final r = results[i];
+            return ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(r.body, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(r.sender, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+              onTap: () {
+                Navigator.of(sheetCtx).pop();
+                jumpToEvent(r.eventId);
+              },
+            );
+          },
+        ),
+      ),
+    );
   }
 
   /// Jump to the next message that mentions me, wrapping around to the first
@@ -3898,7 +4003,7 @@ class BCChatViewController extends BCChatViewState
                           style: TextStyle(
                             fontSize: 12,
                             fontStyle: FontStyle.italic,
-                            color: Theme.of(ctx).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -4095,16 +4200,42 @@ class BCChatViewController extends BCChatViewState
               tooltip: _joiningRoom ? l10n.chatViewJoiningEllipsis : l10n.chatViewRejoinRoomTooltip,
               onPressed: _joiningRoom ? null : _rejoinRoom,
             ),
-          IconButton(
-            icon: Icon(_isFavourite ? Icons.favorite : Icons.favorite_border,
-              color: _isFavourite ? theme.colorScheme.error : null),
+          Semantics(
+            button: true,
+            // REQ-THEME-036: this IconButton's own `tooltip:` sets only the
+            // SemanticsNode's `tooltip` field (screen-reader-reachable, per
+            // REQ-THEME-019) not its `label` field, so find.bySemanticsLabel
+            // and devctl activate could not reach it. excludeSemantics
+            // discards that auto-generated node and substitutes one real
+            // label, without touching the on-hover tooltip bubble (driven by
+            // IconButton's own tooltip: param, independent of the semantics
+            // tree) or keyboard focus/activation (a separate Focus system).
+            label: _isFavourite ? l10n.chatViewRemoveFromFavourites : l10n.chatViewAddToFavourites,
+            // excludeSemantics discards the descendant IconButton's own
+            // tooltip-field contribution too, so it must be restated here
+            // to not silently drop it for screen readers.
             tooltip: _isFavourite ? l10n.chatViewRemoveFromFavourites : l10n.chatViewAddToFavourites,
-            onPressed: _toggleFavourite,
+            excludeSemantics: true,
+            child: IconButton(
+              icon: Icon(_isFavourite ? Icons.favorite : Icons.favorite_border,
+                color: _isFavourite ? theme.colorScheme.error : null),
+              tooltip: _isFavourite ? l10n.chatViewRemoveFromFavourites : l10n.chatViewAddToFavourites,
+              onPressed: _toggleFavourite,
+            ),
           ),
-          IconButton(
-            icon: Icon(_headerExpanded ? Icons.expand_less : Icons.expand_more),
+          Semantics(
+            button: true,
+            // REQ-THEME-036: the tooltip carries the "(Ctrl+H)" shortcut,
+            // worth keeping on hover, so the label is the clean action name
+            // rather than the tooltip text verbatim.
+            label: _headerExpanded ? l10n.chatViewCollapseHeaderLabel : l10n.chatViewExpandHeaderLabel,
             tooltip: _headerExpanded ? l10n.chatViewCollapseHeaderTooltip : l10n.chatViewExpandHeaderTooltip,
-            onPressed: () => setState(() => _headerExpanded = !_headerExpanded),
+            excludeSemantics: true,
+            child: IconButton(
+              icon: Icon(_headerExpanded ? Icons.expand_less : Icons.expand_more),
+              tooltip: _headerExpanded ? l10n.chatViewCollapseHeaderTooltip : l10n.chatViewExpandHeaderTooltip,
+              onPressed: () => setState(() => _headerExpanded = !_headerExpanded),
+            ),
           ),
           if (c.selectionMode)
             IconButton(
@@ -4250,53 +4381,100 @@ class BCChatViewController extends BCChatViewState
               height: 24,
               child: VerticalDivider(width: 12),
             ),
-          IconButton(
-            icon: Icon(c.selectionMode ? Icons.close : Icons.checklist),
+          Semantics(
+            button: true,
+            // REQ-THEME-036: no keyboard shortcut in either tooltip text, so
+            // the label reuses the same words the tooltip already shows.
+            label: c.selectionMode ? l10n.chatViewExitSelectionLabel : l10n.chatViewSelectMessagesTooltip,
             tooltip: c.selectionMode ? l10n.chatViewExitSelectionTooltip : l10n.chatViewSelectMessagesTooltip,
-            onPressed: () {
-              setState(() {
-                c.selectionMode = !c.selectionMode;
-                c.selected.clear();
-              });
-              _focusNode.requestFocus();
-            },
+            excludeSemantics: true,
+            child: IconButton(
+              icon: Icon(c.selectionMode ? Icons.close : Icons.checklist),
+              tooltip: c.selectionMode ? l10n.chatViewExitSelectionTooltip : l10n.chatViewSelectMessagesTooltip,
+              onPressed: () {
+                setState(() {
+                  c.selectionMode = !c.selectionMode;
+                  c.selected.clear();
+                });
+                _focusNode.requestFocus();
+              },
+            ),
           ),
-          IconButton(
-            icon: Icon(c.searchMode ? Icons.close : Icons.search),
+          Semantics(
+            button: true,
+            // REQ-THEME-036: the tooltip stays "Search (Ctrl+F)" in both
+            // states (pre-existing, out of this requirement's scope), but
+            // the label tracks the icon's actual current action.
+            label: c.searchMode ? l10n.chatViewCloseSearchLabel : l10n.chatViewSearchMessagesTooltip2,
             tooltip: l10n.chatViewSearchCtrlFTooltip,
-            onPressed: () {
-              final hadQuery = c.searchMode && c.searchQuery.isNotEmpty;
-              if (c.searchMode) _searchCtrl.clear();
-              c.toggleSearch();
-              if (hadQuery) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.chatViewSearchCleared)),
-                );
-              }
-            },
+            excludeSemantics: true,
+            child: IconButton(
+              icon: Icon(c.searchMode ? Icons.close : Icons.search),
+              tooltip: l10n.chatViewSearchCtrlFTooltip,
+              onPressed: () {
+                final hadQuery = c.searchMode && c.searchQuery.isNotEmpty;
+                if (c.searchMode) _searchCtrl.clear();
+                c.toggleSearch();
+                if (hadQuery) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.chatViewSearchCleared)),
+                  );
+                }
+              },
+            ),
           ),
-          IconButton(icon: const Icon(Icons.phone), tooltip: l10n.voiceCall, onPressed: () {
-            _confirmAndStartCall(video: false);
-          }),
-          IconButton(icon: const Icon(Icons.videocam), tooltip: l10n.videoCall, onPressed: () {
-            _confirmAndStartCall(video: true);
-          }),
-          IconButton(icon: const Icon(Icons.refresh), tooltip: l10n.chatViewRefreshMessagesTooltip, onPressed: () {
-            _ctrl.loadMessages();
-            _ctrl.loadRoomInfo();
-          }),
-          IconButton(
-            icon: const Icon(Icons.person_outline),
+          Semantics(
+            button: true,
+            label: l10n.voiceCall,
+            tooltip: l10n.voiceCall,
+            excludeSemantics: true,
+            child: IconButton(icon: const Icon(Icons.phone), tooltip: l10n.voiceCall, onPressed: () {
+              _confirmAndStartCall(video: false);
+            }),
+          ),
+          Semantics(
+            button: true,
+            label: l10n.videoCall,
+            tooltip: l10n.videoCall,
+            excludeSemantics: true,
+            child: IconButton(icon: const Icon(Icons.videocam), tooltip: l10n.videoCall, onPressed: () {
+              _confirmAndStartCall(video: true);
+            }),
+          ),
+          Semantics(
+            button: true,
+            // REQ-THEME-036: tooltip carries "(Ctrl+R)"; label drops it.
+            label: l10n.chatViewRefreshMessagesLabel,
+            tooltip: l10n.chatViewRefreshMessagesTooltip,
+            excludeSemantics: true,
+            child: IconButton(icon: const Icon(Icons.refresh), tooltip: l10n.chatViewRefreshMessagesTooltip, onPressed: () {
+              _ctrl.loadMessages();
+              _ctrl.loadRoomInfo();
+            }),
+          ),
+          Semantics(
+            button: true,
+            label: l10n.chatViewCopyMyUserIdTooltip,
             tooltip: l10n.chatViewCopyMyUserIdTooltip,
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              await Clipboard.setData(ClipboardData(text: _backend.userId ?? ''));
-              messenger.showSnackBar(
-                SnackBar(content: Text(l10n.memberListUserIdCopied)),
-              );
-            },
+            excludeSemantics: true,
+            child: IconButton(
+              icon: const Icon(Icons.person_outline),
+              tooltip: l10n.chatViewCopyMyUserIdTooltip,
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                await Clipboard.setData(ClipboardData(text: _backend.userId ?? ''));
+                messenger.showSnackBar(
+                  SnackBar(content: Text(l10n.memberListUserIdCopied)),
+                );
+              },
+            ),
           ),
-          PopupMenuButton<String>(
+          Semantics(
+            button: true,
+            label: l10n.chatViewRoomOptionsTooltip,
+            tooltip: l10n.chatViewRoomOptionsTooltip,
+            excludeSemantics: true,
+            child: PopupMenuButton<String>(
             tooltip: l10n.chatViewRoomOptionsTooltip,
             onSelected: (v) {
               switch (v) {
@@ -4519,6 +4697,7 @@ class BCChatViewController extends BCChatViewState
                 ),
               ),
             ],
+            ),
           ),
     ];
     return Focus(
@@ -5076,7 +5255,7 @@ class BCChatViewController extends BCChatViewState
         },
         child: Scaffold(
       appBar: AppBar(
-        title: c.selectionMode
+        title: Semantics(header: true, child: c.selectionMode
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -5126,7 +5305,7 @@ class BCChatViewController extends BCChatViewState
                   shape: BoxShape.circle,
                   color: _syncOnline
                       ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.35),
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -5192,7 +5371,7 @@ class BCChatViewController extends BCChatViewState
                     child: Text(l10n.chatViewDirectMessage,
                       style: TextStyle(
                         fontSize: 10,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontStyle: FontStyle.italic,
                       )),
                   ),
@@ -5204,7 +5383,7 @@ class BCChatViewController extends BCChatViewState
                     child: Text(l10n.chatViewLeftRoomLabel,
                       style: TextStyle(
                         fontSize: 10,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontStyle: FontStyle.italic,
                       )),
                   ),
@@ -5256,7 +5435,11 @@ class BCChatViewController extends BCChatViewState
                 ],
                 if (_newCount > 0) ...[
                   const SizedBox(width: 6),
-                  Container(
+                  // REQ-THEME-040: this pill's count changes as new messages
+                  // arrive without the user re-requesting it — liveRegion
+                  // announces the change instead of requiring the user to
+                  // go looking for it.
+                  Semantics(liveRegion: true, child: Container(
                     decoration: BoxDecoration(
                       color: Theme.of(context).colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(12),
@@ -5306,7 +5489,7 @@ class BCChatViewController extends BCChatViewState
                         ),
                       ],
                     ),
-                  ),
+                  )),
                 ],
                 if (c.searchMode) ...[
                   const SizedBox(width: 6),
@@ -5415,14 +5598,16 @@ class BCChatViewController extends BCChatViewState
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
                         ),
                       )),
                     ))),
                   ),
                 if (c.typingUserIds.isNotEmpty)
-                  Tooltip(
+                  // REQ-THEME-040: who's-typing changes without the user
+                  // re-requesting it — announce it via a live region.
+                  Semantics(liveRegion: true, child: Tooltip(
                     message: l10n.chatViewTypingTooltip(c.typingUserIds.join(', ')),
                     // REQ-CHAT-059: an animated "..." (BCTypingDots) replaces
                     // the old static ellipsis so the indicator visibly
@@ -5438,7 +5623,7 @@ class BCChatViewController extends BCChatViewState
                         BCTypingDots(style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
-                  )
+                  ))
                 else if (c.roomTopic != null && c.roomTopic!.isNotEmpty)
                   Tooltip(
                     message: l10n.chatViewTapToViewFullTopic,
@@ -5496,7 +5681,7 @@ class BCChatViewController extends BCChatViewState
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         )),
                       ))),
@@ -5518,7 +5703,7 @@ class BCChatViewController extends BCChatViewState
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         )),
                       ))),
@@ -5545,7 +5730,7 @@ class BCChatViewController extends BCChatViewState
            ],
          ),
          ),
-         ),
+         )),
         // REDACTED-52: this AppBar's custom `leading` Row carries THREE
         // controls (back, spaces-jump REQ-ROOM-010, room avatar) ≈ 132dp at
         // the default chatAvatarSize — but AppBar clamps its leading slot to
@@ -5556,10 +5741,18 @@ class BCChatViewController extends BCChatViewState
         // slot for what it actually holds instead of draining it).
         leadingWidth: roomHeaderLeadingWidth,
         leading: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
+          Semantics(
+            button: true,
+            // REQ-THEME-036: no shortcut text to preserve, so the label
+            // reuses the tooltip's own words.
+            label: l10n.chatViewShortcutBackToRooms,
             tooltip: l10n.chatViewShortcutBackToRooms,
-            onPressed: () => context.go('/bc/rooms'),
+            excludeSemantics: true,
+            child: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              tooltip: l10n.chatViewShortcutBackToRooms,
+              onPressed: () => context.go('/bc/rooms'),
+            ),
           ),
           // REQ-ROOM-010: a dedicated, always-available way back to the
           // Spaces view from any room — unlike the plain back button above
@@ -5568,13 +5761,19 @@ class BCChatViewController extends BCChatViewState
           // regardless of what that was. AppState.requestFilterJump lets
           // the already-mounted BCChatList (never disposed while a room is
           // open on top of it) react to this the moment it's raised.
-          IconButton(
-            icon: const Icon(Icons.folder_outlined),
+          Semantics(
+            button: true,
+            label: l10n.chatViewSpacesTooltip,
             tooltip: l10n.chatViewSpacesTooltip,
-            onPressed: () {
-              AppState().requestFilterJump('spaces');
-              context.go('/bc/rooms');
-            },
+            excludeSemantics: true,
+            child: IconButton(
+              icon: const Icon(Icons.folder_outlined),
+              tooltip: l10n.chatViewSpacesTooltip,
+              onPressed: () {
+                AppState().requestFilterJump('spaces');
+                context.go('/bc/rooms');
+              },
+            ),
           ),
           Tooltip(
             message: l10n.chatViewOpenRoomSettingsTooltip,
@@ -5685,6 +5884,36 @@ class BCChatViewController extends BCChatViewState
                 ),
               ),
             ),
+          // REQ-MISC-026: the timeline below was recovered from the local
+          // event cache because the live /messages fetch failed (e.g.
+          // offline) — say so, rather than letting it look like an
+          // ordinary, fully up-to-date load. Low-emphasis (not the error
+          // color used for the tombstone banner above): this is a
+          // successful, if stale, load, not a failure.
+          if (c.showingCachedMessages && c.events.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.cloud_off, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.chatViewShowingCachedMessages,
+                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (!c.isEncrypted && !_unencryptedBannerDismissed)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -5761,7 +5990,7 @@ class BCChatViewController extends BCChatViewState
                 style: TextStyle(
                   fontSize: 11,
                   fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -5773,7 +6002,7 @@ class BCChatViewController extends BCChatViewState
                 style: TextStyle(
                   fontSize: 11,
                   fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -5785,9 +6014,44 @@ class BCChatViewController extends BCChatViewState
                 style: TextStyle(
                   fontSize: 11,
                   fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            ),
+          // REQ-FIND-016: the local search above only ever covers the
+          // currently-loaded page(s) of timeline. This row surfaces what
+          // the server's own full-history search additionally found —
+          // never shown for an encrypted room (ChatController.isEncrypted;
+          // see historyMatches's own doc comment for why) — and degrades to
+          // nothing at all, not an error, when the homeserver doesn't
+          // support server-side search.
+          if (c.searchMode && c.searchQuery.isNotEmpty && !c.isEncrypted)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+              child: c.historySearchLoading
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 10, height: 10,
+                          child: CircularProgressIndicator(strokeWidth: 1.5, color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.chatViewSearchingHistory,
+                          style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    )
+                  : c.historyMatches.isNotEmpty
+                      ? InkWell(
+                          onTap: () => _showHistoryMatches(c.historyMatches),
+                          child: Text(
+                            l10n.chatViewHistoryMatchesCount(c.historyMatches.length),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, decoration: TextDecoration.underline, color: theme.colorScheme.primary),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
             ),
           Expanded(
             child: Stack(
@@ -5854,7 +6118,7 @@ class BCChatViewController extends BCChatViewState
                                   l10n.chatViewInviteSomeoneToJoin,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -5908,7 +6172,7 @@ class BCChatViewController extends BCChatViewState
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontStyle: FontStyle.italic,
-                                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
@@ -6090,7 +6354,7 @@ class BCChatViewController extends BCChatViewState
                                   child: Icon(
                                     Icons.lock_outline,
                                     size: 10,
-                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
@@ -6245,7 +6509,10 @@ class BCChatViewController extends BCChatViewState
             ),
           ),
           if (c.typingUserIds.isNotEmpty)
-            Padding(
+            // REQ-THEME-040: same live-region reasoning as the app-bar
+            // subtitle instance above — this text changes without the user
+            // re-requesting it.
+            Semantics(liveRegion: true, child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               // REQ-CHAT-059: animated dots (BCTypingDots), same reasoning as
               // the app-bar subtitle instance above.
@@ -6261,7 +6528,7 @@ class BCChatViewController extends BCChatViewState
                   BCTypingDots(style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic)),
                 ],
               ),
-            ),
+            )),
           if (_mentionResults.isNotEmpty || _emojiSuggestions.isNotEmpty)
             Container(
               height: 120,
@@ -6303,7 +6570,9 @@ class BCChatViewController extends BCChatViewState
             builder: (context, _) {
               final scheduled = AppState().scheduledSend.forRoom(widget.roomId);
               if (scheduled.isEmpty) return const SizedBox.shrink();
-              return Container(
+              // REQ-THEME-040: the pending count changes as messages are
+              // scheduled/sent/cancelled without the user re-requesting it.
+              return Semantics(liveRegion: true, child: Container(
                 color: theme.colorScheme.surfaceContainerHighest,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 child: Row(children: [
@@ -6323,7 +6592,7 @@ class BCChatViewController extends BCChatViewState
                     child: Text(l10n.chatViewManage),
                   ),
                 ]),
-              );
+              ));
             },
           ),
           // REQ-CHAT-046/REQ-MISC-006: visible affordance (+ manual stop)
@@ -6394,7 +6663,7 @@ class BCChatViewController extends BCChatViewState
                         l10n.chatViewEnterToSendHint,
                         style: TextStyle(
                           fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -6406,7 +6675,7 @@ class BCChatViewController extends BCChatViewState
                       Tooltip(
                         message: l10n.chatViewDraftKeptTooltip,
                         child: Icon(Icons.save_outlined, size: 13,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                          color: theme.colorScheme.onSurfaceVariant),
                       ),
                       const SizedBox(width: 6),
                       Tooltip(
@@ -6417,7 +6686,7 @@ class BCChatViewController extends BCChatViewState
                             fontSize: 11,
                             color: _textController.text.length > 800
                                 ? Colors.amber
-                                : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                                : theme.colorScheme.onSurfaceVariant,
                             fontStyle: FontStyle.italic,
                           ),
                         ),
@@ -6427,7 +6696,7 @@ class BCChatViewController extends BCChatViewState
                         l10n.backupWordCount(_composerWordCount),
                         style: TextStyle(
                           fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -6468,12 +6737,12 @@ class BCChatViewController extends BCChatViewState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.lock_outline, size: 12,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                          color: theme.colorScheme.onSurfaceVariant),
                         const SizedBox(width: 4),
                         Text(l10n.encrypted,
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurfaceVariant,
                             fontStyle: FontStyle.italic,
                           ),
                         ),
@@ -6536,7 +6805,7 @@ class BCChatViewController extends BCChatViewState
                       l10n.chatViewMessagesYesterday(_yesterdayCount),
                       style: TextStyle(
                         fontSize: 11,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -6548,7 +6817,7 @@ class BCChatViewController extends BCChatViewState
                       l10n.chatViewMessagesInRoom(_roomMessageCount),
                       style: TextStyle(
                         fontSize: 11,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        color: theme.colorScheme.onSurfaceVariant,
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -6562,7 +6831,7 @@ class BCChatViewController extends BCChatViewState
                         _lastActivityLabel!,
                         style: TextStyle(
                           fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                          color: theme.colorScheme.onSurfaceVariant,
                           fontStyle: FontStyle.italic,
                         ),
                       ),
@@ -6579,7 +6848,7 @@ class BCChatViewController extends BCChatViewState
                           l10n.chatViewExportChatHint,
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurfaceVariant,
                             fontStyle: FontStyle.italic,
                             decoration: TextDecoration.underline,
                           ),
@@ -6600,7 +6869,7 @@ class BCChatViewController extends BCChatViewState
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurfaceVariant,
                             fontStyle: FontStyle.italic,
                             decoration: TextDecoration.underline,
                           ),
@@ -6657,7 +6926,9 @@ class BCChatViewController extends BCChatViewState
               ),
             ),
           if (!_syncOnline && !_ctrl.loading)
-            Padding(
+            // REQ-THEME-040: sync status flips between this and the
+            // "synced" line below without the user re-requesting it.
+            Semantics(liveRegion: true, child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -6673,9 +6944,11 @@ class BCChatViewController extends BCChatViewState
                   ),
                 ),
               ),
-            ),
+            )),
           if (_syncOnline && _lastSyncAt != null)
-            Padding(
+            // REQ-THEME-040: same live-region reasoning as the offline
+            // line above.
+            Semantics(liveRegion: true, child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -6683,12 +6956,12 @@ class BCChatViewController extends BCChatViewState
                   l10n.chatViewSyncedJustNow,
                   style: TextStyle(
                     fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    color: theme.colorScheme.onSurfaceVariant,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
               ),
-            ),
+            )),
           if (_joiningRoom)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -6779,7 +7052,7 @@ class BCChatViewController extends BCChatViewState
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 11,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color: theme.colorScheme.onSurfaceVariant,
                   fontStyle: FontStyle.italic,
                 ),
               ),

@@ -75,12 +75,18 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # Generated files. Annotated here rather than carrying an inline header,
 # because the generator that produces them would drop that header on its next
 # run — scripts/regen_features.py for requirements/features.xml, tool/gen.dart
-# for lib/barechat/generated/**, and scripts/ffi_autogen.py for autogen.rs.
+# for lib/barechat/generated/**, scripts/ffi_autogen.py for autogen.rs, and
+# (REQ-PLAT-060) flatpak/vendor/generate.sh's own generators — a JSON source
+# list has no comment syntax to carry a header in, and the Cargo.lock snapshot
+# is `cargo generate-lockfile` output verbatim, which would strip one too.
 [[annotations]]
 path = [
     "lib/barechat/generated/**",
     "native/barechat_core/src/autogen.rs",
-    "requirements/features.xml"
+    "requirements/features.xml",
+    "flatpak/vendor/cargo-sources.json",
+    "flatpak/vendor/pubspec-sources.json",
+    "flatpak/vendor/barechat_core-Cargo.lock"
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"

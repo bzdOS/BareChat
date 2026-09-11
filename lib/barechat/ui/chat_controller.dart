@@ -248,6 +248,15 @@ class ChatController extends ChangeNotifier {
   /// happened. Cleared on the next successful load.
   String? loadError;
 
+  /// REQ-MISC-026: true when [events] came from the local event cache
+  /// because the live `/messages` fetch failed (e.g. offline) rather than
+  /// a genuine sync. Distinct from [loadError]: this is a *successful*
+  /// load whose content may be stale, not a failure. Lets the view tell the
+  /// user the timeline shown is locally-cached history rather than silently
+  /// presenting it as an ordinary, fully up-to-date load. Cleared the next
+  /// time a live load succeeds.
+  bool showingCachedMessages = false;
+
   // ── composer / actions ───────────────────────────────────────────
   BCEvent? replyTo;
   BCEvent? editing;
@@ -255,6 +264,24 @@ class ChatController extends ChangeNotifier {
   final Set<String> selected = {};
   String searchQuery = '';
   bool searchMode = false;
+
+  /// REQ-FIND-016: extra matches for [searchQuery] found via the server's
+  /// full-history `/search` endpoint (barechat_search_messages) that are
+  /// NOT already covered by the existing, synchronous [filterSearchResults]
+  /// pass over the currently-loaded [events] — i.e. genuinely off-screen
+  /// history, exactly the gap REQ-FIND-001's own evidence named ("Search
+  /// runs synchronously over already-loaded messages"). Populated
+  /// (debounced) by [setSearch]; always empty for an encrypted room, since
+  /// Matrix's server-side search only ever sees ciphertext there (see that
+  /// FFI function's own doc comment) — the local, loaded-timeline search
+  /// stays the only search an encrypted room gets. Also stays empty (not an
+  /// error) when the homeserver doesn't implement server-side search at all
+  /// — a real, confirmed limitation of some homeservers (this project's own
+  /// real test homeserver among them), not a reason to interrupt or scare-
+  /// message the local search that already works regardless.
+  List<BCSearchResult> historyMatches = [];
+  bool historySearchLoading = false;
+  Timer? _historySearchDebounce;
 
   /// REQ-E2EE-010: self-destruct timer armed for the next outgoing plain
   /// text message(s). Deliberately sticky rather than one-shot — like
@@ -549,6 +576,7 @@ class ChatController extends ChangeNotifier {
       }
       hasMore = result.end.isNotEmpty;
       nextToken = result.end;
+      showingCachedMessages = result.fromCache;
       loading = false;
       loadingMore = false;
       loadError = null;
@@ -1489,19 +1517,72 @@ class ChatController extends ChangeNotifier {
 
   void setSearch(String q) {
     searchQuery = q;
+    _scheduleHistorySearch(q);
     notifyListeners();
   }
 
   /// Toggle search mode (clears query when closing).
   void toggleSearch() {
     searchMode = !searchMode;
-    if (!searchMode) searchQuery = '';
+    if (!searchMode) {
+      searchQuery = '';
+      _cancelHistorySearch();
+    }
     notifyListeners();
   }
 
   void clearSearch() {
     searchQuery = '';
     searchMode = false;
+    _cancelHistorySearch();
+    notifyListeners();
+  }
+
+  void _cancelHistorySearch() {
+    _historySearchDebounce?.cancel();
+    _historySearchDebounce = null;
+    historyMatches = [];
+    historySearchLoading = false;
+  }
+
+  /// REQ-FIND-016: debounced (400ms, matching this app's other live-filter
+  /// search boxes, e.g. chat_list.dart's own room search) call into the
+  /// server-side `/search` endpoint. The FFI call itself
+  /// (barechat_search_messages) searches every joined room — it has no
+  /// per-room parameter, deliberately (see that function's own doc comment)
+  /// — so [_runHistorySearch] filters its results down to this room itself.
+  void _scheduleHistorySearch(String query) {
+    _historySearchDebounce?.cancel();
+    historyMatches = [];
+    if (query.trim().isEmpty || isEncrypted) {
+      historySearchLoading = false;
+      return;
+    }
+    historySearchLoading = true;
+    _historySearchDebounce = Timer(const Duration(milliseconds: 400), () => _runHistorySearch(query));
+  }
+
+  Future<void> _runHistorySearch(String query) async {
+    final loadedIds = events.map((e) => e.id).toSet();
+    try {
+      final results = await _backend.searchMessages(query);
+      // A debounced call can resolve after the query moved on again, or
+      // after search was closed entirely — never apply a stale result set.
+      if (query != searchQuery || !searchMode) return;
+      historyMatches = results
+          .where((r) => r.roomId == roomId && !loadedIds.contains(r.eventId))
+          .toList();
+    } catch (e) {
+      // Some homeservers don't implement server-side search at all —
+      // confirmed live against this project's own real test homeserver,
+      // which returns M_UNRECOGNIZED for /search — and that's a homeserver
+      // capability gap, not a reason to break or scare-message the
+      // existing, already-working local search over loaded messages.
+      debugPrint('REQ-FIND-016: server-side history search unavailable: $e');
+      if (query != searchQuery || !searchMode) return;
+      historyMatches = [];
+    }
+    historySearchLoading = false;
     notifyListeners();
   }
 
@@ -1526,6 +1607,7 @@ class ChatController extends ChangeNotifier {
   void dispose() {
     _syncSub?.cancel();
     _selfDestructTicker?.cancel();
+    _historySearchDebounce?.cancel();
     super.dispose();
   }
 }

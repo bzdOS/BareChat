@@ -42,6 +42,17 @@ class BCLongPress extends StatelessWidget {
   final VoidCallback? onDoubleTap;
   final GestureTapDownCallback? onSecondaryTapDown;
   final HitTestBehavior behavior;
+  /// REQ-THEME-037: this widget's own `Semantics` wrapper below carries
+  /// whatever tap/longPress actions are wired up, but until this was added
+  /// it never carried a `label` — so every real caller produced its own,
+  /// genuinely separate actionable SemanticsNode (this one, not merged with
+  /// [child]'s own already-labeled content) with no name of its own.
+  /// Invisible to REQ-THEME-036's original capture because that measurement
+  /// never built a single populated message (its test room had no history);
+  /// caught here by scrolling a real, populated timeline. Null preserves the
+  /// exact prior (unlabeled) behavior for any caller that hasn't been
+  /// updated yet.
+  final String? semanticLabel;
 
   const BCLongPress({
     super.key,
@@ -51,6 +62,7 @@ class BCLongPress extends StatelessWidget {
     this.onDoubleTap,
     this.onSecondaryTapDown,
     this.behavior = HitTestBehavior.opaque,
+    this.semanticLabel,
   });
 
   @override
@@ -85,8 +97,24 @@ class BCLongPress extends StatelessWidget {
     }
 
     return Semantics(
+      label: semanticLabel,
       onLongPress: onLongPress != null ? _onLongPress : null,
-      child: RawGestureDetector(behavior: behavior, gestures: gestures, child: child),
+      onTap: onTap,
+      // REQ-THEME-037: RawGestureDetector, left at its default, ALSO builds
+      // its own automatic `_GestureSemantics` node describing the same
+      // tap/longPress actions this outer Semantics already declares
+      // explicitly — a real, separate, unlabeled SemanticsNode (confirmed
+      // via a live semantics-tree dump, not assumed), invisible to
+      // REQ-THEME-036's original capture only because that measurement's
+      // test room had no messages to build one of. Since every action it
+      // would contribute is already declared above, excluding it loses
+      // nothing and removes the duplicate unnamed node.
+      child: RawGestureDetector(
+        behavior: behavior,
+        gestures: gestures,
+        excludeFromSemantics: true,
+        child: child,
+      ),
     );
   }
 

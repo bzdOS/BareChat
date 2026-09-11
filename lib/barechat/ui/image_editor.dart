@@ -116,7 +116,7 @@ class _BCImageEditorState extends State<BCImageEditor> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.editImage),
+        title: Semantics(header: true, child: Text(l10n.editImage)),
         actions: [
           Tooltip(
             message: l10n.rotate90Degrees,

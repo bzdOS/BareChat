@@ -46,6 +46,19 @@ SKIP_PREFIXES = (
     'target/', 'build/', '.dart_tool/', 'ios/Pods/', 'android/.gradle/',
     'integration_test/synapse/', 'scripts/authtest/', 'scripts/emojitiming/',
     'scripts/verify-req-plat-007-keyring-corruption/',
+    # Agent definitions under .claude/agents/ are guidance for automated agents
+    # working on THIS host, and their value is largely the absolute paths they
+    # name -- where the Flutter SDK, the cargo registry and the pub cache
+    # actually live here. That is a real tension with this checker rather than a
+    # false positive: the paths genuinely do not generalise to another machine.
+    # It is resolved in the checker rather than in the file because the
+    # alternative is worse and is itself a documented failure in this project: a
+    # tilde does not expand inside quotes, so a `~/.cargo/...` path in an agent
+    # prompt silently returns nothing, and the agent responds by widening its
+    # search — which is the exact behaviour the absolute-path rule exists to
+    # prevent. Scoped to agents/ only, so a leak in any other .claude/ file
+    # (settings, hooks) is still caught.
+    '.claude/agents/',
 )
 # Fake-by-design values: a throwaway local Synapse's password is not a
 # credential, and /home/me is not anyone's home directory.
@@ -67,6 +80,42 @@ FIXTURE_VALUES = (
     # check exists to catch.
     'e2ee-backup-race-pw-1!',
     'e2ee-sas-race-pw-1!',
+    # REDACTED-160's cross-signing/recovery-reset acceptance example
+    # (native/barechat_core/examples/REDACTED_160.rs) and the Phase A two-process
+    # harness (tool/harness/phase1_e2ee.dart). Same disposable homeserver and
+    # same throwaway accounts as the entries above; both files were committed in
+    # 8b4203c33 precisely so those results stop being reproducible on one
+    # machine only, and both were flagged the moment they entered git.
+    'e2ee-p160-pw-1!',
+    'pw-123456',
+    # REQ-E2EE-021/024's zero-recipient-device live test, same disposable
+    # homeserver and same `bc_`-prefixed throwaway accounts again. Matched as a
+    # family prefix because that test uses a numbered password per scenario
+    # (-pw-1!, -pw-2!, ...) and adding a line here per scenario would mean this
+    # gate goes red every time someone adds a case to a test that is already
+    # exempt. Matching is substring, so the prefix is enough. It is still far
+    # narrower than exempting a path: a real credential in the same file is
+    # caught unless someone deliberately names it after this test.
+    'e2ee-zero-recipient-pw-',
+    # REQ-FIND-016's live search-FFI acceptance test, same disposable
+    # homeserver and same throwaway-account pattern as the entries above.
+    'search-ffi-pw-',
+    # REQ-E2EE-025's no-olm-session live acceptance test, same disposable
+    # homeserver and same throwaway-account pattern as the entries above.
+    'e2ee-no-olm-pw-',
+    # REQ-ROOM-035's FC #267 story-room-ownership live acceptance test, same
+    # disposable homeserver and same throwaway-account pattern as the entries
+    # above.
+    'story-owner-fc267-pw-',
+    # REQ-ROOM-044's room-type-classification live acceptance test, same
+    # disposable homeserver and same throwaway-account pattern as the entries
+    # above.
+    'story-roomtype-defect-pw-',
+    # REQ-ROOM-044's presence-based marker fix live acceptance tests (story
+    # room and space room sides), same disposable homeserver and same
+    # throwaway-account pattern as the entries above.
+    'story-marker-req044-pw-',
+    'space-marker-req044-pw-',
 )
 
 SAFE_IPV4 = re.compile(

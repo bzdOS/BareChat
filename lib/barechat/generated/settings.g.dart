@@ -1,5 +1,3 @@
-// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
-// SPDX-License-Identifier: AGPL-3.0-or-later
 // GENERATED from requirements/settings.xml
 // GENERATED CODE — DO NOT EDIT BY HAND.
 // Source: requirements/settings.xml
@@ -38,6 +36,7 @@ const List<BcSettingRow> kSettings = [
   BcSettingRow(key: 'roomListSidebar', type: 'bool', defaultValue: 0, label: 'Room list sidebar on wide screens', icon: 'view_sidebar', page: 'settings'),
   BcSettingRow(key: 'sidebarWidth', type: 'double', defaultValue: 340, min: 260, max: 560, divisions: 30, label: 'Room list sidebar width', icon: 'border_vertical', page: 'settings'),
   BcSettingRow(key: 'spacesSidebar', type: 'bool', defaultValue: 0, label: 'Spaces sidebar (sub-spaces) on wide screens', icon: 'account_tree', page: 'settings'),
+  BcSettingRow(key: 'spacesSidebarWidth', type: 'double', defaultValue: 220, min: 160, max: 300, divisions: 14, label: 'Spaces sidebar width', icon: 'border_vertical', page: 'settings'),
   BcSettingRow(key: 'hideRead', type: 'bool', defaultValue: 0, label: 'Hide read rooms', icon: 'mark_email_read', page: 'settings'),
   BcSettingRow(key: 'hideLowPrio', type: 'bool', defaultValue: 0, label: 'Hide low priority', icon: 'low_priority', page: 'settings'),
   BcSettingRow(key: 'publicGroups', type: 'bool', defaultValue: 1, label: 'Public group browsing', icon: 'group', page: 'settings'),

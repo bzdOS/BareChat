@@ -140,7 +140,7 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
     final showLoadMoreTile = _query.isEmpty && _hasMore;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.mediaLibraryTitle),
+        title: Semantics(header: true, child: Text(l10n.mediaLibraryTitle)),
         // No point showing a search box before there's anything to search,
         // or when the room genuinely has no media at all.
         bottom: _initialLoading || _media.isEmpty

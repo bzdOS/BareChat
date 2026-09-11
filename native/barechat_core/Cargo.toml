@@ -111,3 +111,12 @@ rusqlite = { version = "=0.37.0", features = ["bundled"] }
 # provide the compiler) instead of requiring a preinstalled `sqlite3.lib`.
 [target.'cfg(windows)'.dependencies]
 matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = ["bundled"] }
+
+[dev-dependencies]
+# REQ-E2EE-022 falsification harness only (examples/log_filter_check.rs):
+# `tracing` itself is already in this crate's dependency graph transitively
+# (via matrix-sdk et al. — see Cargo.lock), but an example can only use a
+# crate declared directly, hence this dev-only direct dependency. Pinned to
+# the same 0.1 line already resolved transitively so this doesn't add a
+# second `tracing` version to the graph.
+tracing = "0.1"

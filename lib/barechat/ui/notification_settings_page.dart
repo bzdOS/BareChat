@@ -97,7 +97,7 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
     final l10n = L10n.of(context);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.notifications)),
+      appBar: AppBar(title: Semantics(header: true, child: Text(l10n.notifications))),
       body: ListView(
         children: [
           for (final row in kSettings)

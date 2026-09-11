@@ -31,20 +31,34 @@ class WhatsNewSheet extends StatelessWidget {
     final features = _currentVersionFeatures;
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        title: Semantics(header: true, child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.userSettingsWhatsNew),
             Text(l10n.whatsNewFeatureCount(features.length),
               style: TextStyle(fontSize: 12, color: muted)),
           ],
-        ),
+        )),
         actions: [
-          Tooltip(
-            message: l10n.whatsNewDismissTooltip,
-            child: IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
+          // REQ-THEME-036: bare `Tooltip(child: IconButton(...))` (IconButton's
+          // own `tooltip:` left unset) puts the tooltip text on a separate
+          // ancestor node from the button's actionable one, leaving the
+          // close button itself with neither label nor tooltip — measured
+          // 2026-08-27 as one of two single-screen unlabeledActionable
+          // nodes outside chat_view/chat_input. `excludeSemantics: true`
+          // collapses the subtree into one real-labeled node without
+          // touching the visual hover tooltip or keyboard activation.
+          Semantics(
+            button: true,
+            label: l10n.whatsNewDismissTooltip,
+            tooltip: l10n.whatsNewDismissTooltip,
+            excludeSemantics: true,
+            child: Tooltip(
+              message: l10n.whatsNewDismissTooltip,
+              child: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
             ),
           ),
         ],

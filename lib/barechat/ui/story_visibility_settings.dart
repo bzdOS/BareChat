@@ -292,7 +292,7 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.whoCanViewMyStory)),
+      appBar: AppBar(title: Semantics(header: true, child: Text(l10n.whoCanViewMyStory))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addViewer,
         icon: const Icon(Icons.person_add_alt_1),

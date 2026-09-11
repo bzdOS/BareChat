@@ -159,7 +159,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        title: Semantics(header: true, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -172,7 +172,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
               ),
             ),
           ],
-        ),
+        )),
         actions: [
         IconButton(icon: const Icon(Icons.refresh), tooltip: l10n.roomDirectoryReloadTooltip, onPressed: _refresh),
       ]),

@@ -52,7 +52,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Scaffold(
-    appBar: AppBar(title: Text(l10n.appSettingsTitle)),
+    appBar: AppBar(title: Semantics(header: true, child: Text(l10n.appSettingsTitle))),
     body: ListView(children: [
       for (final row in kSettings)
         if (row.page == 'settings')

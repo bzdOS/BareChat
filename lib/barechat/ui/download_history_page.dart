@@ -78,7 +78,7 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.downloads),
+        title: Semantics(header: true, child: Text(l10n.downloads)),
         actions: [
           if (_entries.isNotEmpty)
             IconButton(

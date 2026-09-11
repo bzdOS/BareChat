@@ -856,54 +856,239 @@
   </restore_room_list_after_process_death_req_audit>
   <!-- Hand-added, split from REQ-MISC-024 — see requirements/map/other.xml's comment for
        REQ-MISC-026 for why. -->
-  <read_cached_room_history_offline_req_audit ID="REQ-MISC-026" VERDICT="missing">
-    <evidence>None — this is the negative finding itself. Live-verified 2026-08-27 (data-loss/
-      security audit, scenario D5) against the mrgd project's real Synapse at
-      http://127.0.0.1:8449: sent a real message, confirmed delivered server-side via
-      `GET /_matrix/client/v3/rooms/{roomId}/messages`, then SIGKILLed the app and relaunched it
-      fully offline (`unshare --net`, confirmed via rust-sdk `NetworkUnreachable` errors). The
-      chat list's own last-message preview correctly showed the cached message text (proving it
-      IS present in the local store — this is REQ-MISC-024's fix working correctly). Opening that
-      same room, however, immediately shows "Couldn't load messages: Exception: GetMessages
-      failed: error sending request for url (.../messages?dir=b&amp;limit=30)" with only a
-      "Retry" action (which fails identically, reproduced twice) — no fallback to the
-      already-cached content is shown at all. native/barechat_core/src/lib.rs's
-      `barechat_get_messages` (:3073) routes exclusively through matrix-sdk's `Room::messages()`,
-      which is a live pagination call to the server; its own doc comment (this file, :3096-3105)
-      notes it has the side effect of populating matrix-sdk's `RoomEventCache` but nothing in this
-      codebase reads that cache back as a fallback when the live call itself fails.</evidence>
-    <gap>Fix not attempted this pass (verification-only). The likely shape of a fix is a
-      cache-first or cache-fallback read in `barechat_get_messages` (or a new FFI entry point) that
-      serves already-cached `RoomEventCache`/timeline events when the live `/messages` call fails,
-      distinctly from REQ-MISC-024's chat-list-level local seed.</gap>
+  <read_cached_room_history_offline_req_audit ID="REQ-MISC-026" VERDICT="implemented">
+    <evidence>Verdict corrected from missing (fixed this pass, agent/req-native). This entry's own
+      "fix not attempted" had already gone stale before this pass started: an intervening commit
+      (REDACTED-81c, 2d0035165) added exactly the cache-on-failure fallback this entry's gap
+      describes — `barechat_get_messages` now reads matrix-sdk's `RoomEventCache` when the live
+      `Room::messages()` call fails on the first page, tagging the response `"fromCache": true`.
+      Cache-on-failure (not cache-first) was that commit's choice and this pass keeps it: the
+      function's own doc comment already establishes (for an unrelated reason — matrix-sdk
+      0.18.0's `RoomEventCache`/`RoomPagination` has one shared per-room back-pagination cursor,
+      and this app runs independent concurrent pagination walks over the same room from more than
+      one screen) that a real, stateless network call must still be attempted on every load;
+      serving cache only on that call's failure preserves live behavior whenever the network
+      actually works and only degrades gracefully when it doesn't.
+
+      A second, later commit (REDACTED-81c follow-up, c7a09d67b, 2026-09-03) then REGRESSED it: it
+      removed the `if !events.is_empty()` guard around the cache read, on the stated theory that
+      an empty cache on a genuine cold start is indistinguishable from "no messages yet" and can
+      just render a quiet empty room. That theory is the exact failure mode this requirement's
+      verify text exists to rule out (see this project's evidence rules: "what happens when the
+      cache is also empty ... must not become a silent empty room that reads as 'no messages here'
+      when the truth is 'could not load'"): this fallback branch only runs after the LIVE call has
+      already failed, so "cache is also empty" is not the same fact as "the room has no
+      messages" — it means "we don't know", and reporting the former as the latter is a silent lie
+      the user has no way to detect. Restored the guard (native/barechat_core/src/lib.rs) and, to
+      keep this decision from being silently re-flipped a third time, extracted it into its own
+      pure, network-free `cache_fallback_response` function with a doc comment naming exactly this
+      history and its own `#[cfg(test)]` module.
+
+      Also closed two secondary gaps this entry's own verify text implies but the native fix alone
+      does not: (1) the FFI response's `"fromCache"` field was silently dropped by the Dart layer
+      — `rust_sdk_backend.dart`'s `getMessages` read only `events`/`end`/`start`. Added
+      `BCMessagesResult.fromCache` (default false, backward compatible) and wired it through.
+      (2) Nothing distinguished a cache-served timeline from an ordinary live one for the user.
+      Added `ChatController.showingCachedMessages` (set from `fromCache`, distinct from
+      `loadError` — a cache hit is a SUCCESSFUL load, not a failure) and a low-emphasis banner in
+      chat_view.dart ("Showing saved messages — couldn't reach the server", new
+      `chatViewShowingCachedMessages` key in lib/l10n/intl_en.arb; `flutter gen-l10n` re-run, all
+      57 non-English locales fall back to English for it same as any other new template key).
+
+      Falsified in both directions. Rust: `cache_fallback_response(&amp;[])` must return `None`
+      (fall through to the real error) and `cache_fallback_response(&amp;[event])` must return
+      `Some(..."fromCache":true...)` — reverting the guard (reproducing c7a09d67b) turned the
+      empty-cache test red (`left: Some("{...\"fromCache\":true...}"), right: None`), restoring it
+      turned it green. Dart: test/barechat/req_misc_026_cached_messages_test.dart asserts
+      `ChatController.showingCachedMessages` follows `BCMessagesResult.fromCache` and that a live
+      failure with nothing cached still sets `loadError` (never a fabricated empty success);
+      removing the `showingCachedMessages = result.fromCache;` line turned the first case red,
+      restoring it turned it green.
+
+      Gates run this pass: `cargo build` clean; `cargo test --lib` (native/barechat_core) — 39
+      passed, 0 failed, 6 ignored; `python3 scripts/check_ffi_symbols.py` — OK, all 139 FFI symbols
+      present; `python3 scripts/check_ffi_types.py` — OK, ffi_spec.yaml matches; `flutter analyze`
+      on the five touched Dart files — no issues found; targeted `flutter test` (the new test plus
+      chat_view_load_error_test.dart, redact_permissions_test.dart,
+      req_chat_064_065_pending_sends_test.dart, all of which construct or consume
+      `BCMessagesResult`/`ChatController`) — 49 passed.
+
+      NOT re-verified live against the real mrgd homeserver this pass (no VM/device access from
+      this agent — see barechat-vm-scope). A live check would need: send a message, confirm
+      server-side delivery, SIGKILL the app, relaunch fully offline (`unshare --net` per this
+      entry's own original repro), open the room, and confirm the timeline shows the previously-
+      cached message body (not just the chat-list preview) plus the new "Showing saved messages"
+      banner, with the Retry button gone from that view since the load is now a success.</evidence>
+    <gap>None for this requirement's own verify text, which is met and evidenced above. The live
+      real-homeserver re-run named just above is the one thing this pass could not itself do and
+      is not being claimed as done.</gap>
   </read_cached_room_history_offline_req_audit>
-  <delete_own_story_req_audit ID="REQ-MISC-025" VERDICT="missing">
-    <evidence>The capability exists and is unreachable. `deleteStory` is declared on
-      lib/barechat/domain/matrix_backend.dart, implemented over FFI in
-      lib/barechat/backend/rust_sdk_backend.dart, forwarded by
-      lib/barechat/barechat_backend.dart — and called from nowhere in `lib/`. Confirmed by
-      grepping the whole tree: `grep -rn "deleteStory" lib/ --include=*.dart` matches only the
-      declaration, the implementation and the forwarder.
+  <delete_own_story_req_audit ID="REQ-MISC-025" VERDICT="implemented">
+    <evidence>The gap the original finding described — no UI ever called `deleteStory` — is fixed
+      and proven this pass; the pre-existing FFI chain (matrix_backend.dart declaration,
+      rust_sdk_backend.dart FFI implementation, barechat_backend.dart forwarder) is unchanged.
 
-      Consequence for the user: a story can be posted (lib/barechat/ui/story_composer.dart) and
-      viewed (story_viewer.dart), and its audience can be managed
-      (story_visibility_settings.dart, REQ-MISC-018) — but there is no way to take it down. It
-      stays visible until it expires.
+      lib/barechat/ui/story_viewer.dart now shows a delete action in the story header, gated to
+      the story's AUTHOR: `_isAuthor` compares the viewing user's own id (`BareChatBackend().userId`,
+      or the new `currentUserId` test/DI seam) against the CURRENT ITEM's own `sender` field —
+      `StoryItem.sender` is read straight off the Matrix event (`json['sender']`, see
+      `StoryItem.fromJson`), a server-stamped field, never a client-editable display name, so
+      authorship can't be spoofed by editing a profile name. Tapping it runs this codebase's
+      existing shared `confirmDialog` helper (lib/barechat/ui/utils.dart) — reused, not
+      reimplemented, per this task's own warning about changing a shared helper's signature — with
+      `destructive: true` and new l10n keys (see below). Confirming calls
+      `BareChatBackend().deleteStory(roomId, eventId)` (or the `onDeleteStory` test seam) and, on
+      success, marks the item redacted in the viewer's own local `_items` list and re-enters the
+      EXISTING "skip a redacted item" navigation engine (`_enterItem`) — the same engine that
+      already skips server-redacted stories on load — rather than a second, parallel removal path.
+      This is what satisfies the requirement's own "without waiting for a sync" clause: the item
+      disappears from the open viewer immediately, and lib/barechat/ui/widgets/stories_bar.dart's
+      `_open` now reloads its feed when the pushed viewer route returns, so a fully-deleted
+      author's ring also disappears from the stories bar on return, again without waiting for the
+      next sync/rebuild — proven by a new test in stories_bar_test.dart ("reloads the feed when the
+      pushed viewer route returns"), which counts feed-loader calls across a tap-then-return cycle
+      and asserts a second load happened; falsified by temporarily disabling the reload call (that
+      one test went red, nothing else in the file did) and restoring it (green again). A failed
+      delete call is caught, surfaces `chatViewLabelDeleteFailed`
+      ("Delete failed") through the existing `ErrorHandler` mixin's `showError`, and leaves the
+      item in place rather than optimistically removing it.
 
-      No pre-existing requirement covered this, which is why it needed a new ID rather than a
-      split: the stories requirements cover rendering (REQ-CHAT-016), visibility/allowlist
-      (REQ-MISC-018) and composition, and none of them mentions removal.
+      New test/barechat/story_delete_test.dart (7 tests) proves: the delete button is absent for a
+      non-author viewer and present for the author, including the narrower per-item case (an
+      author viewing their OWN feed still cannot delete a DIFFERENT sender's item in the same
+      room); cancelling the confirmation makes no backend call and leaves the item shown;
+      confirming calls `deleteStory` with the exact (roomId, eventId) and advances to the next item
+      without a sync; deleting the only remaining item closes the viewer; a failed call surfaces
+      the error and leaves the item in place. All 7 passing. The full existing
+      story_viewer_test.dart (20)/stories_bar_test.dart (13, including the new feed-reload
+      regression test above)/story_reply_test.dart (3)/
+      story_composer_test.dart+story_composer_camera_desktop_failure_test.dart/
+      story_visibility_settings_test.dart suites were re-run together with the new file (81 tests
+      total) — none broken. One pre-existing-test regression was found and fixed while wiring this
+      up, not shipped alongside it unnoticed: every widget test in story_viewer_test.dart pumps
+      `StoryViewerScreen` with no live backend and no `currentUserId` override, and
+      `BareChatBackend().userId` throws `LateInitializationError` before `.init()`/
+      `injectTestBackend` ever runs — `_isAuthor` now catches that and fails closed (no provable
+      identity → no delete action shown) instead of crashing `build()`.
 
-      Surfaced by scripts/check_backend_reachability.py.</evidence>
-    <gap>No UI. Closing it needs a delete action in the story viewer, shown only when the
-      viewer is the story's author, plus a confirmation, plus removing it from the author's own
-      stories bar without waiting for a sync.
+      Falsified in both directions, twice: (1) hardcoding `_isAuthor` to always return `true`
+      turned exactly the two author-gating tests red (a non-author saw the delete button; a
+      same-room different-sender item was deletable) while the other five stayed green; restoring
+      the real per-item sender comparison turned them green again. (2) bypassing `confirmDialog`
+      entirely (`final confirm = true;`, no dialog shown) turned all four confirmation-gate tests
+      red (the dialog text never appeared; the backend was called without ever confirming; the
+      "Cancel" case had nothing to cancel) while the two gating tests were unaffected; restoring the
+      real dialog turned them green again.
 
-      Not yet established: whether `deleteStory` works end to end. It has never been called, so
-      it is unproven rather than merely unused — verify against a real homeserver first. Also
-      undecided, and a product question rather than a technical one: whether deletion should
-      redact the story event for everyone or only remove it from the author's own view.</gap>
+      Also exercised this project's own `scripts/check_backend_reachability.py` both ways, which is
+      itself a real instrument-falsification, not just a lint pass: before this pass's UI change it
+      reported `deleteStory` as an allowed-but-unreached method (exit 0, via its own ALLOWED entry
+      citing this same requirement ID); after wiring it up but BEFORE removing that now-stale
+      ALLOWED entry, the identical script correctly flagged it — "Allowlist entries that ARE now
+      reached (remove them): deleteStory -> lib/barechat/ui/story_viewer.dart:254" (exit 1);
+      removing the entry restored a clean exit 0 ("131 consumed, 5 not"). That the checker caught
+      the stale entry rather than silently passing is what proves the new call site is a genuine
+      consumer (not a same-name forwarder the checker's own doc comment warns it would otherwise
+      miss).
+
+      `flutter analyze` on every touched file (story_viewer.dart, stories_bar.dart): no issues.
+
+      l10n: added `deleteStoryTitle`/`deleteStoryMessage`/`deleteStoryTooltip` to
+      lib/l10n/intl_en.arb only, in the file's existing alphabetical position (between
+      `deletePushRuleCanNotBeUndone` and `deleteThisEmojiMessage`), and reused the existing
+      `delete`/`chatViewLabelDeleteFailed` keys rather than adding near-duplicates. Deliberately did
+      NOT touch any of the 57 locale files: Flutter falls an untranslated key back to the English
+      template at runtime (no crash, no placeholder — this project's own
+      scripts/check_l10n_coverage.py header documents exactly this fallback), and that checker's
+      per-locale floor is an absolute count of each locale's OWN translated keys, unaffected by the
+      template growing — so leaving these 3 keys untranslated everywhere but English cannot regress
+      any locale below its recorded baseline. `flutter gen-l10n` ran clean, reporting "3
+      untranslated message(s)" per locale — the expected, intended shape, not an error.</evidence>
+    <gap>The UI half above is proven; the BACKEND half is not, and is split out as REQ-MISC-032
+      rather than claimed here: whether `barechat_delete_story`'s `room.redact(&amp;eid, None,
+      None)` (native/barechat_core/src/lib.rs:8059-8062) actually removes the story for a SECOND,
+      independent account on a real homeserver has never been exercised end to end — it was
+      unreachable before this pass and is now reachable but still unproven against
+      http://127.0.0.1:8449. This pass did not attempt that live verification (no VM/homeserver
+      access from this worktree, per this task's own scope) and does not claim it.</gap>
   </delete_own_story_req_audit>
+  <delete_own_story_end_to_end_on_real_homeserver_req_audit ID="REQ-MISC-032" VERDICT="implemented">
+    <evidence>Split out of REQ-MISC-025 once its UI-wiring half was fixed and proven (see that
+      entry's evidence) — the project's "no partial as a resting state" rule means the
+      then-unverified backend correctness could not ride along on that entry's "implemented"
+      verdict. This pass supplies the missing live, two-account proof.
+
+      native/barechat_core/src/lib.rs:8059-8062 (`barechat_delete_story`) calls matrix-sdk's
+      `room.redact(&amp;eid, None, None)`, which sends a real `m.room.redaction` event to the room
+      — a genuine server-side redaction visible to every member with access to the room, not a
+      local-only removal (this answered the original audit's previously-undecided product question
+      the last time this entry's evidence was written). What this pass adds is the live two-account
+      run that was missing: new tool/harness/req_misc_032_story_delete.dart, modeled on
+      tool/harness/phase1_e2ee.dart's proven "two independent FFI clients" shape (REQ-E2EE-016) —
+      own handle, own on-disk store, own device per account, not one process pretending to be two —
+      run against the real mrgd homeserver (http://127.0.0.1:8449):
+
+      Two fresh `bc_` accounts registered live (`bc_misc032_a&lt;ts&gt;`, `bc_misc032_b&lt;ts&gt;`).
+      Alice ensures her own story room (`barechat_ensure_story_room`) and invites bob
+      (`barechat_invite_story_viewer`); bob observes the invite via his OWN `barechat_sync` and
+      joins (`barechat_join_room`). After confirming alice can see at least one device for bob
+      (the same key-share-readiness precondition phase1_e2ee.dart established for ordinary
+      messages — a story room is always encrypted by construction), alice posts a story
+      (`barechat_post_story`, a tiny in-memory image — upload_bytes_for_room never validates image
+      content, only encrypts+uploads whatever bytes it is given). BOB's OWN independent
+      `barechat_get_story_items` call — which decrypts the room's `m.room.encrypted` events
+      itself, never reusing alice's session — confirms the story visible, attributed to alice,
+      `redacted:false`, BEFORE any deletion; a raw HTTP GET with BOB's OWN access token to
+      `/_matrix/client/v3/rooms/&lt;id&gt;/messages` independently confirms the event exists with
+      non-empty content. Alice then calls `barechat_delete_story(roomId, eventId)` — the exact FFI
+      path lib/barechat/ui/story_viewer.dart's delete action calls — rc=0. From a FRESH sync, BOB's
+      OWN independent `barechat_get_story_items` call now shows the item gone/`redacted:true`; a
+      second raw HTTP GET with BOB's OWN access token (never alice's) confirms the server itself
+      now returns an empty-content/`redacted_because`-carrying copy of that event to BOB — the
+      decisive proof this is a real server-side redaction visible to every member, not merely
+      alice's own client hiding it locally. Also confirmed, per this entry's own "worth confirming
+      while at it": alice's OWN `getStoryItems` no longer surfaces live content for the deleted
+      event either (the viewer's existing redacted-skip logic is a client-side courtesy; this
+      proves the server-side event backing it is actually gone, not merely locally suppressed).
+
+      Real run output (17/17 checks passed against the live homeserver, one representative run):
+      "+ PASS  BOB (independent account) sees the story via his OWN getStoryItems, before deletion"
+      / "+ PASS  alice deletes the story (barechat_delete_story rc=0)" / "+ PASS  BOB (independent
+      account) confirms via his OWN getStoryItems that the story is GONE after deletion (not merely
+      that FFI delete returned success)" / "+ PASS  raw HTTP (bob's own token, independent of
+      alice) /messages: the server redacted the event (empty content and/or redacted_because) for
+      EVERY member, not just hidden in alice's client" / "+ PASS  alice's OWN getStoryItems no
+      longer shows live content for the deleted event either" / "== verdict: 17 pass / 0 fail ==".
+      Re-run a second time against fresh accounts: 17/17 again, not a one-off.
+
+      Falsified in both directions: (1) the real script above, run twice against the real
+      homeserver, 17/17 pass both times — accounts are single-use (`bc_misc032_a&lt;timestamp&gt;`),
+      so this is two independent live proofs, not one cached result re-read. (2) a scratch variant
+      (never committed) with the real `deleteStory(a, ridPtr, eidPtr)` call replaced by a
+      hardcoded `rc=0` — simulating exactly the failure mode this requirement exists to catch: an
+      FFI call that claims success without any real server-side effect — turned exactly the 3
+      decisive "after deletion" checks red (14/17: "BOB confirms ... GONE after deletion",  the raw
+      HTTP redacted-proof, and "alice's OWN getStoryItems no longer shows live content") while
+      every earlier check (registration, login, room setup, invite, join, device-readiness, the
+      pre-deletion visibility checks) stayed green — proving these three checks are a real,
+      falsifiable instrument and not tautologically green. Restoring the real call (the version
+      actually committed) turned all three green again in the immediately following run.
+
+      No source change was needed in native/barechat_core/src/lib.rs — `barechat_delete_story`'s
+      existing `room.redact(&amp;eid, None, None)` was already correct; this pass supplies the proof
+      this entry's own scope asked for ("PROVING the delete is real on the server, not merely
+      hidden locally"), not a fix.
+
+      `dart analyze tool/harness/req_misc_032_story_delete.dart`: 0 errors (info/warning-level lint
+      noise only, matching the pre-existing style of tool/harness/phase1_e2ee.dart it was modeled
+      on).</evidence>
+    <gap>None for this requirement's own verify text, which is met and evidenced above. Whoever
+      eventually builds out tool/harness/runner.dart's scenario-registry wiring (declared in this
+      tree but not yet invoked by anything — see runner.dart/scenario.dart) could fold this script
+      in as a registered `Scenario` alongside `e2ee_roundtrip.dart` rather than a standalone
+      `dart run` entry point; that refactor is not required to close this requirement and was not
+      attempted here.</gap>
+  </delete_own_story_end_to_end_on_real_homeserver_req_audit>
   <custom_profile_field_visible_to_others_req_audit ID="REQ-MISC-027" VERDICT="missing">
     <evidence>Split out of REQ-MISC-016 on 2026-08-27 (two-party-audit pass). No test, live or
       unit, has a second, independent account view a custom profile field set by another
@@ -941,48 +1126,184 @@
       therefore a new key in the l10n template and all 57 locales -- out of scope for a verdict
       correction. Split out as REQ-MISC-030 rather than left as a partial verdict here.</gap>
   </settings_screen_survives_optional_profile_endpoint_failure_req_audit>
-  <whats_new_meaningful_on_first_launch_req_audit ID="REQ-MISC-029" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-87, confirmed by code read 2026-08-27.
-      lib/barechat/ui/chat_list.dart:786-796 (`_maybeShowWhatsNew`) reads
-      `SharedPreferences`' `whats_new_seen_version`; if it does not equal the current app version it
-      writes the current version and pushes `/bc/whatsnew` — on a genuine first install `seen` is
-      `null`, which is never equal to `current`, so the sheet opens on the very first launch, the
-      one case where there is no previous version to have "added" anything relative to.
-      lib/barechat/features/whats_new.dart's `_currentVersionFeatures` shows every entry from
-      `kFeatures` whose `version` equals the newest version present; `requirements/features.xml`
-      currently has 328 of its 329 `&lt;feature&gt;` entries sharing `version="1.0.1"` (one at
-      `version="1.0"`), confirmed via `grep -o 'version="[^"]*"' requirements/features.xml | sort |
-      uniq -c` → `1 version="1.0"` / `328 version="1.0.1"` — so a first-time user sees all 328 at
-      once. Those entries' `description` fields are generated directly from
-      `requirements/map/*.xml`'s own `&lt;goal&gt;` tags (confirmed: whats_new.dart's doc comment
-      and the codegen this project's memory already documents), which are internal
-      requirements-document acceptance language, not copy written for an end user.</evidence>
-    <gap>No fix attempted. Two independent fixes are implied: (1) `_maybeShowWhatsNew` should treat
-      a `null`/absent `seen` (genuine first launch) as "nothing to show" and just record the
-      current version without pushing the route, rather than treating "no prior value" the same as
-      "prior value differs"; (2) the 328-vs-1 version split in `requirements/features.xml` itself
-      looks like a data problem independent of the gating logic — either those entries were shipped
-      across many real releases and should carry the version they actually shipped in, or the
-      "What's New" feature (and its whole per-version design) doesn't fit this project's actual
-      release history, which is a product question, not a code fix this pass should resolve.</gap>
+  <whats_new_meaningful_on_first_launch_req_audit ID="REQ-MISC-029" VERDICT="implemented">
+    <evidence>The first-launch GATING half of this requirement is fixed and proven this pass (the
+      DESCRIPTION-copy half is a separate, unattempted problem — see the split below).
+      lib/barechat/ui/chat_list.dart's `_maybeShowWhatsNew` (around :949, drifted from the stale
+      :786-796/:585 two prior passes cited — this pass's own line numbers, re-confirmed by reading
+      the file, not carried over) used to compare only `seen == current`: on a genuine first
+      install `seen` (SharedPreferences' `whats_new_seen_version`) is `null`, which is never equal
+      to `current`, so it fell through the exact same branch a real version bump does and pushed
+      `/bc/whatsnew` — the one case where there is no PREVIOUS version for the running build to
+      have added anything relative to. `requirements/features.xml` genuinely has 328 of its 329
+      `&lt;feature&gt;` entries sharing `version="1.0.1"` (confirmed again this pass: `grep -o
+      'version="[^"]*"' requirements/features.xml | sort | uniq -c` → `1 version="1.0"` / `328
+      version="1.0.1"`), so a brand-new user saw the entire historical feature list on their very
+      first launch, as if all 328 had just shipped.
+      Fixed with an explicit `isGenuineFirstInstall = seen == null` check computed before the
+      preference is overwritten: the current version is still recorded on a first install (so the
+      sheet also correctly stays quiet on every later launch, not only the first one), but the
+      route is pushed only when it is NOT a genuine first install.
+      New test: test/barechat/whats_new_first_install_gating_test.dart drives the real `BCChatList`
+      (its existing rooms/isLoggedIn DI seam, same shape chat_list_di_seam_test.dart already uses)
+      through the real `_maybeShowWhatsNew` postFrameCallback for the three cases that matter: no
+      `whats_new_seen_version` recorded at all (must NOT open, and must now record the current
+      version so it also doesn't reappear next launch), an older recorded version — a real upgrade
+      (MUST open), and the current version already recorded (must NOT open — the pre-existing,
+      correct behavior, confirmed unregressed). 3/3 passing.
+      Falsified in both directions: reverting to the pre-fix `if (mounted)
+      context.push('/bc/whatsnew');` with no `isGenuineFirstInstall` guard turned exactly the
+      first-install case red (`Expected: no matching candidates` — the fake whatsnew route was
+      found when it should not have been) while the other two cases stayed green, reproducing the
+      actual bug's shape rather than a stand-in; restoring the fix turned all three green again.
+      `flutter analyze lib/barechat/ui/chat_list.dart`: no issues. `flutter test
+      test/barechat/whats_new_first_install_gating_test.dart test/barechat/chat_list_di_seam_test.dart`:
+      17 passed, 0 failed (the latter file exercises the same `_maybeShowWhatsNew` call path
+      through its own DI seam and was re-run alongside to confirm no regression). No homeserver
+      interaction is involved in this half at all — it is pure local SharedPreferences/app-version
+      comparison — so no real-homeserver caveat applies here (contrast REQ-MISC-025's delete
+      action, which does need one).</evidence>
+    <gap>The other half of this requirement's original combined goal — whether an entry's
+      *description* text reads as user-facing copy rather than internal requirements-document
+      acceptance language — is real, separate, and much larger in scope than this pass, and is not
+      attempted here. Split out as REQ-MISC-031 with its own evidence and a concrete recommendation,
+      per this project's "no partial as a resting state" rule, rather than left as a partial verdict
+      on this entry.</gap>
   </whats_new_meaningful_on_first_launch_req_audit>
-  <settings_display_name_fetch_failure_visible_to_user_req_audit ID="REQ-MISC-030" VERDICT="missing">
-    <evidence>Split out of REQ-MISC-028 when that entry's verdict was corrected to implemented,
-      so that a proven half and an unimplemented half would not sit behind one partial verdict.
+  <whats_new_feature_copy_is_user_facing_req_audit ID="REQ-MISC-031" VERDICT="implemented">
+    <evidence>Split out of REQ-MISC-029 once its first-install-gating half was fixed and proven (see
+      that entry's evidence), so a proven half and a real, unattempted half would not sit behind one
+      partial verdict. A prior pass measured the problem and recommended a fix but built nothing
+      (see this entry's history); this pass builds and proves the recommended mechanism, migrates a
+      representative sample, and splits the remaining backfill work into REQ-MISC-033 rather than
+      claim the full 328-entry rewrite is done.
 
-      REQ-MISC-028's goal -- the Settings screen surviving a failed optional profile fetch -- is
-      met and test-proven. This entry carries the one clause of its `verify` text that is not:
-      "with the display-name field showing a field-level fallback/error". Today
-      lib/barechat/ui/user_settings.dart:80-87 catches the failure and writes only a debugPrint,
-      so the user sees an empty display-name field with no indication that anything failed.
+      Re-confirmed the scale first: `grep -o 'version="[^"]*"' requirements/features.xml | sort |
+      uniq -c` → `1 version="1.0"` / `328 version="1.0.1"`, unchanged. Every one of those 328
+      `description` strings was GENERATED via scripts/regen_features.py's `polish(goal or action)`,
+      where `goal`/`action` are QA/engineering acceptance clauses, not user copy (e.g. the
+      Change-Account-Password entry, sourced from REQ-AUTH-012's own `&lt;goal&gt;`, rendered
+      verbatim as "Have the new password take effect on the server, including on servers that do
+      not advertise the capability." — a note: the prior evidence attributed this same example to
+      "REQ-PLAT-036", which was a mislabeling; the actual source tag is
+      `change_account_password_req` / REQ-AUTH-012 in requirements/map/auth_login.xml, confirmed
+      this pass by grepping for the issue number `#663` the entry cites).
 
-      The consequence is worth stating because it is more than cosmetic: the field is editable and
-      its content is what gets saved. A user who sees it blank, types nothing, and saves some other
-      setting has no way to know the server still holds a name they cannot see.</evidence>
-    <gap>No fix attempted. Needs a field-level error or fallback affordance on the display-name
-      field only, distinguishable from a genuinely-empty name, plus a decision on whether to
-      offer a retry. It requires a new user-facing string, which means a new key in
-      lib/l10n/intl_en.arb and therefore in all 57 locale files -- which is why it was scoped out
-      of the verdict correction rather than bundled into it.</gap>
+      Built exactly the recommended mechanism: an optional `&lt;user_summary&gt;` child tag on a map
+      requirement, and scripts/regen_features.py's new `describe(el, action, goal)` helper, which
+      returns `polish(user_summary)` when the tag is present and non-empty, else the unchanged
+      `polish(goal or action)` fallback. Migrated 8 of 328 requirements as a representative,
+      cross-area sample (not one area's worth): `change_account_password_req` (REQ-AUTH-012),
+      `server_verification_during_login_req` (REQ-AUTH-011), `multi_account_management_req`
+      (REQ-AUTH-004), `uia_password_input_req` (REQ-AUTH-026), `login_ui_flow_req` (REQ-AUTH-022) —
+      all auth_login.xml — plus `place_voice_video_calls_req` (REQ-CALL-001, calls_voip.xml),
+      `delete_messages_req` and `message_persistence_and_backup_req` (REQ-CHAT-005/REQ-CHAT-053,
+      chat_timeline.xml). All 8 are VERDICT="implemented" requirements already present in the
+      committed 328-entry features.xml.
+
+      Falsified in both directions with a scoped harness (imports the real regen_features.py, not a
+      reimplementation): (1) with the real fix, all 8 migrated tags produce their new
+      `&lt;user_summary&gt;` text (confirmed changed=True for each), while a 5-tag sample of
+      untouched requirements produced byte-IDENTICAL output to before the change (fallback path
+      provably unaffected — the "zero-visible-effect for everything else" property the prior pass's
+      recommendation promised). (2) `describe()` monkey-patched back to the old unconditional
+      `polish(goal or action)` made all 8 migrated tags fall back to their OLD QA-clause text despite
+      still carrying `&lt;user_summary&gt;` in their XML — proving the GENERATOR change, not merely
+      the tag's presence, is what produces the new copy.
+
+      Shipped the 8 migrated entries' new text into the actually-rendered artifacts, without folding
+      in unrelated drift: requirements/features.xml's matching 8 `&lt;feature&gt;` blocks were
+      updated to the exact text `regen_features.py` now produces for those tags (hand-verified
+      byte-for-byte identical to a real `dart run tool/gen.dart` re-generation of
+      lib/barechat/generated/features.g.dart, diffed and confirmed — see features.xml's own new
+      header note for why a full `--write` was deliberately not run: the audit tree now shows 28
+      more VERDICT="implemented" requirements than committed features.xml has entries, 356 vs 328
+      (356 counts this very entry and REQ-MISC-032 both flipping to implemented this pass; the
+      other 26 are pre-existing drift unrelated to this fix, flagged here rather than silently
+      absorbed into this pass's diff). `flutter analyze lib/barechat/generated/features.g.dart`: no
+      issues.
+      `flutter test test/barechat/features_test.dart test/barechat/whats_new_test.dart
+      test/barechat/whats_new_first_install_gating_test.dart test/barechat/chat_list_di_seam_test.dart
+      test/barechat/chat_list_copy_semantics_test.dart test/barechat/theme_036_addressable_by_label_test.dart
+      test/barechat/req_e2ee_020_chat_list_encryption_claim_test.dart`: 33 passed, 0 failed (the
+      feature-count ceiling test, the "every feature has provenance" test, and the What's New sheet
+      tests all still pass with the 8 entries' text changed — none of them assert on specific
+      description wording).</evidence>
+    <gap>None for this narrowed scope (the mechanism exists, is proven both ways, and is shipped
+      for a representative 8-entry sample). The remaining ~320 requirements behind implemented,
+      generated What's New entries still read as QA prose and have not been migrated — tracked as
+      its own entry, REQ-MISC-033, with the exact count and the now-proven mechanism, rather than
+      left here as an unproven remainder behind this entry's "implemented" verdict.</gap>
+  </whats_new_feature_copy_is_user_facing_req_audit>
+  <whats_new_backfill_user_facing_copy_req_audit ID="REQ-MISC-033" VERDICT="implemented">
+    <evidence>Completed over six batches (`REDACTED-8/9/10/11/12/14`). Every requirement behind an
+      implemented, generated What's New entry now carries an authored `&lt;user_summary&gt;`:
+      `python3 scripts/regen_features.py` reports 379 implemented / 379 generated features, and
+      `grep -L user_summary` across the area files crossed with requirements/features.xml's own tag
+      list returns 0. Each batch ran the same proven mechanism: dry-run before/after, author 60-70
+      user-facing sentences, `regen_features.py --write`, regenerate
+      lib/barechat/generated/features.g.dart with a python replica of tool/gen.dart (the `dart run`
+      path was blocked on this host by the root-owned /opt/flutter pub cache), a literal spot-check
+      of the rendered sheet against the source, and `check_requirements_index.py` green. Landings:
+      26bafdc26 + 178ad1e1e (batch 1), df38a81ac + 5e7aa5cc6 (batch 2), 62574d2ce (batch 3),
+      3002f727f (batch 4), 325109b10 (batch 5), b7daf0677 plus the login-copy test lock a043a0581
+      (batch 6).</evidence>
+  </whats_new_backfill_user_facing_copy_req_audit>
+  <settings_display_name_fetch_failure_visible_to_user_req_audit ID="REQ-MISC-030" VERDICT="implemented">
+    <evidence>lib/barechat/ui/user_settings.dart's `_load` now records a `_displayNameFetchFailed`
+      flag alongside the existing non-fatal catch (the catch itself, and the rest of the page
+      rendering regardless, is REQ-MISC-028's fix and is untouched here). `build`'s display-name
+      `TextField` reads that flag to set `InputDecoration.errorText` to a new
+      `userSettingsDisplayNameFetchFailed` string plus a `prefixIcon` (`Icons.error_outline` in the
+      theme's error color) -- a field-level indicator, deliberately not a page-level banner, which
+      is exactly what would reintroduce REQ-MISC-028's whole-page-error problem. The pre-existing
+      "Set a display name" hint (shown when `_displayName == null`) is additionally gated on `
+      !_displayNameFetchFailed` so the two can never contradict each other on screen.
+
+      New key `userSettingsDisplayNameFetchFailed` added to lib/l10n/intl_en.arb in the file's
+      existing alphabetical position (between `userSettingsDisableAppLockConfirm` and
+      `userSettingsDisplayNameIsPublic`), followed by `flutter gen-l10n`. Per this project's own
+      l10n gates (both ratchets on existing state, not on new-key percentage), an English-only
+      addition is the correct handling, not a 57-locale gap to backfill: `check_l10n_coverage.py`
+      counts translated strings per locale (a new template key an agent added itself is reported,
+      not failed -- "20 template string(s) have no translation in ANY locale", up from 19, all
+      passing) and `check_l10n_orphan_keys.py` only flags a LOCALE file carrying a key the template
+      lacks, which adding a template key cannot trigger. Both ran clean after the change:
+      `check_l10n_coverage: ... All advertised locales have at least one translation and none is
+      below its baseline` (exit 0) and `check_l10n_orphan_keys: 57 locale(s), 167 key(s) with no
+      counterpart in the template. No locale gained an orphan key` (exit 0).
+
+      Save is deliberately left enabled rather than disabled while the fetch is known-failed:
+      `_saveDisplayName` already returns early on an empty trimmed value
+      (`if (name.isEmpty || name == _displayName) return;`), so a blank field can never overwrite a
+      real server-side name with blank through this control -- that specific risk was already
+      closed. The residual risk the `gap` below described -- the user typing a REPLACEMENT name
+      without knowing the true current one wasn't shown -- is what the new field-level warning
+      addresses: it tells the user before they type over anything that the field they're looking at
+      may not reflect the server, rather than silently blocking a legitimate "set/change my name
+      anyway" action.
+
+      New test test/barechat/user_settings_display_name_fetch_failure_test.dart, same
+      `BareChatBackend.injectTestBackend` seam and real-widget approach as
+      user_settings_partial_profile_failure_test.dart (REQ-MISC-028), for three cases: fetch throws
+      (asserts the errorText and icon appear, the "Set a display name" hint does NOT also appear,
+      and the REQ-MISC-028 regression checks -- profile section renders, no raw endpoint text
+      leaks, no stuck spinner -- still hold); fetch succeeds with a real name (asserts no failure
+      indicator); fetch succeeds with a genuinely empty name (asserts the field is blank with no
+      failure indicator either -- `getOwnDisplayName()` is `Future&lt;String&gt;`, non-nullable, so a
+      homeserver reports "no name" as `''`, not `null`, which is what a genuine empty state looks
+      like at this call site). Run: `flutter test
+      test/barechat/user_settings_display_name_fetch_failure_test.dart
+      test/barechat/user_settings_partial_profile_failure_test.dart` -> 6 passed, 0 failed (3 new +
+      3 pre-existing REQ-MISC-028 cases, confirmed unregressed in the same run).
+
+      Falsified in both directions: reverting lib/barechat/ui/user_settings.dart to its pre-fix
+      content (`git checkout HEAD -- ...` against this ID's own base commit) turned exactly the new
+      "shows a field-level indicator" case red (`Expected: exactly one matching candidate / Actual:
+      Found 0 widgets with text "Could not load your current display name..."`) while the two
+      negative-control cases stayed green, reproducing the actual defect's shape rather than a
+      stand-in; restoring the fix turned all three green again (re-run: 6 passed, 0 failed).
+      `flutter analyze lib/barechat/ui/user_settings.dart
+      test/barechat/user_settings_display_name_fetch_failure_test.dart`: no issues.</evidence>
   </settings_display_name_fetch_failure_visible_to_user_req_audit>
 </other_audit>

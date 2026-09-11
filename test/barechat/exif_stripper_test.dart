@@ -6,6 +6,12 @@ import 'dart:typed_data';
 
 import 'package:barechat/barechat/features/exif_stripper.dart';
 import 'package:flutter_test/flutter_test.dart';
+// A real, independent JPEG/EXIF codec (not written by this project) used
+// only by the REQ-MEDIA-050 group below: it builds the GPS-tagged fixture
+// and re-decodes both the fixture and ExifStripper's own output, so the
+// GPS-tags-genuinely-present and pixels-still-intact assertions are never
+// just ExifStripper checking its own homework with its own byte-walker.
+import 'package:image/image.dart' as img;
 
 void main() {
   group('ExifStripper', () {
@@ -80,6 +86,97 @@ void main() {
       expect(ExifStripper.readOrientation(buf.toBytes()), 6);
     });
   });
+
+  // covers: REQ-MEDIA-050
+  //
+  // The trap this group exists to avoid: a test that runs strip() on an
+  // image with NO GPS data and asserts there is no GPS data afterwards
+  // passes trivially and proves nothing. Every test below starts from a
+  // JPEG that genuinely carries a real EXIF GPS IFD (GPSLatitudeRef/
+  // GPSLatitude/GPSLongitudeRef/GPSLongitude, plus the GPSInfoIFDPointer a
+  // real camera/phone writes into IFD0 to point at it) built via the
+  // `image` package's own encoder — not hand-rolled all-zero bytes like
+  // `_jpegWithExif()` above — and every assertion is checked in the order
+  // that makes the test fail instead of degenerating into REQ-MEDIA-027's
+  // old vacuous shape:
+  //   1. the fixture really has GPS tags, decoded independently of
+  //      ExifStripper (so a broken fixture fails THIS test, not silently
+  //      passes it);
+  //   2. strip() removes them;
+  //   3. the stripped file is still a valid, decodable JPEG with every
+  //      pixel identical to the original (a stripper that corrupts the
+  //      file would also make the GPS tags disappear, and a weaker test
+  //      that only checked step 2 would pass it by mistake).
+  group('ExifStripper.strip (REQ-MEDIA-050): real GPS-tagged photo', () {
+    test('genuinely strips a real GPS IFD and leaves image pixels intact', () async {
+      final original = _jpegWithRealGps();
+
+      // (1) Precondition: the fixture must really carry GPS tags, verified
+      // via `image`'s own independent EXIF decoder. If the fixture builder
+      // below were ever broken (e.g. someone "simplified" it to stop
+      // writing the GPS sub-IFD), every assertion in this block fails —
+      // there is no code path from an untagged fixture to a green test.
+      final beforeExif = img.decodeJpgExif(original);
+      expect(beforeExif, isNotNull, reason: 'fixture must carry an APP1/Exif segment at all');
+      expect(beforeExif!.gpsIfd.isEmpty, isFalse, reason: 'fixture must carry a real GPS sub-IFD');
+      for (final tagName in [
+        'GPSLatitudeRef',
+        'GPSLatitude',
+        'GPSLongitudeRef',
+        'GPSLongitude',
+      ]) {
+        expect(beforeExif.gpsIfd.containsKey(img.exifTagNameToID[tagName]!), isTrue,
+            reason: 'fixture must carry a real $tagName tag');
+      }
+      expect((beforeExif.gpsIfd[img.exifTagNameToID['GPSLatitudeRef']!] as img.IfdValueAscii).value,
+          'N');
+      expect((beforeExif.gpsIfd[img.exifTagNameToID['GPSLongitudeRef']!] as img.IfdValueAscii).value,
+          'W');
+      final latDeg = beforeExif.gpsIfd[img.exifTagNameToID['GPSLatitude']!]!.toDouble(0);
+      expect(latDeg, 37); // degrees component of 37°48'22.11"N
+
+      // Also confirm via the *original* image decode (not just the raw
+      // EXIF reader) that this is a real, valid, decodable photo before
+      // we touch it at all.
+      final beforeImage = img.decodeJpg(original);
+      expect(beforeImage, isNotNull);
+
+      // (2) strip() actually removes the GPS/location data.
+      final stripped = await ExifStripper.strip(original);
+      expect(stripped, isNotNull);
+      final afterExif = img.decodeJpgExif(stripped!);
+      expect(afterExif, isNull, reason: 'the whole APP1/Exif segment — GPS included — must be gone');
+
+      // (3) The stripped file is still a valid, decodable JPEG, and its
+      // pixels are bit-for-bit identical to the original — a stripper
+      // that corrupted the scan data would also make the GPS tags
+      // disappear (by mangling the file past what any decoder accepts),
+      // and would wrongly pass a test that only checked step 2.
+      final afterImage = img.decodeJpg(stripped);
+      expect(afterImage, isNotNull, reason: 'stripped file must still be a valid, decodable JPEG');
+      expect(afterImage!.width, beforeImage!.width);
+      expect(afterImage.height, beforeImage.height);
+      for (var y = 0; y < beforeImage.height; y++) {
+        for (var x = 0; x < beforeImage.width; x++) {
+          final before = beforeImage.getPixel(x, y);
+          final after = afterImage.getPixel(x, y);
+          expect(after.r, before.r, reason: 'pixel ($x,$y) red channel changed after stripping');
+          expect(after.g, before.g, reason: 'pixel ($x,$y) green channel changed after stripping');
+          expect(after.b, before.b, reason: 'pixel ($x,$y) blue channel changed after stripping');
+        }
+      }
+    });
+
+    test('sanity check: a fixture built with no GPS data fails the presence assertion', () {
+      // Not part of the app's own test suite contract — this exists only
+      // to demonstrate, in-repo, that the precondition check above is not
+      // vacuous: an untagged fixture is provably rejected by it.
+      final untagged = img.encodeJpg(img.Image(width: 2, height: 2));
+      final exif = img.decodeJpgExif(untagged);
+      final hasGps = exif != null && !exif.gpsIfd.isEmpty;
+      expect(hasGps, isFalse);
+    });
+  });
 }
 
 /// Builds SOI + APP1(Exif, orientation) + EOI.
@@ -147,4 +244,37 @@ Uint8List _jpegWithExif() {
 
 Uint8List _jpegWithoutExif() {
   return Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]);
+}
+
+/// A real, encoder-produced (not hand-rolled) small JPEG carrying a real
+/// EXIF GPS IFD: 37°48'22.11"N 122°25'9.98"W, plus a distinct, non-uniform
+/// per-pixel pattern so any corruption of the pixel data would change what
+/// the pixel-intact assertions above see.
+Uint8List _jpegWithRealGps() {
+  final image = img.Image(width: 6, height: 6);
+  for (var y = 0; y < image.height; y++) {
+    for (var x = 0; x < image.width; x++) {
+      image.setPixelRgb(x, y, (x * 37) % 256, (y * 53) % 256, ((x + y) * 29) % 256);
+    }
+  }
+
+  // Building the multi-rational (degrees, minutes, seconds) GPSLatitude/
+  // GPSLongitude values without importing image's un-exported `Rational`
+  // class by name: IfdValueRational(num, den) already builds a one-element
+  // `List<Rational>` internally, so `.value.first` hands back a real
+  // Rational instance to assemble the 3-element DMS list `.list()` wants.
+  img.IfdValueRational dms(int deg, int min, int secNum, int secDen) =>
+      img.IfdValueRational.list([
+        img.IfdValueRational(deg, 1).value.first,
+        img.IfdValueRational(min, 1).value.first,
+        img.IfdValueRational(secNum, secDen).value.first,
+      ]);
+
+  final gps = image.exif.gpsIfd;
+  gps[img.exifTagNameToID['GPSLatitudeRef']!] = img.IfdValueAscii('N');
+  gps[img.exifTagNameToID['GPSLatitude']!] = dms(37, 48, 2211, 100);
+  gps[img.exifTagNameToID['GPSLongitudeRef']!] = img.IfdValueAscii('W');
+  gps[img.exifTagNameToID['GPSLongitude']!] = dms(122, 25, 998, 100);
+
+  return img.encodeJpg(image, quality: 100);
 }

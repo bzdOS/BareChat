@@ -19,91 +19,199 @@
 <build_ci_audit>
   <compile_app_ios_req_audit ID="REQ-BUILD-001" VERDICT="missing">
     <evidence></evidence>
-    <gap>No CI workflow builds for iOS at all. .github/workflows/build.yml:4-13 (the main "Build"
-      job) runs entirely on `runs-on: ubuntu-latest` and only does `cargo build --manifest-path
-      native/barechat_core/Cargo.toml` (line 12) and `flutter build linux --release` (line 13) —
-      no iOS step. .github/workflows/release.yaml jobs are build_web (17-75, ubuntu-latest),
-      build_apk (77-107, ubuntu-latest), build_linux (109-136, ubuntu-latest/arm), deploy_playstore
-      (138-187, ubuntu-latest) and deploy_docker (189-215) — none targets iOS or uses a macos
-      runner. .github/workflows/main_deploy.yaml likewise only has deploy_web (14-36) and
-      deploy_playstore_internal (38-81), both ubuntu-latest. scripts/ci.sh (the local/dev CI
-      script) at lines 15-19 only does `cargo check`/`cargo build` for native/barechat_core (no
-      iOS target) and never invokes scripts/build-ios.sh.
+    <gap>Re-audited this pass. The previous pass's headline claim — "no CI workflow builds for iOS
+      at all" — was WRONG, and it is important to say so plainly rather than quietly correct it:
+      .github/workflows/integrate.yaml's `build_debug_ios` job (line 117, `runs-on: macos-15`)
+      has existed since commit 1e0d28195 ("BareChat: forked from FluffyChat", 2026-08-27, i.e. the
+      very first commit of this fork) and already ran `flutter build ios --no-codesign` on a real
+      macOS runner. The previous pass's own stated search — grepping for the literal substrings
+      "build-ios" (hyphenated) and "ipa" — could never have matched this job's actual name
+      (`build_debug_ios`, underscored) or its actual build line (`flutter build ios --no-codesign`,
+      which contains neither substring), and the gap text never mentions integrate.yaml at all
+      among the workflow files it lists — so this was a real search-and-read miss, not new code
+      appearing since. Recorded here so the same mistake (declaring an area empty from two grep
+      terms without opening every workflow file) isn't repeated.
 
-      The only iOS-specific artifact is the standalone developer script scripts/build-ios.sh,
-      which at line 73 runs `flutter build ipa --release` — but this script is never invoked by
-      any CI workflow (grepped all of .github/workflows/*.yaml for "build-ios" and "ipa" — zero
-      hits) and nothing validates that it still succeeds.
+      That correction changes what "missing" rests on, but not the verdict — checked with the
+      real artifact that answers the question (this repo's actual GitHub Actions run history via
+      `gh run list`/`gh run view`, not a guess) rather than assuming the job's mere presence means
+      anything:
 
-      Critically, the "rust_builder" native dependency the requirement names is not present
-      anywhere in the actual project: grepping the whole repo for "rust_builder" only turns up
-      hits in scripts/fc_issues_complete.md and scripts/fc_issues_actionable.md (the upstream
-      issue archive, not code) and in this requirement file itself — never in pubspec.yaml, never
-      under ios/. There is no Rust cross-compilation for iOS targets anywhere: scripts/build_rust.
-      sh is a 4-line script (`cd native/barechat_core &amp;&amp; exec cargo build "$@"`) that performs a
-      plain host `cargo build` with no `--target aarch64-apple-ios`/`x86_64-apple-ios` and no
-      lipo/xcframework packaging step. Grepping ios/Runner.xcodeproj/project.pbxproj for
-      "cargo"/"rust" found no build phase that compiles or links the native barechat_core library
-      into the iOS app at all — so even running build-ios.sh's `flutter build ipa --release`
-      manually would have no compiled native library to link against for iOS. Net effect: no
-      automated or demonstrated-working path exists to produce a valid iOS build, let alone an
-      .ipa ready for App Store/TestFlight distribution.</gap>
+      (1) `build_debug_ios` has NEVER ONCE actually executed, in this repo's entire run history.
+      Every trigger of "Pull Request Workflow" (9 runs found, all Dependabot dependency-bump PRs —
+      this project's own humans merge via direct push to main, not GitHub PRs, per this project's
+      own worktree/merge workflow, so Dependabot PRs are the only real exercise this workflow has
+      ever had) failed in 17-24 seconds at the `code_tests` job's "Check licenses" step (`gh run
+      view 33190276366 --log-failed`: fsfe/reuse-action reports 1219/1264 files with license
+      information and 1027/1264 with copyright information — a pre-existing, repo-wide REUSE
+      non-compliance gap, unrelated to iOS and far too broad to fix inside this requirement's own
+      scope). Since `build_debug_ios: needs: [code_tests]`, it shows as skipped (0s) in every one
+      of these runs (confirmed via `gh run view`'s per-job breakdown) — it has never gotten as far
+      as invoking Xcode at all. This is a significant separate finding in its own right: EVERY job
+      gated behind `code_tests` (build_debug_apk, build_debug_linux, build_debug_ios,
+      integration_test) has never once run for real on any PR in this repository's history, not
+      an iOS-specific problem — worth its own attention outside this requirement, not fixed here.
+
+      (2) Independent of (1), the job's own content still does not achieve what REQ-BUILD-001
+      asks. This pass added a `cargo build --release --target aarch64-apple-ios` step (and
+      `targets: aarch64-apple-ios` on the existing `dtolnay/rust-toolchain@stable` step) to
+      integrate.yaml's `build_debug_ios` (previously it did not attempt to build
+      native/barechat_core for iOS at all), giving at least a real, if still unrun, signal that
+      the crate itself is meant to target iOS. But this remains fundamentally disconnected from
+      the app build: android/rust_builder/build.gradle wires native/cargokit's Gradle plugin to
+      build libbarechat_core.so and expose it as a jniLibs dependency of the Android app module —
+      the established cargokit-driven pattern the task of writing this job pointed at — but
+      cargokit ALSO ships an iOS/macOS-side integration for exactly this (native/cargokit/
+      build_pod.sh, driven from a local CocoaPods podspec's script phase; native/cargokit/
+      build_tool/lib/src/target.dart:72-83 already lists the right Rust triples,
+      aarch64-apple-ios/aarch64-apple-ios-sim/x86_64-apple-ios), and NOTHING under ios/ wires it:
+      no podspec exists anywhere in this repo, ios/Podfile has no pod entry for one, and grepping
+      ios/Runner.xcodeproj/project.pbxproj for "cargo"/"rust" still finds no build phase (unchanged
+      from the previous pass's finding). This matters concretely, not just architecturally:
+      rust_sdk_backend.dart's iOS branch loads the backend with `DynamicLibrary.process()`
+      (lib/barechat/backend/rust_sdk_backend.dart:796), which only resolves symbols already
+      statically linked into the main executable image — unlike Android's dlopen-by-path model,
+      there is no "just place the library somewhere the loader finds it" option on iOS. So even a
+      fully green `build_debug_ios` run would produce an app with no working Matrix backend.
+
+      Building that podspec/Podfile wiring was deliberately NOT attempted this pass: it means
+      editing ios/Podfile and re-running `pod install` to regenerate ios/Runner.xcodeproj/
+      project.pbxproj (arch lists, script-phase ordering against the Podfile's existing
+      `EXCLUDED_ARCHS[sdk=iphonesimulator*]` override), none of which can be built-verified from
+      this Linux sandbox (no Xcode, no CocoaPods-with-Xcode-semantics) — precisely the kind of
+      "looks safe, might not be" native-project edit this project's own verification culture asks
+      agents not to make blind, and precisely the same reasoning REQ-PLAT-001's audit already
+      applied to a different unverifiable ios/ Xcode-project edit (raising IPHONEOS_DEPLOYMENT_
+      TARGET). Getting it subtly wrong would silently ship a broken Xcode project that isn't
+      caught until a real CI run, which never happens automatically here (main is never pushed
+      without this project's owner's explicit command).
+
+      Falsification attempted, not just claimed: this pass tried, from this sandbox, to determine
+      whether native/barechat_core even cross-compiles to an iOS target at all, as a real (if
+      narrower) check independent of the Xcode-linking gap. `rustup target add aarch64-apple-ios`
+      succeeded (network available, target installable), but `cargo check --target
+      aarch64-apple-ios --manifest-path native/barechat_core/Cargo.toml` failed immediately:
+      blake3 v1.8.7's build script needs a C toolchain for the target and calls `xcrun` to locate
+      the iOS SDK, which does not exist on this Linux sandbox ("error occurred in cc-rs: failed to
+      find tool 'xcrun': No such file or directory") — a real, reproducible, sandbox-specific
+      limitation (a genuine macos-latest/macos-15 GitHub runner ships Xcode Command Line Tools, so
+      `xcrun` resolves there), not evidence either way about whether the crate itself builds for
+      iOS. That question stays genuinely open until the new cargo step actually runs on a real
+      macOS runner — which, per this project's release/push policy, does not happen from an agent
+      pass in this sandbox.
+
+      Even granting all of the above eventually gets fixed, `--no-codesign` (deliberate, matching
+      DECISIONS-PENDING.md R5: no Apple Developer Team ID/signing certs available) means the
+      requirement's own verify clause — "produces a valid .ipa file ready for deployment" — is
+      still not reachable from CI alone; an unsigned Xcode build product is not an installable or
+      App-Store/TestFlight-uploadable .ipa. That remains blocked on the project owner's Team ID,
+      unchanged from R5, not something this pass could or should route around.
+
+      Net: real progress (a corrected understanding of what already exists, plus a genuine new
+      Rust-for-iOS build step), but nothing here has actually been observed to work — `missing`
+      stands, now for two independent, precisely-stated reasons (native core never linked into the
+      iOS app; the CI job that would at least prove the rest has never once run) rather than the
+      previous pass's single incorrect one.</gap>
   </compile_app_ios_req_audit>
-  <release_bundle_is_self_contained_req_audit ID="REQ-BUILD-002" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-78, confirmed by code read 2026-08-27.
-      lib/barechat/backend/rust_sdk_backend.dart:735-746 (`_tryLoadLibrary`, Linux branch) tries, in
-      order: `libbarechat_core.so` (next to the executable / on the loader's search path),
-      `native/barechat_core/target/debug/libbarechat_core.so` and
-      `.../target/release/libbarechat_core.so` (development-tree-relative paths that only exist in
-      a source checkout that has been built), then `/usr/local/lib/libbarechat_core.so` — none of
-      which a machine that only extracted a published tar.gz and never ran `cargo build` will have.
-      linux/CMakeLists.txt has no rule of any kind that builds, finds, or installs
-      `libbarechat_core.so` into `${INSTALL_BUNDLE_LIB_DIR}` — grepped the whole file for
-      "barechat_core"/"cargo"/"rust": zero hits. Contrast: windows/CMakeLists.txt:60-151
-      (`barechat_core_rust` custom target, `add_dependencies(${BINARY_NAME} barechat_core_rust)` at
-      :104, and `install(FILES "${BARECHAT_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}")` at
-      :151) does exactly this for Windows — cargo-builds barechat_core.dll as part of the CMake
-      build and installs it next to the executable, so a Windows release bundle IS self-contained.
-      No test exists that launches a release bundle outside the build tree; the gap has never been
-      caught by CI because every CI job that builds Linux also has the source tree, and every CI
-      job that tests the app runs `flutter run`/`flutter test` from inside that same tree, never
-      from an extracted release artifact.</evidence>
-    <gap>No fix attempted, per this project's instruction to report rather than apply fixes here.
-      The direct analog to windows/CMakeLists.txt:60-151 would be a Linux CMake rule that
-      cargo-builds native/barechat_core and installs the resulting .so into
-      `${INSTALL_BUNDLE_LIB_DIR}` (linux/CMakeLists.txt already sets
-      `CMAKE_INSTALL_RPATH "$ORIGIN/lib"`, so a `.so` installed there would already be found by the
-      dynamic linker without any Dart-side change). Worth checking whether the same gap exists for
-      macOS's bundle (not audited here — this pass only confirmed Linux, per the hub issue, and
-      Windows as the known-working contrast).</gap>
+  <release_bundle_is_self_contained_req_audit ID="REQ-BUILD-002" VERDICT="implemented">
+    <evidence>Originally VERDICT="missing" (hub REDACTED-78, code read 2026-08-27): linux/CMakeLists.txt
+      had no rule building, finding or installing `libbarechat_core.so`, unlike
+      windows/CMakeLists.txt:60-151's `barechat_core_rust` custom target +
+      `install(FILES "${BARECHAT_CORE_DLL}" ...)`. Fixed on main by commit 8557c8f21 ("linux: ship
+      the Rust core in the bundle, so an installed build has a backend", 2026-08-28, one day after
+      this audit was written) — linux/CMakeLists.txt:159-182 now mirrors the Windows pattern exactly:
+      `set(BARECHAT_CORE_SO ...)` picks the debug/release .so path (:163-164), an
+      `add_custom_target(barechat_core_rust ALL COMMAND cargo build ...)` (:168-178) builds it,
+      `add_dependencies(${BINARY_NAME} barechat_core_rust)` (:179) wires it into the app target, and
+      `install(FILES "${BARECHAT_CORE_SO}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}")` (:181-182) puts
+      the .so into `bundle/lib/`, which the pre-existing `CMAKE_INSTALL_RPATH "$ORIGIN/lib"` (:19)
+      makes resolvable via the bare name — `_tryLoadLibrary`'s (rust_sdk_backend.dart) first Linux
+      candidate.
+
+      This pass verified the fix rather than assuming the commit message: ran a real
+      `flutter build linux --release` in a clean worktree (native/barechat_core's debug .so
+      hardlinked in first, per this project's own worktree setup, then `cargo build` runs for real
+      via the CMake target during the flutter build itself) — `build/linux/x64/release/bundle/lib/`
+      contains `libbarechat_core.so` alongside `libflutter_linux_gtk.so` and the other plugin .so
+      files, matching exactly what `.github/workflows/release.yaml`'s `build_linux` job tars up
+      (`tar -czf ... -C build/linux/${arch}/release/bundle/ .`, release.yaml:85) and what
+      `scripts/build-deb.sh` packages into the .deb from the same bundle dir (release.yaml:99-103) —
+      not merely present in the build tree, but inside the exact directory both published artifacts
+      are built from.
+
+      Ran the actual end-to-end check the requirement's own verify clause describes: copied
+      `build/linux/x64/release/bundle` to a directory with no BareChat source checkout reachable
+      (no `native/barechat_core/target/...` relative path resolves from there) and launched
+      `./barechat` directly (not `flutter run`) under Xvfb. It started, opened its local db, and
+      made real Matrix HTTP calls through the FFI-loaded Rust core — real `matrix_sdk::http_client`/
+      `matrix_sdk::encryption::recovery` tracing lines appeared in stdout, meaning the .so was not
+      just found but actually invoked successfully; no "libbarechat_core.so not available"/
+      `DynamicLibrary.open` failure occurred. (The HTTP calls themselves errored with
+      `hyper::Error(IncompleteMessage)` against `http://127.0.0.1:8449` — a pre-existing local
+      account happened to be cached under this shared host's $HOME and the app tried to sync it;
+      irrelevant to this requirement, which is about the library loading, and no state was written —
+      every attempt errored before completing.)
+
+      Falsified in both directions, per this project's evidence rule. Reverted linux/CMakeLists.txt
+      to its pre-8557c8f21 content (git show 8557c8f21^:linux/CMakeLists.txt), rebuilt: the .so was
+      absent from `build/linux/x64/release/bundle/lib/` (confirmed with `ls`, non-zero grep exit),
+      and the same clean-directory launch printed exactly the packaging-failure message the fix's
+      own code comment predicts: "barechat: the native core did not load. This is a packaging
+      failure, not an offline state:" followed by all four candidate paths failing with "cannot open
+      shared object file: No such file or directory", ending in an unhandled
+      `Unsupported operation: libbarechat_core.so not available` exception. Restored the fixed
+      linux/CMakeLists.txt, rebuilt again: `.so` present, `git diff` against main's
+      linux/CMakeLists.txt empty (no unintended change left behind).
+
+      No CI job produces a macOS bundle to check against (release.yaml has exactly five jobs:
+      build_apk, build_linux, build_windows, deploy_playstore, deploy_docker — no macOS job at
+      all), so the requirement's "any others the release workflow produces" clause is fully
+      covered by Linux (this pass) and Windows (already working, per the original audit's
+      contrast finding) — there is no third published bundle to leave unchecked.</evidence>
+    <gap></gap>
   </release_bundle_is_self_contained_req_audit>
-  <version_number_coherent_across_release_channels_req_audit ID="REQ-BUILD-003" VERDICT="missing">
-    <evidence>New requirement, hub REDACTED-86, confirmed by code read 2026-08-27. Static drift:
-      snap/snapcraft.yaml:4 declares `version: 2.8.0`; pubspec.yaml:12 declares
-      `version: 1.0.1+1` — the two already disagree at rest, before any release runs.
-      Dynamic disagreement, Android versionCode: android/fastlane/Fastfile defines two lanes that
-      each independently call `google_play_track_version_codes(track: "internal", ...)` against
-      Play's LIVE state and each compute their own answer from it. `set_build_code_internal`
-      (invoked by scripts/prepare-android-release.sh, which runs BEFORE `flutter build appbundle`
-      in .github/workflows/release.yaml's `deploy_playstore` job) computes `last_version+2` and
-      rewrites pubspec.yaml's version line with it — this is the value `flutter build appbundle`
-      then embeds into the .aab via `android/app/build.gradle.kts:105`'s `flutter.versionCode`.
-      `deploy_internal_test` (invoked afterward, in the same job, via `bundle exec fastlane
-      deploy_internal_test`) separately calls the SAME `google_play_track_version_codes` query
-      again and computes `last_version+1`, then passes THAT as `version_code:` to
-      `upload_to_play_store`. These are two independently-computed values (+2 vs +1) for what
-      fastlane's own `upload_to_play_store version_code:` parameter documents as the code the
-      uploaded .aab should be associated with — the .aab's OWN embedded versionCode (from the first
-      lane) and the versionCode the second lane tells Google Play to expect for that same upload
-      are different numbers by construction, not merely under a race.</evidence>
-    <gap>No fix attempted. The two-lane split itself looks like the root cause: `set_build_code_internal`
-      exists to persist a version bump into the committed-during-CI pubspec.yaml (so the built .aab
-      carries a real versionCode), while `deploy_internal_test`'s own `version_code:` parameter to
-      `upload_to_play_store` appears to be leftover/redundant — fastlane's `upload_to_play_store`
-      can read the versionCode from the .aab itself and normally does not need this parameter
-      supplied when the .aab already carries the right one; supplying a second, independently
-      computed value is the mismatch. snapcraft.yaml's static drift needs a decision on which file
-      is the source of truth (likely pubspec.yaml, since flutter/CI both derive from it) and either
-      a generation step or a CI check that fails the build when they disagree.</gap>
+  <version_number_coherent_across_release_channels_req_audit ID="REQ-BUILD-003" VERDICT="implemented">
+    <evidence>Originally VERDICT="missing" (hub REDACTED-86, code read 2026-08-27), two separate
+      problems, both now fixed.
+
+      (1) Static drift, snap/snapcraft.yaml vs pubspec.yaml: already fixed on main before this pass
+      (commits 3cb5cbf12/643e0ba21) — snap/snapcraft.yaml:9 now reads `version: '1.0.1+1'`,
+      identical to pubspec.yaml:20's `version: 1.0.1+1`, and scripts/check_version_consistency.py
+      (added by 3cb5cbf12, wired into scripts/ci.sh:110 as gate 27/31) fails the build if the two
+      ever disagree again. This pass re-verified the checker still passes at rest
+      (`check_version_consistency: OK`) rather than assuming the prior fix still holds.
+
+      (2) Dynamic disagreement, Android versionCode: android/fastlane/Fastfile had two lanes each
+      independently calling `google_play_track_version_codes` against Play's live track state.
+      `set_build_code_internal` (unchanged this pass, Fastfile:22-39) computes `last_version+2` and
+      rewrites pubspec.yaml's version line — the value `flutter build appbundle` then embeds into
+      the .aab via android/app/build.gradle.kts's `flutter.versionCode`. `deploy_internal_test`
+      (Fastfile:41-52, pre-fix) separately re-queried the SAME API and computed `last_version+1`,
+      then passed THAT as `version_code:` to `upload_to_play_store` — a second, independently
+      computed number, disagreeing by construction with the .aab's own embedded versionCode.
+
+      Fixed this pass: Fastfile:41-56 (`deploy_internal_test`) no longer calls
+      `google_play_track_version_codes` at all and no longer passes `version_code:` to
+      `upload_to_play_store` — it now only supplies `track:` and `aab:`. supply (fastlane's
+      `upload_to_play_store`) reads the versionCode straight out of the .aab being uploaded when
+      `version_code:` is omitted, which is documented fastlane behavior — so the number Google Play
+      is told to expect is now, by construction, the exact number `set_build_code_internal` already
+      wrote and `flutter build appbundle` already embedded: one computation, not two.
+
+      scripts/check_version_consistency.py extended (this pass) with `check_fastfile()`: fails if
+      `android/fastlane/Fastfile` calls `google_play_track_version_codes` more than once across its
+      lanes, and fails if any `upload_to_play_store` call carries an explicit `version_code:`
+      parameter — both are exactly the shape of the REDACTED-86 bug, so reintroducing either is now
+      caught by the same CI gate (scripts/ci.sh:110) as the snapcraft/pubspec drift.
+
+      Falsified in both directions. Reintroduced the exact pre-fix `deploy_internal_test` body
+      (second `google_play_track_version_codes` call + `version_code: "#{last_version+1}"`) and ran
+      the checker: it printed both new problems by name — "calls `google_play_track_version_codes`
+      2 times across its lanes" and "passes an explicit `version_code:` to
+      `upload_to_play_store`" — and exited 1. Restored the fixed Fastfile and re-ran: exit 0,
+      "OK — every copy carries pubspec version 1.0.1+1, and android/fastlane/Fastfile has one
+      source of truth for versionCode." `git diff` against the fixed Fastfile after restoring is
+      empty (no residue from the falsification edit).</evidence>
+    <gap></gap>
   </version_number_coherent_across_release_channels_req_audit>
 </build_ci_audit>

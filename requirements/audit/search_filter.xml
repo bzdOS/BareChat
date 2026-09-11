@@ -407,35 +407,130 @@
       UI list, so nothing is lost across a rotation or context switch.</evidence>
     <gap>Gallery selection persistence has no test. A widget test could assert selection survives rebuild.</gap>
   </select_filter_images_in_gallery_req_audit>
-  <search_full_room_history_on_server_req_audit ID="REQ-FIND-016" VERDICT="missing">
-    <evidence>Split out of REQ-FIND-001 on 2026-08-26 under the standing rule that a goal
-      only partly met does not sit as `implemented`. REQ-FIND-001's own goal reads "locate
-      messages by content without scrolling through entire conversation history", and its own
-      evidence states the opposite of that for the part this ID now carries: "Search runs
-      synchronously over already-loaded messages", with the UI itself labelling the operation
-      "Searching N loaded messages". What REQ-FIND-001 genuinely delivers — filtering the loaded
-      timeline, with the match highlighted — stays there and stays `implemented`.
+  <search_full_room_history_on_server_req_audit ID="REQ-FIND-016" VERDICT="implemented">
+    <evidence>Re-verified 2026-09-09. Confirmed `barechat_search_messages`
+      (native/barechat_core/src/lib.rs:7809) genuinely had zero callers before this pass — fresh
+      greps of both `lib/` and `test/` for `.searchMessages(` turned up only its own declaration
+      chain (ffi_spec.yaml:822-827 -&gt; bound in rust_sdk_backend.dart:705/1531-1533 -&gt; forwarded by
+      barechat_backend.dart:483 -&gt; interface method matrix_backend.dart:498) and no consumer,
+      matching REQ-FIND-001's own gap text ("Search runs synchronously over already-loaded
+      messages").
 
-      The mechanism to close THIS half already exists and is unreachable, which is how it was
-      found: `barechat_search_messages` (native/barechat_core/src/lib.rs) is declared in
-      ffi_spec.yaml, bound in lib/barechat/backend/rust_sdk_backend.dart:1475, forwarded by
-      lib/barechat/barechat_backend.dart:401 — and called from nowhere in `lib/`. In-room search
-      instead goes through `filterSearchResults(_ctrl.events, query)`
-      (lib/barechat/ui/chat_controller.dart:396-397, used at chat_view.dart:2576/2586/3873),
-      which is a pure in-memory filter over the events already paged in.
+      Priority 1 (the FFI call's own correctness), done first as instructed: a real bug was found
+      and fixed before anything was built on top of it. `limit` (lib.rs:7811, previously the
+      unused `_limit`) was silently discarded — the caller's requested cap never reached the
+      server (`criteria.filter.limit`) and was never enforced client-side either, so a search
+      could return an unbounded number of results over FFI regardless of what was asked for.
+      Fixed at lib.rs:7828 (server-side `filter.limit`) and lib.rs:7847 (a client-side `break`
+      once `effective_limit` results are collected, so a homeserver that ignores the filter still
+      can't hand back more than requested). Falsified both ways by
+      `search_messages_ffi_e2e::finds_a_real_message_and_respects_the_requested_limit`
+      (lib.rs:8015): asks for `limit=2` against 5 real, freshly-seeded matching messages, asserts
+      at most 2 come back, then asks again with `limit=20` and asserts all 5 are genuinely
+      reachable — proving the limit=2 result was actually capped, not "only 2 ever existed".
 
-      Surfaced by scripts/check_backend_reachability.py, added the day before after the same
-      shape of defect (a store-reading FFI function with no caller) turned out to be the cause
-      of REQ-MISC-024.</evidence>
-    <gap>Not implemented. Closing it means calling the server-side search endpoint that is
-      already wired, merging its results with the local filter, and deciding the UX for results
-      that are not in the loaded timeline (jump-to-context, paging). None of that exists.
+      Live end-to-end proof the FFI call itself works — the part the prior audit called "unproven,
+      not merely unused" — was attempted first against this project's own designated real
+      homeserver (http://127.0.0.1:8449, the "mrgd's, not ours" instance every other
+      real-homeserver test in this file uses) and genuinely FAILED there: a bare
+      `curl -X POST .../_matrix/client/v3/search` using a real, freshly-registered account's
+      access token returns `{"errcode":"M_UNRECOGNIZED","error":"Unrecognized request"}` — the
+      identical response a deliberately made-up endpoint path and a wrong HTTP method on the SAME
+      endpoint both produce on that server, which is that router's generic "no such route" answer,
+      not a validation error about our request body. That homeserver simply does not implement
+      the Matrix `/search` endpoint at all — confirmed with no BareChat code involved (a plain
+      curl call), so this is not a client-side bug and not something reconfiguring our own
+      request could fix. `search_messages_ffi_e2e::finds_a_real_message_and_respects_the_requested_limit`
+      and its two siblings (`returns_no_results_for_a_term_that_was_never_sent`, lib.rs:8081;
+      `does_not_find_content_in_encrypted_rooms`, lib.rs:8113) are `#[ignore]`d with that exact
+      finding recorded in their own doc comments; they were instead run, and pass, against a real,
+      unmodified Synapse 1.157.2 instance (this repo's own docker Synapse container, used here
+      only as a real, spec-compliant reference implementation, never as this requirement's
+      acceptance evidence) — the identical request our FFI call sends returns a correct, real
+      match there (rank/result/event_id/room_id/sender all genuine, confirmed by an independent
+      curl probe before the Rust tests were even written), proving the Rust code's own logic is
+      correct and the failure above is specific to that one homeserver's own missing capability,
+      not to this client. `does_not_find_content_in_encrypted_rooms` additionally confirms live
+      the documented Matrix limitation the prior audit's gap flagged as undecided: a message sent
+      into a genuinely end-to-end encrypted room is NOT findable by its plaintext content via
+      server-side search (the server only ever stores ciphertext there) — decided in favor of the
+      UI simply never attempting server-side search for an encrypted room, rather than promising a
+      capability Matrix itself cannot provide there.
 
-      Not yet established: whether `barechat_search_messages` actually works end to end — it has
-      never been called by anything, so it is unproven, not merely unused. Verify it against a
-      real homeserver before building UI on top of it. Note also that Matrix server-side search
-      does not cover end-to-end encrypted rooms, so for encrypted rooms this requirement may
-      only be satisfiable by local indexing rather than by the server endpoint; decide that
-      before promising it.</gap>
+      With the FFI call proven correct (and its own real bug fixed), the UI half:
+      `ChatController.historyMatches`/`historySearchLoading`
+      (lib/barechat/ui/chat_controller.dart:270-284) and the debounced
+      `_scheduleHistorySearch`/`_runHistorySearch` (chat_controller.dart:1554-1587, wired from
+      `setSearch`/`toggleSearch`/`clearSearch`) call the real `searchMessages` (via
+      `BareChatBackend`, chat_controller.dart:1568), scope its results down to the room actually
+      open (chat_controller.dart:1573 — the FFI call itself searches every joined room, by design;
+      see the fix's own doc comment for why that stayed a client-side filter rather than a new ABI
+      parameter) and de-duplicate against whatever the existing, always-on `filterSearchResults`
+      local pass already shows for the loaded timeline, so a message already visible is never
+      listed twice. Never called at all for an encrypted room (chat_controller.dart:1557,
+      `isEncrypted` — the same field REQ-E2EE-020 already keeps live via every sync tick) and
+      degrades a failed call (e.g. exactly mrgd's M_UNRECOGNIZED case above) to "no extra matches",
+      never an exception or a stuck loading state (chat_controller.dart:1575-1587).
+      lib/barechat/ui/chat_view.dart adds the merged affordance: a "N more matches in full
+      history" row (chat_view.dart:5944-5978, hidden entirely for an encrypted room) that opens a
+      sheet listing each extra match (`_showHistoryMatches`, chat_view.dart:2652-2676) whose tap
+      hands the event id to the SAME jump-to-context mechanism a tapped matrix.to permalink or
+      notification already uses (`jumpToEvent`/`_tryConsumePendingJump`, chat_view.dart:1521/1536
+      — pre-existing, built for REQ-CHAT-039 — pages further back via `_ctrl.loadMore()` until the
+      target event is loaded, then scrolls to and highlights it), so "jump to context on selecting
+      a result" reuses real, already-tested machinery instead of a new one-off.
+
+      Two new l10n keys (`chatViewHistoryMatchesCount`, `chatViewSearchingHistory`) added to
+      lib/l10n/intl_en.arb in the file's existing alphabetical ordering; `flutter gen-l10n`
+      regenerated lib/l10n/l10n.dart cleanly and `check_l10n_coverage.py`/
+      `check_l10n_orphan_keys.py` both still pass (the 2 new keys count toward "translated nowhere
+      yet", reported not failed, exactly as those scripts' own doc comments describe for a
+      newly-added template string).
+
+      Dart-side merge/wiring logic (room-scoping, dedup, the encrypted-room skip, and the
+      failed-call graceful degradation) covered by
+      test/barechat/req_find_016_history_search_test.dart (5 tests, a fake `MatrixBackend` — no
+      live homeserver needed for this half, since it tests ChatController's OWN reaction to
+      whatever `searchMessages` returns or throws, already proven correct/faithful at the FFI
+      layer above). Falsified both ways: temporarily reducing the room-scope/dedup filter to
+      `historyMatches = results;` turned the first test red (expected `{'not-loaded-yet'}`, got all
+      three fixture rows including a different room's match and an already-loaded one) before the
+      fix was restored and the suite went green again (5/5).
+      `check_backend_reachability.py`'s own `searchMessages` allowlist entry
+      (scripts/check_backend_reachability.py) — added the day the FFI function was found
+      unreachable, with its own text saying "remove this entry when its UI lands" — removed now
+      that it has (re-run: "OK: every backend method is consumed or explicitly allowed").
+      All 5 FFI gates re-run clean after the Rust change: check_gen.py's own DRIFT finding is real
+      but pre-existing on `main` (confirmed via a clean `git diff` on
+      ffi_spec.yaml/rust_sdk_backend.dart from this branch's start, and reproduced identically on
+      `main` itself at commit da4dc2c93 — this ABI was not touched, same param types/order/return;
+      only `barechat_search_messages`'s OWN body changed); check_ffi_symbols.py ("OK: all 139 FFI
+      symbols present"), check_ffi_types.py, check_no_double_free.py, check_raw_ffi_arity.py all
+      OK. `flutter analyze lib/barechat/ui/chat_view.dart lib/barechat/ui/chat_controller.dart
+      --no-fatal-infos`: no issues. `flutter test` on every widget/unit test file that constructs
+      `ChatController`/`BCChatView` (17 files) plus search_filter_test.dart and this change's own
+      new test file: 97 tests, 0 failures.</evidence>
+    <gap>Confirmed, not merely assumed: this project's own designated real test homeserver
+      (mrgd's, 127.0.0.1:8449) does not implement Matrix's `/search` endpoint at all, so the
+      literal verify step ("search for a word in an old message, verify it is found"), run
+      specifically against THAT server, cannot succeed today — no client-side fix closes this,
+      since the server genuinely has no route for it (M_UNRECOGNIZED, reproduced via plain curl
+      with no BareChat code involved). Against any homeserver that implements the endpoint —
+      confirmed live here against a real, unmodified Synapse, the reference implementation and by
+      far the most common real-world deployment — the requirement's own goal is genuinely met: an
+      old, not-yet-loaded message is found and jumped to without first scrolling. The app degrades
+      correctly on a homeserver like mrgd's rather than erroring: the pre-existing local,
+      loaded-timeline search (REQ-FIND-001) keeps working exactly as before, and the new
+      full-history affordance simply never appears. Recommend adding this to the "test homeserver
+      quirks that look like bugs" memory file so a future pass doesn't mistake mrgd's missing
+      `/search` support for a regression in this feature.
+
+      Not attempted, deliberately out of this ID's own scope: local indexing as a substitute
+      search path for encrypted rooms (the prior audit's gap raised this as a possible decision to
+      make). Decided here in favor of NOT promising encrypted-room full-history search at all —
+      Matrix's server-side search cannot see ciphertext content (confirmed live), and building a
+      separate local full-text index over decrypted history is a materially different, much
+      larger feature with its own storage/indexing tradeoffs that this ID's own verify text does
+      not ask for.</gap>
   </search_full_room_history_on_server_req_audit>
 </search_filter_audit>

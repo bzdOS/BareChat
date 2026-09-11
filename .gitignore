@@ -225,3 +225,11 @@ integration_test/synapse/data/homeserver.db-wal
 login_retry.sh
 /.schema
 /.commandcode/
+
+# Another orchestrator lane's live working-state file, not this repo's content.
+# It carries host-local paths and a specific machine address (exactly what
+# check_no_private.py exists to catch) and was committed by accident during a
+# merge-conflict `git add -A`, then reverted -- see the commit that untracked
+# it. Left on disk (another live process on this host may read/write it), just
+# no longer tracked.
+/.***REMOVED***-canon.md

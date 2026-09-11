@@ -127,7 +127,28 @@ jobs:
         run: sudo xcode-select --switch /Applications/Xcode_26.3.app
       - run: brew install sqlcipher
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
       - run: flutter pub get
+      # REQ-BUILD-001: cross-compiles the Rust core alone, to a real iOS
+      # device target. NOT yet consumed by the `flutter build ios` step
+      # below -- unlike android/rust_builder/build.gradle (which wires
+      # native/cargokit's Gradle plugin to build libbarechat_core.so as a
+      # jniLibs dependency of the Android app module), nothing under ios/
+      # wires cargokit's equivalent Darwin integration (a local CocoaPods
+      # podspec invoking native/cargokit/build_pod.sh from a Podfile pod --
+      # the pattern cargokit itself ships for iOS/macOS) into ios/Podfile or
+      # ios/Runner.xcodeproj. rust_sdk_backend.dart's iOS branch loads the
+      # backend via `DynamicLibrary.process()`, which only finds symbols
+      # already statically linked into the main executable image, so until
+      # that Podspec wiring exists (real, separate Xcode-project work -- see
+      # requirements/audit/build_ci.xml's REQ-BUILD-001 entry for the full
+      # account of why it wasn't attempted blind from a Linux sandbox with
+      # no Xcode) the app built below has no working Matrix backend. This
+      # step is still real, honest signal on its own: it catches a
+      # target-specific Rust compile break (an iOS-unsupported dependency, a
+      # `#[cfg(target_os = "ios")]` mistake) independently of that gap.
+      - run: cargo build --release --target aarch64-apple-ios --manifest-path native/barechat_core/Cargo.toml
       - run: flutter build ios --no-codesign
       - name: Ensure that iOS build files are up to date in git
         run: |

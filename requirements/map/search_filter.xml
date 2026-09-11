@@ -1,19 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- @semantic-schema: barechat-requirements-1.0.0 -->
-<!-- @semantic-standard: the sema spec (external, not vendored here) -->
-<!--
-  Requirements for the search_filter area, derived from the FluffyChat
-  issue archive (scripts/fc_issues_complete.md).
-
-  Each requirement is Actor - Action - Goal (sema 5.1) with an
-  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
-  <issues> lists the archive issues that evidence the requirement.
-
-  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
-  contract of the function that implements it.
--->
+<?xml version='1.0' encoding='UTF-8'?>
 <search_filter_area>
   <search_messages_in_room_req ID="REQ-FIND-001" ISSUES="4" OPEN="0">
     <actor>user in a chat room</actor>
@@ -21,118 +6,118 @@
     <goal>locate messages by content without scrolling through entire conversation history</goal>
     <verify>Open a room, tap the search icon, type a word appearing in a message, verify the message appears in results with the matching text visible.</verify>
     <issues>#9, #629, #1566, #1904</issues>
-  </search_messages_in_room_req>
+  <user_summary>Search for specific messages in a room by typing a query.</user_summary></search_messages_in_room_req>
   <search_full_room_history_on_server_req ID="REQ-FIND-016" ISSUES="0" OPEN="0">
     <actor>user in a chat room with more history than is currently loaded</actor>
     <action>searches for a word that appears only in an older message the timeline has not paged in yet</action>
     <goal>the message is found without the user first having to scroll the room's history back to it</goal>
     <verify>Open a room with more messages than one page. Without scrolling up, search for a word that appears only in an old message. Verify the message is found.</verify>
-    <issues></issues>
-  </search_full_room_history_on_server_req>
+    <issues>BareChat</issues>
+  <user_summary>Find old messages by search without having to scroll the room's history back first.</user_summary></search_full_room_history_on_server_req>
   <search_chats_by_name_keywords_req ID="REQ-FIND-002" ISSUES="1" OPEN="0">
     <actor>user viewing the chat list</actor>
     <action>searches for chats by name or keywords</action>
     <goal>quickly locate a specific conversation without manually scrolling through all chats</goal>
     <verify>On the chat list, tap search, type a chat name, verify matching chats appear immediately with no lag.</verify>
     <issues>#248</issues>
-  </search_chats_by_name_keywords_req>
+  <user_summary>Search for chats by name or keywords to find a conversation fast.</user_summary></search_chats_by_name_keywords_req>
   <search_destination_when_forwarding_req ID="REQ-FIND-003" ISSUES="2" OPEN="0">
     <actor>user forwarding a message</actor>
     <action>uses search to find the destination room in the forward dialog</action>
     <goal>quickly locate target room for forwarding without scrolling through entire room list</goal>
     <verify>Forward a message, a search box appears in the room picker, type a room name, matching rooms appear in filtered results.</verify>
     <issues>#17, #684</issues>
-  </search_destination_when_forwarding_req>
+  <user_summary>Use search inside the forward dialog to quickly find the target room.</user_summary></search_destination_when_forwarding_req>
   <search_in_file_picker_dialogs_req ID="REQ-FIND-004" ISSUES="1" OPEN="0">
     <actor>user in file picker or share dialogs</actor>
     <action>searches for files or content to share</action>
     <goal>find specific files quickly without scrolling through large lists</goal>
     <verify>Open a share or file picker dialog, search box is available and functional, typing a filename filters the list to matching items.</verify>
     <issues>#11</issues>
-  </search_in_file_picker_dialogs_req>
+  <user_summary>Search for files or shared content to find what you need without scrolling.</user_summary></search_in_file_picker_dialogs_req>
   <search_keyboard_navigation_req ID="REQ-FIND-005" ISSUES="1" OPEN="0">
     <actor>user typing in a search field</actor>
     <action>uses keyboard shortcuts (Tab, Escape) to interact with search results</action>
     <goal>navigate and dismiss search using keyboard without mouse</goal>
     <verify>In any search box, Tab key moves focus between results, Escape key closes the search interface cleanly.</verify>
     <issues>#57</issues>
-  </search_keyboard_navigation_req>
+  <user_summary>Navigate and dismiss search results using only the keyboard.</user_summary></search_keyboard_navigation_req>
   <accurate_relevant_search_results_req ID="REQ-FIND-006" ISSUES="6" OPEN="4">
     <actor>user viewing search results</actor>
     <action>reviews message search results for accuracy and display quality</action>
     <goal>see search results limited to actual text messages, excluding metadata events and pre-edit versions, with full display names that don't overflow their space</goal>
     <verify>Search shows only text messages (exclude pre-edit events and metadata), display names render without overflow, audio files appear in file searches, empty-state message displays when no results match, search responds promptly without hanging.</verify>
     <issues>#1690, #1935, #1997, #1998, #1999, #2524</issues>
-  </accurate_relevant_search_results_req>
+  <user_summary>See clean search results limited to real messages, with full display names that don't overflow.</user_summary></accurate_relevant_search_results_req>
   <search_gif_content_req ID="REQ-FIND-007" ISSUES="1" OPEN="1">
     <actor>user composing a message</actor>
     <action>searches for animated GIFs to insert into chat</action>
     <goal>quickly find and insert the right GIF without manually browsing</goal>
     <verify>Open GIF picker, search box is available, type keyword (e.g., "laugh"), matching GIFs appear in results.</verify>
     <issues>#700</issues>
-  </search_gif_content_req>
+  <user_summary>Search for animated GIFs and insert the right one into your chat.</user_summary></search_gif_content_req>
   <unified_media_picker_req ID="REQ-FIND-008" ISSUES="1" OPEN="1">
     <actor>user sending images or videos</actor>
     <action>uses a single unified media picker to select and send both image and video files</action>
     <goal>select media more efficiently without separate dialogs for images vs. videos</goal>
     <verify>Open "Send image" or equivalent, the same picker allows browsing, searching, and selecting both image and video files.</verify>
     <issues>#3320</issues>
-  </unified_media_picker_req>
+  <user_summary>Pick both images and videos from a single unified media picker.</user_summary></unified_media_picker_req>
   <filter_chat_list_archived_unread_req ID="REQ-FIND-009" ISSUES="4" OPEN="4">
     <actor>user managing the chat list</actor>
     <action>filters the chat list to show only archived, unarchived, unread, or read chats</action>
     <goal>focus on relevant conversations without manually sorting through all chats</goal>
     <verify>In chat list settings, options are available to automatically archive/unread chats or show/hide archived conversations, reducing manual curation.</verify>
     <issues>#576, #2776, #2787, #2788</issues>
-  </filter_chat_list_archived_unread_req>
+  <user_summary>Filter the chat list to show only archived, unarchived, unread, or read chats.</user_summary></filter_chat_list_archived_unread_req>
   <filter_file_types_media_picker_req ID="REQ-FIND-010" ISSUES="1" OPEN="0">
     <actor>user picking files to send or share</actor>
     <action>the file picker filters available files by type (e.g., only image formats)</action>
     <goal>see relevant file types without scrolling past irrelevant formats</goal>
     <verify>Open the "Send image" file picker, verify all available formats are shown (not just JPG), can filter or see multiple formats like PNG, GIF, WebP.</verify>
     <issues>#1667</issues>
-  </filter_file_types_media_picker_req>
+  <user_summary>Filter the file picker to show only the file types you're looking for.</user_summary></filter_file_types_media_picker_req>
   <find_contacts_users_by_display_name_req ID="REQ-FIND-011" ISSUES="4" OPEN="2">
     <actor>user looking for a contact or user in the app</actor>
     <action>searches for users or contacts by their display name</action>
     <goal>quickly locate a person to start a chat or verify their identity without manual scrolling</goal>
     <verify>In any user list or contact picker, search box is available, typing a display name filters results immediately, display names pull on app start and remain visible in search.</verify>
     <issues>#1574, #2789, #3067, #193</issues>
-  </find_contacts_users_by_display_name_req>
+  <user_summary>Search for users or contacts by their display name to start a chat.</user_summary></find_contacts_users_by_display_name_req>
   <find_rooms_to_join_req ID="REQ-FIND-012" ISSUES="1" OPEN="0">
     <actor>user discovering public or known rooms</actor>
     <action>searches for or filters available rooms by name</action>
     <goal>locate and join a specific room without scrolling through large directories</goal>
     <verify>Open room discovery or join dialog, search box allows filtering by room name or alias, matching rooms appear immediately.</verify>
     <issues>#31</issues>
-  </find_rooms_to_join_req>
+  <user_summary>Search or filter rooms by name to find and join one quickly.</user_summary></find_rooms_to_join_req>
   <filter_emoji_pack_selection_req ID="REQ-FIND-013" ISSUES="1" OPEN="0">
     <actor>user configuring emoji or sticker packs</actor>
     <action>the app filters which image packs are shown or available</action>
     <goal>see only relevant emoji/sticker packs without clutter from empty or irrelevant packs</goal>
     <verify>In emoji settings, empty room image packs are not shown, only packs with content are visible and selectable.</verify>
     <issues>#247</issues>
-  </filter_emoji_pack_selection_req>
+  <user_summary>See only relevant emoji and sticker packs without clutter from empty ones.</user_summary></filter_emoji_pack_selection_req>
   <safe_room_selection_when_forwarding_req ID="REQ-FIND-014" ISSUES="1" OPEN="0">
     <actor>user forwarding a message</actor>
     <action>the app makes clear which room is the forward destination before confirming</action>
     <goal>prevent accidentally forwarding to the wrong room</goal>
     <verify>When forwarding, the destination room is prominently displayed and confirmed before sending, making it difficult to forward to an unintended target.</verify>
     <issues>#50</issues>
-  </safe_room_selection_when_forwarding_req>
+  <user_summary>See clearly which room is the forward destination before you confirm.</user_summary></safe_room_selection_when_forwarding_req>
   <select_filter_images_in_gallery_req ID="REQ-FIND-015" ISSUES="1" OPEN="0">
     <actor>user selecting images to send or share</actor>
     <action>the image picker/gallery allows selecting and filtering multiple images</action>
     <goal>add multiple images to a selection that persists across screen rotations and context switches</goal>
     <verify>Open gallery/image picker, select multiple images to add to selection, verify all selected images are retained (not lost when rotating screen or switching contexts).</verify>
     <issues>#259</issues>
-  </select_filter_images_in_gallery_req>
+  <user_summary>Select and filter multiple images in the gallery picker with a persistent selection.</user_summary></select_filter_images_in_gallery_req>
   <search_filter_noise>
-    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
-    <issue ID="#1698" reason="Vague meta-issue with no specific requirement, labeled simply 'Bugs'"/>
-    <issue ID="#1840" reason="Vague error report, labeled 'Error Widget' with no feature context"/>
-    <issue ID="#1869" reason="Bare crash report with no user-facing feature attached"/>
-    <issue ID="#2176" reason="Meta-issue listing user experience problems without concrete requirements"/>
-    <issue ID="#2667" reason="Vague error report 'Something went wrong' with no feature context"/>
+    
+    <issue ID="#1698" reason="Vague meta-issue with no specific requirement, labeled simply 'Bugs'" />
+    <issue ID="#1840" reason="Vague error report, labeled 'Error Widget' with no feature context" />
+    <issue ID="#1869" reason="Bare crash report with no user-facing feature attached" />
+    <issue ID="#2176" reason="Meta-issue listing user experience problems without concrete requirements" />
+    <issue ID="#2667" reason="Vague error report 'Something went wrong' with no feature context" />
   </search_filter_noise>
 </search_filter_area>

@@ -68,7 +68,22 @@ void main() {
     // merge (REQ-PUSH-008/014/027, REQ-THEME-028) reached 312 — real
     // decomposition and real on-device confirmation, not padding; headroom
     // left for further in-flight agent merges in this same session.
-    expect(kFeatures.length, lessThan(330),
+    // Raised again to 390 (REQ-MEDIA-039 pass): requirements/map had drifted
+    // to 379 real VERDICT="implemented" audit entries from many concurrently
+    // merged passes since the 330 bump above — regenerating features.xml
+    // (scripts/regen_features.py --write, which had not been re-run in a
+    // while, per this same file's own generation comment) simply caught this
+    // list up to that already-true state, plus this pass's own one new
+    // REQ-MEDIA-055 (image_picker lost-data recovery). Also fixed while
+    // regenerating: four unrelated, pre-existing requirements
+    // (REQ-CHAT-063, REQ-MISC-025, REQ-PLAT-051, REQ-FIND-016) had a
+    // genuinely empty `<issues></issues>` — not "BareChat", not an `#id` —
+    // which the regeneration surfaced as an `issue=""` feature entry (this
+    // file's own "every feature cites its provenance" test below). Filled
+    // in as `<issues>BareChat</issues>`, matching every other internally-
+    // sourced requirement's own convention; not a content change to what
+    // those requirements claim.
+    expect(kFeatures.length, lessThan(390),
         reason: "suspiciously high — check requirements/map isn't being "
             'padded again instead of regenerated from real audit verdicts');
   });

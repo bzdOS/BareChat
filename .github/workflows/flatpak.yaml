@@ -1,0 +1,54 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Flatpak
+on: [push, pull_request]
+jobs:
+  # Cheap, no-network-build gates: catches manifest/desktop/metainfo drift
+  # and (separately) vendored-source drift, without needing the real
+  # org.freedesktop.Platform/Sdk runtime this repo's flatpak-builder isn't
+  # set up to fetch in CI (see flatpak/im.barechat.BareChat.yml's own header
+  # comment for what a real offline build still needs, and REQ-PLAT-060 in
+  # requirements/audit/platform.xml for why that full build stays unverified
+  # here).
+  validate_manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y flatpak-builder desktop-file-utils appstream
+      # Parses the manifest, splices in both flatpak/vendor/*.json source
+      # lists, and validates the result as flatpak-builder's own JSON schema
+      # would see it -- this is what actually caught the two vendor files'
+      # shape/path mistakes while writing this job.
+      - run: flatpak-builder --show-manifest flatpak/im.barechat.BareChat.yml
+      - run: desktop-file-validate flatpak/im.barechat.BareChat.desktop
+      # Advisory only, not a hard gate: metainfo.xml's own homepage/bugtracker/
+      # vcs-browser URLs point at bzdOS/BareChat, which is deliberately private
+      # until release (see that file's own comment) -- appstreamcli's
+      # url-not-reachable warning is expected and will only clear once that
+      # repo goes public, not something a Flatpak-packaging change can fix.
+      - run: appstreamcli validate flatpak/im.barechat.BareChat.metainfo.xml
+        continue-on-error: true
+
+  # Both generators below derive their output ONLY from an already-committed
+  # lockfile's own embedded checksums (pubspec.lock's `sha256:` entries,
+  # Cargo.lock's `checksum = "..."` entries) -- never by re-resolving against
+  # pub.dev/crates.io -- so this job is deterministic and immune to upstream
+  # dependency releases; it can only fail because flatpak/vendor/*.json or a
+  # committed lockfile was hand-edited or forgotten out of sync with the
+  # other, never because some crate/package published a new version.
+  vendored_sources_up_to_date:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install aiohttp PyYAML tomlkit
+      - run: git clone --depth 1 https://github.com/flatpak/flatpak-builder-tools.git /tmp/flatpak-builder-tools
+      - run: |
+          python3 /tmp/flatpak-builder-tools/cargo/flatpak-cargo-generator.py \
+            flatpak/vendor/barechat_core-Cargo.lock -o /tmp/cargo-sources.json
+          diff -u flatpak/vendor/cargo-sources.json /tmp/cargo-sources.json
+      - run: |
+          python3 flatpak/vendor/pubspec_to_flatpak_sources.py \
+            pubspec.lock -o /tmp/pubspec-sources.json
+          diff -u flatpak/vendor/pubspec-sources.json /tmp/pubspec-sources.json

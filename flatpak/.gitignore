@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Local flatpak-builder state from running `flatpak-builder --show-manifest`
+# or an actual build against this directory -- never part of the manifest
+# itself, never committed.
+.flatpak-builder/
+builddir/
+build-dir/
+repo/
+
+# The root .gitignore's `*.lock` (deliberately, for every OTHER Rust crate's
+# Cargo.lock -- see that file's own comment) would also catch this one, which
+# is a deliberate exception: a pinned snapshot committed specifically so this
+# manifest's offline build resolves reproducibly. See flatpak/vendor/generate.sh.
+!vendor/barechat_core-Cargo.lock

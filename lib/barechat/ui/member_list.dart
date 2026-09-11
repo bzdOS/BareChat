@@ -236,7 +236,7 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.memberListMembersCount(_members.length)),
+        title: Semantics(header: true, child: Text(l10n.memberListMembersCount(_members.length))),
         actions: [
           IconButton(
             icon: const Icon(Icons.person_add),
