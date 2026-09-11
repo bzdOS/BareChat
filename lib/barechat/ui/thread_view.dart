@@ -183,7 +183,7 @@ class _BCThreadViewState extends State<BCThreadView> {
     final replies = _replies;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.threadViewAppBarTitle(replies.length)),
+        title: Semantics(header: true, child: Text(l10n.threadViewAppBarTitle(replies.length))),
       ),
       body: Column(
         children: [

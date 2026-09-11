@@ -212,14 +212,20 @@ extension on Brightness {
 }
 
 extension BubbleColorTheme on ThemeData {
-  Color get bubbleColor => brightness == Brightness.light
-      ? colorScheme.primary
-      : colorScheme.primaryContainer;
-
-  Color get onBubbleColor => brightness == Brightness.light
-      ? colorScheme.onPrimary
-      : colorScheme.onPrimaryContainer;
-
+  // REQ-THEME-039: bubbleColor/onBubbleColor used to live here as a
+  // "correct-looking" tone-paired pair (light: primary/onPrimary, dark:
+  // primaryContainer/onPrimaryContainer) but had zero callers anywhere in
+  // lib/ — message_bubble.dart, the only widget that paints message
+  // bubbles, has always painted colorScheme.primary/onPrimary directly and
+  // never read this extension. The two disagreed in dark mode, and that
+  // disagreement was mistaken for a real defect once already: a contrast
+  // checker read this extension as authoritative and reported dark-mode
+  // bubble text at 1.41:1 when the widget's actual paint was fine. Deleted
+  // rather than wired up, since the widget's direct paint is the only thing
+  // ~50 call sites across an 8000-line file could plausibly all agree with
+  // today, and removing the second, unread answer is what stops a future
+  // reader (human or instrument) from trusting the wrong one again. See
+  // requirements/audit/ui_theme.xml REQ-THEME-039 for the full history.
   Color get secondaryBubbleColor => HSLColor.fromColor(
     brightness == Brightness.light
         ? colorScheme.tertiary

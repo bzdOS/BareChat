@@ -69,6 +69,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
       label="Room list sidebar width" icon="border_vertical" issue="REQ-THEME-006" />
     <setting key="spacesSidebar" type="bool" default="false"
       label="Spaces sidebar (sub-spaces) on wide screens" icon="account_tree" issue="REQ-ROOM-020" />
+    <setting key="spacesSidebarWidth" type="double" default="220" min="160" max="300" divisions="14"
+      label="Spaces sidebar width" icon="border_vertical" issue="REQ-ROOM-036" />
   </section>
 
   <section id="chat" title="Chat">

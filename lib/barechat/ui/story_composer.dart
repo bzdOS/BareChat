@@ -302,7 +302,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   Widget build(BuildContext context) {
     final enabled = AppState().boolOf('storiesEnabled');
     return Scaffold(
-      appBar: AppBar(title: Text(L10n.of(context).newStory)),
+      appBar: AppBar(title: Semantics(header: true, child: Text(L10n.of(context).newStory))),
       body: !enabled
           ? _buildDisabled(context)
           : (_hasMedia ? _buildPreview(context) : _buildPicker(context)),

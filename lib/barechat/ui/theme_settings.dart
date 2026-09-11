@@ -775,7 +775,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        title: Semantics(header: true, child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -788,7 +788,7 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
               ),
             ),
           ],
-        ),
+        )),
         actions: [
           // No Tooltip here on purpose — 'Restore default theme' just
           // restated the visible 'Reset theme' label, producing a second,

@@ -483,5 +483,11 @@ class BCMessagesResult {
   final List<BCEvent> events;
   final String end;
   final String start;
-  BCMessagesResult(this.events, {this.end = '', this.start = ''});
+  /// REQ-MISC-026: true when these events came from the local
+  /// `RoomEventCache` fallback (native's `barechat_get_messages`) because
+  /// the live `/messages` call failed — e.g. offline. False for an ordinary
+  /// live/successful fetch. Lets the UI tell a genuinely fresh timeline
+  /// apart from one it could only recover from local history.
+  final bool fromCache;
+  BCMessagesResult(this.events, {this.end = '', this.start = '', this.fromCache = false});
 }

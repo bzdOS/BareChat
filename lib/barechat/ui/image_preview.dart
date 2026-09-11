@@ -289,11 +289,11 @@ class _BCImagePreviewState extends State<BCImagePreview>
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
         title: _title != null
-            ? Text(
+            ? Semantics(header: true, child: Text(
                 _title!,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white),
-              )
+              ))
             : null,
         actions: [
           IconButton(

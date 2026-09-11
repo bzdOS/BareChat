@@ -22,7 +22,22 @@ import 'package:flutter/material.dart';
 class BCStickerManager extends StatefulWidget {
   final void Function(String mxcUrl)? onSend;
   final String? roomId;
-  const BCStickerManager({super.key, this.onSend, this.roomId});
+
+  /// REQ-EMOJI-021 test/DI seam — defaults to [defaultBusyBackgroundRemover]
+  /// (the real, plugin-backed ML subject-segmentation call, itself a
+  /// no-op on a platform this pass couldn't build-verify — see
+  /// sticker_background_removal.dart's `isBusyBackgroundRemovalSupported`).
+  /// A test overrides this with a fake so the "busy background gets
+  /// removed" behavior can be verified without the real native plugin,
+  /// which has no fake/mock seam of its own.
+  final BusyBackgroundRemover busyBackgroundRemover;
+
+  const BCStickerManager({
+    super.key,
+    this.onSend,
+    this.roomId,
+    this.busyBackgroundRemover = defaultBusyBackgroundRemover,
+  });
   @override State<BCStickerManager> createState() => _BCStickerManagerState();
 }
 
@@ -271,18 +286,16 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     );
   }
 
-  /// REQ-EMOJI-004: "Upload a photo with a solid or busy background as a
-  /// new sticker; verify the app applies automatic background removal
-  /// before saving it to the pack" — asked once per pack import (not
-  /// silently applied to every import) because the actual removal
-  /// (sticker_background_removal.dart) is a corner-flood-fill heuristic,
-  /// not true ML subject segmentation: it only helps a plain/solid-ish
-  /// background and could occasionally clip into a subject that shares a
-  /// lot of color with its own corners, so it stays an explicit opt-in
-  /// rather than a default-on mutation of the user's own images (same
-  /// "ask, don't silently transform" spirit as [_duplicatePackNameDialog]
-  /// just above). Returns false if the dialog is dismissed without a
-  /// choice, same as every other cancel-shaped path in this flow.
+  /// REQ-EMOJI-004 + REQ-EMOJI-021: "Upload a photo with a solid or busy
+  /// background as a new sticker; verify the app applies automatic
+  /// background removal before saving it to the pack" — asked once per
+  /// pack import (not silently applied to every import) because even the
+  /// real ML pass (REQ-EMOJI-021) can occasionally clip into a subject on
+  /// a genuinely ambiguous photo, so it stays an explicit opt-in rather
+  /// than a default-on mutation of the user's own images (same "ask,
+  /// don't silently transform" spirit as [_duplicatePackNameDialog] just
+  /// above). Returns false if the dialog is dismissed without a choice,
+  /// same as every other cancel-shaped path in this flow.
   Future<bool> _backgroundRemovalDialog() async {
     final choice = await showDialog<bool>(
       context: context,
@@ -353,13 +366,17 @@ class _BCStickerManagerState extends State<BCStickerManager> {
           var data = entry.content as List<int>;
           var mime = entry.name.endsWith('.png') ? 'image/png' : entry.name.endsWith('.gif') ? 'image/gif' : 'image/webp';
           var filename = entry.name;
-          // REQ-EMOJI-004: gif is animated — a per-frame flood fill would
-          // risk breaking the animation, so background removal only ever
-          // applies to the static png/webp entries, same as the app's own
-          // per-import opt-in describes ("stickers", not "animations").
+          // REQ-EMOJI-004/REQ-EMOJI-021: gif is animated — a per-frame
+          // flood fill (or ML pass) would risk breaking the animation, so
+          // background removal only ever applies to the static png/webp
+          // entries, same as the app's own per-import opt-in describes
+          // ("stickers", not "animations").
           if (removeBackgrounds && !entry.name.endsWith('.gif')) {
             try {
-              data = await removeSolidBackgroundBytes(Uint8List.fromList(data));
+              data = await removeBackgroundAutomatically(
+                Uint8List.fromList(data),
+                busyBackgroundRemover: widget.busyBackgroundRemover,
+              );
               mime = 'image/png';
               filename = '${entry.name.replaceAll(RegExp(r'\.(png|webp)$', caseSensitive: false), '')}.png';
             } catch (_) {
@@ -409,9 +426,9 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_recent.length + _saved.length + _roomEmoji.length > 0
+        title: Semantics(header: true, child: Text(_recent.length + _saved.length + _roomEmoji.length > 0
             ? l10n.stickersTitleCount(_recent.length + _saved.length + _roomEmoji.length)
-            : l10n.stickers),
+            : l10n.stickers)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(32),
           child: Padding(
@@ -861,9 +878,10 @@ class _BCStickerManagerState extends State<BCStickerManager> {
   }
 }
 
-/// REQ-EMOJI-004: "Upload a photo with a solid or busy background as a new
-/// sticker; verify the app applies automatic background removal before
-/// saving it to the pack" — the actual per-import confirmation shown by
+/// REQ-EMOJI-004 + REQ-EMOJI-021: "Upload a photo with a solid or busy
+/// background as a new sticker; verify the app applies automatic
+/// background removal before saving it to the pack" — the actual per-import
+/// confirmation shown by
 /// [_BCStickerManagerState._backgroundRemovalDialog]. Pulled out as a
 /// standalone public widget (rather than an inline showDialog builder)
 /// for the same direct-widget-testability reason as [BCManagePacksDialog]

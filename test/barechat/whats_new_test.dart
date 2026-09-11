@@ -30,8 +30,20 @@ void main() {
     // Tall enough that every ListTile fits inside the viewport without
     // scrolling — otherwise the sliver list only builds elements for rows
     // near the viewport/cache extent, and find.byType(ListTile) would
-    // undercount even a correctly-rendered list.
-    tester.view.physicalSize = const Size(800, 30000);
+    // undercount even a correctly-rendered list. A plain ListView(children:
+    // [...]) (used here, not .builder) still lazily builds only the
+    // on/near-screen slice of a SliverList — the fixed list of Widget
+    // *configurations* existing up front doesn't mean Elements exist for
+    // off-screen ones. 30000px (the previous bound) was enough for the
+    // ~330 features of an earlier pass but not for today's 379 (~80px/row
+    // means ~379 rows already exceeds 30000px) — silently missing exactly
+    // the last 10 rows, caught via requirements/map's own regeneration in
+    // the REQ-MEDIA-039 pass, not a scrolling/rendering bug in the widget
+    // itself. Raised well past features_test.dart's own 390 ceiling's
+    // headroom (390 rows x ~80px is still well under 60000px) rather than
+    // to the bare minimum, so the next reasonable amount of real growth
+    // doesn't silently trip this same undercount again.
+    tester.view.physicalSize = const Size(800, 60000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

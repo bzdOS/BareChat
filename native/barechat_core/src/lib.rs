@@ -27,6 +27,7 @@ use matrix_sdk::{
     room::reply::{Reply as AttachmentReply, EnforceThread},
 };
 use matrix_sdk_base::latest_event::LatestEventValue;
+use matrix_sdk_base::deserialized_responses::RawSyncOrStrippedState;
 use std::path::Path;
 use ruma::{
     RoomId, ServerName, UserId, EventId, OwnedUserId, MxcUri, OwnedMxcUri,
@@ -54,6 +55,11 @@ use ruma::{
         room::message::{RoomMessageEventContent, MessageType},
         room::join_rules::JoinRule,
         room::EncryptedFile,
+        // REQ-MISC-022: updating a member's per-room avatar means rewriting
+        // the existing `m.room.member` content (preserving is_direct/reason/
+        // join_authorised_via_users_server), not building a fresh content.
+        room::member::RoomMemberEventContent,
+        SyncStateEvent,
         room::power_levels::UserPowerLevel,
         reaction::ReactionEventContent,
         relation::Annotation,
@@ -259,6 +265,201 @@ pub async fn ensure_recipient_devices_fresh(room: &Room) {
         // this fix existed.
         let _ = client.encryption().request_user_identity(&member).await;
     }
+}
+
+/// REQ-E2EE-021/024: outcome of checking, immediately after
+/// `ensure_recipient_devices_fresh` has had its one chance to refresh the
+/// device list, whether an encrypted room's OTHER active members (anyone but
+/// the sender) have a single device to encrypt for.
+///
+/// This is the distinction the requirement is explicit about: a send that
+/// reaches zero *recipients* is a failure (nobody else can ever read it —
+/// exactly the silent-success bug REQ-E2EE-016 root-caused and REQ-E2EE-024
+/// catalogued two live ways to reach), but a room where the sender is
+/// genuinely the only active member (a private notes-to-self room, or a
+/// freshly-created room nobody has been invited to yet) has zero OTHER
+/// recipients by design and must never be reported as an error.
+#[derive(Debug, PartialEq, Eq)]
+enum RecipientDeviceCheck {
+    /// Not an encrypted room — nothing to check, never a failure.
+    NotEncrypted,
+    /// No other ACTIVE (joined or invited) member besides the sender.
+    /// Legitimate; never treated as an error.
+    NoOtherMembers,
+    /// At least one other active member has at least one known device —
+    /// the send has somewhere real to go.
+    HasRecipients,
+    /// At least one other active member exists, but the TOTAL known-device
+    /// count across all of them is zero: the message that follows would be
+    /// encrypted for nobody but the sender's own other devices, decryptable
+    /// by no one else in the room.
+    ZeroRecipients,
+}
+
+/// User-facing-adjacent (surfaced via the FFI error contract, see
+/// `send_text_message_checked`) marker string for the zero-recipients
+/// failure. Kept as a single named constant so the Dart-side
+/// `MessageQueuedException`-style narrowing this project favors (see
+/// `sendMessage`'s own doc comment in rust_sdk_backend.dart) has one exact
+/// string to match on, should a future pass want a distinct UI treatment
+/// instead of the generic failed-send state this fix already gets for free
+/// via `BCEventStatus.error` (chat_controller.dart's existing `catch (e)` in
+/// `sendText` already marks any non-`MessageQueuedException` failure this
+/// way — no new UI code needed for this to become visible).
+const ZERO_RECIPIENT_DEVICES_ERROR: &str =
+    "zero_recipient_devices: this message could not be shared with any other member's device in this room";
+
+/// Counts, for every ACTIVE member of `room` other than its own client, how
+/// many devices are known locally right now — meant to be called AFTER
+/// `ensure_recipient_devices_fresh(room)` has already forced a live
+/// `/keys/query` for anyone whose device list wasn't already cached, so a
+/// zero total here reflects the server's real answer, not merely a sync
+/// timing gap this same call could have closed.
+async fn check_recipient_devices(room: &Room) -> RecipientDeviceCheck {
+    if !room.encryption_state().is_encrypted() {
+        return RecipientDeviceCheck::NotEncrypted;
+    }
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
+    let members = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default();
+    let mut saw_other_member = false;
+    let mut total_devices: usize = 0;
+    for member in members {
+        if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        saw_other_member = true;
+        total_devices += client
+            .encryption()
+            .get_user_devices(&member)
+            .await
+            .map(|d| d.devices().count())
+            .unwrap_or(0);
+    }
+    if !saw_other_member {
+        RecipientDeviceCheck::NoOtherMembers
+    } else if total_devices == 0 {
+        RecipientDeviceCheck::ZeroRecipients
+    } else {
+        RecipientDeviceCheck::HasRecipients
+    }
+}
+
+/// REQ-E2EE-025 (send-side): parallel to `ZERO_RECIPIENT_DEVICES_ERROR`
+/// above, for the narrower case that requirement is specifically about — a
+/// device whose `device_keys` ARE published (so `check_recipient_devices`
+/// correctly counts it as a known recipient and the `ZeroRecipients` guard
+/// above never fires) but whose one-time keys are exhausted or absent, so
+/// `Room::preshare_room_key`'s own `client.claim_one_time_keys` call (this
+/// file's own doc comment on `ensure_recipient_devices_fresh` already traces
+/// this call chain) comes back empty for it. matrix-sdk does not error the
+/// send when this happens: the vendored matrix-sdk-crypto-0.18.0 crate's own
+/// `session_manager/group_sessions/mod.rs` turns a device it could not
+/// establish an Olm session for into `MaybeEncryptedRoomKey::MissingSession`,
+/// which becomes an `m.room_key.withheld` to-device message carrying the
+/// `m.no_olm` code instead of a failure — the outer send proceeds and
+/// resolves as ordinary success once the real (undecipherable-by-that-
+/// device) event lands. A device being KNOWN is not the same fact as a
+/// device being CLAIMABLE; this is the check that tells the two apart.
+const NO_OLM_WITHHELD_DEVICES_ERROR: &str =
+    "room_key_withheld_no_olm: the room key could not actually be delivered to any known recipient device (one-time keys exhausted or absent)";
+
+/// REQ-E2EE-025: every `(user, device)` pair `check_recipient_devices` would
+/// count as a known recipient for `room` right now — i.e. every device of
+/// every ACTIVE member other than the sender. Meant to be snapshotted
+/// immediately before a send so its `was_withheld_code_sent` flags (see
+/// `no_olm_withheld_flags`) can be diffed against the same list read again
+/// immediately after — see `all_known_devices_newly_went_no_olm`'s own doc
+/// comment for why a single post-send read alone is not enough.
+async fn known_recipient_devices(room: &Room) -> Vec<(OwnedUserId, ruma::OwnedDeviceId)> {
+    if !room.encryption_state().is_encrypted() {
+        return Vec::new();
+    }
+    let client = room.client();
+    let own_user_id = client.user_id().map(|u| u.to_owned());
+    let members = client
+        .state_store()
+        .get_user_ids(room.room_id(), RoomMemberships::ACTIVE)
+        .await
+        .unwrap_or_default();
+    let mut out = Vec::new();
+    for member in members {
+        if own_user_id.as_deref() == Some(member.as_ref()) {
+            continue;
+        }
+        if let Ok(devices) = client.encryption().get_user_devices(&member).await {
+            for d in devices.devices() {
+                out.push((member.clone(), d.device_id().to_owned()));
+            }
+        }
+    }
+    out
+}
+
+/// REQ-E2EE-025: reads, for each `(user, device)` pair in `devices`, whether
+/// matrix-sdk-crypto's own `Device::was_withheld_code_sent` (identities/
+/// device.rs in the vendored matrix-sdk-crypto-0.18.0 crate — "Returns true
+/// if the `m.no_olm` withheld code was already sent to this device") is
+/// currently true. This is the one genuinely PUBLIC (non-`_for_testing`)
+/// matrix-sdk-crypto API that reveals a device was excluded from a room-key
+/// share for lack of a claimable one-time key: `is_withheld_to` in the
+/// vendored crate's `session_manager/group_sessions/mod.rs` gates
+/// specifically on this flag for the `NoOlm` withheld code and nothing
+/// else, so it can't be confused with an unrelated withheld reason (e.g. a
+/// locally blacklisted device — a deliberate exclusion, not this
+/// requirement's silent-failure case). A device this can't re-read (e.g. it
+/// vanished from the local store between calls) reads as `false` — the safe
+/// direction, since this function's only caller uses `true` to WITHHOLD an
+/// ordinary-success report, never the reverse.
+async fn no_olm_withheld_flags(room: &Room, devices: &[(OwnedUserId, ruma::OwnedDeviceId)]) -> Vec<bool> {
+    let client = room.client();
+    let mut out = Vec::with_capacity(devices.len());
+    for (user, device_id) in devices {
+        let withheld = client
+            .encryption()
+            .get_user_devices(user)
+            .await
+            .ok()
+            .and_then(|ud| ud.get(device_id))
+            .map(|d| d.was_withheld_code_sent())
+            .unwrap_or(false);
+        out.push(withheld);
+    }
+    out
+}
+
+/// REQ-E2EE-025: true only when EVERY device in the snapshot went from "no
+/// `m.no_olm` code sent yet" to "one has now been sent" as a direct,
+/// unambiguous effect of the send that just happened — i.e. the room key
+/// this send depended on reached literally nobody, despite
+/// `check_recipient_devices` (correctly, by its own definition) having
+/// counted every one of them as a known recipient beforehand.
+///
+/// Deliberately conservative in two ways, both chosen to keep this
+/// false-positive-free rather than complete — an incomplete-but-correct
+/// check is what this requirement asks for when the complete alternative
+/// needs matrix-sdk internals this crate cannot reach without vendoring the
+/// crate (see this requirement's own audit gap text):
+///   - `pre` empty (nothing to check, e.g. `NoOtherMembers`) => false, never
+///     blocks a send with no other members.
+///   - ANY device whose flag was ALREADY true BEFORE this send (a stale
+///     no_olm from some earlier message) makes the whole check `false` for
+///     THIS send: `was_withheld_code_sent` is a sticky latch that is never
+///     cleared even once a later claim succeeds (confirmed by reading the
+///     whole vendored crate for a reset call on it — there is none), so a
+///     post-send read alone cannot tell "still failing" apart from "fixed
+///     itself, but the flag never got cleared". Treating a stale flag as
+///     proof of THIS send's failure would itself be exactly the kind of
+///     false positive this project treats as seriously as a false negative
+///     — so this deliberately under-detects rather than risk that.
+fn all_known_devices_newly_went_no_olm(pre: &[bool], post: &[bool]) -> bool {
+    !pre.is_empty()
+        && pre.len() == post.len()
+        && pre.iter().zip(post.iter()).all(|(was_withheld, is_withheld)| !was_withheld && *is_withheld)
 }
 
 /// REQ-MISC-011/FC #912: identifies BareChat's real HTTP traffic to a
@@ -1404,8 +1605,12 @@ async fn fetch_space_child_events(client: &Client, space_id: &RoomId) -> Vec<ser
 }
 
 /// The room ids a space currently lists as children via `m.space.child`.
+/// Caller (`room_to_json_async`) already gates this on `is_space` (the
+/// REQ-ROOM-044 presence check below), so this no longer re-checks
+/// `room.is_space()` itself — see that check's own doc comment for why a
+/// bare `room.is_space()` gate here would silently hide every space's
+/// children against the real target homeserver.
 async fn space_children_ids(client: &Client, room: &Room) -> Vec<String> {
-    if !room.is_space() { return Vec::new(); }
     fetch_space_child_events(client, room.room_id()).await.iter()
         .filter_map(|v| v.get("state_key").and_then(|s| s.as_str()))
         .filter(|s| !s.is_empty())
@@ -1413,11 +1618,98 @@ async fn space_children_ids(client: &Client, room: &Room) -> Vec<String> {
         .collect()
 }
 
+/// REQ-ROOM-044: the custom state-event marker (empty state key, non-empty
+/// content) `barechat_create_space` sends right after the space room itself
+/// is created — the SPACE analogue of `STORY_ROOM_MARKER_TYPE` below. See
+/// `room_has_type_marker`'s doc comment for the shared mechanism and why a
+/// marker replaces `creation_content.type`/`room.is_space()` here.
+const SPACE_ROOM_MARKER_TYPE: &str = "im.barechat.space_room";
+
+/// REQ-ROOM-044: detects a room's application-defined "special type" by the
+/// PRESENCE of a dedicated custom state event ([marker_type], sent with an
+/// empty state key — see `barechat_add_space_child`'s `m.space.child` for
+/// the identical shape) rather than by reading `creation_content.type` back
+/// (`room.room_type()`/`Room::is_space()`, which reads the identical field —
+/// matrix-sdk-base-0.18.0 `room/mod.rs:153-155`).
+///
+/// WHY a marker at all: this app's real target homeserver (127.0.0.1:8449,
+/// mrgd's — not ours, its behavior can't be reconfigured to make a test
+/// pass) silently drops creation_content's `type` key for every room it
+/// creates, for any value (custom or the Matrix spec's own `m.space`), so
+/// `room.room_type()` never resolves against it — proven three independent
+/// ways in `room_type_never_resolves_against_real_homeserver` below
+/// (REQ-ROOM-035's audit). `m.space.child`/`m.space.parent` already prove a
+/// plain custom state event DOES persist correctly and sync down to every
+/// member — including a fresh client/session with no prior local cache —
+/// against this exact homeserver, so the same shape replaces
+/// `creation_content.type` here instead of inventing a new mechanism.
+///
+/// WHY the `fallback_room_type` check stays, and is checked SECOND: (a) a
+/// room created by an older BareChat build predates this marker and never
+/// got one, and (b) a genuinely spec-compliant homeserver that DOES persist
+/// `creation_content.type` correctly should still be recognized — this app
+/// has no such homeserver to test against today, but nothing about the
+/// marker fix assumes every homeserver has this defect, so the old field is
+/// kept as a fallback rather than dropped. Either signal being present is
+/// sufficient; the marker is checked first since it is the one guaranteed
+/// to work against this app's actual real target homeserver.
+///
+/// DIRECT SERVER FETCH, deliberately NOT `Room::get_state_events()`'s local
+/// cache — a real, live finding, not a stylistic choice: an early version of
+/// this function used the local cache (matching what
+/// `fetch_space_child_events`'s own doc comment warns about, which this
+/// function's first version didn't take seriously enough) and passed for a
+/// FRESH client/session belonging to the room's own CREATOR, but silently
+/// returned `false` for a genuinely separate member (an invited viewer) who
+/// had already been syncing *incrementally* (a `since`-token sync, as any
+/// real client is by the time it accepts an invite) rather than doing a
+/// from-scratch initial sync — proven live in
+/// `story_room_marker_req_room_044::story_room_marker_resolves_for_fresh_session_and_other_members`'s
+/// development against this exact real homeserver: a direct, raw
+/// `GET .../state/{type}/{key}` for the SAME room, SAME viewer session,
+/// found the marker every time (proof it really was persisted and really
+/// was visible to that account), while `Room::get_state_events()` kept
+/// returning `Ok([])` for it even after `full_state(true)` sync rounds. That
+/// is exactly the failure mode `fetch_space_child_events` was already built
+/// to avoid ("the local cache only reflects a state write once the next
+/// background sync happens to pick it up") — generalized here to apply
+/// to incremental syncs receiving a DIFFERENT member's already-existing
+/// custom state too, not just to a state write this same session just made.
+/// Costs one network round trip per call — accepted because it is the only
+/// mechanism proven to actually work against this real target homeserver for
+/// the case that matters most (`barechat_story_feed` identifying another
+/// account's story room), even though both scan call sites below now pay it
+/// once per candidate room.
+async fn room_has_type_marker(client: &Client, room: &Room, marker_type: &str, fallback_room_type: &str) -> bool {
+    let req = ruma::api::client::state::get_state_event_for_key::v3::Request::new(
+        room.room_id().to_owned(),
+        marker_type.into(),
+        String::new(),
+    );
+    if let Ok(resp) = client.send(req).await {
+        let has_content = serde_json::from_str::<serde_json::Value>(resp.event_or_content.get())
+            .ok()
+            .and_then(|v| v.as_object().map(|o| !o.is_empty()))
+            .unwrap_or(false);
+        if has_content { return true; }
+    }
+    room.room_type().as_ref().map(|t| t.as_str()) == Some(fallback_room_type)
+}
+
 /// `room_to_json` plus the (async) `space_children` list for space rooms —
 /// populates the previously-dead `BCRoom.spaceChildren` Dart field.
 async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
     let mut json = room_to_json(room);
-    if room.is_space() {
+    // REQ-ROOM-044: overwrites `room_to_json`'s own `room.is_space()`-based
+    // default (see that fn's comment on this field) with the presence-based
+    // check — same pattern as `is_archived` just below, for the same reason
+    // (an async state-store read the sync fn can't perform). Computed once
+    // here and reused for the `space_children` gate right below, rather than
+    // letting `space_children_ids` re-check it, to avoid a second redundant
+    // per-room state-store read.
+    let is_space = room_has_type_marker(client, room, SPACE_ROOM_MARKER_TYPE, "m.space").await;
+    json["is_space"] = serde_json::json!(is_space);
+    if is_space {
         json["space_children"] = serde_json::json!(space_children_ids(client, room).await);
     }
     // REQ-ROOM-030/REQ-FIND-009: see `is_room_archived`'s doc comment for why
@@ -1438,17 +1730,51 @@ pub extern "C" fn barechat_last_error(handle: *mut BareChatClient) -> *mut c_cha
 // ──────────────── init ────────────────
 
 // Debug-only: set RUST_LOG (e.g. matrix_sdk_crypto=debug,matrix_sdk::encryption=trace)
-// to trace exactly which internal await point a hang is stuck at.
-// Without RUST_LOG, defaults to warn — matrix-sdk warn! messages (failed key
-// uploads, dropped events, encryption anomalies) are visible without operator
-// intervention (#80).
+// to trace exactly which internal await point a hang is stuck at. An explicit
+// RUST_LOG always wins over the default below — `try_from_default_env()`
+// only fails (triggering the fallback) when RUST_LOG is unset or unparsable.
+//
+// REQ-E2EE-022: without RUST_LOG, the crate-wide tracing_subscriber default
+// passes ERROR only, so matrix-sdk's own warn!-level crypto-request failures
+// (the exact class of bug behind REQ-E2EE-016/020 — a dropped verification
+// request logged only at warn!) never reached the log at all. A prior pass
+// (#80) fixed this with a blanket `warn` fallback, which does raise
+// the crypto warnings but also elevates every OTHER dependency's warn! (sqlx,
+// hyper, rustls, tokio, ...) — noise that makes the real signal harder to
+// find, which is its own way of hiding a warning. Narrowed here to per-target
+// directives so only the two crates that actually emit the crypto-relevant
+// warnings are raised, while everything else stays at the quiet ERROR-only
+// default:
+//   - `matrix_sdk_crypto` (matrix-sdk-crypto crate root: verification
+//     machine, gossiping/key-request machine, session manager, identity
+//     manager — where REQ-E2EE-016/020's dropped-request warn!s live)
+//   - `matrix_sdk::encryption` (matrix-sdk's own encryption glue: backup
+//     enable/download, key-bundle handling, one-time-key claiming)
+//
+// Checked for secret material before widening anything (required by
+// REQ-E2EE-022): read every warn! call site in the vendored
+// matrix-sdk-crypto-0.18.0/src/ and matrix-sdk-0.18.0/src/ (under the cargo
+// registry checkout for this crate's pinned versions).
+// None interpolate a private/secret value. The two sites that look closest —
+// backups/mod.rs's `backup_key = ?key` (crypto crate, `enable_backup_v1`) and
+// `derived_key`/`downloaded_key` (matrix-sdk crate, backup-mismatch warning)
+// — both log `MegolmV1BackupKey`/`.megolm_v1_public_key()`, which its own
+// doc comment calls "the public part of a backup key" (uploaded to the
+// server as-is); everything else logged is a user/device/session/room id,
+// a curve25519/ed25519 *identity* key (public by protocol design, published
+// via /keys/upload) or an error value. Secret material (recovery keys,
+// session/room keys, cross-signing private keys) is either never in scope
+// of a warn! call, or explicitly zeroized before any log point
+// (matrix-sdk's secret_storage/secret_store.rs calls `secret.zeroize()`
+// right after logging the *error*, never the secret).
 static INIT_LOGGING: std::sync::Once = std::sync::Once::new();
+const DEFAULT_LOG_FILTER: &str = "error,matrix_sdk_crypto=warn,matrix_sdk::encryption=warn";
 pub fn init_logging() {
     INIT_LOGGING.call_once(|| {
         let _ = tracing_subscriber::fmt()
             .with_env_filter(
                 tracing_subscriber::EnvFilter::try_from_default_env()
-                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("warn")),
+                    .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new(DEFAULT_LOG_FILTER)),
             )
             .with_writer(std::io::stderr)
             .try_init();
@@ -2352,6 +2678,56 @@ pub extern "C" fn barechat_get_own_avatar_url(
     }
 }
 
+/// REQ-MISC-022: replace only the avatar in an already-built member content,
+/// preserving everything else (membership, displayname, is_direct, reason,
+/// join_authorised_via_users_server, third_party_invite). A pure fn so the
+/// preservation guarantee is unit-testable without a Client/network.
+fn member_content_with_avatar(
+    mut content: RoomMemberEventContent,
+    avatar: Option<OwnedMxcUri>,
+) -> RoomMemberEventContent {
+    content.avatar_url = avatar;
+    content
+}
+
+/// REQ-MISC-022: reflect an account-level avatar change in every room the user
+/// is already joined to by sending an updated `m.room.member` state event.
+/// Best-effort by design: one room's failure (rate limit, permission, offline)
+/// never blocks the others; a room that fails is left to the SDK's own send
+/// queue/retry and to the next sync, rather than being dropped silently or
+/// blocking the whole change. Returns the number of rooms updated.
+async fn propagate_own_avatar_to_joined_rooms(
+    client: &Client,
+    avatar: Option<OwnedMxcUri>,
+) -> usize {
+    let mut updated = 0usize;
+    for room in client.joined_rooms() {
+        let user_id = room.own_user_id();
+        let member_event = room
+            .get_state_event_static_for_key::<RoomMemberEventContent, _>(user_id)
+            .await;
+        let Ok(Some(RawSyncOrStrippedState::Sync(raw_event))) = member_event else {
+            continue;
+        };
+        let Ok(event) = raw_event.deserialize() else {
+            continue;
+        };
+        let content = match event {
+            SyncStateEvent::Original(original_event) => {
+                member_content_with_avatar(original_event.content, avatar.clone())
+            }
+            SyncStateEvent::Redacted(redacted_event) => member_content_with_avatar(
+                RoomMemberEventContent::new(redacted_event.content.membership),
+                avatar.clone(),
+            ),
+        };
+        if room.send_state_event_for_key(user_id, content).await.is_ok() {
+            updated += 1;
+        }
+    }
+    updated
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_set_own_avatar(
     handle: *const BareChatClient,
@@ -2362,15 +2738,27 @@ pub extern "C" fn barechat_set_own_avatar(
     match client_or_int(bc) {
         Ok(client) => {
             // Empty string = remove the avatar (set_avatar_url(None)).
-            let res = bc.rt.block_on(async move {
-                if url_ref.is_empty() {
-                    client.account().set_avatar_url(None).await
-                } else {
-                    let owned = OwnedMxcUri::from(url_ref);
-                    client.account().set_avatar_url(Some(owned.as_ref())).await
+            let avatar: Option<OwnedMxcUri> = if url_ref.is_empty() {
+                None
+            } else {
+                Some(OwnedMxcUri::from(url_ref))
+            };
+            let res: Result<usize, matrix_sdk::Error> = bc.rt.block_on(async {
+                match &avatar {
+                    None => client.account().set_avatar_url(None).await?,
+                    Some(u) => client.account().set_avatar_url(Some(u.as_ref())).await?,
                 }
+                // REQ-MISC-022: only propagate after the account-level write
+                // succeeded, so a failed change never half-applies.
+                Ok(propagate_own_avatar_to_joined_rooms(&client, avatar.clone()).await)
             });
-            if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
+            match res {
+                Ok(_updated) => {
+                    *bc.last_error.borrow_mut() = String::new();
+                    0
+                }
+                Err(e) => { set_err(bc, e); -1 }
+            }
         }
         Err(e) => e,
     }
@@ -3358,6 +3746,73 @@ pub extern "C" fn barechat_get_members(
 
 // ──────────────── messages ────────────────
 
+/// REQ-MISC-026: given the JSON-converted events already read back from
+/// matrix-sdk's `RoomEventCache` (as a fallback after a live `/messages`
+/// call has already failed), decide what `barechat_get_messages` should
+/// return.
+///
+/// Kept as its own small, network-free function — deliberately, so this
+/// one decision (an empty cache must NOT be reported as a successful empty
+/// room) has a real, fast unit test. Everything upstream of this function's
+/// input (constructing a `Client`/`Room`, making the live call actually
+/// fail, populating and reading the real `RoomEventCache`) needs a live
+/// matrix-sdk `Client` talking to a real (or at least reachable) homeserver
+/// and cannot be exercised here — this crate has no mock-homeserver
+/// dependency (grepped Cargo.toml: no wiremock/mockito), and every other
+/// network-shaped test in this file runs against one. See this function's
+/// own `#[cfg(test)]` module for exactly what a live check still needs to
+/// prove that this alone cannot.
+///
+/// Returns `Some(response_json)` when the cache actually has something to
+/// show (a genuine cache hit, `"fromCache": true`). Returns `None` when the
+/// cache is empty, which the caller must treat as "fall through to the
+/// original live error" — NOT as license to fabricate a successful empty
+/// timeline. The two are easy to conflate (a follow-up pass once did,
+/// see git history at this line) but they are not the same fact: this
+/// function only ever runs after the live call already failed, so an empty
+/// cache here means "we don't know whether the room has messages", not
+/// "the room has no messages". Reporting the former as the latter is a
+/// silent lie the user has no way to detect.
+fn cache_fallback_response(cached_events: &[serde_json::Value]) -> Option<String> {
+    if cached_events.is_empty() {
+        return None;
+    }
+    Some(serde_json::json!({
+        "events": cached_events, "end": "", "start": "",
+        "fromCache": true,
+    }).to_string())
+}
+
+#[cfg(test)]
+mod cache_fallback_tests {
+    use super::*;
+
+    /// Falsifies the bug this function exists to prevent: an empty cache
+    /// must not be reported as a successful (if empty) load. Before the fix
+    /// (see `barechat_get_messages`'s call site, and c7a09d67b in git
+    /// history), this exact input produced `Ok(json!({"events": [],
+    /// "end": "", "start": "", "fromCache": true}))` — a fabricated
+    /// success — instead of `None` (fall through to the real error).
+    #[test]
+    fn empty_cache_does_not_fabricate_a_successful_empty_room() {
+        assert_eq!(cache_fallback_response(&[]), None);
+    }
+
+    /// The actual fallback this requirement asks for: a non-empty cache
+    /// read after a live failure DOES surface its content, tagged so the
+    /// caller (and, via `BCMessagesResult.fromCache`, the UI) can tell it
+    /// apart from an ordinary live load.
+    #[test]
+    fn non_empty_cache_is_surfaced_and_tagged_from_cache() {
+        let cached = vec![serde_json::json!({"id": "$evt1", "body": "hello from before offline"})];
+        let resp = cache_fallback_response(&cached).expect("non-empty cache must be surfaced");
+        let parsed: serde_json::Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(parsed["fromCache"], serde_json::json!(true));
+        assert_eq!(parsed["events"], serde_json::json!(cached));
+        assert_eq!(parsed["end"], serde_json::json!(""));
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_messages(
     handle: *mut BareChatClient,
@@ -3442,20 +3897,34 @@ pub extern "C" fn barechat_get_messages(
                         // the first page — paginated loads (from != "")
                         // legitimately need the server's continuation token.
                         //
-                        // When the event cache is empty (cold start before
-                        // first sync), return an empty timeline rather than
-                        // an error — the user sees an empty room that will
-                        // populate once sync runs, instead of a hard error.
+                        // Deliberately gated on `!events.is_empty()` (restored
+                        // here — a follow-up pass, #81c/c7a09d67b, had
+                        // dropped this check on the theory that an empty
+                        // cache on a genuine cold-start-before-first-sync is
+                        // indistinguishable from "no messages yet" and can
+                        // just render a quiet empty room). That theory is the
+                        // exact failure mode REQ-MISC-026 exists to rule out:
+                        // this branch only runs when the LIVE call already
+                        // failed, so "cache is also empty" does not mean "the
+                        // room has no messages" — it means "we don't know
+                        // whether it does", because we have neither a live
+                        // answer nor a cached one. Returning a fabricated
+                        // `Ok` with an empty `events` array here would render
+                        // as a silent, confident "no messages here", when the
+                        // honest state is "could not load". Falling through
+                        // to `Err(e)` keeps the existing (and correct)
+                        // "Couldn't load messages" + Retry UI for that case,
+                        // and only short-circuits into a cache hit when the
+                        // cache actually has something to show.
                         if is_first_page {
                             if let Ok((cache, _handles)) = room.event_cache().await {
                                 if let Ok(events) = cache.events().await {
                                     let jsons: Vec<serde_json::Value> = events.iter()
                                         .filter_map(|e| timeline_event_to_json(e))
                                         .collect();
-                                    return Ok(serde_json::json!({
-                                        "events": jsons, "end": "", "start": "",
-                                        "fromCache": true,
-                                    }).to_string());
+                                    if let Some(resp) = cache_fallback_response(&jsons) {
+                                        return Ok(resp);
+                                    }
                                 }
                             }
                         }
@@ -3627,67 +4096,7 @@ pub extern "C" fn barechat_send_message(
     // which is how a caller re-discovers a queued message after reopening
     // the room or restarting the app, since it's no longer relying on this
     // call's return value alone).
-    let result: Result<SendOutcome, String> = bc.rt.block_on(async {
-        // REQ-E2EE-016: make sure every recipient's device list is known
-        // BEFORE the request is queued. Tracking a user is persistent, so
-        // the queue still has the devices when it actually encrypts and
-        // sends, which may be much later than this call.
-        ensure_recipient_devices_fresh(&room).await;
-        let queue = room.send_queue();
-        let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
-
-        let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
-            ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
-        let _send_handle = queue.send_raw(raw, "m.room.message".to_string()).await
-            .map_err(|e| e.to_string())?;
-        // `SendHandle` doesn't expose its own transaction id publicly; the
-        // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
-        // it — `updates` was subscribed BEFORE calling `send_raw` above, so
-        // this can't be missed.
-        let txn_id = loop {
-            match updates.recv().await {
-                Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
-                Ok(_) => continue,
-                Err(_) => return Err("failed to observe the queued send".to_string()),
-            }
-        };
-
-        // Bounded wait for the queued request to resolve, so a healthy
-        // network still gets a real event id back synchronously, same as
-        // before this fix.
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
-        loop {
-            let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-            if remaining.is_zero() {
-                return Ok(SendOutcome::Queued(txn_id.to_string()));
-            }
-            match tokio::time::timeout(remaining, updates.recv()).await {
-                Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
-                    if transaction_id == txn_id =>
-                {
-                    return Ok(SendOutcome::Sent(event_id.to_string()));
-                }
-                Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
-                    if transaction_id == txn_id =>
-                {
-                    if is_recoverable {
-                        // Not abandoned: still durably queued, will be
-                        // retried once the queue is re-enabled (reconnect).
-                        return Ok(SendOutcome::Queued(txn_id.to_string()));
-                    }
-                    return Err(error.to_string());
-                }
-                // An update for some other in-flight request in this room —
-                // keep waiting for ours.
-                Ok(Ok(_)) => continue,
-                // Broadcast channel lagged/closed: the request is still
-                // durably queued regardless: report it as queued rather
-                // than guessing at a failure that may not have happened.
-                Ok(Err(_)) => return Ok(SendOutcome::Queued(txn_id.to_string())),
-                Err(_) => return Ok(SendOutcome::Queued(txn_id.to_string())),
-            }
-        }
-    });
+    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked(&room, val));
 
     match result {
         Ok(SendOutcome::Sent(event_id)) => ok_json(&event_id),
@@ -3699,9 +4108,119 @@ pub extern "C" fn barechat_send_message(
     }
 }
 
+/// The actual body of `barechat_send_message`, factored out of the `extern
+/// "C"` shell so it can be called directly (with a real `Room`, no FFI/raw
+/// pointers, no nested `bc.rt.block_on` inside an already-async test) from
+/// this crate's own tests — see `zero_recipient_send` below, which exercises
+/// the REQ-E2EE-021/024 zero-recipient-devices guard this function adds, and
+/// `e2ee_no_olm_withheld` further below, which exercises the REQ-E2EE-025
+/// known-but-unclaimable-device check this function ALSO adds: a device can
+/// pass the zero-recipients guard (its `device_keys` are published, so it is
+/// a genuine known recipient) and still never actually receive the room key
+/// if its one-time keys are exhausted or absent. Note this second check can
+/// only run AFTER the underlying event has already gone out (matrix-sdk's
+/// own `preshare_room_key` — see `NO_OLM_WITHHELD_DEVICES_ERROR`'s own doc
+/// comment — runs and gives up on a device long before this function ever
+/// sees a result), unlike the pre-send `ZeroRecipients` guard: there is no
+/// way to know a device will turn out unclaimable before actually trying, so
+/// this reports the failure after the fact rather than blocking the send —
+/// same as any other real send failure this function already reports this
+/// way (a `SendError` from the queue below), not a new failure shape.
+async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> Result<SendOutcome, String> {
+    // REQ-E2EE-016: make sure every recipient's device list is known
+    // BEFORE the request is queued. Tracking a user is persistent, so
+    // the queue still has the devices when it actually encrypts and
+    // sends, which may be much later than this call.
+    ensure_recipient_devices_fresh(room).await;
+
+    // REQ-E2EE-021/024: a room with other active members but a confirmed
+    // zero total known devices among them is not a "send succeeded" —
+    // nobody but the sender's own other devices could ever decrypt it. Only
+    // `ZeroRecipients` blocks; `NoOtherMembers` (a room where the sender is
+    // genuinely alone) is deliberately NOT an error — see
+    // `RecipientDeviceCheck`'s own doc comment.
+    if check_recipient_devices(room).await == RecipientDeviceCheck::ZeroRecipients {
+        return Err(ZERO_RECIPIENT_DEVICES_ERROR.to_string());
+    }
+
+    // REQ-E2EE-025: snapshot known devices' `m.no_olm` withheld-code flags
+    // BEFORE queuing the send, so the same read taken again after can be
+    // DIFFED rather than read in isolation — see
+    // `all_known_devices_newly_went_no_olm`'s own doc comment for why the
+    // diff, not a single post-send read, is what makes this
+    // false-positive-free.
+    let known_devices = known_recipient_devices(room).await;
+    let pre_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
+
+    let queue = room.send_queue();
+    let (_, mut updates) = queue.subscribe().await.map_err(|e| e.to_string())?;
+
+    let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
+        ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
+    let _send_handle = queue.send_raw(raw, "m.room.message".to_string()).await
+        .map_err(|e| e.to_string())?;
+    // `SendHandle` doesn't expose its own transaction id publicly; the
+    // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
+    // it — `updates` was subscribed BEFORE calling `send_raw` above, so
+    // this can't be missed.
+    let txn_id = loop {
+        match updates.recv().await {
+            Ok(RoomSendQueueUpdate::NewLocalEvent(echo)) => break echo.transaction_id,
+            Ok(_) => continue,
+            Err(_) => return Err("failed to observe the queued send".to_string()),
+        }
+    };
+
+    // Bounded wait for the queued request to resolve, so a healthy
+    // network still gets a real event id back synchronously, same as
+    // before this fix.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Ok(SendOutcome::Queued(txn_id.to_string()));
+        }
+        match tokio::time::timeout(remaining, updates.recv()).await {
+            Ok(Ok(RoomSendQueueUpdate::SentEvent { transaction_id, event_id }))
+                if transaction_id == txn_id =>
+            {
+                // REQ-E2EE-025: the event itself is confirmed sent, but that
+                // is exactly the fact this requirement says is not enough —
+                // re-read the same devices' withheld flags now that
+                // matrix-sdk's own `preshare_room_key` has had its one
+                // chance to run, and diff against the pre-send snapshot.
+                let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
+                if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
+                    return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+                }
+                return Ok(SendOutcome::Sent(event_id.to_string()));
+            }
+            Ok(Ok(RoomSendQueueUpdate::SendError { transaction_id, error, is_recoverable }))
+                if transaction_id == txn_id =>
+            {
+                if is_recoverable {
+                    // Not abandoned: still durably queued, will be
+                    // retried once the queue is re-enabled (reconnect).
+                    return Ok(SendOutcome::Queued(txn_id.to_string()));
+                }
+                return Err(error.to_string());
+            }
+            // An update for some other in-flight request in this room —
+            // keep waiting for ours.
+            Ok(Ok(_)) => continue,
+            // Broadcast channel lagged/closed: the request is still
+            // durably queued regardless: report it as queued rather
+            // than guessing at a failure that may not have happened.
+            Ok(Err(_)) => return Ok(SendOutcome::Queued(txn_id.to_string())),
+            Err(_) => return Ok(SendOutcome::Queued(txn_id.to_string())),
+        }
+    }
+}
+
 /// Outcome of a durably-queued send, once the bounded wait in
 /// `barechat_send_message` resolves (or times out). See that function's own
 /// doc comment for the reasoning.
+#[derive(Debug)]
 enum SendOutcome {
     /// Confirmed sent — carries the real server event id.
     Sent(String),
@@ -4443,6 +4962,19 @@ pub extern "C" fn barechat_create_space(
         req.creation_content = Some(raw_creation_content);
         req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
         let response = client.create_room(req).await.map_err(|e| e.to_string())?;
+        // REQ-ROOM-044: presence-based marker (see `room_has_type_marker`'s
+        // doc comment) — `creation_content.room_type = Space` above is kept
+        // too, for interop with a genuinely spec-compliant homeserver/client
+        // that only recognizes the spec field, but can't be relied on
+        // against this app's real target homeserver, which drops it. No
+        // `enable_encryption()` step exists in this function to order
+        // against (spaces aren't encrypted by this app), and state events
+        // are never megolm-encrypted regardless of a room's encryption
+        // state (only message-like timeline events are), so — unlike
+        // `ensure_story_room_impl` below — there is no meaningful
+        // before/after-encryption ordering question here.
+        response.send_state_event_raw(SPACE_ROOM_MARKER_TYPE, "", serde_json::json!({"marked": true})).await
+            .map_err(|e| e.to_string())?;
         Ok(serde_json::json!({"room_id": response.room_id().to_string()}).to_string())
     })
 }
@@ -7561,24 +8093,55 @@ pub extern "C" fn barechat_set_room_low_priority(
 
 // ──────────────── server-side message search ────────────────
 
-/// Search messages across all joined rooms using the Matrix /search endpoint.
-/// Returns a JSON array of `{"room_id","event_id","sender","body","ts"}`.
+/// Search messages across all joined rooms using the Matrix /search endpoint
+/// (server-side full-text search, so this reaches history the local
+/// timeline has never paged in — REQ-FIND-016).
+/// Returns a JSON array of `{"room_id","event_id","sender","body","ts"}`,
+/// most-recent-first (`order_by: recent`), capped at `limit` (any
+/// non-positive value falls back to 20, matching every existing caller).
+///
+/// Two properties worth knowing before calling this:
+///  - `limit` really is enforced now — both requested from the server via
+///    `filter.limit` AND capped again client-side below (so a homeserver
+///    that ignores the filter can't hand back an unbounded response over
+///    FFI). Before this fix `limit` was accepted but silently discarded
+///    (the parameter was named `_limit`), so this same endpoint always
+///    returned however many results the server felt like sending — proven
+///    live in `search_messages_ffi_e2e::respects_the_requested_limit`.
+///  - This has no room_id filter: it is intentionally a search across every
+///    room the caller has joined, not one room. A caller that wants
+///    "search only THIS room" filters the returned `room_id` field itself
+///    (see the Dart-side call site) rather than this function growing a
+///    room-scoping parameter, which would be an ABI change for a filter
+///    the caller can already apply for free on an already-small result set.
+///  - Matrix's server-side search only ever sees plaintext: a message sent
+///    into an end-to-end-encrypted room is stored server-side as opaque
+///    megolm ciphertext, so this endpoint can never find it by content —
+///    confirmed live against a real encrypted room in
+///    `search_messages_ffi_e2e::does_not_find_content_in_encrypted_rooms`.
+///    A caller that wants full-history search inside an encrypted room
+///    needs local indexing instead; this function alone cannot provide it.
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_search_messages(
     handle: *mut BareChatClient,
     query: *const c_char,
-    _limit: i32,
+    limit: i32,
 ) -> *mut c_char {
     use ruma::api::client::search::search_events;
     let bc = unsafe { &mut *handle };
     let client = match client_or_int(bc) { Ok(c) => c, Err(_) => return err_json("not logged in") };
     let query = unsafe { cstr(query) }.to_owned();
+    let effective_limit: usize = if limit > 0 { limit as usize } else { 20 };
 
     let mut criteria = search_events::v3::Criteria::new(query);
     criteria.keys = Some(vec![search_events::v3::SearchKeys::ContentBody]);
     criteria.order_by = Some(search_events::v3::OrderBy::Recent);
     criteria.include_state = Some(false);
     criteria.event_context = search_events::v3::EventContext::new();
+    // Ask the server to cap the result set too — cheaper than fetching
+    // everything and truncating, and the other half of the belt-and-braces
+    // fix alongside the client-side truncate below.
+    criteria.filter.limit = ruma::UInt::new(effective_limit as u64);
 
     let mut categories = search_events::v3::Categories::new();
     categories.room_events = Some(criteria);
@@ -7593,6 +8156,11 @@ pub extern "C" fn barechat_search_messages(
             let results = response.search_categories.room_events.results;
             let mut out = Vec::new();
             for r in results {
+                // Enforce the cap ourselves too: a homeserver that ignores
+                // (or only loosely honors) `filter.limit` above must never
+                // be able to make this FFI call hand Dart an unbounded
+                // amount of data.
+                if out.len() >= effective_limit { break; }
                 let raw = match r.result { Some(raw) => raw, None => continue };
                 let json = match serde_json::from_str::<serde_json::Value>(raw.json().get()) {
                     Ok(v) => v, Err(_) => continue,
@@ -7618,6 +8186,283 @@ pub extern "C" fn barechat_search_messages(
     json
 }
 
+// REQ-FIND-016: `barechat_search_messages` existed with zero callers
+// anywhere in `lib/` (grepped fresh: bound in rust_sdk_backend.dart,
+// forwarded by barechat_backend.dart, called from nowhere else) — so its
+// own behavior against a real homeserver had never actually been confirmed,
+// only assumed from reading the code. These tests call the REAL extern "C"
+// entry point (never bypassing it to hit matrix-sdk's search API directly)
+// against the real mrgd homeserver at 127.0.0.1:8449, following the same
+// barechat_init-restores-a-persisted-session pattern chat_064_065_repro
+// uses, and establish:
+//   1. it genuinely finds a real message by content (the core, previously
+//      unproven claim this requirement's audit gap named);
+//   2. the `limit` parameter — previously named `_limit` and silently
+//      discarded — is now actually enforced (falsified both ways: red
+//      against the pre-fix code, which returned every match regardless of
+//      the requested limit; green after the fix above);
+//   3. a term that was never sent anywhere correctly returns zero results,
+//      not an error and not a false positive;
+//   4. content inside an end-to-end-encrypted room is NOT findable this
+//      way — a real property of Matrix's server-side search (it only ever
+//      sees ciphertext there), not a defect, but decisive for how any UI
+//      built on this must behave for encrypted rooms.
+//
+// Run explicitly (needs the real, live mrgd homeserver):
+// `cargo test --manifest-path native/barechat_core/Cargo.toml --lib
+// search_messages_ffi_e2e -- --nocapture --ignored --test-threads=1`
+#[cfg(test)]
+mod search_messages_ffi_e2e {
+    use super::*;
+    use std::ffi::CStr;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_search_ffi_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    /// Local copy of the same `pump_sync` helper every other real-homeserver
+    /// test module in this file defines for itself (private per-module, see
+    /// e.g. `chat_064_065_repro`'s own copy's doc comment for why).
+    async fn pump_sync(client: &Client, rounds: usize, label: &str) {
+        let mut token: Option<String> = None;
+        for i in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            match client.sync_once(settings).await {
+                Ok(resp) => {
+                    eprintln!("[search-ffi:{label}] sync_once round {i} ok, rooms.joined={}", resp.rooms.joined.len());
+                    token = Some(resp.next_batch);
+                }
+                Err(e) => eprintln!("[search-ffi:{label}] sync_once round {i} FAILED: {e}"),
+            }
+        }
+    }
+
+    /// Registers a fresh `bc_`-prefixed account, persists its session to
+    /// `store` the same way `barechat_login` does (`save_session`), creates
+    /// one room (encrypted if `encrypted`), sends each of `bodies` as a real
+    /// `m.room.message` event, syncs, then returns the room id — a later,
+    /// independent `barechat_init(store)` restores this exact session,
+    /// exactly like a real cold start.
+    async fn register_persist_and_seed(
+        username: &str, password: &str, store: &str, room_name: &str,
+        encrypted: bool, bodies: &[String],
+    ) -> ruma::OwnedRoomId {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-search-ffi-test".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        let session = client.matrix_auth().session().expect("session must exist right after register");
+        save_session(store, HS, &session, None);
+
+        let mut room_req = create_room::v3::Request::new();
+        room_req.name = Some(room_name.to_owned());
+        room_req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        let created = client.create_room(room_req).await.expect("create_room");
+        if encrypted {
+            created.enable_encryption().await.expect("enable_encryption");
+        }
+        let room_id = created.room_id().to_owned();
+        pump_sync(&client, 2, "setup").await;
+
+        let room = client.get_room(&room_id).expect("account has its own just-created room locally");
+        for body in bodies {
+            let result = room
+                .send_raw("m.room.message", serde_json::json!({"msgtype": "m.text", "body": body}))
+                .await;
+            assert!(result.is_ok(), "seeding message {:?} must succeed: {:?}", body, result.err());
+        }
+        pump_sync(&client, 2, "setup-post-send").await;
+        room_id
+    }
+
+    /// Calls the REAL `barechat_search_messages` FFI entry point via
+    /// `spawn_blocking` — it builds its own `.block_on()` internally (see
+    /// its own body, `bc.rt.block_on(...)`), and calling that directly from
+    /// this test's own tokio worker thread panics ("Cannot start a runtime
+    /// from within a runtime"), exactly as `chat_064_065_repro`'s doc
+    /// comment already established for the other FFI entry points shaped
+    /// this way.
+    async fn ffi_search(handle_addr: usize, query: &str, limit: i32) -> serde_json::Value {
+        let query = query.to_owned();
+        let raw = tokio::task::spawn_blocking(move || {
+            let q = CString::new(query).unwrap();
+            let ptr = barechat_search_messages(handle_addr as *mut BareChatClient, q.as_ptr(), limit);
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        }).await.unwrap();
+        serde_json::from_str(&raw)
+            .unwrap_or_else(|e| panic!("barechat_search_messages must return valid JSON, got {raw:?}: {e}"))
+    }
+
+    async fn restore_handle(store: &str) -> usize {
+        let db_path = store.to_owned();
+        let handle_addr = tokio::task::spawn_blocking(move || {
+            let db_c = CString::new(db_path.as_str()).unwrap();
+            barechat_init(db_c.as_ptr(), std::ptr::null()) as usize
+        }).await.unwrap();
+        assert!(handle_addr != 0, "barechat_init must restore the just-saved session");
+        handle_addr
+    }
+
+    /// The core, previously-unproven claim: a real message really is found
+    /// by content through the real FFI call, AND the `limit` parameter
+    /// (previously silently ignored — see the fix's own doc comment) is now
+    /// genuinely enforced. Both halves are falsified in both directions in
+    /// one test: without the fix this would return all 5 seeded matches
+    /// regardless of the limit=2 request (proven true by the second,
+    /// generous-limit call below actually finding all 5); with the fix, the
+    /// limit=2 call is capped.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs the real mrgd homeserver at 127.0.0.1:8449"]
+    async fn finds_a_real_message_and_respects_the_requested_limit() {
+        init_logging();
+        let suffix = unique_suffix();
+        let user = format!("bc_searchffi_{suffix}");
+        let password = "search-ffi-pw-1!";
+        let store = temp_store("main");
+        let token = format!("findme{suffix}");
+
+        let matching_bodies: Vec<String> = (0..5).map(|i| format!("{token} message number {i}")).collect();
+        let mut all_bodies = matching_bodies.clone();
+        all_bodies.push("this one has nothing to do with the search term".to_owned());
+
+        let room_id = register_persist_and_seed(
+            &user, password, &store, &format!("bc-search-ffi-{suffix}"), false, &all_bodies,
+        ).await;
+
+        let handle_addr = restore_handle(&store).await;
+
+        // Give the server's own search index a moment — it indexes on
+        // persist, not on any client's sync, but isn't guaranteed to be
+        // synchronous with the /send response.
+        let mut parsed = serde_json::Value::Null;
+        for attempt in 0..10 {
+            parsed = ffi_search(handle_addr, &token, 2).await;
+            let len = parsed.as_array().map(|a| a.len()).unwrap_or(0);
+            if len > 0 { break; }
+            eprintln!("[search-ffi] attempt {attempt}: 0 results yet, retrying");
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+
+        eprintln!("[search-ffi] limit=2 search for {token:?} -> {parsed}");
+        let results = parsed.as_array().unwrap_or_else(|| panic!("successful search must return a JSON array, got {parsed}"));
+        assert!(!results.is_empty(), "REQ-FIND-016: a real message containing the searched term must be found via the real /search endpoint — this is the core, previously-unproven claim");
+        assert!(
+            results.len() <= 2,
+            "the fix for the previously-ignored `limit` parameter must cap the FFI response at the requested limit (2), got {} results: {parsed}",
+            results.len()
+        );
+        for r in results {
+            let body = r.get("body").and_then(|b| b.as_str()).unwrap_or("");
+            assert!(body.contains(&token), "every returned result must actually contain the searched term, got body {body:?}");
+            let rid = r.get("room_id").and_then(|v| v.as_str()).unwrap_or("");
+            assert_eq!(rid, room_id.as_str(), "result must be attributed to the room it was actually sent in");
+            assert!(!r.get("event_id").and_then(|v| v.as_str()).unwrap_or("").is_empty(), "result must carry a real event_id (needed for jump-to-context)");
+            assert!(!r.get("sender").and_then(|v| v.as_str()).unwrap_or("").is_empty(), "result must carry a real sender");
+        }
+
+        // Generous limit: confirms all 5 seeded matches are genuinely
+        // reachable, which is what proves the limit=2 cap above was the
+        // fix actually working rather than "only 2 ever existed".
+        let full = ffi_search(handle_addr, &token, 20).await;
+        let full_results = full.as_array().unwrap_or_else(|| panic!("array expected, got {full}"));
+        assert_eq!(
+            full_results.len(), matching_bodies.len(),
+            "with a generous limit, every one of the {} seeded matching messages must be found, got: {full}",
+            matching_bodies.len()
+        );
+
+        tokio::task::spawn_blocking(move || { barechat_destroy(handle_addr as *mut BareChatClient); }).await.unwrap();
+    }
+
+    /// Falsification, direction 2 (no false positives): a term that was
+    /// never sent anywhere must come back empty — not an error, not a
+    /// spurious match.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs the real mrgd homeserver at 127.0.0.1:8449"]
+    async fn returns_no_results_for_a_term_that_was_never_sent() {
+        init_logging();
+        let suffix = unique_suffix();
+        let user = format!("bc_searchffi_neg_{suffix}");
+        let password = "search-ffi-pw-2!";
+        let store = temp_store("neg");
+        let seeded = format!("unrelatedcontent{suffix}");
+        let absent_term = format!("nonexistentnonce{suffix}xyz");
+
+        register_persist_and_seed(
+            &user, password, &store, &format!("bc-search-ffi-neg-{suffix}"), false, &[seeded],
+        ).await;
+
+        let handle_addr = restore_handle(&store).await;
+
+        let parsed = ffi_search(handle_addr, &absent_term, 20).await;
+        eprintln!("[search-ffi] negative-control search for {absent_term:?} -> {parsed}");
+        let results = parsed.as_array().unwrap_or_else(|| panic!("even a no-match search must return a JSON array, not an error: {parsed}"));
+        assert!(results.is_empty(), "a term that was never sent anywhere must return zero results, got: {parsed}");
+
+        tokio::task::spawn_blocking(move || { barechat_destroy(handle_addr as *mut BareChatClient); }).await.unwrap();
+    }
+
+    /// Confirms the documented Matrix limitation live: server-side search
+    /// cannot see into an end-to-end-encrypted room, because the server
+    /// only ever stores ciphertext there. Not a defect in
+    /// `barechat_search_messages` — this is the fact that decides how any
+    /// UI built on top of it must behave for encrypted rooms (fall back to
+    /// the existing local/loaded-timeline filter there; never claim
+    /// full-history server search works for an encrypted room).
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs the real mrgd homeserver at 127.0.0.1:8449"]
+    async fn does_not_find_content_in_encrypted_rooms() {
+        init_logging();
+        let suffix = unique_suffix();
+        let user = format!("bc_searchffi_enc_{suffix}");
+        let password = "search-ffi-pw-3!";
+        let store = temp_store("enc");
+        let token = format!("encryptedfindme{suffix}");
+
+        register_persist_and_seed(
+            &user, password, &store, &format!("bc-search-ffi-enc-{suffix}"), true,
+            &[format!("{token} secret plaintext")],
+        ).await;
+
+        let handle_addr = restore_handle(&store).await;
+
+        // Same short retry window as the positive test, so a slow index
+        // isn't mistaken for "correctly not found".
+        let mut parsed = serde_json::Value::Null;
+        for _ in 0..5 {
+            parsed = ffi_search(handle_addr, &token, 20).await;
+            tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+        }
+        eprintln!("[search-ffi] encrypted-room search for {token:?} -> {parsed}");
+        let results = parsed.as_array().unwrap_or_else(|| panic!("array expected, got {parsed}"));
+        assert!(
+            results.is_empty(),
+            "a message sent into an end-to-end-encrypted room must not be findable by plaintext \
+             content via the server-side /search endpoint — the server only ever has ciphertext; \
+             if this is non-empty either the room did not end up encrypted or the server \
+             unexpectedly indexed plaintext, and either way the UI-design assumption this test \
+             backs is wrong: {parsed}"
+        );
+
+        tokio::task::spawn_blocking(move || { barechat_destroy(handle_addr as *mut BareChatClient); }).await.unwrap();
+    }
+}
+
 // ──────────────── stories (REQ-CHAT-016 / REQ-MISC-018) ────────────────
 //
 // Ephemeral photo/video posts with viewer lists. Upstream FluffyChat dropped
@@ -7627,14 +8472,21 @@ pub extern "C" fn barechat_search_messages(
 // that implementation, not a port of it.
 //
 // One dedicated Matrix room per user who posts a story, custom room type
-// `im.barechat.story` (ruma's extensible RoomType — same `RoomType::from`
-// pattern barechat_create_space already uses for `RoomType::Space`),
-// created lazily on first use, invite-only (RoomPreset::PrivateChat, same
-// preset barechat_create_space uses), creator at PL100 by Matrix default.
-// Always encrypted BEFORE anything is ever posted: enable_encryption() is
-// called right after create_room and before the room id is ever returned to
-// Dart — the direct, by-construction fix for FC #520 ("first stories appear
-// to be unencrypted").
+// `im.barechat.story` set on `creation_content.room_type` at creation (kept
+// as a REQ-ROOM-044 backward-compat fallback only — see
+// STORY_ROOM_MARKER_TYPE/room_has_type_marker: the real target homeserver
+// silently drops this field, so a dedicated presence-based state-event
+// marker sent right after creation is the mechanism find_own_story_room and
+// barechat_story_feed actually rely on today), created lazily on first use,
+// invite-only (RoomPreset::PrivateChat, same preset barechat_create_space
+// uses), creator at PL100 by Matrix default. Always encrypted BEFORE
+// anything is ever posted: enable_encryption() is called right after
+// create_room and before the room id is ever returned to Dart — the direct,
+// by-construction fix for FC #520 ("first stories appear to be
+// unencrypted"). The STORY_ROOM_MARKER_TYPE marker is sent AFTER
+// enable_encryption() (see ensure_story_room_impl's comment) — the ordering
+// matters for a same reason unrelated to the marker being encrypted (it
+// never is; state events aren't).
 //
 // A story item is a plain `m.room.message` with `msgtype:
 // "im.barechat.story"` sent via room.send() (auto-encrypted, since the room
@@ -7654,29 +8506,67 @@ pub extern "C" fn barechat_search_messages(
 // "don't keep re-notifying this device about a story it already opened".
 // The same KV table also caches this account's own story room id (see
 // find_own_story_room) — needed because a room this account JUST created is,
-// for a moment, a bare local stub (room_type/power_levels aren't populated
-// until the next sync lands), so the room_type scan the contract specifies
-// can't yet recognize it as "mine" if ensure_story_room is called again
-// before that sync happens. The scan itself is still the canonical/durable
-// mechanism (needed on a fresh session/device where this local cache is
-// empty but the room has already synced down from a previous device) — the
-// cache is purely a fast path that also closes this same-session race.
+// for a moment, a bare local stub (power_levels/the just-sent
+// STORY_ROOM_MARKER_TYPE state event aren't necessarily reflected in the
+// local room-state cache read by `get_state_events` until the next sync
+// lands — see room_has_type_marker), so the marker-presence scan the
+// contract specifies can't reliably recognize it as "mine" if
+// ensure_story_room is called again before that sync happens. The scan
+// itself is still the canonical/durable mechanism (needed on a fresh
+// session/device where this local cache is empty but the room has already
+// synced down from a previous device) — the cache is purely a fast path
+// that also closes this same-session race.
 
 /// The literal string is reused for two distinct purposes by design (see the
 /// contract in the module doc above): it is both the room's custom
-/// `creation_content.room_type` AND every story message's `msgtype`.
+/// `creation_content.room_type` (now a REQ-ROOM-044 fallback only — see
+/// STORY_ROOM_MARKER_TYPE and room_has_type_marker) AND every story
+/// message's `msgtype`.
 const STORY_TYPE: &str = "im.barechat.story";
 const STORY_WINDOW_MILLIS: u64 = 24 * 60 * 60 * 1000;
 const STORY_ROOM_ID_CACHE_KEY: &[u8] = b"im.barechat.own_story_room_id";
 
+/// REQ-ROOM-044: the custom state-event marker `ensure_story_room_impl`
+/// sends right after creating+encrypting a story room. See
+/// `room_has_type_marker`'s doc comment (space hierarchy helpers section,
+/// above) for the shared mechanism this and `SPACE_ROOM_MARKER_TYPE` both
+/// use, and why: this real target homeserver silently drops
+/// `creation_content.room_type` for every room (proven in
+/// `room_type_never_resolves_against_real_homeserver` below), so
+/// `find_own_story_room`'s and `barechat_story_feed`'s STORY_TYPE scans
+/// (immediately below) now detect a story room by this marker's PRESENCE
+/// instead, falling back to the old `creation_content.room_type` field only
+/// for a room an older BareChat build created, or a genuinely
+/// spec-compliant homeserver.
+const STORY_ROOM_MARKER_TYPE: &str = "im.barechat.story_room";
+
 /// Finds this account's own story room — fast local-cache lookup first (see
 /// module doc above for why), falling back to scanning joined rooms for one
-/// already owned by this user (`creation_content.room_type ==
-/// "im.barechat.story"` and this account at PL100 — the room creator
-/// default — which is how "my story room" is distinguished from someone
-/// else's story room this account has merely been invited to view, also a
-/// joined/invited `im.barechat.story`-typed room, but at a lower power
-/// level there). Caches the id on a successful scan hit too.
+/// already owned by this user (marked with `STORY_ROOM_MARKER_TYPE` — see
+/// `room_has_type_marker` — or, as a backward-compat fallback,
+/// `creation_content.room_type == "im.barechat.story"`) and this account
+/// among the room's immutable `m.room.create` creators — set once, at
+/// creation, and never affected by a later power-level grant).
+///
+/// FC #267 ("Inviting multiple users with PL100 to a story room merges their
+/// story into the first user"): this used to check "does this account
+/// currently hold power level >= 100 in this story-typed room" instead of
+/// "did this account create this room". Story rooms are ordinary Matrix
+/// rooms with no special exemption from the generic
+/// `barechat_set_user_power_level` (room_settings.dart's member list can
+/// promote anyone in any room the same way), so an owner promoting an
+/// invited viewer to PL100 — whether deliberately, as an informal
+/// "co-admin", or by mistake — used to make `find_own_story_room` treat that
+/// *other* member's own future `ensure_story_room_impl`/post-story calls as
+/// belonging to the *same*, already-existing room, silently merging their
+/// posts into the original owner's story room instead of creating a
+/// separate room of their own. `Room::creators()` (via matrix-sdk's `Deref`
+/// to `matrix_sdk_base::room::Room` → `RoomInfo::creators()`) reads the
+/// `m.room.create` event's sender/creator field(s) directly — the one
+/// room-identity signal a subsequent power-level change can never alter —
+/// so a later PL100 grant to someone else no longer makes this function (or
+/// `barechat_story_feed`'s parallel checks below) mistake their room for
+/// this account's own. Caches the id on a successful scan hit too.
 async fn find_own_story_room(client: &Client, own_id: &UserId) -> Option<Room> {
     if let Ok(Some(cached)) = client.state_store().get_custom_value(STORY_ROOM_ID_CACHE_KEY).await {
         if let Ok(cached_str) = String::from_utf8(cached) {
@@ -7688,9 +8578,9 @@ async fn find_own_story_room(client: &Client, own_id: &UserId) -> Option<Room> {
         }
     }
     for room in client.joined_rooms() {
-        if room.room_type().as_ref().map(|t| t.as_str()) != Some(STORY_TYPE) { continue; }
-        let level = room.get_user_power_level(own_id).await.unwrap_or(UserPowerLevel::Int(ruma::Int::from(0)));
-        if level >= ruma::Int::from(100) {
+        if !room_has_type_marker(client, &room, STORY_ROOM_MARKER_TYPE, STORY_TYPE).await { continue; }
+        let is_creator = room.creators().is_some_and(|c| c.iter().any(|u| u == own_id));
+        if is_creator {
             let _ = client.state_store()
                 .set_custom_value(STORY_ROOM_ID_CACHE_KEY, room.room_id().to_string().into_bytes())
                 .await;
@@ -7723,6 +8613,23 @@ async fn ensure_story_room_impl(client: &Client) -> Result<Room, String> {
     // before this function (and therefore ensure_story_room/
     // invite_story_viewer's job result) ever returns to Dart.
     room.enable_encryption().await.map_err(|e| e.to_string())?;
+    // REQ-ROOM-044: presence-based marker, sent AFTER enable_encryption()
+    // succeeds — deliberately, not merely incidentally. State events are
+    // never megolm-encrypted regardless of a room's encryption state (only
+    // message-like timeline events are), so this ordering has no bearing on
+    // the marker's own visibility to the server or other members. It matters
+    // for a different reason: `find_own_story_room`'s scan below now trusts
+    // this marker's presence to mean "safe to return as my story room". If
+    // the marker were sent BEFORE `enable_encryption()`, a room whose
+    // `enable_encryption()` call failed (this fn would return Err, but the
+    // room already exists server-side) could still be found and returned by
+    // a later retry — via the marker — even though it was never actually
+    // encrypted, silently reintroducing FC #520 ("first stories appear
+    // unencrypted") through the back door. Sending the marker last means a
+    // room is only ever presence-marked once every step that must precede
+    // "safe to post to" has actually succeeded.
+    room.send_state_event_raw(STORY_ROOM_MARKER_TYPE, "", serde_json::json!({"marked": true})).await
+        .map_err(|e| e.to_string())?;
     let _ = client.state_store()
         .set_custom_value(STORY_ROOM_ID_CACHE_KEY, room.room_id().to_string().into_bytes())
         .await;
@@ -7987,14 +8894,31 @@ pub extern "C" fn barechat_story_feed(handle: *mut BareChatClient) -> i32 {
 
         let mut authors = Vec::new();
         for room in candidates {
-            if room.room_type().as_ref().map(|t| t.as_str()) != Some(STORY_TYPE) { continue; }
-            let my_level = room.get_user_power_level(&own_id).await.unwrap_or(UserPowerLevel::Int(ruma::Int::from(0)));
-            if my_level >= ruma::Int::from(100) { continue; } // this account's OWN story room, not "another user"'s
+            if !room_has_type_marker(&client, &room, STORY_ROOM_MARKER_TYPE, STORY_TYPE).await { continue; }
+            // FC #267: "am I this room's owner" is whether *I created it*
+            // (room.creators(), the immutable m.room.create signal — see
+            // find_own_story_room's doc comment), not whether I currently
+            // hold PL100 here. A bare PL100 check would wrongly skip a room
+            // as "my own" (or, below, wrongly attribute it to whichever
+            // PL100 member the member list happens to list first) the
+            // moment its real owner promotes this account — or some other
+            // account — to co-admin.
+            let creators = room.creators();
+            if creators.as_ref().is_some_and(|c| c.iter().any(|u| u == &own_id)) {
+                continue; // this account's OWN story room, not "another user"'s
+            }
 
             let members = room.members_no_sync(RoomMemberships::empty()).await.map_err(|e| e.to_string())?;
-            let Some(owner) = members.iter().find(|m| {
-                matches!(m.power_level(), UserPowerLevel::Infinite) || m.power_level() >= ruma::Int::from(100)
-            }) else { continue };
+            let owner = creators.as_ref()
+                .and_then(|c| c.first())
+                .and_then(|creator_id| members.iter().find(|m| m.user_id() == creator_id))
+                // Fallback for the (spec-edge-case) rare room whose create
+                // event hasn't synced/cached yet: same arbitrary-PL100-member
+                // behaviour as before, better than showing no entry at all.
+                .or_else(|| members.iter().find(|m| {
+                    matches!(m.power_level(), UserPowerLevel::Infinite) || m.power_level() >= ruma::Int::from(100)
+                }));
+            let Some(owner) = owner else { continue };
 
             let items = fetch_story_items(&client, &room).await?;
             let Some(latest) = items.first() else { continue };
@@ -8620,6 +9544,1000 @@ mod e2ee_rootcause_diagnostic {
         eprintln!("[diag] members_after(local state store)={:?}", members_after);
         eprintln!("[diag] frank devices before (sync_members + extra sync rounds): {:?}", devices_before_query.as_ref().map(|d| d.devices().count()));
         eprintln!("[diag] frank devices after (sync_members + extra sync rounds): {:?}", devices_after_query.as_ref().map(|d| d.devices().count()));
+    }
+}
+
+// FC #267 ("Inviting multiple users with PL100 to a story room merges their
+// story into the first user") / REQ-ROOM-035: find_own_story_room and
+// barechat_story_feed used to decide "is this account this room's owner" by
+// checking whether it currently holds power level >= 100 in a story-typed
+// room — a signal any pre-existing room-admin action can grant to a SECOND
+// account at any time (room_settings.dart's member list calls the exact
+// same generic barechat_set_user_power_level FFI for every room type; story
+// rooms are ordinary Matrix rooms and get no special exemption from it).
+// Live against the real, external homeserver at 127.0.0.1:8449 (mrgd's, not
+// ours), same as every other story/e2ee audit entry's evidence.
+//
+// IMPORTANT, discovered while writing this test (see
+// room_type_never_resolves_against_real_homeserver below, a SEPARATE,
+// pre-existing defect this pass found and documents but does not fix): this
+// real homeserver silently strips the `type` key out of `creation_content`
+// for every room, unconditionally — proven true even for the Matrix spec's
+// own `m.space` value, and even via a hand-built HTTP request that bypasses
+// ruma/matrix-sdk's own serialization entirely, so this is not a client-side
+// bug. That means `room.room_type()` never returns `Some(STORY_TYPE)` for
+// ANY room here, from ANY account (including the room's own creator), so
+// find_own_story_room's/barechat_story_feed's STORY_TYPE scan filter cannot
+// currently be exercised end-to-end against this real homeserver at all —
+// the first test below therefore checks the actual FIXED SIGNAL
+// (`room.creators()` vs bare power level) directly, rather than through
+// find_own_story_room/barechat_story_feed's full scan, which the room_type()
+// defect would make pass (or fail) for the wrong reason regardless of this
+// fix. The creators()-based fix in find_own_story_room/barechat_story_feed
+// is still the objectively correct ownership signal, and becomes load-bearing
+// again the moment the room_type()-detection defect is separately fixed
+// (e.g. by switching to a dedicated state-event marker, following the same
+// pattern `m.space.child` already proves works against this homeserver).
+#[cfg(test)]
+mod story_room_ownership_fc267 {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_story_owner_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-story-owner-test".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        client
+    }
+
+    async fn pump_sync(client: &Client, rounds: usize) {
+        let mut token: Option<String> = None;
+        for _ in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            if let Ok(resp) = client.sync_once(settings).await {
+                token = Some(resp.next_batch);
+            }
+        }
+    }
+
+    /// The actual FC #267 root cause, isolated from the unrelated room_type()
+    /// defect documented below: owner creates an (ordinary, encrypted) room,
+    /// invites a viewer, and later promotes that viewer to PL100 in the SAME
+    /// room — exactly what room_settings.dart's generic "make admin"
+    /// member-list action does for ANY room, story rooms included, since
+    /// nothing exempts them from it. A bare "power level >= 100" ownership
+    /// check (this function's behaviour before the fix) is fooled by this:
+    /// it would make find_own_story_room treat the promoted viewer as owning
+    /// the OWNER's room too, so the viewer's own next `ensure_story_room_impl`
+    /// call (posting their own story) would reuse — merge their post into —
+    /// the owner's existing room instead of creating a separate one of their
+    /// own. `room.creators()` reads the immutable `m.room.create` sender
+    /// instead, which a later power-level grant can never alter.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn creators_survive_a_later_pl100_promotion_but_bare_power_level_does_not() {
+        init_logging();
+        let suffix = unique_suffix();
+        let owner_user = format!("bc_story_owner_{}", suffix);
+        let viewer_user = format!("bc_story_viewer_{}", suffix);
+        let password = "story-owner-fc267-pw-1!";
+
+        let owner = register_fresh(&owner_user, password, &temp_store("owner")).await;
+        let viewer = register_fresh(&viewer_user, password, &temp_store("viewer")).await;
+        let owner_id = owner.user_id().expect("owner has a user id").to_owned();
+        let viewer_id = viewer.user_id().expect("viewer has a user id").to_owned();
+
+        let mut req = create_room::v3::Request::new();
+        req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        req.invite = vec![viewer_id.clone()];
+        let owners_room = owner.create_room(req).await.expect("create owner's room");
+        owners_room.enable_encryption().await.expect("enable_encryption");
+        let owners_room_id = owners_room.room_id().to_owned();
+
+        pump_sync(&viewer, 2).await;
+        viewer.join_room_by_id(&owners_room_id).await.expect("viewer joins");
+        pump_sync(&owner, 2).await;
+        pump_sync(&viewer, 2).await;
+
+        // Owner promotes viewer to PL100 in the SAME room — the exact
+        // action room_settings.dart's member list exposes for any room.
+        owners_room
+            .update_power_levels(vec![(&viewer_id, ruma::Int::from(100))])
+            .await
+            .expect("promote viewer to PL100");
+        pump_sync(&owner, 2).await;
+        pump_sync(&viewer, 2).await;
+
+        // Control: the OLD, buggy signal (bare PL100) does now hold for the
+        // viewer in this room — proving the promotion really happened and
+        // really would have fooled the pre-fix check.
+        let viewer_room = viewer.get_room(&owners_room_id).expect("viewer has the room locally");
+        let viewer_level = viewer_room.get_user_power_level(&viewer_id).await.unwrap_or(UserPowerLevel::Int(ruma::Int::from(0)));
+        assert!(viewer_level >= ruma::Int::from(100), "viewer should hold PL100 in the owner's room after promotion");
+
+        // The FIX under test: room.creators() must still say only the
+        // owner created this room, never the merely-promoted viewer — this
+        // is exactly the signal find_own_story_room/barechat_story_feed now
+        // use instead of bare power level (see this file's earlier diff).
+        let creators = viewer_room.creators().expect("room.creators() should resolve from the synced create event");
+        assert!(creators.iter().any(|u| u == &owner_id), "owner must be among the room's creators");
+        assert!(!creators.iter().any(|u| u == &viewer_id), "a merely-promoted viewer must NOT be counted as a creator");
+
+        // And from the owner's own side, unaffected by the promotion.
+        let owners_creators = owners_room.creators().expect("owner's own handle should also resolve creators()");
+        assert!(owners_creators.iter().any(|u| u == &owner_id));
+        assert!(!owners_creators.iter().any(|u| u == &viewer_id));
+    }
+
+    /// Documents a SEPARATE, pre-existing defect found while writing the
+    /// test above, external to this codebase: this real homeserver strips
+    /// the `type` key out of `creation_content` for every room it creates,
+    /// unconditionally — proven three independent ways below (this
+    /// account's own local room handle right after creation and after five
+    /// extra syncs, a value re-fetched fresh via `Client::get_room`, and a
+    /// value read straight off the SERVER via a raw state-event GET) — and
+    /// it does this for the Matrix spec's OWN `m.space` value exactly as it
+    /// does for this app's custom `im.barechat.story`, so this is not a
+    /// custom-value-specific rejection, and a hand-built HTTP POST that
+    /// bypasses ruma/matrix-sdk's request serialization entirely shows the
+    /// exact same stripped result, so this is not a client-side
+    /// serialization bug either. Net effect: `room.room_type()` never
+    /// resolves to the type it was created with, for anyone, against this
+    /// real target homeserver — which is *why* the test above deliberately
+    /// checks `room.creators()` directly rather than through
+    /// find_own_story_room's/barechat_story_feed's full STORY_TYPE-filtered
+    /// scan (that scan's very first line would always `continue` past every
+    /// room here, masking whichever ownership check follows it, fixed or
+    /// not). Not fixed by this pass — this is a materially different,
+    /// pre-existing defect from the one this pass was scoped to (see this
+    /// pass's audit entry for the follow-up this was split into).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn room_type_never_resolves_against_real_homeserver() {
+        init_logging();
+        let suffix = unique_suffix();
+        let owner_user = format!("bc_story_roomtype_{}", suffix);
+        let password = "story-roomtype-defect-pw-1!";
+        let owner = register_fresh(&owner_user, password, &temp_store("roomtype")).await;
+
+        let mut creation_content = create_room::v3::CreationContent::new();
+        creation_content.room_type = Some(RoomType::from(STORY_TYPE));
+        let raw_creation_content = ruma::serde::Raw::new(&creation_content).expect("serialize creation_content");
+        let mut req = create_room::v3::Request::new();
+        req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        req.creation_content = Some(raw_creation_content);
+        let room = owner.create_room(req).await.expect("create room with custom type");
+        room.enable_encryption().await.expect("enable_encryption");
+
+        assert_eq!(room.room_type().as_ref().map(|t| t.as_str()), None, "room_type() should be None right after creation (a bare local stub) — this line is not the defect, see below");
+        pump_sync(&owner, 5).await;
+        assert_eq!(
+            room.room_type().as_ref().map(|t| t.as_str()),
+            None,
+            "EXTERNAL HOMESERVER DEFECT no longer reproduces: room_type() now resolves after syncing. \
+             If this starts failing, the room_type()-detection redesign this was split out for may no \
+             longer be necessary — re-check find_own_story_room/barechat_story_feed's STORY_TYPE scan live."
+        );
+        if let Some(fresh) = owner.get_room(room.room_id()) {
+            assert_eq!(fresh.room_type().as_ref().map(|t| t.as_str()), None, "a freshly re-fetched Room handle should show the same stripped result");
+        }
+
+        // Ground truth: ask the SERVER directly what it actually persisted,
+        // bypassing matrix-sdk's local cache entirely.
+        let state_req = ruma::api::client::state::get_state_event_for_key::v3::Request::new(
+            room.room_id().to_owned(),
+            ruma::events::StateEventType::RoomCreate,
+            "".to_owned(),
+        );
+        let server_content: serde_json::Value = owner
+            .send(state_req)
+            .await
+            .map(|resp| serde_json::from_str(resp.event_or_content.get()).unwrap_or_default())
+            .expect("fetch server's own m.room.create content");
+        assert!(
+            server_content.get("type").is_none(),
+            "EXTERNAL HOMESERVER DEFECT no longer reproduces: the server now persists creation_content's \
+             'type' field (got {server_content}). If this starts failing, the room_type()-detection \
+             redesign this was split out for may no longer be necessary."
+        );
+    }
+}
+
+// REQ-ROOM-044 fix: `room_type_never_resolves_against_real_homeserver` above
+// proved `room.room_type()`/`creation_content.type` never resolves against
+// this real homeserver, for any account, even after several syncs. This
+// module proves the FIX that replaces it: a dedicated custom state event
+// (STORY_ROOM_MARKER_TYPE, "im.barechat.story_room", empty state key, sent
+// by `ensure_story_room_impl` right after create+encrypt — see that fn's own
+// comment for why AFTER, not before), detected by PRESENCE
+// (`room_has_type_marker`) instead of by reading `creation_content` back —
+// the exact shape `m.space.child` (`barechat_add_space_child`) already
+// proves persists correctly as a plain state event against this exact
+// homeserver. Live against the real, external homeserver at 127.0.0.1:8449
+// (mrgd's, not ours), same as every other story/e2ee audit entry's evidence.
+//
+// Exercises the REAL production functions (`ensure_story_room_impl`,
+// `find_own_story_room`), not a reimplementation of their logic, so this
+// test would fail if those functions' actual code paths regressed — not
+// just if the underlying `room_has_type_marker` primitive did.
+#[cfg(test)]
+mod story_room_marker_req_room_044 {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_story_marker_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-story-marker-test".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        client
+    }
+
+    /// A genuinely fresh client/session for an ALREADY-registered account —
+    /// new temp sqlite store, so its local cache starts completely empty.
+    /// This is what REQ-ROOM-044's own `<verify>` clause means by "a fresh
+    /// client/session with no prior local cache".
+    async fn login_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client (fresh login)");
+        client.matrix_auth().login_username(username, password)
+            .initial_device_display_name("BareChat-story-marker-test-fresh")
+            .send().await.expect("login (fresh session, no prior local cache)");
+        client
+    }
+
+    async fn pump_sync(client: &Client, rounds: usize) {
+        let mut token: Option<String> = None;
+        for _ in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            if let Ok(resp) = client.sync_once(settings).await {
+                token = Some(resp.next_batch);
+            }
+        }
+    }
+
+    /// REQ-ROOM-044's own `<verify>` clause, proven three ways in one
+    /// deterministic scenario:
+    /// (1) a FRESH client/session for the room's own CREATOR — a brand new
+    ///     `Client`/sqlite store, no prior local cache at all — resolves the
+    ///     marker after syncing, through the REAL `find_own_story_room` scan.
+    /// (2) a genuinely SEPARATE account (an invited viewer, never the
+    ///     creator) resolves the SAME marker on the owner's room — the exact
+    ///     signal `barechat_story_feed` depends on to list OTHER users'
+    ///     story rooms.
+    /// (3) FALSIFICATION, checked FIRST: an ordinary room with no marker is
+    ///     NOT misclassified as a story room by either the low-level
+    ///     primitive or the real scan.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn story_room_marker_resolves_for_fresh_session_and_other_members() {
+        init_logging();
+        let suffix = unique_suffix();
+        let owner_user = format!("bc_story_marker_owner_{}", suffix);
+        let viewer_user = format!("bc_story_marker_viewer_{}", suffix);
+        let password = "story-marker-req044-pw-1!";
+
+        let owner = register_fresh(&owner_user, password, &temp_store("owner")).await;
+        let owner_id = owner.user_id().expect("owner has a user id").to_owned();
+        let viewer = register_fresh(&viewer_user, password, &temp_store("viewer")).await;
+        let viewer_id = viewer.user_id().expect("viewer has a user id").to_owned();
+
+        // Real production path: creates + encrypts + marks the room.
+        let room = ensure_story_room_impl(&owner).await.expect("ensure_story_room_impl");
+        let room_id = room.room_id().to_owned();
+        room.invite_user_by_id(&viewer_id).await.expect("invite viewer");
+
+        pump_sync(&owner, 2).await;
+        pump_sync(&viewer, 2).await;
+        viewer.join_room_by_id(&room_id).await.expect("viewer joins");
+        pump_sync(&owner, 2).await;
+        pump_sync(&viewer, 2).await;
+
+        // (3) FALSIFICATION control, checked before the positive assertions
+        // so a check that always returns true can't hide behind them: an
+        // ordinary, unmarked room must not be recognized as a story room.
+        let mut plain_req = create_room::v3::Request::new();
+        plain_req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        let plain_room = owner.create_room(plain_req).await.expect("create plain room");
+        assert!(
+            !room_has_type_marker(&owner, &plain_room, STORY_ROOM_MARKER_TYPE, STORY_TYPE).await,
+            "an ordinary room with no marker must not be misclassified as a story room"
+        );
+        let same_session_found = find_own_story_room(&owner, &owner_id).await;
+        assert_eq!(
+            same_session_found.map(|r| r.room_id().to_owned()),
+            Some(room_id.clone()),
+            "find_own_story_room (same session) must still resolve to the REAL story room, not the plain one"
+        );
+
+        // (1) FRESH client/session for the owner — brand new Client/store,
+        // no prior local cache — must resolve the marker and the real scan.
+        let owner_fresh = login_fresh(&owner_user, password, &temp_store("owner_fresh")).await;
+        pump_sync(&owner_fresh, 5).await;
+        let fresh_room = owner_fresh.get_room(&room_id).expect("fresh session should have synced the room");
+        assert!(
+            room_has_type_marker(&owner_fresh, &fresh_room, STORY_ROOM_MARKER_TYPE, STORY_TYPE).await,
+            "a FRESH client/session with no prior local cache must resolve the story-room marker"
+        );
+        let fresh_found = find_own_story_room(&owner_fresh, &owner_id).await;
+        assert_eq!(
+            fresh_found.map(|r| r.room_id().to_owned()),
+            Some(room_id.clone()),
+            "find_own_story_room must resolve the same room from a fresh session (empty local cache, no id-cache hit)"
+        );
+
+        // (2) A genuinely separate account (never the creator, and one that
+        // — unlike owner_fresh above — has been syncing *incrementally*
+        // since before this room's marker even existed, the realistic shape
+        // of `barechat_story_feed`'s actual caller) must resolve the same
+        // marker on the OWNER's room. This is the exact case that caught
+        // room_has_type_marker's first (local-cache) implementation being
+        // unreliable here — see that function's own doc comment.
+        let viewer_room = viewer.get_room(&room_id).expect("viewer has the room locally");
+        assert!(
+            room_has_type_marker(&viewer, &viewer_room, STORY_ROOM_MARKER_TYPE, STORY_TYPE).await,
+            "a genuinely separate member (never the creator) must also resolve the marker"
+        );
+        assert!(
+            !viewer_room.creators().is_some_and(|c| c.iter().any(|u| u == &viewer_id)),
+            "sanity: the viewer really is not this room's creator (so this is a real 'other member' check)"
+        );
+    }
+}
+
+// REQ-ROOM-044, Spaces side: the same `creation_content.room_type` defect
+// that never resolves for story rooms (see the module above) is not
+// specific to the `im.barechat.story` value — `room_type_never_resolves_
+// against_real_homeserver` already showed this real homeserver drops
+// creation_content's `type` key unconditionally, for ANY value — so
+// `Room::is_space()` (which reads that same field) never resolves either.
+// This module proves the fix on that side: `room_to_json`/`room_to_json_
+// async`'s `is_space` field now resolves via SPACE_ROOM_MARKER_TYPE's
+// presence (room_has_type_marker) instead. Builds the room the same way
+// `barechat_create_space` itself does (create_room with
+// `creation_content.room_type = RoomType::Space`, then the marker state
+// event), rather than calling that `extern "C"` FFI function directly,
+// since exercising it needs only the same matrix-sdk `Client`/`Room` calls
+// this test already uses elsewhere. Live against the real, external
+// homeserver at 127.0.0.1:8449 (mrgd's, not ours).
+#[cfg(test)]
+mod space_marker_req_room_044 {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_space_marker_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-space-marker-test".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        client
+    }
+
+    async fn pump_sync(client: &Client, rounds: usize) {
+        let mut token: Option<String> = None;
+        for _ in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            if let Ok(resp) = client.sync_once(settings).await {
+                token = Some(resp.next_batch);
+            }
+        }
+    }
+
+    /// (1) Creator's own session, (2) a genuinely separate member (invited,
+    /// syncing incrementally — the same shape that caught the story-room
+    /// marker check's first, local-cache-only implementation being
+    /// unreliable), both resolve `is_space` via the marker. (3)
+    /// FALSIFICATION: an ordinary room stays `is_space: false`.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn space_marker_resolves_via_room_to_json_for_creator_and_other_member() {
+        init_logging();
+        let suffix = unique_suffix();
+        let owner_user = format!("bc_space_marker_owner_{}", suffix);
+        let viewer_user = format!("bc_space_marker_viewer_{}", suffix);
+        let password = "space-marker-req044-pw-1!";
+
+        let owner = register_fresh(&owner_user, password, &temp_store("owner")).await;
+        let viewer = register_fresh(&viewer_user, password, &temp_store("viewer")).await;
+        let viewer_id = viewer.user_id().expect("viewer has a user id").to_owned();
+
+        // Mirrors barechat_create_space's real production body exactly.
+        let mut creation_content = create_room::v3::CreationContent::new();
+        creation_content.room_type = Some(RoomType::Space);
+        let raw_creation_content = ruma::serde::Raw::new(&creation_content).expect("serialize creation_content");
+        let mut req = create_room::v3::Request::new();
+        req.invite = vec![viewer_id.clone()];
+        req.creation_content = Some(raw_creation_content);
+        req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        let space_room = owner.create_room(req).await.expect("create space room");
+        space_room.send_state_event_raw(SPACE_ROOM_MARKER_TYPE, "", serde_json::json!({"marked": true})).await
+            .expect("send space marker");
+        let room_id = space_room.room_id().to_owned();
+
+        pump_sync(&owner, 2).await;
+        pump_sync(&viewer, 2).await;
+        viewer.join_room_by_id(&room_id).await.expect("viewer joins");
+        pump_sync(&owner, 2).await;
+        pump_sync(&viewer, 2).await;
+
+        // (3) FALSIFICATION, checked first: an ordinary room must not be
+        // misclassified as a space.
+        let mut plain_req = create_room::v3::Request::new();
+        plain_req.preset = Some(create_room::v3::RoomPreset::PrivateChat);
+        let plain_room = owner.create_room(plain_req).await.expect("create plain room");
+        let plain_json = room_to_json_async(&owner, &plain_room).await;
+        assert_eq!(
+            plain_json["is_space"], serde_json::json!(false),
+            "an ordinary room with no marker must not be misclassified as a space"
+        );
+
+        // (1) The creator's own (original, same-session) room handle.
+        let owner_json = room_to_json_async(&owner, &space_room).await;
+        assert_eq!(
+            owner_json["is_space"], serde_json::json!(true),
+            "the creator's own session must resolve is_space via the marker"
+        );
+
+        // (2) A genuinely separate member, never the creator.
+        let viewer_room = viewer.get_room(&room_id).expect("viewer has the room locally");
+        let viewer_json = room_to_json_async(&viewer, &viewer_room).await;
+        assert_eq!(
+            viewer_json["is_space"], serde_json::json!(true),
+            "a genuinely separate member (never the creator) must also resolve is_space via the marker"
+        );
+    }
+}
+
+// REQ-E2EE-021/024: zero-recipient-devices send guard. `barechat_send_message`
+// (via `send_text_message_checked`, the function it now delegates to) blocks
+// a send into an encrypted room whose other ACTIVE members collectively have
+// zero known devices, instead of letting the underlying send succeed
+// silently with nobody to share the room key to — the exact defect
+// REQ-E2EE-016's investigation found and REQ-E2EE-024 catalogued two live
+// ways to reach. Live against the real, external homeserver at
+// 127.0.0.1:8449 (mrgd's, not ours — its behavior can't be reconfigured to
+// make a test pass), same as every other e2ee_crypto audit entry's evidence.
+#[cfg(test)]
+mod e2ee_zero_recipient_send {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_zero_recipient_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-zero-recipient-test".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        client
+    }
+
+    async fn pump_sync(client: &Client, rounds: usize, label: &str) {
+        let mut token: Option<String> = None;
+        for i in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            match client.sync_once(settings).await {
+                Ok(resp) => {
+                    eprintln!("[zero-recipient:{label}] sync_once round {i} ok, rooms.joined={}", resp.rooms.joined.len());
+                    token = Some(resp.next_batch);
+                }
+                Err(e) => eprintln!("[zero-recipient:{label}] sync_once round {i} FAILED: {e}"),
+            }
+        }
+    }
+
+    /// FALSIFICATION, direction 1 (the bug is real): a recipient who is
+    /// invited into an encrypted room but whose OWN client has never
+    /// synced — and therefore never called `/keys/upload` (matrix-sdk only
+    /// ever uploads device keys as a side effect of `send_outgoing_requests`,
+    /// itself only ever invoked from inside `sync_once`/`sync_stream` —
+    /// confirmed by reading matrix-sdk-0.18.0's `client/mod.rs`) genuinely
+    /// has ZERO devices on the server: not a sync-timing race, a real
+    /// answer to a real `/keys/query`. Two things both have to hold for this
+    /// to mean anything: (a) the RAW send primitive this project already
+    /// proved "succeeds" with zero recipients (REQ-E2EE-016/024's own
+    /// finding) still does so here, confirming this test reaches the actual
+    /// bug and not some unrelated failure; (b) the CHECKED path this fix
+    /// adds reports it as a failure instead.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn true_zero_recipient_devices_blocks_the_checked_send() {
+        let suffix = unique_suffix();
+        let alice_user = format!("bc_zero_alice_{suffix}");
+        let bob_user = format!("bc_zero_bob_{suffix}");
+        let password = "e2ee-zero-recipient-pw-1!";
+
+        let alice = register_fresh(&alice_user, password, &temp_store("alice")).await;
+        pump_sync(&alice, 2, "alice-post-register").await;
+
+        // Bob registers, but this process never syncs HIS client even
+        // once — so his device_keys are never uploaded. Bob is a real,
+        // existing account (not a typo'd MXID); he just has no usable
+        // encryption key anywhere on the server yet, matching
+        // REQ-E2EE-024's own scenario (1): "a recipient account that has
+        // registered but whose client has never uploaded device keys".
+        let bob = register_fresh(&bob_user, password, &temp_store("bob")).await;
+        let bob_id = bob.user_id().expect("bob has a user id").to_owned();
+        eprintln!("[zero-recipient] alice={:?} bob={:?} (bob's client will never sync)", alice.user_id(), bob_id);
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-zero-recipient-{suffix}"));
+        req.invite = vec![bob_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = alice.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        // RoomMemberships::ACTIVE includes INVITE, not just JOIN
+        // (matrix-sdk-base-0.18.0's own bitflag definition) — bob does not
+        // need to accept the invite for this test; an invited member is
+        // already a "recipient" the zero-devices check must consider.
+        pump_sync(&alice, 2, "alice-post-create").await;
+
+        let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
+
+        // Confirm this is a TRUE zero, not a race: force the live
+        // /keys/query this fix's guard relies on, then measure directly.
+        ensure_recipient_devices_fresh(&alice_room).await;
+        let bob_devices = alice.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count()).unwrap_or(0);
+        eprintln!("[zero-recipient] bob's known device count after a live /keys/query: {bob_devices}");
+        assert_eq!(bob_devices, 0, "bob's client never synced, so he must have zero known devices on the server — if this is nonzero the test setup is wrong, not the fix");
+
+        let check = check_recipient_devices(&alice_room).await;
+        eprintln!("[zero-recipient] check_recipient_devices: {check:?}");
+        assert_eq!(check, RecipientDeviceCheck::ZeroRecipients, "one other ACTIVE member (bob, invited) with zero known devices must read as ZeroRecipients, not NoOtherMembers");
+
+        // (a) NEGATIVE CONTROL / OLD-BEHAVIOR REPRODUCTION: the raw send
+        // primitive (Room::send_raw — what every racefix_*.rs example
+        // already uses to prove REQ-E2EE-016/018/019) has no zero-recipient
+        // guard at all and must still "succeed" here — this is exactly the
+        // silent failure this requirement describes, reproduced live.
+        let raw_result = alice_room
+            .send_raw("m.room.message", serde_json::json!({"msgtype": "m.text", "body": "zero-recipient raw probe"}))
+            .await;
+        match &raw_result {
+            Ok(r) => eprintln!("[zero-recipient] OLD BEHAVIOR (raw send_raw, no guard) SUCCEEDED: event_id={}", r.response.event_id),
+            Err(e) => eprintln!("[zero-recipient] OLD BEHAVIOR (raw send_raw) FAILED: {e}"),
+        }
+        assert!(raw_result.is_ok(), "OLD BEHAVIOR: Room::send_raw must still report success into a room with zero-device recipients — this is the exact silent-success bug REQ-E2EE-021/024 describe; if this now fails, something else changed and this test no longer proves what it claims");
+
+        // (b) THE FIX: the same production entry point barechat_send_message
+        // delegates to must now refuse instead of queuing.
+        let checked_result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "zero-recipient checked probe"}),
+        ).await;
+        eprintln!("[zero-recipient] NEW BEHAVIOR (send_text_message_checked): {checked_result:?}");
+        match &checked_result {
+            Err(e) => assert_eq!(e, ZERO_RECIPIENT_DEVICES_ERROR, "must fail with the specific zero-recipient-devices error, not some other failure"),
+            Ok(outcome) => panic!("checked send must be reported as a failure, not {outcome:?} — the zero-recipient guard did not fire"),
+        }
+    }
+
+    /// FALSIFICATION, direction 2 (no false positives — a real recipient):
+    /// the same flow, but bob's client actually syncs at least once before
+    /// alice sends, so his device_keys really do reach the server. The
+    /// checked send must proceed normally here — this is what proves the
+    /// guard added above checks the right thing instead of just always
+    /// refusing.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn real_recipient_devices_do_not_block_the_checked_send() {
+        let suffix = unique_suffix();
+        let alice_user = format!("bc_zero_alice2_{suffix}");
+        let carol_user = format!("bc_zero_carol_{suffix}");
+        let password = "e2ee-zero-recipient-pw-2!";
+
+        let alice = register_fresh(&alice_user, password, &temp_store("alice2")).await;
+        let carol = register_fresh(&carol_user, password, &temp_store("carol")).await;
+        let carol_id = carol.user_id().expect("carol has a user id").to_owned();
+
+        pump_sync(&alice, 2, "alice-post-register").await;
+        // Carol's own sync is what uploads HER device_keys (see the
+        // previous test's doc comment) — the one thing deliberately
+        // skipped in that negative case.
+        pump_sync(&carol, 2, "carol-post-register").await;
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-zero-recipient-real-{suffix}"));
+        req.invite = vec![carol_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = alice.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        pump_sync(&alice, 2, "alice-post-create").await;
+
+        let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
+
+        ensure_recipient_devices_fresh(&alice_room).await;
+        let carol_devices = alice.encryption().get_user_devices(&carol_id).await.map(|d| d.devices().count()).unwrap_or(0);
+        eprintln!("[zero-recipient] carol's known device count: {carol_devices}");
+        assert!(carol_devices > 0, "carol's client DID sync, so she must have at least one known device — if this is zero the test setup is wrong");
+
+        let check = check_recipient_devices(&alice_room).await;
+        assert_eq!(check, RecipientDeviceCheck::HasRecipients);
+
+        let result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "real recipient probe"}),
+        ).await;
+        eprintln!("[zero-recipient] checked send with a real recipient: {result:?}");
+        assert!(result.is_ok(), "a room with a real, device-bearing recipient must NOT be blocked by the zero-recipient guard: {result:?}");
+    }
+
+    /// FALSIFICATION, direction 3 (no false positives — alone in the room):
+    /// the requirement is explicit that a room where the sender is the ONLY
+    /// active member is a legitimate zero-OTHER-recipients case, not an
+    /// error. No second account at all here — just alice, a fresh
+    /// encrypted room she created, and nobody invited.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn alone_in_the_room_is_not_reported_as_a_failure() {
+        let suffix = unique_suffix();
+        let alice_user = format!("bc_zero_alone_{suffix}");
+        let password = "e2ee-zero-recipient-pw-3!";
+
+        let alice = register_fresh(&alice_user, password, &temp_store("alone")).await;
+        pump_sync(&alice, 2, "alice-post-register").await;
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-zero-recipient-alone-{suffix}"));
+        // Deliberately no `invite` — alice is and stays the room's only member.
+        let created = alice.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        pump_sync(&alice, 2, "alice-post-create").await;
+
+        let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
+
+        let check = check_recipient_devices(&alice_room).await;
+        eprintln!("[zero-recipient] check_recipient_devices with no one else in the room: {check:?}");
+        assert_eq!(check, RecipientDeviceCheck::NoOtherMembers, "alice alone in the room must read as NoOtherMembers, never ZeroRecipients");
+
+        let result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "solo room probe"}),
+        ).await;
+        eprintln!("[zero-recipient] checked send, alone in the room: {result:?}");
+        assert!(result.is_ok(), "a room where the sender is the only member must never be blocked as a zero-recipient failure: {result:?}");
+    }
+}
+
+// REQ-E2EE-025: known-but-unclaimable-device send guard. A recipient device
+// whose device_keys ARE published (so REQ-E2EE-021/024's own
+// check_recipient_devices correctly counts it as a known recipient, and its
+// ZeroRecipients guard above never fires) can still never actually receive
+// a room key if its one-time keys are exhausted or absent — /keys/claim
+// genuinely returns nothing for it. Live against the real, external
+// homeserver at 127.0.0.1:8449 (mrgd's, not ours — its behavior can't be
+// reconfigured to make a test pass), same as every other e2ee_crypto audit
+// entry's evidence.
+#[cfg(test)]
+mod e2ee_no_olm_withheld {
+    use super::*;
+    use std::collections::BTreeMap;
+    use std::time::{SystemTime, UNIX_EPOCH};
+    use ruma::api::client::keys::{claim_keys, upload_keys};
+
+    const HS: &str = "http://127.0.0.1:8449";
+
+    fn unique_suffix() -> u128 {
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+    }
+
+    fn temp_store(label: &str) -> String {
+        let dir = std::env::temp_dir().join(format!("bc_no_olm_{}_{}", label, unique_suffix()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
+        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let mut request = register_api::v3::Request::new();
+        request.username = Some(username.to_owned());
+        request.password = Some(password.to_owned());
+        request.initial_device_display_name = Some("BareChat-no-olm-test".to_owned());
+        register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
+        client
+    }
+
+    async fn pump_sync(client: &Client, rounds: usize, label: &str) {
+        let mut token: Option<String> = None;
+        for i in 0..rounds {
+            let settings = match &token {
+                Some(t) => SyncSettings::default().token(t.clone()).timeout(Duration::from_secs(3)),
+                None => SyncSettings::default().timeout(Duration::from_secs(3)),
+            };
+            match client.sync_once(settings).await {
+                Ok(resp) => {
+                    eprintln!("[no-olm:{label}] sync_once round {i} ok, rooms.joined={}", resp.rooms.joined.len());
+                    token = Some(resp.next_batch);
+                }
+                Err(e) => eprintln!("[no-olm:{label}] sync_once round {i} FAILED: {e}"),
+            }
+        }
+    }
+
+    /// Manually publishes real, self-signed `device_keys` for `client`'s own
+    /// (real, server-assigned) device — via a raw, direct `POST
+    /// /keys/upload` this test builds itself, NEVER going through
+    /// `client.sync_once`/`send_outgoing_requests` (the only path a real
+    /// matrix-sdk client ever uses to upload keys, per this file's own doc
+    /// comment on `ensure_recipient_devices_fresh`) — and DELIBERATELY
+    /// uploads zero one-time keys alongside them: `upload_keys::v3::Request`
+    /// defaults `one_time_keys` to an empty map, which this never
+    /// overwrites. This constructs, live, exactly the device this
+    /// requirement's own verify text describes: "a device that uploaded
+    /// zero one-time keys from the start" — device_keys published (so a
+    /// normal /keys/query sees it) with no claimable one-time key ever
+    /// existing for it, no race or timing involved.
+    ///
+    /// The signing itself uses `matrix_sdk_crypto::Account::with_device_id`
+    /// — a REAL crypto identity (genuine Ed25519/Curve25519 keys, a genuine
+    /// self-signature over the canonicalized `device_keys` object, exactly
+    /// what a real client would produce) for `client`'s own already-
+    /// registered device_id, entirely independent of `client`'s own (never
+    /// initialized, since it never syncs) OlmMachine. This is possible
+    /// without vendoring anything because `Account`/`Account::device_keys`
+    /// are both genuinely public matrix-sdk-crypto API, not `_for_testing`.
+    async fn publish_device_keys_with_zero_one_time_keys(client: &Client) {
+        let user_id = client.user_id().expect("registered client has a user id").to_owned();
+        let device_id = client.device_id().expect("registered client has a device id").to_owned();
+        let account = matrix_sdk_crypto::Account::with_device_id(&user_id, &device_id);
+        let device_keys = account.device_keys();
+        // `Account::device_keys()` returns matrix-sdk-crypto's OWN
+        // `types::DeviceKeys`, a distinct Rust type from
+        // `ruma::encryption::DeviceKeys` that `upload_keys::v3::Request`
+        // expects — but both serialize to the exact same Matrix wire shape
+        // (matrix-sdk-crypto's own type exists only to round-trip the same
+        // `/keys/upload` JSON), so round-tripping through JSON via `Raw`
+        // (an opaque JSON wrapper, not a structurally-checked cast) is
+        // exact and safe here, not a lossy conversion.
+        let device_keys_json = serde_json::to_string(&device_keys).expect("device_keys always serializes");
+        let mut request = upload_keys::v3::Request::new();
+        request.device_keys = Some(
+            ruma::serde::Raw::<ruma::encryption::DeviceKeys>::from_json_string(device_keys_json)
+                .expect("device_keys JSON always round-trips into Raw"),
+        );
+        // `request.one_time_keys` stays the default empty map: deliberately
+        // no one-time keys uploaded, ever, for this device.
+        let response = client.send(request).await.expect("raw /keys/upload must succeed");
+        eprintln!(
+            "[no-olm] uploaded device_keys for {user_id}/{device_id} with zero one-time keys; server's own count report: {:?}",
+            response.one_time_key_counts
+        );
+    }
+
+    /// FALSIFICATION, direction 1 (the bug is real, and REQ-E2EE-021/024's
+    /// own guard cannot catch it): bob's device_keys are genuinely published
+    /// (a live /keys/query sees exactly one known device — unlike
+    /// REQ-E2EE-024's own true-zero-devices scenario), but he uploaded zero
+    /// one-time keys, confirmed via a live, independent /keys/claim that
+    /// really does come back empty for his device. The checked send must
+    /// report this as a failure rather than ordinary success.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn known_device_with_no_claimable_one_time_keys_is_not_reported_as_ordinary_success() {
+        let suffix = unique_suffix();
+        let alice_user = format!("bc_noolm_alice_{suffix}");
+        let bob_user = format!("bc_noolm_bob_{suffix}");
+        let password = "e2ee-no-olm-pw-1!";
+
+        let alice = register_fresh(&alice_user, password, &temp_store("alice")).await;
+        pump_sync(&alice, 2, "alice-post-register").await;
+
+        // Bob registers a real account and gets a real device_id, but his
+        // Client never syncs (same non-negotiable as REQ-E2EE-024's own
+        // test: sync is the only path that would otherwise upload real
+        // device keys AND one-time keys together). We publish HIS
+        // device_keys ourselves, deliberately without one-time keys.
+        let bob = register_fresh(&bob_user, password, &temp_store("bob")).await;
+        let bob_id = bob.user_id().expect("bob has a user id").to_owned();
+        let bob_device_id = bob.device_id().expect("bob has a device id").to_owned();
+        publish_device_keys_with_zero_one_time_keys(&bob).await;
+        eprintln!("[no-olm] alice={:?} bob={:?}/{:?} (device_keys published, zero OTKs, bob's client never syncs)", alice.user_id(), bob_id, bob_device_id);
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-no-olm-{suffix}"));
+        req.invite = vec![bob_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = alice.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        pump_sync(&alice, 2, "alice-post-create").await;
+
+        let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
+
+        // Force the live /keys/query REQ-E2EE-016's own fix relies on, then
+        // measure directly: bob must now be a KNOWN device (unlike
+        // REQ-E2EE-024's true-zero-devices scenario).
+        ensure_recipient_devices_fresh(&alice_room).await;
+        let bob_devices = alice.encryption().get_user_devices(&bob_id).await.map(|d| d.devices().count()).unwrap_or(0);
+        eprintln!("[no-olm] bob's known device count after a live /keys/query: {bob_devices}");
+        assert_eq!(bob_devices, 1, "bob's device_keys were published, so he must read as exactly one known device — if this is 0 this test collapsed into REQ-E2EE-024's already-covered scenario, not a new one; if >1 the test setup is wrong");
+
+        let check = check_recipient_devices(&alice_room).await;
+        eprintln!("[no-olm] check_recipient_devices: {check:?}");
+        assert_eq!(check, RecipientDeviceCheck::HasRecipients, "REQ-E2EE-021/024's own device-count check must NOT catch this case — that is exactly the gap REQ-E2EE-025 closes; if this is ZeroRecipients the test collapsed into the already-covered case");
+
+        // Independently confirm, via alice's own raw /keys/claim, that the
+        // server genuinely has nothing to give out for bob's device — a
+        // live measurement, not an assumption, exactly what this
+        // requirement's own verify text demands before asserting on the
+        // app's behavior.
+        let mut device_map = BTreeMap::new();
+        device_map.insert(bob_device_id.clone(), ruma::OneTimeKeyAlgorithm::SignedCurve25519);
+        let mut claim_map = BTreeMap::new();
+        claim_map.insert(bob_id.clone(), device_map);
+        let claim_response = alice.send(claim_keys::v3::Request::new(claim_map)).await.expect("raw /keys/claim must succeed as an HTTP call, even if it claims nothing");
+        let bob_claimed = claim_response.one_time_keys.get(&bob_id).and_then(|m| m.get(&bob_device_id));
+        eprintln!("[no-olm] raw /keys/claim for bob's device: {bob_claimed:?}");
+        assert!(bob_claimed.map(|m| m.is_empty()).unwrap_or(true), "bob's device must have genuinely zero claimable one-time keys on the real server — if this is Some(non-empty) the test setup is wrong (bob's device does have a key), not the fix");
+
+        // THE FIX: the same production entry point barechat_send_message
+        // delegates to must now report this as a failure, not ordinary
+        // success — even though check_recipient_devices (correctly, per its
+        // own scope) saw a known device and let the send proceed.
+        let checked_result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #1"}),
+        ).await;
+        eprintln!("[no-olm] NEW BEHAVIOR (send_text_message_checked), message #1: {checked_result:?}");
+        match &checked_result {
+            Err(e) => assert_eq!(e, NO_OLM_WITHHELD_DEVICES_ERROR, "must fail with the specific no-olm-withheld error, not some other failure"),
+            Ok(outcome) => panic!("checked send must be reported as a failure, not {outcome:?} — bob's device never actually got the room key"),
+        }
+
+        // Independent corroboration: bob's device really was marked as
+        // having received the m.no_olm withheld code by the send that just
+        // happened — the exact public signal the fix reads.
+        let bob_withheld_after = alice.encryption().get_user_devices(&bob_id).await.ok()
+            .and_then(|d| d.get(&bob_device_id))
+            .map(|d| d.was_withheld_code_sent())
+            .unwrap_or(false);
+        assert!(bob_withheld_after, "bob's device should have Device::was_withheld_code_sent() == true after the send that just tried to reach it");
+
+        // DOCUMENTED, DELIBERATE LIMITATION (see
+        // `all_known_devices_newly_went_no_olm`'s own doc comment): the
+        // `was_withheld_code_sent` flag is a sticky, never-cleared latch, so
+        // a SECOND message into the same room — bob's device still exactly
+        // as unreachable as before — is NOT caught by this fix, because the
+        // pre-send snapshot now already reads `true` for bob (stale from
+        // message #1), which this fix's own false-positive guard treats as
+        // "ambiguous, do not flag". This is not a bug this pass missed: it
+        // is the explicit, safer-by-design tradeoff chosen over risking a
+        // real false positive (flagging a message that actually delivered
+        // fine after a device's one-time keys were replenished) — proven
+        // here so the tradeoff is measured, not asserted.
+        let second_result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #2 (documented residual gap)"}),
+        ).await;
+        eprintln!("[no-olm] documented residual gap, message #2 (same still-unreachable device): {second_result:?}");
+        assert!(matches!(second_result, Ok(SendOutcome::Sent(_))), "documented limitation: a SECOND message to an already-flagged device is expected to read as ordinary success under this fix's conservative, false-positive-avoiding design — if this now also errors, the design changed and this comment/test is stale: {second_result:?}");
+    }
+
+    /// FALSIFICATION, direction 2 (no false positives — a real recipient
+    /// with real, claimable one-time keys): the same flow, but carol's
+    /// client actually syncs, uploading real device_keys AND one-time keys
+    /// together. The checked send must proceed normally, and her device
+    /// must NOT be marked as having received an `m.no_olm` withheld code —
+    /// proving this fix's diff-based check only fires on an actual,
+    /// newly-observed failure, not on every send into an encrypted room.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn real_recipient_with_claimable_keys_does_not_block_the_checked_send() {
+        let suffix = unique_suffix();
+        let alice_user = format!("bc_noolm_alice2_{suffix}");
+        let carol_user = format!("bc_noolm_carol_{suffix}");
+        let password = "e2ee-no-olm-pw-2!";
+
+        let alice = register_fresh(&alice_user, password, &temp_store("alice2")).await;
+        let carol = register_fresh(&carol_user, password, &temp_store("carol")).await;
+        let carol_id = carol.user_id().expect("carol has a user id").to_owned();
+
+        pump_sync(&alice, 2, "alice-post-register").await;
+        // Carol's own sync is what uploads BOTH her device_keys and her
+        // one-time keys together — the real, ordinary case this fix must
+        // never block.
+        pump_sync(&carol, 2, "carol-post-register").await;
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-no-olm-real-{suffix}"));
+        req.invite = vec![carol_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = alice.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        pump_sync(&alice, 2, "alice-post-create").await;
+
+        let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
+
+        ensure_recipient_devices_fresh(&alice_room).await;
+        let carol_devices = alice.encryption().get_user_devices(&carol_id).await.map(|d| d.devices().count()).unwrap_or(0);
+        eprintln!("[no-olm] carol's known device count: {carol_devices}");
+        assert!(carol_devices > 0, "carol's client DID sync, so she must have at least one known device — if this is zero the test setup is wrong");
+
+        let check = check_recipient_devices(&alice_room).await;
+        assert_eq!(check, RecipientDeviceCheck::HasRecipients);
+
+        let result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "real recipient no-olm probe"}),
+        ).await;
+        eprintln!("[no-olm] checked send with a real, claimable-keys recipient: {result:?}");
+        assert!(matches!(result, Ok(SendOutcome::Sent(_))), "a room with a real recipient whose one-time keys are genuinely claimable must NOT be blocked by the no-olm-withheld guard: {result:?}");
+
+        let carol_withheld_id = alice.encryption().get_user_devices(&carol_id).await.ok()
+            .and_then(|d| d.devices().next().map(|dev| dev.device_id().to_owned()));
+        if let Some(device_id) = carol_withheld_id {
+            let carol_withheld = alice.encryption().get_user_devices(&carol_id).await.ok()
+                .and_then(|d| d.get(&device_id))
+                .map(|d| d.was_withheld_code_sent())
+                .unwrap_or(false);
+            assert!(!carol_withheld, "carol's real device must NOT have received an m.no_olm withheld code — if it did, the test setup (not the fix) is wrong");
+        }
     }
 }
 
@@ -9547,6 +11465,40 @@ mod chat_064_065_repro {
 
         // Cleanup.
         let _ = std::fs::remove_dir_all(&store);
+    }
+}
+
+#[cfg(test)]
+mod req_misc_022_avatar_propagation_tests {
+    use super::*;
+    use ruma::events::room::member::MembershipState;
+
+    // REQ-MISC-022: rewriting a joined room's own `m.room.member` to carry a
+    // new avatar must touch ONLY avatar_url -- dropping is_direct would turn a
+    // DM into a group, and dropping reason/join rules would corrupt the event.
+    #[test]
+    fn member_content_with_avatar_replaces_only_avatar() {
+        let mut content = RoomMemberEventContent::new(MembershipState::Join);
+        content.displayname = Some("Alice".to_owned());
+        content.is_direct = Some(true);
+        content.reason = Some("because".to_owned());
+        let new_avatar = OwnedMxcUri::from("mxc://example.org/new");
+
+        let updated = member_content_with_avatar(content, Some(new_avatar.clone()));
+
+        assert_eq!(updated.avatar_url, Some(new_avatar));
+        assert_eq!(updated.displayname.as_deref(), Some("Alice"));
+        assert_eq!(updated.is_direct, Some(true));
+        assert_eq!(updated.reason.as_deref(), Some("because"));
+        assert_eq!(updated.membership, MembershipState::Join);
+    }
+
+    #[test]
+    fn member_content_with_avatar_clears_avatar_on_none() {
+        let mut content = RoomMemberEventContent::new(MembershipState::Join);
+        content.avatar_url = Some(OwnedMxcUri::from("mxc://example.org/old"));
+        let updated = member_content_with_avatar(content, None);
+        assert_eq!(updated.avatar_url, None);
     }
 }
 

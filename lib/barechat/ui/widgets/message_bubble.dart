@@ -656,6 +656,20 @@ class BCMessageBubble extends StatelessWidget {
             // gesture — honors the system-configured long-press delay
             // (Android) and gates haptic feedback on the app's own toggle
             // (iPhone), instead of a hardcoded duration/always-vibrate.
+            //
+            // REQ-THEME-037: this whole-bubble gesture region is its own,
+            // separate SemanticsNode (BCLongPress's own Semantics wrapper,
+            // not merged with the message content below it) and until now
+            // carried no label at all — mirrors the exact three states the
+            // onTap/onLongPress wiring below already distinguishes, so the
+            // label always matches what activating this node actually does.
+            semanticLabel: onMessageTap != null
+                ? (selected
+                    ? (l10n?.chatViewDeselectMessageTooltip ?? 'Deselect this message')
+                    : (l10n?.chatViewSelectMessageTooltip ?? 'Select this message'))
+                : (outgoing && event.status == BCEventStatus.error
+                    ? (l10n?.chatViewNotSentTapToRetry ?? 'Not sent — tap to retry')
+                    : (l10n?.chatViewMessageOptionsTooltip ?? 'Message options')),
             onTap: outgoing && event.status == BCEventStatus.error
                 ? (onRetry ?? onMessageTap)
                 : onMessageTap,
@@ -705,7 +719,7 @@ class BCMessageBubble extends StatelessWidget {
                     )
                   : null,
               constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width * 0.75,
+                maxWidth: MediaQuery.sizeOf(context).width * 0.75,
               ),
               padding: EdgeInsets.only(
                 left: isImage
@@ -2374,7 +2388,7 @@ class BCMessageBubble extends StatelessWidget {
   /// text, with the raw event still reachable via 'View source'.
   Widget _unsupportedBody(ThemeData theme, BuildContext context) {
     final color = outgoing
-        ? theme.colorScheme.onPrimary.withValues(alpha: 0.6)
+        ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     // Deferred-loading-safe lookup — see build()'s own comment on why this
     // uses the nullable `Localizations.of<L10n>` rather than
@@ -2443,7 +2457,7 @@ class BCMessageBubble extends StatelessWidget {
   /// is still reachable via 'View source'.
   Widget _decryptFailureBody(ThemeData theme, BuildContext context) {
     final color = outgoing
-        ? theme.colorScheme.onPrimary.withValues(alpha: 0.6)
+        ? theme.colorScheme.onPrimary
         : theme.colorScheme.error;
     final l10n = Localizations.of<L10n>(context, L10n);
     return Column(
@@ -2497,7 +2511,7 @@ class BCMessageBubble extends StatelessWidget {
   /// Wrapped in a Tooltip explaining that the message was removed.
   Widget _redactedBody(ThemeData theme, L10n? l10n) {
     final color = outgoing
-        ? theme.colorScheme.onPrimary.withValues(alpha: 0.6)
+        ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     final reason = event.content?['reason'];
     final reasonText = reason is String && reason.trim().isNotEmpty
@@ -2712,7 +2726,7 @@ class BCMessageBubble extends StatelessWidget {
 
   /// Muted color for the small "Forwarded" tag above the body.
   Color forwardedTagColor(ThemeData theme) => outgoing
-      ? theme.colorScheme.onPrimary.withValues(alpha: 0.7)
+      ? theme.colorScheme.onPrimary
       : theme.colorScheme.onSurfaceVariant;
 
   /// Bridge name for a bridged message sender, or null for normal users.
@@ -3674,7 +3688,7 @@ class BCMessageBubble extends StatelessWidget {
     }
     final ext = _extBadge(body);
     final nameColor = outgoing
-        ? theme.colorScheme.onPrimary.withValues(alpha: 0.7)
+        ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -3928,7 +3942,7 @@ class BCMessageBubble extends StatelessWidget {
                     fontSize: 11,
                     color: Theme.of(
                       ctx,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    ).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -3941,7 +3955,7 @@ class BCMessageBubble extends StatelessWidget {
                   fontSize: 10,
                   color: Theme.of(
                     ctx,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  ).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -3959,7 +3973,7 @@ class BCMessageBubble extends StatelessWidget {
                         fontSize: 11,
                         color: Theme.of(
                           ctx,
-                        ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                        ).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
@@ -4010,7 +4024,7 @@ class BCMessageBubble extends StatelessWidget {
                   fontSize: 11,
                   color: Theme.of(
                     ctx,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  ).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -5396,7 +5410,7 @@ class BCMessageBubble extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         color: outgoing
-                            ? theme.colorScheme.onPrimary.withValues(alpha: 0.6)
+                            ? theme.colorScheme.onPrimary
                             : theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
@@ -5824,7 +5838,7 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
               style: TextStyle(
                 fontSize: 10,
                 fontStyle: FontStyle.italic,
-                color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
@@ -7010,7 +7024,7 @@ class _BeaconInfoContent extends StatelessWidget {
     final theme = Theme.of(context);
     final color = outgoing ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
     final mutedColor = outgoing
-        ? theme.colorScheme.onPrimary.withValues(alpha: 0.7)
+        ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     if (!live) {
       return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -7422,8 +7436,16 @@ class _ImageContentState extends State<_ImageContent> {
     // zoom) is fixed instead — see its own comment below — which is the
     // actually-load-bearing, single most-used action here anyway. See
     // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
-    return GestureDetector(
-      onLongPress: () {
+    //
+    // REQ-THEME-037: that "not converted" decision was about keyboard Tab
+    // stops, a separate axis from this — this GestureDetector's own default
+    // Semantics contribution has never carried a `label`, so it is its own,
+    // separate, genuinely unlabeled actionable SemanticsNode (confirmed with
+    // a real semantics-tree dump: sibling to, not merged with, "View full
+    // image" below). Adding a label here does not add a Tab stop or touch
+    // gesture wiring at all, so the tradeoff that ruled out full conversion
+    // does not apply to it.
+    void showSaveImageSheet() {
         bcHapticFeedback(); // REQ-PLAT-020
         showModalBottomSheet(
         context: context,
@@ -7467,7 +7489,24 @@ class _ImageContentState extends State<_ImageContent> {
           ),
         ),
       );
-      },
+    }
+
+    return Semantics(
+      label: l10n?.chatViewLongPressSaveImageLabel ?? 'Long-press to save image',
+      onLongPress: showSaveImageSheet,
+      child: GestureDetector(
+      onLongPress: showSaveImageSheet,
+      // REQ-THEME-037: this GestureDetector's own default Semantics
+      // contribution has never carried a label, so — left at its default —
+      // it is its own, separate, genuinely unlabeled actionable
+      // SemanticsNode (confirmed with a real semantics-tree dump: a
+      // duplicate of the outer Semantics above, not the same node as it, and
+      // not merged with "View full image" further down either). Excluding
+      // it loses nothing since the outer Semantics above already declares
+      // the same onLongPress explicitly; this does not add or remove a Tab
+      // stop or touch gesture wiring, so the tradeoff that ruled out full
+      // Material/InkWell conversion above does not apply to it.
+      excludeFromSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Tooltip(
@@ -7500,7 +7539,7 @@ class _ImageContentState extends State<_ImageContent> {
                 errorBuilder: (_, _, _) {
                   final muted = Theme.of(
                     context,
-                  ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7);
+                  ).colorScheme.onSurfaceVariant;
                   // REQ-CHAT-040 (issues #2539/#3268): a HEIC/HEIF photo
                   // sent from an iOS device has no built-in decoder in
                   // Flutter's `Image` widget on Android/Linux — retrying
@@ -7571,7 +7610,7 @@ class _ImageContentState extends State<_ImageContent> {
           ))),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -7869,7 +7908,7 @@ class _CollapsedLinkHintState extends State<_CollapsedLinkHint> {
     final theme = Theme.of(context);
     final l10n = Localizations.of<L10n>(context, L10n);
     final color = widget.outgoing
-        ? theme.colorScheme.onPrimary.withValues(alpha: 0.7)
+        ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     final og = widget.ogData ?? _onDemandOg;
     if (!_forcePreview) {

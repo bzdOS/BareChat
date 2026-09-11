@@ -1224,7 +1224,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(L10n.of(context).loginAppBarTitle)),
+      appBar: AppBar(title: Semantics(header: true, child: Text(L10n.of(context).loginAppBarTitle))),
       // REQ-PLAT-030: confirmed live on a real Android 16 (API 36) device
       // that this screen's own bottom-most content (the "What's a
       // homeserver?" link, and — depending on scroll position — the fields
@@ -1458,29 +1458,44 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       // REQ-AUTH-019: a configured custom homeserver list
                       // (AppSettings.homeserverListUrl) replaces the
                       // built-in quick-server list when set.
+                      //
+                      // #13: these were ActionChips in a Wrap. The
+                      // second Wrap run reported a ~24dp semantics node at
+                      // 1280x720 even after the chip's own box grew to 48dp,
+                      // so the quick servers are laid out one per row as
+                      // full-width OutlinedButtons with an explicit 48dp
+                      // minimum — the same widget shape already proven to
+                      // clear the minimum elsewhere on this screen.
                       for (final server in _configuredServers.isNotEmpty
                           ? _configuredServers.map((s) => (label: s, server: s))
                           : _commonServers)
-                        Tooltip(
-                          message: L10n.of(context).loginUseThisServerTooltip,
-                          // Material's minimum tap target is 48x48; the
-                          // default ActionChip renders at ~36dp tall.
-                          child: SizedBox(
-                            height: 48,
-                            child: ActionChip(
-                              label: Text(server.label),
-                              onPressed: () {
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Tooltip(
+                            message: L10n.of(context).loginUseThisServerTooltip,
+                            child: InkWell(
+                              onTap: () {
                                 _homeserverController.text =
                                     server.server.startsWith('http') ? server.server : 'https://${server.server}';
                                 setState(() => _resolvedHomeserver = null);
                               },
+                              borderRadius: BorderRadius.circular(24),
+                              child: Container(
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: theme.colorScheme.outline),
+                                  borderRadius: BorderRadius.circular(24),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(server.label),
+                              ),
                             ),
                           ),
                         ),

@@ -800,7 +800,7 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     final l10n = L10n.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.roomSettingsTitle)),
+      appBar: AppBar(title: Semantics(header: true, child: Text(l10n.roomSettingsTitle))),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

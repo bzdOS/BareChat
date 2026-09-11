@@ -1,4 +1,3 @@
-<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   BareChat module requirements: features (What's New / feature list).
@@ -14,987 +13,1140 @@
 -->
 <module name="features">
   <feature version="1.0.1" issue="FC #300" icon="login" title="Account Creation">
-    Successfully create a new account on the homeserver and access the main chat interface.
+    Create a new account directly in the app and land straight in your chats, no extra steps.
   </feature>
   <feature version="1.0.1" issue="FC #211" icon="lock" title="Account Registration">
-    Register a new account on a homeserver without needing external tools, with working password login immediately after.
+    Sign up for a new account right inside the app and start chatting immediately with password login.
   </feature>
   <feature version="1.0.1" issue="FC #663" icon="lock" title="Change Account Password">
-    Have the new password take effect on the server, including on servers that do not advertise the capability.
+    Change your account password right from the app, and it takes effect immediately — even on homeservers that don't advertise support for it.
   </feature>
   <feature version="1.0.1" issue="FC #42" icon="login" title="Configure Homeserver">
-    Connect to a self-hosted or non-default Matrix homeserver and have the address persist across restarts.
+    Point the app at your own homeserver and stay connected there even after you restart.
   </feature>
   <feature version="1.0.1" issue="FC #1712" icon="login" title="Direct Login Token Uri">
-    App logs in automatically or prompts to complete login without requiring manual server/credential entry.
+    Open a Matrix link or paste an access token and get logged in without retyping your server or password.
   </feature>
   <feature version="1.0.1" issue="FC #1473" icon="autorenew" title="Handle Auth Token Generation">
-    Receive a valid JWT token after successful authentication and be able to use it to refresh the session.
+    Stay logged in with a secure token that refreshes itself — no need to sign in again after a short timeout.
   </feature>
   <feature version="1.0.1" issue="FC #92" icon="devices" title="Handle Login Challenges">
-    Complete the CAPTCHA, CAS, or MAS challenge the server presents and reach the logged-in chat list.
+    Complete any CAPTCHA or single-sign-on challenge your server asks for and arrive straight in your chats.
   </feature>
   <feature version="1.0.1" issue="FC #88" icon="login" title="Handle Ssl Tls Certificates">
-    Either accept the certificate with an informed warning and proceed to login, or receive a clear error explaining the certificate issue.
+    Get a clear warning for self-signed or expired certificates and choose to proceed or see exactly why it failed, instead of a silent block.
   </feature>
   <feature version="1.0.1" issue="FC #2815" icon="login" title="Homeserver Configuration">
-    Custom homeserver configurations are applied during login flow.
+    Use your organization's custom homeserver list and have it appear automatically during login.
   </feature>
   <feature version="1.0.1" issue="FC #1579" icon="login" title="Homeserver Discovery Connection">
-    App successfully discovers server configuration and establishes connection, or displays a clear error if the server is incompatible or unavailable.
+    Enter any homeserver address and let the app discover its setup automatically, or tell you plainly why it couldn't connect.
   </feature>
   <feature version="1.0.1" issue="FC #236" icon="login" title="Identify Accounts In Menu">
-    Easily distinguish between accounts by seeing the homeserver address or a custom profile name.
+    Tell your accounts apart at a glance by homeserver address or custom names in the account menu.
   </feature>
   <feature version="1.0.1" issue="FC #1554" icon="login" title="Login Input Parsing">
-    Login succeeds without parsing errors, and all typed characters are supported across platforms including iOS keyboard input.
+    Type any username or Matrix ID with dots, colons or underscores and sign in cleanly, including with the iPhone keyboard.
   </feature>
   <feature version="1.0.1" issue="FC #239" icon="login" title="Login Network Resilience">
-    Login either succeeds despite poor conditions or shows a clear error message, instead of hanging or crashing without feedback.
+    Log in even on a slow or spotty connection, or get a clear message instead of a frozen screen.
   </feature>
   <feature version="1.0.1" issue="FC #238" icon="login" title="Login Session Lifecycle">
-    User session persists and user remains logged in after app upgrade or restart.
+    Stay logged in after you update or restart the app — no need to sign in again.
   </feature>
   <feature version="1.0.1" issue="FC #114" icon="login" title="Login Ui Flow">
-    Login UI is intuitive and clear, with no confusion about form labels or flow; form submissions are not duplicated due to button re-clicking.
+    A clearer login screen, with labels that make sense and a sign-in button that won't submit your credentials twice if you tap it again.
   </feature>
   <feature version="1.0.1" issue="FC #529" icon="lock" title="Login With Credentials">
-    Authenticate successfully to the homeserver and access the chat.
+    Sign in with your username and password and go straight to your chats.
   </feature>
   <feature version="1.0.1" issue="FC #134" icon="login" title="Login With Sso Oidc">
-    Redirect to identity provider, authenticate, and return logged in to the app.
+    Sign in with your organization's single sign-on and return to the app already logged in.
   </feature>
   <feature version="1.0.1" issue="FC #159" icon="delete_outline" title="Logout And Delete Account">
-    Remove an account from the app; for SSO accounts, deletion should not require re-entering a password.
+    Remove any account from the app in one tap, even SSO accounts without retyping a password.
   </feature>
   <feature version="1.0.1" issue="FC #165" icon="login" title="Multi Account Management">
-    Manage several accounts simultaneously without logging out and back in repeatedly, including surviving a full process kill.
+    Add several accounts and switch between them instantly, without signing out — they all keep receiving messages, even if you close the app completely.
   </feature>
   <feature version="1.0.1" issue="FC #569" icon="lock" title="Password Login">
-    Access their account with password-based authentication.
+    Sign in with just your password when that's how your account is set up.
   </feature>
   <feature version="1.0.1" issue="FC #237" icon="cloud" title="Password Recovery">
-    Recover access to their account by receiving and using a recovery email or link.
+    Recover a forgotten password by email and get back into your account.
   </feature>
   <feature version="1.0.1" issue="FC #128" icon="lock" title="Platform Specific Login Ux">
-    Complete login without being blocked by the on-screen keyboard hiding the Next button, and with password autofill available.
+    Complete login on iPhone without the keyboard covering the Next button, with password autofill ready when you need it.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="login" title="Registration Reliably Reaches Main Interface">
+    Finish registering and land on your chat list the first time, without needing to force-close and reopen the app.
   </feature>
   <feature version="1.0.1" issue="FC #2863" icon="login" title="Registration Tokens">
-    Successfully register and complete signup when the homeserver requires a valid registration token.
+    Sign up on servers that require an invite token by entering it during registration.
   </feature>
   <feature version="1.0.1" issue="FC #3276" icon="verified" title="Resend Registration Code">
-    User can resend verification codes if not received, enabling completion of registration flow.
+    Resend a verification code if it didn't arrive and finish signing up.
   </feature>
   <feature version="1.0.1" issue="FC #173" icon="verified" title="Server Verification During Login">
-    Complete server verification fast enough to not timeout but slow enough to be visible, and successfully verify the server without blocking login.
+    See your homeserver's identity checked during login — quick enough that it never holds you up, but visible enough that you know it happened.
   </feature>
   <feature version="1.0.1" issue="FC #72" icon="lock" title="Sso Saml Login">
-    Log in to their Matrix account without entering a password.
+    Sign in through your company's SSO or SAML provider without needing a separate password.
   </feature>
   <feature version="1.0.1" issue="FC #179" icon="cloud" title="Uia Password Input">
-    Complete UIA password input on all platforms without errors or missing input fields during account setup.
+    Confirm your password reliably when setting up key backup, with a working password field on both desktop and mobile.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="cloud" title="Release Bundle Is Self Contained">
+    Install the app on a fresh system and have it launch straight away with nothing extra to fetch.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="cloud" title="Version Number Coherent Across Release Channels">
+    See the same correct version number everywhere you installed the app, from the app info to the store listing.
   </feature>
   <feature version="1.0.1" issue="FC #1580" icon="call" title="Answer Incoming Calls">
-    Accept and join a call initiated by someone else, with signaling connecting correctly.
+    Answer incoming voice or video calls and connect right away.
   </feature>
   <feature version="1.0.1" issue="FC #232" icon="videocam" title="Configure Calling Servers">
-    Enable group video calls and ensure calls work on networks with restrictive firewalls.
+    Make group video calls work even behind strict firewalls by configuring your calling servers.
   </feature>
   <feature version="1.0.1" issue="FC #653" icon="call" title="Place Voice Video Calls">
-    The call signals correctly and connects without crashing.
+    Start a voice or video call with a contact right from the chat, and have it connect reliably.
   </feature>
   <feature version="1.0.1" issue="FC #517" icon="chat" title="Adjust Message Display Size">
-    Message text scales to the preferred size without breaking layout.
+    Adjust message text size to what suits you without breaking the layout.
   </feature>
   <feature version="1.0.1" issue="FC #1590" icon="chat" title="Always Display Message Timestamps">
-    Each message displays a timestamp regardless of scroll position or message grouping.
+    Always see when each message was sent, no matter how you scroll or how messages are grouped.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="chat" title="Back Gesture Keyboard Precedence">
+    Use the back gesture while typing and see the keyboard dismiss first; a second back takes you back to the chat list.
   </feature>
   <feature version="1.0.1" issue="FC #111" icon="devices" title="Clear Message Input On Rotation">
-    The message text in the input field is preserved across rotation.
+    Keep what you're typing when you rotate the screen — nothing gets lost.
   </feature>
   <feature version="1.0.1" issue="FC #632" icon="delete_outline" title="Compose Message And Send">
-    Send button appears and works, Enter key can send (including on iOS), drafts can be deleted, and sending several messages back-to-back delivers all of them.
+    Type and send messages reliably with a working Send button and Enter key, even on iOS, and clear drafts when you don't need them.
   </feature>
   <feature version="1.0.1" issue="FC #2505" icon="language" title="Compose Rtl Text">
-    RTL scripts display right-to-left in both the composer and the timeline, with sentence-final punctuation at the left end of the line and embedded English words or numbers reading left-to-right within the line.
+    Write and read messages in Arabic or Hebrew with correct right-to-left layout, punctuation and mixed English words included.
   </feature>
   <feature version="1.0.1" issue="FC #2542" icon="chat" title="Custom State Event Support">
-    The client allows sending well-formed custom state events to the room.
+    Send custom state updates to a room when your workflow or integration needs them.
   </feature>
   <feature version="1.0.1" issue="FC #27" icon="chat" title="Delete Messages">
-    The deleted message is removed from the view and replaced with a deletion marker if needed.
+    Delete a message and have it disappear from the conversation right away for everyone.
   </feature>
   <feature version="1.0.1" issue="FC #644" icon="add_reaction" title="Display And Close Message Sheets">
-    The sheet opens over the timeline and, once dismissed, leaves the timeline scrolled where it was.
+    Open message details or reaction sheets over the timeline and return to exactly where you were when you close them.
   </feature>
   <feature version="1.0.1" issue="FC #929" icon="call" title="Display And Play Video Messages">
-    Video messages open and play with synced audio and video across a range of file sizes and formats, including large files that would otherwise trigger an out-of-memory error.
+    Tap any video message and watch it play with synced sound, even large files that used to run out of memory.
   </feature>
   <feature version="1.0.1" issue="FC #1645" icon="chat" title="Display First Message In New Chat">
-    The first message appears in the timeline immediately.
+    See your first message appear in a brand-new chat the moment you send it.
   </feature>
   <feature version="1.0.1" issue="FC #630" icon="copy" title="Display Sent Messages When Offline">
-    Sent message appears in the timeline even without internet, and copied messages send without user interaction.
+    See messages you sent while offline appear in the chat and get delivered automatically when you're back online.
   </feature>
   <feature version="1.0.1" issue="FC #3" icon="chat" title="Display Text Messages">
-    The message text appears and persists in the conversation without vanishing, and messages are ordered chronologically.
+    See every text message stay in the conversation in the right order without vanishing.
   </feature>
   <feature version="1.0.1" issue="FC #2850" icon="chat" title="Display Typing Indicators">
-    A visual indicator with animation shows that another user is typing.
+    See who is typing right now with a smooth animated indicator.
   </feature>
   <feature version="1.0.1" issue="FC #1774" icon="devices" title="Display User Names Avatars And Unread Counts">
-    Long or Unicode user names display in full without overflow, bridge bot names are hidden in DMs, unread count badges stay fully visible on narrow screens, and message timestamps track the device's current UTC offset.
+    Read full long or Unicode names without cut-off, see unread counts clearly on narrow screens, and get timestamps that match your current time zone.
   </feature>
   <feature version="1.0.1" issue="FC #3213" icon="chat" title="Display User Presence In Messages">
-    User presence status (online, away, offline) is displayed in the timeline or sender information.
+    See at a glance whether someone is online, away or offline right in the timeline.
   </feature>
   <feature version="1.0.1" issue="FC #723" icon="chat" title="Edit Last Message On Key Up">
-    Last sent message can be edited from the keyboard without selecting it.
+    Press Up to instantly edit your last message without hunting for it.
   </feature>
   <feature version="1.0.1" issue="FC #227" icon="chat" title="Edit Reply And Forward Messages">
-    Edits are saved and propagate to all clients, replies are threaded beneath the quoted original text, and forwards deliver the original content (including formatting, media, and spoiler state) to the destination.
+    Edit sent messages, reply with quoted context, and forward messages with all formatting, media and spoilers intact.
   </feature>
   <feature version="1.0.1" issue="FC #765" icon="chat" title="Filter System Events In Timeline">
-    Account events and unnecessary join/leave notices can be hidden, reducing visual clutter.
+    Hide system join/leave noise and keep your timeline focused on real messages.
   </feature>
   <feature version="1.0.1" issue="FC #968" icon="dark_mode" title="Fix Reply Preview Color In Timeline">
-    The reply preview (quoted message) displays in the correct color for light/dark theme.
+    Read reply previews in the right colours for light or dark mode.
   </feature>
   <feature version="1.0.1" issue="FC #583" icon="camera_alt" title="Handle Link Previews In Messages">
-    Links display with preview cards (title, description, image) without OpenStreetMap errors.
+    See links unfurl into neat preview cards with title, description and image.
   </feature>
   <feature version="1.0.1" issue="FC #1762" icon="copy" title="Handle Links And Uris In Message Text">
-    Http links open in the browser, geo: URIs open the map application, email addresses are recognized without breaking adjacent URLs, and right-click copy works on links.
+    Tap links to open them in the browser, maps for geo links, and copy any link with a right-click — with emails and URLs kept intact.
   </feature>
   <feature version="1.0.1" issue="FC #505" icon="chat" title="Interact Messages Via Swipe">
-    A deliberate left swipe opens the reply composer with clear visual feedback, while ordinary scrolling or unrelated gestures do not open it unintentionally.
+    Swipe left on any message to reply, with clear feedback and no accidental triggers while scrolling.
   </feature>
   <feature version="1.0.1" issue="FC #665" icon="camera_alt" title="Interact With Images In Timeline">
-    Images zoom on double-tap and WebP thumbnails maintain correct aspect ratio.
+    Double-tap any image to zoom in and see WebP thumbnails at the correct shape.
   </feature>
   <feature version="1.0.1" issue="FC #685" icon="devices" title="Load And Display Messages In Timeline">
-    See all messages displayed in chronological order without data loss, corruption, or missed arrivals, and without the message list visibly flickering.
+    Scroll through every message in order without missing messages or flicker.
   </feature>
   <feature version="1.0.1" issue="FC #143" icon="chat" title="Load Message History">
-    Older messages load from the server and appear in chronological order without gaps.
+    Scroll up to load older messages and see the full history in order without gaps.
   </feature>
   <feature version="1.0.1" issue="FC #20" icon="chat" title="Load Timeline From Server">
-    Messages load and display without errors or blank screens, and scrolling through large histories is fast and smooth without stuttering.
+    Open any chat and scroll through even large histories smoothly without blank screens or stutter.
   </feature>
   <feature version="1.0.1" issue="FC #649" icon="delete_outline" title="Manage Pinned Messages In Chat">
-    Pinning highlights a message and unpinning removes the highlight immediately, a pinned message that is later redacted automatically unpins or hides, and reply/pin links navigate to the correct message without error.
+    Pin important messages to highlight them, unpin to clear them, and tap pinned links to jump straight to the message.
   </feature>
   <feature version="1.0.1" issue="FC #5" icon="check_circle" title="Mark Messages Unread">
-    A visual indicator shows which messages are unread.
+    Mark chats as unread and see clearly which messages you haven't read yet.
   </feature>
   <feature version="1.0.1" issue="FC #2533" icon="chat" title="Media Upload And Format Support">
-    Media uploads of several images in quick succession finish without stalling, invalid files are rejected with a specific error message identifying the problem, and modern formats such as AVIF are accepted.
+    Upload several images at once without stalling, get clear errors for bad files, and use modern formats like AVIF.
   </feature>
   <feature version="1.0.1" issue="FC #30" icon="notifications" title="Mention Users In Messages">
-    The mention inserts the user's display name (not user ID) and notifies the mentioned user.
+    Mention someone by display name and make sure they get notified.
   </feature>
   <feature version="1.0.1" issue="FC #2630" icon="cloud" title="Message Persistence And Backup">
-    Chat history is backed up and recoverable without errors.
+    Back up your chat history and recover it on another device or account, without losing any messages.
   </feature>
   <feature version="1.0.1" issue="FC #101" icon="camera_alt" title="Navigate And Scroll Through Message History">
-    Links to history work reliably, scrolling does not jump unexpectedly, and dark mode image text is readable.
+    Follow links into history reliably, scroll without unexpected jumps, and read image captions clearly in dark mode.
   </feature>
   <feature version="1.0.1" issue="FC #589" icon="camera_alt" title="Paste And Auto Download Images">
-    The image is sent as a message attachment or auto-downloaded for viewing.
+    Paste an image from your clipboard and have it sent as an attachment or opened automatically.
   </feature>
   <feature version="1.0.1" issue="FC #603" icon="call" title="Play Voice Messages From Timeline">
-    Audio plays through the device speaker or connected earbuds, including bridged and alternate-format messages.
+    Play voice messages through your speaker or earbuds, even from bridged chats.
   </feature>
   <feature version="1.0.1" issue="FC #3048" icon="camera_alt" title="Pre Send Image Editing">
-    The user can crop, rotate, or draw on the image before sending.
+    Crop, rotate or draw on a photo before you hit send.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Preserve Message On Kill Mid Send">
+    Never lose a message you hit send on, even if the app is killed mid-send — it will still be there or delivered after restart.
   </feature>
   <feature version="1.0.1" issue="FC #1522" icon="chat" title="Prevent Auto Scroll On New Messages">
-    Timeline does not auto-scroll to newest message unless user is already at the bottom.
+    Stay where you're reading when new messages arrive — the timeline only jumps to the bottom if you were already there.
   </feature>
   <feature version="1.0.1" issue="FC #15" icon="call" title="Record And Playback Voice Messages">
-    The voice message is recorded, encoded, sent, and can be played back locally with working audio controls at correct quality.
+    Record a voice message, send it, and play it back with clear audio and working controls.
   </feature>
   <feature version="1.0.1" issue="FC #655" icon="chat" title="Render Forwarded Messages In Timeline">
-    The forwarded tag renders visibly in the message display without missing content.
+    See forwarded messages clearly marked without losing their content.
   </feature>
   <feature version="1.0.1" issue="FC #562" icon="chat" title="Render Message Formatting">
-    Text formatting renders according to its encoding — bold, italic, code, links, spoilers, strikethrough, and bullet points render visually rather than as literal source — and special characters (&lt;, &gt;, @) display as characters rather than being misinterpreted.
+    See bold, italic, code, spoilers and bullet points rendered as intended, with special characters shown correctly.
   </feature>
   <feature version="1.0.1" issue="FC #118" icon="chat" title="Render Special Message Event Types">
-    The message renders with appropriate formatting and styling for its type.
+    See special message types like notices and emotes styled appropriately for what they are.
   </feature>
   <feature version="1.0.1" issue="FC #21" icon="chat" title="Reply To Messages">
-    The reply shows the original message context and links the two messages together.
+    Reply to any message and see the original context linked clearly with your reply.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="chat" title="Resend Queued Offline Messages On Reconnect">
+    Have every message you queued while offline delivered automatically once you're back online, in order and without duplicates.
   </feature>
   <feature version="1.0.1" issue="FC #195" icon="cloud" title="Retry Failed Message Send">
-    A failed or pending send is clearly indicated in the timeline and can be retried or recovered, while the timeline stays scrollable and readable.
+    See exactly which sends failed and retry them, without the timeline locking up.
   </feature>
   <feature version="1.0.1" issue="FC #2686" icon="chat" title="Schedule Message Sending">
-    The message is queued and sent at the scheduled time.
+    Schedule a message to send later and have it delivered at the exact time you chose.
   </feature>
   <feature version="1.0.1" issue="FC #53" icon="chat" title="Select And Copy Text In Messages">
-    The selected text — partial, whole-message, or a code block — is copied to the clipboard and pastes elsewhere with the expected content preserved.
+    Select any part of a message — or a whole code block — and copy it to keep formatting intact.
   </feature>
   <feature version="1.0.1" issue="FC #2462" icon="videocam" title="Send Files In Messages">
-    The file or video is transmitted and can be downloaded or played by recipients without error messages.
+    Send a file or video and have the recipient open or play it without errors.
   </feature>
   <feature version="1.0.1" issue="FC #4" icon="chat" title="Send Multiple Files">
-    All selected files are uploaded and delivered as a single message unit.
+    Select several files at once and send them together as one message.
   </feature>
   <feature version="1.0.1" issue="FC #2570" icon="topic" title="Share Location In Messages">
-    Location data is transmitted and displayed without OpenStreetMap policy violations and without access errors, and a shared live location continues to update on recipients' screens for the chosen duration instead of freezing at the first position.
+    Share your current location or a live-updating location that recipients can follow without map errors.
   </feature>
   <feature version="1.0.1" issue="FC #771" icon="chat" title="Show Selection Icons On Message Hover">
-    Selection checkboxes or icons appear on hover to allow bulk operations.
+    Hover or long-press a message to reveal selection controls for bulk actions.
   </feature>
   <feature version="1.0.1" issue="FC #270" icon="add_reaction" title="Support Captions Emoji And Special Content">
-    See message captions rendered, spoilers hidden until clicked, and emoji displayed at correct size.
+    See image captions, hidden spoilers and emoji shown at the right size.
   </feature>
   <feature version="1.0.1" issue="FC #2126" icon="chat" title="Support Message Threading">
-    Threads are created from messages, replies are organized in a thread view, and thread scroll position is preserved.
+    Start a thread from any message and keep replies organised with scroll position preserved.
   </feature>
   <feature version="1.0.1" issue="FC #292" icon="chat" title="Support Polls In Messages">
-    Polls are created, displayed, and votes are recorded without errors.
+    Create polls and vote on them without errors.
   </feature>
   <feature version="1.0.1" issue="FC #1591" icon="chat" title="Timeline Layout And Navigation">
-    Gestures (back, swipe) work intuitively; expanded elements stay open while scrolling; timestamps and sender names display; the user can close the chat or return to list.
+    Move through the timeline with swipes and gestures that feel natural, with timestamps and names in place.
   </feature>
   <feature version="1.0.1" issue="FC #2680" icon="chat" title="Timestamp And Mention In Messages">
-    Timestamps display in the user's preferred format, and mentions include the m.mentions field in the underlying Matrix event.
+    See timestamps in your preferred format and mentions that correctly notify the person.
   </feature>
   <feature version="1.0.1" issue="FC #2603" icon="language" title="Translate Messages">
-    Messages are translated in-app; localization respects user language choice.
+    Translate messages right inside the app in your chosen language.
   </feature>
   <feature version="1.0.1" issue="FC #163" icon="chat" title="Use Slash Commands In Messages">
-    The command is recognized and executed or replaced with its output.
+    Type slash commands like /shrug and see them run instantly.
   </feature>
   <feature version="1.0.1" issue="FC #2466" icon="verified" title="Verify Device In Messages">
-    Cancelling or failing a device-verification attempt shows a specific, human-readable status message instead of a blank screen or a raw technical error.
+    If device verification fails or you cancel, see a clear human explanation instead of a blank error.
   </feature>
   <feature version="1.0.1" issue="FC #531" icon="chat" title="View Message Timing Info">
-    The user sees when the message was sent, delivered, and read by others.
+    Open message details to see when it was sent, delivered and read.
   </feature>
   <feature version="1.0.1" issue="FC #71" icon="devices" title="View Read Status">
-    The user knows whether the message was delivered and which members have read it, with the read-receipt status updating in real time without a manual refresh.
+    Know instantly who has read your message and when it was delivered, without needing to refresh.
   </feature>
   <feature version="1.0.1" issue="FC #265" icon="chat" title="View Story And Media Messages">
-    The story displays with proper context and related metadata.
+    Watch stories and media messages with their full context and metadata.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="lock" title="Chat List No Blanket Encryption Claim">
+    See honest encryption labels — no room is falsely marked encrypted or unencrypted in the list.
   </feature>
   <feature version="1.0.1" issue="FC #3185" icon="notifications" title="Configurable Security Notification Display">
-    Can hide or make less prominent the &quot;unverified devices in the chat&quot; message to reduce notification clutter while maintaining security awareness.
+    Choose how prominently unverified-device warnings appear to keep chats tidy but secure.
   </feature>
   <feature version="1.0.1" issue="FC #1796" icon="lock" title="Configure Encryption">
-    New conversations use end-to-end encryption according to user preference and server settings.
+    Start new chats encrypted the way you and your server prefer.
   </feature>
   <feature version="1.0.1" issue="FC #206" icon="lock" title="Display Encryption Status">
-    Clearly see which conversations and messages are encrypted versus unencrypted.
+    Tell at a glance in the room list and chat which conversations are encrypted.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Distinguish Undecryptable From Unsupported And Block Unshareable Send">
+    See a real decrypt failure shown differently from an unsupported message type, and be warned before sending to someone you can't share keys with.
   </feature>
   <feature version="1.0.1" issue="FC #145" icon="verified" title="Enable Cross Signing For Multi Account Verification">
-    Establish trust across devices and accounts to prevent device impersonation across account boundaries.
+    Verify your devices across accounts with cross-signing to prevent impersonation.
   </feature>
   <feature version="1.0.1" issue="BareChat" icon="devices" title="Encrypt Session Tokens At Rest">
-    The stored access and refresh tokens are not readable from the app's data directory without the key held in the platform secure storage, so possession of the files alone does not let anyone act as this device.
+    Keep your saved login tokens unreadable without the device's secure key, so copied files alone can't hijack your session.
   </feature>
   <feature version="1.0.1" issue="FC #2830" icon="call" title="Encrypted Voice Calls">
-    Voice call is encrypted end-to-end so only participants hear the conversation.
+    Make voice calls that are encrypted end-to-end so only you and the caller can hear.
   </feature>
   <feature version="1.0.1" issue="FC #161" icon="devices" title="Manage Device Lifecycle And Security">
-    Manage device list securely with correct state persistence and proper password prompts.
+    Manage your devices securely with correct persistence and password checks.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="No Silent Send To Zero Recipients">
+    Get a clear notice instead of silent success if a message couldn't be shared with any of the recipient's devices.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Receive And Decrypt Message On Peer Device">
+    Receive messages from another person's device and see them decrypted correctly, not as an error placeholder.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="cloud" title="Receiver Decrypts Encrypted Call Signal">
+    Receive an encrypted call invite and have the app actually decrypt the offer to connect.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Recipient With Exhausted One Time Keys Still Reports Send Success">
+    Don't see a false success when the app couldn't actually share keys with a device that ran out of one-time keys.
   </feature>
   <feature version="1.0.1" issue="FC #1958" icon="cloud" title="Recover Encrypted Messages After Cache Clear">
-    Cache clears without losing ability to decrypt previously received messages.
+    Clear the app cache without losing the ability to read old encrypted messages.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="cloud" title="Restore Backup On Second Device">
+    Restore your encrypted backup on a new device and actually read the old messages.
   </feature>
   <feature version="1.0.1" issue="FC #124" icon="cloud" title="Restore Encrypted Chat From Backup Or Recovery Key">
-    Access all previously received encrypted messages in personal and room chats.
+    Recover all past encrypted chats from your backup or recovery key.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="lock" title="Second Recipient Sees Self Destruct Message">
+    Receive a disappearing message on another device, watch its countdown, and see it vanish on time.
   </feature>
   <feature version="1.0.1" issue="FC #2673" icon="cloud" title="Secure Recovery Key Handling">
-    Recovery key is handled securely (not displayed in plaintext, protected from casual viewing).
+    Keep your recovery key hidden from casual view and not shown in plain text.
   </feature>
   <feature version="1.0.1" issue="FC #100" icon="devices" title="Send Receive Encrypted Messages">
-    Messages are encrypted to all recipients and decrypt to the original plaintext on each recipient's device.
+    Exchange encrypted messages that only recipients can decrypt to the original text.
   </feature>
   <feature version="1.0.1" issue="FC #126" icon="lock" title="Support Self Destruct Messages">
-    Message disappears after timer without errors and encryption is maintained.
+    Send a self-destructing message that vanishes after its timer while staying encrypted.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Surface Crypto Diagnostics By Default">
+    Find crypto failures in the app's own logs without needing a hidden environment variable.
   </feature>
   <feature version="1.0.1" issue="FC #252" icon="add_reaction" title="Custom Emoji Display And Loading">
-    Custom emoji load promptly and display with correct colors and transparency.
+    See custom emoji load quickly with correct colours and transparency.
   </feature>
   <feature version="1.0.1" issue="FC #12" icon="add_reaction" title="Custom Emoji Input And Fonts">
-    Keyboard emoji insertion works, custom emoji fonts render, and the emoji picker suggests contextually appropriate emoji.
+    Type emoji from your keyboard and see custom fonts render with smart suggestions.
   </feature>
   <feature version="1.0.1" issue="FC #2500" icon="add_reaction" title="Emoji Autocomplete Control">
-    Type colons or emoji names without the autocomplete popup appearing.
+    Turn off emoji autocomplete so typing colons doesn't pop up suggestions.
   </feature>
   <feature version="1.0.1" issue="FC #1803" icon="add_reaction" title="Emoji Color Rendering">
-    Emoji display with their correct colors (not monochrome or desaturated).
+    See emoji in full colour, not washed out or monochrome.
   </feature>
   <feature version="1.0.1" issue="FC #2484" icon="add_reaction" title="Emoji Deletion Accuracy">
-    The correct emoji is removed, stays removed, and does not reappear later.
+    Delete an emoji and have it stay deleted without reappearing.
   </feature>
   <feature version="1.0.1" issue="FC #623" icon="camera_alt" title="Emoji In Message Content">
-    The message is rendered as text, not as a static image.
+    Send emoji as text that renders, not as a static image.
   </feature>
   <feature version="1.0.1" issue="FC #943" icon="add_reaction" title="Emoji Picker Keyboard Navigation">
-    Select emoji and manage the picker using keyboard only, without reaching for the mouse.
+    Pick emoji with just the keyboard — arrows and Esc, no mouse needed.
   </feature>
   <feature version="1.0.1" issue="FC #1915" icon="add_reaction" title="Emoji Picker Send Behavior">
-    The emoji picker closes automatically when sending.
+    Have the emoji picker close itself automatically when you send.
   </feature>
   <feature version="1.0.1" issue="FC #290" icon="search" title="Emoji Reaction Search Autocomplete">
-    Quickly find the desired emoji or reaction without scrolling through all emoji categories.
+    Search for reactions by name instead of scrolling through every category.
   </feature>
   <feature version="1.0.1" issue="FC #504" icon="add_reaction" title="Emoji Sticker Picker Theming">
-    The picker's background, text, and controls match the app's current theme.
+    See the emoji and sticker pickers match the app's current theme.
   </feature>
   <feature version="1.0.1" issue="FC #22" icon="add_reaction" title="Gif Animation Performance">
-    GIFs animate at their correct playback speed, not too fast.
+    Watch GIFs play at their intended speed, not too fast.
   </feature>
   <feature version="1.0.1" issue="FC #150" icon="add_reaction" title="Reaction Creation And Management">
-    React to messages without interference from account switching, avoid duplicate reactions, maintain reaction order, and distinguish reactions from different users.
+    React to messages cleanly without duplicates and see reactions in order per user.
   </feature>
   <feature version="1.0.1" issue="FC #2220" icon="notifications" title="Reaction Notification">
-    The user receives a notification about the new reaction.
+    Get notified when someone reacts to your message.
   </feature>
   <feature version="1.0.1" issue="FC #97" icon="add_reaction" title="Render Emoji And Stickers Across Platforms">
-    See emoji and stickers at their intended shape and size on every platform, and pick a sticker without squinting at the thumbnails.
+    See emoji and stickers at the right shape and size on any platform, with a picker that's easy to browse.
   </feature>
   <feature version="1.0.1" issue="FC #2658" icon="collections_bookmark" title="Save And Collection Stickers">
-    Save stickers sent by others to a personal collection for quick reuse.
+    Save stickers from chats to your own collection for quick reuse.
+  </feature>
+  <feature version="1.0.1" issue="FC #1755" icon="collections_bookmark" title="Sticker Busy Background Removal Linux">
+    Upload a photo with a busy background on Linux and have the background removed automatically for a clean sticker.
+  </feature>
+  <feature version="1.0.1" issue="FC #1755" icon="collections_bookmark" title="Sticker Busy Background Removal">
+    Upload a photo with a busy background and get a clean sticker with the background removed.
   </feature>
   <feature version="1.0.1" issue="FC #1749" icon="collections_bookmark" title="Sticker Image Expansion Display">
-    The full sticker image appears, not a placeholder, the wrong image, or a blank frame.
+    Tap a sticker to see the full image, not a placeholder or broken frame.
   </feature>
   <feature version="1.0.1" issue="FC #509" icon="collections_bookmark" title="Sticker Pack Management">
-    Organize custom sticker collections efficiently, handle import conflicts, support international character sets, and have an uploaded solid-background sticker's background made transparent automatically.
+    Import and organise sticker packs, handle duplicates and non-Latin names, and have solid backgrounds made transparent.
   </feature>
   <feature version="1.0.1" issue="FC #538" icon="collections_bookmark" title="Sticker Sizing And Layout">
-    Stickers display at a consistent size across the app that the user can adjust in settings, and the sticker picker opens near the bottom of the screen without covering the message list.
+    Adjust sticker size in settings and see them render consistently, with the picker not covering your messages.
   </feature>
   <feature version="1.0.1" issue="FC #2543" icon="add_reaction" title="Text Reaction Input Handling">
-    Text reactions accept multiple words without truncation and display fully.
+    Send multi-word text reactions that display in full without cutting off.
   </feature>
   <feature version="1.0.1" issue="FC #94" icon="language" title="Format Dates Times Per Locale">
-    Dates, times, and clock formats display in the format appropriate for user's locale and region.
+    See dates and times formatted for your locale and region.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="language" title="Locale Review Status Kept Honest">
+    Keep the review-status badges in the locale picker honest about what translations are actually shipped.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="language" title="Offered Locale Completeness Disclosed">
+    See clearly whether a language you pick is fully translated or only partial.
   </feature>
   <feature version="1.0.1" issue="FC #253" icon="language" title="Provide Language Selection">
-    User can choose their preferred language and see the entire UI translated without hard-coded strings.
+    Switch the whole app to your preferred language instantly.
   </feature>
   <feature version="1.0.1" issue="FC #130" icon="language" title="Support Multiscript Input And Rendering">
-    Keyboard input methods accept native character input, characters render without corruption, and spellcheck respects the user's language.
+    Type in any script with your native keyboard and see it render correctly without corruption.
   </feature>
   <feature version="1.0.1" issue="FC #63" icon="language" title="Support Rtl Text Rendering">
-    Text direction, alignment, and UI layout automatically adapt to RTL rendering requirements.
+    Use the app in Arabic or Hebrew and have layout and text direction adapt automatically.
   </feature>
   <feature version="1.0.1" issue="FC #2576" icon="collections" title="Access Internal Media Library">
-    Browse and manage all images and videos previously shared or saved within the app.
+    Browse your in-app media library of all previously shared images and videos.
   </feature>
   <feature version="1.0.1" issue="FC #1660" icon="collections" title="Attach Files To Message Composition">
-    Attach the file to an outgoing message so it is sent along with the text.
+    Pick a file to attach and send it along with your message.
   </feature>
   <feature version="1.0.1" issue="FC #2174" icon="camera_alt" title="Capture Photos With Device Camera">
-    Capture a photo using the device camera and attach it to the outgoing message.
+    Open the camera from the composer and capture a photo to attach instantly.
   </feature>
   <feature version="1.0.1" issue="FC #2592" icon="collections" title="Clean Up Temporary Downloaded Files">
-    Prevent temporary .tmp files from orphaning in the system temp directory and consuming disk space.
+    Have temporary downloaded files cleaned up automatically so they don't fill your disk.
   </feature>
   <feature version="1.0.1" issue="FC #79" icon="camera_alt" title="Close Image Viewer By Click">
-    Quickly exit image view without using keyboard or finding a close button.
+    Click the background to close the image viewer instantly.
   </feature>
   <feature version="1.0.1" issue="FC #25" icon="collections" title="Copy Paste Media Desktop">
-    Media pastes directly into the message input as an attachment.
+    Paste images or files from your desktop clipboard directly into the message box.
   </feature>
   <feature version="1.0.1" issue="FC #1747" icon="camera_alt" title="Disable Auto Image Display">
-    Can disable automatic image preview loading in chats.
+    Turn off automatic image previews in chats when you want to save data.
   </feature>
   <feature version="1.0.1" issue="FC #3051" icon="camera_alt" title="Dismiss Fullscreen Image View On Back Gesture">
-    Close the image viewer and return to the chat without leaving the app.
+    Close the fullscreen image with a back gesture and land back in the chat.
   </feature>
   <feature version="1.0.1" issue="FC #2392" icon="collections" title="Display Animated Gif Format">
-    See the animation play instead of a static frame.
+    See GIFs, including Tenor ones, actually animate instead of a frozen frame.
   </feature>
   <feature version="1.0.1" issue="FC #200" icon="camera_alt" title="Display Images Without Flicker">
-    See each image appear once and stay in place, rather than blanking and redrawing while the timeline scrolls.
+    See each image appear once and stay put while you scroll, instead of blanking and redrawing.
   </feature>
   <feature version="1.0.1" issue="FC #1962" icon="videocam" title="Display Video Correct Aspect Ratio">
-    The video displays at its correct aspect ratio, not squeezed or distorted.
+    Watch a video at its true aspect ratio, never stretched or squeezed.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="collections" title="Distinguish File Picker Error From Cancel">
+    Know when opening the file picker actually failed, instead of it looking the same as cancelling.
   </feature>
   <feature version="1.0.1" issue="FC #1584" icon="camera_alt" title="Edit Image Captions">
-    See and edit image captions or subtext displayed alongside or below the media.
+    See and edit the caption that goes with an image.
   </feature>
   <feature version="1.0.1" issue="FC #2104" icon="camera_alt" title="Edit Images Before Sending">
-    Crop, rotate, adjust, or apply filters to an image within the app before sending it.
+    Crop, rotate, adjust or filter an image before you send it.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="camera_alt" title="Exif Stripper Removes Real Gps Tags">
+    Trust that stripping location data really removes the GPS tags from a photo while leaving the image intact.
   </feature>
   <feature version="1.0.1" issue="FC #667" icon="videocam" title="Fullscreen Video Viewing With Controls">
-    Watch videos at preferred speed with working back navigation and no UI popover interference.
+    Watch videos full screen, change the speed, and go back without pop-ups getting in the way.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="camera_alt" title="Guard Unavailable Camera Capture">
+    Never see a camera option the app cannot deliver, and get a clear message instead of a crash.
   </feature>
   <feature version="1.0.1" issue="FC #1501" icon="camera_alt" title="Handle Image Orientation">
-    Display the image at the correct orientation without requiring manual rotation.
+    See photos the right way up, whether they were taken in portrait or landscape.
   </feature>
   <feature version="1.0.1" issue="FC #2001" icon="collections" title="Handle Special Chars In Filenames">
-    Filenames are preserved or safely escaped without error.
+    Send or save files with quotes and other special characters without errors.
   </feature>
   <feature version="1.0.1" issue="FC #1824" icon="videocam" title="Hide Video Playback Controls">
-    Playback controls (play, pause, timeline) are hidden initially and appear only on tap.
+    Watch video unobstructed, with playback controls appearing only when you tap.
   </feature>
   <feature version="1.0.1" issue="FC #1917" icon="collections" title="Load User Profile Images">
-    The profile picture or room avatar loads successfully and remains cached.
+    See profile pictures and room avatars load and stay cached.
   </feature>
   <feature version="1.0.1" issue="FC #2495" icon="camera_alt" title="Navigate Image Viewer Without Closing Chat">
-    Return to the chat timeline without accidentally closing the chat itself.
+    Exit the image viewer back to your chat without accidentally closing the conversation.
   </feature>
   <feature version="1.0.1" issue="FC #3214" icon="notifications" title="Open Downloaded Files From Download Manager">
-    Launch the appropriate application to view or interact with the downloaded file.
+    Open a downloaded file from the download notification or history in the right app.
   </feature>
   <feature version="1.0.1" issue="FC #2009" icon="collections" title="Open Media Instead Of Saving">
-    The file opens in the default viewer instead of prompting to save.
+    Tap a received file to open it in your usual viewer instead of being asked to save it first.
   </feature>
   <feature version="1.0.1" issue="FC #666" icon="collections" title="Open Pdf Documents On Tap">
-    Open the PDF in a document viewer to read it.
+    Tap a PDF attachment to open and read it in a document viewer.
   </feature>
   <feature version="1.0.1" issue="FC #1564" icon="camera_alt" title="Paste Images From System Clipboard">
-    Include a screenshot or copied image in a message without manually saving it first.
+    Copy an image anywhere and paste it straight into a message, with no saving first.
   </feature>
   <feature version="1.0.1" issue="FC #1573" icon="camera_alt" title="Paste Media On Mobile">
-    The image pastes successfully and appears as a draft attachment.
+    Paste a picture from your gallery straight into the message box as a draft attachment.
   </feature>
   <feature version="1.0.1" issue="FC #110" icon="camera_alt" title="Paste Upload Images From Sources">
-    Easily share images using multiple input methods without confusion about where to tap or paste.
+    Share an image by pasting or picking it, with the same easy flow either way.
   </feature>
   <feature version="1.0.1" issue="FC #941" icon="call" title="Play Video Files In Timeline">
-    Play the video continuously with audio in sync, from where it is tapped in the timeline through to the end.
+    Play a video right in the timeline, with sound in sync all the way through.
   </feature>
   <feature version="1.0.1" issue="FC #610" icon="videocam" title="Playback Webm Video Format">
-    Watch WebM videos with proper rendering and playback without display errors.
+    Watch WebM videos play correctly with no rendering glitches.
   </feature>
   <feature version="1.0.1" issue="FC #2887" icon="videocam" title="Preview And Control Media Display In Timeline">
-    Control whether images and videos display inline in the timeline (for bandwidth or privacy) or only as links.
+    Choose whether images and videos show inline in the timeline or only as links.
   </feature>
   <feature version="1.0.1" issue="FC #18" icon="collections" title="Preview And Render Media Urls">
-    See a preview thumbnail or player for the media without leaving the chat.
+    See a thumbnail or player for shared media right in the chat, without opening another app.
   </feature>
   <feature version="1.0.1" issue="FC #1800" icon="call" title="Record Voice Messages With Proper Audio Levels">
-    Capture voice audio at appropriate volume levels for clear playback.
+    Record voice messages at a clear, consistent volume.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="videocam" title="Recover Media Pick Lost To Process Death">
+    Pick a photo and have it land in the composer even if Android restarts BareChat mid-pick.
   </feature>
   <feature version="1.0.1" issue="FC #1717" icon="camera_alt" title="Rename Image Files Correctly">
-    The filename stem is incremented (e.g., 'photo.jpg' becomes 'photo_1.jpg'), not the file suffix.
+    Send several images with the same name and get clean, incremented filenames instead of broken ones.
   </feature>
   <feature version="1.0.1" issue="FC #553" icon="camera_alt" title="Render Images Full Display Width">
-    See images scale to fill the available chat width on large desktop displays.
+    See images scale to fill the chat width on large desktop screens.
   </feature>
   <feature version="1.0.1" issue="FC #282" icon="camera_alt" title="Restore Wallpaper Customization">
-    Customize the visual appearance of chat backgrounds using images, with the chosen wallpaper taking effect immediately and staying set.
+    Set an image as your chat background and have it stay that way.
   </feature>
   <feature version="1.0.1" issue="FC #694" icon="videocam" title="Save Received Media">
-    Can save the media to their device without error.
+    Save a received photo or video to your device without errors.
   </feature>
   <feature version="1.0.1" issue="FC #725" icon="collections" title="Select Multiple Attachments">
-    Attach several files in one action without reopening the picker each time.
+    Attach several files at once without reopening the picker each time.
   </feature>
   <feature version="1.0.1" issue="FC #708" icon="collections" title="Share And Forward Media And Messages">
-    Distribute media and messages to other chat participants across different rooms or direct messages.
+    Share or forward messages and media to other rooms and people.
+  </feature>
+  <feature version="1.0.1" issue="FC #559" icon="collections" title="Share Screenshots From System Apps">
+    Send a screenshot from your phone's share menu straight to BareChat.
   </feature>
   <feature version="1.0.1" issue="FC #257" icon="camera_alt" title="Strip Exif And Metadata From Images">
-    Remove EXIF and metadata from the image to protect privacy before transmission.
+    Send photos with location and metadata stripped, protecting your privacy.
   </feature>
   <feature version="1.0.1" issue="FC #46" icon="call" title="Support Audio Playback">
-    Listen to voice messages and audio attachments without leaving the chat.
+    Play voice messages and audio attachments right in the chat.
   </feature>
   <feature version="1.0.1" issue="FC #1842" icon="call" title="Support Media Sending On Web">
-    Support full media file attachment and sending on the web platform equivalent to mobile and desktop.
+    Attach and send files, images, video and audio on the web just like on mobile.
   </feature>
   <feature version="1.0.1" issue="FC #70" icon="videocam" title="Upload Video Messages">
-    Share video content in high quality, including 4K and slow-motion videos from mobile devices.
+    Send videos in full quality, including 4K and slow-motion clips from your phone.
   </feature>
   <feature version="1.0.1" issue="FC #180" icon="dark_mode" title="Video Display With Theme Integration">
-    See videos render with proper styling that integrates with the app's theme.
+    See videos sized and styled to match the rest of the chat.
   </feature>
   <feature version="1.0.1" issue="FC #1632" icon="camera_alt" title="Zoom Images On Tap">
-    Pinch an image in to full detail and back out, with the zoom tracking the fingers and staying at the scale where the pinch ends.
+    Pinch an image to zoom in and out, with the zoom following your fingers.
   </feature>
   <feature version="1.0.1" issue="FC #2510" icon="language" title="Date Locale Translation">
-    Dates and times display in the user's configured language and locale format.
+    See timestamps and dates in your own language and locale format.
   </feature>
   <feature version="1.0.1" issue="FC #198" icon="auto_awesome" title="Moderation Commands With Mentions">
-    User mentions integrate as mention pills so commands parse and execute with the intended target.
+    Use slash commands with user mentions that parse correctly as mention pills.
   </feature>
   <feature version="1.0.1" issue="FC #152" icon="auto_awesome" title="Room Knocking Request">
-    Sends a knock request to the room that moderators can review and approve or reject.
+    Ask to join a restricted room by sending a knock request for moderators to review.
   </feature>
   <feature version="1.0.1" issue="FC #627" icon="auto_awesome" title="Store Version Metadata">
-    The version code and version name in the build match the intended release, so app stores accept it and installed users see that release number in the app.
+    Build a release version where the version code and name match what app stores expect.
   </feature>
   <feature version="1.0.1" issue="FC #182" icon="call" title="Voice Video Calling Webrtc">
-    The call signals correctly end-to-end between two real devices.
+    Start or receive a voice or video call that works end-to-end between real devices.
   </feature>
   <feature version="1.0.1" issue="FC #688" icon="admin_panel_settings" title="Block And Ignore Users">
-    Prevent unwanted users from seeing messages and participating.
+    Block, ignore, or ban users to keep them out of your rooms.
   </feature>
   <feature version="1.0.1" issue="FC #656" icon="admin_panel_settings" title="Manage Admin Permissions">
-    Assign admin roles to trusted members and control which servers can participate in the room.
+    Give trusted members admin powers and control which servers can join a room.
   </feature>
   <feature version="1.0.1" issue="FC #678" icon="delete_outline" title="Redact And Clean Room Messages">
-    Remove inappropriate or off-topic content and clean up room message history.
+    Delete individual messages or clear a room's entire message history.
   </feature>
   <feature version="1.0.1" issue="FC #37" icon="settings" title="Account Display Correct Settings">
-    Sees correct displayname, avatar, and account name even with special characters.
+    See your display name, avatar and account name shown correctly in settings, special characters included.
   </feature>
   <feature version="1.0.1" issue="FC #912" icon="settings" title="Add App Version Identification">
-    User agents and HTTP requests include the FluffyChat version for server logging and debugging.
+    Have the app identify its version to servers, making logs and debugging easier.
   </feature>
   <feature version="1.0.1" issue="FC #622" icon="devices" title="Biometric App Unlock">
-    Can unlock app using fingerprint, face recognition, or biometric authentication.
+    Unlock the app with your fingerprint or face instead of typing a passphrase.
   </feature>
   <feature version="1.0.1" issue="FC #272" icon="settings" title="Configure Story Visibility">
-    Can control which users (excluding bots and bridged users) are able to view their story.
+    Choose who is allowed to see your story, leaving out bots and bridged users.
   </feature>
   <feature version="1.0.1" issue="FC #2817" icon="copy" title="Copy Access Token From Session">
-    Obtain the token in a format they can share with developers or use in other applications.
+    Copy your access token in a form you can share with a developer or another client.
   </feature>
   <feature version="1.0.1" issue="FC #2626" icon="settings" title="Customize Profile Fields">
-    Can extend user profile with custom fields for additional information display and customization.
+    Add custom fields to your profile to show more about yourself.
   </feature>
   <feature version="1.0.1" issue="FC #607" icon="settings" title="Customize Ui Layout Sidebar And Gestures">
-    The chat list and navigation reflect the user's own layout preferences instead of a fixed, one-size-fits-all interface.
+    Arrange the chat list and navigation to suit the way you work.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="delete_outline" title="Delete Own Story End To End On Real Homeserver">
+    Delete a story and trust it is really gone from the server, not just hidden on your device.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="settings" title="Delete Own Story">
+    Delete your own story before it expires so it disappears for everyone right away.
   </feature>
   <feature version="1.0.1" issue="FC #64" icon="settings" title="Location Sharing And Data Privacy Config">
-    Can share live location and understands what data is shared with third parties.
+    Share your live location and understand exactly what data leaves the app.
   </feature>
   <feature version="1.0.1" issue="FC #1655" icon="devices" title="Manage Device Names">
-    Can rename a device and the system prevents reuse of a previously deleted device name in the current session list.
+    Rename a device session without reusing a name you just removed.
   </feature>
   <feature version="1.0.1" issue="FC #258" icon="settings" title="Message And Event Display Correct">
-    Story text aligns within its container without overlapping other elements, error events can be deleted, and code blocks with long lines display with horizontal scrolling.
+    Read story text, clear away error events, and see long code blocks scroll instead of overflowing.
   </feature>
   <feature version="1.0.1" issue="FC #1867" icon="settings" title="Message Input Keyboard Handling">
-    Message input field remains fully visible and usable without being obscured by the keyboard.
+    Type comfortably with the keyboard open, with the message box never hidden behind it.
   </feature>
   <feature version="1.0.1" issue="FC #2467" icon="delete_outline" title="Preserve Chat History">
-    App preserves chat history and messages and does not unintentionally delete or lose user conversations.
+    Keep your conversations safely, with no messages vanishing on their own.
   </feature>
   <feature version="1.0.1" issue="FC #2837" icon="settings" title="Prevent Chat Loss">
-    Rooms remain visible and accessible in the chat list and do not disappear unexpectedly.
+    See your rooms stay in the chat list instead of disappearing unexpectedly.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="settings" title="Read Cached Room History Offline">
+    Read messages you have already received even when there is no connection.
   </feature>
   <feature version="1.0.1" issue="FC #65" icon="cloud" title="Recover From App Error States">
-    See error messages displayed clearly with readable text and proper formatting instead of a silent failure or a raw exception, and can recover by dismissing or navigating away without permanent app breakage.
+    See clear, readable error messages when something goes wrong and carry on without restarting.
   </feature>
   <feature version="1.0.1" issue="FC #1699" icon="cloud" title="Recover From Chat Backup">
-    Chat backup restoration preserves all messages, rooms, and metadata intact matching the backup contents.
+    Restore your messages, rooms and metadata from a backup exactly as they were.
   </feature>
   <feature version="1.0.1" issue="BareChat" icon="autorenew" title="Restore Room List After Process Death">
-    Every joined room is restored into the chat list from the local store, without waiting for a fresh full sync and without depending on whether the saved sync token still covers the batch that first delivered the join.
+    Reopen the app and find every joined room back in your list, even after the system closed it.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="settings" title="Settings Display Name Fetch Failure Visible To User">
+    Know when your display name could not be loaded, so you do not overwrite it with a blank one.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="notifications" title="Settings Screen Survives Optional Profile Endpoint Failure">
+    Open Settings even when one profile field fails to load, with the rest of the screen intact.
   </feature>
   <feature version="1.0.1" issue="FC #772" icon="settings" title="Submit Bug Reports With Long Content">
-    Can submit bug reports containing lengthy error messages and URLs without truncation.
+    Report a bug with long error messages and links and know nothing gets cut off.
   </feature>
   <feature version="1.0.1" issue="FC #991" icon="settings" title="User Can Set Custom Nicknames">
-    Personalize how they appear in the app or rename rooms with custom names.
+    Give yourself a nickname and rename rooms to names that mean something to you.
   </feature>
   <feature version="1.0.1" issue="FC #154" icon="settings" title="Web Links And Matrix Url Handling">
-    Matrix.to URLs with event IDs and web page links open to the intended destination as specified by the URL.
+    Open web links and matrix.to links straight to the right page or message.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="settings" title="Whats New Feature Copy Is User Facing">
+    Read What's New entries written as features for people, not internal test notes.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="settings" title="Whats New Meaningful On First Launch">
+    Start fresh without the whole feature list treated as new, and see real upgrades described in plain language.
   </feature>
   <feature version="1.0.1" issue="FC #515" icon="notifications" title="Android Bubbles Messaging">
-    The notification content is accurate and the shortcut is correctly published, laying the groundwork bubbles/Priority Conversations require.
+    Get accurate styled message notifications with a published conversation shortcut.
   </feature>
   <feature version="1.0.1" issue="FC #563" icon="devices" title="Android Call System Integration">
-    Speakerphone button appears during calls; proximity sensor turns screen off when device is held to ear.
+    Use the speakerphone button during calls and have the screen switch off at your ear.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="search" title="Android Control Names Reach The Platform Tree">
+    Move screen-reader focus to search and the composer buttons and hear each one's own name.
   </feature>
   <feature version="1.0.1" issue="FC #963" icon="cloud" title="Android Data Backup">
-    Chat data backup and restore work without errors on Android.
+    Back up and restore chat data on Android without errors.
   </feature>
   <feature version="1.0.1" issue="FC #96" icon="devices" title="Android Display Layout">
-    The SafeArea/inset mechanism correctly keeps content clear of system bars, proven on real hardware for at least one screen.
+    Use the login screen on phones with notches, cutouts or on-screen navigation without content hiding under the bars.
   </feature>
   <feature version="1.0.1" issue="FC #1531" icon="devices" title="Android Image Permission">
-    The app asks permission before compressing multiple selected images, and sends every one of them.
+    Pick several images at once and be asked once before they are compressed and sent.
   </feature>
   <feature version="1.0.1" issue="FC #565" icon="devices" title="Android Tablet Variants">
-    No UI element is clipped or overlapping on those screens, and the side-by-side master/detail mechanism renders correctly on real tablet hardware.
+    Use the chat list and chat on a large Android tablet without anything clipped or overlapping.
   </feature>
   <feature version="1.0.1" issue="FC #2493" icon="devices" title="App Version Accuracy">
-    App version string matches the actual release version (e.g., 2.4.1 displays as 2.4.1, not 2.4.0).
+    See the exact app version you are running in settings and system app info.
   </feature>
   <feature version="1.0.1" issue="FC #788" icon="devices" title="Bundles Required Native Libraries">
-    The installed build includes every shared library it depends on, so it doesn't fail to start or open its database due to a missing library.
+    Install a native build that includes every library it needs, so it starts cleanly.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="Claim Https Matrixto Scheme And Flatpak Confirm">
+    Open im.barechat: or matrix: links from a real installed Snap, whose desktop entry declares both schemes.
+  </feature>
+  <feature version="1.0.1" issue="FC #565" icon="devices" title="Complete Tablet Listing And Coverage">
+    Open devices, the room directory and the space browser on a tablet with the layout intact.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="add_reaction" title="Composer Controls Meet Minimum Touch Target">
+    Tap the quick-reaction buttons and every composer control with a full-size touch target.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="lock" title="Composer Text Field Has Own Semantics Node">
+    Have the message composer read as its own text field to a screen reader, separate from the banners around it.
   </feature>
   <feature version="1.0.1" issue="FC #597" icon="devices" title="Desktop App Contact Management">
-    Contact creation works on desktop platforms, and a Matrix contact can be exported to the OS address book for use outside the app.
+    Add contacts on desktop and save a Matrix contact to your system address book.
   </feature>
   <feature version="1.0.1" issue="FC #81" icon="search" title="Desktop Keyboard Shortcuts">
-    Common keyboard shortcuts work on desktop (search, quit, etc.).
+    Use familiar desktop shortcuts for search and quitting.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="verified" title="Flatpak Build Step Is Network Free">
+    Know the Flatpak build resolves every Dart and Rust dependency from vendored sources, with no network.
   </feature>
   <feature version="1.0.1" issue="FC #594" icon="devices" title="Handles Back Navigation Gesture">
-    Back navigation always does what the current screen implies (close a dialog, leave a room, go back a screen), never an unrelated action like logging out.
+    Have back always do what the screen implies — close a dialog, leave a room, go back — never log you out.
   </feature>
   <feature version="1.0.1" issue="FC #974" icon="devices" title="Handles Device Rotation And Redraws Layout">
-    The screen layout redraws for the new orientation and the app stays usable.
+    Rotate your device and see the layout redraw correctly and stay usable.
   </feature>
   <feature version="1.0.1" issue="FC #177" icon="devices" title="Integrates With Desktop Shell">
-    The app presents its own icon and name (not a generic placeholder) and its window/tray controls work as the desktop shell expects.
+    See the app's own icon and name in the taskbar and tray, with window controls that behave.
   </feature>
   <feature version="1.0.1" issue="FC #2499" icon="devices" title="Ios Testflight Distribution">
-    New app versions are published to TestFlight ahead of public release, for beta testers to install.
+    Install beta versions early through TestFlight before public release.
   </feature>
   <feature version="1.0.1" issue="FC #530" icon="devices" title="Ipad Macos Ui Sizing">
-    Contact list font size is readable and can be adjusted.
+    Read and adjust the contact list text size on iPad and macOS.
   </feature>
   <feature version="1.0.1" issue="FC #89" icon="devices" title="Launches Reliably Across Locale Configurations">
-    BareChat's own code does not crash regardless of which languages are configured on the device.
+    Launch the app whatever mix of languages your device is set to, without crashes.
   </feature>
   <feature version="1.0.1" issue="FC #506" icon="devices" title="Launches Reliably On Native Linux Builds">
-    The native Linux build starts up reliably and stays responsive during ordinary use.
+    Install and launch the native Linux build and keep text fields responsive.
   </feature>
   <feature version="1.0.1" issue="FC #959" icon="videocam" title="Limits Battery Drain During Media Playback">
-    Playing media does not leave the app consuming CPU/battery after playback stops.
+    Play media for a long time without the app draining battery after it stops.
   </feature>
   <feature version="1.0.1" issue="FC #1781" icon="devices" title="Maintains Single App Session Across Desktop">
-    The app keeps one running session that survives a desktop-environment change and never spawns a duplicate instance.
+    Keep one running session on desktop that survives a desktop-environment switch and never duplicates.
   </feature>
   <feature version="1.0.1" issue="FC #138" icon="devices" title="Manage Local Storage Growth">
-    App storage footprint is visible in system settings, and old messages and cached media are pruned so local storage does not grow without bound.
+    See the app's storage use in system settings and have old cached media pruned over time.
   </feature>
   <feature version="1.0.1" issue="FC #2388" icon="topic" title="Manages Password And Pin Credentials">
-    Password changes take effect and PIN entry accepts every digit, including edge cases like leading/trailing zeros and correcting a mistyped digit.
+    Change your password and enter your PIN reliably, including edge cases like leading zeros.
   </feature>
   <feature version="1.0.1" issue="FC #40" icon="topic" title="Mobile Biometric App Lock">
-    App lock accepts device biometric unlock methods, and a user locked out by a forgotten PIN has a way to regain access instead of being permanently locked out.
+    Unlock with biometrics, and recover access if you forget your PIN.
   </feature>
   <feature version="1.0.1" issue="FC #84" icon="videocam" title="Mobile Camera Access">
-    Camera is accessible and functional for media capture.
+    Take photos and videos with the camera and send them from the app.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="devices" title="No Layout Overflow At Narrow Screen Width">
+    Open a chat at a narrow width without the header or composer icons overflowing or being clipped.
   </feature>
   <feature version="1.0.1" issue="FC #1679" icon="devices" title="Opens Deep Links To Target Room">
-    The link opens directly to the room or chat it points to, without an intermediate share dialog or a routing error.
+    Open a Matrix deep link straight to the right room, with no share dialog in between.
   </feature>
   <feature version="1.0.1" issue="FC #19" icon="camera_alt" title="Preserves In Progress Input Across Rotation">
-    Content the user was entering or capturing is not lost because of a rotation.
+    Rotate mid-message and keep what you were typing or capturing.
   </feature>
   <feature version="1.0.1" issue="FC #62" icon="verified" title="Publishes Platform Specific Installers">
-    These three channels offer a complete, working, correctly-architected package, verified end-to-end.
+    Get a complete, correctly built package from the Debian, Linux archive or Play Store channel.
+  </feature>
+  <feature version="1.0.1" issue="FC #565" icon="devices" title="Remaining Tablet Screens And Listing">
+    Use the remaining screens on a tablet without clipping, and find the app listed as tablet-available.
   </feature>
   <feature version="1.0.1" issue="FC #160" icon="videocam" title="Renders Media Reliably On Ios">
-    Image and video content displays without leaving the UI blank or crashing.
+    Open chats with images or video on iOS, even on an older device, without blank screens or crashes.
   </feature>
   <feature version="1.0.1" issue="FC #785" icon="devices" title="Respects Long Press Interaction Preferences">
-    The app's long-press interaction honors the user's chosen delay and vibration preference.
+    Have long-press follow your system delay and vibration settings.
   </feature>
   <feature version="1.0.1" issue="FC #148" icon="devices" title="Respects System Accessibility Preferences">
-    App respects the system accessibility preference for animations.
+    Turn on your system's &quot;reduce motion&quot; setting and have the app honour it.
   </feature>
   <feature version="1.0.1" issue="FC #937" icon="devices" title="Scrolls Content Across Input Devices">
-    Scroll input from any of these devices moves the content continuously.
+    Scroll smoothly with a mouse wheel, stylus or trackpad.
   </feature>
   <feature version="1.0.1" issue="FC #105" icon="devices" title="Supports Command Line Arguments">
-    The desktop build accepts command-line arguments and can report its own version without opening the GUI.
+    Launch the desktop build with arguments like --version and get an answer without the GUI.
   </feature>
   <feature version="1.0.1" issue="FC #572" icon="devices" title="Supports Non Standard Linux System Services">
-    The app launches to the login screen, its UI loads, and it detects network state and syncs on Linux configurations that depart from the mainstream GNOME/systemd/NetworkManager desktop stack, without corrupting the shared GNOME keyring.
+    Run the app on Linux setups away from stock GNOME, systemd or NetworkManager and still reach login and sync.
   </feature>
   <feature version="1.0.1" issue="FC #2590" icon="notifications" title="Add Macos Desktop Notification Support">
-    A native macOS desktop notification appears with the message content.
+    Get a native macOS desktop notification with the message content.
   </feature>
   <feature version="1.0.1" issue="FC #196" icon="notifications" title="Avoid Spurious System Notifications">
-    No unexpected system notifications appear (e.g., &quot;pasted from keyboard&quot; on Android 12).
+    Use the app without unexpected system notifications like 'pasted from keyboard' on Android 12.
   </feature>
   <feature version="1.0.1" issue="FC #3167" icon="notifications" title="Clear Notifications On Message Read">
-    The corresponding notification automatically dismisses from the notification tray.
+    See notifications dismiss automatically when you read the message in the app.
   </feature>
   <feature version="1.0.1" issue="FC #533" icon="notifications" title="Configure Notification Delivery And Timing">
-    Can choose delivery options like &quot;only notify on the first unread message,&quot; sync interval, or separate controls for personal and room notifications.
+    Choose delivery options like 'only first unread' or separate personal and room controls.
   </feature>
   <feature version="1.0.1" issue="FC #2250" icon="notifications" title="Configure Unified Push Provider">
-    Can select which UnifiedPush provider (ntfy, Gotify, etc.) to use for receiving notifications, and the app respects that choice instead of auto-switching providers.
+    Pick which UnifiedPush provider (ntfy, Gotify, etc.) carries your notifications.
   </feature>
   <feature version="1.0.1" issue="FC #1930" icon="notifications" title="Customize Notification Sounds By Room">
-    Can assign different notification sounds to specific rooms and a default app-wide sound.
+    Set different notification sounds for specific rooms and a default for the whole app.
   </feature>
   <feature version="1.0.1" issue="FC #2320" icon="notifications" title="Dismiss Push Unavailable Dialog Permanently">
-    The app respects that choice: the dialog never reappears again on that install, including across screen orientation changes and app restarts.
+    Dismiss the 'push not available' dialog with 'do not show again' and never see it again.
   </feature>
   <feature version="1.0.1" issue="FC #2123" icon="notifications" title="Display Notification Badge On App Icon">
-    The app icon displays an accurate badge count of unread messages, which clears when all messages are read.
+    See an accurate unread badge on the app icon, which clears once all messages are read.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="notifications" title="Graceful Cold Launch Detection On Unsupported Platforms">
+    Start the app without a repeated unhandled-platform-call error on every launch.
   </feature>
   <feature version="1.0.1" issue="FC #913" icon="notifications" title="Honor Notification Settings Across Installs">
-    Settings are persisted and respected regardless of installation method (Flatpak, APK, web, etc.).
+    Notification mute and hide-content settings persist across all install methods.
   </feature>
   <feature version="1.0.1" issue="FC #2615" icon="notifications" title="Maintain Session When Opening From Notification">
-    The app session remains active; the user is still logged in and can interact with the chat.
+    Tap a notification and stay logged in without the session dropping.
   </feature>
   <feature version="1.0.1" issue="FC #169" icon="notifications" title="Multi Account Notifications">
-    Receives notifications for messages in rooms across all signed-in accounts.
+    Get notifications for messages across all accounts signed into the same app.
   </feature>
   <feature version="1.0.1" issue="FC #109" icon="notifications" title="Mute And Silence Notifications">
-    Notifications are suppressed or content hidden according to user preference without affecting other UI toggles.
+    Mute notifications or hide their content without breaking other toggles.
   </feature>
   <feature version="1.0.1" issue="FC #737" icon="notifications" title="No Auto Open On Notification">
-    The app does not automatically switch to that room; the user can tap the notification to open it.
+    Receive a notification without the app switching rooms; tap it to open when you're ready.
   </feature>
   <feature version="1.0.1" issue="FC #1556" icon="notifications" title="Notification Audio Alerts">
-    Can choose a ringtone/sound and hear audio alerts when notifications arrive.
+    Choose a notification sound and hear audio alerts when messages arrive.
   </feature>
   <feature version="1.0.1" issue="FC #664" icon="notifications" title="Notification Display Room Avatar">
-    The notification's icon shows that room's/sender's own avatar image, not a stale or mismatched picture from a different room or contact.
+    See the correct room or sender avatar in each notification.
   </feature>
   <feature version="1.0.1" issue="FC #61" icon="notifications" title="Notification Expansion Grouping">
-    Notifications are grouped or expandable so the user can see multiple messages without opening the app.
+    Group or expand multiple notifications from the same room so you can scan them.
   </feature>
   <feature version="1.0.1" issue="FC #228" icon="notifications" title="Perform Quick Actions From Notification">
-    Can reply to a message or mark it as read without opening the app, reducing friction for quick responses.
+    Reply or mark as read directly from the notification without opening the app.
   </feature>
   <feature version="1.0.1" issue="FC #1920" icon="notifications" title="Prevent Duplicate Push Notifications">
-    Exactly one notification appears for it — never zero, and never several duplicates for the same event.
+    Get exactly one notification per new message, never zero and never duplicates.
   </feature>
   <feature version="1.0.1" issue="FC #566" icon="notifications" title="Prevent Noisy System Notifications">
-    Each of those event types stops producing a notification once its toggle is off, independent of the other toggles.
+    Turn off notifications for edits, avatar changes, or redactions independently of new-message alerts.
   </feature>
   <feature version="1.0.1" issue="FC #2735" icon="notifications" title="Reduce Unified Push Notification Delay">
-    The notification arrives on the device with minimal latency (typically within a few seconds).
+    Receive notifications within seconds of a message arriving on the server.
   </feature>
   <feature version="1.0.1" issue="FC #544" icon="notifications" title="Register For Push Notifications">
-    The app registers with the native push notification service so notifications are delivered to the device.
+    Register with the native push service so notifications reach your device.
   </feature>
   <feature version="1.0.1" issue="FC #49" icon="notifications" title="Show Message Preview In Notification">
-    The notification shows the sender's name and the actual message text, with formatting and special characters preserved, not just a sender/room name, and never blank or placeholder text.
+    See the sender's name and actual message text in every notification, never blank or placeholder.
   </feature>
   <feature version="1.0.1" issue="FC #201" icon="notifications" title="Suppress Notifications When Active">
-    No notification is sent for that room, but notifications still arrive for other rooms.
+    Stay in a room without getting notified of new messages in it, while other rooms still notify.
   </feature>
   <feature version="1.0.1" issue="FC #41" icon="notifications" title="Tap Notification To Open Room">
-    The correct room opens, scrolled/positioned so the triggering message is visible, and with recent messages synced.
+    Tap a notification and land in the right room with the triggering message visible.
   </feature>
   <feature version="1.0.1" issue="FC #187" icon="notifications" title="Unifiedpush Android Support">
-    Notifications are delivered via UnifiedPush protocol to the distributor's push service.
+    Receive notifications through UnifiedPush when your app distributor supports it.
   </feature>
   <feature version="1.0.1" issue="FC #1690" icon="search" title="Accurate Relevant Search Results">
-    See search results limited to actual text messages, excluding metadata events and pre-edit versions, with full display names that don't overflow their space.
+    See clean search results limited to real messages, with full display names that don't overflow.
   </feature>
   <feature version="1.0.1" issue="FC #576" icon="search" title="Filter Chat List Archived Unread">
-    Focus on relevant conversations without manually sorting through all chats.
+    Filter the chat list to show only archived, unarchived, unread, or read chats.
   </feature>
   <feature version="1.0.1" issue="FC #247" icon="add_reaction" title="Filter Emoji Pack Selection">
-    See only relevant emoji/sticker packs without clutter from empty or irrelevant packs.
+    See only relevant emoji and sticker packs without clutter from empty ones.
   </feature>
   <feature version="1.0.1" issue="FC #1667" icon="camera_alt" title="Filter File Types Media Picker">
-    See relevant file types without scrolling past irrelevant formats.
+    Filter the file picker to show only the file types you're looking for.
   </feature>
   <feature version="1.0.1" issue="FC #193" icon="verified" title="Find Contacts Users By Display Name">
-    Quickly locate a person to start a chat or verify their identity without manual scrolling.
+    Search for users or contacts by their display name to start a chat.
   </feature>
   <feature version="1.0.1" issue="FC #31" icon="search" title="Find Rooms To Join">
-    Locate and join a specific room without scrolling through large directories.
+    Search or filter rooms by name to find and join one quickly.
   </feature>
   <feature version="1.0.1" issue="FC #50" icon="search" title="Safe Room Selection When Forwarding">
-    Prevent accidentally forwarding to the wrong room.
+    See clearly which room is the forward destination before you confirm.
   </feature>
   <feature version="1.0.1" issue="FC #248" icon="search" title="Search Chats By Name Keywords">
-    Quickly locate a specific conversation without manually scrolling through all chats.
+    Search for chats by name or keywords to find a conversation fast.
   </feature>
   <feature version="1.0.1" issue="FC #17" icon="search" title="Search Destination When Forwarding">
-    Quickly locate target room for forwarding without scrolling through entire room list.
+    Use search inside the forward dialog to quickly find the target room.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="search" title="Search Full Room History On Server">
+    Find old messages by search without having to scroll the room's history back first.
   </feature>
   <feature version="1.0.1" issue="FC #700" icon="search" title="Search Gif Content">
-    Quickly find and insert the right GIF without manually browsing.
+    Search for animated GIFs and insert the right one into your chat.
   </feature>
   <feature version="1.0.1" issue="FC #11" icon="search" title="Search In File Picker Dialogs">
-    Find specific files quickly without scrolling through large lists.
+    Search for files or shared content to find what you need without scrolling.
   </feature>
   <feature version="1.0.1" issue="FC #57" icon="search" title="Search Keyboard Navigation">
-    Navigate and dismiss search using keyboard without mouse.
+    Navigate and dismiss search results using only the keyboard.
   </feature>
   <feature version="1.0.1" issue="FC #9" icon="search" title="Search Messages In Room">
-    Locate messages by content without scrolling through entire conversation history.
+    Search for specific messages in a room by typing a query.
   </feature>
   <feature version="1.0.1" issue="FC #259" icon="camera_alt" title="Select Filter Images In Gallery">
-    Add multiple images to a selection that persists across screen rotations and context switches.
+    Select and filter multiple images in the gallery picker with a persistent selection.
   </feature>
   <feature version="1.0.1" issue="FC #3320" icon="videocam" title="Unified Media Picker">
-    Select media more efficiently without separate dialogs for images vs. videos.
+    Pick both images and videos from a single unified media picker.
   </feature>
   <feature version="1.0.1" issue="FC #226" icon="search" title="Add Remove Rooms From Spaces">
-    Organize rooms into spaces to categorize content and remove rooms when they no longer belong.
+    Add rooms to a space from search and remove them when they no longer belong.
   </feature>
   <feature version="1.0.1" issue="FC #229" icon="topic" title="Chat Sizing Switching Apps">
-    The chat window returns to its normal size and layout after backgrounding — not collapsed, oversized, or distorted — regardless of the orientation at the time.
+    Return to a correctly sized chat after switching apps, in any orientation.
   </feature>
   <feature version="1.0.1" issue="FC #287" icon="topic" title="Collapse Expand Spaces Sidebar">
-    Hide or show spaces sidebar to customize screen space.
+    Collapse or expand the spaces sidebar to free up screen space.
+  </feature>
+  <feature version="1.0.1" issue="FC #1986" icon="topic" title="Complete Spaces Sidebar Feature">
+    Use the spaces sidebar at any depth, with the order you set and a sidebar you can resize or collapse.
   </feature>
   <feature version="1.0.1" issue="FC #662" icon="topic" title="Create Name Validate Spaces">
-    Successfully create a named space; prevent adding a space to itself.
+    Create a named space and be stopped from nesting a space inside itself.
   </feature>
   <feature version="1.0.1" issue="FC #222" icon="topic" title="Distinguish Rooms Spaces Ui">
-    Avoid confusion between rooms and spaces; quickly locate correct item.
+    Tell rooms and spaces apart in search and across the app at a glance.
   </feature>
   <feature version="1.0.1" issue="FC #1844" icon="topic" title="Dm Auto Selection On Open">
-    Direct message automatically selects and displays the conversation content.
+    Open a direct message and land straight in its conversation.
   </feature>
   <feature version="1.0.1" issue="FC #220" icon="topic" title="Empty State Messaging">
-    Clear, helpful messaging guides user when lists are empty.
+    Get clear guidance when a list is empty instead of a blank screen.
   </feature>
   <feature version="1.0.1" issue="FC #692" icon="topic" title="Hide Low Priority Rooms">
-    Hide low-priority rooms to reduce clutter in main room list.
+    Hide low-priority rooms to keep the main list uncluttered.
   </feature>
   <feature version="1.0.1" issue="FC #2172" icon="topic" title="Join Accept Space Invitations">
-    Successfully join invited spaces and gain access to their rooms.
+    Accept an invitation to a space and get access to all of its rooms.
   </feature>
   <feature version="1.0.1" issue="FC #10" icon="topic" title="Join Public Rooms">
-    Successfully discover and join public rooms across different sources.
+    Find and join public rooms from the directory, a web link or another homeserver.
+  </feature>
+  <feature version="1.0.1" issue="FC #267" icon="topic" title="Merge Story Rooms Across Admins">
+    See a story room several admins share as one correctly attributed entry.
   </feature>
   <feature version="1.0.1" issue="FC #1959" icon="topic" title="Multi Account Room Context Switching">
-    Seamlessly manage and navigate rooms across multiple accounts with correct context.
+    Switch between accounts and open each account's rooms in the right context.
   </feature>
   <feature version="1.0.1" issue="FC #271" icon="topic" title="Organize Spaces Hierarchy Add Spaces">
-    Build multi-level space hierarchies for better organization.
+    Nest spaces inside spaces to build a hierarchy that matches your projects.
   </feature>
   <feature version="1.0.1" issue="FC #133" icon="topic" title="Reject Leave Room Invitations">
-    Manage room invitations and membership without unwanted auto-joins.
+    Reject invitations and leave rooms without being auto-joined.
   </feature>
   <feature version="1.0.1" issue="FC #144" icon="topic" title="Reorder Spaces Rooms In List">
-    Customize the order of spaces and rooms for personal workflow.
+    Reorder spaces and rooms in the sidebar to match your own workflow.
   </feature>
   <feature version="1.0.1" issue="FC #1986" icon="topic" title="Room Avatar Name Layout">
-    Room name fully visible alongside room avatar without obstruction.
+    See a room's full name beside its avatar without it being cut off.
   </feature>
   <feature version="1.0.1" issue="FC #243" icon="checklist" title="Room List Filtering And Organization">
-    Customize visible and organized room list for personal workflow.
+    Filter the room list by direct chats or groups and organise rooms into folders.
   </feature>
   <feature version="1.0.1" issue="FC #36" icon="topic" title="Room Metadata Display">
-    Comprehensive, accessible room information display with consistent labeling and correct member sorting.
+    Open room details and member lists that load reliably and sort members correctly.
   </feature>
   <feature version="1.0.1" issue="FC #167" icon="devices" title="Room Name Sync And Defaults">
-    Room names persist across app restarts, propagate to other devices when changed, survive session export/reimport with their characters intact, and an unnamed room shows a usable name built from its members instead of appearing blank.
+    Keep room names across restarts and devices, and see a useful name for rooms that have none.
   </feature>
   <feature version="1.0.1" issue="FC #907" icon="devices" title="Room Read Status Sync">
-    Accurate read status tracking across all devices.
+    Keep your read markers in sync across all of your devices.
   </feature>
   <feature version="1.0.1" issue="FC #728" icon="topic" title="Room State Persistence">
-    Room state is maintained when reopening; user remains joined without notice.
+    Reopen a room and find your place kept, still joined and without a join prompt.
   </feature>
   <feature version="1.0.1" issue="FC #38" icon="notifications" title="Room Upgrade Tombstone Handling">
-    Automatically transition to upgraded room version; understand unknown room versions.
+    Follow a room upgrade to its new version automatically, with old versions explained instead of broken.
   </feature>
   <feature version="1.0.1" issue="FC #1826" icon="topic" title="Sort Rooms By Activity">
-    Easily identify which rooms have recent activity.
+    Sort rooms by their latest message to see what is active.
   </feature>
   <feature version="1.0.1" issue="FC #93" icon="topic" title="Space Chat And Navigation">
-    Move between a space, a room inside it, and the space's own chat without losing scroll position or landing on a blank screen, and see at a glance whether the current screen is a space or a room.
+    Move between a space, its rooms and its own chat without losing your place or hitting a blank screen.
   </feature>
   <feature version="1.0.1" issue="FC #142" icon="topic" title="Space List Discovery Display Refresh">
-    Quickly discover and see all joined spaces; see room updates when spaces or rooms change.
+    See all your joined spaces and watch them update as rooms and spaces change.
   </feature>
   <feature version="1.0.1" issue="FC #940" icon="topic" title="Space Permissions Moderation">
-    Prevent unauthorized users from creating new rooms and spaces.
+    Keep control over who is allowed to create new rooms and spaces.
   </feature>
   <feature version="1.0.1" issue="FC #2378" icon="topic" title="Space Preview Room Updates">
-    See up-to-date information about space metadata and contents.
+    Preview a space with its name and member-room icons kept up to date.
   </feature>
   <feature version="1.0.1" issue="FC #153" icon="topic" title="Space Restricted Rooms">
-    View and participate in rooms that belong exclusively to their space.
+    Open and take part in rooms that belong to a space you are in.
   </feature>
   <feature version="1.0.1" issue="FC #1955" icon="topic" title="Space Scroll Tooltip Interaction">
-    Tooltips don't interfere with scrolling or selecting items.
+    Scroll and pick items in the spaces list without tooltips getting in the way.
   </feature>
   <feature version="1.0.1" issue="FC #6" icon="topic" title="Space Unread Indicators">
-    Quickly identify which spaces have unread messages.
+    Spot which spaces have unread messages at a glance.
+  </feature>
+  <feature version="1.0.1" issue="FC #1986" icon="topic" title="Spaces Sidebar Route Coverage">
+    Keep the spaces sidebar visible throughout the app, not just on a few screens.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="topic" title="Story Room Type Detection">
+    Have a room created with a custom type still recognised as that type by every member.
   </feature>
   <feature version="1.0.1" issue="FC #1775" icon="topic" title="Suggest Rooms In Spaces">
-    Recommend important rooms to space members.
+    Mark important rooms as suggested so space members can find them.
   </feature>
   <feature version="1.0.1" issue="FC #26" icon="delete_outline" title="Text Input Accessibility">
-    Efficiently delete words and move cursor using standard shortcuts.
+    Edit text quickly with standard keyboard shortcuts for deleting words and moving the cursor.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="topic" title="Unnamed Room Fallback Reflects Real Membership">
+    See a room with no name labelled by its actual members, never as &quot;Empty Room&quot;.
   </feature>
   <feature version="1.0.1" issue="FC #34" icon="topic" title="User Profile Display Names">
-    The registered display name, including its spaces, appears intact on the user's own profile and to other members in a room, with no truncation or corrupted characters.
+    Keep multi-word display names intact for you and for everyone who sees you.
   </feature>
   <feature version="1.0.1" issue="FC #291" icon="topic" title="Whitespace Trim Chat Overview">
-    Cleaner, more compact chat list display.
+    See a tidier, more compact chat list with no wasted space.
   </feature>
   <feature version="1.0.1" issue="FC #2766" icon="dark_mode" title="Amoled Theme Variant">
-    AMOLED-optimized theme variant is available for use on OLED displays.
+    Pick a true-black AMOLED theme that saves power on OLED screens.
   </feature>
   <feature version="1.0.1" issue="FC #207" icon="topic" title="App Lock Theme Compliance">
-    App lock screens obey and display with the configured theme settings.
+    Use app lock with PIN or biometrics and have it obey your theme.
   </feature>
   <feature version="1.0.1" issue="FC #2453" icon="devices" title="App Switcher Privacy Display">
-    App content is hidden from the app switcher preview to protect privacy.
+    Switch apps and see hidden content in the app switcher preview for privacy.
   </feature>
   <feature version="1.0.1" issue="FC #618" icon="palette" title="Avatar Display Customization">
-    Can hide their profile picture in chat settings and resize the chat avatar on the chat screen.
+    Hide your profile picture in chats or resize avatars on the chat screen.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="dark_mode" title="Bubble Color Theme Extension Has No Callers">
+    See message bubbles painted with one consistent color scheme that matches your chosen theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #3120" icon="dark_mode" title="Complete Formal Wcag Audit">
+    Rely on the app meeting WCAG accessibility criteria for contrast, structure and announcements.
   </feature>
   <feature version="1.0.1" issue="FC #7" icon="dark_mode" title="Custom Accent Color">
-    Their chosen accent color shows up in buttons, highlights, and other interactive elements throughout the app, and each subsequent color change takes effect the same way.
+    Pick a custom accent color that shows up in buttons and highlights across the app.
   </feature>
   <feature version="1.0.1" issue="FC #1572" icon="dark_mode" title="Custom Theme Configuration">
-    User can customize app appearance via theme file configuration and sub-theme variants.
+    Choose sub-theme variants and theme-file settings to tune how the app looks.
   </feature>
   <feature version="1.0.1" issue="FC #80" icon="dark_mode" title="Dark Gray Theme Variant">
-    Choose from multiple dark theme variants, including a dark gray option alongside pure black.
+    Choose from multiple dark theme variants, including dark gray alongside pure black.
   </feature>
   <feature version="1.0.1" issue="FC #59" icon="dark_mode" title="Dark Theme Navigation Bar">
-    Bottom navigation bar respects and displays in dark theme colors.
+    Use dark theme on EMUI with the bottom navigation bar respecting the dark colors.
   </feature>
   <feature version="1.0.1" issue="FC #32" icon="dark_mode" title="Dark Theme Rendering">
-    Dark theme renders with sufficient contrast and visibility, proper colors on all platforms, and theme switching works without errors.
+    Switch between light and dark themes with correct colors and no errors on all platforms.
   </feature>
   <feature version="1.0.1" issue="FC #615" icon="palette" title="Hide State Events Persistence">
-    Setting choice persists across app restarts.
+    Toggle 'hide unimportant state events' and have the choice persist across restarts.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="palette" title="Interactive Control Addressable By Label">
+    Reach every button and control by its spoken name instead of guessing a position.
   </feature>
   <feature version="1.0.1" issue="FC #155" icon="dark_mode" title="Lock Screen Theme Adherence">
-    Lock screen displays with the selected app theme colors and styling.
+    See the lock screen styled with your chosen theme colors.
   </feature>
   <feature version="1.0.1" issue="FC #2254" icon="palette" title="Match Menu Icons To Actions">
-    Each menu action's icon visually matches what the action does, so a notable action like leaving a room is not paired with an unrelated or misleading icon.
+    Trust that every menu icon matches the action next to it, including leaving a room.
   </feature>
   <feature version="1.0.1" issue="FC #107" icon="dark_mode" title="Material You Dynamic Theming">
-    App respects Material You dynamic color theming and displays with system-generated accent colors.
+    Match the app's colors to your Android 12+ wallpaper with Material You dynamic theming.
   </feature>
   <feature version="1.0.1" issue="FC #1968" icon="palette" title="Modal State After Room Kick">
-    Details page closes automatically when user is kicked or is no longer a room member.
+    Have an open room details page close itself automatically when you are removed from the room.
   </feature>
   <feature version="1.0.1" issue="FC #511" icon="devices" title="Multi Account Orientation Reset">
-    The app's layout reorients for the new screen orientation, and the previously selected non-primary account stays selected afterward.
+    Rotate the screen and keep your selected account and layout intact.
   </feature>
   <feature version="1.0.1" issue="FC #136" icon="palette" title="Rendering Performance Optimization">
-    App startup is fast, with no long blocking delay before a usable screen appears.
+    Launch the app fast with no long blocking delay before a usable screen.
   </feature>
   <feature version="1.0.1" issue="FC #23" icon="palette" title="Room List Visual Improvements">
-    Room list displays with appealing and polished visual styling, supporting collapsible favorites and sidebar resizing.
+    See a polished room list with collapsible favorites and sidebar resizing.
   </feature>
   <feature version="1.0.1" issue="FC #274" icon="palette" title="Scroll Visualization">
-    Scroll position visualization is clear and visible while scrolling through content.
+    Keep track of your position while scrolling through stories and carousels.
   </feature>
   <feature version="1.0.1" issue="FC #58" icon="dark_mode" title="Scrollbar Styling">
-    Scrollbar appearance matches and adapts to the current theme.
+    See scrollbars that match the current theme as you scroll.
   </feature>
   <feature version="1.0.1" issue="FC #726" icon="dark_mode" title="System Buttons Status Bar Theming">
-    System buttons and status bar display with correct dark theme colors.
+    See correct dark theme colors in the Android system buttons and status bar.
   </feature>
   <feature version="1.0.1" issue="FC #140" icon="dark_mode" title="System Theme Detection Windows">
-    App automatically applies the system theme preference when launched.
+    Switch system theme to light or dark on Windows and have the app follow automatically.
   </feature>
   <feature version="1.0.1" issue="FC #3302" icon="language" title="Text Direction Rendering">
-    Arabic, Hebrew, and Farsi messages display right-to-left and Latin-script messages display left-to-right, with mixed RTL/LTR content in the same message keeping each script's own direction and no stray or overlapping glyphs.
+    Read Arabic, Hebrew and Farsi right-to-left while Latin text stays left-to-right, even mixed in one message.
   </feature>
   <feature version="1.0.1" issue="FC #503" icon="dark_mode" title="Theme Aware Ui Elements">
-    All UI elements adapt to light and dark themes with consistent colors and styling.
+    See menus, dialogs and every control follow the light or dark theme you pick.
   </feature>
   <feature version="1.0.1" issue="FC #727" icon="palette" title="Transparent Avatar Background Rendering">
-    Transparent areas render without unwanted or incorrectly colored backgrounds.
+    View transparent areas in avatars and channels without unwanted background colors.
   </feature>
   <feature version="1.0.1" issue="FC #56" icon="palette" title="Transparent Navbar Variant">
-    App supports transparent navigation bar display as a UI variant.
+    See a transparent Android navigation bar that blends with the app's theme.
   </feature>
   <feature version="1.0.1" issue="FC #188" icon="palette" title="Typography Consistency">
-    All text renders with consistent, readable typography using the intended fonts at appropriate sizes.
+    Read messages, code blocks, and UI text with consistent, readable typography.
   </feature>
   <feature version="1.0.1" issue="FC #47" icon="palette" title="Ui Scaling And Sizing">
-    UI elements scale responsively to display size and remain readable and usable on all screen densities, and the vertical space between messages can be tightened so more of the conversation fits on screen.
+    Use the app on high-DPI displays, large monitors, or tablets with responsive scaling.
+  </feature>
+  <feature version="1.0.1" issue="FC #3120" icon="dark_mode" title="Wcag Contrast Met">
+    Read message bubbles and muted captions clearly, with contrast that meets WCAG AA in every theme.
+  </feature>
+  <feature version="1.0.1" issue="FC #3120" icon="dark_mode" title="Wcag Headings And Live Regions Met">
+    Have screen titles announced as headings and changing status text read aloud automatically.
   </feature>
   <feature version="1.0.1" issue="FC #3120" icon="palette" title="Web Accessibility Compliance">
-    Interactive elements are keyboard-operable, screen-reader-labeled, and show a visible focus indicator.
+    Navigate the app with keyboard, screen reader, or focus with visible focus indicators.
   </feature>
   <feature version="1.0.1" issue="FC #51" icon="dark_mode" title="White Flash Dark Theme">
-    App starts without displaying a white flash or light screen before applying dark theme.
+    Launch in dark mode without a white flash before the theme applies.
   </feature>
   <feature version="1.0.1" issue="FC #2118" icon="palette" title="Window Default Aspect Ratio">
-    Window opens with a 16:9 aspect ratio by default.
+    Open the desktop app and get a 16:9 window by default.
   </feature>
 </module>

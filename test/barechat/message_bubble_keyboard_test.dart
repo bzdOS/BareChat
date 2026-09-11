@@ -511,7 +511,16 @@ void main() {
       await tester.pumpWidget(routedBubble(event('img1', msgType: 'm.image')));
       await tester.pumpAndSettle();
 
-      final imageArea = find.bySemanticsLabel('View full image');
+      // REQ-THEME-037: this is the one Tab stop for what's visually one
+      // image (the outer long-press "save image" GestureDetector and the
+      // inner tap/double-tap InkWell were deliberately kept as a single
+      // focusable control, see REQ-THEME-019's own reasoning) — it now also
+      // carries a real label for its long-press action (previously
+      // undiscoverable by any label-based finder, the exact class of defect
+      // REQ-THEME-037 covers), which merges onto this same node ahead of
+      // "View full image" rather than replacing it, so an exact-string match
+      // no longer applies to the combined label.
+      final imageArea = find.bySemanticsLabel(RegExp('View full image'));
       expect(imageArea, findsOneWidget);
       expect(await tabUntilFocusedWithin(tester, imageArea), isTrue);
 

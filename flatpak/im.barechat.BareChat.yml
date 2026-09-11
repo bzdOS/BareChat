@@ -4,35 +4,34 @@
 
 # Flatpak manifest for BareChat (Linux desktop).
 #
-# STATUS: basic / locally-buildable, NOT yet Flathub-submission-ready.
+# STATUS: the build step is now offline-capable (see below) -- the specific
+# gap Flathub's "no network access during build" requirement used to block
+# this on. What's still open, tracked as REQ-PLAT-009 in this project's own
+# requirements/audit/platform.xml, is functional: SSO login, and sending/
+# receiving audio messages and emoji, have not been exercised inside a real
+# Flatpak sandbox, and this manifest has never been run end-to-end through
+# flatpak-builder in --sandbox mode (this environment has flatpak-builder
+# installed and `--show-manifest` validates clean, but installing the actual
+# org.freedesktop.Platform/Sdk 24.08 runtime and completing a real build was
+# not attempted -- see REQ-PLAT-060's own gap text for exactly why). Treat
+# this manifest as "should build and run offline", not yet "confirmed to".
 #
-# Flathub requires the build step to run fully offline (no network access once
-# `flatpak-builder` starts building `barechat`), which means every Dart pub
-# package and every Rust crate this app depends on has to be vendored ahead of
-# time and declared as its own <module>/source in this manifest — typically via
-# flatpak-builder-tools' `flatpak-flutter` and `flatpak-cargo-generator.py`
-# helpers. That vendoring pass hasn't been done: it's a separate, materially
-# larger task from writing this manifest.
+# Every Dart pub package (pubspec.lock) and Rust crate
+# (native/barechat_core/Cargo.lock) this build resolves is vendored as a
+# content-hash-verified Flatpak source under flatpak/vendor/ -- see that
+# directory's generate.sh for exactly how, and how to refresh it when a
+# dependency changes. Nothing in the build-commands below reaches the
+# network; `--share=network` in finish-args is a RUNTIME permission only
+# (Matrix connectivity, media, SSO redirect), unused during the build.
 #
-# What this manifest actually does instead: it runs the project's own existing
-# build (`flutter build linux --release`, which itself invokes `cargo build`
-# for native/barechat_core via the flutter_rust_bridge-style build hook already
-# used by this repo) *with network access*, then installs the resulting
-# bundle into the Flatpak sandbox. That is enough to produce a working local
-# .flatpak for direct distribution (e.g. attached to a GitHub release), but
-# `flatpak-builder --require-changes-only` / Flathub's own build servers will
-# reject it as written, because BUILD_ONLINE_ACCESS-dependent steps aren't
-# permitted there.
-#
-# To actually build this (network-enabled, local only):
+# To actually build this locally:
+#   flatpak install flathub org.freedesktop.Platform//24.08 \
+#     org.freedesktop.Sdk//24.08
 #   flatpak-builder --user --install --force-clean build-dir \
 #     flatpak/im.barechat.BareChat.yml
-#
-# Requires flatpak-builder and the freedesktop 24.08 SDK/Platform installed
-# (`flatpak install flathub org.freedesktop.Platform//24.08
-#   org.freedesktop.Sdk//24.08`). Not verified end-to-end in this environment
-# (flatpak-builder isn't installed here) — verify on a machine that has it
-# before relying on this.
+# Add `--sandbox` (flatpak-builder >= 1.2) to additionally confirm no network
+# access is reached during the build, matching what Flathub's own build
+# servers enforce.
 
 app-id: im.barechat.BareChat
 runtime: org.freedesktop.Platform
@@ -55,13 +54,29 @@ modules:
   - name: barechat
     buildsystem: simple
 
-    # NOT offline-reproducible — see the module-level note above. This shells
-    # out to the repo's normal build (network access for `flutter pub get` /
-    # `cargo build` dependency downloads happens here, same as any local dev
-    # build), then stages the resulting bundle for Flatpak to install.
+    build-options:
+      env:
+        # Where flatpak-builder stages the vendored pub-cache/cargo sources
+        # declared below (paths inside flatpak/vendor/*.json use the matching
+        # `.pub-cache/...` / `cargo/vendor/...` `dest`s, both relative to this
+        # module's build root) -- pointing PUB_CACHE/CARGO_HOME here is what
+        # makes `flutter pub get --offline` / `cargo build` resolve from them
+        # instead of reaching for the network.
+        PUB_CACHE: /run/build/barechat/.pub-cache
+        CARGO_HOME: /run/build/barechat/cargo
+        CARGO_NET_OFFLINE: 'true'
+
     build-commands:
-      - flutter pub get
-      - flutter build linux --release
+      # native/barechat_core/Cargo.lock is deliberately NOT committed at that
+      # path (this repo's .gitignore excludes every `*.lock` except
+      # `pubspec.lock` -- see its own comment on why: unpinned Rust deps are
+      # intentionally re-resolved to "latest compatible" for normal dev/CI
+      # builds). For a reproducible *offline* build, `cargo build --offline`
+      # instead needs the exact lockfile flatpak/vendor/cargo-sources.json
+      # was generated from, staged back into place here.
+      - cp flatpak/vendor/barechat_core-Cargo.lock native/barechat_core/Cargo.lock
+      - flutter pub get --offline
+      - flutter build linux --release --no-pub
       # `flutter build linux` names the per-arch output dir after the *target*
       # arch (x64 or arm64), not always the host's `uname -m` spelling — glob
       # for it rather than hardcoding one, since this manifest builds for both
@@ -85,3 +100,9 @@ modules:
     sources:
       - type: dir
         path: ..
+      # Every Dart pub package / Rust crate this build needs, vendored as
+      # content-hash-verified archive sources -- see flatpak/vendor/generate.sh
+      # for how these are produced and kept reproducible from this project's
+      # own committed pubspec.lock and flatpak/vendor/barechat_core-Cargo.lock.
+      - vendor/pubspec-sources.json
+      - vendor/cargo-sources.json

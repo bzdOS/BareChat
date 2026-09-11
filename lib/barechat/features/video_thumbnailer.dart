@@ -9,10 +9,13 @@
 ///
 /// `video_thumbnail` only ships native code for Android and iOS; on other
 /// platforms (and on any device where extraction fails for any reason —
-/// corrupt file, unsupported codec, no plugin registered) [extractVideoThumbnail]
-/// fails soft and returns null so the caller can still send the video
-/// without a poster frame, mirroring [ExifStripper.strip]'s null-on-failure
-/// convention.
+/// corrupt file, unsupported codec, no plugin registered) it fails, and
+/// [extractVideoThumbnail] falls back to shelling out to a system `ffmpeg`
+/// binary (REQ-MEDIA-040) if one happens to be on PATH — real extraction,
+/// not bundled, so it only helps desktop installs that already have ffmpeg
+/// available. If that also isn't possible, this fails soft and returns null
+/// so the caller can still send the video without a poster frame, mirroring
+/// [ExifStripper.strip]'s null-on-failure convention.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -55,14 +58,33 @@ Future<VideoThumbnailResult?> extractVideoThumbnail(
   int maxWidth = 480,
   int quality = 70,
 }) async {
+  Uint8List? bytes;
   try {
-    final bytes = await vt.VideoThumbnail.thumbnailData(
+    bytes = await vt.VideoThumbnail.thumbnailData(
       video: videoPath,
       imageFormat: vt.ImageFormat.JPEG,
       maxWidth: maxWidth,
       quality: quality,
     );
-    if (bytes == null || bytes.isEmpty) return null;
+  } catch (_) {
+    bytes = null;
+  }
+  final decoded = await _decodeThumbnailBytes(bytes);
+  if (decoded != null) return decoded;
+  // `video_thumbnail` has no Linux/Windows/macOS platform implementation at
+  // all (throws MissingPluginException there, or on some hosts just returns
+  // null) — try a system `ffmpeg` binary as a fallback so desktop installs
+  // that already have one on PATH still get a real poster frame.
+  return _extractViaSystemFfmpeg(videoPath, maxWidth: maxWidth, quality: quality);
+}
+
+/// Decode raw image bytes (from either extraction path) and read back the
+/// dimensions the codec actually decoded, rather than trusting anything the
+/// extractor claims — a corrupt or truncated file can produce bytes that
+/// aren't a valid image at all, which must also fail soft to null.
+Future<VideoThumbnailResult?> _decodeThumbnailBytes(Uint8List? bytes) async {
+  if (bytes == null || bytes.isEmpty) return null;
+  try {
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
     final width = frame.image.width;
@@ -77,6 +99,62 @@ Future<VideoThumbnailResult?> extractVideoThumbnail(
       height: height,
     );
   } catch (_) {
+    return null;
+  }
+}
+
+/// Extract a single JPEG frame by piping `ffmpeg`'s stdout directly (no
+/// temp file), scaled down to [maxWidth] (never upscaled). Only attempted
+/// on desktop platforms where dart:io Process is meaningful; returns null
+/// on web, on mobile, when ffmpeg isn't on PATH, on a corrupt/empty input,
+/// or if the process doesn't finish within a short timeout — matching
+/// [extractVideoThumbnail]'s existing "never throw, just no thumbnail"
+/// contract.
+Future<VideoThumbnailResult?> _extractViaSystemFfmpeg(
+  String videoPath, {
+  required int maxWidth,
+  required int quality,
+}) async {
+  if (kIsWeb) return null;
+  if (!(Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
+    return null;
+  }
+  Process? process;
+  try {
+    // ffmpeg's mjpeg quality scale is inverted (2=best, 31=worst) versus
+    // the 0-100 "higher is better" `quality` this function takes.
+    final qv = (2 + (100 - quality.clamp(0, 100)) * 29 / 100).round().clamp(2, 31);
+    process = await Process.start('ffmpeg', [
+      '-v', 'error',
+      '-y',
+      '-i', videoPath,
+      '-frames:v', '1',
+      '-vf', "scale='min(iw,$maxWidth)':-2",
+      '-q:v', '$qv',
+      '-f', 'image2pipe',
+      '-vcodec', 'mjpeg',
+      'pipe:1',
+    ]);
+    await process.stdin.close();
+    final stdoutFuture = process.stdout.expand((chunk) => chunk).toList();
+    // Drain stderr concurrently so ffmpeg never blocks on a full pipe if it
+    // has a lot to say (e.g. about a truly malformed input).
+    final stderrDrain = process.stderr.drain<void>();
+    final exitCode = await process.exitCode.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {
+        process?.kill();
+        return -1;
+      },
+    );
+    await stderrDrain;
+    if (exitCode != 0) return null;
+    final bytes = await stdoutFuture;
+    if (bytes.isEmpty) return null;
+    return _decodeThumbnailBytes(Uint8List.fromList(bytes));
+  } catch (_) {
+    // ffmpeg not on PATH (ProcessException), or any other unexpected
+    // failure — same "no thumbnail" outcome as every other failure mode.
     return null;
   }
 }

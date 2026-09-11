@@ -20,6 +20,8 @@
 //  - BCSpacesRailShell's own setting+width gate, mirroring
 //    adaptive_chat_shell_test.dart's conventions for the analogous
 //    room-list sidebar.
+import 'dart:async';
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -47,11 +49,17 @@ void main() {
   BCRoom room(String id, {String? name, int notificationCount = 0, bool hasNewMessages = false}) =>
       BCRoom(id, name: name ?? id, notificationCount: notificationCount, hasNewMessages: hasNewMessages);
 
-  Widget sidebarOf(List<BCRoom> rooms, {Map<String, void Function(GoRouterState)>? onNav}) {
+  Widget sidebarOf(
+    List<BCRoom> rooms, {
+    Map<String, void Function(GoRouterState)>? onNav,
+    Future<List<BCSpaceChild>> Function(String spaceId)? childOrderFetcher,
+  }) {
     final router = GoRouter(initialLocation: '/', routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => Scaffold(body: BCSpacesSidebar(rooms: rooms)),
+        builder: (context, state) => Scaffold(
+          body: BCSpacesSidebar(rooms: rooms, childOrderFetcher: childOrderFetcher),
+        ),
       ),
       GoRoute(
         path: '/bc/rooms/:roomid',
@@ -132,6 +140,48 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('spaces-sidebar-toggle-!child:s')));
       await tester.pump();
       expect(find.text('Grandchild Room'), findsOneWidget);
+    });
+
+    // covers: REQ-ROOM-036 (depth clause)
+    testWidgets('renders correctly 4 levels deep, not just the original 2 '
+        '(REQ-ROOM-036: `_buildNode` recurses with no depth cap in code, but '
+        'was only ever exercised to 2 levels before this)', (tester) async {
+      final rooms = [
+        space('!l1:s', name: 'Level 1', children: ['!l2:s']),
+        space('!l2:s', name: 'Level 2', children: ['!l3:s']),
+        space('!l3:s', name: 'Level 3', children: ['!l4:s']),
+        space('!l4:s', name: 'Level 4', children: ['!leafroom:s']),
+        room('!leafroom:s', name: 'Leaf Room'),
+      ];
+      await tester.pumpWidget(sidebarOf(rooms));
+      await tester.pump();
+
+      for (final id in ['!l1:s', '!l2:s', '!l3:s', '!l4:s']) {
+        await tester.tap(find.byKey(ValueKey('spaces-sidebar-toggle-$id')));
+        await tester.pump();
+      }
+
+      // Every level actually rendered on the way down, and the leaf room 4
+      // levels below the root is reachable and visible.
+      expect(find.text('Level 2'), findsOneWidget);
+      expect(find.text('Level 3'), findsOneWidget);
+      expect(find.text('Level 4'), findsOneWidget);
+      expect(find.text('Leaf Room'), findsOneWidget);
+
+      // Indentation actually increases monotonically with depth (not just
+      // "present somewhere") — each level's row starts further right than
+      // its parent's, via the same Padding(EdgeInsets.fromLTRB(8 + depth*16,
+      // ...)) this widget already uses.
+      double leftOf(String text) => tester.getTopLeft(find.text(text)).dx;
+      final l1Left = leftOf('Level 1');
+      final l2Left = leftOf('Level 2');
+      final l3Left = leftOf('Level 3');
+      final l4Left = leftOf('Level 4');
+      final leafLeft = leftOf('Leaf Room');
+      expect(l2Left, greaterThan(l1Left));
+      expect(l3Left, greaterThan(l2Left));
+      expect(l4Left, greaterThan(l3Left));
+      expect(leafLeft, greaterThan(l4Left));
     });
 
     testWidgets('collapsing hides children again', (tester) async {
@@ -236,6 +286,134 @@ void main() {
     });
   });
 
+  // covers: REQ-ROOM-036 (ordering clause)
+  group('BCSpacesSidebar: respects admin-set m.space.child order (REQ-ROOM-036)', () {
+    // Real out-of-sync-order fixture: [BCRoom.spaceChildren] (the plain
+    // synced id list `_buildNode` used to render directly, unordered) lists
+    // Zebra before Apple before Mango — but the space admin set a real
+    // `order` field putting Mango first, Apple second, Zebra last. Only
+    // once `childOrderFetcher` (the same `barechat_get_space_children` call
+    // space_browser.dart already makes) resolves should the tree reorder to
+    // match the admin's `order`, not the arbitrary sync order.
+    testWidgets('reorders children to the admin-set order once the fetch resolves, '
+        'not the arbitrary sync order they came in', (tester) async {
+      final rooms = [
+        space('!parent:s', name: 'Parent Space', children: ['!zebra:s', '!apple:s', '!mango:s']),
+        room('!zebra:s', name: 'Zebra Room'),
+        room('!apple:s', name: 'Apple Room'),
+        room('!mango:s', name: 'Mango Room'),
+      ];
+      await tester.pumpWidget(sidebarOf(
+        rooms,
+        childOrderFetcher: (spaceId) async {
+          expect(spaceId, '!parent:s');
+          return const [
+            BCSpaceChild(roomId: '!mango:s', order: '0'),
+            BCSpaceChild(roomId: '!apple:s', order: '1'),
+            BCSpaceChild(roomId: '!zebra:s', order: '2'),
+          ];
+        },
+      ));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')));
+      // One pump runs the tap's setState (expand) and starts the fetch;
+      // the fetch's own `await` needs a further pump to flush the
+      // microtask that delivers its result and `setState`s again.
+      await tester.pump();
+      await tester.pump();
+
+      double topOf(String text) => tester.getTopLeft(find.text(text)).dy;
+      final mangoTop = topOf('Mango Room');
+      final appleTop = topOf('Apple Room');
+      final zebraTop = topOf('Zebra Room');
+      expect(mangoTop, lessThan(appleTop),
+          reason: 'admin order puts Mango before Apple, opposite of sync order');
+      expect(appleTop, lessThan(zebraTop),
+          reason: 'admin order puts Apple before Zebra, opposite of sync order');
+    });
+
+    testWidgets('before the fetch resolves, falls back to the plain sync order '
+        '(never blocks the tree from rendering)', (tester) async {
+      final rooms = [
+        space('!parent:s', name: 'Parent Space', children: ['!zebra:s', '!apple:s']),
+        room('!zebra:s', name: 'Zebra Room'),
+        room('!apple:s', name: 'Apple Room'),
+      ];
+      final fetchStarted = Completer<void>();
+      await tester.pumpWidget(sidebarOf(
+        rooms,
+        childOrderFetcher: (spaceId) {
+          fetchStarted.complete();
+          return Completer<List<BCSpaceChild>>().future; // never resolves
+        },
+      ));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')));
+      await tester.pump();
+      expect(fetchStarted.isCompleted, isTrue);
+
+      // Sync order (Zebra, then Apple) unchanged — no crash/hang waiting on
+      // a fetch that never comes back.
+      expect(tester.getTopLeft(find.text('Zebra Room')).dy,
+          lessThan(tester.getTopLeft(find.text('Apple Room')).dy));
+    });
+
+    testWidgets('a failed order fetch is swallowed, keeping the sync-order fallback', (tester) async {
+      final rooms = [
+        space('!parent:s', name: 'Parent Space', children: ['!zebra:s', '!apple:s']),
+        room('!zebra:s', name: 'Zebra Room'),
+        room('!apple:s', name: 'Apple Room'),
+      ];
+      await tester.pumpWidget(sidebarOf(
+        rooms,
+        childOrderFetcher: (spaceId) async => throw Exception('offline'),
+      ));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')));
+      await tester.pump();
+      await tester.pump();
+
+      // Still rendered (no crash propagated from the failed fetch), still
+      // in sync order.
+      expect(find.text('Zebra Room'), findsOneWidget);
+      expect(find.text('Apple Room'), findsOneWidget);
+    });
+
+    testWidgets('a child present locally but missing from a partial order response '
+        'still renders, appended after the known-order ones', (tester) async {
+      final rooms = [
+        space('!parent:s', name: 'Parent Space', children: ['!zebra:s', '!apple:s', '!newroom:s']),
+        room('!zebra:s', name: 'Zebra Room'),
+        room('!apple:s', name: 'Apple Room'),
+        room('!newroom:s', name: 'Brand New Room'),
+      ];
+      await tester.pumpWidget(sidebarOf(
+        rooms,
+        // The fetch raced a very recently-added child: it only knows about
+        // the original two.
+        childOrderFetcher: (spaceId) async => const [
+          BCSpaceChild(roomId: '!apple:s', order: '0'),
+          BCSpaceChild(roomId: '!zebra:s', order: '1'),
+        ],
+      ));
+      await tester.pump();
+
+      await tester.tap(find.byKey(const ValueKey('spaces-sidebar-toggle-!parent:s')));
+      await tester.pump();
+      await tester.pump();
+
+      // Known order applied (Apple before Zebra, reversing sync order)...
+      expect(tester.getTopLeft(find.text('Apple Room')).dy,
+          lessThan(tester.getTopLeft(find.text('Zebra Room')).dy));
+      // ...and the one missing from the fetch response still shows up,
+      // rather than silently disappearing from the tree.
+      expect(find.text('Brand New Room'), findsOneWidget);
+    });
+  });
+
   group('BCSpacesSidebar: cycle safety', () {
     testWidgets('a space listing itself as its own child does not hang or crash '
         '(known v1 edge case: spaceChildRoomIds — reused as-is from room_store.dart '
@@ -274,6 +452,12 @@ void main() {
   group('BCSpacesRailShell', () {
     setUp(() async {
       await AppState().setBool('spacesSidebar', false);
+      // AppState() is a process-wide singleton whose in-memory `_doubles`
+      // cache isn't reset by `SharedPreferences.setMockInitialValues` alone
+      // — reset the resize target explicitly so each test starts from a
+      // known width regardless of what an earlier test in this file left it
+      // at (same precaution as adaptive_chat_shell_test.dart's own setUp).
+      await AppState().setDouble('spacesSidebarWidth', BCSpacesRailShell.defaultRailWidth);
     });
 
     Future<void> pump(WidgetTester tester, {required bool enabled, required Size size}) async {
@@ -315,7 +499,7 @@ void main() {
       expect(find.byKey(const Key('rail-content')), findsOneWidget);
       expect(
         tester.getSize(find.byKey(const Key('rail-content'))).width,
-        BCSpacesRailShell.railWidth,
+        BCSpacesRailShell.defaultRailWidth,
       );
     });
 
@@ -329,6 +513,94 @@ void main() {
       await pump(tester, enabled: true, size: Size(BCSpacesRailShell.wideBreakpoint - 1, 900));
 
       expect(find.byKey(const Key('rail-content')), findsNothing);
+    });
+
+    // REQ-ROOM-036: the divider is itself a drag handle, mirroring
+    // AdaptiveChatShell/REQ-THEME-006's own resize mechanism for the
+    // room-list sidebar.
+    // covers: REQ-ROOM-036 (resize clause)
+    group('drag-resize (REQ-ROOM-036)', () {
+      testWidgets('defaults to the persisted/default spacesSidebarWidth (220px)', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+        expect(tester.getSize(find.byKey(const Key('rail-content'))).width, 220);
+      });
+
+      testWidgets('dragging the divider right widens the rail live, and the '
+          'chosen width persists to AppState.spacesSidebarWidth once the drag ends', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+
+        await tester.drag(find.byKey(const Key('spaces-rail-resize-handle')), const Offset(50, 0));
+        await tester.pump();
+
+        expect(tester.getSize(find.byKey(const Key('rail-content'))).width, 270);
+        // Persisted (not just a live drag value that would snap back on a
+        // fresh mount) — verified via the real AppState().doubleOf, the
+        // same getter BCSpacesRailShell itself reads.
+        expect(AppState().doubleOf('spacesSidebarWidth'), 270);
+      });
+
+      testWidgets('dragging left narrows the rail', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+
+        await tester.drag(find.byKey(const Key('spaces-rail-resize-handle')), const Offset(-40, 0));
+        await tester.pump();
+
+        expect(tester.getSize(find.byKey(const Key('rail-content'))).width, 180);
+        expect(AppState().doubleOf('spacesSidebarWidth'), 180);
+      });
+
+      testWidgets('cannot be dragged narrower than minRailWidth', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+
+        await tester.drag(find.byKey(const Key('spaces-rail-resize-handle')), const Offset(-500, 0));
+        await tester.pump();
+
+        expect(tester.getSize(find.byKey(const Key('rail-content'))).width, BCSpacesRailShell.minRailWidth);
+      });
+
+      testWidgets('cannot be dragged wider than maxRailWidth', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+
+        await tester.drag(find.byKey(const Key('spaces-rail-resize-handle')), const Offset(500, 0));
+        await tester.pump();
+
+        expect(tester.getSize(find.byKey(const Key('rail-content'))).width, BCSpacesRailShell.maxRailWidth);
+      });
+
+      testWidgets('a fresh BCSpacesRailShell reflects a previously-persisted '
+          'spacesSidebarWidth on the very first frame (survives "restart")', (tester) async {
+        await AppState().setDouble('spacesSidebarWidth', 280);
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+
+        expect(tester.getSize(find.byKey(const Key('rail-content'))).width, 280);
+      });
+    });
+
+    // REQ-ROOM-036 (verify clause: "the sidebar can be resized or collapsed
+    // to icons-only" — see BCSpacesRailShell's own doc comment for why this
+    // follows AdaptiveChatShell's real precedent, a full hide, rather than
+    // inventing an icons-only mode nothing else in this app has).
+    // covers: REQ-ROOM-036 (collapse clause)
+    group('in-context collapse affordance (REQ-ROOM-036)', () {
+      testWidgets('tapping it turns off the persisted spacesSidebar setting, hiding the rail', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('spaces-rail-collapse-button')));
+        await tester.pump();
+
+        expect(find.byKey(const Key('rail-content')), findsNothing);
+        expect(find.byKey(const Key('chat-content')), findsOneWidget);
+        expect(AppState().boolOf('spacesSidebar'), isFalse);
+      });
+
+      testWidgets('meets the 48x48 minimum touch target size', (tester) async {
+        await pump(tester, enabled: true, size: const Size(1600, 900));
+
+        final size = tester.getSize(find.byKey(const Key('spaces-rail-collapse-button')));
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+      });
     });
   });
 }

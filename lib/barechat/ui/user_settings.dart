@@ -12,6 +12,7 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/features/locale_names.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
+import 'package:barechat/barechat/ui/widgets/locale_review_badge.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +43,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
   String? _displayName;
   String? _avatarUrl;
   String? _error;
+  /// REQ-MISC-030: true when [_load]'s `getOwnDisplayName()` call failed.
+  /// Distinct from `_displayName == null`, which also holds when the fetch
+  /// genuinely succeeded and the user simply has no display name set --
+  /// without this flag the two are indistinguishable to the user, and the
+  /// field is editable and saves whatever is typed, so a blank field read
+  /// as "no name" risks the user overwriting a real server-side name.
+  bool _displayNameFetchFailed = false;
 
   /// REQ-MISC-016 (MSC4133): custom profile fields (pronouns, website, ...).
   List<Map<String, String>> _customFields = [];
@@ -77,13 +85,19 @@ class BCUserSettingsState extends State<BCUserSettings> {
   Future<void> _load() async {
     try {
       String? name;
+      var fetchFailed = false;
       try {
         name = await _backend.getOwnDisplayName();
       } catch (e) {
         // A homeserver that doesn't support the display-name endpoint
         // (e.g. some non-Synapse servers returning 404/M_UNRECOGNIZED)
-        // should not prevent the rest of the Settings screen from rendering.
+        // should not prevent the rest of the Settings screen from rendering
+        // (REQ-MISC-028). But silence alone left the user with no way to
+        // tell this apart from genuinely having no display name set
+        // (REQ-MISC-030) -- record it so the field itself can show a
+        // distinguishable indicator instead of just logging.
         debugPrint('BCUserSettingsPage: getOwnDisplayName failed: $e');
+        fetchFailed = true;
       }
       String? avatar;
       try {
@@ -99,6 +113,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
       if (!mounted) return;
       setState(() {
         _displayName = name;
+        _displayNameFetchFailed = fetchFailed;
         _avatarUrl = avatar;
         if (name != null) _nameCtrl.text = name;
         _loading = false;
@@ -816,14 +831,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
+        title: Semantics(header: true, child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.account_box),
             const SizedBox(width: 8),
             Text(l10n.settings),
           ],
-        ),
+        )),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -1075,6 +1090,26 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           labelText: l10n.userSettingsDisplayNameLabel,
                           hintText: l10n.userSettingsYourDisplayNameHint,
                           border: const OutlineInputBorder(),
+                          // REQ-MISC-030: field-level indication that the
+                          // fetch failed, distinguishable from the field
+                          // genuinely being empty. Deliberately on this
+                          // field only, not a page-level banner -- that
+                          // would reintroduce the whole-page-error problem
+                          // REQ-MISC-028 fixed. The save action is left
+                          // enabled rather than disabled: saving is already
+                          // guarded against writing a blank name
+                          // (_saveDisplayName returns early on an empty
+                          // trimmed value), so the real risk is the user
+                          // mistaking "could not load" for "no name set" and
+                          // typing a replacement without knowing the
+                          // existing server-side name wasn't shown -- which
+                          // this warning addresses directly.
+                          errorText: _displayNameFetchFailed
+                              ? l10n.userSettingsDisplayNameFetchFailed
+                              : null,
+                          prefixIcon: _displayNameFetchFailed
+                              ? Icon(Icons.error_outline, color: theme.colorScheme.error)
+                              : null,
                         ),
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _saveDisplayName(),
@@ -1102,7 +1137,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
                         ),
                       ),
-                    if (_displayName == null)
+                    // REQ-MISC-030: this hint asserts the user genuinely has
+                    // no display name set, which is not known when the fetch
+                    // itself failed -- the errorText above already covers
+                    // that case, so this must not also fire and contradict it.
+                    if (_displayName == null && !_displayNameFetchFailed)
                       Padding(
                         padding: const EdgeInsets.only(left: 4),
                         child: Text(
@@ -1313,10 +1352,30 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         // translation for, not just System/English/Russian —
                         // labeled with each language's own native name so a
                         // user can find it without already reading English.
+                        // REQ-L10N-005: every locale translates 100% of the
+                        // template's keys, but that was produced by
+                        // translation agents, not reviewed by a speaker —
+                        // LocaleReviewBadge marks the ones nobody has read
+                        // yet so the picker doesn't show them identically
+                        // to a genuinely reviewed one.
                         items: [
                           DropdownMenuItem(value: 'system', child: Text(l10n.systemTheme)),
                           for (final l in L10n.supportedLocales)
-                            DropdownMenuItem(value: l.toString(), child: Text(localeNativeName(l))),
+                            DropdownMenuItem(
+                              value: l.toString(),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      localeNativeName(l),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  LocaleReviewBadge(locale: l),
+                                ],
+                              ),
+                            ),
                         ],
                         onChanged: (v) {
                           if (v != null) AppState().setLocale(v == 'system' ? '' : v);

@@ -19,6 +19,7 @@
     <actor>A user</actor>
     <action>authenticate using SSO or SAML on their homeserver</action>
     <goal>log in to their Matrix account without entering a password</goal>
+    <user_summary>Sign in through your company's SSO or SAML provider without needing a separate password.</user_summary>
     <verify>Start SSO login on a compatible homeserver (e.g., Mozilla, custom SAML provider); complete the auth flow in the browser; return to the app to find the account logged in and syncing messages.</verify>
     <issues>#72, #83, #171, #184, #204, #279, #732, #978</issues>
   </sso_saml_login_req>
@@ -26,6 +27,7 @@
     <actor>A user</actor>
     <action>log in using their Matrix username and password</action>
     <goal>access their account with password-based authentication</goal>
+    <user_summary>Sign in with just your password when that's how your account is set up.</user_summary>
     <verify>Enter username and password on the login screen; tap Next; verify the account syncs and displays the home timeline.</verify>
     <issues>#569</issues>
   </password_login_req>
@@ -33,6 +35,7 @@
     <actor>A user</actor>
     <action>specify a custom homeserver address during login or account setup</action>
     <goal>connect to a self-hosted or non-default Matrix homeserver and have the address persist across restarts</goal>
+    <user_summary>Point the app at your own homeserver and stay connected there even after you restart.</user_summary>
     <verify>On the login screen, enter a custom homeserver address (e.g., https://matrix.example.com); proceed through login; close and reopen the app; verify the homeserver address is retained and the app connects to that server.</verify>
     <issues>#42, #75, #121, #168, #554</issues>
   </configure_homeserver_req>
@@ -40,6 +43,7 @@
     <actor>A user</actor>
     <action>add and switch between multiple Matrix accounts in the same app instance</action>
     <goal>manage several accounts simultaneously without logging out and back in repeatedly, including surviving a full process kill</goal>
+    <user_summary>Add several accounts and switch between them instantly, without signing out — they all keep receiving messages, even if you close the app completely.</user_summary>
     <verify>Log in with account A; from the drawer, add account B; switch between them in the account menu; verify both remain logged in and sync independently, including a background account receiving a message while the app process is fully killed.</verify>
     <issues>#165, #166, #197, #1947</issues>
   </multi_account_management_req>
@@ -62,6 +66,7 @@
     <actor>A new user</actor>
     <action>create a new Matrix account from within the app</action>
     <goal>register a new account on a homeserver without needing external tools, with working password login immediately after</goal>
+    <user_summary>Sign up for a new account right inside the app and start chatting immediately with password login.</user_summary>
     <verify>On the login screen, tap Register; fill in username, password, and optional email; complete CAPTCHA if required; tap Create; verify the account is created, password login works, and the account is automatically syncing.</verify>
     <issues>#211, #955</issues>
   </account_registration_req>
@@ -69,6 +74,7 @@
     <actor>A user</actor>
     <action>log out or delete an account from the app</action>
     <goal>remove an account from the app; for SSO accounts, deletion should not require re-entering a password</goal>
+    <user_summary>Remove any account from the app in one tap, even SSO accounts without retyping a password.</user_summary>
     <verify>In account settings, select Logout; verify the account is removed from the app but remains on the server. For SSO accounts, delete the account without being prompted for a password.</verify>
     <issues>#159, #1479, #1721, #1831</issues>
   </logout_and_delete_account_req>
@@ -76,6 +82,7 @@
     <actor>A user</actor>
     <action>request a password reset when their password is forgotten</action>
     <goal>recover access to their account by receiving and using a recovery email or link</goal>
+    <user_summary>Recover a forgotten password by email and get back into your account.</user_summary>
     <verify>On the login screen, tap Forgot Password; enter their email; verify a recovery email arrives in their inbox and allows them to set a new password.</verify>
     <issues>#717, #237, #2922</issues>
   </password_recovery_req>
@@ -83,6 +90,7 @@
     <actor>A user</actor>
     <action>connect to a homeserver with an invalid, self-signed, or expired SSL certificate</action>
     <goal>either accept the certificate with an informed warning and proceed to login, or receive a clear error explaining the certificate issue</goal>
+    <user_summary>Get a clear warning for self-signed or expired certificates and choose to proceed or see exactly why it failed, instead of a silent block.</user_summary>
     <verify>Connect to a homeserver with a self-signed cert; if the app shows a warning, accept it and verify you can proceed to login; if it blocks, the error message should explain the certificate problem clearly.</verify>
     <issues>#88, #938, #1760</issues>
   </handle_ssl_tls_certificates_req>
@@ -90,6 +98,7 @@
     <actor>A user</actor>
     <action>respond to server-side login requirements such as CAPTCHA, Multi-Device Authentication, or CAS challenges</action>
     <goal>complete the CAPTCHA, CAS, or MAS challenge the server presents and reach the logged-in chat list</goal>
+    <user_summary>Complete any CAPTCHA or single-sign-on challenge your server asks for and arrive straight in your chats.</user_summary>
     <verify>On a server requiring additional auth, initiate and complete the challenge (e.g., CAPTCHA, CAS redirect); verify the app waits for completion, responds to the result, and successfully logs in without deadlock or unresponsiveness.</verify>
     <issues>#92, #796</issues>
   </handle_login_challenges_req>
@@ -97,6 +106,7 @@
     <actor>A user on iOS</actor>
     <action>enter their homeserver address and password while logging in</action>
     <goal>complete login without being blocked by the on-screen keyboard hiding the Next button, and with password autofill available</goal>
+    <user_summary>Complete login on iPhone without the keyboard covering the Next button, with password autofill ready when you need it.</user_summary>
     <verify>On iOS, enter homeserver address and verify the Next button is not hidden by the keyboard; verify password autofill works.</verify>
     <issues>#128, #1478</issues>
   </platform_specific_login_ux_req>
@@ -126,6 +136,7 @@
     <actor>A user</actor>
     <action>verify the homeserver's identity and fingerprint during login</action>
     <goal>complete server verification fast enough to not timeout but slow enough to be visible, and successfully verify the server without blocking login</goal>
+    <user_summary>See your homeserver's identity checked during login — quick enough that it never holds you up, but visible enough that you know it happened.</user_summary>
     <verify>Start login on a homeserver and observe the server verification step. Verify it completes within a few seconds (not instantaneous to the point of appearing skipped, nor slow enough to appear frozen), and successfully verifies the server without blocking the login flow.</verify>
     <issues>#173</issues>
   </server_verification_during_login_req>
@@ -133,6 +144,7 @@
     <actor>A user</actor>
     <action>change their password within the app</action>
     <goal>have the new password take effect on the server, including on servers that do not advertise the capability</goal>
+    <user_summary>Change your account password right from the app, and it takes effect immediately — even on homeservers that don't advertise support for it.</user_summary>
     <verify>In account settings, navigate to change password, enter a new password, and verify the change is applied successfully. The app should allow password change even if the server does not explicitly advertise the capability.</verify>
     <issues>#948, #663, #707</issues>
   </change_account_password_req>
@@ -140,6 +152,7 @@
     <actor>A user</actor>
     <action>authenticate and receive an access token from the server</action>
     <goal>receive a valid JWT token after successful authentication and be able to use it to refresh the session</goal>
+    <user_summary>Stay logged in with a secure token that refreshes itself — no need to sign in again after a short timeout.</user_summary>
     <verify>After successful login, verify the app has received a valid access token; verify attempting to refresh the token does not throw an exception.</verify>
     <issues>#1473</issues>
   </handle_auth_token_generation_req>
@@ -147,6 +160,7 @@
     <actor>A user</actor>
     <action>view and differentiate between multiple accounts in the account menu</action>
     <goal>easily distinguish between accounts by seeing the homeserver address or a custom profile name</goal>
+    <user_summary>Tell your accounts apart at a glance by homeserver address or custom names in the account menu.</user_summary>
     <verify>In the account drawer, with multiple accounts logged in, verify each account displays either its homeserver address or a custom name that clearly differentiates it from others.</verify>
     <issues>#236, #1866</issues>
   </identify_accounts_in_menu_req>
@@ -154,6 +168,7 @@
     <actor>User attempting to log in</actor>
     <action>Enter username and password, then submit the login form</action>
     <goal>Authenticate successfully to the homeserver and access the chat</goal>
+    <user_summary>Sign in with your username and password and go straight to your chats.</user_summary>
     <verify>Enter valid username/password credentials, submit the form, and confirm the user is logged in and shown the main chat screen</verify>
     <issues>#1585, #1629, #529, #3292, #905</issues>
   </login_with_credentials_req>
@@ -161,6 +176,7 @@
     <actor>User with special characters in credentials</actor>
     <action>Enter a username or Matrix ID containing special characters (dots, underscores, hyphens, colons, etc.) and attempt login on any platform</action>
     <goal>Login succeeds without parsing errors, and all typed characters are supported across platforms including iOS keyboard input</goal>
+    <user_summary>Type any username or Matrix ID with dots, colons or underscores and sign in cleanly, including with the iPhone keyboard.</user_summary>
     <verify>Enter a Matrix ID with special characters (e.g., user.name@example.com, user_name@example.com, or @user:server.com), submit login, and verify successful authentication without FormatException or parsing errors. On iOS, verify the keyboard layout supports typing all special characters and renders them visibly.</verify>
     <issues>#2003, #2114, #1837, #3217, #1554, #2113</issues>
   </login_input_parsing_req>
@@ -168,6 +184,7 @@
     <actor>User with OIDC-enabled homeserver</actor>
     <action>Initiate login via OIDC/Single Sign-On button or prompt</action>
     <goal>Redirect to identity provider, authenticate, and return logged in to the app</goal>
+    <user_summary>Sign in with your organization's single sign-on and return to the app already logged in.</user_summary>
     <verify>Click SSO/OIDC login button on web or select OIDC option on mobile, complete authentication with the provider, and return to app with active session</verify>
     <issues>#1560, #1570, #3045, #3250, #134</issues>
   </login_with_sso_oidc_req>
@@ -175,6 +192,7 @@
     <actor>User</actor>
     <action>Provide a homeserver URL and initiate connection, which triggers well-known discovery</action>
     <goal>App successfully discovers server configuration and establishes connection, or displays a clear error if the server is incompatible or unavailable</goal>
+    <user_summary>Enter any homeserver address and let the app discover its setup automatically, or tell you plainly why it couldn't connect.</user_summary>
     <verify>Enter a homeserver URL, trigger discovery, verify the app fetches .well-known metadata and federation info, and confirm connection succeeds. If the server is incompatible or unavailable, verify the app displays a clear error explaining why connection failed instead of timing out silently.</verify>
     <issues>#1857, #2330, #2402, #2413, #1579, #2845, #2868, #2002, #2339, #2423, #2498</issues>
   </homeserver_discovery_connection_req>
@@ -182,6 +200,7 @@
     <actor>Administrator or advanced user</actor>
     <action>Configure custom homeserver list URL or account management endpoints via config.json or settings</action>
     <goal>Custom homeserver configurations are applied during login flow</goal>
+    <user_summary>Use your organization's custom homeserver list and have it appear automatically during login.</user_summary>
     <verify>Set custom homeserver list URL in config.json, restart the app, and verify the configured list appears in the homeserver selection during login</verify>
     <issues>#2815, #2819</issues>
   </homeserver_configuration_req>
@@ -189,6 +208,7 @@
     <actor>User with existing Matrix access token or shared Matrix link</actor>
     <action>Click Matrix URI scheme link (matrix://...) or provide access token directly to the app</action>
     <goal>App logs in automatically or prompts to complete login without requiring manual server/credential entry</goal>
+    <user_summary>Open a Matrix link or paste an access token and get logged in without retyping your server or password.</user_summary>
     <verify>Open or paste a valid matrix:// URI or access token, and verify the app either auto-completes login or prompts minimally to complete the login process</verify>
     <issues>#1712, #2196</issues>
   </direct_login_token_uri_req>
@@ -196,6 +216,7 @@
     <actor>New user</actor>
     <action>Navigate to account registration, fill in registration details, and submit</action>
     <goal>Successfully create a new account on the homeserver and access the main chat interface</goal>
+    <user_summary>Create a new account directly in the app and land straight in your chats, no extra steps.</user_summary>
     <verify>Open account registration form, enter registration details, submit, and confirm the account is created and user is logged into the main chat screen</verify>
     <issues>#2798, #751, #300</issues>
   </account_creation_req>
@@ -203,6 +224,7 @@
     <actor>User navigating login screens</actor>
     <action>Interact with login form, submit credentials, and progress through account setup screens</action>
     <goal>Login UI is intuitive and clear, with no confusion about form labels or flow; form submissions are not duplicated due to button re-clicking</goal>
+    <user_summary>A clearer login screen, with labels that make sense and a sign-in button that won't submit your credentials twice if you tap it again.</user_summary>
     <verify>Open login screen, verify form labels are clear and field purposes obvious, attempt form submission and confirm the button is disabled during processing (preventing accidental duplicate submission), and check existing account login option is clearly labeled</verify>
     <issues>#2960, #3071, #1630, #1528, #114</issues>
   </login_ui_flow_req>
@@ -210,6 +232,7 @@
     <actor>User with poor or restricted internet connection</actor>
     <action>Attempt login on a slow, unreliable, or restricted network</action>
     <goal>Login either succeeds despite poor conditions or shows a clear error message, instead of hanging or crashing without feedback</goal>
+    <user_summary>Log in even on a slow or spotty connection, or get a clear message instead of a frozen screen.</user_summary>
     <verify>On a restricted/slow network (or using network throttling), attempt login and verify the app either completes login successfully or displays a clear, actionable error message explaining the network issue. Verify the app does not hang indefinitely or freeze without user feedback.</verify>
     <issues>#2996, #239, #240</issues>
   </login_network_resilience_req>
@@ -217,6 +240,7 @@
     <actor>Logged-in user</actor>
     <action>Upgrade the app to a new version or restart the app after login</action>
     <goal>User session persists and user remains logged in after app upgrade or restart</goal>
+    <user_summary>Stay logged in after you update or restart the app — no need to sign in again.</user_summary>
     <verify>Log in, upgrade the app (or kill and restart it), and verify the user is still logged in without requiring re-authentication</verify>
     <issues>#3295, #238, #914, #2336</issues>
   </login_session_lifecycle_req>
@@ -231,6 +255,7 @@
     <actor>User setting up key backup or recovery</actor>
     <action>provide a password during User-Interactive Authentication (UIA) for bootstrap or recovery key setup</action>
     <goal>complete UIA password input on all platforms without errors or missing input fields during account setup</goal>
+    <user_summary>Confirm your password reliably when setting up key backup, with a working password field on both desktop and mobile.</user_summary>
     <verify>Trigger key backup setup on desktop and mobile; when prompted for UIA password, enter password and verify setup completes; on desktop, verify password input field is visible and functional</verify>
     <issues>#179</issues>
   </uia_password_input_req>
@@ -238,6 +263,7 @@
     <actor>New user with registration token or invite</actor>
     <action>use a registration token or invite code to create a new account on a restricted homeserver</action>
     <goal>successfully register and complete signup when the homeserver requires a valid registration token</goal>
+    <user_summary>Sign up on servers that require an invite token by entering it during registration.</user_summary>
     <verify>Obtain a valid registration token; on the registration screen, enter the token; complete registration and verify the account is created and functional</verify>
     <issues>#2863</issues>
   </registration_tokens_req>
@@ -252,6 +278,7 @@
     <actor>User during account registration</actor>
     <action>request a new confirmation or verification code to be resent during account creation</action>
     <goal>user can resend verification codes if not received, enabling completion of registration flow</goal>
+    <user_summary>Resend a verification code if it didn't arrive and finish signing up.</user_summary>
     <verify>During registration, request code resend; verify a new code is sent and can be used to complete registration</verify>
     <issues>#3276</issues>
   </resend_registration_code_req>
@@ -266,6 +293,7 @@
     <actor>New user who just submitted a successful registration on the registration form</actor>
     <action>Waits for the app to finish the post-registration steps after tapping Create</action>
     <goal>The app reliably lands on the main chat interface after a successful registration, on the first attempt — not only after killing and relaunching the app</goal>
+    <user_summary>Finish registering and land on your chat list the first time, without needing to force-close and reopen the app.</user_summary>
     <verify>Fresh install, register a new account against a real homeserver. Confirm server-side the account was created. Verify the app itself navigates to the room list within a bounded time (e.g. under the app's own network-timeout budget) without any further user action. If it does not, force-kill and relaunch the app and confirm it lands on the room list this time — the presence of that fallback path does not satisfy this requirement; the first attempt must succeed.</verify>
     <issues>BareChat</issues>
   </registration_reliably_reaches_main_interface_req>

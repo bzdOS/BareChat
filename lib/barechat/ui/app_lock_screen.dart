@@ -228,7 +228,7 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Text(_confirming ? L10n.of(context).appLockConfirmPinTitle : L10n.of(context).appLockSetPinTitle),
+        title: Semantics(header: true, child: Text(_confirming ? L10n.of(context).appLockConfirmPinTitle : L10n.of(context).appLockSetPinTitle)),
         // REQ-PLAT-025: a bare icon-only close button with no Tooltip — a
         // VoiceOver user landing on it would hear only "button".
         leading: IconButton(
@@ -360,7 +360,7 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Text(L10n.of(context).appLockForgotPinTitle),
+        title: Semantics(header: true, child: Text(L10n.of(context).appLockForgotPinTitle)),
         // REQ-PLAT-025: same bare-icon-close gap as PinSetupScreen above.
         leading: IconButton(
           icon: const Icon(Icons.close),

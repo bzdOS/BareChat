@@ -257,6 +257,37 @@ void main() {
     );
 
     testWidgets(
+      'REQ-MISC-025: reloads the feed when the pushed viewer route returns, so a '
+      'deleted story\'s ring disappears without waiting for a sync',
+      (tester) async {
+        var loadCount = 0;
+        await tester.pumpWidget(
+          harness(
+            StoriesBar(
+              feedLoader: () async {
+                loadCount++;
+                return [fakeAuthor(roomId: '!r1:x', userId: '@a:x')];
+              },
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        expect(loadCount, 1);
+
+        await tester.tap(find.byKey(const ValueKey('story-avatar-!r1:x')));
+        await tester.pump();
+        // With no itemsLoader override the pushed real StoryViewerScreen
+        // hits BareChatBackend() with no live session, fails soft, and
+        // pops itself back off — same precedent as the "pushes a route"
+        // test above. Once back, `_open` must have reloaded the feed.
+        await tester.pumpAndSettle();
+
+        expect(loadCount, 2);
+      },
+    );
+
+    testWidgets(
       'tapping the add-story slot calls onAddStory, not onOpenAuthor',
       (tester) async {
         var addTapped = false;

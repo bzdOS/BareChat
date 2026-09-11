@@ -1,19 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- SPDX-FileCopyrightText: 2026-Present Contributors to BareChat -->
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- @semantic-schema: barechat-requirements-1.0.0 -->
-<!-- @semantic-standard: the sema spec (external, not vendored here) -->
-<!--
-  Requirements for the misc_small area, derived from the FluffyChat
-  issue archive (scripts/fc_issues_complete.md).
-
-  Each requirement is Actor - Action - Goal (sema 5.1) with an
-  observable <verify>. ID/ISSUES/OPEN are generated - do not hand-edit;
-  <issues> lists the archive issues that evidence the requirement.
-
-  Link code to a requirement with `realizes: REQ-XXX-NNN` in the
-  contract of the function that implements it.
--->
+<?xml version='1.0' encoding='UTF-8'?>
 <misc_small_area>
   <voice_video_calling_webrtc_req ID="REQ-SMALL-001" ISSUES="3" OPEN="0">
     <actor>User</actor>
@@ -21,22 +6,14 @@
     <goal>The call signals correctly end-to-end between two real devices</goal>
     <verify>Start a video call from one device; answer on another device; confirm the call signals correctly (real SDP/ICE exchange over the real homeserver) and reaches a connected state.</verify>
     <issues>#182, #2187, #2677</issues>
-  </voice_video_calling_webrtc_req>
-  <!-- REQ-SMALL-006 split out of REQ-SMALL-001 (2026-08-20): the actual
-       audio/video hardware transport is now tracked centrally as
-       REQ-CALL-005 (see calls_voip.xml), cross-referenced rather than
-       duplicated here. This ID covers the other real, distinct gap
-       REQ-SMALL-001's own prior audit found: no background/killed-app
-       call-wake mechanism exists at all (zero code), unlike the
-       now-proven live-in-process signaling. Hand-added since the original
-       map-generation pipeline (scratchpad/map/{merge,promote}.py) no
-       longer exists in this repo — see HANDOFF.md. -->
+  <user_summary>Start or receive a voice or video call that works end-to-end between real devices.</user_summary></voice_video_calling_webrtc_req>
+  
   <background_call_wake_req ID="REQ-SMALL-006" ISSUES="0" OPEN="0">
     <actor>User whose app is backgrounded or fully killed by the OS</actor>
     <action>Receives an incoming voice or video call while the app is not in the foreground</action>
     <goal>The device rings/wakes for the incoming call (via CallKit on iOS or a high-priority wake mechanism on Android) even when the app was backgrounded or killed</goal>
     <verify>With the app backgrounded or fully killed, have another user call this device; verify it rings/wakes and the call can be answered, not only when the app happens to already be in the foreground with an active sync poll.</verify>
-    <issues></issues>
+    <issues />
   </background_call_wake_req>
   <room_knocking_request_req ID="REQ-SMALL-002" ISSUES="1" OPEN="1">
     <actor>User</actor>
@@ -44,32 +21,32 @@
     <goal>Sends a knock request to the room that moderators can review and approve or reject</goal>
     <verify>Create a private room; as a user without access, request to knock on it; verify the knock appears in the room's join requests list visible to the room creator</verify>
     <issues>#152</issues>
-  </room_knocking_request_req>
+  <user_summary>Ask to join a restricted room by sending a knock request for moderators to review.</user_summary></room_knocking_request_req>
   <date_locale_translation_req ID="REQ-SMALL-003" ISSUES="1" OPEN="1">
     <actor>User</actor>
     <action>Views message timestamps and dates in conversations</action>
     <goal>Dates and times display in the user's configured language and locale format</goal>
     <verify>Switch app language to a non-English locale; open a chat; verify message timestamps show date names and month abbreviations in the chosen language</verify>
     <issues>#2510</issues>
-  </date_locale_translation_req>
+  <user_summary>See timestamps and dates in your own language and locale format.</user_summary></date_locale_translation_req>
   <moderation_commands_with_mentions_req ID="REQ-SMALL-004" ISSUES="1" OPEN="0">
     <actor>Room moderator</actor>
     <action>Uses slash commands that reference specific users in moderation actions</action>
     <goal>User mentions integrate as mention pills so commands parse and execute with the intended target</goal>
     <verify>Execute a slash command like `/kick @username` where the user is referenced as a mention pill; verify the command executes and the target user is removed from the room</verify>
     <issues>#198</issues>
-  </moderation_commands_with_mentions_req>
+  <user_summary>Use slash commands with user mentions that parse correctly as mention pills.</user_summary></moderation_commands_with_mentions_req>
   <store_version_metadata_req ID="REQ-SMALL-005" ISSUES="1" OPEN="0">
     <actor>Build and release process</actor>
     <action>Builds a new version of the app for publication to app stores</action>
     <goal>The version code and version name in the build match the intended release, so app stores accept it and installed users see that release number in the app</goal>
     <verify>After a new release is published, install the app from the store and check that the version number shown in app settings matches the store listing</verify>
     <issues>#627</issues>
-  </store_version_metadata_req>
+  <user_summary>Build a release version where the version code and name match what app stores expect.</user_summary></store_version_metadata_req>
   <misc_small_noise>
-    <!-- no user-facing requirement: build breakage, meta issues, unintelligible reports -->
-    <issue ID="#186" reason="Documentation task for matrix version compatibility; not a user-facing app requirement"/>
-    <issue ID="#256" reason="Broken documentation link in GitHub README; meta project issue, not app functionality"/>
-    <issue ID="#296" reason="Architectural question about using app as a library; not a user-facing requirement"/>
+    
+    <issue ID="#186" reason="Documentation task for matrix version compatibility; not a user-facing app requirement" />
+    <issue ID="#256" reason="Broken documentation link in GitHub README; meta project issue, not app functionality" />
+    <issue ID="#296" reason="Architectural question about using app as a library; not a user-facing requirement" />
   </misc_small_noise>
 </misc_small_area>

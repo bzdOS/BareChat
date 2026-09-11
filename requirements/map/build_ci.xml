@@ -26,6 +26,7 @@
     <actor>User downloading a published release artifact for their platform</actor>
     <action>Extracts/installs the published bundle on a clean machine that never built the project (no Rust toolchain, no source checkout)</action>
     <goal>The app starts successfully using only what shipped inside the bundle — every native library the app's own code tries to load is packaged with it, not merely present by coincidence on the machine that built it</goal>
+    <user_summary>Install the app on a fresh system and have it launch straight away with nothing extra to fetch.</user_summary>
     <verify>On a clean machine (or container) with no Rust toolchain and no BareChat source checkout, extract the published release tar.gz/zip/bundle for a given platform and launch the app inside it directly (not via `flutter run`); verify it starts without a "shared library not found"/`DynamicLibrary.open` failure. Repeat for each published platform bundle (currently Linux, Windows, and any others the release workflow produces).</verify>
     <issues>BareChat</issues>
   </release_bundle_is_self_contained_req>
@@ -33,6 +34,7 @@
     <actor>Developer or release engineer cutting a release</actor>
     <action>Publishes a version across multiple channels in one release (e.g. Snap, Play Store internal/candidate/production tracks, GitHub release assets)</action>
     <goal>The version number (and, for Android, the versionCode embedded in the shipped artifact) agrees across every channel and every job that computes or consumes it — no channel ships a stale or independently-drifted value, and no two jobs in the same pipeline compute two different answers for what should be one number</goal>
+    <user_summary>See the same correct version number everywhere you installed the app, from the app info to the store listing.</user_summary>
     <verify>Before a release, diff the version recorded in every channel's own manifest (snap/snapcraft.yaml's `version`, pubspec.yaml's `version`, any other platform manifest that hardcodes one) against the version actually being released; they must match or the mismatch must be a deliberate, explained exception. For Android specifically: after a release run, compare the versionCode embedded in the uploaded .aab (decode it or read the build log) against the versionCode fastlane's `upload_to_play_store` call was told to use for that same run; they must be identical.</verify>
     <issues>BareChat</issues>
   </version_number_coherent_across_release_channels_req>

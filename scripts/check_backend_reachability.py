@@ -78,16 +78,6 @@ ALLOWED = {
         "every field at once via listCustomProfileFields() "
         "(lib/barechat/ui/user_settings.dart:165), so the per-field getter "
         "has no caller. See REQ-MISC-016.",
-    'searchMessages':
-        "tracked as REQ-FIND-016 (missing), not swept under the rug: in-room "
-        "search is currently a pure in-memory filter over the loaded "
-        "timeline (filterSearchResults in ui/chat_controller.dart), so this "
-        "server-side search endpoint is unreachable AND unproven. The "
-        "requirement carries the gap; remove this entry when its UI lands.",
-    'deleteStory':
-        "tracked as REQ-MISC-025 (missing): a story can be posted and viewed "
-        "but not taken down, because this method has no UI. The requirement "
-        "carries the gap; remove this entry when the delete action lands.",
 }
 
 DECL_RE = re.compile(

@@ -945,7 +945,15 @@ class BCChatListController extends BCChatListState
     if (mounted) setState(() {});
   }
 
-  /// Show What's New once per version bump (FC #2322).
+  /// Show What's New once per version bump (FC #2322) — but NEVER on a
+  /// genuine first install (REQ-MISC-029). `seen == null` means this
+  /// SharedPreferences key has never been written on this install, which is
+  /// exactly the "brand new user" case: there is no PREVIOUS version for
+  /// today's build to have added anything relative to, so the entire
+  /// historical feature list has nothing to announce. Before this fix,
+  /// `seen == current` was the only early-return, so `null` (first install)
+  /// fell through exactly like a real version bump and opened the sheet
+  /// showing every one-time feature ever shipped as if it were new.
   Future<void> _maybeShowWhatsNew() async {
     try {
       final p = await SharedPreferences.getInstance();
@@ -955,8 +963,9 @@ class BCChatListController extends BCChatListState
       // version bump (FC #2493/#2509).
       final current = await PlatformInfos.getVersion();
       if (seen == current) return;
+      final isGenuineFirstInstall = seen == null;
       await p.setString('whats_new_seen_version', current);
-      if (mounted) context.push('/bc/whatsnew');
+      if (!isGenuineFirstInstall && mounted) context.push('/bc/whatsnew');
     } catch (e) {
       // Purely cosmetic ("show the What's New sheet once per version") —
       // a failure here costs nothing but a missed one-time announcement,
@@ -1231,7 +1240,32 @@ class BCChatListController extends BCChatListState
         controller: _searchCtrl,
         focusNode: _searchFocusNode,
         decoration: InputDecoration(
-          hintText: l10n.chatListSearchRoomsHint,
+          // REQ-PLAT-058: `hintText` renders as a plain `Text` widget that
+          // `InputDecorator`'s internal semantics-merging delegate folds into
+          // this field's own accessible node as its `label` — but the hint
+          // widget fades out and is removed once the field has content
+          // (proven with a real widget test that pumps to full settle, not
+          // just one frame: a single `pump()` right after `enterText` still
+          // shows the old label because the fade animation hasn't finished,
+          // which is a trap in its own right — `pumpAndSettle()` shows the
+          // label really does go back to empty). At that point the real
+          // android.widget.EditText node Android exposes carries no name of
+          // its own again. `floatingLabelBehavior: .never` was tried and
+          // rejected: it turns out to have the exact same disappears-once-
+          // typed problem as `hintText`, since with `.never` the label sits
+          // in the SAME on-screen slot as typed text and so is hidden once
+          // there's content to avoid overlapping it — proven false by the
+          // same pumpAndSettle check before this was corrected. `labelText`
+          // with the DEFAULT (`.auto`) floating behavior is what actually
+          // fixes it: the label floats above the field once focused or
+          // non-empty instead of disappearing, verified stable after
+          // `pumpAndSettle()` with real text entered. Test/barechat/
+          // req_plat_058_android_node_names_test.dart falsifies this in both
+          // directions. The one visible change: a small floating label now
+          // appears above the field once it has focus or a query typed
+          // (standard Material behavior); at rest (empty, unfocused — this
+          // screen's default state) it looks exactly as before.
+          labelText: l10n.chatListSearchRoomsHint,
           prefixIcon: Tooltip(
             message: l10n.chatListSearchChatsTooltip,
             child: const Icon(Icons.search, size: 20),
@@ -1825,7 +1859,7 @@ class BCChatListController extends BCChatListState
           // CustomScrollView restructure; only the redundant ListView-per-
           // branch wrapper around it was removed.
           child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.6,
+            height: MediaQuery.sizeOf(context).height * 0.6,
             child: Center(child: SingleChildScrollView(child: content)),
           ),
         ),
@@ -1964,7 +1998,7 @@ class BCChatListController extends BCChatListState
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Row(
+          title: Semantics(header: true, child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               // REQ-ROOM-018: a bare, unbounded `Text` here — the room count can
@@ -2044,7 +2078,7 @@ class BCChatListController extends BCChatListState
                 ),
               ],
             ],
-          ),
+          )),
           actions: [
             if (_hasUnreadRooms) ...[
               IconButton(

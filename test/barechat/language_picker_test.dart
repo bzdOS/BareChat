@@ -16,6 +16,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/features/locale_resolution.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
+import 'package:barechat/barechat/ui/widgets/locale_review_badge.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -156,6 +157,131 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(AppState().locale, '');
+      },
+      skip: !soAvailable,
+    ); // SKIP: $soPath not built — run native/build.sh first
+  });
+
+  // covers: REQ-L10N-005
+  group('REQ-L10N-005: unreviewed-translation badge', () {
+    Future<void> pumpFullMenu(WidgetTester tester) async {
+      // All 57 translated locales must render in this one open menu with
+      // nothing culled by virtualization, so the viewport has to be tall
+      // enough for the WHOLE popup content, not just the settings page
+      // above the button (see pump()'s own tall-viewport comment). The
+      // dropdown menu's own overlay is sized against the *screen* height
+      // independent of where the button sits in its page's scroll offset,
+      // so this is the "enlarge the viewport" fix for the sliver-undercount
+      // trap, not the "keep scrolling and hope" one: an item count taken
+      // here is a real count, not whatever the first screenful happened to
+      // fit. (58 entries * up to ~56px/row for the two-line-tall Row some
+      // labels + badge need, comfortably under this.)
+      tester.view.physicalSize = const Size(800, 24000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCUserSettings(),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'all 58 supported locales (English plus the 57 translated ones) '
+      'build a LocaleReviewBadge in the same open menu -- not just '
+      'however many fit the first screenful -- and exactly 57 of them '
+      'render the visible "Unreviewed" tag',
+      (tester) async {
+        await pumpFullMenu(tester);
+
+        // Every DropdownMenuItem's Row includes a LocaleReviewBadge
+        // unconditionally -- the widget itself decides internally whether
+        // to render the tag or SizedBox.shrink(). So the RIGHT sliver-
+        // undercount assertion is against the total locale count
+        // (including 'en'), not against "locales minus en": a lower count
+        // here means the menu's virtualization culled entries the viewport
+        // wasn't tall enough to hold, exactly the trap enlarging the
+        // viewport is meant to avoid.
+        final totalLocales = L10n.supportedLocales.length;
+        expect(
+          find.byType(LocaleReviewBadge).evaluate().length,
+          totalLocales,
+          reason: 'expected one LocaleReviewBadge widget per supported '
+              'locale ($totalLocales total, including en); a lower count '
+              "means the menu's virtualization culled some entries instead "
+              'of the viewport being tall enough to hold them all',
+        );
+
+        // Of those, only the ones NOT overridden in kLocaleReviewStatus
+        // (i.e. everything except 'en') should actually show the tag.
+        final unreviewedBadgeText =
+            L10n.of(tester.element(find.byType(BCUserSettings)))
+                .userSettingsLanguageUnreviewedBadge;
+        expect(
+          find.text(unreviewedBadgeText).evaluate().length,
+          totalLocales - 1,
+          reason: 'expected the visible "Unreviewed" tag on every locale '
+              "except the maintainer-reviewed 'en' template",
+        );
+      },
+      skip: !soAvailable,
+    ); // SKIP: $soPath not built — run native/build.sh first
+
+    testWidgets(
+      'the visible "Unreviewed" tag appears for an unreviewed locale '
+      '(Kabyle) and not for the maintainer-reviewed one (English)',
+      (tester) async {
+        await pumpFullMenu(tester);
+
+        // Kabyle ('kab') carries no override in kLocaleReviewStatus, so it
+        // takes the default: unreviewed, badge visible.
+        final kabRow = find.ancestor(
+          of: find.text('Taqbaylit'),
+          matching: find.byType(Row),
+        ).first;
+        expect(
+          find.descendant(of: kabRow, matching: find.byType(LocaleReviewBadge)),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: kabRow,
+            matching: find.text(L10n.of(tester.element(kabRow)).userSettingsLanguageUnreviewedBadge),
+          ),
+          findsOneWidget,
+        );
+
+        // English IS in kLocaleReviewStatus as maintainerReviewed (it is
+        // the template every other locale translates from, not itself a
+        // translation) -- its row must carry no badge and no "Unreviewed"
+        // text at all.
+        final enRow = find.ancestor(
+          of: find.text('English'),
+          matching: find.byType(Row),
+        ).first;
+        expect(
+          find.descendant(of: enRow, matching: find.byType(LocaleReviewBadge)),
+          findsOneWidget, // the widget is present (SizedBox.shrink build)...
+        );
+        expect(
+          (tester.widget(find.descendant(
+            of: enRow,
+            matching: find.byType(LocaleReviewBadge),
+          )) as LocaleReviewBadge)
+              .locale,
+          const Locale('en'),
+        );
+        expect(
+          find.descendant(
+            of: enRow,
+            matching: find.text(L10n.of(tester.element(enRow)).userSettingsLanguageUnreviewedBadge),
+          ),
+          findsNothing, // ...but it must render nothing for a reviewed locale.
+        );
       },
       skip: !soAvailable,
     ); // SKIP: $soPath not built — run native/build.sh first

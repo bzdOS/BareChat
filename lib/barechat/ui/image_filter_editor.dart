@@ -177,7 +177,7 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: Text(l10n.editImage, style: const TextStyle(color: Colors.white)),
+        title: Semantics(header: true, child: Text(l10n.editImage, style: const TextStyle(color: Colors.white))),
         actions: [
           IconButton(
             tooltip: l10n.rotate,

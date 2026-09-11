@@ -19,6 +19,7 @@
     <actor>User</actor>
     <action>Initiate a voice or video call to a contact</action>
     <goal>The call signals correctly and connects without crashing</goal>
+    <user_summary>Start a voice or video call with a contact right from the chat, and have it connect reliably.</user_summary>
     <verify>Open a direct message room, find the call initiation button (phone or video icon), tap it, and confirm the call signals (real SDP offer/ICE candidates sent, no crash) and reaches a connected state.</verify>
     <issues>#680, #1743, #2122, #653, #2329, #2772</issues>
   </place_voice_video_calls_req>
@@ -26,6 +27,7 @@
     <actor>User</actor>
     <action>Answer an incoming voice or video call from another user</action>
     <goal>Accept and join a call initiated by someone else, with signaling connecting correctly</goal>
+    <user_summary>Answer incoming voice or video calls and connect right away.</user_summary>
     <verify>Receive an incoming call notification, see answer and decline buttons, tap answer, and confirm the call signals correctly (real SDP answer/ICE candidates exchanged) and reaches a connected state.</verify>
     <issues>#1580, #1922</issues>
   </answer_incoming_calls_req>
@@ -51,6 +53,7 @@
     <actor>User</actor>
     <action>Configure Jitsi server domain and TURN server settings for group calls and firewall traversal</action>
     <goal>Enable group video calls and ensure calls work on networks with restrictive firewalls</goal>
+    <user_summary>Make group video calls work even behind strict firewalls by configuring your calling servers.</user_summary>
     <verify>Settings include Jitsi domain preference option, group calls load the Jitsi widget, and calls succeed on restricted networks through TURN server configuration</verify>
     <issues>#232, #233, #521, #1685</issues>
   </configure_calling_servers_req>

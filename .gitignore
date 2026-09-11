@@ -225,3 +225,4 @@ integration_test/synapse/data/homeserver.db-wal
 login_retry.sh
 /.schema
 /.commandcode/
+

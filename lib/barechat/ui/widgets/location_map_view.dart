@@ -300,7 +300,7 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
     final position = _position;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.live ? 'Live Location' : 'Location'),
+        title: Semantics(header: true, child: Text(widget.live ? 'Live Location' : 'Location')),
         actions: [
           if (position != null)
             IconButton(

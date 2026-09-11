@@ -1,5 +1,3 @@
-// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
-// SPDX-License-Identifier: AGPL-3.0-or-later
 // GENERATED from requirements/import_pack.xml
 // GENERATED CODE — DO NOT EDIT BY HAND.
 // Source: requirements/import_pack.xml

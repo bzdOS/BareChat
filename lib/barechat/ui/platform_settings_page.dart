@@ -50,7 +50,7 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
     final l10n = L10n.of(context);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
-      appBar: AppBar(title: Tooltip(message: l10n.platformSettingsTooltip, child: Text(l10n.desktopSettings))),
+      appBar: AppBar(title: Semantics(header: true, child: Tooltip(message: l10n.platformSettingsTooltip, child: Text(l10n.desktopSettings)))),
       body: ListView(
         children: [
           Padding(

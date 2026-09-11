@@ -319,7 +319,7 @@ class _BCBackupPageState extends State<BCBackupPage> with ErrorHandler<BCBackupP
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        title: Semantics(header: true, child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -345,7 +345,7 @@ class _BCBackupPageState extends State<BCBackupPage> with ErrorHandler<BCBackupP
               ),
             ),
           ],
-        ),
+        )),
         actions: [
           IconButton(
             tooltip: l10n.backupKeyBackupTooltip,

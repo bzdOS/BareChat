@@ -13,7 +13,8 @@
 // * the show/hide-password button is findable by LABEL (was: unnamed except
 //   for a tooltip — announced but not addressable),
 // * the four TextButtons the snapshot measured at 40dp and the quick-server
-//   chips it measured at 36dp are at least Material's 48dp,
+//   rows it measured at 36dp (chips before #13) are at least Material's
+//   48dp,
 // * the "Stay signed in" control is a single labeled actionable node (was: an
 //   unlabeled 40x40 checkbox),
 // * the hint lines removed as copy-restating-itself stay gone.
@@ -120,13 +121,34 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('quick-server chips meet the 48dp tap target', (tester) async {
+  testWidgets('quick-server rows meet the 48dp tap target', (tester) async {
     await pumpLogin(tester);
-    final chips = find.byType(ActionChip);
-    expect(chips, findsWidgets);
-    for (final chip in chips.evaluate()) {
-      expect(chip.size?.height ?? 0, greaterThanOrEqualTo(48));
+    // #13: the quick servers are full-width 48dp InkWell rows now
+    // (previously ActionChips), so this locks the measured minimum on each
+    // row's own InkWell rather than a particular widget type.
+    const servers = [
+      'matrix-client.matrix.org',
+      'matrix.org',
+      'envs.net',
+      'mozilla.org',
+      'one.ems.host',
+    ];
+    var checked = 0;
+    for (final server in servers) {
+      final label = find.text(server);
+      if (label.evaluate().isEmpty) {
+        continue; // built lazily below the fold at this surface size
+      }
+      final row = find.ancestor(of: label, matching: find.byType(InkWell));
+      expect(row, findsWidgets, reason: server);
+      expect(
+        tester.getSize(row.first).height,
+        greaterThanOrEqualTo(48),
+        reason: server,
+      );
+      checked += 1;
     }
+    expect(checked, greaterThanOrEqualTo(1));
   });
 
   testWidgets('login screen TextButtons meet the 48dp tap target', (

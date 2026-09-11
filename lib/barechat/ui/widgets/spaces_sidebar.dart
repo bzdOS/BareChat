@@ -26,18 +26,14 @@
 ///    no new FFI call and updates live via BareChatBackend's existing
 ///    change notifications, same as the rest of the chat list.
 ///  - Depth is not capped in code (the recursion just keeps going, guarded
-///    against cycles below), but this pass only exercises/verifies it to 2
-///    levels deep (space -> sub-space -> its own children) — deeper
-///    nesting should work by the same recursion but hasn't been tested
-///    against a real multi-level hierarchy beyond that.
-///  - Does NOT read the `m.space.child` `via`/`suggested`/`order` fields
-///    (that still requires the async `barechat_get_space_children` call
-///    space_browser.dart makes) — children list in whatever order
-///    [BCRoom.spaceChildren] returns them, unordered relative to any
-///    `order` field a space admin set.
-///  - No drag-resize and no collapse-to-icons-only exists yet (unlike the
-///    room-list sidebar's own REQ-THEME-006) — this is a fixed-width rail
-///    for this first pass.
+///    against cycles below) — REQ-ROOM-036 exercised this to 4 levels deep
+///    with a real fixture (`spaces_sidebar_test.dart`'s "renders correctly
+///    4 levels deep" case), not just the original 2.
+///  - REQ-ROOM-036: children now respect any admin-set `m.space.child`
+///    `order` field rather than arbitrary sync order — see
+///    [_BCSpacesSidebarState._maybeFetchOrder]/`_applyAdminOrder` below.
+///  - REQ-ROOM-036: the rail is drag-resizable and can be collapsed, via
+///    [BCSpacesRailShell] — see its own doc comment.
 ///  - Known edge case: [spaceChildRoomIds] (reused as-is, not forked) treats
 ///    any space appearing in its own `spaceChildren` — directly (a
 ///    self-loop) or via a closed cycle with no other top-level entry point
@@ -46,6 +42,12 @@
 ///    real client never creates this (SpaceUseCase.addChild's own
 ///    `spaceId == childRoomId` guard prevents the direct case), so this
 ///    only matters for a malformed/adversarial hierarchy, not normal use.
+///  - Still not built (split out as REQ-ROOM-043, not this pass): the rail
+///    is only wired into `/bc/rooms`, `/bc/rooms/:roomid` and
+///    `/bc/spaces/:spaceid` — settings/directory/media-library screens
+///    still don't carry it.
+import 'dart:async';
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -64,7 +66,16 @@ class BCSpacesSidebar extends StatefulWidget {
   /// live logged-in session a widget-test sandbox doesn't have.
   final List<BCRoom>? rooms;
 
-  const BCSpacesSidebar({super.key, this.rooms});
+  /// REQ-ROOM-036 DI seam: defaults to the real
+  /// `BareChatBackend().getSpaceChildren` (the same
+  /// `barechat_get_space_children` FFI call space_browser.dart already uses
+  /// to read `via`/`suggested`/`order`), which needs a live logged-in
+  /// session a widget-test sandbox doesn't have. Overriding it lets tests
+  /// prove the admin-set `order` field actually reorders the tree without a
+  /// real backend.
+  final Future<List<BCSpaceChild>> Function(String spaceId)? childOrderFetcher;
+
+  const BCSpacesSidebar({super.key, this.rooms, this.childOrderFetcher});
 
   @override
   State<BCSpacesSidebar> createState() => _BCSpacesSidebarState();
@@ -78,6 +89,66 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
   /// `_collapsedJoined`/`_collapsedUnjoined` (not persisted to AppState)
   /// rather than inventing a new persisted-setting shape for this v1.
   final Set<String> _expanded = {};
+
+  /// REQ-ROOM-036: spaceId -> its children's room ids in admin-set
+  /// `m.space.child` `order` (server-sorted per the Matrix spec by
+  /// `barechat_get_space_children`'s own Rust-side sort — order string
+  /// lexicographically, then room id as tiebreak), fetched lazily the
+  /// first time a space is expanded. Empty/missing means "no fetch has
+  /// completed yet for this space" — `_applyAdminOrder` then leaves
+  /// [BCRoom.spaceChildren]'s own (arbitrary sync) order alone rather than
+  /// blocking the tree from rendering on a slow/failed network call.
+  final Map<String, List<String>> _orderedChildIds = {};
+  final Set<String> _orderFetchInFlight = {};
+
+  Future<List<BCSpaceChild>> Function(String) get _fetchOrder =>
+      widget.childOrderFetcher ?? _backend.getSpaceChildren;
+
+  /// Fires (at most once per space id, until it resolves) the same
+  /// `getSpaceChildren`/`barechat_get_space_children` call
+  /// space_browser.dart already makes, purely to learn the admin-set
+  /// `order` — [BCRoom.spaceChildren] itself only ever carries plain ids,
+  /// never `order` (see this file's own top-of-file doc comment on why
+  /// that field stays a network round-trip rather than something synced
+  /// locally). A failed/offline fetch is swallowed: the tree still renders,
+  /// just in whatever order sync happened to return the ids.
+  Future<void> _maybeFetchOrder(String spaceId) async {
+    if (_orderedChildIds.containsKey(spaceId) || _orderFetchInFlight.contains(spaceId)) return;
+    _orderFetchInFlight.add(spaceId);
+    try {
+      final children = await _fetchOrder(spaceId);
+      if (!mounted) return;
+      setState(() => _orderedChildIds[spaceId] = children.map((c) => c.roomId).toList());
+    } catch (_) {
+      // Network/backend failure: silently keep the sync-order fallback —
+      // see this method's own doc comment.
+    } finally {
+      _orderFetchInFlight.remove(spaceId);
+    }
+  }
+
+  /// Reorders [children] in place to match [_orderedChildIds]'s admin-set
+  /// order for [spaceId], when known. Any child NOT present in that order
+  /// (e.g. the order fetch raced a very recently-added child, or simply
+  /// hasn't resolved for this space at all) keeps its original relative
+  /// position, appended after every child whose order IS known — so a
+  /// partial/stale order list can only refine the sync order, never drop a
+  /// real child from view.
+  void _applyAdminOrder(String spaceId, List<BCRoom> children) {
+    final order = _orderedChildIds[spaceId];
+    if (order == null) return;
+    final index = {for (var i = 0; i < order.length; i++) order[i]: i};
+    final known = <BCRoom>[];
+    final unknown = <BCRoom>[];
+    for (final c in children) {
+      (index.containsKey(c.id) ? known : unknown).add(c);
+    }
+    known.sort((a, b) => index[a.id]!.compareTo(index[b.id]!));
+    children
+      ..clear()
+      ..addAll(known)
+      ..addAll(unknown);
+  }
 
   @override
   void initState() {
@@ -103,6 +174,11 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
         _expanded.remove(id);
       } else {
         _expanded.add(id);
+        // REQ-ROOM-036: kick off the admin-order fetch right as the
+        // children it reorders become visible — fire-and-forget (it
+        // `setState`s itself once it resolves), not awaited here so
+        // expanding stays instant even on a slow connection.
+        unawaited(_maybeFetchOrder(id));
       }
     });
   }
@@ -186,6 +262,9 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     final nextAncestry = {...ancestry, room.id};
     final expanded = _expanded.contains(room.id);
     final children = room.spaceChildren.map((id) => byId[id]).whereType<BCRoom>().toList();
+    // REQ-ROOM-036: reorder to the admin-set `m.space.child` `order`, once
+    // known — a no-op until `_maybeFetchOrder(room.id)` resolves.
+    _applyAdminOrder(room.id, children);
     final hasChildren = children.isNotEmpty;
     // REQ-ROOM-007: a space's row shows the same aggregated-unread notion
     // as everywhere else in the app (chat_list.dart/space_browser.dart),
@@ -348,21 +427,37 @@ class _SpaceTreeRow extends StatelessWidget {
 /// wide enough to reach that cap at all) must still fit inside the space
 /// genuinely left over after this rail, or the chat pane it wraps could
 /// render narrower than AdaptiveChatShell itself believes it guaranteed.
-/// Worst case once nested: this shell reserves `railWidth` (220) +
-/// `dividerWidth` (1) = 221px; AdaptiveChatShell's own worst-case footprint
-/// is `maxSidebarWidth` (560) + its own divider (8) + its own
-/// `minChatWidth` (320) = 888px. Requiring `wideBreakpoint` >= 221 + 888 =
-/// 1109 guarantees the real leftover width can never fall below
-/// AdaptiveChatShell's own minimum — verified at 1120 (a little headroom)
-/// rather than the exact boundary. This avoids overriding MediaQuery for
-/// [child] (which would also affect every other width-sensitive descendant
-/// several layers down — message bubbles, etc. — well beyond what this
-/// pass can safely verify) while still being provably safe rather than a
-/// guessed constant.
-class BCSpacesRailShell extends StatelessWidget {
-  static const double wideBreakpoint = 1120;
-  static const double railWidth = 220;
-  static const double dividerWidth = 1;
+/// Worst case once nested: this shell can reserve at most `maxRailWidth`
+/// (300) + `dividerWidth` (8, the drag hit-area — see REQ-ROOM-036 below)
+/// = 308px; AdaptiveChatShell's own worst-case footprint is
+/// `maxSidebarWidth` (560) + its own divider (8) + its own `minChatWidth`
+/// (320) = 888px. Requiring `wideBreakpoint` >= 308 + 888 = 1196 guarantees
+/// the real leftover width can never fall below AdaptiveChatShell's own
+/// minimum — verified at 1210 (a little headroom) rather than the exact
+/// boundary. This avoids overriding MediaQuery for [child] (which would
+/// also affect every other width-sensitive descendant several layers down
+/// — message bubbles, etc. — well beyond what this pass can safely verify)
+/// while still being provably safe rather than a guessed constant.
+///
+/// REQ-ROOM-036: the rail is drag-resizable and collapsible, following
+/// whatever AdaptiveChatShell/REQ-THEME-006 actually built for the
+/// room-list sidebar (not a new "icons-only" convention this app has no
+/// other instance of): the divider is itself a drag handle that live-
+/// resizes [AppState]'s persisted `spacesSidebarWidth` setting (clamped to
+/// [minRailWidth]/[maxRailWidth], the same bounds the generated Settings
+/// page's slider for that key uses — requirements/settings.xml's
+/// `spacesSidebarWidth` entry), and an in-context button next to the
+/// divider "collapses" the rail by turning the `spacesSidebar` setting off
+/// — exactly AdaptiveChatShell's own collapse button, which likewise fully
+/// hides its sidebar (no icons-only mode exists there either) rather than
+/// shrinking it to icons. [defaultRailWidth] (220) matches this shell's
+/// previous fixed width exactly, so a user who never touches the new
+/// resize handle sees no change at all.
+class BCSpacesRailShell extends StatefulWidget {
+  static const double wideBreakpoint = 1210;
+  static const double defaultRailWidth = 220;
+  static const double minRailWidth = 160;
+  static const double maxRailWidth = 300;
 
   final Widget child;
 
@@ -373,16 +468,97 @@ class BCSpacesRailShell extends StatelessWidget {
   const BCSpacesRailShell({super.key, required this.child, this.rail});
 
   @override
+  State<BCSpacesRailShell> createState() => _BCSpacesRailShellState();
+}
+
+class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
+  /// Width of the drag-handle column itself — matches AdaptiveChatShell's
+  /// own `dividerWidth` (a 1px visual line inside an 8px-wide hit area; a
+  /// literal 1px hit-area would be unusably precise for a real pointer/
+  /// touch drag).
+  static const double dividerWidth = 8;
+
+  /// Live-dragged width, so the divider follows the pointer smoothly
+  /// without round-tripping through SharedPreferences on every pixel of
+  /// movement — only committed to AppState (see [_onDragEnd]) once the
+  /// drag ends. Mirrors AdaptiveChatShell's own `_dragWidth`.
+  double? _dragWidth;
+
+  // AppState.doubleOf already falls back to kSettings' declared default
+  // (220, requirements/settings.xml's `spacesSidebarWidth` entry) whenever
+  // nothing has been persisted yet.
+  double get _persistedWidth => AppState().doubleOf('spacesSidebarWidth');
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    final base = _dragWidth ?? _persistedWidth;
+    final next = (base + details.delta.dx).clamp(
+      BCSpacesRailShell.minRailWidth,
+      BCSpacesRailShell.maxRailWidth,
+    );
+    setState(() => _dragWidth = next);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final width = _dragWidth;
+    if (width != null) AppState().setDouble('spacesSidebarWidth', width);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final enabled = AppState().boolOf('spacesSidebar');
-    final wide = MediaQuery.sizeOf(context).width >= wideBreakpoint;
-    if (!enabled || !wide) return child;
-    return Row(
-      children: [
-        SizedBox(width: railWidth, child: rail ?? const BCSpacesSidebar()),
-        const VerticalDivider(width: dividerWidth, thickness: dividerWidth),
-        Expanded(child: child),
-      ],
+    final wide = MediaQuery.sizeOf(context).width >= BCSpacesRailShell.wideBreakpoint;
+    if (!enabled || !wide) return widget.child;
+    final width = (_dragWidth ?? _persistedWidth).clamp(
+      BCSpacesRailShell.minRailWidth,
+      BCSpacesRailShell.maxRailWidth,
     );
+    return Stack(children: [
+      Row(children: [
+        SizedBox(width: width, child: widget.rail ?? const BCSpacesSidebar()),
+        MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          // Same deliberate omission as AdaptiveChatShell's own resize
+          // handle (see its doc comment / REQ-THEME-019's audit entry): no
+          // `onTap`, so nothing for keyboard Enter/Space to activate — the
+          // in-context collapse button below is the keyboard-reachable way
+          // to remove the rail entirely, so no keyboard user is stuck
+          // unable to reach [child] because of this handle.
+          child: GestureDetector(
+            key: const Key('spaces-rail-resize-handle'),
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: _onDragUpdate,
+            onHorizontalDragEnd: _onDragEnd,
+            child: const SizedBox(width: dividerWidth, child: Center(child: VerticalDivider(width: 1))),
+          ),
+        ),
+        Expanded(child: widget.child),
+      ]),
+      // REQ-ROOM-036 (verify clause: "the sidebar can be resized or
+      // collapsed to icons-only" — see this class's own doc comment for why
+      // "collapsed to icons-only" specifically is not what this app's own
+      // established pattern actually does): immediate in-context affordance
+      // next to the divider, same placement/sizing as AdaptiveChatShell's.
+      Positioned(
+        top: 8,
+        left: width - 4,
+        child: Material(
+          color: Colors.transparent,
+          child: IconButton(
+            key: const Key('spaces-rail-collapse-button'),
+            tooltip: 'Hide spaces sidebar',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: const Icon(Icons.first_page, size: 18),
+            onPressed: () {
+              AppState().setBool('spacesSidebar', false);
+              // This widget doesn't listen to AppState notifications (it
+              // only ever reads `boolOf` fresh inside `build`) — the
+              // `setState` is what actually forces that re-read, exactly
+              // as AdaptiveChatShell's own collapse button does.
+              setState(() {});
+            },
+          ),
+        ),
+      ),
+    ]);
   }
 }
