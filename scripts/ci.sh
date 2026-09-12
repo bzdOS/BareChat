@@ -111,6 +111,7 @@ python3 scripts/check_sdk_pinned.py
 
 echo "==> 28/32 version string is the same everywhere (pubspec vs the platform manifests and the about screen)"
 python3 scripts/check_version_consistency.py
+python3 scripts/check_version_consistency.py --selftest
 
 echo "==> 29/32 16 KB native library page alignment (Google Play, Nov 2025+)"
 python3 scripts/check_16kb_alignment.py

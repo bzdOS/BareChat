@@ -23,6 +23,16 @@ drift quietly. If a store genuinely requires the bare core version, change
 BOTH the copy and this checker's parsing in the same commit and record the
 reason — a checker weakened silently is worse than no checker.
 
+CORE_COPIES are the copies that legitimately carry only the CORE version
+(X.Y.Z, build metadata dropped), each with the reason it differs. They are
+still gated — against the core — so a version bump that forgets one still
+fails loudly. Today there is one: `linux/CMakeLists.txt` defines
+`BARECHAT_VERSION`, which `linux/main.cc` prints for `--version`; a CLI
+banner showing '1.0.1+1' is noise, so the build metadata is dropped by
+design, not by drift. The same reasoning covers `msix_version` in pubspec
+(MSIX requires a 4-part A.B.C.D), so only its first three components are
+checked against the core.
+
 Second rule, android/fastlane/Fastfile (also REDACTED-86, found the same audit
 pass): the Fastfile used to have TWO lanes that each independently called
 `google_play_track_version_codes` against Play's live track state and each
@@ -41,8 +51,11 @@ explicit `version_code:` — reintroducing either is the exact REDACTED-86 class
 of bug.
 
 Usage: python3 scripts/check_version_consistency.py
+       python3 scripts/check_version_consistency.py --selftest
 Exit 0 = every copy matches pubspec and the Fastfile has one source of
-truth for versionCode. Exit 1 = drift.
+truth for versionCode. Exit 1 = drift. `--selftest` runs the checker against
+synthetic fixtures (green, then one drift at a time) and fails if any of
+them is not caught.
 """
 import os
 import re
@@ -56,6 +69,18 @@ FASTFILE = os.path.join(ROOT, 'android', 'fastlane', 'Fastfile')
 COPIES = [
     os.path.join(ROOT, 'snap', 'snapcraft.yaml'),
 ]
+# (path, one-group regex, human reason) for copies that carry the core version
+# (X.Y.Z) on purpose. The captured value must equal the pubspec core.
+CORE_COPIES = [
+    (os.path.join(ROOT, 'linux', 'CMakeLists.txt'),
+     r'add_definitions\(-DBARECHAT_VERSION="([^"]+)"\)',
+     'linux/main.cc prints `BareChat <version>` for `--version`, where the '
+     'build metadata is noise; only the core version belongs in that banner'),
+]
+# `msix_version` lives in pubspec and must be A.B.C.D; only the first three
+# components are required to track the pubspec core.
+MSIX_RE = re.compile(r'^\s*msix_version:\s*["\']?'
+                     r'([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)', re.M)
 
 
 def read(path: str):
@@ -103,7 +128,7 @@ def check_fastfile(problems: list) -> None:
                 f'parameter and let supply read the artifact.')
 
 
-def main() -> int:
+def run() -> int:
     problems: list = []
 
     pub = read(PUBSPEC)
@@ -119,6 +144,7 @@ def main() -> int:
         version = None
     else:
         version = m.group(1)
+    core = version.split('+')[0] if version else None
 
     for path in COPIES:
         text = read(path)
@@ -141,6 +167,39 @@ def main() -> int:
                 f'exists for already shipped once (REDACTED-86: snap 2.8.0 vs '
                 f'pubspec 1.0.1+1).')
 
+    if core is not None:
+        for path, pattern, reason in CORE_COPIES:
+            text = read(path)
+            rel = os.path.relpath(path, ROOT)
+            if text is None:
+                problems.append(f'cannot read {rel}')
+                continue
+            got = re.search(pattern, text)
+            if not got:
+                problems.append(
+                    f'{rel} has no version literal matching {pattern!r} — '
+                    f'failing loudly rather than assuming the format changed '
+                    f'benignly.')
+            elif got.group(1).strip() != core:
+                problems.append(
+                    f'{rel} says {got.group(1).strip()!r} but pubspec core '
+                    f'version is {core!r} ({reason}). Bump the core copy to '
+                    f'match — the build number is dropped here on purpose, '
+                    f'the core version is not.')
+
+        msix = MSIX_RE.search(pub)
+        if not msix:
+            problems.append('pubspec.yaml has no parseable `msix_version:` '
+                            '(A.B.C.D) under msix_config — failing loudly '
+                            'rather than assuming the format changed '
+                            'benignly.')
+        elif '.'.join(msix.group(1).split('.')[:3]) != core:
+            problems.append(
+                f'pubspec.yaml `msix_version: {msix.group(1)}` does not '
+                f'start from the core version {core!r}. MSIX needs a 4-part '
+                f'A.B.C.D, but the first three components must track the '
+                f'app core version.')
+
     check_fastfile(problems)
 
     if problems:
@@ -150,9 +209,95 @@ def main() -> int:
         return 1
 
     print(f'check_version_consistency: OK — every copy carries pubspec '
-          f'version {version}, and android/fastlane/Fastfile has one '
-          f'source of truth for versionCode.')
+          f'version {version} (or its core {core} where a channel requires '
+          f'that), and android/fastlane/Fastfile has one source of truth for '
+          f'versionCode.')
     return 0
+
+
+def selftest() -> int:
+    """Run the checker against synthetic fixtures: one green tree, then one
+    drift at a time. A drift the checker fails to catch is a test failure."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    me = os.path.abspath(__file__)
+    failures: list = []
+
+    def write(root: str, rel: str, text: str) -> None:
+        path = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as fh:
+            fh.write(text)
+
+    def green(root: str) -> None:
+        write(root, 'pubspec.yaml',
+              'version: 1.0.1+1\nmsix_config:\n  msix_version: 1.0.1.0\n')
+        write(root, 'snap/snapcraft.yaml', "version: '1.0.1+1'\n")
+        write(root, 'linux/CMakeLists.txt',
+              'add_definitions(-DBARECHAT_VERSION="1.0.1")\n')
+        write(root, 'android/fastlane/Fastfile', '# one source\n')
+
+    def run_case(root: str):
+        proc = subprocess.run(
+            [sys.executable,
+             os.path.join(root, 'scripts', 'check_version_consistency.py')],
+            capture_output=True, text=True)
+        return proc.returncode, proc.stdout + proc.stderr
+
+    def expect(root: str, want_rc: int, needle: str, label: str) -> None:
+        rc, out = run_case(root)
+        if rc != want_rc or (needle and needle not in out):
+            failures.append(f'{label}: rc={rc} (want {want_rc}); '
+                            f'needle {needle!r}; output: {out.strip()}')
+
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, 'scripts'))
+        shutil.copyfile(me, os.path.join(tmp, 'scripts',
+                                         'check_version_consistency.py'))
+        green(tmp)
+        expect(tmp, 0, 'OK', 'green tree')
+
+        green(tmp)
+        write(tmp, 'snap/snapcraft.yaml', "version: '2.8.0'\n")
+        expect(tmp, 1, 'snapcraft.yaml', 'snap full-version drift')
+
+        green(tmp)
+        write(tmp, 'linux/CMakeLists.txt',
+              'add_definitions(-DBARECHAT_VERSION="1.0.0")\n')
+        expect(tmp, 1, 'CMakeLists.txt', 'linux core-version drift')
+
+        green(tmp)
+        write(tmp, 'pubspec.yaml',
+              'version: 1.0.1+1\nmsix_config:\n  msix_version: 2.0.0.0\n')
+        expect(tmp, 1, 'msix_version', 'msix core drift')
+
+        green(tmp)
+        write(tmp, 'android/fastlane/Fastfile',
+              'google_play_track_version_codes()\n'
+              'google_play_track_version_codes()\n')
+        expect(tmp, 1, 'google_play_track_version_codes', 'two play queries')
+
+        green(tmp)
+        write(tmp, 'android/fastlane/Fastfile',
+              'upload_to_play_store(version_code: 5)\n')
+        expect(tmp, 1, 'version_code', 'explicit version_code')
+
+    if failures:
+        print('check_version_consistency --selftest: FAILED')
+        for f in failures:
+            print(f'  - {f}')
+        return 1
+    print('check_version_consistency --selftest: OK — green tree passes and '
+          'each of the five drift cases fails.')
+    return 0
+
+
+def main() -> int:
+    if '--selftest' in sys.argv[1:]:
+        return selftest()
+    return run()
 
 
 if __name__ == '__main__':
