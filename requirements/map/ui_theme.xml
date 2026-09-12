@@ -168,6 +168,11 @@
   
   <wcag_headings_and_live_regions_met_req ID="REQ-THEME-040" ISSUES="1" OPEN="0">
     <actor>User relying on a screen reader</actor>
+    <!-- NEXT-INDEX-EDIT (marked 2026-09-12, #173): drop "self-destruct-armed"
+         from the action below. It is inherited from an old retelling; REQ-CHAT-047
+         is exclusively scheduled-send — confirmed by grepping all of lib/ for
+         self.destruct|selfDestruct|self_destruct (zero matches) and by
+         REQ-THEME-040's own audit evidence. Keep "scheduled-send". -->
     <action>Navigate to any screen's title, and read dynamic status text that changes without the user re-requesting it (new-message counts, sync state, typing indicator, REQ-CHAT-047's scheduled-send/self-destruct-armed state)</action>
     <goal>Each screen's title is exposed as a heading/landmark, and each of those status texts is announced automatically as it changes, via Flutter's real semantics-tree mechanisms for both (there is no HTML/ARIA target — REQ-THEME-034/REQ-PLAT-021)</goal>
     <verify>Grep lib/ for `header: true`, `liveRegion:`, and `SemanticsRole.`; each screen's AppBar title and each of the dynamic status texts named above must use one.</verify>

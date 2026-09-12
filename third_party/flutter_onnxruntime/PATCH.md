@@ -78,6 +78,33 @@ resolved to the top symlink path:
   is untouched — it still links against just the top symlink's name,
   which is correct and unrelated to this bug.
 
+### Patch 2 — `BUILD_RPATH "$ORIGIN"` on the plugin target
+
+Bundling the chain (patch 1) is necessary but not sufficient. CMake gives a
+just-built shared library a build-tree RUNPATH containing the absolute
+path of everything it was linked against — here, the downloaded ONNX
+Runtime's cache directory under this build tree
+(`.../build/linux/x64/<mode>/plugins/flutter_onnxruntime/onnxruntime/
+onnxruntime-linux-x64-1.22.0/lib`). Flutter's generated `linux/CMakeLists.txt`
+bundles plugin shared libraries with `install(FILES "$<TARGET_FILE:...>" ...)`,
+never `install(TARGETS ...)`, so that raw build-tree RUNPATH ships inside the
+final app bundle byte-for-byte. A real end-user's machine has no such build
+tree, so the installed plugin `.so` would keep looking for ONNX Runtime in a
+directory that does not exist on their disk instead of falling back to the
+sibling files in the bundle's own `lib/`.
+
+`set_target_properties(${PLUGIN_NAME} PROPERTIES BUILD_RPATH "$ORIGIN")`
+(`linux/CMakeLists.txt:275`) adds `$ORIGIN` — "this shared library's own
+directory at load time" — to that RUNPATH, alongside CMake's automatic
+absolute entries rather than replacing them. Local/dev-tree runs via
+`flutter run` keep working exactly as before, and an installed bundle (dev
+build cache absent) now resolves `libonnxruntime.so.1` from the same `lib/`
+directory this plugin's own `.so` ships in.
+
+`BUILD_RPATH`, not `INSTALL_RPATH`: the latter only takes effect through a real
+`install(TARGETS ...)` / `cmake --install` rpath rewrite, which never runs in
+Flutter's Linux packaging flow.
+
 Nothing else in the plugin changed — the "Option 1: system-installed ONNX
 Runtime" path (`USE_SYSTEM_ONNXRUNTIME`) is untouched, since it
 deliberately does not bundle anything (the system package manager owns
