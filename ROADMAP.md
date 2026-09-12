@@ -688,27 +688,44 @@ init the splash exists to paper over (#3312)». Наблюдения на ***REM
 Следствие: **любой отчёт вида «осталось N missing» без разбивки по причине
 блокировки бессодержателен.** Разбивка ниже — обязательная часть отчёта.
 
-### T5.1 — кодовая очередь, ничем не заблокирована
+### T5.1 — кодовая очередь
 
 Порядок по отношению пользы к объёму. Каждая задача — своя ветка `agent/*`,
 свой worktree, полный набор гейтов перед мержем.
 
-| Требование | Объём | Что именно |
+> ПЕРЕРАЗМЕЧЕНО 2026-09-12 (REDACTED, по наряду `REDACTED-167`) по
+> авторитетным вердиктам `requirements/audit/*.xml`, а не по прозе этой
+> таблицы: 14 из 16 строк уже `implemented`. «Кодовая очередь, ничем не
+> заблокирована» этим больше не является, и диспатч по ней переисследует
+> закрытое (так вышло с `REQ-BUILD-003`). Ниже оставлены **только реально
+> незакрытые** требования с их блокерами; закрытые строки сохранены как
+> журнал со ссылкой на audit.
+
+Реально открытый фронт T5.1:
+
+| Требование | Блокер | Что именно |
 |---|---|---|
-| `REQ-THEME-039` | малый | У `BubbleColorTheme.bubbleColor`/`onBubbleColor` ноль вызовов, и они расходятся с виджетом в тёмной теме. Либо провести виджет через них, либо удалить. Уже один раз ввели инструмент в заблуждение. |
-| `REQ-MISC-030` | малый | Пользователю не видно, что имя не загрузилось, а поле редактируемо: имя на сервере можно перезаписать вслепую. Нужна строка во все локали. |
-| `REQ-L10N-006` | малый | Гейт синхронности `locale_review_status` со списком локалей. Новая локаль не должна молча получать статус «проверена». |
-| `REQ-BUILD-003` | закрыто | `snapcraft.yaml`, `pubspec.yaml` и две лейны fastlane считают версию по-разному. **ЗАКРЫТО**: audit `implemented`; гейт `check_version_consistency.py` держит snapcraft (полная строка) и android/fastlane (один источник versionCode), а с 2026-09-12 — ещё и `linux/CMakeLists.txt` (`BARECHAT_VERSION`, core-версия) и `pubspec.yaml:msix_version` (первые три компонента), с `--selftest` на пять дрейфов. Остаток: `ios/Runner.xcodeproj/project.pbxproj` `MARKETING_VERSION` = 0.32.1/1.0/1.0.0 устарел, но фактическая версия iOS-бандла идёт из `$(FLUTTER_BUILD_NAME/NUMBER)` (pubspec), поэтому это мёртвая конфигурация, а не дрейф артефакта; чистить — лейну iOS (REDACTED-128/169), не здесь. |
-| `REQ-BUILD-002` | средний | Linux-бандл не самодостаточен, нет правила установки `.so`. В Windows CMake аналог уже есть, шаблон готов. |
-| `REQ-PLAT-058`, `REQ-THEME-037` | средний | Остаток прохода доступности: узлы без собственного имени и то, что лежит ниже первого экрана. |
-| `REQ-E2EE-025` | средний | Устройство с опубликованными ключами, которому ключ комнаты фактически не ушёл, всё ещё считается успехом. Известность устройства не равна доставке. |
-| `REQ-FIND-016` | средний | `barechat_search_messages` существует и не вызван нигде. Нужен UI и первое живое подтверждение самого вызова. |
-| `REQ-MISC-031`, `REQ-MISC-032` | средний | Удаление истории не подтверждено вторым аккаунтом. Описания фич в What's New — внутренняя проза требований, а не текст для пользователя — **ЗАКРЫТО**: `REQ-MISC-033`, партии 1–6 (`REDACTED-8/9/10/11/12/14`), все 379 implemented-требований несут авторский `user_summary`, финал — `a043a0581`. |
-| `REQ-THEME-038` | средний, хочет устройство | Десять пар не проходят WCAG AA. Правильное исправление — не поднять альфу, а перестать выражать акцент прозрачностью: роль цвета вместо opacity, по четырём файлам, только в `chat_view.dart` 31 вхождение. Заметно меняет типографскую иерархию. |
-| `REQ-PLAT-009` | средний/большой | Flatpak к подаче в Flathub: офлайн-вендоринг и проверка внутри настоящей песочницы (нужен `flatpak-builder`, ставить разрешено). |
-| `REQ-PLAT-051` | две половины | Регистрация MimeType в Snap — малая. Заявка на `https://matrix.to` требует настоящей проверки домена. |
-| `REQ-EMOJI-021` | средний | Удаление фона на устройстве. Пакет на pub.dev существует; блокировка изолята и размер бинаря — риски к управлению, не блокеры. |
-| `REQ-ROOM-036` | большой | Иерархия боковой панели пространств: глубина, порядок детей, схлопывание. Не начато, поверх работающей v1. |
+| `REQ-THEME-037` | **device / display** | Остаток прохода доступности: то, что лежит ниже первого экрана. Требуется on-device scroll-and-capture; попытка 2026-09-11 на ***REMOVED*** не дала содержимого — homeserver недоступен, все комнаты пусты. Вердикт: `requirements/audit/ui_theme.xml` `REQ-THEME-037` `missing`. |
+| `REQ-PLAT-009` | **Flatpak sandbox** | Runtime внутри реальной Flatpak-песочницы (SSO, audio/emoji через порталы). Нужен `flatpak-builder`; установка пакетов в этой сессии запрещена (dnf под гардрейлом). Вердикт: `requirements/audit/platform.xml` `REQ-PLAT-009` `missing`. |
+
+Закрытые строки (audit-ссылка в каждой — проверяемая):
+
+| Требование | Статус | Чем закрыто |
+|---|---|---|
+| `REQ-THEME-039` | `implemented` | `requirements/audit/ui_theme.xml`. Trap `BubbleColorTheme.bubbleColor`/`onBubbleColor` удалён, а не обойдён виджетом; `secondaryBubbleColor` проверен отдельно. |
+| `REQ-MISC-030` | `implemented` | `requirements/audit/other.xml`. `user_settings.dart` выставляет `errorText` = `userSettingsDisplayNameFetchFailed` при неудачном `_load` имени. |
+| `REQ-L10N-006` | `implemented` | `requirements/audit/localization.xml`. `scripts/check_l10n_review_status.py` машинно сверяет `locale_review_status.dart` со списком `intl_*.arb`. |
+| `REQ-BUILD-003` | `implemented` | `requirements/audit/build_ci.xml`. Гейт `scripts/check_version_consistency.py`: snapcraft (полная строка) + android/fastlane (один источник versionCode), с 2026-09-12 — ещё `linux/CMakeLists.txt` (`BARECHAT_VERSION`, core-версия) и `pubspec.yaml:msix_version` (первые три компонента), `--selftest` на пять дрейфов. Остаток вне гейта: `ios/Runner.xcodeproj/project.pbxproj` `MARKETING_VERSION` = 0.32.1/1.0/1.0.0 — мёртвая конфигурация, фактическая версия iOS-бандла идёт из `$(FLUTTER_BUILD_NAME/NUMBER)` (REDACTED-128/169). |
+| `REQ-BUILD-002` | `implemented` | `requirements/audit/build_ci.xml`. `linux/CMakeLists.txt` строит и устанавливает `libbarechat_core.so` в `bundle/lib/` (commit `8557c8f21`), зеркало Windows-паттерна. |
+| `REQ-PLAT-058` | `implemented` | `requirements/audit/platform.xml`. Подтверждено на реальном железе 2026-09-11 (***REMOVED***, build `37ec5b5a6`). |
+| `REQ-E2EE-025` | `implemented` | `requirements/audit/e2ee_crypto.xml`. Известность устройства больше не засчитывается за доставку ключа комнаты. |
+| `REQ-FIND-016` | `implemented` | `requirements/audit/search_filter.xml`. У `barechat_search_messages` появился потребитель, вызов подтверждён. |
+| `REQ-MISC-031` | `implemented` | `requirements/audit/other.xml`. |
+| `REQ-MISC-032` | `implemented` | `requirements/audit/other.xml`. Текст What's New для пользователя: `REQ-MISC-033`, партии 1–6, 379 implemented-требований с авторским `user_summary`, финал `a043a0581`. |
+| `REQ-THEME-038` | `implemented` | `requirements/audit/ui_theme.xml`. Десять пар WCAG AA исправлены ролью цвета, а не поднятой альфой. |
+| `REQ-PLAT-051` | `implemented` | `requirements/audit/platform.xml`. Snap MimeType закрыт; `https://matrix.to` и Flatpak-проверка вынесены в `REQ-PLAT-060`. |
+| `REQ-EMOJI-021` | `implemented` | `requirements/audit/emoji_stickers.xml`. |
+| `REQ-ROOM-036` | `implemented` | `requirements/audit/spaces_rooms.xml`. Глубина/порядок/схлопывание проверены 4-уровневым fixture без правок кода. |
 
 ### T5.2 — заблокировано железом или чужой платформой
 
