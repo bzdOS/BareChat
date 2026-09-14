@@ -7,7 +7,7 @@ jobs:
   # and (separately) vendored-source drift, without needing the real
   # org.freedesktop.Platform/Sdk runtime this repo's flatpak-builder isn't
   # set up to fetch in CI (see flatpak/im.barechat.BareChat.yml's own header
-  # comment for what a real offline build still needs, and REQ-PLAT-060 in
+  # comment for what a real offline build still needs, and REQ-PLAT-062 in
   # requirements/audit/platform.xml for why that full build stays unverified
   # here).
   validate_manifest:

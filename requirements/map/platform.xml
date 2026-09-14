@@ -102,7 +102,8 @@
     <verify>Install the Flatpak build on Ubuntu, Fedora, and Kubuntu 24.04 — verify it launches and completes first-run setup without a database-initialization error. Log in via SSO — verify the sandbox allows the system browser to open and complete the redirect. Send and receive an audio message — verify playback works. Send a message containing emoji — verify the emoji glyphs render instead of blank/tofu boxes.</verify>
     <issues>#87, #231, #972, #1587, #1606, #2979</issues>
   </supports_full_functionality_on_flatpak_req>
-  <!-- REQ-PLAT-060 tracks a narrower, distinct question this audit surfaced
+  <!-- REQ-PLAT-062 (renamed from REQ-PLAT-060 on 2026-09-14) tracks a
+       narrower, distinct question this audit surfaced
        for REQ-PLAT-009 that no historical FluffyChat issue names directly
        (all six of REQ-PLAT-009's own issues above are runtime bug reports —
        SSO, audio, database init, missing emoji, generic "doesn't work" — not
@@ -112,8 +113,11 @@
        whether REQ-PLAT-009's own runtime scenarios have been separately
        verified. Hand-added since the original map-generation pipeline
        (scratchpad/map/{merge,promote}.py) no longer exists in this repo —
-       see HANDOFF.md. Next free ID in the PLAT series. -->
-  <flatpak_build_step_is_network_free_req ID="REQ-PLAT-060" ISSUES="0" OPEN="0">
+       see HANDOFF.md. The ID was renamed from REQ-PLAT-060 to REQ-PLAT-062 on
+       2026-09-14: 180cb33 had re-used an ID already assigned by b500064 to the
+       https://matrix.to/Flatpak-sandbox remainder, leaving one ID with two
+       entries and contradictory verdicts. -->
+  <flatpak_build_step_is_network_free_req ID="REQ-PLAT-062" ISSUES="0" OPEN="0">
     <actor>Flathub's build infrastructure (or a maintainer running flatpak-builder in --sandbox mode)</actor>
     <action>Run flatpak-builder against flatpak/im.barechat.BareChat.yml with no network access once the build starts</action>
     <goal>The build step resolves every Dart pub package (pubspec.lock) and Rust crate (native/barechat_core/Cargo.lock) this app depends on from vendored, content-hash-verified Flatpak sources — never contacting pub.dev or crates.io — satisfying Flathub's "build from source" and "no network access during build" submission requirements</goal>

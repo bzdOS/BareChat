@@ -989,7 +989,7 @@
   </launches_reliably_on_native_linux_builds_req_audit>
   <supports_full_functionality_on_flatpak_req_audit ID="REQ-PLAT-009" VERDICT="missing">
     <evidence>flatpak/im.barechat.BareChat.yml — the Flatpak manifest, now building offline from
-      vendored sources rather than a live `flutter pub get`/`cargo build` (see REQ-PLAT-060,
+      vendored sources rather than a live `flutter pub get`/`cargo build` (see REQ-PLAT-062,
       split out this pass for that specific, now-closed question — this entry keeps tracking
       only what follows: real functional/runtime behavior inside the sandbox).
       flatpak/im.barechat.BareChat.desktop and flatpak/im.barechat.BareChat.metainfo.xml
@@ -1004,7 +1004,7 @@
       once bzdOS/BareChat is made public"). Not a manifest defect to fix — it is an external,
       time-bound fact (the repo really does 404 today) outside a Flatpak-packaging task's
       scope, correctly left alone; the new .github/workflows/flatpak.yaml CI job (see
-      REQ-PLAT-060) runs this same appstreamcli check but as advisory
+      REQ-PLAT-062) runs this same appstreamcli check but as advisory
       (`continue-on-error: true`) rather than a hard gate for exactly this reason, so it
       doesn't become a permanently-red check nobody can act on. finish-args
       (flatpak/im.barechat.BareChat.yml) still look reasonable for the requirement's own named
@@ -1026,7 +1026,7 @@
       -RUNS is still not.</evidence>
     <gap>SSO login and audio/emoji sending inside the Flatpak sandbox (portal/permission
       access) still have not been specifically verified — unchanged from every previous pass,
-      because this pass's own scope (REQ-PLAT-060) was the build-step's network dependency,
+      because this pass's own scope (REQ-PLAT-062) was the build-step's network dependency,
       not runtime behavior, and `flatpak`/`org.freedesktop.Platform`/`org.freedesktop.Sdk` are
       still not set up here to actually launch a built sandbox and observe it (see evidence).
       There is still no Flatpak job in any .github/workflows/*.yaml file that produces and
@@ -1034,14 +1034,22 @@
       (release.yaml's own jobs remain build_apk, build_linux, deploy_playstore, deploy_docker
       — unchanged this pass; that gap is tracked separately as REQ-PLAT-049, not here) — the
       new .github/workflows/flatpak.yaml this pass adds is a manifest-lint/vendored-sources
-      gate only (REQ-PLAT-060), deliberately not a build-and-publish job, since it cannot
+      gate only (REQ-PLAT-062), deliberately not a build-and-publish job, since it cannot
       obtain the runtime/SDK either. The previous pass's emoji-font finding still stands
       unrevisited (Flatpak's freedesktop runtime auto-exposes the host's own fonts at
       `/run/host/fonts` regardless of finish-args, so whether emoji render depends on the host
       system's own font installation, not on anything in this manifest) — nothing this pass
       touched bears on it either way.</gap>
   </supports_full_functionality_on_flatpak_req_audit>
-  <flatpak_build_step_is_network_free_req_audit ID="REQ-PLAT-060" VERDICT="implemented">
+  <!-- Renamed from REQ-PLAT-060 on 2026-09-14. That ID had already been
+       assigned the day before, in commit b500064, to the
+       https://matrix.to/Flatpak-sandbox remainder split out of REQ-PLAT-051;
+       the offline-build split out of REQ-PLAT-009 in commit 180cb33 then
+       re-used the same ID, so one ID carried two entries with contradictory
+       verdicts (implemented here, missing there) and broke any count or
+       cross-reference keyed on the ID. The later assignment was given the
+       next free PLAT id; the earlier REQ-PLAT-060 entry is unchanged. -->
+  <flatpak_build_step_is_network_free_req_audit ID="REQ-PLAT-062" VERDICT="implemented">
     <evidence>Split out of REQ-PLAT-009 this pass (see that entry's own narrowed evidence/gap)
       to track, on its own, the one piece of "not Flathub-submission-ready" that this pass
       actually closes: the build step's network dependency.

@@ -13,7 +13,7 @@
 # flatpak-builder in --sandbox mode (this environment has flatpak-builder
 # installed and `--show-manifest` validates clean, but installing the actual
 # org.freedesktop.Platform/Sdk 24.08 runtime and completing a real build was
-# not attempted -- see REQ-PLAT-060's own gap text for exactly why). Treat
+# not attempted -- see REQ-PLAT-062's own gap text for exactly why). Treat
 # this manifest as "should build and run offline", not yet "confirmed to".
 #
 # Every Dart pub package (pubspec.lock) and Rust crate
