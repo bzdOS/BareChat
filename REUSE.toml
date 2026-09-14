@@ -76,7 +76,7 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 # because the generator that produces them would drop that header on its next
 # run — scripts/regen_features.py for requirements/features.xml, tool/gen.dart
 # for lib/barechat/generated/**, scripts/ffi_autogen.py for autogen.rs, and
-# (REQ-PLAT-060) flatpak/vendor/generate.sh's own generators — a JSON source
+# (REQ-PLAT-062) flatpak/vendor/generate.sh's own generators — a JSON source
 # list has no comment syntax to carry a header in, and the Cargo.lock snapshot
 # is `cargo generate-lockfile` output verbatim, which would strip one too.
 [[annotations]]
