@@ -226,3 +226,9 @@ login_retry.sh
 /.schema
 /.commandcode/
 
+# Designated directory for verification artifacts -- release AABs, screenshots,
+# one-off capture output. Binary, machine-specific, never shared: the release
+# .aab alone is ~299MB. Deliberately untracked (not junk needing deletion, and
+# not work needing a commit); check_worktree_clean.py counted it as untracked
+# and halted ci.sh step 1 until this line existed -- #167, 2026-09-15.
+/artifacts/
