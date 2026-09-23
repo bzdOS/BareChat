@@ -124,4 +124,4 @@ The lesson for whoever reads this next: our three defects did not cause the fail
 guaranteed nobody would notice it. Either fix alone would have left encryption whose brokenness
 was still undetectable.
 
-SUMMARY: REQ-E2EE-016 clauses=1 test=0 test-weak=0 e2e-tool=0 device-done=1 device-todo=0 none=0 unknown=0 annotated=0 fixed=0 added=0 deleted=0 dupes=1 escalations=2
+SUMMARY: REQ-E2EE-016 clauses=1 test=0 test-weak=0 e2e-tool=0 device-done=1 device-todo=0 none=0 unknown=0 annotated=1 fixed=0 added=0 deleted=0 dupes=1 escalations=2
