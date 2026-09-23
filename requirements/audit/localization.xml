@@ -498,9 +498,10 @@
 
       Exit-code contract matches house style (0 clean / 1 finding / 2 unreadable-input); `python3
       scripts/check_l10n_review_status.py` on the clean tree prints "58 locale ARB file(s), 1
-      review-status entry/entries, 3 known status value(s)" and exits 0. Not wired into
-      scripts/ci.sh per this task's explicit instruction — ci.sh is owned elsewhere this wave; the
-      invocation line to add there is recorded in this pass's report for that owner.</evidence>
+      review-status entry/entries, 3 known status value(s)" and exits 0. Wired into scripts/ci.sh as step 22/32 by commit ecfc116
+      (`ci: wire check_l10n_review_status.py as step 22 of 32`); 91fe03d's audit pass
+      recorded this as not-yet-wired, but ecfc116 landed the invocation immediately
+      after and no later edit reverted it — the gate is live.</evidence>
     <gap>Unchanged from the prior pass, and still not this task's fix (scripts/ and ci.sh remain
       owned elsewhere this wave): re-running scripts/check_l10n_coverage.py after the 100%-coverage
       push still prints "best coverage: ar at 100%; worst: zh_Hant at 100%", but its BASELINE dict

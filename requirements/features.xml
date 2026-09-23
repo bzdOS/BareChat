@@ -411,6 +411,9 @@
   <feature version="1.0.1" issue="FC #1755" icon="collections_bookmark" title="Sticker Busy Background Removal">
     Upload a photo with a busy background and get a clean sticker with the background removed.
   </feature>
+  <feature version="1.0.1" issue="FC #1755" icon="collections_bookmark" title="Sticker Busy Background Removal Windows">
+    The app applies automatic subject-segmentation background removal before saving it to the pack, and the resulting sticker displays with a transparent background.
+  </feature>
   <feature version="1.0.1" issue="FC #1749" icon="collections_bookmark" title="Sticker Image Expansion Display">
     Tap a sticker to see the full image, not a placeholder or broken frame.
   </feature>
@@ -561,6 +564,9 @@
   <feature version="1.0.1" issue="FC #708" icon="collections" title="Share And Forward Media And Messages">
     Share or forward messages and media to other rooms and people.
   </feature>
+  <feature version="1.0.1" issue="FC #971" icon="camera_alt" title="Share Media To Correct Room">
+    The app opens with a room/chat selection dialog, not defaulting to an arbitrary previously-viewed room.
+  </feature>
   <feature version="1.0.1" issue="FC #559" icon="collections" title="Share Screenshots From System Apps">
     Send a screenshot from your phone's share menu straight to BareChat.
   </feature>
@@ -677,6 +683,9 @@
   </feature>
   <feature version="1.0.1" issue="FC #154" icon="settings" title="Web Links And Matrix Url Handling">
     Open web links and matrix.to links straight to the right page or message.
+  </feature>
+  <feature version="1.0.1" issue="BareChat" icon="language" title="Whats New Backfill User Facing Copy">
+    The description reads as a short, plain-language statement of what the feature lets the user do, not as an internal requirements-document acceptance/goal clause written for engineers and QA.
   </feature>
   <feature version="1.0.1" issue="BareChat" icon="settings" title="Whats New Feature Copy Is User Facing">
     Read What's New entries written as features for people, not internal test notes.
@@ -1044,6 +1053,9 @@
   <feature version="1.0.1" issue="FC #291" icon="topic" title="Whitespace Trim Chat Overview">
     See a tidier, more compact chat list with no wasted space.
   </feature>
+  <feature version="1.0.1" issue="FC #2785" icon="palette" title="Accessibility Max Font Input">
+    Text input field remains fully usable and not clipped or cut off.
+  </feature>
   <feature version="1.0.1" issue="FC #2766" icon="dark_mode" title="Amoled Theme Variant">
     Pick a true-black AMOLED theme that saves power on OLED screens.
   </feature>
@@ -1082,6 +1094,9 @@
   </feature>
   <feature version="1.0.1" issue="BareChat" icon="palette" title="Interactive Control Addressable By Label">
     Reach every button and control by its spoken name instead of guessing a position.
+  </feature>
+  <feature version="1.0.1" issue="FC #1569" icon="palette" title="Keyboard Ui Performance">
+    No lag or visual stuttering occurs when keyboard shows or hides.
   </feature>
   <feature version="1.0.1" issue="FC #155" icon="dark_mode" title="Lock Screen Theme Adherence">
     See the lock screen styled with your chosen theme colors.
