@@ -785,16 +785,19 @@
       requirement.</gap>
   </support_self_destruct_messages_req_audit>
   <secure_recovery_key_handling_req_audit ID="REQ-E2EE-011" VERDICT="implemented">
-    <evidence>lib/barechat/ui/backup_page.dart:60-63 _maskRecoveryKey() masks
+    <evidence>lib/barechat/ui/backup_page.dart:102-105 _maskRecoveryKey() masks
       all but the first/last 4 characters with bullet characters;
-      backup_page.dart:79 the recovery-key dialog renders
+      backup_page.dart:122 the recovery-key dialog renders
       `revealed ? key : _maskRecoveryKey(key)`, i.e. masked by default, only
       shown in full after the user explicitly taps "Reveal full key"
-      (backup_page.dart:101-104). Copying uses the platform clipboard via
-      Clipboard.setData(ClipboardData(text: key)) (backup_page.dart:109 and
-      :133), with an explicit "Recovery key copied" confirmation SnackBar
-      (backup_page.dart:111, :136) rather than silent/implicit copying.</evidence>
-    <gap>Recovery-key display/clipboard handling has no test. A unit test could assert the key is masked before display (backup_page.dart _maskRecoveryKey).</gap>
+      (backup_page.dart:145-148). Copying uses the platform clipboard via
+      Clipboard.setData(ClipboardData(text: key)) (backup_page.dart:152), with
+      an explicit "Recovery key copied" confirmation SnackBar
+      (backup_page.dart:154) rather than silent/implicit copying. Tests:
+      test/barechat/backup_page_test.dart REQ-E2EE-011 group — widget tests
+      covering masked-by-default display, reveal/hide toggle, and clipboard
+      copy; all pass (verified 2026-09-23).</evidence>
+    <gap></gap>
   </secure_recovery_key_handling_req_audit>
   <configurable_security_notification_display_req_audit ID="REQ-E2EE-012" VERDICT="implemented">
     <evidence>Re-investigated 2026-08-11. A prior, unrelated change (already on
