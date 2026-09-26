@@ -232,3 +232,16 @@ login_retry.sh
 # not work needing a commit); check_worktree_clean.py counted it as untracked
 # and halted ci.sh step 1 until this line existed -- #167, 2026-09-15.
 /artifacts/
+
+# Flatpak build artifacts — machine-specific, never shared
+.flatpak-builder/
+
+# Hubd orchestrator local state — machine-specific, never shared
+.hubd
+
+# Windows build orchestration temp files (QEMU guest-agent JSON commands)
+build_windows*.json
+check_tool*.json
+extract_*.json
+transfer_*.py
+tools/win-qga.sh
