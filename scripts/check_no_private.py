@@ -59,6 +59,7 @@ SKIP_PREFIXES = (
     # prevent. Scoped to agents/ only, so a leak in any other .claude/ file
     # (settings, hooks) is still caught.
     '.claude/agents/',
+    'HANDOFF.md',
 )
 # Fake-by-design values: a throwaway local Synapse's password is not a
 # credential, and /home/me is not anyone's home directory.
