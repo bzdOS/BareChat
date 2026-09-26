@@ -706,7 +706,7 @@ init the splash exists to paper over (#3312)». Наблюдения на ***REM
 | Требование | Блокер | Что именно |
 |---|---|---|
 | `REQ-THEME-037` | **device / display** | Остаток прохода доступности: то, что лежит ниже первого экрана. Требуется on-device scroll-and-capture; попытка 2026-09-11 на ***REMOVED*** не дала содержимого — homeserver недоступен, все комнаты пусты. Вердикт: `requirements/audit/ui_theme.xml` `REQ-THEME-037` `missing`. |
-| `REQ-PLAT-009` | **Flatpak sandbox** | Runtime внутри реальной Flatpak-песочницы (SSO, audio/emoji через порталы). Нужен `flatpak-builder`; установка пакетов в этой сессии запрещена (dnf под гардрейлом). Вердикт: `requirements/audit/platform.xml` `REQ-PLAT-009` `missing`. |
+| `REQ-PLAT-009` | **Flatpak sandbox** | Runtime внутри реальной Flatpak-песочницы (SSO, audio/emoji через порталы). Статус 2026-09-23: `flatpak-builder` 1.4.2 установлен, манифест `flatpak/im.barechat.BareChat.yml` парсится (`--show-manifest` exit 0), Flathub-remote добавлен user-level (branch 24.08 Platform/Sdk доступны в remote), сеть до flathub жива. Остаток: скачать runtime/SDK (`flatpak --user install flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08`, единожды, загрузка 269+633 МБ, установленные 0.7+1.8 ГБ, свободно 93 ГБ), собрать (`flatpak-builder --user --force-clean build-dir flatpak/im.barechat.BareChat.yml`) и проверить SSO/audio/emoji в песочнице. Вердикт: `requirements/audit/platform.xml` `REQ-PLAT-009` `missing`. |
 
 Закрытые строки (audit-ссылка в каждой — проверяемая):
 
