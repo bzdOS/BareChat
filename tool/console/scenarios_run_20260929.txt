@@ -1,0 +1,49 @@
+# Сценарий запуск: 2026-09-29 21:34:45
+# Стэнд: http://<stand-host>:<port> (matrix-hs, mrgd-трек, не трогать)
+# Пользователи: bc_console_<STAMP> (уникальные на прогон)
+# Правила чистки: адрес стенда → <stand-host>:<port>, шапка с перечнем правок
+# Правки в этом наряде (S9 — расшифровка на приёме):
+# 1. bc_console.rs: добавлен per-user persistent store (BARECHAT_DB_PATH, BARECHAT_STORE_KEY) через barechat_core::make_client — позволяет matrix-sdk 0.18 сохранять/подтягивать ключи шифрования между синками.
+# 2. run_scenarios.sh: run_as() — изолированный store на пользователя + детерминированный ключ; добавлен сценарий S9 (A создаёт --encrypt, B join, A шлёт, B читает timeline — расшифровывает m.room.encrypted в m.room.message).
+# Оба PRIV-грeпа пустые.
+
+### S0 versions: http://<stand-host>:<port>
+{"http":200,"ok":true,"unstable":{"org.matrix.msc3575":true,"org.matrix.simplified_msc3575":true},"versions":["r0.0.1","r0.1.0","r0.2.0","r0.3.0","r0.4.0","r0.5.0","r0.6.0","v1.1","v1.2","v1.3","v1.4","v1.5","v1.6","v1.7","v1.8","v1.9","v1.10","v1.11"]}
+### S1 register bc_console_213445
+{"ok":true,"op":"register","session":{"device_id":"CONSOLE1","user_id":"@bc_console_213445:localhost"}}
+### S2 login bc_console_213445
+{"ok":true,"op":"login","session":{"device_id":"CONSOLE1","user_id":"@bc_console_213445:localhost"}}
+### S3 create-room 'console 213445' (encrypted)
+{"encrypted":true,"ok":true,"op":"create-room","room_id":"!room_27_67d44e21_localhost:localhost"}
+### S4 send
+{"event_id":"$kN4xxEG7wC9k1P2ZPJhLIJZ_Tid5lreIGEST7feFhLc","ok":true,"op":"send"}
+### S5 sync
+{"joined_rooms":["!room_27_67d44e21_localhost:localhost"],"next_batch":"s3402","ok":true,"op":"sync"}
+### S6 timeline !room_27_67d44e21_localhost:localhost
+{"count":1,"end":null,"events":[{"body":"hello from bc-console 213445","event_id":"$kN4xxEG7wC9k1P2ZPJhLIJZ_Tid5lreIGEST7feFhLc","sender":"@bc_console_213445:localhost","type":"m.room.message"}],"ok":true,"op":"timeline","room_id":"!room_27_67d44e21_localhost:localhost"}
+### S7 e2ee-status
+{"backup_enabled":false,"cross_signing":{"has_master":false,"has_self_signing":false,"has_user_signing":false},"ok":true,"op":"e2ee-status","own_device_id":"CONSOLE1","own_devices_known":["DEVICE1"]}
+### S8 two-user receive (plain room): register bc_console_213445-b, create, invite, join, send, read
+{"ok":true,"op":"register","session":{"device_id":"CONSOLE1","user_id":"@bc_console_213445_b:localhost"}}
+{"encrypted":false,"ok":true,"op":"create-room","room_id":"!room_28_5251b48b_localhost:localhost"}
+{"invitee":"@bc_console_213445:localhost","ok":true,"op":"invite","room_id":"!room_28_5251b48b_localhost:localhost"}
+{"ok":true,"op":"join","room_id":"!room_28_5251b48b_localhost:localhost"}
+{"event_id":"$JCGone4tIMeKX5k7maeMDridgqBBEIEtTz89dMgVqGc","ok":true,"op":"send"}
+{"count":1,"end":null,"events":[{"body":"ping from A 213445","event_id":"$JCGone4tIMeKX5k7maeMDridgqBBEIEtTz89dMgVqGc","sender":"@bc_console_213445:localhost","type":"m.room.message"}],"ok":true,"op":"timeline","room_id":"!room_28_5251b48b_localhost:localhost"}
+### S9 two-user ENCRYPTED read: A creates --encrypt, B joins, A sends, B decrypts
+{"ok":true,"op":"register","session":{"device_id":"CONSOLE1","user_id":"@bc_console_213445_ea:localhost"}}
+{"ok":true,"op":"register","session":{"device_id":"CONSOLE1","user_id":"@bc_console_213445_eb:localhost"}}
+{"encrypted":true,"ok":true,"op":"create-room","room_id":"!room_29_27cef4c1_localhost:localhost"}
+{"invitee":"@bc_console_213445_eb:localhost","ok":true,"op":"invite","room_id":"!room_29_27cef4c1_localhost:localhost"}
+{"ok":true,"op":"join","room_id":"!room_29_27cef4c1_localhost:localhost"}
+### S9a B sync (upload keys, learn room)
+{"joined_rooms":["!room_29_27cef4c1_localhost:localhost"],"next_batch":"s3427","ok":true,"op":"sync"}
+### S9b A sync (learn B joined)
+{"joined_rooms":["!room_29_27cef4c1_localhost:localhost"],"next_batch":"s3427","ok":true,"op":"sync"}
+### S9c A sends secret
+{"event_id":"$hiecEq0l398WSee5DuFUX_9LwkUg0wB7D-08NgyMpQk","ok":true,"op":"send"}
+### S9d B reads (expect decrypted body)
+{"count":1,"end":null,"events":[{"body":"secret from A 213445","event_id":"$hiecEq0l398WSee5DuFUX_9LwkUg0wB7D-08NgyMpQk","sender":"@bc_console_213445_ea:localhost","type":"m.room.message"}],"ok":true,"op":"timeline","room_id":"!room_29_27cef4c1_localhost:localhost"}
+---
+repeat: re-run this script (new user each run, STAMP-derived).
+cleanup: none needed server-side (light traffic); local state: none (in-memory store).
