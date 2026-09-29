@@ -102,6 +102,14 @@ run_as "$USEREA" send "$USEREA" "$PASS" --device-id "$DEVICE" "$EROOM_ID" "secre
 say "S9d B reads (expect decrypted body)"
 run_as "$USEREB" timeline "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID" 10
 
+say "S10 E2EE key persistence across restart: A sends while B down, B restarts and decrypts new message"
+say "S10a A sends another secret while B is 'down' (no B process running)"
+run_as "$USEREA" send "$USEREA" "$PASS" --device-id "$DEVICE" "$EROOM_ID" "secret from A after B restart $STAMP"
+say "S10b B restarts (new process, same store) and syncs"
+run_as "$USEREB" sync "$USEREB" "$PASS" --device-id "$DEVICE"
+say "S10c B reads (expect decrypted body from store, no new key exchange)"
+run_as "$USEREB" timeline "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID" 10
+
 cat <<EOF
 ---
 repeat: re-run this script (new user each run, STAMP-derived).
