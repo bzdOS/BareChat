@@ -1,0 +1,284 @@
+// SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+//
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+//! bc-console: консольное ядро BareChat без GUI.
+//!
+//! Тонкая обёртка над настоящим ядром (`barechat_core::make_client`,
+//! `register_with_uia_loop`) + matrix-sdk 0.18: регистрация/вход, комната,
+//! отправка, синк/чтение, E2EE-статус. Каждая команда — один процесс, вывод —
+//! JSON в stdout, ошибки — JSON в stdout с ненулевым exit.
+//!
+//! Адрес стенда ТОЛЬКО из env `BARECHAT_HS` — в репо его нет.
+
+use matrix_sdk::{
+    Client, config::SyncSettings, room::MessagesOptions,
+};
+use ruma::{
+    RoomId, UInt,
+    api::client::{account::register as register_api, room::create_room},
+    events::room::message::RoomMessageEventContent,
+};
+use std::time::Duration;
+use std::path::PathBuf;
+
+fn hs() -> Result<String, String> {
+    std::env::var("BARECHAT_HS")
+        .map_err(|_| "BARECHAT_HS is not set (e.g. export BARECHAT_HS=http://127.0.0.1:PORT)".to_string())
+        .and_then(|v| {
+            let v = v.trim().to_owned();
+            if v.is_empty() { Err("BARECHAT_HS is empty".to_string()) } else { Ok(v) }
+        })
+}
+
+fn db_path() -> Option<PathBuf> {
+    std::env::var("BARECHAT_DB_PATH").ok().map(PathBuf::from)
+}
+
+fn store_key() -> Option<[u8; 32]> {
+    std::env::var("BARECHAT_STORE_KEY").ok().and_then(|k| {
+        use base64::prelude::{BASE64_STANDARD, Engine as _};
+        let bytes = BASE64_STANDARD.decode(k).ok()?;
+        <[u8; 32]>::try_from(bytes.as_slice()).ok()
+    })
+}
+
+fn out(v: &serde_json::Value) {
+    println!("{}", serde_json::to_string(v).unwrap());
+}
+
+fn fail(e: impl std::fmt::Display) -> ! {
+    out(&serde_json::json!({"ok": false, "error": e.to_string()}));
+    std::process::exit(1);
+}
+
+async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<Client, String> {
+    let db = db_path();
+    let key = store_key();
+    let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
+    let mut login = client.matrix_auth().login_username(user, pass)
+        .initial_device_display_name("bc-console");
+    if let Some(d) = device_id {
+        if !d.is_empty() { login = login.device_id(d); }
+    }
+    login.send().await.map_err(|e| e.to_string())?;
+    Ok(client)
+}
+
+async fn cmd_versions(hs: &str) -> Result<(), String> {
+    let db = db_path();
+    let key = store_key();
+    let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
+    // Лёгкая проверка живости через тот же HTTP-клиент ядра.
+    let url = format!("{}/_matrix/client/versions", hs.trim_end_matches('/'));
+    let resp = client
+        .http_client()
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("versions request failed: {e}"))?;
+    let status = resp.status();
+    let body: serde_json::Value = resp.json().await.map_err(|e| format!("bad versions body: {e}"))?;
+    out(&serde_json::json!({"ok": true, "http": status.as_u16(), "versions": body.get("versions"), "unstable": body.get("unstable_features")}));
+    Ok(())
+}
+
+async fn cmd_register(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
+    let db = db_path();
+    let key = store_key();
+    let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
+    let mut request = register_api::v3::Request::new();
+    request.username = Some(user.to_owned());
+    request.password = Some(pass.to_owned());
+    request.initial_device_display_name = Some("bc-console".to_owned());
+    if let Some(d) = device_id {
+        if !d.is_empty() { request.device_id = Some(d.to_owned().into()); }
+    }
+    barechat_core::register_with_uia_loop(&client, request).await?;
+    let session = client.matrix_auth().session().map(|s| {
+        serde_json::json!({"user_id": s.meta.user_id.to_string(), "device_id": s.meta.device_id.to_string()})
+    });
+    out(&serde_json::json!({"ok": true, "op": "register", "session": session}));
+    Ok(())
+}
+
+async fn cmd_login(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let session = client.matrix_auth().session().map(|s| {
+        serde_json::json!({"user_id": s.meta.user_id.to_string(), "device_id": s.meta.device_id.to_string()})
+    });
+    out(&serde_json::json!({"ok": true, "op": "login", "session": session}));
+    Ok(())
+}
+
+async fn cmd_create_room(hs: &str, user: &str, pass: &str, device_id: Option<&str>, name: &str, encrypt: bool) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let mut req = create_room::v3::Request::new();
+    req.name = Some(name.to_owned());
+    let resp = client.create_room(req).await.map_err(|e| e.to_string())?;
+    if encrypt {
+        resp.enable_encryption().await.map_err(|e| e.to_string())?;
+    }
+    out(&serde_json::json!({"ok": true, "op": "create-room", "room_id": resp.room_id().to_string(), "encrypted": encrypt}));
+    Ok(())
+}
+
+async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, body: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    // Один короткий синк, чтобы комната была известна локально.
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    // Производственный путь ядра: подтянуть девайсы получателей до шифрования,
+    // иначе второй участник не получит room key (тот же вызов, что
+    // send_text_message_checked делает перед постановкой в очередь).
+    barechat_core::ensure_recipient_devices_fresh(&room).await;
+    let content = RoomMessageEventContent::text_plain(body);
+    let sent = room.send(content).await.map_err(|e| e.to_string())?;
+    out(&serde_json::json!({"ok": true, "op": "send", "event_id": sent.response.event_id.to_string()}));
+    Ok(())
+}
+
+async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, since: Option<&str>) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let mut settings = SyncSettings::default().timeout(Duration::from_secs(10));
+    if let Some(t) = since {
+        if !t.is_empty() { settings = settings.token(t.to_owned()); }
+    }
+    let resp = client.sync_once(settings).await.map_err(|e| e.to_string())?;
+    let rooms: Vec<String> = client.joined_rooms().iter().map(|r| r.room_id().to_string()).collect();
+    out(&serde_json::json!({"ok": true, "op": "sync", "next_batch": resp.next_batch, "joined_rooms": rooms}));
+    Ok(())
+}
+
+async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    let mut options = MessagesOptions::backward();
+    options.limit = UInt::new(limit).unwrap_or(UInt::new(10).unwrap());
+    let resp = room.messages(options).await.map_err(|e| e.to_string())?;
+    let mut events = Vec::new();
+    for ev in resp.chunk.iter() {
+        // Та же распаковка, что timeline_event_to_json в ядре (lib.rs):
+        // PlainText/UnableToDecrypt — сырой JSON, Decrypted — расшифрованный.
+        use matrix_sdk_common::deserialized_responses::TimelineEventKind;
+        let raw_str = match &ev.kind {
+            TimelineEventKind::PlainText { event } |
+            TimelineEventKind::UnableToDecrypt { event, .. } => event.json().get().to_owned(),
+            TimelineEventKind::Decrypted(d) => d.event.json().get().to_owned(),
+        };
+        let val: serde_json::Value = serde_json::from_str(&raw_str).unwrap_or(serde_json::Value::Null);
+        events.push(serde_json::json!({
+            "type": val.get("type").and_then(|v| v.as_str()).unwrap_or(""),
+            "sender": val.get("sender").and_then(|v| v.as_str()).unwrap_or(""),
+            "body": val.get("content").and_then(|c| c.get("body")).and_then(|b| b.as_str()).unwrap_or(""),
+            "event_id": val.get("event_id").and_then(|v| v.as_str()).unwrap_or(""),
+        }));
+    }
+    out(&serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": resp.end}));
+    Ok(())
+}
+
+async fn cmd_invite(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, invitee: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
+    let uid = ruma::UserId::parse(invitee).map_err(|e| e.to_string())?;
+    room.invite_user_by_id(&uid).await.map_err(|e| e.to_string())?;
+    out(&serde_json::json!({"ok": true, "op": "invite", "room_id": room_id, "invitee": invitee}));
+    Ok(())
+}
+
+async fn cmd_join(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
+    let room = client.join_room_by_id(&rid).await.map_err(|e| e.to_string())?;
+    out(&serde_json::json!({"ok": true, "op": "join", "room_id": room.room_id().to_string()}));
+    Ok(())
+}
+
+async fn cmd_e2ee(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<(), String> {
+    let client = authed_client(hs, user, pass, device_id).await?;
+    let own_device = client.device_id().map(|d| d.to_string());
+    let xs = client.encryption().cross_signing_status().await.map(|s| {
+        serde_json::json!({
+            "has_master": s.has_master,
+            "has_self_signing": s.has_self_signing,
+            "has_user_signing": s.has_user_signing,
+        })
+    });
+    let backup_enabled = client.encryption().backups().are_enabled().await;
+    let devices: Vec<String> = client.devices().await
+        .map(|r| r.devices.iter().map(|d| d.device_id.to_string()).collect())
+        .unwrap_or_default();
+    out(&serde_json::json!({
+        "ok": true, "op": "e2ee-status",
+        "own_device_id": own_device,
+        "cross_signing": xs,
+        "backup_enabled": backup_enabled,
+        "own_devices_known": devices,
+    }));
+    Ok(())
+}
+
+fn usage() -> ! {
+    eprintln!("usage: bc-console <versions|register|login|create-room|invite|join|send|sync|timeline|e2ee-status> [args...]");
+    eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]");
+    std::process::exit(2);
+}
+
+#[tokio::main]
+async fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.len() < 2 { usage(); }
+    let hs = match hs() { Ok(h) => h, Err(e) => fail(e) };
+    let cmd = args[1].as_str();
+
+    // Разбор общих auth-аргументов: позиционные + опциональный --device-id.
+    let rest = &args[2..];
+    let mut device_id: Option<&str> = None;
+    let mut pos: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < rest.len() {
+        if rest[i] == "--device-id" && i + 1 < rest.len() {
+            device_id = Some(rest[i + 1].as_str());
+            i += 2;
+        } else if rest[i] == "--encrypt" {
+            pos.push("--encrypt");
+            i += 1;
+        } else {
+            pos.push(rest[i].as_str());
+            i += 1;
+        }
+    }
+    let get = |n: usize, what: &str| -> &str {
+        *pos.get(n).unwrap_or_else(|| { eprintln!("missing {what}"); usage(); })
+    };
+
+    let r = match cmd {
+        "versions" => cmd_versions(&hs).await,
+        "register" => cmd_register(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        "login" => cmd_login(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        "create-room" => {
+            let encrypt = pos.contains(&"--encrypt");
+            cmd_create_room(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-name"), encrypt).await
+        }
+        "send" => cmd_send(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "body")).await,
+        "invite" => cmd_invite(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), get(3, "user-id")).await,
+        "join" => cmd_join(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id")).await,
+        "sync" => {
+            let since = pos.get(2).copied();
+            cmd_sync(&hs, get(0, "user"), get(1, "pass"), device_id, since).await
+        }
+        "timeline" => {
+            let limit: u64 = pos.get(3).and_then(|s| s.parse().ok()).unwrap_or(10);
+            cmd_timeline(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-id"), limit).await
+        }
+        "e2ee-status" => cmd_e2ee(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        _ => usage(),
+    };
+    if let Err(e) = r { fail(e); }
+}
