@@ -79,8 +79,35 @@ set(BARECHAT_CORE_DIR "${CMAKE_SOURCE_DIR}/../native/barechat_core")
 # library on non-Debug builds only" convention used below for Flutter's own
 # AOT snapshot; Debug does not, for fast local iteration.
 set(BARECHAT_CORE_CARGO_RELEASE_FLAG "$<$<NOT:$<CONFIG:Debug>>:--release>")
+
+# Where cargo actually WROTE the cdylib. It is not necessarily inside the source
+# tree: when CARGO_TARGET_DIR is set (the Windows guest builds into E:\cargo-
+# target to keep the gigabytes off the system volume) cargo puts the artifact at
+# the ROOT of that directory, not under the crate's own folder. So the default
+# is the crate-local target/ and the override is the root itself -- prefixing
+# CARGO_TARGET_DIR onto BARECHAT_CORE_DIR would look right and find nothing.
+#
+# Getting this wrong failed the whole Release build at the very last step, after
+# 44 minutes of compiling: `file INSTALL cannot find
+# .../native/barechat_core/target/release/barechat_core.dll`. In Debug it failed
+# more quietly still -- the DLL was already sitting in target/debug from an
+# earlier build, so the install succeeded and shipped a STALE core next to
+# barechat.exe instead of the one that had just been compiled.
+if(DEFINED ENV{CARGO_TARGET_DIR} AND NOT "$ENV{CARGO_TARGET_DIR}" STREQUAL "")
+  set(BARECHAT_CORE_TARGET_ROOT "$ENV{CARGO_TARGET_DIR}")
+  message(STATUS "barechat_core: using CARGO_TARGET_DIR at ${BARECHAT_CORE_TARGET_ROOT}")
+else()
+  set(BARECHAT_CORE_TARGET_ROOT "${BARECHAT_CORE_DIR}/target")
+  message(STATUS "barechat_core: using in-tree target at ${BARECHAT_CORE_TARGET_ROOT}")
+endif()
+
 set(BARECHAT_CORE_DLL
-  "$<IF:$<CONFIG:Debug>,${BARECHAT_CORE_DIR}/target/debug/barechat_core.dll,${BARECHAT_CORE_DIR}/target/release/barechat_core.dll>")
+  "$<IF:$<CONFIG:Debug>,${BARECHAT_CORE_TARGET_ROOT}/debug/barechat_core.dll,${BARECHAT_CORE_TARGET_ROOT}/release/barechat_core.dll>")
+
+# No EXISTS check here on purpose: the DLL is produced by the barechat_core_rust
+# custom target later in this same build, so at configure time it is legitimately
+# absent and warning about it would be noise on every clean build. The check
+# lives on the install rule instead, where the file is genuinely required.
 
 # A custom target with no OUTPUT always re-runs on every build (there's no
 # output file for the build system to compare timestamps against) — cargo's
@@ -148,6 +175,17 @@ endif()
 # lib/barechat/backend/rust_sdk_backend.dart's Platform.isWindows branch can
 # `DynamicLibrary.open('barechat_core.dll')` and find it via Windows' default
 # DLL search order (same directory as the running executable).
+# Name the missing path and the variable that moves it, rather than letting
+# install(FILES) stop later with a bare "file INSTALL cannot find".
+install(CODE "
+  if(NOT EXISTS \"${BARECHAT_CORE_DLL}\")
+    message(FATAL_ERROR
+      \"barechat_core.dll not found for configuration '\${CMAKE_INSTALL_CONFIG_NAME}'.\"
+      \" expected: \${BARECHAT_CORE_DLL}\"
+      \" cargo was invoked by this build, so it either failed or wrote elsewhere.\"
+      \" If CARGO_TARGET_DIR is set, cargo puts the DLL at its ROOT, not under the crate directory.\")
+  endif()
+  " COMPONENT Runtime)
 install(FILES "${BARECHAT_CORE_DLL}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 
