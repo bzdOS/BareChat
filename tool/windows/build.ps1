@@ -47,6 +47,23 @@ $pubCache = "C:\pubcache"
 Write-Log ("Setting PUB_CACHE to: {0}" -f $pubCache)
 $env:PUB_CACHE = $pubCache
 
+# Cargo is the one part of this build with no --offline flag of its own, and it
+# is reached through cargokit, which spawns it via `cmake -E env` with a fixed
+# variable list -- so the switch has to be an environment variable, set here,
+# before the build starts. Without it cargo tries to update the crates.io index
+# and the build dies on "Could not resolve host: index.crates.io" followed by a
+# wall of "spurious network error", on a guest that has no NAT at all.
+#
+# The offline build reads the registry cache under CARGO_HOME, which is why
+# `cargo fetch --locked` has to have been run once against the committed
+# Cargo.lock. The lock pins exact versions, and a cache holding a different
+# version of even one of them is not a cache for this lock: cargo reports
+# "candidate versions found which didn't match" and stops. So the cache is
+# filled from the lock, once, deliberately -- and this flag is what makes the
+# rest of the builds reproducible instead of network-dependent.
+$env:CARGO_NET_OFFLINE = "true"
+Write-Log "Setting CARGO_NET_OFFLINE=true (cargo reads the registry cache, not the network)"
+
 Write-Log "Running flutter pub get --offline..."
 # --offline, not decoration: the guest has no NAT, so a plain `pub get` resolves
 # pub.dev and dies on DNS. C:\pubcache is already complete from a green build,
