@@ -25,6 +25,7 @@ import 'package:barechat/barechat/features/call_ringtone.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/barechat/features/dev_inspect_server.dart';
+import 'package:barechat/barechat/features/dev_test_login.dart';
 import 'package:barechat/barechat/features/dev_vmservice.dart';
 import 'package:barechat/barechat/features/edge_to_edge_navbar.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
@@ -204,6 +205,13 @@ void main(List<String> args) async {
 
   await AppState().init(dbPath: dbPath);
   await AccountManager().load();
+  // An automated desktop run (the Windows UX audit) cannot type credentials
+  // into three text fields reliably, so it names a file instead and the app
+  // signs in from it here. Placed after the two lines above because a login
+  // needs both: a backend that has been init()ed, and accounts loaded.
+  // Inert unless BARECHAT_TEST_LOGIN is set, which a normal launch never does,
+  // and it fails to the login screen rather than throwing.
+  await runTestLoginIfRequested();
   // REQ-AUTH-004/REQ-PUSH-008: resume background sync for every registered
   // account other than the one AppState().init just restored, so a cold
   // start with multiple signed-in accounts doesn't leave every account but
