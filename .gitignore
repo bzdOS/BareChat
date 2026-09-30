@@ -18,6 +18,14 @@
 # actually due to those PRs, not due to a package being updated.
 !/pubspec.lock
 
+# The Rust lockfile is tracked for the same reason, and on Windows for a
+# sharper one: the Windows guest has no network, so without a committed
+# Cargo.lock cargo resolves from scratch, reaches for index.crates.io, and dies
+# with "could not resolve host" even when its crate cache is complete. The
+# general `*.lock` rule above stays, because it also covers Gemfile.lock and
+# Podfile.lock; this is an exception, not a removal.
+!/native/barechat_core/Cargo.lock
+
 # IntelliJ related
 *.iml
 *.ipr
