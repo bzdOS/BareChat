@@ -64,6 +64,84 @@ $env:PUB_CACHE = $pubCache
 $env:CARGO_NET_OFFLINE = "true"
 Write-Log "Setting CARGO_NET_OFFLINE=true (cargo reads the registry cache, not the network)"
 
+# Build layout with the second volume (task/win-d-drive). The work tree itself is
+# expected on E:\bc\clone -- the caller passes -WorkDir E:\bc\clone -- because the
+# checked-out tree is 15.9 GB and C: only has a few GB spare. This block adds the
+# other half that the script can own on its own: cargo's target dir, which is the
+# gigabytes of Rust intermediates the build writes and reuses, and which would
+# otherwise land back on C: regardless of where the tree sits.
+#
+# CARGO_HOME is deliberately NOT moved: the registry cache on C: is already full
+# from the one sanctioned fetch, and moving CARGO_HOME would orphan that cache --
+# the offline build reads it. PUB_CACHE likewise stays on C:.
+#
+# When E: is absent (old guests) everything behaves exactly as before.
+$buildVolume = "E:"
+if (-not $env:CARGO_TARGET_DIR -and (Test-Path $buildVolume)) {
+    $cargoTargetDir = Join-Path $buildVolume "cargo-target"
+    if (-not (Test-Path $cargoTargetDir)) {
+        $null = New-Item -ItemType Directory -Force -Path $cargoTargetDir
+    }
+    $env:CARGO_TARGET_DIR = $cargoTargetDir
+    Write-Log ("Setting CARGO_TARGET_DIR to: {0}" -f $cargoTargetDir)
+} elseif ($env:CARGO_TARGET_DIR) {
+    Write-Log ("CARGO_TARGET_DIR already set, leaving it alone: {0}" -f $env:CARGO_TARGET_DIR)
+}
+
+# The build writes its CMake/Dart output under <work tree>\build, so a tree on
+# C: spends the space on C:. Flag it loudly rather than silently filling the
+# system volume: the log line is the only place the operator learns of it.
+$treeOnSystem = $workDir -like "C:\*"
+if ($treeOnSystem -and $env:CARGO_TARGET_DIR) {
+    Write-Log ("WARNING: work tree is on C: ({0}) while CARGO_TARGET_DIR is on {1}." -f $workDir, $buildVolume)
+    Write-Log "The build\ directory will still consume C:. Pass -WorkDir E:\bc\clone to move it."
+}
+
+# CMake caches the ABSOLUTE path of the source tree, and it refuses to configure
+# when that cache disagrees with the tree it was handed. So a tree that has been
+# MOVED cannot be built until its CMake state is gone: the cache says
+# C:/bc295/clone, the tree now says E:/bc\clone, and CMake answers "The source
+# E:/bc/clone/windows/CMakeLists.txt does not match the source
+# C:/bc295/clone/windows/CMakeLists.txt" and exits before compiling anything.
+#
+# The whole build\ directory goes, because the stale path is in 772 files there
+# (CMakeCache.txt, TargetDirectories.txt, objects.txt and every generated
+# .vcxproj) and clearing only the cache would leave the rest to poison the
+# configure later. Regenerable output is not the cost -- one thing is not
+# regenerable, and it is why this is a separate block rather than a blanket note:
+# cargokit's build_tool_runner.dill is built once against the pub cache, and on a
+# guest with no network the build cannot rebuild it (it would resolve
+# package:build_tool from pub.dev and die). The dill is preserved across the
+# wipe, so a moved tree still builds offline.
+$cmakeState = Join-Path $workDir "build\windows\x64"
+$cargokitDill = Join-Path $cmakeState "plugins\super_native_extensions\cargokit_build\tool\bin\build_tool_runner.dill"
+$stashedDill = $null
+
+if (Test-Path (Join-Path $cmakeState "CMakeCache.txt")) {
+    $cachedSource = (Select-String -Path (Join-Path $cmakeState "CMakeCache.txt") `
+                     -Pattern 'CMAKE_HOME_DIRECTORY' -ErrorAction SilentlyContinue |
+                     Select-Object -First 1).Line
+    $currentSource = (Join-Path $workDir "windows").Replace('\', '/')
+    if ($cachedSource -and ($cachedSource -notlike "*$currentSource*")) {
+        Write-Log ("CMake cache is from a different tree: {0}" -f $cachedSource.Trim())
+        Write-Log ("Current tree is: {0}" -f $currentSource)
+        if (Test-Path $cargokitDill) {
+            $stashedDill = Join-Path $env:TEMP "build_tool_runner.dill"
+            Copy-Item $cargokitDill $stashedDill -Force
+            Write-Log ("Stashed the warm cargokit runner ({0} bytes) before wiping." -f (Get-Item $cargokitDill).Length)
+        }
+        Remove-Item $cmakeState -Recurse -Force -ErrorAction SilentlyContinue
+        $null = New-Item -ItemType Directory -Force -Path $cmakeState
+        if ($stashedDill) {
+            $dillDir = Split-Path -Parent $cargokitDill
+            $null = New-Item -ItemType Directory -Force -Path $dillDir
+            Copy-Item $stashedDill $cargokitDill -Force
+            Write-Log "Restored the warm cargokit runner."
+        }
+        Write-Log "Cleared the stale CMake state for this tree."
+    }
+}
+
 Write-Log "Running flutter pub get --offline..."
 # --offline, not decoration: the guest has no NAT, so a plain `pub get` resolves
 # pub.dev and dies on DNS. C:\pubcache is already complete from a green build,
