@@ -27,11 +27,29 @@
 # To actually build this locally:
 #   flatpak install flathub org.freedesktop.Platform//24.08 \
 #     org.freedesktop.Sdk//24.08
-#   flatpak-builder --user --install --force-clean build-dir \
-#     flatpak/im.barechat.BareChat.yml
+#   flatpak-builder --user --install --force-clean --delete-build-dirs \
+#     build-dir flatpak/im.barechat.BareChat.yml
 # Add `--sandbox` (flatpak-builder >= 1.2) to additionally confirm no network
 # access is reached during the build, matching what Flathub's own build
 # servers enforce.
+#
+# `--delete-build-dirs` is not optional here. By default flatpak-builder KEEPS
+# a build directory for any module whose build FAILED, and a failed build of
+# this manifest is the expensive case: it leaves `build/barechat-N` behind
+# with a partially-populated SDK sysroot and extracted sources. Repeated
+# attempts accumulate one such directory each -- four attempts measured 143 GB
+# of `.flatpak-builder/build/` on the maintainer node, which is what filled
+# the disk mid-project. The flag removes each build directory as soon as the
+# module finishes, success or failure, so a failing build costs its own disk
+# rather than the disk of every earlier failure too.
+#
+# Chosen over the alternative `--state-dir /var/tmp/barechat-flatpak`: that
+# only RELOCATES the same accumulating directories to another filesystem while
+# still keeping one per failure, so the growth follows you and still adds up.
+# `--delete-build-dirs` removes the cause. Note it makes a failed build less
+# cheap to inspect afterwards -- if you need the build dir to diagnose a
+# failure, drop the flag for that one run (or point `--state-dir` at a
+# scratch filesystem you are happy to fill).
 
 app-id: im.barechat.BareChat
 runtime: org.freedesktop.Platform
