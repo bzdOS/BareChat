@@ -12,6 +12,19 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// `--split-per-abi` makes the Flutter Gradle plugin configure an ABI *split*
+// instead of `ndk.abiFilters`, and AGP rejects the two side by side
+// (":app: Conflicting configuration : 'armeabi-v7a,arm64-v8a,x86_64' in ndk
+// abiFilters cannot be present when splits abi filters are set : arm64-v8a",
+// raised while configuring :app — which fails the build in 12s, before any
+// Dart or C code is compiled). They express the same knob twice, so when a
+// split is requested the split wins and the pinned list below stands only for
+// the ordinary, non-split build. Read from the Gradle properties the Flutter
+// plugin passes (`-Psplit-per-abi=...`), never from the SDK.
+val splitPerAbiRequested: Boolean = listOf("split-per-abi", "splitPerAbi")
+    .firstNotNullOfOrNull { providers.gradleProperty(it).orNull }
+    ?.toBoolean() ?: false
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") // For flutter_local_notifications // Workaround for: https://github.com/MaikuB/flutter_local_notifications/issues/2286
     implementation("androidx.core:core-ktx:1.17.0") // For Android Auto
@@ -109,26 +122,31 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
-            // Deliberately three ABIs, not four: armeabi-v7a (32-bit ARM,
-            // still the floor per minSdk 24's plugin constraints below),
-            // arm64-v8a (64-bit ARM, the vast majority of real devices), and
-            // x86_64 (Chromebooks and 64-bit emulators/desktops — Play
-            // delivers per-device from the appbundle, so this ABI costs
-            // nothing to users who don't need it). `x86` (32-bit x86) is
-            // excluded on purpose: real devices shipping it are essentially
-            // extinct, only stale emulator images use it, and this project's
-            // own native core (native/barechat_core, built via cargokit) is
-            // only ever built for the ABIs passed to `flutter build
-            // ... --target-platform` in .github/workflows/main_deploy.yaml
-            // and release.yaml — those must list exactly these three, or the
-            // AAB/APK ends up with an ABI split whose libbarechat_core.so is
-            // simply missing and crashes at load on that device. See
-            // ROADMAP.md / commit history for the 2026-08-28 measurement
-            // that found the release build shipping fewer ABIs of
-            // libbarechat_core.so than the debug build for exactly this
-            // reason (the flag and this list had drifted apart).
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        if (!splitPerAbiRequested) {
+            ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
+                // Only when no ABI split is requested — see `splitPerAbiRequested`
+                // above, which is what `--split-per-abi` needs to get past AGP's
+                // "abiFilters cannot be present when splits abi filters are set".
+                // Deliberately three ABIs, not four: armeabi-v7a (32-bit ARM,
+                // still the floor per minSdk 24's plugin constraints below),
+                // arm64-v8a (64-bit ARM, the vast majority of real devices), and
+                // x86_64 (Chromebooks and 64-bit emulators/desktops — Play
+                // delivers per-device from the appbundle, so this ABI costs
+                // nothing to users who don't need it). `x86` (32-bit x86) is
+                // excluded on purpose: real devices shipping it are essentially
+                // extinct, only stale emulator images use it, and this project's
+                // own native core (native/barechat_core, built via cargokit) is
+                // only ever built for the ABIs passed to `flutter build
+                // ... --target-platform` in .github/workflows/main_deploy.yaml
+                // and release.yaml — those must list exactly these three, or the
+                // AAB/APK ends up with an ABI split whose libbarechat_core.so is
+                // simply missing and crashes at load on that device. See
+                // ROADMAP.md / commit history for the 2026-08-28 measurement
+                // that found the release build shipping fewer ABIs of
+                // libbarechat_core.so than the debug build for exactly this
+                // reason (the flag and this list had drifted apart).
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+            }
         }
     }
 
