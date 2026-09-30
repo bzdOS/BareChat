@@ -13,6 +13,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/domain/auth_usecase.dart';
@@ -24,6 +25,7 @@ import 'package:barechat/barechat/domain/sync_usecase.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Resolves an `mxc://` URL to an https download URL. Shared by
 /// [BareChatBackend.resolveMxc] (the active account) and
@@ -234,10 +236,47 @@ class BareChatBackend extends ChangeNotifier {
     // [SyncUseCase.initNotifications]'s doc comments.
     _sync = SyncUseCase(_backend!, resolveMxc: resolveMxc, onNotificationResponse: notificationResponseHandler);
     _auth = AuthUseCase(_backend!);
+    await _restoreHomeserverForRestoredSession(dbPath);
     _room = RoomUseCase(_backend!);
     _space = SpaceUseCase(_backend!);
     await _sync.initNotifications();
     _sync.onSync.listen((_) => notifyListeners());
+  }
+
+  /// Fill in [AuthUseCase.homeserver] for a session that was RESTORED from
+  /// disk rather than created by a login call in this process.
+  ///
+  /// [AuthUseCase.homeserver] is only ever assigned by its own login/register
+  /// methods, so after any cold start (or account switch) the singleton
+  /// reports a genuinely logged-in session with `homeserver == null`. Every
+  /// consumer that then falls back to the userId's server-name part gets a
+  /// URL that cannot resolve: an account `@user:localhost` against a
+  /// homeserver on a real host produced `https://localhost/...`, so every
+  /// `mxc://` media URL 404'd/connection-refused and ExoPlayer's MediaCodec
+  /// stayed at 0. An explicit login masks this, which is why it only ever
+  /// showed up on a restored session.
+  ///
+  /// The address is already on disk: [AccountManager] persists one record per
+  /// signed-in account (`userId`, `homeserver`, `dbPath`) — see
+  /// account_record.dart, which owns that format. Matching on [dbPath] first
+  /// keeps this correct on an install with several accounts. No new storage
+  /// and no new write path: this only reads what addAccount already stored.
+  ///
+  /// Best-effort by design — a missing/empty pref leaves `homeserver` null,
+  /// i.e. exactly the previous behaviour, so this can never make a session
+  /// worse than it was.
+  Future<void> _restoreHomeserverForRestoredSession(String? dbPath) async {
+    if (!_auth.isLoggedIn) return;
+    if (_auth.homeserver != null && _auth.homeserver!.isNotEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final records = prefs.getStringList(kAccountRecordsPrefKey) ?? const <String>[];
+      final restored = persistedHomeserverFor(records, dbPath: dbPath, userId: _auth.userId);
+      if (restored != null && restored.isNotEmpty) _auth.homeserver = restored;
+    } catch (_) {
+      // No prefs (e.g. a platform channel with no handler in a test) — the
+      // userId-derived fallback in resolveMxcUrl still applies.
+    }
   }
 
   // ───── Auth ─────

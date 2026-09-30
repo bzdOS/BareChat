@@ -24,6 +24,7 @@
 /// account but the active one dark (no sync, no notifications).
 import 'dart:async';
 import 'dart:io';
+import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
@@ -44,7 +45,7 @@ class AccountManager extends ChangeNotifier {
   factory AccountManager() => _instance;
   AccountManager._();
 
-  static const _keyAccounts = 'accounts';
+  static const _keyAccounts = kAccountRecordsPrefKey;
   static const _keyActive = 'active_account';
 
   List<Account> _accounts = [];
@@ -59,7 +60,7 @@ class AccountManager extends ChangeNotifier {
     final raw = p.getStringList(_keyAccounts) ?? [];
     final accounts = <Account>[];
     for (final line in raw) {
-      final parts = line.split('\u0001');
+      final parts = line.split(kAccountRecordSeparator);
       accounts.add(Account(
         userId: parts[0],
         homeserver: parts.length > 1 ? parts[1] : '',
@@ -388,8 +389,15 @@ class AccountManager extends ChangeNotifier {
 
   Future<void> _persist() async {
     final p = await SharedPreferences.getInstance();
-    await p.setStringList(_keyAccounts,
-        _accounts.map((a) => '${a.userId}\u0001${a.homeserver}\u0001${a.dbPath}').toList());
+    await p.setStringList(
+        _keyAccounts,
+        _accounts
+            .map((a) => encodeAccountRecord(
+                  userId: a.userId,
+                  homeserver: a.homeserver,
+                  dbPath: a.dbPath,
+                ))
+            .toList());
     await p.setInt(_keyActive, _activeIndex);
   }
 }
