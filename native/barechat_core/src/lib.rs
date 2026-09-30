@@ -9093,6 +9093,7 @@ mod e2ee_rootcause_diagnostic {
     /// Run with:
     ///   cargo test --lib e2ee_rootcause_diagnostic::send_immediately -- --nocapture --test-threads=1
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn send_immediately_after_join_without_sync_headroom() {
         init_logging();
         let suffix = unique_suffix();
@@ -9193,6 +9194,7 @@ mod e2ee_rootcause_diagnostic {
     /// Unlike the test above (which only prints a verdict), this one
     /// `assert!`s: it must FAIL loudly if the fix regresses.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn fix_send_immediately_after_join_without_sync_headroom() {
         init_logging();
         let suffix = unique_suffix();
@@ -9317,6 +9319,7 @@ mod e2ee_rootcause_diagnostic {
     /// shared fix function genuinely closes the race for these content
     /// shapes too, not just plain `m.room.message`.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn fix_beacon_poll_story_sends_after_join_without_sync_headroom() {
         init_logging();
         let suffix = unique_suffix();
@@ -9411,6 +9414,7 @@ mod e2ee_rootcause_diagnostic {
     ///   RUST_LOG=matrix_sdk_crypto=debug,matrix_sdk::encryption=trace,matrix_sdk::http_client=debug \
     ///     cargo test --lib e2ee_rootcause_diagnostic:: -- --nocapture --test-threads=1
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn keys_query_and_decryption_across_two_real_accounts() {
         init_logging();
         let suffix = unique_suffix();
@@ -9633,6 +9637,7 @@ mod story_room_ownership_fc267 {
     /// own. `room.creators()` reads the immutable `m.room.create` sender
     /// instead, which a later power-level grant can never alter.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn creators_survive_a_later_pl100_promotion_but_bare_power_level_does_not() {
         init_logging();
         let suffix = unique_suffix();
@@ -9710,6 +9715,7 @@ mod story_room_ownership_fc267 {
     /// pre-existing defect from the one this pass was scoped to (see this
     /// pass's audit entry for the follow-up this was split into).
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn room_type_never_resolves_against_real_homeserver() {
         init_logging();
         let suffix = unique_suffix();
@@ -9843,6 +9849,7 @@ mod story_room_marker_req_room_044 {
     ///     NOT misclassified as a story room by either the low-level
     ///     primitive or the real scan.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn story_room_marker_resolves_for_fresh_session_and_other_members() {
         init_logging();
         let suffix = unique_suffix();
@@ -9980,6 +9987,7 @@ mod space_marker_req_room_044 {
     /// unreliable), both resolve `is_space` via the marker. (3)
     /// FALSIFICATION: an ordinary room stays `is_space: false`.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn space_marker_resolves_via_room_to_json_for_creator_and_other_member() {
         init_logging();
         let suffix = unique_suffix();
@@ -10106,6 +10114,7 @@ mod e2ee_zero_recipient_send {
     /// bug and not some unrelated failure; (b) the CHECKED path this fix
     /// adds reports it as a failure instead.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn true_zero_recipient_devices_blocks_the_checked_send() {
         let suffix = unique_suffix();
         let alice_user = format!("bc_zero_alice_{suffix}");
@@ -10185,6 +10194,7 @@ mod e2ee_zero_recipient_send {
     /// guard added above checks the right thing instead of just always
     /// refusing.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn real_recipient_devices_do_not_block_the_checked_send() {
         let suffix = unique_suffix();
         let alice_user = format!("bc_zero_alice2_{suffix}");
@@ -10234,6 +10244,7 @@ mod e2ee_zero_recipient_send {
     /// error. No second account at all here — just alice, a fresh
     /// encrypted room she created, and nobody invited.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn alone_in_the_room_is_not_reported_as_a_failure() {
         let suffix = unique_suffix();
         let alice_user = format!("bc_zero_alone_{suffix}");
@@ -10379,6 +10390,7 @@ mod e2ee_no_olm_withheld {
     /// really does come back empty for his device. The checked send must
     /// report this as a failure rather than ordinary success.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn known_device_with_no_claimable_one_time_keys_is_not_reported_as_ordinary_success() {
         let suffix = unique_suffix();
         let alice_user = format!("bc_noolm_alice_{suffix}");
@@ -10487,6 +10499,7 @@ mod e2ee_no_olm_withheld {
     /// proving this fix's diff-based check only fires on an actual,
     /// newly-observed failure, not on every send into an encrypted room.
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn real_recipient_with_claimable_keys_does_not_block_the_checked_send() {
         let suffix = unique_suffix();
         let alice_user = format!("bc_noolm_alice2_{suffix}");
@@ -11427,6 +11440,7 @@ mod chat_064_065_repro {
     ///
     /// Run: `cargo test --lib e2ee_rootcause_diagnostic::ensure_recipient_devices_fresh_is_callable -- --nocapture`
     #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
     async fn ensure_recipient_devices_fresh_is_callable() {
         // This test verifies the function compiles and is callable — the
         // structural guarantee that it exists in the send path. The live
