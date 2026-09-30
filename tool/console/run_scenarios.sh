@@ -11,6 +11,11 @@
 # Адрес стенда — только из env, в репо его нет. Лёгкий ручной трафик:
 # один пользователь, одна комната, несколько сообщений. Ничего не слушает.
 set -u
+# pipefail is required, not cosmetic: `run_as` pipes the binary into `_record`
+# and returns `${PIPESTATUS[0]}` to report the BINARY's status. Without pipefail
+# that index still works (it reads the real per-command statuses), but a failure
+# anywhere in the pipeline would otherwise go unnoticed.
+set -o pipefail
 : "${BARECHAT_HS:?set BARECHAT_HS, e.g. export BARECHAT_HS=http://127.0.0.1:PORT}"
 # Ядро (reqwest) идёт через proxy из env и падает на discovery через него
 # (см. REQ-MISC-011 в native/barechat_core/src/lib.rs) — чистим полностью:
@@ -33,12 +38,42 @@ rm -rf "$BASE_DB_DIR"
 mkdir -p "$BASE_DB_DIR"
 
 # Each user gets their own store directory and deterministic store key
+#
+# EVERY invocation goes through _record, which counts how many actually
+# succeeded (`"ok":true`). Without that counter this script prints all 18
+# `### S…` labels and exits 0 EVEN IF EVERY STEP FAILED -- `say` is called
+# before the command, so the labels describe intent, not outcome. Measured on
+# 2026-09-30 with a stand-in binary that fails every call: 18 labels, exit 0,
+# `"ok":true` count 0, not even a traceback from the room_id parse. A reader
+# (or a script) counting labels therefore reads a total failure as a green run.
+# The count is the guard: it cannot be satisfied by a binary that did nothing.
+_OK_COUNT=0
+_FAIL_COUNT=0
+_step="?"
+
 run_as() {
   local user="$1"; shift
   export BARECHAT_DB_PATH="${BASE_DB_DIR}/${user}"
   # Deterministic key per user (stable across invocations in same run)
   export BARECHAT_STORE_KEY="$(python3 -c "import hashlib, base64; print(base64.b64encode(hashlib.sha256(b'barechat-console-$user').digest()[:32]).decode())")"
-  "$BIN" "$@"
+  # Deliberately NOT a pipeline: a function on the right-hand side of a pipe
+  # runs in a SUBSHELL, so its counter increments would be thrown away and the
+  # totals would read 0 even on a total failure. Capture first, count in the
+  # current shell, then emit.
+  local out rc
+  out="$("$BIN" "$@" 2>&1)"; rc=$?
+  if grep -q '"ok":true' <<<"$out"; then
+    _OK_COUNT=$((_OK_COUNT + 1))
+  else
+    _FAIL_COUNT=$((_FAIL_COUNT + 1))
+    echo "!! шаг '$_step' не дал ok:true — вывод ниже НЕ является успехом" >&2
+  fi
+  printf '%s\n' "$out"
+  return "$rc"
+}
+
+step() { # names the step for the guard's error messages
+  _step="$1"
 }
 
 say() { echo "### $*"; }
@@ -115,3 +150,30 @@ cat <<***REMOVED***
 repeat: re-run this script (new user each run, STAMP-derived).
 cleanup: none needed server-side (light traffic); local state: none (in-memory store).
 ***REMOVED***
+
+# ------------------------------------------------------------------ verdict
+# Exit status is the part a CI job or an orchestrator actually reads, and until
+# this line existed it was ALWAYS 0. The step labels above are printed BEFORE
+# the command runs, so they cannot witness anything.
+cat <<***REMOVED***
+=== ИТОГ ПРОГОНА
+ok:true  = $_OK_COUNT
+шагов без ok:true = $_FAIL_COUNT
+***REMOVED***
+
+if [ "$_OK_COUNT" -eq 0 ]; then
+  cat >&2 <<***REMOVED***
+ПРОГОН НЕ СОСТОЯЛСЯ: ни один вызов не вернул ok:true, поэтому паники/ошибки
+здесь НЕ измерены, а отсутствуют. Типичные причины, все дают именно эту
+картину: BARECHAT_HS не задан или пуст; $BIN не запускается (не тот путь/
+не executable); ключ стора не соответствует уже существующей папке
+(aead::Error). Проверь эти три, прежде чем читать нули как результат.
+***REMOVED***
+  exit 1
+fi
+
+if [ "$_FAIL_COUNT" -gt 0 ]; then
+  echo "ЕСТЬ ШАГИ БЕЗ ok:true — прогон неполный, приёмку по нему не выдавать." >&2
+  exit 1
+fi
+exit 0
