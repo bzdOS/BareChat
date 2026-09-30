@@ -39,11 +39,22 @@ Typical use
     python3 scripts/devctl.py shot out.png       # screenshot + matching state
     python3 scripts/devctl.py tree -f Theme      # what is on screen, with bounds
     python3 scripts/devctl.py tap "Always dark"  # drive the UI by label, not coordinates
+    python3 scripts/devctl.py tap-id 34 tap      # ...or by node id, exactly
+    python3 scripts/devctl.py set-text 12 "hunter2"  # fill a field by node id
 
 `tree`/`tap` read Flutter's own semantics tree, so they survive rotation and
 re-layout in a way hardcoded coordinates do not. `tap` is how app state should
 be changed during a device pass -- through the UI, like a user -- as opposed to
 editing the app's files from outside, which corrupts what you are measuring.
+
+`tap-id` and `set-text` are the id-addressed pair, and they exist because
+`activate`/`tap` match by label substring with a smallest-area tiebreak: on a
+login screen that tiebreak picks the password-visibility toggle (72x72) over
+the password field (600x84), which looks like a successful tap while focusing
+the wrong node. Both take the id -- and, for `tap-id`, the exact
+`SemanticsAction` name -- from what `find` already reported, and both report
+an explicit error rather than going quiet when the id is stale or the node does
+not offer the action.
 
 Targets
 -------
@@ -518,6 +529,54 @@ def cmd_scroll(target, args) -> int:
     return 0
 
 
+def cmd_set_text(target, args) -> int:
+    """Set a node's text BY ID via `ext.barechat.setText` -- the
+    SemanticsAction.setText equivalent of `scroll`, for text fields.
+
+    The id comes from `find`/a captured snapshot, never from a label match and
+    never from a coordinate: on a login screen a substring or smallest-area
+    pick selects the password-visibility toggle (72x72) instead of the
+    password field (600x84), and the resulting tap looks successful while
+    focusing the wrong node.
+    """
+    ws_uri = _require_vm_service(args)
+    try:
+        result = vmservice.call(
+            ws_uri,
+            "ext.barechat.setText",
+            {"id": str(args.id), "text": args.text},
+            timeout=args.timeout,
+        )
+    except vmservice.VmServiceError as e:
+        raise DevCtlError(str(e)) from e
+    print(f'  setText node {result["id"]} ({result["label"]!r}): '
+          f'{result["setText"]!r}  (buildId={result["buildId"]})')
+    return 0
+
+
+def cmd_tap_id(target, args) -> int:
+    """Invoke a semantics action on a node BY ID via `ext.barechat.tap`.
+
+    Like `scroll`, it takes BOTH the id and the exact `SemanticsAction` name
+    and never guesses one: a wrong name, a stale id, or a node that does not
+    offer the action all come back as an explicit error carrying what the node
+    actually offers, rather than as a silent no-op that reads as success.
+    """
+    ws_uri = _require_vm_service(args)
+    try:
+        result = vmservice.call(
+            ws_uri,
+            "ext.barechat.tap",
+            {"id": str(args.id), "action": args.action},
+            timeout=args.timeout,
+        )
+    except vmservice.VmServiceError as e:
+        raise DevCtlError(str(e)) from e
+    print(f'  tapped node {result["id"]} ({result["label"]!r}) via '
+          f'{result["action"]}  (buildId={result["buildId"]})')
+    return 0
+
+
 def current_build_id() -> str:
     """`<short-sha>[+dirty]@<iso8601>` describing the working tree right now.
 
@@ -655,6 +714,38 @@ def main(argv: list[str]) -> int:
     )
     p_scroll.set_defaults(func=cmd_scroll)
 
+    p_set_text = sub.add_parser(
+        "set-text",
+        help=(
+            "set the text of a semantics node by id via SemanticsAction."
+            "setText (platform-uniform, no coordinates; needs --vm-service). "
+            "Get the id from `find` or a PARTIAL capture reported by "
+            "check_ui_snapshot.py -- the node's `actions` list must contain "
+            "'setText'. Do not pick the node by label: on a login screen a "
+            "substring/smallest-area match selects the password-visibility "
+            "toggle instead of the field."
+        ),
+    )
+    p_set_text.add_argument("id", type=int, help="semantics node id to fill")
+    p_set_text.add_argument("text", help="text to set in that node")
+    p_set_text.set_defaults(func=cmd_set_text)
+
+    p_tap_id = sub.add_parser(
+        "tap-id",
+        help=(
+            "invoke a semantics action on a node by id (platform-uniform, no "
+            "coordinates; needs --vm-service). Get BOTH the id and the exact "
+            "action name from `find` or a PARTIAL capture -- do not guess the "
+            "action, and do not pick the node by label."
+        ),
+    )
+    p_tap_id.add_argument("id", type=int, help="semantics node id to act on")
+    p_tap_id.add_argument(
+        "action",
+        help="the exact SemanticsAction name from that node's `actions` list",
+    )
+    p_tap_id.set_defaults(func=cmd_tap_id)
+
     args = parser.parse_args(argv)
 
     try:
@@ -665,7 +756,14 @@ def main(argv: list[str]) -> int:
         # always needs a real target for the pixels themselves, even with
         # --vm-service -- only its accompanying state dump can use the VM
         # Service.
-        no_target_needed = args.command in ("build-args", "find", "activate", "scroll") or (
+        no_target_needed = args.command in (
+            "build-args",
+            "find",
+            "activate",
+            "scroll",
+            "set-text",
+            "tap-id",
+        ) or (
             args.command in ("state", "build-id") and args.vm_service
         )
         target = None if no_target_needed else make_target(args)

@@ -54,6 +54,17 @@
 ///   coordinate clicking can be relied on to do that (see
 ///   `check_ui_snapshot.py`'s PARTIAL-capture check, which is what surfaces
 ///   the id to scroll in the first place).
+/// - `ext.barechat.setText` -- replaces the text of a node BY ID via
+///   [SemanticsAction.setText], for any node whose `actions` list contains
+///   `setText`. Same id-exact rule as `scroll`.
+/// - `ext.barechat.tap` -- invokes an action on a node BY ID, requiring the
+///   caller to quote the exact [SemanticsAction] name from that node's
+///   `actions` list.
+///   `setText` and `tap` are deliberately id-addressed and never fall back to
+///   a label match: `ext.barechat.activate`'s substring-plus-smallest-area
+///   pick lands on a login screen's password-visibility toggle (72x72) rather
+///   than the password field (600x84), which reads as "it worked" while
+///   focusing the wrong node.
 ///
 /// ## Cost in release builds
 ///
@@ -94,6 +105,25 @@ class DevVmService {
   static SemanticsOwner? _primarySemanticsOwner() {
     final views = RendererBinding.instance.renderViews;
     return views.isEmpty ? null : views.first.owner?.semanticsOwner;
+  }
+
+  /// Depth-first search for the node whose id equals [wanted], starting at
+  /// [start].
+  ///
+  /// Ids come from `ext.barechat.semantics` (or a captured snapshot) and are
+  /// matched EXACTLY -- never by label substring, and never by "smallest
+  /// area". That is not a stylistic preference: the eye toggle on a login
+  /// field is 72x72 while the field itself is 600x84, so any area-based or
+  /// substring-based pick lands on the toggle instead of the field and looks
+  /// like it worked.
+  static SemanticsNode? _findById(SemanticsNode start, int wanted) {
+    if (start.id == wanted) return start;
+    SemanticsNode? found;
+    start.visitChildren((child) {
+      found = _findById(child, wanted);
+      return found == null;
+    });
+    return found;
   }
 
   static void start() {
@@ -381,17 +411,7 @@ class DevVmService {
         );
       }
 
-      SemanticsNode? findById(SemanticsNode start, int wanted) {
-        if (start.id == wanted) return start;
-        SemanticsNode? found;
-        start.visitChildren((child) {
-          found = findById(child, wanted);
-          return found == null;
-        });
-        return found;
-      }
-
-      final target = findById(root, id);
+      final target = _findById(root, id);
       if (target == null) {
         // Distinct from "found but not scrollable": a caller passing a stale
         // id (the tree was rebuilt since the id was captured) must not be
@@ -459,7 +479,7 @@ class DevVmService {
       }
 
       final freshRoot = _primarySemanticsOwner()?.rootSemanticsNode;
-      final after = freshRoot == null ? null : findById(freshRoot, id);
+      final after = freshRoot == null ? null : _findById(freshRoot, id);
       final afterData = after?.getSemanticsData();
       final afterPos = afterData?.scrollPosition;
       final moved = before != null && afterPos != null && afterPos != before;
@@ -476,6 +496,173 @@ class DevVmService {
       }));
     });
 
+    // REQ-E2EE-026 is unrelated; this pair exists because a login field whose
+    // value is hidden from semantics (`hideValueFromSemantics`) still offers
+    // `tap` to focus it, and `ext.barechat.activate` could only find nodes by
+    // label SUBSTRING with a smallest-area tiebreak -- which on a login screen
+    // picks the password-visibility eye (72x72) instead of the field itself
+    // (600x84). Both extensions below therefore address a node ONLY by the
+    // exact id `ext.barechat.semantics` already reported, and take the exact
+    // `SemanticsAction` name from that node's own `actions` list.
+    developer.registerExtension(
+      'ext.barechat.setText',
+      (method, params) async {
+        final id = int.tryParse(params['id'] ?? '');
+        if (id == null) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({'error': 'missing/invalid required param "id" '
+                '(integer semantics node id, from ext.barechat.semantics or '
+                'a captured snapshot)'}),
+          );
+        }
+        final text = params['text'];
+        if (text is! String) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({'error': 'missing required param "text" (string)'}),
+          );
+        }
+        final owner = _primarySemanticsOwner();
+        final root = owner?.rootSemanticsNode;
+        if (owner == null || root == null) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.extensionError,
+            jsonEncode({'error': 'no semantics tree available'}),
+          );
+        }
+        final target = _findById(root, id);
+        if (target == null) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.extensionError,
+            jsonEncode({'error': 'no semantics node with id $id in the current '
+                'tree (stale id from a previous capture, or it never '
+                'existed)'}),
+          );
+        }
+        final data = target.getSemanticsData();
+        final label = data.attributedLabel.string;
+        // A node that does not offer setText is a DIFFERENT failure from a
+        // node that does not exist, and they need different fixes -- so this
+        // is reported as an error carrying the node's actual action list,
+        // never as a silent no-op.
+        if (!data.hasAction(SemanticsAction.setText)) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.extensionError,
+            jsonEncode({
+              'error': 'node $id ("$label") does not expose the setText '
+                  'action; it is not a text field',
+              'actions': SemanticsAction.values
+                  .where(data.hasAction)
+                  .map((a) => a.name)
+                  .toList(),
+            }),
+          );
+        }
+        owner.performAction(id, SemanticsAction.setText, text);
+        // performAction only ENQUEUES the insertion; the field's controller
+        // and its semantics value update once the framework processes it.
+        for (var i = 0; i < 3; i++) {
+          await WidgetsBinding.instance.endOfFrame;
+        }
+        return developer.ServiceExtensionResponse.result(jsonEncode({
+          'setText': text,
+          'id': id,
+          'label': label,
+          'buildId': DevCtl.instance.snapshot()['buildId'],
+        }));
+      },
+    );
+
+    developer.registerExtension(
+      'ext.barechat.tap',
+      (method, params) async {
+        final id = int.tryParse(params['id'] ?? '');
+        if (id == null) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({'error': 'missing/invalid required param "id" '
+                '(integer semantics node id, from ext.barechat.semantics or '
+                'a captured snapshot)'}),
+          );
+        }
+        // Deliberately NOT defaulted. ext.barechat.scroll requires the exact
+        // action name for the same reason: silently substituting a default
+        // here would let a caller believe it performed the action it asked
+        // for when it performed something else.
+        final actionName = params['action'];
+        if (actionName is! String || actionName.isEmpty) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({'error': 'missing required param "action" -- the '
+                'exact SemanticsAction name from that node\'s "actions" list '
+                '(e.g. "tap"); never guessed'}),
+          );
+        }
+        final owner = _primarySemanticsOwner();
+        final root = owner?.rootSemanticsNode;
+        if (owner == null || root == null) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.extensionError,
+            jsonEncode({'error': 'no semantics tree available'}),
+          );
+        }
+        final target = _findById(root, id);
+        if (target == null) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.extensionError,
+            jsonEncode({'error': 'no semantics node with id $id in the current '
+                'tree (stale id from a previous capture, or it never '
+                'existed)'}),
+          );
+        }
+        final data = target.getSemanticsData();
+        final label = data.attributedLabel.string;
+        final available = SemanticsAction.values
+            .where(data.hasAction)
+            .map((a) => a.name)
+            .toList();
+        final parsed = SemanticsAction.values
+            .where((a) => a.name == actionName)
+            .toList();
+        if (parsed.isEmpty) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({
+              'error': '"$actionName" is not a SemanticsAction name',
+              'validNames': SemanticsAction.values.map((a) => a.name).toList(),
+            }),
+          );
+        }
+        final action = parsed.first;
+        // Same distinctness as setText: "the node does not offer this action"
+        // is reported with the actions it DOES offer, so the caller can see
+        // the typo or the wrong node instead of getting silence.
+        if (!data.hasAction(action)) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.extensionError,
+            jsonEncode({
+              'error': 'node $id ("$label") does not offer the $actionName '
+                  'action; it offers: '
+                  '${available.isEmpty ? 'none' : available.join(',')}',
+              'actions': available,
+            }),
+          );
+        }
+        owner.performAction(id, action);
+        for (var i = 0; i < 3; i++) {
+          await WidgetsBinding.instance.endOfFrame;
+        }
+        return developer.ServiceExtensionResponse.result(jsonEncode({
+          'tapped': true,
+          'id': id,
+          'label': label,
+          'action': action.name,
+          'buildId': DevCtl.instance.snapshot()['buildId'],
+        }));
+      },
+    );
+
     bcDebug('devctl', {
       'event': 'vmServiceExtensionsRegistered',
       'extensions': [
@@ -483,6 +670,8 @@ class DevVmService {
         'ext.barechat.semantics',
         'ext.barechat.activate',
         'ext.barechat.scroll',
+        'ext.barechat.setText',
+        'ext.barechat.tap',
       ],
     });
   }
