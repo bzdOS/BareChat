@@ -1063,6 +1063,34 @@ where
     }
 }
 
+/// Homeserver address used by the homeserver-dependent tests below.
+///
+/// Historically each such test module pinned its own
+/// `const HS: &str = "http://127.0.0.1:8449"`, which made a live run against
+/// a different server require editing the source: point the constant at the
+/// stand, run, edit it back. That is a trap in both directions -- the edit is
+/// easy to forget when committing, and a run that hits the wrong port looks
+/// like a product failure rather than a configuration mistake.
+///
+/// `BARECHAT_TEST_HS` (mirroring `BARECHAT_HS`, which `bc_console` already
+/// reads) selects the server at run time instead, leaving the default exactly
+/// where it was:
+///
+/// ```sh
+/// BARECHAT_TEST_HS=http://HOST:PORT cargo test --lib \
+///     e2ee_no_olm_withheld -- --ignored --test-threads=1
+/// ```
+///
+/// An empty value is treated as unset rather than as a base URL, since
+/// `make_client` would otherwise fail with a far less obvious message.
+#[cfg(test)]
+fn test_homeserver() -> String {
+    match std::env::var("BARECHAT_TEST_HS") {
+        Ok(v) if !v.trim().is_empty() => v.trim().to_owned(),
+        _ => "http://127.0.0.1:8449".to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod make_client_tests {
     // REQ-MISC-011/FC #912: regression test for the exact gap the audit
@@ -8317,8 +8345,6 @@ mod search_messages_ffi_e2e {
     use std::ffi::CStr;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -8360,14 +8386,14 @@ mod search_messages_ffi_e2e {
         username: &str, password: &str, store: &str, room_name: &str,
         encrypted: bool, bodies: &[String],
     ) -> ruma::OwnedRoomId {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
         request.initial_device_display_name = Some("BareChat-search-ffi-test".to_owned());
         register_with_uia_loop(&client, request).await.expect("register (dummy UIA)");
         let session = client.matrix_auth().session().expect("session must exist right after register");
-        save_session(store, HS, &session, None);
+        save_session(store, &test_homeserver(), &session, None);
 
         let mut room_req = create_room::v3::Request::new();
         room_req.name = Some(room_name.to_owned());
@@ -9114,8 +9140,6 @@ mod e2ee_rootcause_diagnostic {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -9128,7 +9152,7 @@ mod e2ee_rootcause_diagnostic {
     }
 
     async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
@@ -9522,7 +9546,10 @@ mod e2ee_rootcause_diagnostic {
         let frank_user = format!("bc_frank_{}", suffix);
         let password = "e2ee-rootcause-diag-pw-1!";
 
-        eprintln!("[diag] registering {erin_user} and {frank_user} against {HS}");
+        eprintln!(
+            "[diag] registering {erin_user} and {frank_user} against {}",
+            test_homeserver()
+        );
         let erin_store = temp_store("erin");
         let frank_store = temp_store("frank");
         let erin = register_fresh(&erin_user, password, &erin_store).await;
@@ -9687,8 +9714,6 @@ mod story_room_ownership_fc267 {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -9701,7 +9726,7 @@ mod story_room_ownership_fc267 {
     }
 
     async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
@@ -9888,8 +9913,6 @@ mod story_room_marker_req_room_044 {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -9902,7 +9925,7 @@ mod story_room_marker_req_room_044 {
     }
 
     async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
@@ -9916,7 +9939,7 @@ mod story_room_marker_req_room_044 {
     /// This is what REQ-ROOM-044's own `<verify>` clause means by "a fresh
     /// client/session with no prior local cache".
     async fn login_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client (fresh login)");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client (fresh login)");
         client.matrix_auth().login_username(username, password)
             .initial_device_display_name("BareChat-story-marker-test-fresh")
             .send().await.expect("login (fresh session, no prior local cache)");
@@ -10045,8 +10068,6 @@ mod space_marker_req_room_044 {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -10059,7 +10080,7 @@ mod space_marker_req_room_044 {
     }
 
     async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
@@ -10160,8 +10181,6 @@ mod e2ee_zero_recipient_send {
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -10174,7 +10193,7 @@ mod e2ee_zero_recipient_send {
     }
 
     async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
@@ -10392,8 +10411,6 @@ mod e2ee_no_olm_withheld {
     use std::time::{SystemTime, UNIX_EPOCH};
     use ruma::api::client::keys::{claim_keys, upload_keys};
 
-    const HS: &str = "http://127.0.0.1:8449";
-
     fn unique_suffix() -> u128 {
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     }
@@ -10406,7 +10423,7 @@ mod e2ee_no_olm_withheld {
     }
 
     async fn register_fresh(username: &str, password: &str, store: &str) -> Client {
-        let client = make_client(HS, Some(store), None).await.expect("make_client");
+        let client = make_client(&test_homeserver(), Some(store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(username.to_owned());
         request.password = Some(password.to_owned());
@@ -10928,8 +10945,6 @@ mod chat_064_065_repro {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::{TcpListener, TcpStream};
 
-    const HS: &str = "http://127.0.0.1:8449";
-    const REAL_HS_ADDR: &str = "127.0.0.1:8449";
 
     /// Local copy of `e2ee_rootcause_diagnostic::pump_sync` (private to that
     /// module) — drives `client.sync_once()` in a loop, exactly the same
@@ -11044,7 +11059,7 @@ mod chat_064_065_repro {
         let password = "kill065-repro-pw-1!";
         let store = temp_store("kill065");
 
-        let (setup_client, room_id) = register_and_persist(&user, password, &store, HS).await;
+        let (setup_client, room_id) = register_and_persist(&user, password, &store, &test_homeserver()).await;
         drop(setup_client); // release sqlite locks before the child process opens the same store
 
         // Point the CHILD's own session at a proxy that accepts a
@@ -11101,7 +11116,7 @@ mod chat_064_065_repro {
         // reached the server, so if the fix works, whatever makes the
         // message reappear below must be a genuine resend, not a delayed
         // completion of the original (impossible) attempt.
-        let direct_check = make_client(HS, None, None).await.expect("make_client (direct check)");
+        let direct_check = make_client(&test_homeserver(), None, None).await.expect("make_client (direct check)");
         let saved_direct = load_session(&store, None).expect("session.json still present");
         direct_check.restore_session(saved_direct.session).await.expect("restore_session (direct check)");
         pump_sync(&direct_check, 1, "kill065-direct-check").await;
@@ -11117,7 +11132,7 @@ mod chat_064_065_repro {
         // durably-queued unsent request). Talks to the REAL homeserver
         // directly (network is "back"), regardless of what the stall proxy
         // left in session.json's `homeserver` field.
-        let relaunched = make_client(HS, Some(&store), None).await.expect("make_client (relaunch)");
+        let relaunched = make_client(&test_homeserver(), Some(&store), None).await.expect("make_client (relaunch)");
         let saved = load_session(&store, None).expect("session.json must have survived the kill");
         relaunched.restore_session(saved.session).await.expect("restore_session");
         relaunched.send_queue().set_enabled(true).await;
@@ -11179,7 +11194,16 @@ mod chat_064_065_repro {
                     }
                     let task_up = up2.clone();
                     let task = tokio::spawn(async move {
-                        let mut outbound = match TcpStream::connect(REAL_HS_ADDR).await {
+                        // Same server `test_homeserver()` names, minus the
+                        // scheme: this is a raw TCP dial, and pinning it to a
+                        // separate constant would let an env-directed run
+                        // still forward to the default port.
+                        let test_hs_url = test_homeserver();
+                        let Some(real_hs) = test_hs_url.strip_prefix("http://")
+                        else {
+                            return;
+                        };
+                        let mut outbound = match TcpStream::connect(real_hs).await {
                             Ok(s) => s,
                             Err(_) => return,
                         };
@@ -11322,7 +11346,7 @@ mod chat_064_065_repro {
         // Confirm directly against the REAL server address, bypassing the
         // proxy entirely for the read, exactly like the live audit's own
         // verification step.
-        let direct = make_client(HS, None, None).await.expect("make_client direct to real HS");
+        let direct = make_client(&test_homeserver(), None, None).await.expect("make_client direct to real HS");
         // Reuse the same session (already logged in via `client`) so this
         // direct-read client can see the room too.
         let session = client.matrix_auth().session().expect("session");
@@ -11489,7 +11513,7 @@ mod chat_064_065_repro {
         let password = "killmedia-repro-pw-1!";
         let store = temp_store("killmedia");
 
-        let (setup_client, room_id) = register_and_persist(&user, password, &store, HS).await;
+        let (setup_client, room_id) = register_and_persist(&user, password, &store, &test_homeserver()).await;
         drop(setup_client);
 
         let stall = StallProxy::start().await;
@@ -11524,7 +11548,7 @@ mod chat_064_065_repro {
 
         // Same "prove the stalled attempt never reached the server" check
         // kill_mid_send_survives_and_is_recoverable makes for text.
-        let direct_check = make_client(HS, None, None).await.expect("make_client (direct check)");
+        let direct_check = make_client(&test_homeserver(), None, None).await.expect("make_client (direct check)");
         let saved_direct = load_session(&store, None).expect("session.json still present");
         direct_check.restore_session(saved_direct.session).await.expect("restore_session (direct check)");
         pump_sync(&direct_check, 1, "killmedia-direct-check").await;
@@ -11536,7 +11560,7 @@ mod chat_064_065_repro {
 
         // Relaunch: a brand-new process's client restoring the same on-disk
         // store, exactly like barechat_init's real cold-start path.
-        let relaunched = make_client(HS, Some(&store), None).await.expect("make_client (relaunch)");
+        let relaunched = make_client(&test_homeserver(), Some(&store), None).await.expect("make_client (relaunch)");
         let saved = load_session(&store, None).expect("session.json must have survived the kill");
         relaunched.restore_session(saved.session).await.expect("restore_session");
 
@@ -11615,14 +11639,14 @@ mod chat_064_065_repro {
         // Set up an ENCRYPTED room and persist the session, same shape as
         // register_and_persist but with enable_encryption() added before the
         // session is used by barechat_init below.
-        let setup_client = make_client(HS, Some(&store), None).await.expect("make_client");
+        let setup_client = make_client(&test_homeserver(), Some(&store), None).await.expect("make_client");
         let mut request = register_api::v3::Request::new();
         request.username = Some(user.clone());
         request.password = Some(password.to_owned());
         request.initial_device_display_name = Some("BareChat-encmedia-repro".to_owned());
         register_with_uia_loop(&setup_client, request).await.expect("register (dummy UIA)");
         let session = setup_client.matrix_auth().session().expect("session must exist after register");
-        save_session(&store, HS, &session, None);
+        save_session(&store, &test_homeserver(), &session, None);
 
         let mut room_req = create_room::v3::Request::new();
         room_req.name = Some(format!("bc-encmedia-{}", suffix));
@@ -11703,7 +11727,7 @@ mod chat_064_065_repro {
         // original plaintext; a genuinely different device would need a
         // room-key share round trip first, which is REQ-E2EE-016's own
         // concern, not this test's.
-        let checker = make_client(HS, Some(&store), None).await.expect("make_client (checker)");
+        let checker = make_client(&test_homeserver(), Some(&store), None).await.expect("make_client (checker)");
         let saved = load_session(&store, None).expect("session.json exists");
         checker.restore_session(saved.session).await.expect("restore_session (checker)");
 
@@ -11795,7 +11819,7 @@ mod chat_064_065_repro {
         // We call it with a client that has no rooms — it should return
         // without panicking, since there are no members to query.
         let store = temp_store("fresh_callable");
-        let _client = make_client(HS, Some(&store), None).await.expect("make_client");
+        let _client = make_client(&test_homeserver(), Some(&store), None).await.expect("make_client");
 
         // Create a dummy room handle (unencrypted) — ensure_recipient_devices_fresh
         // should short-circuit immediately because the room is not encrypted.
