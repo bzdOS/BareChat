@@ -57,6 +57,18 @@ runtime-version: '24.08'
 sdk: org.freedesktop.Sdk
 command: barechat
 
+# `flutter build linux` runs cmake with a hardcoded CC=clang / CXX=clang++
+# (flutter_tools lib/src/linux/build_linux.dart:190) -- it passes a literal
+# environment map, so nothing set in this manifest's env or on the command
+# line can redirect it. The 24.08 Sdk therefore has to actually contain clang,
+# and it does not: `flatpak run --devel org.freedesktop.Sdk//24.08 sh -c
+# 'which clang++'` finds nothing (freedesktop moved LLVM out of the Sdk into
+# these extensions). Without this line the build dies in
+# CMakeDetermineCXXCompiler.cmake with "Could not find compiler set in
+# environment variable CXX: clang++" and never reaches the bundle.
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.llvm18
+
 finish-args:
   - --share=ipc
   - --share=network        # Matrix is a networked app; also needed at runtime for media/calls
@@ -127,20 +139,146 @@ modules:
         sha256: c853cda0312a162854c481fe6a1bc286d84fbb74bfab7037c39750061dc9b466
 
     build-commands:
+      # The official SDK archive ships a prebuilt `flutter_tools.snapshot` and
+      # a matching `flutter_tools.stamp`, but NOT `packages/flutter_tools/
+      # .dart_tool/package_config.json`. Without that file every `flutter`
+      # invocation self-bootstraps: `Cache.updateAll` runs
+      #   dart pub --directory .../packages/flutter_tools get --example
+      # -- note `--example`, i.e. it resolves flutter_tools' own dev_depend-
+      # encies, so it needs `test`, which this project does not depend on --
+      # and note there is NO `--offline` on it, so the `--offline` the app
+      # module passes is never seen. That bootstrap is the only reason this
+      # manifest needed the network (it fails with "Got socket error trying to
+      # find package test at https://pub.dev", exit 69).
+      #
+      # The snapshot is what actually runs, so no config is needed to execute
+      # the tool; the file is only the freshness gate, which is satisfied when
+      # it parses, is non-empty, and every package root it lists has a
+      # `pubspec.yaml`. Listing flutter_tools alone satisfies it -- that
+      # `pubspec.yaml` is in the archive. The SDK's own `dart-sdk` root is
+      # deliberately NOT listed: it ships no `pubspec.yaml`, so listing it
+      # would fail the gate again.
+      - mkdir -p packages/flutter_tools/.dart_tool
+      - printf '%s' '{"configVersion":2,"packages":[{"name":"flutter_tools","rootUri":"../","packageUri":"lib/","languageVersion":"3.12"}]}' > packages/flutter_tools/.dart_tool/package_config.json
+
       # Proves, offline and in-build, that the SDK is usable and which version
-      # it is -- the acceptance check for this module.
+      # it is -- the acceptance check for this module. Runs after the gate
+      # above exists, so this no longer bootstraps.
       - ./bin/flutter --version
       - install -d /app/libexec
       - cp -a . /app/libexec/flutter
+
+  - name: libsecret
+    # flutter_secure_storage_linux's own CMakeLists requires
+    # `pkg_check_modules(LIBSECRET REQUIRED libsecret-1>=0.18.4)` with no
+    # option to skip it, and the freedesktop 24.08 Sdk carries neither
+    # libsecret-1.pc nor the library (measured: `pkg-config --modversion
+    # libsecret-1` reports the package missing, and flathub publishes no Sdk
+    # extension that provides it). So build it here and hand the app module a
+    # pkg-config path, the same shape as the vendored ONNX Runtime below.
+    buildsystem: meson
+    config-opts:
+      # Option names taken from this release's own meson_options.txt, not
+      # guessed: gcrypt/libtpm2 pull in crypto stacks a desktop app build has
+      # no use for, introspection/vapi need gobject-introspection, and the
+      # doc/completion targets need tools the Sdk has no reason to carry.
+      - -Dgcrypt=false
+      - -Dintrospection=false
+      - -Dvapi=false
+      - -Dmanpage=false
+      - -Dgtk_doc=false
+      - -Dbash_completion=disabled
+      # meson defaults libdir to lib64 here, which would put the library in
+      # /app/lib64 and its .pc in /app/lib64/pkgconfig; keep the module
+      # prefix to one lib dir so the app's search paths stay simple.
+      - -Dlibdir=lib
+    sources:
+      # The upstream release tarball, verbatim, committed here so the fetch
+      # stage needs no network either -- `path` is used instead of `url` on
+      # purpose (flatpak-manifest: "url ... overrides path").
+      - type: archive
+        path: vendor/libsecret-0.20.5.tar.xz
+        sha256: 3fb3ce340fcd7db54d87c893e69bfc2b1f6e4d4b279065ffe66dac9f0fd12b4d
+
+  - name: rust-toolchain
+    # barechat_core -- this project's own native Matrix backend, not a plugin --
+    # is built by the app's cmake as `cargo build --release`, and the
+    # freedesktop 24.08 Sdk ships neither cargo nor rustc (measured inside the
+    # sandbox: `which cargo rustc` finds neither), while flathub publishes no
+    # Sdk extension that carries Rust. So install the official component
+    # archives here, the same shape as the flutter-sdk module above.
+    # 1.98.0 is the current stable whose component archives are published, and
+    # native/barechat_core/Cargo.toml declares edition 2024, which needs >= 1.85.
+    # All three component archives are needed: cargo, rustc, and rust-std (the
+    # standard library is shipped separately -- rustc's archive carries only the
+    # linkers under rustlib/<target>/bin).
+    buildsystem: simple
+    build-options:
+      # flatpak-builder's debuginfo pass rewrites every ELF file it finds
+      # after install, and doing that to rustc's bundled private runtime
+      # leaves it unloadable: `rustc --version` then dies with "libLLVM.so.
+      # 22.1-rust-1.98.0-stable: object file has no loadable segments".
+      # Nothing here needs split debug info, so skip the pass entirely.
+      no-debuginfo: true
+    build-commands:
+      - sh rustc/install.sh --prefix=/app/libexec/rust --disable-ldconfig
+      - sh cargo/install.sh --prefix=/app/libexec/rust --disable-ldconfig
+      # The standard library is a component of its own: the rustc archive's
+      # rustlib/<target>/ holds only the linkers, so without this every crate
+      # fails to compile with "can't find crate for `std`" (E0463).
+      - sh ruststd/install.sh --prefix=/app/libexec/rust --disable-ldconfig
+      # The module's own PATH does not include the install prefix, hence the
+      # absolute paths: a toolchain that silently did not install would only
+      # surface much later as the app's build failing to find cargo.
+      - /app/libexec/rust/bin/cargo --version && /app/libexec/rust/bin/rustc --version
+    sources:
+      - type: archive
+        path: vendor/rustc-1.98.0-x86_64-unknown-linux-gnu.tar.xz
+        sha256: 0e37cb339f447fc44d6d781073bacacebfdc5612f2600e4c7e84c266f5f3aced
+        dest: rustc
+      - type: archive
+        path: vendor/cargo-1.98.0-x86_64-unknown-linux-gnu.tar.xz
+        sha256: 2f512d170d3dd23e16ababcda32ee2e6d5172d861a7af1f504e0b1e270cafab9
+        dest: cargo
+      - type: archive
+        path: vendor/rust-std-1.98.0-x86_64-unknown-linux-gnu.tar.xz
+        sha256: f5022e6c95a5ad23cca2513dc8281200f585fa188de6370aa37b128a43f876a3
+        dest: ruststd
 
   - name: barechat
     buildsystem: simple
 
     build-options:
-      # Makes the `flutter-git` module's SDK importable into this module's
-      # PATH; flatpak-builder resolves it against the dependency's /app.
-      append-path: /app/libexec/flutter/bin
+      # One colon-separated scalar, NOT a YAML list: flatpak-builder 1.4.2
+      # silently ignores a list-valued append-path (measured — PATH stayed
+      # /app/bin:/usr/bin and `flutter` vanished with "command not found").
+      #   * /app/libexec/flutter/bin — the `flutter-sdk` module's SDK, which
+      #     flatpak-builder resolves against the dependency's /app.
+      #   * /usr/lib/sdk/llvm18/bin — where `sdk-extensions` above mounts
+      #     LLVM. freedesktop does NOT put it on PATH in a build sandbox
+      #     (measured: `which clang++` finds nothing, PATH is /app/bin:/usr/bin,
+      #     while `ls /usr/lib/sdk` shows llvm18), and flutter's cmake step
+      #     hardcodes CXX=clang++, so clang++ has to be reachable.
+      #   * /app/libexec/rust/bin — the rust-toolchain module's cargo/rustc,
+      #     needed by the app's own barechat_core build target.
+      append-path: /app/libexec/flutter/bin:/usr/lib/sdk/llvm18/bin:/app/libexec/rust/bin
+      # ...and the libsecret module's pkg-config files and shared library, for
+      # the same reason: both go into the module prefix (/app), and nothing
+      # puts them on the search paths by default.
+      append-ld-library-path: /app/lib
       env:
+        # pkg-config's own search path, for the plugin's
+        # `pkg_check_modules(LIBSECRET REQUIRED ...)` to resolve.
+        PKG_CONFIG_PATH: /app/lib/pkgconfig
+        # The org.freedesktop.Sdk exports `CXX=clang++`, and its 24.08 Sdk
+        # ships no clang of its own — the extension above provides it. These
+        # two are therefore documentation of where the compiler comes from,
+        # not a redirect: `flutter build linux` hands cmake a literal
+        # {CC: clang, CXX: clang++} environment (flutter_tools
+        # lib/src/linux/build_linux.dart:190), which ignores whatever is set
+        # here or on the command line.
+        CC: clang
+        CXX: clang++
         # Where flatpak-builder stages the vendored pub-cache/cargo sources
         # declared below (paths inside flatpak/vendor/*.json use the matching
         # `.pub-cache/...` / `cargo/vendor/...` `dest`s, both relative to this
@@ -155,6 +293,12 @@ modules:
         HOME: /run/build/barechat/home
 
     build-commands:
+      # Prints the compiler environment this module's build-commands actually
+      # inherit, into the build log. Kept in the manifest on purpose: the SDK
+      # exports `CXX=clang++` while shipping no clang, so a reader who hits
+      # the CMake error below has the one command that shows which value won
+      # at the moment it happens. `|| true` so an empty grep is not a failure.
+      - env | grep -E '^(CC|CXX)=' || true
       # native/barechat_core/Cargo.lock is deliberately NOT committed at that
       # path (this repo's .gitignore excludes every `*.lock` except
       # `pubspec.lock` -- see its own comment on why: unpinned Rust deps are
@@ -175,6 +319,55 @@ modules:
       - rm -rf .dart_tool
       - cp flatpak/vendor/barechat_core-Cargo.lock native/barechat_core/Cargo.lock
       - flutter pub get --offline
+      # third_party/flutter_onnxruntime's linux/CMakeLists.txt would otherwise
+      # fetch ONNX Runtime over the network inside cmake (file(DOWNLOAD ...) at
+      # its line 121) and then fail configuration with "ONNX Runtime extraction
+      # directory doesn't exist" -- the download yields nothing offline. It
+      # looks for
+      #   <plugin binary dir>/onnxruntime/onnxruntime-linux-<arch>-<version>/
+      #     include/onnxruntime_cxx_api.h
+      # where the plugin binary dir is build/linux/<arch>/release/plugins/
+      # flutter_onnxruntime -- a path that does not exist yet at this point, so
+      # create it and unpack the vendored release tarball into it. That tarball
+      # is the upstream release archive verbatim (sha256
+      # 8344d55f93d5bc5021ce342db50f62079daf39aaafb5d311a451846228be49b3 for the
+      # x64 one), and its own top-level directory is already the name the
+      # plugin expects, so no repacking is involved. One tarball per
+      # architecture is vendored; an architecture with no tarball is skipped
+      # rather than failing the build.
+      - >-
+        for pair in "x64:flatpak/vendor/onnxruntime-linux-x64-1.22.0.tgz" "arm64:flatpak/vendor/onnxruntime-linux-aarch64-1.22.0.tgz"; do
+        arch="${pair%%:*}"; tgz="${pair#*:}";
+        [ -f "$tgz" ] || continue;
+        dest="build/linux/$arch/release/plugins/flutter_onnxruntime/onnxruntime" &&
+        mkdir -p "$dest" && tar xzf "$tgz" -C "$dest";
+        done
+      - >-
+        for f in build/linux/*/release/plugins/flutter_onnxruntime/onnxruntime/onnxruntime-linux-*/include/onnxruntime_cxx_api.h; do
+        [ -f "$f" ] && echo "onnxruntime staged: $f";
+        done
+      # flutter_webrtc's third_party/CMakeLists.txt otherwise fetches a
+      # prebuilt libwebrtc at configure time and aborts the whole
+      # configuration with "Failed to download dependency ... Could not resolve
+      # host: github.com". It skips the download entirely when the archive is
+      # already at third_party/downloads/<asset>.zip, so place the upstream
+      # release asset (sha256 796bd7655e6bea76f851f0420721f7f017fe35c5acbef46b
+      # 49c908a0801949af) there first. The plugin's directory is globbed so a
+      # pub upgrade of flutter_webrtc does not silently stop staging it; a
+      # version whose asset name changes will fail the plugin's own download
+      # rather than build against a stale archive.
+      # Fails loudly if the glob matched nothing: a silent skip would leave the
+      # plugin to download at configure time and report it as a network error
+      # rather than as the staging mistake it is.
+      - >-
+        staged=0; for d in .pub-cache/hosted/pub.dev/flutter_webrtc-*/third_party; do
+        [ -d "$d" ] || continue;
+        mkdir -p "$d/downloads" &&
+        cp flatpak/vendor/libwebrtc-linux-x64-release.zip "$d/downloads/" && staged=1;
+        done;
+        [ "$staged" = 1 ] || { echo "libwebrtc: no plugin third_party/ dir matched, prebuilt not staged" >&2; exit 1; }
+      - >-
+        ls -l .pub-cache/hosted/pub.dev/flutter_webrtc-*/third_party/downloads/ || true
       - flutter build linux --release --no-pub
       # `flutter build linux` names the per-arch output dir after the *target*
       # arch (x64 or arm64), not always the host's `uname -m` spelling — glob
