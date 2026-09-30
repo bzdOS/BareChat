@@ -120,3 +120,17 @@ matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = [
 # the same 0.1 line already resolved transitively so this doesn't add a
 # second `tracing` version to the graph.
 tracing = "0.1"
+
+# deadpool-sync 0.2.0 is the last published version of the crate (checked:
+# `cargo update -p deadpool-sync --dry-run` reports nothing to lock, and the
+# registry has no 0.3.x/0.4.x). Its `SyncWrapper::new` panics with "Task has
+# been cancelled" when the runtime is cancelled while the SQLite pool refills
+# an object — reachable from matrix-sdk-sqlite at process teardown, and it
+# reproduced in roughly a quarter of console runs.
+#
+# Vendored copy with a minimal graceful-cancellation patch: origin, version and
+# the exact diff are in native/vendor/deadpool-sync-0.2.0/VENDOR-PATCH.md.
+# Unchanged crates.io entry, so a future deadpool-sync release is picked up
+# normally and this override stops applying on its own.
+[patch.crates-io]
+deadpool-sync = { path = "../vendor/deadpool-sync-0.2.0" }
