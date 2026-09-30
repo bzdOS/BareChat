@@ -134,3 +134,5 @@ tracing = "0.1"
 # normally and this override stops applying on its own.
 [patch.crates-io]
 deadpool-sync = { path = "../vendor/deadpool-sync-0.2.0" }
+matrix-sdk = { path = "../vendor/matrix-sdk-0.18.0" }
+matrix-sdk-crypto = { path = "../vendor/matrix-sdk-crypto-0.18.0" }

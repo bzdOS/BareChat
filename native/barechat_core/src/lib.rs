@@ -462,6 +462,91 @@ fn all_known_devices_newly_went_no_olm(pre: &[bool], post: &[bool]) -> bool {
         && pre.iter().zip(post.iter()).all(|(was_withheld, is_withheld)| !was_withheld && *is_withheld)
 }
 
+/// REQ-E2EE-026: the live, non-stale answer to "can a room key currently reach
+/// `(user, device_id)`" — does an Olm session for that device's Curve25519
+/// sender key currently exist in the crypto store?
+///
+/// This is the discriminator REQ-E2EE-025's sticky-latch diff cannot be: the
+/// latch (`Device::was_withheld_code_sent`, read by `no_olm_withheld_flags`)
+/// never resets, so a device that recovered (its one-time keys replenished and
+/// a session since established) still reads `true`, and a device that is
+/// STILL unreachable also reads `true` — the diff deliberately treats that as
+/// ambiguous rather than risk a false positive. Session existence separates
+/// the two cases without any staleness: a session exists if and only if a room
+/// key can actually be encrypted to this device right now.
+///
+/// Reached through the vendored matrix-sdk(-crypto) 0.18.0 crates' two-word
+/// pub patch (see native/vendor/*/VENDOR-PATCH.md): `Encryption::olm_machine`
+/// (matrix-sdk) and `Store::get_sessions` (matrix-sdk-crypto) are `pub` for
+/// exactly this read. `get_sessions` is a pure store read — no network, no
+/// side effects, no one-time-key consumption.
+///
+/// Reads `false` (the safe direction, same convention as
+/// `no_olm_withheld_flags`) whenever the fact cannot be established: the
+/// device vanished from the local store, publishes no Curve25519 key, the
+/// OlmMachine is absent, or the store read itself fails. Callers use `false`
+/// only to WITHHOLD an ordinary-success report, never the reverse.
+async fn olm_session_exists(
+    room: &Room,
+    user: &OwnedUserId,
+    device_id: &ruma::OwnedDeviceId,
+) -> bool {
+    let client = room.client();
+    let Some(device) = client
+        .encryption()
+        .get_user_devices(user)
+        .await
+        .ok()
+        .and_then(|ud| ud.get(device_id))
+    else {
+        return false;
+    };
+    let Some(sender_key) = device.curve25519_key() else {
+        return false;
+    };
+    let olm_guard = client.olm_machine().await;
+    let Some(olm) = olm_guard.as_ref() else {
+        return false;
+    };
+    match olm.store().get_sessions(&sender_key.to_base64()).await {
+        Ok(Some(sessions)) => !sessions.lock().await.is_empty(),
+        _ => false,
+    }
+}
+
+/// REQ-E2EE-026: the send-time decision, split out as a pure function of the
+/// per-device booleans so it can be falsified without a homeserver — the same
+/// reason `all_known_devices_newly_went_no_olm` is a pure function. Both
+/// vectors are parallel over the SAME `known_recipient_devices` snapshot
+/// (`withheld` = the pre-send `m.no_olm` latch read by `no_olm_withheld_flags`,
+/// `has_session` = `olm_session_exists`), which is what makes an index-wise
+/// pairing sound.
+///
+/// `true` = withhold the ordinary-success report for this send: some known
+/// recipient device carries the sticky no-olm latch AND has no Olm session,
+/// so this send's room key demonstrably reached nobody on that device. The
+/// latch is what scopes the check to devices that have already withheld a key
+/// at least once; without it, a device that simply has no session yet (a
+/// brand-new device whose first room key has not been claimed, or one this
+/// client has never spoken to) would be reported as a failure, which would be
+/// a false positive on an ordinary successful send.
+///
+/// Deliberately `false` (ordinary success) in every ambiguous case, matching
+/// `all_known_devices_newly_went_no_olm`'s direction:
+///   - empty `withheld` (nothing to check) => false;
+///   - length mismatch (the vectors cannot be trusted to pair up) => false;
+///   - a latched device that DOES have a session => false — it recovered, and
+///     flagging it is exactly the false positive this requirement exists to
+///     avoid.
+fn withheld_device_without_olm_session(withheld: &[bool], has_session: &[bool]) -> bool {
+    !withheld.is_empty()
+        && withheld.len() == has_session.len()
+        && withheld
+            .iter()
+            .zip(has_session.iter())
+            .any(|(was_withheld, session)| *was_withheld && !*session)
+}
+
 /// REQ-MISC-011/FC #912: identifies BareChat's real HTTP traffic to a
 /// homeserver by name/version instead of matrix-rust-sdk's own generic
 /// default user agent. Shared by every `Client::builder()` in this file —
@@ -4191,6 +4276,21 @@ async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> Resul
                 // chance to run, and diff against the pre-send snapshot.
                 let post_send_withheld = no_olm_withheld_flags(room, &known_devices).await;
                 if all_known_devices_newly_went_no_olm(&pre_send_withheld, &post_send_withheld) {
+                    return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
+                }
+                // REQ-E2EE-026: the diff above cannot see the REPEATED case —
+                // a device whose latch was already `true` before this send
+                // (stale from an earlier message) is deliberately treated as
+                // ambiguous there. Ask the one live, non-stale question the
+                // latch cannot answer: does an Olm session for that device
+                // exist RIGHT NOW? No session means this send's room key
+                // reached nobody, exactly the silent failure this requirement
+                // is about — report it, do not call it ordinary success.
+                let mut post_send_sessions = Vec::with_capacity(known_devices.len());
+                for (user, device_id) in known_devices.iter() {
+                    post_send_sessions.push(olm_session_exists(room, user, device_id).await);
+                }
+                if withheld_device_without_olm_session(&pre_send_withheld, &post_send_sessions) {
                     return Err(NO_OLM_WITHHELD_DEVICES_ERROR.to_string());
                 }
                 return Ok(SendOutcome::Sent(event_id.to_string()));
@@ -10382,6 +10482,116 @@ mod e2ee_no_olm_withheld {
         );
     }
 
+    /// Same as `publish_device_keys_with_zero_one_time_keys`, but publishes
+    /// the client's OWN actual device keys (read from its OlmMachine store)
+    /// instead of a freshly-minted account's — so the published keys are the
+    /// same keys the client's own sync later uploads. The recovery scenario
+    /// needs this: the claim's signature check runs against the published
+    /// device keys, and a freshly-minted key would never match the client's
+    /// real one-time keys' signature.
+    async fn publish_actual_device_keys_with_zero_one_time_keys(client: &Client) {
+        let device_keys = client.encryption().get_own_device().await
+            .expect("get_own_device")
+            .expect("client has a device")
+            .as_device_keys()
+            .clone();
+        let device_keys_json = serde_json::to_string(&device_keys).expect("device_keys always serializes");
+        let mut request = upload_keys::v3::Request::new();
+        request.device_keys = Some(
+            ruma::serde::Raw::<ruma::encryption::DeviceKeys>::from_json_string(device_keys_json)
+                .expect("device_keys JSON always round-trips into Raw"),
+        );
+        let response = client.send(request).await.expect("raw /keys/upload must succeed");
+        eprintln!(
+            "[no-olm] uploaded ACTUAL device_keys with zero one-time keys; server's own count report: {:?}",
+            response.one_time_key_counts
+        );
+    }
+
+    /// REQ-E2EE-026's own decision rule, falsified WITHOUT a homeserver.
+    ///
+    /// The live scenarios below pin what the two vectors MEAN (a real
+    /// withheld-code send, a real recovery); these pin the DECISION itself, so
+    /// a regression in the pairing logic fails on a plain `cargo test` instead
+    /// of hiding behind `#[ignore]` until someone happens to have a
+    /// homeserver. Criterion 1 of the task — "a second send to a device with
+    /// no claimable OTK must Err, not Ok(Sent)" — reduces exactly to this
+    /// case: the latch is already `true` (stale, from message #1, which is why
+    /// REQ-E2EE-025's diff stays silent) and no session exists.
+    #[test]
+    fn req_e2ee_026_repeated_send_to_latch_true_sessionless_device_is_withheld() {
+        assert!(
+            withheld_device_without_olm_session(&[true], &[false]),
+            "the core case: a known device whose no-olm latch is already true and which has no Olm session means this send's room key reached nobody — the send must be reported as withheld",
+        );
+    }
+
+    /// NEGATIVE CONTROL (no false positives — criterion 2, "claimable OTK =>
+    /// Ok"): the same device that has since recovered holds a session, so the
+    /// latch being sticky-`true` must NOT by itself withhold the send. This is
+    /// the assertion that keeps the fix from becoming "flag every device that
+    /// ever withheld a code", which would break every legitimate send to a
+    /// recovered device.
+    #[test]
+    fn req_e2ee_026_recovered_latch_true_device_with_session_is_not_flagged() {
+        assert!(
+            !withheld_device_without_olm_session(&[true], &[true]),
+            "a latched device that has since recovered (a session exists) must read as ordinary success — flagging it is exactly the false positive this fix exists to avoid",
+        );
+    }
+
+    /// NEGATIVE CONTROL, scoping: a device that has never withheld a code
+    /// (`withheld = false`) but has no session yet — a brand-new device, or one
+    /// this client has never shared a room key with — must NOT be flagged. The
+    /// room key may be perfectly deliverable to it (claimable one-time keys),
+    /// and "no session yet" says nothing about whether this send will create
+    /// one.
+    #[test]
+    fn req_e2ee_026_unlatched_sessionless_device_is_not_flagged() {
+        assert!(
+            !withheld_device_without_olm_session(&[false], &[false]),
+            "a device that has never withheld a code must never be flagged just because no session exists yet — that would break ordinary first contact",
+        );
+    }
+
+    /// The mixed case: several devices, only one of which is both latched and
+    /// sessionless. The pairing is index-wise, so a sessionless-but-unlatched
+    /// device at a DIFFERENT index must not mask the real offender — and,
+    /// equally, a latched-but-recovered device must not mask it either.
+    #[test]
+    fn req_e2ee_026_pairing_is_index_wise_across_mixed_devices() {
+        // withheld = [false, true, true], has_session = [false, false, true]
+        // device 0: never latched, no session -> not the offender
+        // device 1: latched, no session       -> the offender
+        // device 2: latched, has session      -> recovered, not the offender
+        assert!(
+            withheld_device_without_olm_session(&[false, true, true], &[false, false, true]),
+            "a single latched-and-sessionless device among healthy ones must still withhold the send",
+        );
+        // Same vectors with ONLY the offender recovered: nothing should be flagged.
+        assert!(
+            !withheld_device_without_olm_session(&[false, true, true], &[true, true, true]),
+            "when the previously-offending device recovered, the same send must read as ordinary success",
+        );
+    }
+
+    /// Degenerate inputs resolve to "not flagged" rather than panicking or
+    /// accidentally reporting a failure: no devices at all, and mismatched
+    /// vectors (which cannot be trusted to pair up index-wise, since both are
+    /// built over the same `known_recipient_devices` snapshot — a mismatch
+    /// would mean the pairing itself is unsound).
+    #[test]
+    fn req_e2ee_026_degenerate_inputs_are_not_flagged() {
+        assert!(
+            !withheld_device_without_olm_session(&[], &[]),
+            "an empty device set (sender alone in the room) must never be flagged",
+        );
+        assert!(
+            !withheld_device_without_olm_session(&[true, true], &[false]),
+            "length-mismatched vectors cannot be paired index-wise, so the check must decline to flag rather than pair them wrongly",
+        );
+    }
+
     /// FALSIFICATION, direction 1 (the bug is real, and REQ-E2EE-021/024's
     /// own guard cannot catch it): bob's device_keys are genuinely published
     /// (a live /keys/query sees exactly one known device — unlike
@@ -10471,24 +10681,159 @@ mod e2ee_no_olm_withheld {
             .unwrap_or(false);
         assert!(bob_withheld_after, "bob's device should have Device::was_withheld_code_sent() == true after the send that just tried to reach it");
 
-        // DOCUMENTED, DELIBERATE LIMITATION (see
-        // `all_known_devices_newly_went_no_olm`'s own doc comment): the
-        // `was_withheld_code_sent` flag is a sticky, never-cleared latch, so
-        // a SECOND message into the same room — bob's device still exactly
-        // as unreachable as before — is NOT caught by this fix, because the
-        // pre-send snapshot now already reads `true` for bob (stale from
-        // message #1), which this fix's own false-positive guard treats as
-        // "ambiguous, do not flag". This is not a bug this pass missed: it
-        // is the explicit, safer-by-design tradeoff chosen over risking a
-        // real false positive (flagging a message that actually delivered
-        // fine after a device's one-time keys were replenished) — proven
-        // here so the tradeoff is measured, not asserted.
+        // REQ-E2EE-026 (closes the residual gap REQ-E2EE-025's own doc
+        // comment documents): the `was_withheld_code_sent` flag is still a
+        // sticky, never-cleared latch — the pre-send snapshot reads `true`
+        // for bob (stale from message #1), so REQ-E2EE-025's diff stays
+        // silent here by design. What is new is the live, non-stale question
+        // asked alongside it: no Olm session exists for bob's device (his
+        // one-time-key situation never changed), so this send's room key
+        // reached nobody — the repeated silent failure this requirement is
+        // about — and it must be reported, not called ordinary success.
         let second_result = send_text_message_checked(
             &alice_room,
-            serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #2 (documented residual gap)"}),
+            serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #2 (repeated undelivered send)"}),
         ).await;
-        eprintln!("[no-olm] documented residual gap, message #2 (same still-unreachable device): {second_result:?}");
-        assert!(matches!(second_result, Ok(SendOutcome::Sent(_))), "documented limitation: a SECOND message to an already-flagged device is expected to read as ordinary success under this fix's conservative, false-positive-avoiding design — if this now also errors, the design changed and this comment/test is stale: {second_result:?}");
+        eprintln!("[no-olm] REQ-E2EE-026, message #2 (same still-unreachable device): {second_result:?}");
+        match &second_result {
+            Err(e) => assert_eq!(e, NO_OLM_WITHHELD_DEVICES_ERROR, "the repeated send to the still-unreachable device must fail with the specific no-olm-withheld error, not some other failure"),
+            Ok(outcome) => panic!("REQ-E2EE-026: the second message to the still-unreachable device must be reported as a failure, not {outcome:?} — this is exactly the silent-success defect the requirement is about"),
+        }
+    }
+
+    /// REQ-E2EE-026 FALSIFICATION, direction 2 (no false positives — a device
+    /// that RECOVERS between two sends): after message #1 flags bob's device
+    /// (zero one-time keys, latch set), bob's own client syncs — uploading
+    /// real device_keys and one-time keys together, the ordinary path his
+    /// client never took. Alice's SECOND send must then proceed as ordinary
+    /// success: a session for bob's device exists, the room key genuinely
+    /// reaches him, and flagging the send would be exactly the false positive
+    /// REQ-E2EE-025's conservative design was built to avoid.
+    ///
+    /// The session is established by alice claiming bob's fresh one-time keys
+    /// through the now-public OlmMachine API (the same genuine claim the send
+    /// path performs), not by bob initiating contact: this homeserver does not
+    /// deliver to-device messages between the two test clients (measured:
+    /// alice receives 0 to-device events after bob's own send). matrix-sdk's
+    /// claim-backoff (first failure = 15s, see the vendored crate's
+    /// `FailuresCache`) suppresses the claim until it expires, so the test
+    /// waits for that expiry — measured, not assumed.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a local homeserver at 127.0.0.1:8449 — no recipe in repo"]
+    async fn recovered_device_between_sends_is_not_flagged() {
+        let suffix = unique_suffix();
+        let alice_user = format!("bc_noolm_alice3_{suffix}");
+        let bob_user = format!("bc_noolm_bob3_{suffix}");
+        let password = "e2ee-no-olm-pw-3!";
+
+        let alice = register_fresh(&alice_user, password, &temp_store("alice3")).await;
+        pump_sync(&alice, 2, "alice-post-register").await;
+
+        let bob = register_fresh(&bob_user, password, &temp_store("bob3")).await;
+        let bob_id = bob.user_id().expect("bob has a user id").to_owned();
+        let bob_device_id = bob.device_id().expect("bob has a device id").to_owned();
+        publish_actual_device_keys_with_zero_one_time_keys(&bob).await;
+
+        let mut req = create_room::v3::Request::new();
+        req.name = Some(format!("bc-no-olm-recover-{suffix}"));
+        req.invite = vec![bob_id.clone()];
+        req.preset = Some(ruma::api::client::room::create_room::v3::RoomPreset::TrustedPrivateChat);
+        let created = alice.create_room(req).await.expect("create_room");
+        created.enable_encryption().await.expect("enable_encryption");
+        let room_id = created.room_id().to_owned();
+        pump_sync(&alice, 2, "alice-post-create").await;
+
+        let alice_room = alice.get_room(&room_id).expect("alice has the room locally");
+        ensure_recipient_devices_fresh(&alice_room).await;
+
+        // Message #1: bob is unreachable (zero OTKs) → Err, latch set, and
+        // bob's device enters matrix-sdk's claim-backoff (first failure =
+        // 15s) on alice's side.
+        let first_result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "no-olm recovery probe #1"}),
+        ).await;
+        match &first_result {
+            Err(e) => assert_eq!(e, NO_OLM_WITHHELD_DEVICES_ERROR),
+            Ok(outcome) => panic!("message #1 must fail while bob is unreachable, not {outcome:?}"),
+        }
+
+        // Bob recovers: his own sync uploads real device_keys AND one-time
+        // keys together.
+        pump_sync(&bob, 2, "bob-recovery-sync").await;
+
+        // Force a fresh /keys/query for bob: his recovery sync uploaded his
+        // client's OWN device-key set, while alice's store still holds the
+        // set this test published via a raw /keys/upload (a different
+        // Curve25519 key — `Account::with_device_id` mints a fresh one).
+        // Without this refresh the claim's signature check runs against the
+        // stale key and no session is ever created.
+        alice.encryption().request_user_identity(&bob_id).await.expect("force fresh /keys/query for bob");
+
+        // Wait for the claim-backoff to expire (first failure = 15s; 18s for
+        // margin) so the claim below is allowed to claim bob's fresh keys.
+        tokio::time::sleep(std::time::Duration::from_secs(18)).await;
+
+        // Alice claims bob's fresh one-time keys directly through the
+        // now-public OlmMachine API — the same genuine claim the send path
+        // performs — establishing the session that recovery means. This
+        // homeserver does not deliver to-device messages to the test clients
+        // (measured: alice receives 0 to-device events after bob's own send),
+        // so the only way a session can come into existence on alice's side
+        // is her own claim.
+        {
+            let olm = alice.olm_machine().await;
+            let claimed = match olm.as_ref() {
+                Some(olm) => {
+                    match olm.get_missing_sessions(std::iter::once(bob_id.as_ref())).await.expect("get_missing_sessions") {
+                        Some((txn_id, request)) => {
+                            let response = alice.send(request).await.expect("raw /keys/claim");
+                            olm.mark_request_as_sent(&txn_id, &response).await.expect("mark_request_as_sent");
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                None => false,
+            };
+            assert!(claimed, "the manual genuine claim must establish a session for bob's device — if this is false the test setup (not the fix) is wrong");
+        }
+
+        // Message #2: the session exists, so the room key genuinely reaches
+        // bob — ordinary success, no flag. The latch is still `true` (it
+        // never resets), which proves the Ok comes from the session
+        // discriminator, not from the latch clearing.
+        let second_result = send_text_message_checked(
+            &alice_room,
+            serde_json::json!({"msgtype": "m.text", "body": "no-olm recovery probe #2 (bob recovered)"}),
+        ).await;
+        assert!(matches!(second_result, Ok(SendOutcome::Sent(_))), "a send to a RECOVERED device must read as ordinary success — flagging it would be the false positive REQ-E2EE-026 exists to avoid: {second_result:?}");
+
+        // Corroboration via the same public read the fix uses: a session
+        // for bob's device now exists in alice's store.
+        let alice_olm = alice.olm_machine().await;
+        let has_session = match alice_olm.as_ref() {
+            Some(olm) => {
+                let key = alice.encryption().get_user_devices(&bob_id).await.ok()
+                    .and_then(|d| d.get(&bob_device_id))
+                    .and_then(|dev| dev.curve25519_key());
+                match key {
+                    Some(key) => match olm.store().get_sessions(&key.to_base64()).await {
+                        Ok(Some(sessions)) => !sessions.lock().await.is_empty(),
+                        _ => false,
+                    },
+                    None => false,
+                }
+            }
+            None => false,
+        };
+        assert!(has_session, "after bob's recovery a session for his device must exist in alice's store — if this is false the test setup (not the fix) is wrong");
+
+        let bob_latch_after = alice.encryption().get_user_devices(&bob_id).await.ok()
+            .and_then(|d| d.get(&bob_device_id))
+            .map(|d| d.was_withheld_code_sent())
+            .unwrap_or(false);
+        assert!(bob_latch_after, "the sticky latch must still read true after message #2 (it never resets) — if this is false the test setup is wrong");
     }
 
     /// FALSIFICATION, direction 2 (no false positives — a real recipient
