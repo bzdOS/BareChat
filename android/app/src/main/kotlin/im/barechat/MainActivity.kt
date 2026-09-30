@@ -107,7 +107,18 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "setSecureFlag" -> {
                         val enabled = call.arguments as? Boolean ?: false
-                        if (enabled) {
+                        // FLAG_SECURE is added unless the build explicitly
+                        // allows screen capture: `SCREEN_CAPTURE_ALLOWED` is a
+                        // compile-time constant set from
+                        // `-Pbarechat.screenCapture` in build.gradle.kts, and
+                        // pinned to false for the release build type there, so
+                        // in a release build the `!` side is always true and the
+                        // clear branch below is unreachable however this channel
+                        // is called. The switch exists so the UX audit can
+                        // screenshot a debug/profile build; it has
+                        // no runtime surface by design. The invariant is
+                        // asserted by test/barechat/flag_secure_release_guard_test.dart.
+                        if (enabled || !BuildConfig.SCREEN_CAPTURE_ALLOWED) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         } else {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

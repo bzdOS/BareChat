@@ -25,6 +25,24 @@ val splitPerAbiRequested: Boolean = listOf("split-per-abi", "splitPerAbi")
     .firstNotNullOfOrNull { providers.gradleProperty(it).orNull }
     ?.toBoolean() ?: false
 
+// UX-audit switch: lets a debug/profile build drop Android's
+// FLAG_SECURE so the audit can screenshot the app, on
+// `flutter build apk --debug -Pbarechat.screenCapture=true`.
+//
+// It is read here, at build-configuration time, and lands in the app as a
+// compile-time constant `BuildConfig.SCREEN_CAPTURE_ALLOWED`. That constant is
+// what MainActivity.kt consults before it will ever CLEAR the flag, so the
+// switch has no runtime surface: there is no settings entry, no Dart call and
+// no channel message that turns it on. Absent the property it is false, which
+// is the normal state for a developer build.
+//
+// The `release` block below pins the same constant to false regardless of this
+// value, so no property, however spelled, can enable screen capture in a
+// release build — see flag_secure_release_guard_test.dart, which fails if that
+// override is ever removed.
+val screenCaptureAllowed: Boolean =
+    providers.gradleProperty("barechat.screenCapture").orNull?.toBoolean() ?: false
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") // For flutter_local_notifications // Workaround for: https://github.com/MaikuB/flutter_local_notifications/issues/2286
     implementation("androidx.core:core-ktx:1.17.0") // For Android Auto
@@ -122,6 +140,10 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Carries the UX-audit switch into the app as a compile-time constant
+        // (see `screenCaptureAllowed` above). Every build type inherits this,
+        // and `release` overrides it to false two blocks below.
+        buildConfigField("boolean", "SCREEN_CAPTURE_ALLOWED", screenCaptureAllowed.toString())
         if (!splitPerAbiRequested) {
             ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
                 // Only when no ABI split is requested — see `splitPerAbiRequested`
@@ -150,12 +172,26 @@ android {
         }
     }
 
+    buildFeatures {
+        // Needed for BuildConfig.SCREEN_CAPTURE_ALLOWED, which the UX-audit
+        // switch compiles into the app.
+        buildConfig = true
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
+            // FLAG_SECURE is unconditional in a release build. `defaultConfig`
+            // sets this constant from `-Pbarechat.screenCapture`, and this
+            // line overrides it with a literal false, so the audit switch is
+            // inert here no matter what the property says — a release build
+            // cannot be talked out of FLAG_SECURE by a build flag, a settings
+            // entry or a channel message. MainActivity.kt only clears the flag
+            // when this constant is true, which here it cannot be.
+            buildConfigField("boolean", "SCREEN_CAPTURE_ALLOWED", "false")
         }
     }
 
