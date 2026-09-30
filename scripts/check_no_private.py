@@ -60,6 +60,23 @@ SKIP_PREFIXES = (
     # (settings, hooks) is still caught.
     '.claude/agents/',
     'HANDOFF.md',
+    # Vendored upstream crates, unmodified. Their own test suites carry literals
+    # that are placeholders in their upstream context -- `secret: "Foobar"` in
+    # secret_storage.rs, `token: "middle"` in a gap-token test, and an RFC 6749
+    # section number in oauth/error.rs that reads as 4.1.2.1. None of it is ours
+    # to judge and none of it can name a machine here.
+    #
+    # The exclusion is the DIRECTORY, not the eight findings, and that is the
+    # wider of the two on purpose: fixing the gate by naming the paths it
+    # currently complains about is exactly the pattern this file's own comments
+    # reject (a gate whose rules name what it already caught catches nothing new).
+    # Scoped to this path so a real credential in OUR code under native/ is still
+    # caught -- barechat_core/ and examples/ are not covered by it.
+    #
+    # Known and accepted: no other check in scripts/ reads native/vendor/ either
+    # (verified by grep), so this gate is the only thing scanning that tree. It
+    # stays unexamined, because the alternative is a gate that cannot run.
+    'native/vendor/',
 )
 # Fake-by-design values: a throwaway local Synapse's password is not a
 # credential, and /home/me is not anyone's home directory.

@@ -152,6 +152,43 @@ BASELINE = {
                               'capture cannot see them and 0 is not evidence they '
                               'are fixed — #13 tracks the real fix. The old '
                               'recorded size 853.3x480 never matched a capture.'},
+    # DEBT LEDGER, not approval — the same rule as every entry above. Captured
+    # 2026-09-30, once the device lane could reach this screen, which phase-2
+    # recorded as impossible ("both screens are unreachable pre-login on the
+    # device … so no honest capture exists until the test homeserver … is
+    # restored"). That barrier is gone, and the capture found 5 real defects that
+    # had never been measured. Two independent captures 1 minute apart agree on
+    # the count, so these are the defects and not one unlucky frame.
+    #
+    # What they are, because a number is not a re-audit:
+    #   * 2x 'Открыть чат' named ONLY by tooltip — a screen reader announces the
+    #     chat row, but find.bySemanticsLabel and `devctl activate` cannot reach
+    #     it. Reproduced by hand on the device during the media-playback pass:
+    #     was only addressable by its composite label ('t306_t2a, t306_t2b, …').
+    #   * 'Muted' filter is tappable at 0.8x60.0. Same hand-check: the semantics
+    #     rect for that filter really is ~1 logical pixel wide.
+    #   * 'Сменить аккаунт' and 'Параметры комнаты' tooltip-only at 72x72 —
+    #     announced but unaddressable by label, same class as the chat rows.
+    #
+    # It may only ever go DOWN, and only at this window size: every geometric
+    # finding here is a function of it. The snapshot carries buildId="unknown"
+    # (the 578158b artifact carries no BARECHAT_BUILD_ID stamp), so it cannot be
+    # tied to a specific build — another reason not to read 5 as "current".
+    'chat_list-android': {'count': 5, 'size': '853.3x533.3',
+                          'note': '2026-09-30: first capture of this '
+                                  'screen on android, taken on the 578158b debug '
+                                  'artifact (buildId unknown) at the device window '
+                                  '853.3x533.3 — the same size login-android uses, '
+                                  'so the two are comparable. 5 findings, none of '
+                                  'them exemptions: 4 tooltip-only controls '
+                                  '(2 chat rows + the account-switch and room-options '
+                                  'app-bar buttons) and 1 undersized tap target '
+                                  "('Muted' at 0.8x60.0). The chat list is a "
+                                  'PARTIAL capture (scrollables still offer '
+                                  'scrollUp/scrollDown), so absence of further '
+                                  'findings below the fold is not evidence. '
+                                  'Recorded, not approved: each is a real defect and '
+                                  'the ledger exists so a new one fails loudly.'},
 }
 
 
