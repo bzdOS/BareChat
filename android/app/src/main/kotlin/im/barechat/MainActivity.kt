@@ -106,19 +106,28 @@ class MainActivity : FlutterFragmentActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "setSecureFlag" -> {
-                        val enabled = call.arguments as? Boolean ?: false
-                        // FLAG_SECURE is added unless the build explicitly
-                        // allows screen capture: `SCREEN_CAPTURE_ALLOWED` is a
-                        // compile-time constant set from
-                        // `-Pbarechat.screenCapture` in build.gradle.kts, and
-                        // pinned to false for the release build type there, so
-                        // in a release build the `!` side is always true and the
-                        // clear branch below is unreachable however this channel
-                        // is called. The switch exists so the UX audit can
-                        // screenshot a debug/profile build; it has
-                        // no runtime surface by design. The invariant is
-                        // asserted by test/barechat/flag_secure_release_guard_test.dart.
-                        if (enabled || !BuildConfig.SCREEN_CAPTURE_ALLOWED) {
+                        // FLAG_SECURE is decided by the BUILD alone. The
+                        // argument is deliberately not consulted:
+                        // `SCREEN_CAPTURE_ALLOWED` is a compile-time constant
+                        // read from `-Pbarechat.screenCapture` and pinned to
+                        // false for the release build type in build.gradle.kts,
+                        // so an ordinary build -- every release, and a
+                        // debug/profile build without the switch -- sets the
+                        // flag unconditionally and cannot be talked out of it
+                        // by the setting, by a channel message or by anything
+                        // else. Before this switch release ignored the argument
+                        // as well, so leaving it out of the decision changes no
+                        // existing behaviour. A build that asked for capture
+                        // clears the flag unconditionally, so the UX audit can
+                        // screenshot even a fresh install, where "hide app
+                        // content in recents" defaults to on and used to put
+                        // the flag straight back.
+                        //
+                        // Letting that setting decide the flag again, in
+                        // release or anywhere else, is a separate decision and
+                        // not part of this fix. The invariants are asserted by
+                        // test/barechat/flag_secure_release_guard_test.dart.
+                        if (!BuildConfig.SCREEN_CAPTURE_ALLOWED) {
                             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         } else {
                             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
