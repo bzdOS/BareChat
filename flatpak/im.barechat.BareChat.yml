@@ -69,10 +69,77 @@ finish-args:
   - --talk-name=org.freedesktop.secrets     # flutter_secure_storage (app-lock PIN)
 
 modules:
+  # Flutter SDK, provisioned as its own module.
+  #
+  # `org.freedesktop.Sdk` carries cmake and ninja but neither flutter nor
+  # dart -- verified in the SDK itself, not assumed:
+  #   flatpak run --user org.freedesktop.Sdk //bin/sh -c 'command -v flutter'
+  # The `barechat` module below calls `flutter pub get` / `flutter build`
+  # directly, so without this module it dies on its second command with
+  # "flutter: command not found" (exit 127).
+  #
+  # Same Flutter version as the Snap manifest's `flutter-git` part
+  # (snap/snapcraft.yaml pins `source-tag: 3.44.4`), so both packaging paths
+  # build against one toolchain instead of drifting apart. The tag 3.44.4 and
+  # this release archive are the SAME commit: the archive's
+  # bin/cache/flutter_tools.stamp reads ad70ec4617166f1c38e5d2bfd388af71fda14f06,
+  # which is what `git rev-parse` reports for that tag, so the "one version
+  # across both packagings" guarantee is checked rather than assumed.
+  #
+  # The release archive is used instead of a git checkout because a checkout
+  # cannot be built offline: with no Dart SDK and no `pub upgrade` both
+  # reachable from the network-less build sandbox, `flutter` died twice --
+  # first on `curl: (6) Could not resolve host: storage.googleapis.com`
+  # fetching its Dart SDK, then on `Unable to 'pub upgrade' flutter tool ...
+  # socket error ... pub.dev`. Publishing the SDK means the published copy
+  # already contains a built bin/cache/flutter_tools.snapshot and the stamp
+  # that matches it, so `bin/internal/shared.sh`'s freshness check passes and
+  # it never runs `pub` at all. (Warming a checkout outside the sandbox and
+  # vendoring its pub packages does NOT work, and was measured: `pub upgrade`
+  # contacts pub.dev even with a fully warm cache, so a vendored package set
+  # cannot satisfy it.)
+  #
+  # `cleanup: ['*']` keeps the SDK out of the shipped package -- it is a
+  # build-time toolchain and this module alone is well over a gigabyte. The
+  # files go away once every dependent module is built, so `barechat` can
+  # still call `flutter` and the installed app does not carry the SDK.
+  - name: flutter-sdk
+    buildsystem: simple
+    cleanup:
+      - '*'
+
+    build-options:
+      env:
+        # Flutter writes bookkeeping (version stamp, analytics opt-out) to
+        # $HOME even when offline, so it needs a writable one. Nothing here
+        # is persisted: HOME is inside the build dir, which is cleaned.
+        HOME: /run/build/flutter-sdk
+
+    sources:
+      # Downloaded by flatpak-builder outside the sandbox and hash-verified;
+      # no bytes of it are committed to this repository. The archive holds a
+      # single top-level `flutter/` directory, and flatpak-builder strips that
+      # one component -- so the module's build directory IS the Flutter root,
+      # which is what shared.sh expects (`FLUTTER_ROOT`, and it resolves
+      # `git rev-parse HEAD` against this checkout's .git to check the stamp).
+      - type: archive
+        url: https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.44.4-stable.tar.xz
+        sha256: c853cda0312a162854c481fe6a1bc286d84fbb74bfab7037c39750061dc9b466
+
+    build-commands:
+      # Proves, offline and in-build, that the SDK is usable and which version
+      # it is -- the acceptance check for this module.
+      - ./bin/flutter --version
+      - install -d /app/libexec
+      - cp -a . /app/libexec/flutter
+
   - name: barechat
     buildsystem: simple
 
     build-options:
+      # Makes the `flutter-git` module's SDK importable into this module's
+      # PATH; flatpak-builder resolves it against the dependency's /app.
+      append-path: /app/libexec/flutter/bin
       env:
         # Where flatpak-builder stages the vendored pub-cache/cargo sources
         # declared below (paths inside flatpak/vendor/*.json use the matching
@@ -83,6 +150,9 @@ modules:
         PUB_CACHE: /run/build/barechat/.pub-cache
         CARGO_HOME: /run/build/barechat/cargo
         CARGO_NET_OFFLINE: 'true'
+        # Flutter writes its own bookkeeping (version stamp, analytics
+        # opt-out) to $HOME, so it needs a writable one even offline.
+        HOME: /run/build/barechat/home
 
     build-commands:
       # native/barechat_core/Cargo.lock is deliberately NOT committed at that
@@ -92,6 +162,17 @@ modules:
       # builds). For a reproducible *offline* build, `cargo build --offline`
       # instead needs the exact lockfile flatpak/vendor/cargo-sources.json
       # was generated from, staged back into place here.
+      # The staged tree is a plain copy of this repository's directory, so a
+      # developer's local `.dart_tool/` rides along into the build even though
+      # it is git-ignored. Its package_config.json pins absolute paths from
+      # whatever machine created it, none of which exist in the sandbox, and
+      # pub then tries to re-resolve the whole graph against pub.dev -- which
+      # this build cannot reach. That is what failed the build with
+      # "Got socket error trying to find package test", naming a package the
+      # committed lockfile does not even contain. A clean checkout has no
+      # .dart_tool at all, so removing it here reproduces clean-checkout
+      # behaviour instead of depending on the builder's staging quirks.
+      - rm -rf .dart_tool
       - cp flatpak/vendor/barechat_core-Cargo.lock native/barechat_core/Cargo.lock
       - flutter pub get --offline
       - flutter build linux --release --no-pub
