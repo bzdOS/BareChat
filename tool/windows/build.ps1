@@ -10,10 +10,26 @@ param(
     # a clone, it would have silently built the old C:\barechat instead. Pass
     # -WorkDir to choose; BC_WORKDIR is the environment route for callers that
     # cannot pass arguments.
-    [string]$WorkDir = $(if ($env:BC_WORKDIR) { $env:BC_WORKDIR } else { "C:\barechat" })
+    [string]$WorkDir = $(if ($env:BC_WORKDIR) { $env:BC_WORKDIR } else { "C:\barechat" }),
+    # The build configuration. Debug is the default so every existing invocation
+    # of this script builds exactly what it built before; that matters because
+    # the owner-facing goal is a release artifact, and the script could not produce
+    # one: --debug was hardcoded at both build call sites, so "flutter build
+    # windows" in Release was unreachable through the recipe rather than merely
+    # untested. ValidateSet rather than a free string, because a typo would
+    # otherwise be passed straight to flutter as an unknown flag.
+    # BC_CONFIGURATION is the environment route, matching BC_WORKDIR above.
+    [ValidateSet("Debug", "Release")]
+    [string]$Configuration = $(if ($env:BC_CONFIGURATION) { $env:BC_CONFIGURATION } else { "Debug" })
 )
 
 $ErrorActionPreference = "Stop"
+
+# flutter spells the configuration lower-case (`--debug` / `--release`) while the
+# directories and the CMAKE_BUILD_TYPE it produces are capitalised, so both
+# spellings are derived here rather than at each of the call sites.
+$buildMode = $Configuration.ToLowerInvariant()
+$buildDirName = $Configuration
 
 $flutterPath = "C:\flutter\bin\flutter.bat"
 $logFile = "C:\headbuild\pubbuild_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
@@ -204,7 +220,7 @@ if ($onnxIncomplete) {
     Write-Log "ONNX Runtime already present; leaving it alone."
 }
 
-Write-Log "Running flutter build windows --debug --no-pub..."
+Write-Log ("Running flutter build windows --$buildMode --no-pub...")
 # --no-pub is load-bearing, not an optimisation. `flutter build` runs its own
 # pub get unless told not to, and THAT one goes to the network (it fetches
 # advisories among other things), so on a guest with no NAT it dies with
@@ -216,7 +232,7 @@ Write-Log "Running flutter build windows --debug --no-pub..."
 # progress to stderr, so this is the call that trips it.
 $previousPreference = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
-$buildResult = & $flutterPath build windows --debug --no-pub -v 2>&1
+$buildResult = & $flutterPath build windows --$buildMode --no-pub -v 2>&1
 $ErrorActionPreference = $previousPreference
 $buildExitCode = $LASTEXITCODE
 Write-Log ("build completed with exit code: {0}" -f $buildExitCode)
@@ -263,10 +279,10 @@ if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Pa
             exit $cargokitExitCode
         }
 
-        Write-Log "Retrying flutter build windows --debug --no-pub..."
+        Write-Log ("Retrying flutter build windows --$buildMode --no-pub...")
         $previousPreference = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
-        $buildResult = & $flutterPath build windows --debug --no-pub -v 2>&1
+        $buildResult = & $flutterPath build windows --$buildMode --no-pub -v 2>&1
         $ErrorActionPreference = $previousPreference
         $buildExitCode = $LASTEXITCODE
         Write-Log ("build (retry) completed with exit code: {0}" -f $buildExitCode)
@@ -280,7 +296,11 @@ if ($buildExitCode -ne 0) {
     exit $buildExitCode
 }
 
-$artifactPath = Join-Path $workDir "build\windows\x64\runner\Debug\barechat.exe"
+# The artifact follows the configuration: in Release the build lands in
+# runner\Release, so a hardcoded Debug path would make this script report a
+# successful release build and then fail its own not-found check while the real
+# binary sits one directory over.
+$artifactPath = Join-Path $workDir "build\windows\x64\runner\$buildDirName\barechat.exe"
 Write-Log "Build successful!"
 Write-Log ("Artifact: {0}" -f $artifactPath)
 
