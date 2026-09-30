@@ -73,6 +73,42 @@ if ($pubGetExitCode -ne 0) {
     exit $pubGetExitCode
 }
 
+Write-Log "Vendoring the ONNX Runtime from the canon..."
+# third_party/flutter_onnxruntime/windows/CMakeLists.txt resolves the runtime
+# by DOWNLOADING it at configure time, which cannot work here: the guest has
+# no NAT. So the runtime is committed in the tree and copied into the place
+# the plugin looks, which is its own binary dir under the plugin's build
+# output. C:\barechat-canon only ever built because an earlier online run had
+# left the directory there.
+#
+# The condition below is the same one the plugin's configure step uses (it
+# short-circuits when the header is present), widened to also require the
+# import library and the DLL: a copy interrupted half way leaves the header
+# behind, and this way a partial tree is repaired instead of trusted.
+$onnxSource = Join-Path $workDir "third_party\onnxruntime\onnxruntime-win-x64-1.22.0"
+$onnxTarget = Join-Path $workDir "build\windows\x64\plugins\flutter_onnxruntime\onnxruntime\onnxruntime-win-x64-1.22.0"
+$onnxSentinels = @("include\onnxruntime_cxx_api.h", "lib\onnxruntime.lib", "lib\onnxruntime.dll")
+
+if (-not (Test-Path $onnxSource)) {
+    Write-Log ("FAIL: vendored ONNX Runtime missing at {0}" -f $onnxSource)
+    Write-Log ("Log file: {0}" -f $logFile)
+    exit 1
+}
+
+$onnxIncomplete = $false
+foreach ($sentinel in $onnxSentinels) {
+    if (-not (Test-Path (Join-Path $onnxTarget $sentinel))) { $onnxIncomplete = $true }
+}
+
+if ($onnxIncomplete) {
+    Write-Log ("Copying ONNX Runtime to: {0}" -f $onnxTarget)
+    $null = New-Item -ItemType Directory -Force -Path $onnxTarget
+    Copy-Item -Path (Join-Path $onnxSource "*") -Destination $onnxTarget -Recurse -Force
+    Write-Log "ONNX Runtime vendored."
+} else {
+    Write-Log "ONNX Runtime already present; leaving it alone."
+}
+
 Write-Log "Running flutter build windows --debug --no-pub..."
 # --no-pub is load-bearing, not an optimisation. `flutter build` runs its own
 # pub get unless told not to, and THAT one goes to the network (it fetches
