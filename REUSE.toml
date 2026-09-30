@@ -32,6 +32,16 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2019-Present Christian Kußowski"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
+# ONNX Runtime, vendored for the offline Windows build (MIT, Microsoft).
+# The upstream LICENSE file travels inside the directory; see its README.
+[[annotations]]
+path = [
+    "third_party/onnxruntime/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Microsoft Corporation"
+SPDX-License-Identifier = "MIT"
+
 [[annotations]]
 path = [
     "assets/sounds/**"
