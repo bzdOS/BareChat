@@ -81,6 +81,69 @@ CORE_COPIES = [
 # components are required to track the pubspec core.
 MSIX_RE = re.compile(r'^\s*msix_version:\s*["\']?'
                      r'([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)', re.M)
+PBXPROJ = os.path.join(ROOT, 'ios', 'Runner.xcodeproj', 'project.pbxproj')
+# MULTILINE so each leading indentation is consumed by the pattern rather
+# than by the matcher position; without it `^` would only ever bind to the
+# start of the whole file.
+MARKETING_RE = re.compile(r'^[ \t]*MARKETING_VERSION[ \t]*=[ \t]*([^;]+);',
+                         re.M)
+
+def check_ios_marketing_version(problems: list, core: str | None) -> None:
+    """Every MARKETING_VERSION in the Xcode project must equal the pubspec
+    core version.
+
+    This one is a list, not a single value, and that is the whole point: an
+    Xcode project carries one per (target x configuration) pair, and the
+    values here had drifted three ways at once -- 0.32.1 (a stale upstream
+    value from the FluffyChat fork this app descends from), 1.0.0, and a
+    bare 1.0. Checking only the first occurrence would have passed the
+    whole time it was wrong, so this reads EVERY match and reports each
+    offending line number -- Xcode's own error messages are famously vague
+    about which of a dozen configurations it means.
+
+    Checks the core version only (X.Y.Z): MARKETING_VERSION is the
+    user-visible CFBundleShortVersionString, which must not carry the
+    `+N` build number that the pubspec core deliberately drops elsewhere.
+    """
+    rel = os.path.relpath(PBXPROJ, ROOT)
+    text = read(PBXPROJ)
+    if text is None:
+        # Not every checkout has the iOS project (e.g. a Linux-only build
+        # tree). Nothing to enforce there; failing would be noise.
+        return
+    found = MARKETING_RE.findall(text)
+    if not found:
+        problems.append(
+            f'{rel} has no MARKETING_VERSION at all — the iOS app would ship '
+            f'with no CFBundleShortVersionString. Failing loudly rather '
+            f'than assuming Xcode stopped emitting it.')
+        return
+    if core is None:
+        # MARKETING_VERSION entries exist but there is nothing to compare
+        # them against, because pubspec.yaml's `version:` did not parse.
+        # Returning quietly here would let an unreadable pubspec turn the
+        # iOS check into a no-op that always passes.
+        problems.append(
+            f'{rel}: {len(found)} MARKETING_VERSION entries found but the '
+            f'pubspec core version could not be read, so none of them could '
+            f'be checked. Failing loudly rather than passing vacuously.')
+        return
+    for lineno, raw in line_numbers(MARKETING_RE, text):
+        got = raw.strip()
+        if got != core:
+            problems.append(
+                f'{rel}:{lineno} MARKETING_VERSION is {got!r} but the pubspec '
+                f'core version is {core!r}. Bump it to match — App Store '
+                f'Connect shows this exact string as the app version, and '
+                f'stale values from the upstream fork this app descends from '
+                f'survived here because nothing read them.')
+
+
+def line_numbers(regex, text: str):
+    """(line number, captured group 1) for every match, 1-indexed."""
+    for m in regex.finditer(text):
+        yield text.count('\n', 0, m.start()) + 1, m.group(1)
+
 
 
 def read(path: str):
@@ -200,6 +263,11 @@ def run() -> int:
                 f'A.B.C.D, but the first three components must track the '
                 f'app core version.')
 
+    # Outside the `core is not None` block on purpose: this check needs to
+    # report for itself when the pubspec core could not be read, which it
+    # cannot do from inside a block that only runs when core IS readable.
+    check_ios_marketing_version(problems, core)
+
     check_fastfile(problems)
 
     if problems:
@@ -238,6 +306,15 @@ def selftest() -> int:
         write(root, 'linux/CMakeLists.txt',
               'add_definitions(-DBARECHAT_VERSION="1.0.1")\n')
         write(root, 'android/fastlane/Fastfile', '# one source\n')
+        # Xcode carries one MARKETING_VERSION per (target x configuration).
+        # The green fixture deliberately mixes Debug/Release/Profile across
+        # two targets, because the real defect was a LIST drifting three
+        # different ways -- a checker that read only the first match would
+        # have called this tree green.
+        write(root, 'ios/Runner.xcodeproj/project.pbxproj',
+              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n'
+              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n'
+              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n')
 
     def run_case(root: str):
         proc = subprocess.run(
@@ -284,13 +361,48 @@ def selftest() -> int:
               'upload_to_play_store(version_code: 5)\n')
         expect(tmp, 1, 'version_code', 'explicit version_code')
 
+        # iOS: a stale upstream-fork value in ONE of several
+        # MARKETING_VERSION entries must still be caught. The needle is the
+        # line number, because Xcode's own error messages do not say which
+        # configuration they mean and there are nine of them.
+        green(tmp)
+        write(tmp, 'ios/Runner.xcodeproj/project.pbxproj',
+              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n'
+              '\t\t\t\tMARKETING_VERSION = 0.32.1;\n'
+              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n')
+        expect(tmp, 1, 'project.pbxproj:2', 'iOS marketing version drift')
+
+        # iOS: a short `1.0` where `1.0.1` is expected is a different string
+        # and must not slip through a prefix comparison.
+        green(tmp)
+        write(tmp, 'ios/Runner.xcodeproj/project.pbxproj',
+              '\t\t\t\tMARKETING_VERSION = 1.0;\n')
+        expect(tmp, 1, 'MARKETING_VERSION is', 'iOS short-version drift')
+
+        # iOS: no MARKETING_VERSION at all means the app would ship with no
+        # CFBundleShortVersionString. That must fail loudly, not vacuously.
+        green(tmp)
+        write(tmp, 'ios/Runner.xcodeproj/project.pbxproj',
+              '/* stripped */\n')
+        expect(tmp, 1, 'no MARKETING_VERSION', 'iOS missing marketing version')
+
+        # An UNREADABLE pubspec version leaves nothing to compare the iOS
+        # entries against. That must not silently skip the check: the guard
+        # would go green having verified nothing about iOS.
+        write(tmp, 'ios/Runner.xcodeproj/project.pbxproj',
+              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n')
+        write(tmp, 'pubspec.yaml',
+              'version: not-a-version\nmsix_config:\n  msix_version: 1.0.1.0\n')
+        expect(tmp, 1, 'none of them could be checked',
+               'iOS unchecked when core unknown')
+
     if failures:
         print('check_version_consistency --selftest: FAILED')
         for f in failures:
             print(f'  - {f}')
         return 1
     print('check_version_consistency --selftest: OK — green tree passes and '
-          'each of the five drift cases fails.')
+          'each of the nine drift cases fails.')
     return 0
 
 
