@@ -319,6 +319,51 @@ modules:
       - rm -rf .dart_tool
       - cp flatpak/vendor/barechat_core-Cargo.lock native/barechat_core/Cargo.lock
       - flutter pub get --offline
+      # cargokit's own build tool resolves its Dart packages separately, and
+      # that resolution is what this module's `--offline` never reaches.
+      # super_native_extensions runs, from its bundled cargokit,
+      #   cargokit/run_build_tool.sh build-cmake
+      # which writes a throwaway `build_tool_runner` package into
+      # CARGOKIT_TOOL_TEMP_DIR and runs `"$DART" pub get --no-precompile` in it
+      # (run_build_tool.sh lines 77 and 95). Two things follow, both measured:
+      #   * there is no `--offline` on either invocation, so pub resolves
+      #     against pub.dev even with PUB_CACHE fully staged -- offline it dies
+      #     "Got socket error trying to find package github at https://pub.dev"
+      #     and takes the whole build with it (exit 69, target [1/58]
+      #     libsuper_native_extensions.so).
+      #   * the tool's dependency set is its own: cargokit's build_tool pins
+      #     hex 0.2.0, toml 0.14.0, version 3.0.0, github 9.17.0,
+      #     ed25519_edwards 0.3.1 and others that this app does not depend on
+      #     at all, so they are absent from pubspec.lock and therefore from
+      #     vendor/pubspec-sources.json.
+      # Staging the tool's closure (vendor/cargokit-tool-sources.json) fixes
+      # only the second half; the first is the patch below, which adds
+      # `--offline` to the two internal invocations. Note the tool's pins are
+      # caret ranges, so in this module's shared PUB_CACHE pub may satisfy
+      # some of them from the app's newer copies -- both versions are staged
+      # side by side either way, which is why this adds a file rather than
+      # replacing anything the app already needs.
+      #
+      # The patch is applied to the plugin copy flatpak-builder just unpacked,
+      # with a grep that fails loudly if the upstream script ever changes
+      # shape: a silently-skipped patch would only surface much later as the
+      # same socket error, attributed to something else. Every cargokit
+      # run_build_tool.sh is patched, not just super_native_extensions', so a
+      # second plugin using cargokit does not reintroduce the failure.
+      - >-
+        patched=0;
+        for f in .pub-cache/hosted/pub.dev/*/cargokit/run_build_tool.sh; do
+        [ -f "$f" ] || continue;
+        grep -q 'pub get --no-precompile' "$f" || { echo "cargokit: unexpected script shape at $f" >&2; exit 1; };
+        sed -i 's|pub get --no-precompile|pub get --offline --no-precompile|g' "$f" && patched=$((patched+1));
+        done;
+        [ "$patched" -ge 1 ] || { echo "cargokit: no run_build_tool.sh matched, offline patch NOT applied" >&2; exit 1; };
+        echo "cargokit: patched $patched run_build_tool.sh for offline resolution"
+      - >-
+        for f in .pub-cache/hosted/pub.dev/*/cargokit/run_build_tool.sh; do
+        [ -f "$f" ] || continue;
+        echo "cargokit: $f -> $(grep -c 'pub get --offline' "$f") offline invocation(s)";
+        done
       # third_party/flutter_onnxruntime's linux/CMakeLists.txt would otherwise
       # fetch ONNX Runtime over the network inside cmake (file(DOWNLOAD ...) at
       # its line 121) and then fail configuration with "ONNX Runtime extraction
@@ -397,4 +442,5 @@ modules:
       # for how these are produced and kept reproducible from this project's
       # own committed pubspec.lock and flatpak/vendor/barechat_core-Cargo.lock.
       - vendor/pubspec-sources.json
+      - vendor/cargokit-tool-sources.json
       - vendor/cargo-sources.json
