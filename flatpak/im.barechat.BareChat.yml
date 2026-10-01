@@ -286,6 +286,11 @@ modules:
         # makes `flutter pub get --offline` / `cargo build` resolve from them
         # instead of reaching for the network.
         PUB_CACHE: /run/build/barechat/.pub-cache
+        # Where the vendored precompiled pair is staged from the sources below,
+        # and what the cargokit patch reads instead of the network. The pair is
+        # staged under its real upstream name because the patch looks the file
+        # up by the URL basename, and the URL still carries the crate hash.
+        CARGOKIT_OFFLINE_PRECOMPILED_DIR: /run/build/barechat/.precompiled
         CARGO_HOME: /run/build/barechat/cargo
         CARGO_NET_OFFLINE: 'true'
         # Flutter writes its own bookkeeping (version stamp, analytics
@@ -364,6 +369,46 @@ modules:
         [ -f "$f" ] || continue;
         echo "cargokit: $f -> $(grep -c 'pub get --offline' "$f") offline invocation(s)";
         done
+      # super_native_extensions' crate declares `precompiled_binaries`, so with
+      # no rustup on PATH cargokit decides to FETCH a prebuilt library instead
+      # of compiling one (build_tool/lib/src/options.dart:236,
+      # `defaultUsePrecompiledBinaries() => Rustup.executablePath() == null`),
+      # and the offline sandbox cannot reach the release host -- the build died
+      # on "Failed host lookup: 'github.com'" for the artifact's .sig.
+      #
+      # The pair is served from the vendor directory instead, by patching only
+      # the TRANSPORT (build_tool/lib/src/artifacts_provider.dart, `_get`): the
+      # synthesized response feeds the plugin's own `verify(publicKey, bytes,
+      # signature)` unchanged, so the ed25519 signature still gates the library
+      # and a mismatch still takes the existing "Signature verification failed"
+      # branch rather than being linked in. Verified out-of-band: the vendored
+      # bytes verify true, and a one-byte-modified copy of the same size
+      # verifies false.
+      #
+      # It is deliberately NOT staged into cargokit's own download cache
+      # (<targetTempDir>/precompiled/<crateHash>/): a file already present
+      # there short-circuits `_tryDownloadArtifacts` entirely, so the library
+      # would be linked in with no signature check at all. The crate-hash
+      # binding also stays honest here -- the artifact is only ever used for the
+      # hash it was published under, because the requested URL still carries
+      # that hash and a mismatch resolves to a 404 and a loud build failure.
+      - >-
+        for d in .pub-cache/hosted/pub.dev/*/cargokit; do
+        [ -d "$d/build_tool/lib/src" ] || continue;
+        python3 flatpak/vendor/patch_cargokit_precompiled_offline.py "$d/build_tool/lib/src/artifacts_provider.dart" || exit 1;
+        done
+      # The pair is staged by the archive source above; check the UNPACKED files
+      # rather than the vendor copy, and require the exact hashes recorded
+      # there -- the archive hash only proves the tarball arrived intact, this
+      # proves the two files inside are the ones the signature covers.
+      - >-
+        set -- x86_64-unknown-linux-gnu_libsuper_native_extensions.so
+        x86_64-unknown-linux-gnu_libsuper_native_extensions.so.sig;
+        for f in "$@"; do
+        [ -f ".precompiled/$f" ] || { echo "vendored artifact $f missing" >&2; exit 1; };
+        done &&
+        { printf '%s  %s\n' 21e7bdfc53a7b031bef870dda7849ff448021516e6333d663603eb6dfbe2dc3a .precompiled/x86_64-unknown-linux-gnu_libsuper_native_extensions.so;
+        printf '%s  %s\n' 2de3ecd11d848e8a16fd9b766ede1d643d76bb669c691a04eff4c1dc976f3e41 .precompiled/x86_64-unknown-linux-gnu_libsuper_native_extensions.so.sig; } | sha256sum -c
       # third_party/flutter_onnxruntime's linux/CMakeLists.txt would otherwise
       # fetch ONNX Runtime over the network inside cmake (file(DOWNLOAD ...) at
       # its line 121) and then fail configuration with "ONNX Runtime extraction
@@ -428,15 +473,53 @@ modules:
         /app/share/applications/im.barechat.BareChat.desktop
       - install -Dm644 flatpak/im.barechat.BareChat.metainfo.xml
         /app/share/metainfo/im.barechat.BareChat.metainfo.xml
+      # The continuation lines must be at the SAME indent as the first one, or
+      # YAML treats them as a more-indented block and keeps their newlines
+      # literally instead of folding -- which handed `install` only the source
+      # and failed with "missing destination file operand", then 127.
       - >-
         for size in 16 32 64 128 256 512; do
-          install -Dm644 macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_${size}.png
-          /app/share/icons/hicolor/${size}x${size}/apps/im.barechat.BareChat.png;
+        install -Dm644 macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_${size}.png /app/share/icons/hicolor/${size}x${size}/apps/im.barechat.BareChat.png;
         done
 
     sources:
       - type: dir
         path: ..
+      # The prebuilt super_native_extensions library and its signature, as
+      # published for crate hash e150673d77a4fd6654b60843c3cbb22d (the hash is
+      # part of the upstream URL, so this pair is only valid for that exact
+      # plugin revision -- a pub upgrade that changes the hash makes cargokit
+      # ask for a different one, find no vendored file, and fail the build
+      # rather than silently link a stale library). The signature is what
+      # makes the pair trustworthy: cargokit still verifies these bytes against
+      # the public key in the plugin's cargokit.yaml, and the sha256 below is
+      # flatpak-builder's own fetch-stage integrity check on top of that.
+      #
+# Shipped as an archive rather than as two loose binaries, matching how
+      # this project vendors everything else it did not build (the Rust
+      # component archives and the libsecret tarball both live here as
+      # hash-pinned tarballs). The files inside keep their upstream names,
+      # because the patch below looks each artifact up by the basename of
+      # the URL cargokit requests.
+      #
+      # `strip-components: 1` drops the archive's own top-level directory so
+      # the two files land directly in `dest`, which is where
+      # CARGOKIT_OFFLINE_PRECOMPILED_DIR points. Without it the unpack puts
+      # them one level deeper and the lookup finds nothing -- measured, not
+      # assumed: with the component kept, the build failed on the gate below
+      # with "vendored artifact ... missing".
+      #
+      # Inner sha256, which the archive's own hash covers transitively and
+      # which the build re-checks after unpacking:
+      #   x86_64-unknown-linux-gnu_libsuper_native_extensions.so
+      #     21e7bdfc53a7b031bef870dda7849ff448021516e6333d663603eb6dfbe2dc3a
+      #   x86_64-unknown-linux-gnu_libsuper_native_extensions.so.sig
+      #     2de3ecd11d848e8a16fd9b766ede1d643d76bb669c691a04eff4c1dc976f3e41
+      - type: archive
+        path: vendor/precompiled-e150673d77a4fd6654b60843c3cbb22d.tar.xz
+        sha256: dd143ffad13acdf56e8c237ad42ad3c19caafea2013ad3daf26880a990d97c4e
+        dest: .precompiled
+        strip-components: 1
       # Every Dart pub package / Rust crate this build needs, vendored as
       # content-hash-verified archive sources -- see flatpak/vendor/generate.sh
       # for how these are produced and kept reproducible from this project's
