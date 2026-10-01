@@ -236,7 +236,7 @@ Write-Log "Writing the flutter tool's snapshot stamp..."
 # --offline and so reaches for the network on a guest that has none, and hangs
 # there instead of failing -- which is how a build that needs no network at all
 # used to sit for minutes and then get killed.
-if (-not (Write-FlutterToolsStamp -FlutterRoot (Split-Path -Parent (Split-Path -Parent $flutterPath))) {
+if (-not (Write-FlutterToolsStamp -FlutterRoot (Split-Path -Parent (Split-Path -Parent $flutterPath)))) {
     Write-Log ("Log file: {0}" -f $logFile)
     exit 1
 }
