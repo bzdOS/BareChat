@@ -463,11 +463,28 @@ modules:
       # arch (x64 or arm64), not always the host's `uname -m` spelling — glob
       # for it rather than hardcoding one, since this manifest builds for both
       # (see the Snap manifest's amd64/arm64 platforms for the same split).
+      # The engine resolves the AOT snapshot (`libapp.so`) and the Flutter asset
+      # bundle relative to $ORIGIN, the directory holding the executable, and
+      # the executable is built with `RPATH=$ORIGIN/lib`. Splitting the bundle
+      # across /app/bin, /app/lib and /app/share therefore breaks both lookups:
+      # the app started, failed with "Failed to start Flutter engine: Failed to
+      # create AOT data" ("Invalid ELF path specified"), and no Dart code ever
+      # ran. `build_exit=0` does not catch that class -- the build was green
+      # and the app was unusable.
+      #
+      # So mirror the Snap's layout instead (snap/snapcraft.yaml keeps the whole
+      # bundle together under bin/): lib/ and data/ go next to the binary, which
+      # is the one arrangement measured to work. /app/lib is left in place --
+      # GTK and the rest of the runtime search it -- so the bundle's libraries
+      # are installed twice, which costs disk and nothing else. Nothing reads
+      # the old /app/share/barechat/data path (`git grep share/barechat` outside
+      # this manifest is empty), so it is simply no longer created.
       - >-
         BUNDLE=$(echo build/linux/*/release/bundle) &&
-        install -d /app/bin /app/lib /app/share/barechat &&
+        install -d /app/bin/lib /app/bin/data /app/lib &&
+        cp -r "$BUNDLE"/lib/. /app/bin/lib/ &&
         cp -r "$BUNDLE"/lib/. /app/lib/ &&
-        cp -r "$BUNDLE"/data /app/share/barechat/data &&
+        cp -r "$BUNDLE"/data/. /app/bin/data/ &&
         install -Dm755 "$BUNDLE"/barechat /app/bin/barechat
       - install -Dm644 flatpak/im.barechat.BareChat.desktop
         /app/share/applications/im.barechat.BareChat.desktop
