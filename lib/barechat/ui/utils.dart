@@ -676,11 +676,25 @@ Widget hideValueFromSemantics({
   FocusNode? tapFocuses,
   required Widget child,
 }) {
+  // The wrapper is the field's ONLY node in the platform tree (the child is
+  // excluded), so it has to carry everything an addressable text field needs.
+  //
+  // Without `focusable`/`focused` bound to [tapFocuses] the node announced
+  // itself as a text field but was not focusable, and on Android it did not
+  // reach the accessibility tree AT ALL: the login form exposed a single
+  // EditText (the username) and the password field had no node whatsoever, so
+  // neither a screen reader nor `uiautomator` could reach it and no tap or
+  // key event could move focus into it. Binding the focus state makes the node
+  // real: it appears, it is focusable, and activating it forwards focus to the
+  // field. The VALUE stays hidden, which is the whole point of this helper —
+  // `label` is announced, the current text never is.
   return Semantics(
     container: true,
     excludeSemantics: true,
     textField: true,
     label: label,
+    focusable: tapFocuses != null,
+    focused: tapFocuses?.hasFocus ?? false,
     onTap: tapFocuses == null ? null : () => tapFocuses.requestFocus(),
     child: child,
   );
