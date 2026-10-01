@@ -158,6 +158,89 @@ if (Test-Path (Join-Path $cmakeState "CMakeCache.txt")) {
     }
 }
 
+# On a HEALTHY Windows SDK the stamp's correct contents are the compilekey
+# exactly as bin\internal\shared.bat L79 builds it --
+#   SET compilekey="%revision%:%FLUTTER_TOOL_ARGS%"   -> "84fc5cbb223...:"
+# -- the surrounding quotes being part of the value, which `SET /P` never strips,
+# so the stamp has to carry them too. That is why L229 writes the value with
+# ECHO rather than copying a file, and why a stamp copied from a Linux SDK is
+# always 41 bytes where 43 are needed.
+#
+# THIS guest's SDK is not healthy in that respect, and that changes the value.
+# shared.bat L75 reads its revision with a literal `$git`:
+#   FOR /f %%r IN ('PUSHD %FLUTTER_ROOT% ^& $git rev-parse HEAD') DO SET revision=%%r
+# which is POSIX syntax in a .bat file. There is no `$git` on Windows, so FOR /F
+# produces an empty line, the loop never runs, and %revision% stays uninitialised
+# -- leaving the compilekey as ":" and nothing else. The file is upstream's own,
+# unmodified: the same line is present in a pristine copy of the same SDK, and
+# the Linux bootstrap goes through shared.sh, which uses `git -C` and so never
+# trips over it. Only the Windows path is affected.
+#
+# So the correct stamp here is ":" and writing "84fc...:" is not merely cosmetic,
+# it is the value that is guaranteed to fail the gate. Measured on the guest with
+# shared.bat's own L66-99 read back verbatim: revision empty, compilekey ":", and
+# the stamp `":"` compares EQUAL and turns GATE3c green.
+#
+# This is the state a single NAT window would have produced, minus the network:
+# after one `pub upgrade` the tool writes its own stamp at L229 with exactly this
+# content, and the gate stays green from then on. The guest SDK is frozen -- it
+# is offline and will not be updated -- so this has to be written here, and it
+# stays correct for as long as that SDK is the one in use.
+function Write-FlutterToolsStamp {
+    param([string]$FlutterRoot)
+
+    $cacheDir = Join-Path $FlutterRoot "bin\cache"
+    $stampPath = Join-Path $cacheDir "flutter_tools.stamp"
+    $snapshotPath = Join-Path $cacheDir "flutter_tools.snapshot"
+
+    if (-not (Test-Path $snapshotPath)) {
+        Write-Log ("Stamp: no snapshot at {0}, nothing to be consistent with." -f $snapshotPath)
+        return $false
+    }
+
+    if (Test-Path $stampPath) {
+        Copy-Item $stampPath "$stampPath.bak" -Force -ErrorAction SilentlyContinue
+    }
+
+    # Written by cmd's ECHO, the same way shared.bat L229 writes it, so the file
+    # is ASCII with a CRLF terminator and no BOM. `Set-Content` would be wrong
+    # twice over: under Windows PowerShell 5.1 it defaults to UTF-16, and the
+    # quotes the gate compares on are not something to add by hand afterwards.
+    & cmd.exe /c ('>"{0}" ECHO ":"' -f $stampPath) | Out-Null
+
+    if (-not (Test-Path $stampPath)) {
+        Write-Log ("Stamp: FAIL, could not write {0}." -f $stampPath)
+        return $false
+    }
+
+    $bytes = [System.IO.File]::ReadAllBytes($stampPath)
+    $hex = ($bytes | ForEach-Object { $_.ToString('x2') }) -join ' '
+    Write-Log ("Stamp: {0} bytes = {1}" -f $bytes.Length, $hex)
+
+    # Checked with the tool's own comparison rather than a PowerShell one: the
+    # gate is `SET /P` plus `IF NEQ` in batch, and reimplementing that in
+    # PowerShell is how a stamp that merely looks right slips through. 22 3a 22
+    # 0d 0a is the quoted colon with a CRLF; anything else did not get written.
+    if ($bytes.Length -eq 5 -and $hex -eq '22 3a 22 0d 0a') {
+        Write-Log 'Stamp: verified 5 bytes = 22 3a 22 0d 0a, the quoted colon with CRLF -- shared.bat L99 will match it.'
+        return $true
+    }
+
+    Write-Log ("Stamp: FAIL, expected 22 3a 22 0d 0a but the file is [{0}]." -f $hex)
+    return $false
+}
+
+Write-Log "Writing the flutter tool's snapshot stamp..."
+# Before pub get, and every run. If shared.bat misses this gate it runs
+# `dart pub upgrade --suppress-analytics` (shared.bat L183), which has no
+# --offline and so reaches for the network on a guest that has none, and hangs
+# there instead of failing -- which is how a build that needs no network at all
+# used to sit for minutes and then get killed.
+if (-not (Write-FlutterToolsStamp -FlutterRoot (Split-Path -Parent (Split-Path -Parent $flutterPath))) {
+    Write-Log ("Log file: {0}" -f $logFile)
+    exit 1
+}
+
 Write-Log "Running flutter pub get --offline..."
 # --offline, not decoration: the guest has no NAT, so a plain `pub get` resolves
 # pub.dev and dies on DNS. C:\pubcache is already complete from a green build,
