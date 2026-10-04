@@ -48,7 +48,7 @@ Future<void> openDmAndReplyToStory(
   try {
     final dmId = await create(authorUserId);
     if (dmId == null || !context.mounted) return;
-    go('/bc/rooms/$dmId', extra: {'replyTo': storyEvent});
+    go('/bc/rooms/${Uri.encodeComponent(dmId)}', extra: {'replyTo': storyEvent});
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

@@ -2745,6 +2745,22 @@ pub extern "C" fn barechat_set_display_name(
     }
 }
 
+/// Bound on one profile getter, so a server that accepts the connection and
+/// then goes quiet cannot freeze the Settings screen.
+///
+/// This is the root of that freeze, not a Dart-side concern: both getters are
+/// `block_on`ed on the CALLING thread, and the calling thread is the Flutter
+/// UI thread. `async` on the Dart side does not move work off it, so a stall
+/// here is a stall of the whole app — spinner up, no timeout, no way out. The
+/// Dart side also bounds the wait (see `_profileFieldTimeout` in
+/// ui/user_settings.dart), deliberately with a LARGER number, so the specific
+/// wording produced here wins over the generic Dart one.
+///
+/// 10s, not the 20s discovery uses: this pair renders a field the user is
+/// already looking at, and ten seconds is long enough to cover a slow round
+/// trip while still ending well inside anyone's patience.
+const PROFILE_FETCH_TIMEOUT: Duration = Duration::from_secs(10);
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_get_own_display_name(
     handle: *const BareChatClient,
@@ -2753,8 +2769,19 @@ pub extern "C" fn barechat_get_own_display_name(
     match client_or(bc, to_c_string("")) {
         Ok(client) => {
             let result = bc.rt.block_on(async {
-                client.account().get_display_name().await
+                tokio::time::timeout(
+                    PROFILE_FETCH_TIMEOUT,
+                    client.account().get_display_name(),
+                )
+                .await
             });
+            let result = match result {
+                Ok(inner) => inner,
+                Err(_) => {
+                    set_err(bc, "Timed out fetching the display name".to_string());
+                    return to_c_string("");
+                }
+            };
             match result {
                 Ok(name) => {
                     // Success — clear any stale error so the getter can
@@ -2777,8 +2804,19 @@ pub extern "C" fn barechat_get_own_avatar_url(
     match client_or(bc, to_c_string("")) {
         Ok(client) => {
             let result = bc.rt.block_on(async {
-                client.account().get_avatar_url().await
+                tokio::time::timeout(
+                    PROFILE_FETCH_TIMEOUT,
+                    client.account().get_avatar_url(),
+                )
+                .await
             });
+            let result = match result {
+                Ok(inner) => inner,
+                Err(_) => {
+                    set_err(bc, "Timed out fetching the avatar URL".to_string());
+                    return to_c_string("");
+                }
+            };
             match result {
                 Ok(url) => {
                     *bc.last_error.borrow_mut() = String::new();
@@ -3388,6 +3426,19 @@ pub extern "C" fn barechat_sync(
                             room_json["new_events"] = serde_json::json!(
                                 update.timeline.events.iter().filter_map(timeline_event_to_json).collect::<Vec<_>>()
                             );
+
+                            // The server says "this timeline is a tail, the rest
+                            // starts at prev_batch" — and that pair was being
+                            // dropped here, so the Dart side could never tell a
+                            // capped sync from a complete one and the room
+                            // showed the tail as if it were the whole history.
+                            // matrix-sdk already parsed both off the sync
+                            // response; they just never left this function.
+                            room_json["limited"] = serde_json::json!(update.timeline.limited);
+                            room_json["prev_batch"] = match &update.timeline.prev_batch {
+                                Some(token) => serde_json::json!(token),
+                                None => serde_json::Value::Null,
+                            };
                             rooms.push(room_json);
                         }
                     }
@@ -3544,6 +3595,19 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                                 }
                             }
                             room_json["new_events"] = serde_json::json!(new_events_json);
+
+                            // The server says "this timeline is a tail, the rest
+                            // starts at prev_batch" — and that pair was being
+                            // dropped here, so the Dart side could never tell a
+                            // capped sync from a complete one and the room
+                            // showed the tail as if it were the whole history.
+                            // matrix-sdk already parsed both off the sync
+                            // response; they just never left this function.
+                            room_json["limited"] = serde_json::json!(update.timeline.limited);
+                            room_json["prev_batch"] = match &update.timeline.prev_batch {
+                                Some(token) => serde_json::json!(token),
+                                None => serde_json::Value::Null,
+                            };
                             rooms.push(room_json);
                         }
                     }

@@ -69,6 +69,68 @@ with the patch it resolves from the bundle's own `lib/`. Restore the cache after
 `docs/UPSTREAM-ISSUE-flutter_onnxruntime-linux-bundle.md`; it is **not sent** —
 external communication goes through the owner only.
 
+## flutter_webrtc 1.6.0 — the shipped bundle has no libwebrtc.so at all
+
+**Symptom.** The bundle builds and runs on the machine that built it. On a clean
+target the same bundle dies before it draws anything:
+
+```
+./barechat: error while loading shared libraries: libwebrtc.so: cannot open shared object file
+```
+
+`build/linux/x64/release/bundle/lib/` contains `libflutter_webrtc_plugin.so` and no
+`libwebrtc.so` beside it.
+
+**Root cause.** The WebRTC plugin keeps its library next to the plugin source, in a
+build-cache directory it downloads itself, and links against it from there. Its
+`RUNPATH` is `$ORIGIN` plus the absolute path of that directory on the build
+machine. Flutter installs plugin `.so`s byte-for-byte, so the dev-only `RUNPATH`
+rides along into the bundle — and because the build machine still has the download
+directory, the library is found there and the failure stays invisible until the
+bundle is copied somewhere else.
+
+**Where the fix lives.** `tool/linux/build.sh` — `build` stages the library into
+`bundle/lib/` from the same file the plugin linked against, and `verify` is the gate
+(see below). Same class as the ONNX Runtime entry above: a plugin library that must
+come along, and a `RUNPATH` that must not depend on the build machine.
+
+## The gate: a bundle is verified by where it resolves, not by whether it runs
+
+`tool/linux/build.sh verify <bundle-dir>` exists because "it starts here" answers
+the wrong question. A build machine has the build tree, the plugin download caches
+and the pub cache on disk, so it resolves libraries the target does not have.
+Measured on the bundle above: one and the same bundle printed its version and
+exited 0 on the build machine, and exited 127 on a clean target, over
+`libwebrtc.so`.
+
+So `verify` asks whether every dependency resolves **inside** the bundle, graded in
+three tiers:
+
+* system libraries (GTK, glib, gstreamer, pulse) are the target's business;
+* a plugin library that resolves from the build tree is a **failure** only when the
+  bundle does not carry that library itself — then there is nothing left to fall
+  back to on the target;
+* a dangling symlink, a `not found`, or a non-zero `--version` is always a failure.
+
+Verified in both directions on the bundle that shipped: staged, it reports
+`SELFCONTAINED` with the binary's sha256; with `libwebrtc.so` removed it fails
+naming that library; with the ONNX symlink target removed it fails on the dangling
+link.
+
+## Open: the ONNX Runtime fork's chain-walk did not reach this build
+
+The fork's patch 1 is described above as bundling the whole symlink chain plus
+`libonnxruntime_providers_shared.so`. A release bundle built at `2d5b03d` with that
+fork wired in (`flutter pub get` resolved `flutter_onnxruntime` to
+`third_party/flutter_onnxruntime`) shipped neither: `bundle/lib/` held
+`libonnxruntime.so -> libonnxruntime.so.1 -> libonnxruntime.so.1.22.0` with the
+target absent, and no `libonnxruntime_providers_shared.so`, while the build tree's
+`plugins/flutter_onnxruntime/` had all of them as real files. Whether the patch
+regressed, or a step after it undoes the install, is not established — the bundle
+was repaired by staging, not by rebuilding. Until someone reproduces it from a clean
+build tree, treat the entry above as **unverified on this platform** and let
+`verify` be the thing that decides.
+
 ## Rule for anything outside the tree
 
 Do not mutate `~/.pub-cache` (or any other out-of-tree shared state) to make a build

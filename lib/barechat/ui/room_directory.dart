@@ -596,7 +596,8 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                             onTap: () async {
                               // FC #2450: open already-joined rooms directly.
                               if (alreadyJoined) {
-                                if (ctx.mounted) context.go('/bc/rooms/$roomId');
+                                if (ctx.mounted)
+                                  context.go('/bc/rooms/${Uri.encodeComponent(roomId)}');
                                 return;
                               }
                               if (_joiningRoomId == roomId) return;
@@ -614,7 +615,7 @@ class _BCRoomDirectoryState extends State<BCRoomDirectory> {
                                 setState(() => _joiningRoomId = null);
                                 if (!ctx.mounted) return;
                                 ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(l10n.roomDirectoryJoinedSnackbar(name))));
-                                context.go('/bc/rooms/$roomId');
+                                context.go('/bc/rooms/${Uri.encodeComponent(roomId)}');
                               } catch (e) {
                                 if (!mounted) return;
                                 setState(() => _joiningRoomId = null);

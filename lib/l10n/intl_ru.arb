@@ -736,6 +736,117 @@
         "type": "String",
         "placeholders": {}
     },
+    "chatListChatsTotal": "{chats} ({count})",
+    "@chatListChatsTotal": {
+        "type": "String",
+        "placeholders": {
+            "chats": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListChatsTotalUnread": "{chats} ({count} всего · {unread} непрочитанных)",
+    "@chatListChatsTotalUnread": {
+        "type": "String",
+        "placeholders": {
+            "chats": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            },
+            "unread": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListMentionsCountMany": "{count} упоминаний",
+    "@chatListMentionsCountMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListMentionsCountOne": "1 упоминание",
+    "chatListNoRoomsMatch": "Нет комнат по запросу «{query}»",
+    "@chatListNoRoomsMatch": {
+        "type": "String",
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListRoomsCountMany": "{count} комнат",
+    "@chatListRoomsCountMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListRoomsCountOne": "1 комната",
+    "chatListRoomsFavouritesSuffixMany": "{count} избранных",
+    "@chatListRoomsFavouritesSuffixMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListRoomsFavouritesSuffixOne": "1 избранная",
+    "chatListRoomsMatchingMany": "{count} комнат соответствуют «{query}»",
+    "@chatListRoomsMatchingMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListRoomsMatchingOne": "1 комната соответствует «{query}»",
+    "@chatListRoomsMatchingOne": {
+        "type": "String",
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListRoomsUnreadSummary": "{count} комнат · {unread} непрочитанных",
+    "@chatListRoomsUnreadSummary": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "unread": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListShowingRoomsOfTotal": "Показано {count} из {total} комнат",
+    "@chatListShowingRoomsOfTotal": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
     "chatPermissions": "Права в чате",
     "chatPermissionsDescription": "Задайте уровень власти, необходимый для совершения определённых действий в этом чате. Уровни власти 0, 50 и 100 обычно означают пользователей, модераторов и администраторов соответственно, но любая градация также возможна.",
     "chatSearchedUntil": "Чат индексируется до {time}",
@@ -2432,6 +2543,11 @@
     "loginEnterHomeserverFirst": "Сначала введите домашний сервер на экране входа",
     "loginEnterHomeserverUrl": "Введите URL домашнего сервера",
     "loginEnterHomeserverUrlAndEmail": "Введите URL домашнего сервера и электронную почту",
+    "loginErrorTimeout": "Домашний сервер не ответил вовремя. Проверьте адрес и попробуйте снова.",
+    "loginErrorUnreachable": "Не удалось связаться с домашним сервером. Проверьте адрес и подключение.",
+    "loginErrorWrongPassword": "Неверный пароль — попробуйте ещё раз",
+    "loginErrorSessionExpired": "Сессия истекла — войдите заново",
+    "loginErrorUnknown": "Что-то пошло не так. Проверьте адрес и попробуйте снова.",
     "loginEnterPassphrase": "Введите кодовую фразу",
     "loginEnterSmsCodeAboveRetry": "Введите SMS-код подтверждения выше и попробуйте снова.",
     "loginEnterValidServerUrl": "Введите корректный URL сервера",
@@ -4216,7 +4332,6 @@
     "userSettingsBackendConnectedTooltip": "Подключён ли бэкенд",
     "userSettingsChangePin": "Изменить PIN-код",
     "userSettingsChangeYourMatrixPassword": "Изменить пароль вашего аккаунта Matrix",
-    "userSettingsChangesSyncToDevices": "Изменения синхронизируются на все ваши устройства.",
     "userSettingsConfirmPassphrase": "Подтвердите парольную фразу",
     "userSettingsCopyUserIdSemantics": "Скопировать ID пользователя: {userId}",
     "userSettingsCouldNotDetermineHomeserver": "Не удалось определить домашний сервер этого аккаунта.",
@@ -4227,6 +4342,9 @@
     "userSettingsDeletingAccountPermanent": "Удаление аккаунта необратимо — оно полностью удаляет вас с домашнего сервера, в отличие от выхода из аккаунта.",
     "userSettingsDisable": "Отключить",
     "userSettingsDisableAppLockConfirm": "Ваш PIN-код будет удалён. Вы сможете снова настроить блокировку приложения в любое время.",
+    "userSettingsDisplayNameFetchFailed": "Не удалось загрузить отображаемое имя с сервера — поле может быть пустым, даже если имя задано.",
+    "userSettingsDisplayNameFetchTimedOut": "Сервер не ответил вовремя, поэтому имя не загрузилось — имя может быть задано. Попробуйте ещё раз через минуту.",
+    "userSettingsProfileLoadFailed": "Не удалось загрузить профиль. Проверьте подключение и попробуйте снова.",
     "userSettingsDisplayNameIsPublic": "Отображаемое имя является публичным.",
     "userSettingsDisplayNameLabel": "Отображаемое имя",
     "userSettingsDisplayNamePublicInRooms": "Ваше отображаемое имя публично в комнатах.",
@@ -4277,7 +4395,6 @@
     "userSettingsSetADisplayName": "Задать отображаемое имя",
     "userSettingsShowPassword": "Показать пароль",
     "userSettingsShowPasswords": "Показывать пароли",
-    "userSettingsSignedInAs": "Вы вошли как {userId}",
     "userSettingsSigningOutExplanation": "Выход удаляет аккаунт с этого устройства и сохраняет синхронизацию ваших комнат — вы можете войти снова в любое время.",
     "userSettingsSsoDeleteExplanation": "Этот аккаунт входит через единый вход (SSO) и не имеет пароля. Пройдите вход ещё раз в браузере, чтобы подтвердить удаление, затем вернитесь и нажмите «Продолжить».",
     "userSettingsSwitchAccount": "Переключить аккаунт",
@@ -4301,7 +4418,6 @@
     "userSettingsYourAccountsTooltip": "Ваши аккаунты",
     "userSettingsYourDisplayNameHint": "Ваше отображаемое имя",
     "userSettingsYourProfilePicture": "Ваша фотография профиля",
-    "userSettingsYourPublicName": "Ваше публичное имя",
     "userSettingsYourPublicProfile": "Ваш публичный профиль",
     "userSpecificNotificationSettings": "Настроки уведомлений пользователя",
     "users": "Пользователи",
@@ -4873,6 +4989,7 @@
     "chatInputAttachFileTooltip": "Прикрепить файл",
     "chatInputRecordingReleaseTooltip": "Запись — отпустите, чтобы отправить",
     "chatInputHoldRecordTooltip": "Удерживайте для записи голосового сообщения",
+    "chatInputFormatMenuTooltip": "Форматирование",
     "chatInputRecordVoiceTooltip": "Записать голосовое сообщение",
     "chatInputPasteImageTooltip": "Вставить изображение из буфера обмена",
     "chatViewCopyFilenameTooltip": "Скопировать имя файла",

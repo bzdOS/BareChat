@@ -65,6 +65,7 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:record_platform_interface/record_platform_interface.dart';
@@ -261,6 +262,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
+      // A1: the six formatting commands are no longer permanent nodes under
+      // the input — they are menu items behind one button. The guarantee this
+      // test carries is "every composer control is findable by a real label",
+      // so the always-visible ones are checked here and the six commands are
+      // checked after the menu is opened, in the same test, at their new home.
       const expectedLabels = <String>[
         'Emoji and stickers',
         'Stickers',
@@ -269,16 +275,31 @@ void main() {
         'Send later',
         'Self-destruct timer (off)',
         'Send',
+        'Formatting',
+      ];
+      for (final label in expectedLabels) {
+        expect(find.bySemanticsLabel(label), findsOneWidget,
+            reason: '"$label" must be reachable by find.bySemanticsLabel now');
+      }
+
+      final menuNode =
+          tester.getSemantics(find.bySemanticsLabel('Formatting'));
+      expect(menuNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
+          reason: 'the formatting button must be actionable, not just named');
+      tester.binding.pipelineOwner.semanticsOwner!
+          .performAction(menuNode.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+
+      for (final label in const [
         'Bold',
         'Italic',
         'Strikethrough',
         'Inline code',
         'Quote',
         'Link',
-      ];
-      for (final label in expectedLabels) {
-        expect(find.bySemanticsLabel(label), findsOneWidget,
-            reason: '"$label" must be reachable by find.bySemanticsLabel now');
+      ]) {
+        expect(find.text(label), findsOneWidget,
+            reason: '"$label" must remain reachable by name, from the menu');
       }
 
       // Record-voice was already correctly labeled before this pass

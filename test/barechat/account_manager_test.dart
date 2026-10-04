@@ -445,4 +445,114 @@ void main() {
               'session must never be left running');
     }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
   });
+
+  // The relaunch leak: beginAddAccount() hands out a fresh
+  // `barechat_new_<micros>.db` on every login while `accounts` is non-empty,
+  // and addAccount()'s already-registered branch used to return without
+  // recording that path -- so each relaunch left a store directory no account
+  // record pointed at, and nothing removed them. Measured on the Windows guest:
+  // 3 launches -> 3 new directories, the account's recorded dbPath unchanged.
+  test(
+    're-login of an already-registered account leaves no orphan store behind',
+    () async {
+      final docs = await Directory.systemTemp.createTemp('barechat_relogin_docs_');
+      addTearDown(() async {
+        if (await docs.exists()) await docs.delete(recursive: true);
+      });
+      final fake = _FakePathProvider(docs.path);
+      PathProviderPlatform.instance = fake;
+      addTearDown(() => PathProviderPlatform.instance = _ThrowingPathProvider());
+
+      // First login: the account is new, so its fresh store is ADOPTED and
+      // recorded. This is the branch that must keep working.
+      await BareChatBackend().init(dbPath: '${docs.path}/barechat.db');
+      await AccountManager().addAccount(
+        userId: '@relogin:localhost',
+        homeserver: 'https://localhost',
+      );
+      final recorded = AccountManager().accounts
+          .firstWhere((a) => a.userId == '@relogin:localhost')
+          .dbPath;
+      expect(recorded, '${docs.path}/barechat.db',
+          reason: 'the very first login records the store it actually used');
+
+      // Now the relaunch case, twice: beginAddAccount() is what every login
+      // path calls when accounts is non-empty, and it deliberately points the
+      // singleton at a never-before-used store.
+      for (final attempt in [1, 2]) {
+        await AccountManager().beginAddAccount();
+        final orphan = BareChatBackend().dbPath!;
+        expect(orphan, isNot(recorded), reason: 'beginAddAccount must hand out a fresh store');
+
+        // Rollback: make the orphan look exactly like what it is on disk -- a
+        // directory holding a session file, which is how matrix-rust-sdk's
+        // sqlite_store actually appears.
+        final orphanDir = Directory(orphan);
+        await orphanDir.create(recursive: true);
+        await File('${orphanDir.path}${Platform.pathSeparator}session.json')
+            .writeAsString('{"fresh_device_id":"relogin-$attempt"}');
+
+        await AccountManager().addAccount(
+          userId: '@relogin:localhost',
+          homeserver: 'https://localhost',
+        );
+
+        expect(await orphanDir.exists(), isFalse,
+            reason: 'a store no account record points at must not be left on disk '
+                '(relaunch $attempt) — each relaunch used to create one');
+        expect(
+          AccountManager().accounts.firstWhere((a) => a.userId == '@relogin:localhost').dbPath,
+          recorded,
+          reason: 'a re-login must not move the account onto the fresh store',
+        );
+        // ...and the live backend must be put back on the store the account
+        // owns, not left opened on the directory we just deleted.
+        expect(BareChatBackend().dbPath, recorded,
+            reason: 'after dropping the orphan, the open handle belongs on the '
+                'account\'s own store again (relaunch $attempt)');
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 90)),
+  );
+
+  // The guard that keeps the fix from eating a live store: the "already
+  // registered" branch must only ever discard the path [beginAddAccount]
+  // made fresh. When the singleton is opened on the account's OWN recorded
+  // store — the no-beginAddAccount case, i.e. a plain cold start — that path
+  // is not litter, and deleting it would destroy the account's session.
+  test(
+    'addAccount never deletes the store the open backend is actually using',
+    () async {
+      final docs = await Directory.systemTemp.createTemp('barechat_keepstore_docs_');
+      addTearDown(() async {
+        if (await docs.exists()) await docs.delete(recursive: true);
+      });
+      PathProviderPlatform.instance = _FakePathProvider(docs.path);
+      addTearDown(() => PathProviderPlatform.instance = _ThrowingPathProvider());
+
+      final live = '${docs.path}/barechat.db';
+      await BareChatBackend().init(dbPath: live);
+      await AccountManager().addAccount(
+        userId: '@keep:localhost',
+        homeserver: 'https://localhost',
+      );
+      final liveDir = Directory(live);
+      await liveDir.create(recursive: true);
+      await File('${liveDir.path}${Platform.pathSeparator}session.json')
+          .writeAsString('{"fresh_device_id":"live"}');
+
+      // No beginAddAccount() here: BareChatBackend().dbPath is still `live`,
+      // which is exactly what the guard has to notice and leave alone.
+      await AccountManager().addAccount(
+        userId: '@keep:localhost',
+        homeserver: 'https://localhost',
+      );
+
+      expect(await liveDir.exists(), isTrue,
+          reason: 'the store the open backend is using must survive re-registration');
+      expect(File('${liveDir.path}${Platform.pathSeparator}session.json').existsSync(), isTrue,
+          reason: 'the account\'s own session file must not be deleted');
+    },
+    timeout: const Timeout(Duration(seconds: 90)),
+  );
 }

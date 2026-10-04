@@ -371,6 +371,49 @@ def cmd_log(target, args) -> int:
     return target.logcat(follow=args.follow)
 
 
+def verify_frame(dest: pathlib.Path, args) -> int:
+    """Run the frame-content gate on a frame this script just captured.
+
+    A `screencap` of a secure screen, a screen that had not finished painting,
+    or a surface covered by something else all produce a file that looks like
+    a screenshot and is not one. The gate rejects those; running it here means
+    a rejected frame fails the command that produced it, rather than being
+    filed as evidence and read as a real screen later.
+
+    `--no-verify-frame` exists for the case where the empty frame IS the
+    subject: the recents-preview negative control is a screen that is
+    supposed to be unreadable, and the gate would reject it for the very
+    reason it is being captured.
+    """
+    if getattr(args, "no_verify_frame", False):
+        print("frame gate skipped by --no-verify-frame", file=sys.stderr)
+        return 0
+    if not dest.exists():
+        print(f"frame gate: {dest} was not written", file=sys.stderr)
+        return 1
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    try:
+        from check_frame_content import FrameError, measure
+    except ImportError as err:
+        print(f"frame gate unavailable: {err}", file=sys.stderr)
+        return 1
+    try:
+        m = measure(dest)
+    except (FrameError, OSError) as err:
+        print(f"frame gate: {dest.name} unreadable: {err}", file=sys.stderr)
+        return 1
+    reason = m.why_rejected()
+    if reason:
+        print(f"frame gate REJECTED {dest.name}: {reason}", file=sys.stderr)
+        return 1
+    print(
+        f"frame gate ok {dest.name}: {m.width}x{m.height} luma={m.luma:.3f} "
+        f"ink={m.ink:.3f} colors={m.colors} fp={m.fingerprint}",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def cmd_shot(target, args) -> int:
     dest = pathlib.Path(args.output)
     target.screenshot(dest)
@@ -384,7 +427,7 @@ def cmd_shot(target, args) -> int:
         # rather than discarding it.
         print(f"{dest}\n(no state captured: {err})", file=sys.stderr)
         return 1
-    return 0
+    return verify_frame(dest, args)
 
 
 ELEMENT_RE = re.compile(
@@ -424,10 +467,43 @@ def cmd_tree(target, args) -> int:
     return 0
 
 
+def _tap_miss(target, args) -> str:
+    """Explain a `tap` that matched nothing.
+
+    `tap` matches against the uiautomator content-desc strings, while `find`
+    and `tap-id` read Flutter's own semantics tree over the VM Service. The
+    two disagree often enough to waste a pass: a label can be plainly visible
+    in `find` output and still be untappable, because it never made it into
+    the accessibility dump. Say so instead of "nothing matches".
+    """
+    base = f"nothing on screen matches {args.pattern!r}"
+    uri = getattr(args, "vm_service", None)
+    if not uri:
+        return base + " (no --vm-service given, cannot cross-check the Flutter tree)"
+    try:
+        uri = _require_vm_service(args)
+    except Exception as e:  # noqa: BLE001 - diagnosis must not mask the error
+        return f"{base} (Flutter-tree cross-check unavailable: {e})"
+    try:
+        result = vmservice.call(uri, "ext.barechat.semantics", {}, timeout=args.timeout)
+    except Exception as e:  # noqa: BLE001 - diagnosis must not mask the error
+        return f"{base} (Flutter-tree cross-check failed: {e})"
+    pat = args.pattern.lower()
+    near = [n for n in result.get("nodes", []) if pat in str(n.get("label", "")).lower()]
+    if near:
+        ids = ", ".join(f'id={n.get("id", "?")} {n.get("label")!r}' for n in near[:6])
+        return (
+            f"{base}, but the Flutter semantics tree DOES have it: {ids}. "
+            f"`tap` reads the uiautomator dump and cannot reach those nodes; "
+            f"use `tap-id <id> tap` instead."
+        )
+    return base + ", and the Flutter semantics tree does not have it either"
+
+
 def cmd_tap(target, args) -> int:
     els = ui_elements(target, args.pattern)
     if not els:
-        raise DevCtlError(f"nothing on screen matches {args.pattern!r}")
+        raise DevCtlError(_tap_miss(target, args))
     # Smallest area wins: a substring usually also matches an ancestor that
     # spans the whole screen, and tapping that hits the wrong thing.
     area, x1, y1, x2, y2, desc = min(els, key=lambda e: e[0])
@@ -471,7 +547,7 @@ def cmd_find(target, args) -> int:
         x1, y1, x2, y2 = n["rect"]
         value = f'  value={n["value"]!r}' if "value" in n else ""
         acts = ",".join(n["actions"]) or "-"
-        print(f'  [{x1:.0f},{y1:.0f}][{x2:.0f},{y2:.0f}] {n["label"]!r}{value}  actions={acts}')
+        print(f'  id={n.get("id", "?")}  [{x1:.0f},{y1:.0f}][{x2:.0f},{y2:.0f}] {n["label"]!r}{value}  actions={acts}')
     return 0
 
 
@@ -655,6 +731,14 @@ def main(argv: list[str]) -> int:
 
     p_shot = sub.add_parser("shot", help="screenshot plus a matching state dump")
     p_shot.add_argument("output", nargs="?", default="devctl-shot.png")
+    p_shot.add_argument(
+        "--no-verify-frame",
+        action="store_true",
+        help=(
+            "skip the frame-content gate; for the negative control whose "
+            "subject IS an unreadable frame (recents preview)"
+        ),
+    )
     p_shot.set_defaults(func=cmd_shot)
 
     p_tree = sub.add_parser(

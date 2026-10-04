@@ -530,7 +530,8 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
                                 ]),
                                 onTap: () => r.isSpace
                                     ? context.push('/bc/spaces/${r.id}')
-                                    : context.go('/bc/rooms/${r.id}'),
+                                    : context.go(
+                                        '/bc/rooms/${Uri.encodeComponent(r.id)}'),
                               ),
                             );
                           }),

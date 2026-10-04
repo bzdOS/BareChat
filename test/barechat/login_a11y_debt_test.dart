@@ -97,6 +97,97 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('password field node mirrors focus into and out of the field', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpLogin(tester);
+    final field = find.byKey(const ValueKey('login_password_field'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+              .getSemantics(field)
+              .getSemanticsData()
+              .hasFlag(SemanticsFlag.isFocused),
+      isFalse,
+      reason: 'nothing has been focused yet',
+    );
+    // Move focus the way a tap does - the way the platform tree learns about
+    // it - WITHOUT any rebuild of the surrounding screen. A tap on a device
+    // changes only the FocusNode, so this is exactly the state a
+    // `uiautomator dump` taken right after the tap sees.
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+              .getSemantics(field)
+              .getSemanticsData()
+              .hasFlag(SemanticsFlag.isFocused),
+      isTrue,
+      reason: 'the field node is the only node the password field produces, '
+          'so it is the only place focus can be reported - if it does not '
+          'follow the FocusNode, neither a screen reader nor automation can '
+          'tell which field is being typed into',
+    );
+    // ...and back out again, so the flag is not a one-way latch.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+              .getSemantics(field)
+              .getSemanticsData()
+              .hasFlag(SemanticsFlag.isFocused),
+      isFalse,
+      reason: 'losing focus must clear the flag too',
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('password field accepts a semantic setText and still hides it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpLogin(tester);
+    final field = find.byKey(const ValueKey('login_password_field'));
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    final node = tester.getSemantics(field);
+    // The node this field produces is the ONLY one it produces (the child's
+    // own node is excluded to keep the value out of the tree), so if the node
+    // cannot accept text, nothing can type into this field through the
+    // platform tree: uiautomator, a screen reader and devctl.py set-text all
+    // deliver new text through this one action.
+    expect(
+      node.getSemanticsData().hasAction(SemanticsAction.setText),
+      isTrue,
+      reason: 'a text field node that cannot be set is a node automation has '
+          'to drive blind - it looks like a field and refuses input',
+    );
+    // It must actually reach the field, not just advertise the action.
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.setText,
+      'written-by-settext',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText).last).controller!.text,
+      'written-by-settext',
+      reason: 'the action has to reach the field the way typing does',
+    );
+    // ...and the value must still not be readable back out of the tree. That
+    // is the whole point of the wrapper, and a set path is exactly where it
+    // would leak.
+    expect(
+      tester.getSemantics(field).getSemanticsData().value,
+      isEmpty,
+      reason: 'a value written through semantics must not be readable back '
+          'through semantics',
+    );
+    semantics.dispose();
+  });
+
   testWidgets('show/hide-password toggle is findable by label', (
     tester,
   ) async {
@@ -121,8 +212,20 @@ void main() {
     semantics.dispose();
   });
 
+  // The quick-server list is collapsed by default so the login form fits a
+  // phone screen; tests that measure what is INSIDE it open it first.
+  Future<void> openQuickServers(WidgetTester tester) async {
+    final trigger = find.widgetWithText(TextButton, 'Quick servers');
+    expect(trigger, findsOneWidget);
+    await tester.ensureVisible(trigger);
+    await tester.pumpAndSettle();
+    await tester.tap(trigger);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('quick-server rows meet the 48dp tap target', (tester) async {
     await pumpLogin(tester);
+    await openQuickServers(tester);
     // REDACTED-13: the quick servers are full-width 48dp InkWell rows now
     // (previously ActionChips), so this locks the measured minimum on each
     // row's own InkWell rather than a particular widget type.
@@ -155,6 +258,7 @@ void main() {
     tester,
   ) async {
     await pumpLogin(tester);
+    await openQuickServers(tester);
     const labelled = [
       'Use a custom homeserver list',
       "What's a homeserver?",
@@ -186,9 +290,25 @@ void main() {
     final checkboxSemantics = tester.getSemantics(find.byType(Checkbox));
     expect(checkboxSemantics.label, contains('Stay signed in'));
     // The whole row toggles, like the CheckboxListTile it replaced.
+    // The compact form puts this row near the bottom edge of the viewport, so
+    // scroll it into view first rather than tapping a blind coordinate.
+    await tester.ensureVisible(find.text('Stay signed in'));
+    await tester.pumpAndSettle();
+    // The compact form puts this row near the bottom edge of the viewport, so
+    // scroll it into view first rather than tapping a blind coordinate.
+    await tester.ensureVisible(find.text('Stay signed in'));
+    await tester.pumpAndSettle();
+    // Assert that the tap TOGGLES the checkbox rather than that it ends up in a
+    // particular state. This row starts from the product default, so a fixed
+    // expectation passes even when the tap never reaches the row at all - which
+    // is exactly what happened while the control sat below the fold: the tap
+    // missed, the default stayed, and the test was green without testing
+    // anything.
+    final before = tester.widget<Checkbox>(find.byType(Checkbox)).value;
     await tester.tap(find.text('Stay signed in'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+    final after = tester.widget<Checkbox>(find.byType(Checkbox)).value;
+    expect(after, isNot(before), reason: 'the whole row toggles');
     semantics.dispose();
   });
 

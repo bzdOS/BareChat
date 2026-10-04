@@ -20,6 +20,31 @@ void main() {
         'is_marked_unread': isMarkedUnread,
       });
 
+  // The truncated-timeline signal has to survive the store, because the store
+  // is what feeds the sync stream the chat controller listens to. A signal
+  // that dies here is the same silent history loss as never having parsed it.
+  test('a limited room keeps its truncation signal through the store merge', () {
+    final store = RoomStore();
+    store.merge([
+      BCRoom.fromJson({
+        'id': '!r:server.org',
+        'limited': true,
+        'prev_batch': r'$t6',
+        'new_events': [
+          {
+            'id': r'$t8',
+            'sender_id': '@bob:server.org',
+            'event_type': 'm.room.message',
+            'content': {'body': 'eight', 'msgtype': 'm.text'},
+          },
+        ],
+      }),
+    ]);
+    final stored = store.byId('!r:server.org')!;
+    expect(stored.limited, isTrue);
+    expect(stored.prevBatch, r'$t6');
+  });
+
   // covers: REQ-MISC-017
   group('RoomStore.merge REQ-MISC-017 leave/rejoin race', () {
     test('a leave reversed by a join in the very next tick never removes the room', () {

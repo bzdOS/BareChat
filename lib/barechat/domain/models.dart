@@ -148,6 +148,18 @@ class BCRoom {
   /// reads this today).
   final List<BCEvent> newEvents;
 
+  /// True when the homeserver capped the timeline in this sync and handed over
+  /// only its tail — Matrix signals this with `limited: true` on the room's
+  /// timeline. Until this flag exists, a truncated sync is indistinguishable
+  /// from a complete one, and the room renders the tail it was given as if it
+  /// were the whole history.
+  final bool limited;
+
+  /// The pagination token that precedes what [limited] withheld: the server's
+  /// `prev_batch`. It is the only pointer to the messages that were left out,
+  /// so a client that drops it can never complete a capped room.
+  final String? prevBatch;
+
   /// REQ-ROOM-042: [name] as reported by the backend, but only when it is
   /// actually trustworthy — `null` in every other case, including when the
   /// backend-supplied string is the literal "Empty Room" while this room's
@@ -205,6 +217,8 @@ class BCRoom {
     this.memberCount = 0,
     this.typingUserIds = const [],
     this.newEvents = const [],
+    this.limited = false,
+    this.prevBatch,
   });
 
   factory BCRoom.fromJson(Map<String, dynamic> json) {
@@ -243,6 +257,8 @@ class BCRoom {
               .map(BCEvent.fromJson)
               .toList() ??
           const [],
+      limited: json['limited'] == true,
+      prevBatch: json['prev_batch']?.toString(),
     );
   }
 
@@ -266,6 +282,8 @@ class BCRoom {
     List<String>? typingUserIds,
     List<String>? spaceChildren, String? joinRule, List<String>? restrictedAllowRoomIds,
     List<BCEvent>? newEvents,
+    bool? limited,
+    String? prevBatch,
   }) {
     return BCRoom(
       id,
@@ -296,6 +314,8 @@ class BCRoom {
       memberCount: memberCount ?? this.memberCount,
       typingUserIds: typingUserIds ?? this.typingUserIds,
       newEvents: newEvents ?? const [],
+      limited: limited ?? false,
+      prevBatch: prevBatch,
     )..isMuted = isMuted;
   }
 

@@ -859,6 +859,33 @@
     "chatListArchivedBadge": "Archived",
     "chatListArchivedTooltip": "Chat is archived",
     "chatListBrowseRoomsMenuItem": "Browse Rooms",
+    "chatListChatsTotal": "{chats} ({count})",
+    "@chatListChatsTotal": {
+        "type": "String",
+        "placeholders": {
+            "chats": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListChatsTotalUnread": "{chats} ({count} total · {unread} unread)",
+    "@chatListChatsTotalUnread": {
+        "type": "String",
+        "placeholders": {
+            "chats": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            },
+            "unread": {
+                "type": "int"
+            }
+        }
+    },
     "chatListClearFiltersTooltip": "Clear filters",
     "chatListFavouritesPinnedHint": "Favourites are pinned to the top",
     "chatListFavouriteTooltip": "Favourite",
@@ -877,6 +904,16 @@
     "chatListManualOrderTooltip": "Drag rooms to set a custom order",
     "chatListMarkedUnreadTooltip": "Marked as unread",
     "chatListMentionedTooltip": "You were mentioned",
+    "chatListMentionsCountMany": "{count} mentions",
+    "@chatListMentionsCountMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListMentionsCountOne": "1 mention",
     "chatListMentionsHighlightedHint": "Mentions are highlighted",
     "chatListMentionsOnlySubtitle": "Notify only when you're @mentioned",
     "chatListMoveToFolderTitle": "Move to folder",
@@ -890,6 +927,15 @@
     "chatListNewSpaceMenuItem": "New Space",
     "chatListNoMatchingUsers": "No matching users found",
     "chatListNoPendingInvites": "No pending invites",
+    "chatListNoRoomsMatch": "No rooms match \"{query}\"",
+    "@chatListNoRoomsMatch": {
+        "type": "String",
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
     "chatListNoRoomsYet": "No rooms yet — join one from the directory",
     "chatListNoSpacesYet": "No spaces yet",
     "chatListOpenChatTooltip": "Open chat",
@@ -899,10 +945,75 @@
     "chatListPushUnavailableBody": "No push service (e.g. ntfy, Gotify) was found on this device. BareChat still checks for new messages while it is running.",
     "chatListRealtimeSyncTooltip": "Rooms update in real time while syncing",
     "chatListRestrictedBadge": "Restricted",
+    "chatListRoomsCountMany": "{count} rooms",
+    "@chatListRoomsCountMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListRoomsCountOne": "1 room",
+    "chatListRoomsFavouritesSuffixMany": "{count} favs",
+    "@chatListRoomsFavouritesSuffixMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListRoomsFavouritesSuffixOne": "1 fav",
+    "chatListRoomsMatchingMany": "{count} rooms match \"{query}\"",
+    "@chatListRoomsMatchingMany": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListRoomsMatchingOne": "1 room matches \"{query}\"",
+    "@chatListRoomsMatchingOne": {
+        "type": "String",
+        "placeholders": {
+            "query": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListRoomsUnreadSummary": "{count} rooms · {unread} unread",
+    "@chatListRoomsUnreadSummary": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "unread": {
+                "type": "int"
+            }
+        }
+    },
     "chatListSearchByNameHint": "Search by name or @user:server.org",
     "chatListSearchChatsTooltip": "Search chats (Ctrl+F)",
     "chatListSearchHint": "Search finds rooms and messages — long-press a chat to mute it or mark it unread.",
     "chatListSearchRoomsHint": "Search rooms…",
+    "chatListShowingRoomsOfTotal": "Showing {count} of {total} rooms",
+    "@chatListShowingRoomsOfTotal": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
     "chatListSomeoneTypingTooltip": "Someone is typing",
     "chatListSpacesCollapsedHint": "Spaces collapsed — tap ⌃ above to expand.",
     "chatListSpacesEmptyHint": "Spaces you join will appear here.",
@@ -3548,6 +3659,11 @@
     "loginEnterHomeserverFirst": "Enter a homeserver on the login screen first",
     "loginEnterHomeserverUrl": "Enter homeserver URL",
     "loginEnterHomeserverUrlAndEmail": "Enter homeserver URL and email",
+    "loginErrorTimeout": "The homeserver took too long to answer. Check the address and try again.",
+    "loginErrorUnreachable": "Could not reach the homeserver. Check the address and your connection.",
+    "loginErrorWrongPassword": "Wrong password — please try again",
+    "loginErrorSessionExpired": "Session expired — please sign in again",
+    "loginErrorUnknown": "Something went wrong. Check the address and try again.",
     "loginEnterPassphrase": "Enter the passphrase",
     "loginEnterSmsCodeAboveRetry": "Enter the SMS verification code above and try again.",
     "loginEnterValidServerUrl": "Enter a valid server URL",
@@ -5787,7 +5903,6 @@
     "userSettingsBackendConnectedTooltip": "Whether the backend is connected",
     "userSettingsChangePin": "Change PIN",
     "userSettingsChangeYourMatrixPassword": "Change your Matrix account password",
-    "userSettingsChangesSyncToDevices": "Changes sync to all your devices.",
     "userSettingsConfirmPassphrase": "Confirm passphrase",
     "userSettingsCopyUserIdSemantics": "Copy user ID: {userId}",
     "@userSettingsCopyUserIdSemantics": {
@@ -5823,6 +5938,8 @@
     "userSettingsDisable": "Disable",
     "userSettingsDisableAppLockConfirm": "Your PIN will be removed. You can set app lock up again anytime.",
     "userSettingsDisplayNameFetchFailed": "Could not load your current display name from the server — this field may be blank even if a name is set",
+    "userSettingsDisplayNameFetchTimedOut": "The homeserver did not answer in time, so the name was not loaded — a name may be set. Try again in a moment.",
+    "userSettingsProfileLoadFailed": "Your profile could not be loaded. Check your connection and try again.",
     "userSettingsDisplayNameIsPublic": "Display name is public.",
     "userSettingsDisplayNameLabel": "Display Name",
     "userSettingsDisplayNamePublicInRooms": "Your display name is public in rooms.",
@@ -5915,15 +6032,6 @@
     "userSettingsSetADisplayName": "Set a display name",
     "userSettingsShowPassword": "Show password",
     "userSettingsShowPasswords": "Show passwords",
-    "userSettingsSignedInAs": "Signed in as {userId}",
-    "@userSettingsSignedInAs": {
-        "type": "String",
-        "placeholders": {
-            "userId": {
-                "type": "String"
-            }
-        }
-    },
     "userSettingsSigningOutExplanation": "Signing out removes the account from this device and keeps your rooms synced — you can sign back in anytime.",
     "userSettingsSsoDeleteExplanation": "This account signs in with single sign-on and has no password. Complete sign-on again in your browser to confirm the deletion, then come back and tap Continue.",
     "userSettingsSwitchAccount": "Switch account",
@@ -5967,7 +6075,6 @@
     "userSettingsYourAccountsTooltip": "Your accounts",
     "userSettingsYourDisplayNameHint": "Your display name",
     "userSettingsYourProfilePicture": "Your profile picture",
-    "userSettingsYourPublicName": "Your public name",
     "userSettingsYourPublicProfile": "Your public profile",
     "userSpecificNotificationSettings": "User specific notification settings",
     "users": "Users",
@@ -6430,6 +6537,7 @@
         }
     },
     "chatInputStopRecordingTooltip": "Stop recording",
+    "chatInputFormatMenuTooltip": "Formatting",
     "chatInputFormatBoldTooltip": "Bold",
     "chatInputFormatItalicTooltip": "Italic",
     "chatInputFormatQuoteTooltip": "Quote",

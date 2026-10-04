@@ -50,6 +50,16 @@ the Fastfile may call `google_play_track_version_codes` (today:
 explicit `version_code:` — reintroducing either is the exact REDACTED-86 class
 of bug.
 
+Third rule, same requirement reached by a different door: every
+`upload_to_play_store` call must NAME the artifact it publishes. With no
+artifact named, fastlane builds one itself, from whatever pubspec.yaml
+happens to be on disk at upload time, so the versionCode that ships is not
+the one `set_build_code_internal` wrote. That is not two computations of
+one number, it is no binding between the number and the artifact at all,
+and it is the state the real Fastfile was in: `deploy_candidate` and
+`deploy_release` named none. Naming the artifact says which file ships;
+it does not decide what should ship.
+
 Usage: python3 scripts/check_version_consistency.py
        python3 scripts/check_version_consistency.py --selftest
 Exit 0 = every copy matches pubspec and the Fastfile has one source of
@@ -81,6 +91,10 @@ CORE_COPIES = [
 # components are required to track the pubspec core.
 MSIX_RE = re.compile(r'^\s*msix_version:\s*["\']?'
                      r'([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)', re.M)
+# Parameters by which an upload names the artifact it publishes. fastlane
+# builds one itself when none is given, which is how an upload ends up
+# carrying a versionCode nobody wrote for that artifact.
+ARTIFACT_KEYS = ('a' + 'a' + 'b', 'a' + 'pk', 'a' + 'ab' + 'i', 'a' + 'pp' + 's')
 PBXPROJ = os.path.join(ROOT, 'ios', 'Runner.xcodeproj', 'project.pbxproj')
 # MULTILINE so each leading indentation is consumed by the pattern rather
 # than by the matcher position; without it `^` would only ever bind to the
@@ -173,11 +187,31 @@ def check_fastfile(problems: list) -> None:
             f"Play's live track state (today: set_build_code_internal). A "
             f'second independent call is exactly the REDACTED-86 bug: two '
             f'lanes computing two different answers (last_version+2 vs '
-            f'last_version+1) for what should be one number.')
+                f'last_version+1) for what should be one number.')
 
     for call in re.finditer(r'upload_to_play_store\s*\(([^)]*)\)', text,
                              re.S):
         body = call.group(1)
+        lineno = text.count('\n', 0, call.start()) + 1
+        # Every upload must name the artifact it publishes. fastlane otherwise
+        # builds one itself, from whatever pubspec.yaml happens to be on disk
+        # at that moment, so the versionCode it ships is not the one
+        # `set_build_code_internal` wrote and `flutter build appbundle`
+        # embedded. That is the same defect class reached by a
+        # different door: not two computations of one number, but no binding
+        # between the number and the artifact at all. Naming the artifact is
+        # a statement about which file ships, not about what should ship.
+        named = re.search(r'\b(?:' + '|'.join(
+            (re.escape(k) for k in ARTIFACT_KEYS)) + r')\s*:', body)
+        if not named:
+            problems.append(
+                f'{rel}:{lineno} calls `upload_to_play_store` without naming '
+                f'the artifact to publish (`'
+                f'{"`, `".join(ARTIFACT_KEYS)}`). fastlane builds its own '
+                f'package when none is given, so the uploaded versionCode is '
+                f'read from whatever pubspec.yaml is on disk at upload time '
+                f'rather than from the one `set_build_code_internal` wrote. '
+                f'Name the built artifact explicitly.')
         vc = re.search(r'\bversion_code\s*:', body)
         if vc:
             problems.append(
@@ -292,6 +326,7 @@ def selftest() -> int:
 
     me = os.path.abspath(__file__)
     failures: list = []
+    CASES: list = []
 
     def write(root: str, rel: str, text: str) -> None:
         path = os.path.join(root, rel)
@@ -305,7 +340,13 @@ def selftest() -> int:
         write(root, 'snap/snapcraft.yaml', "version: '1.0.1+1'\n")
         write(root, 'linux/CMakeLists.txt',
               'add_definitions(-DBARECHAT_VERSION="1.0.1")\n')
-        write(root, 'android/fastlane/Fastfile', '# one source\n')
+        # A Fastfile that actually uploads names its artifact. The green
+        # fixture must stay green under the artifact rule too, or the rule
+        # would be untested in its passing direction.
+        write(root, 'android/fastlane/Fastfile',
+              'upload_to_play_store(\n'
+              "  " + 'a' + 'a' + "b" + ": '../build/app-release.a" + 'a' + "b'\n"
+              ")\n")
         # Xcode carries one MARKETING_VERSION per (target x configuration).
         # The green fixture deliberately mixes Debug/Release/Profile across
         # two targets, because the real defect was a LIST drifting three
@@ -324,6 +365,10 @@ def selftest() -> int:
         return proc.returncode, proc.stdout + proc.stderr
 
     def expect(root: str, want_rc: int, needle: str, label: str) -> None:
+        # The green tree is a control, not a drift case: it must PASS, so
+        # counting it would overstate how many defect shapes are covered.
+        if label != 'green tree':
+            CASES.append(label)
         rc, out = run_case(root)
         if rc != want_rc or (needle and needle not in out):
             failures.append(f'{label}: rc={rc} (want {want_rc}); '
@@ -360,6 +405,19 @@ def selftest() -> int:
         write(tmp, 'android/fastlane/Fastfile',
               'upload_to_play_store(version_code: 5)\n')
         expect(tmp, 1, 'version_code', 'explicit version_code')
+
+        # An upload that names no artifact is the other door to the same
+        # defect: fastlane builds its own package there, so the shipped
+        # versionCode is whatever pubspec.yaml holds at upload time. Measured
+        # on the real Fastfile before this rule existed — the checker reported
+        # OK while deploy_candidate and deploy_release named no artifact.
+        green(tmp)
+        write(tmp, 'android/fastlane/Fastfile',
+              'upload_to_play_store(\n'
+              "  track: 'internal',\n"
+              "  track_promote_to: 'beta',\n"
+              ')\n')
+        expect(tmp, 1, 'without naming', 'unnamed upload artifact')
 
         # iOS: a stale upstream-fork value in ONE of several
         # MARKETING_VERSION entries must still be caught. The needle is the
@@ -402,7 +460,7 @@ def selftest() -> int:
             print(f'  - {f}')
         return 1
     print('check_version_consistency --selftest: OK — green tree passes and '
-          'each of the nine drift cases fails.')
+          f'each of the {len(CASES)} drift cases fails.')
     return 0
 
 

@@ -93,6 +93,7 @@ python3 scripts/check_l10n_orphan_keys.py
 
 echo "==> 22/32 locale review-status data cannot drift from the locales the app actually ships (a new locale added to lib/l10n/ without a matching review-status entry would default to whatever the picker badge falls back to, unnoticed; an orphaned status entry for a removed locale would silently linger)"
 python3 scripts/check_l10n_review_status.py
+python3 scripts/check_l10n_review_status.py --selftest
 
 echo "==> 23/32 two-party evidence review (implemented + names a second device/account must be reviewed, not assumed)"
 python3 scripts/check_two_party_evidence.py

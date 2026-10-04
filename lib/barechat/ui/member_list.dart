@@ -457,7 +457,7 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
               Navigator.pop(context);
               if (dmId != null) {
                 // ignore: use_build_context_synchronously
-                context.push('/bc/rooms/$dmId');
+                context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
               }
             }),
           ListTile(leading: const Icon(Icons.copy), title: Text(l10n.memberListCopyUserId),

@@ -196,6 +196,19 @@ void main() {
       await sendComposerText(tester, '/alias h help');
       expect(find.text('Alias /h saved'), findsOneWidget);
 
+      // Clear the confirmation SnackBar before sending the next command —
+      // the same idiom the '/unalias' test below already uses. A Material
+      // SnackBar floats at the bottom of the screen, over body content, which
+      // is where the composer is, so a blind `tap(find.byIcon(Icons.send))`
+      // lands on the SnackBar instead of the button. That overlap used to be
+      // invisible: with two permanent toolbar rows under the input the send
+      // button sat above the SnackBar's band. With the composer one row
+      // shorter it does not, and the second command would never be sent — for
+      // a user too, who cannot tap through a SnackBar.
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+          .clearSnackBars();
+      await pumpSettledAndDrain(tester);
+
       await sendComposerText(tester, '/h');
       expect(find.text('Slash Commands'), findsOneWidget,
           reason: 'typing the alias must expand to /help and actually open the sheet, '
@@ -260,6 +273,11 @@ void main() {
       await pumpAndDrain(tester, const Duration(milliseconds: 500));
 
       await sendComposerText(tester, '/alias h help');
+      // Same reason as above: the "Alias /h saved" SnackBar covers the send
+      // button until it is gone.
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
+          .clearSnackBars();
+      await pumpSettledAndDrain(tester);
       await sendComposerText(tester, '/alias');
       expect(find.text('/h → /help'), findsOneWidget);
     });
