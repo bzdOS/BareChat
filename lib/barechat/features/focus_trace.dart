@@ -22,10 +22,22 @@
 //   focusTrace t=<ms since install> node=<label> focus=<true|false>
 //              primary=<true|false>
 //
-// A tap into an unfocused field therefore prints TWO lines: the node that lost
-// focus with focus=false, then the tapped node with focus=true. A tap into the
-// field that already has focus prints ONE line. No line at all means no focus
-// change happened, which is itself the answer.
+// How many lines a tap prints depends on whether the tree already holds focus,
+// and both numbers are measured — a widget test and a running app agree once
+// they are compared like for like:
+//
+//   * the FIRST focus in a fresh tree prints THREE: the framework's own scope
+//     chain (root focus scope, then the enclosing scope), then the field last.
+//     A widget test sees this on its first tap because nothing holds focus yet.
+//   * a tap into an unfocused field while something already holds focus prints
+//     ONE — the field alone. A running app shows this, and it is the common
+//     case.
+//   * a tap into the field that ALREADY holds focus prints NONE: the focus
+//     manager's state did not change. Silence here is an answer, not a dead
+//     tracer.
+//
+// The listener reports the manager's view of the primary focus rather than the
+// node that moved, which is why the scope lines appear at all.
 //
 // Nodes are named by [FocusNode.debugLabel]. A node without one prints as
 // `unlabelled`, and that is the honest reading — not a bug in the tracer.

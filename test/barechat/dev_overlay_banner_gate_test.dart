@@ -18,6 +18,7 @@
 // against the gate rather than against a rendered frame so they need no device
 // and no pixels.
 import 'package:barechat/barechat/features/dev_overlay.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,6 +101,51 @@ void main() {
     await DevOverlay.load();
 
     expect(DevOverlay.allowed, DevOverlay.allowedByDefault);
+  });
+
+  test('a channel that throws is reported, not swallowed', () async {
+    // Falling back to the compile-time default is the right answer when the
+    // channel fails. What was missing is any sign that it happened: a capture
+    // showing the ribbon standing cannot tell "the platform said no" from
+    // "the platform never answered", so the next device measurement had
+    // nothing to read. This pins the line that tells the two apart.
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      throw PlatformException(code: 'CHANNEL_DEAD');
+    });
+    final logged = <String>[];
+    final realPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) =>
+        logged.add(message ?? '');
+    addTearDown(() => debugPrint = realPrint);
+
+    await DevOverlay.load();
+
+    debugPrint = realPrint;
+    expect(DevOverlay.allowed, DevOverlay.allowedByDefault,
+        reason: 'the fallback still has to happen');
+    expect(
+      logged.where((line) => line.contains('DevOverlay')).join('\n'),
+      contains('CHANNEL_DEAD'),
+      reason: 'the swallowed exception has to name itself in the log, or the '
+          'next capture cannot say where the chain broke: $logged',
+    );
+  });
+
+  test('an absent plugin is reported too', () async {
+    messenger.setMockMethodCallHandler(channel, null);
+    final logged = <String>[];
+    final realPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) =>
+        logged.add(message ?? '');
+    addTearDown(() => debugPrint = realPrint);
+
+    await DevOverlay.load();
+
+    debugPrint = realPrint;
+    expect(logged.where((line) => line.contains('DevOverlay')).join('\n'),
+        contains('no platform implementation'),
+        reason: 'a build with no implementation at all is the common case on '
+            'the desktop test runs, and it used to be silent: $logged');
   });
 
   test('the release build keeps the gate off whatever the platform answers',

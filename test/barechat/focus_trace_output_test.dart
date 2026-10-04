@@ -5,11 +5,12 @@
 //
 // The Android symptom is a keyboard that opens and is then torn down a couple
 // of hundred milliseconds later, with nothing in the release logcat naming the
-// method that did it. This test is the tracer's own contract: a tap into an
-// unfocused field prints exactly two lines, a tap into the field that already
-// holds focus prints one, and the node's [FocusNode.debugLabel] is what makes
-// the line readable.
-//
+// method that did it. This test is the tracer's own contract, and the contract
+// has two halves that are easy to confuse: the FIRST focus in a fresh tree
+// reports the framework's scope chain as well as the field (three lines), while
+// a tap into another field of a tree that already holds focus reports the field
+// alone (one line) — which is what a running app shows. Both are pinned here so
+// neither is a guess.
 // It runs without a device on purpose. The same tracer is what a debug build
 // prints into logcat on a phone; here it is captured in-process, so the shape
 // of the output is pinned where it can be re-checked in a second, and the
@@ -34,9 +35,7 @@ void main() {
     FocusTrace.testSink = printed.add;
   });
 
-  tearDown(() {
-    FocusTrace.resetForTest();
-  });
+  tearDown(FocusTrace.resetForTest);
 
   Future<void> pumpTwoFields(WidgetTester tester) async {
     FocusTrace.install();
@@ -77,6 +76,36 @@ void main() {
       // ignore: avoid_print
       print('TRACE-SHAPE $line');
     }
+  });
+
+  testWidgets('a tap into a field after the tree already has focus prints one line',
+      (tester) async {
+    // Reconciled against the device (android, 07:20): on a running app a tap
+    // into an unfocused field prints ONE line. The three-line burst is what the
+    // VERY FIRST focus in a fresh tree produces — the framework's own scope
+    // chain is notified on the way in. This test pins both halves so the
+    // contract is not a guess: first focus reports the chain, later focus
+    // reports the field alone.
+    await pumpTwoFields(tester);
+
+    // First focus: the chain plus the field.
+    await tester.tap(find.byType(TextField).first);
+    await tester.pump();
+    expect(printed.where((l) => l.startsWith('focusTrace')).length, 3,
+        reason: 'the first focus in a fresh tree also reports the scope '
+            'chain — got: $printed');
+    printed.clear();
+
+    // Second focus, same tree: the field alone.
+    await tester.tap(find.byType(TextField).last);
+    await tester.pump();
+
+    final lines = printed.where((l) => l.startsWith('focusTrace')).toList();
+    expect(lines.length, 1,
+        reason: 'once something in the tree holds focus, a tap into another '
+            'field is ONE notification — this is what the device shows: '
+            '$lines');
+    expect(lines.single, contains('node=login_password_field'));
   });
 
   testWidgets('a tap into the field that already has focus prints nothing',

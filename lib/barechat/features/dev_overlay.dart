@@ -99,10 +99,17 @@ class DevOverlay {
           _listenable.value = fromPlatform;
           return;
         }
-      } on PlatformException {
-        // Fall through to the compile-time switch below.
-      } on MissingPluginException {
-        // Fall through to the compile-time switch below.
+      } on PlatformException catch (e) {
+        // Falling through is the right behaviour and staying quiet about it is
+        // not: a channel that cannot answer and a channel that answers
+        // "no" look identical from the frame, and a capture that shows the
+        // ribbon standing tells nobody which of the two happened. One line
+        // here is what separates them in the next device measurement.
+        debugPrint('DevOverlay: platform did not answer (${e.code}), '
+            'using the compile-time default');
+      } on MissingPluginException catch (e) {
+        debugPrint('DevOverlay: no platform implementation here (${e.message}), '
+            'using the compile-time default');
       }
     }
     _allowed = allowedByDefault;
