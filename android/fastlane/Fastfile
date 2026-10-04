@@ -56,8 +56,12 @@ platform :android do
   end
 
   lane :deploy_candidate do
+    # REQ-BUILD-003: name the artifact explicitly. Without it fastlane builds
+    # its own package from whatever pubspec.yaml is on disk at upload time, so
+    # the versionCode that ships is not the one set_build_code_internal wrote.
     upload_to_play_store(
       track: 'internal',
+      aab: '../build/app/outputs/bundle/release/app-release.aab',
       track_promote_to: "beta",
       deactivate_on_promote: false,
       skip_upload_changelogs: true,
@@ -65,8 +69,12 @@ platform :android do
   end
 
   lane :deploy_release do
+    # REQ-BUILD-003: same binding as deploy_candidate — this lane promotes to
+    # production, so an artifact fastlane built for itself is the last place a
+    # version drift could ship unnoticed.
     upload_to_play_store(
       track: 'internal',
+      aab: '../build/app/outputs/bundle/release/app-release.aab',
       track_promote_to: "production",
       deactivate_on_promote: false,
       skip_upload_changelogs: true,

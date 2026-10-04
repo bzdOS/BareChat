@@ -502,6 +502,23 @@ modules:
     sources:
       - type: dir
         path: ..
+        # The repository root is copied whole, and without this list it copies
+        # the build machine's leftovers too. Measured on this tree before the
+        # skip list existed: the copy alone reached 54.7 GB in 29 minutes with
+        # no compiler running (the process sat in folio_wait_bit_commo), and
+        # the builder's own working directory -- .flatpak-builder, which lives
+        # inside this same root -- was copied into itself, so the growth fed
+        # itself. The entries below are what that copy never needed.
+        skip:
+          - .flatpak-builder
+          - .bundles
+          - .dart_tool
+          - .git
+          - .testdata
+          - .wt-*
+          - artifacts
+          - build
+          - native/target
       # The prebuilt super_native_extensions library and its signature, as
       # published for crate hash e150673d77a4fd6654b60843c3cbb22d (the hash is
       # part of the upstream URL, so this pair is only valid for that exact

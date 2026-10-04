@@ -15,11 +15,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/features/android_photo_picker.dart';
+import 'package:barechat/barechat/features/focus_trace.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
 import 'package:barechat/barechat/features/call_ringtone.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
@@ -119,6 +121,11 @@ void main(List<String> args) async {
   // picker use, so it belongs this early rather than alongside the
   // AppState()-dependent setup further down.
   enableAndroidPhotoPicker();
+  // Focus trace: prints one line per focus change in debug builds, so a
+  // keyboard that opens and closes again can be traced back to the node that
+  // moved. No-op in release. See lib/barechat/features/focus_trace.dart for
+  // why this lives in Dart and not in the Activity.
+  FocusTrace.install();
   // Build provenance, first line in the log: see lib/config/build_info.dart
   // for why (a device pass once spent a long stretch debugging a stale
   // binary, with nothing available to reveal that it was stale).
@@ -243,6 +250,13 @@ void main(List<String> args) async {
   AppState().addListener(() {
     ScreenSecurity.apply(AppState().boolOf('hideRecentsPreview'));
   });
+
+  // Read the build-time switch that decides whether the accessibility overlay
+  // is in the tree at all, before the first frame builds anything: an audit
+  // capture is taken from a debug build, and without this the overlay lands in
+  // the frame on top of the composer. One channel call on launch, cached in
+  // DevOverlay; see lib/barechat/features/dev_overlay.dart.
+  await DevOverlay.load();
 
   // REQ-THEME-028 (#56): once "Transparent navigation bar (Android)" is on,
   // actually request edge-to-edge SystemUiMode so content genuinely draws

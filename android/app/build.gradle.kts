@@ -43,6 +43,18 @@ val splitPerAbiRequested: Boolean = listOf("split-per-abi", "splitPerAbi")
 val screenCaptureAllowed: Boolean =
     providers.gradleProperty("barechat.screenCapture").orNull?.toBoolean() ?: false
 
+// UX-audit switch: the accessibility FABs and the DEBUG ribbon are a
+// developer tool, but the audit captures them in the frame, where they sit on
+// top of the composer and the send button. Same shape as the capture switch
+// above: a gradle property read at configuration time and handed to the app as
+// a compile-time constant, no runtime surface. A debug build that has to be
+// photographed passes `-Pbarechat.devOverlay=false`; the profile and release
+// build types pin it to a literal false a few blocks below, so no property can
+// put the overlay into a build that is not debug -- and not into the profile
+// builds the audit photographs on Android.
+val devOverlayAllowed: Boolean =
+    providers.gradleProperty("barechat.devOverlay").orNull?.toBoolean() ?: true
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4") // For flutter_local_notifications // Workaround for: https://github.com/MaikuB/flutter_local_notifications/issues/2286
     implementation("androidx.core:core-ktx:1.17.0") // For Android Auto
@@ -155,6 +167,9 @@ android {
         // (see `screenCaptureAllowed` above). Every build type inherits this,
         // and `release` overrides it to false two blocks below.
         buildConfigField("boolean", "SCREEN_CAPTURE_ALLOWED", screenCaptureAllowed.toString())
+        // See `devOverlayAllowed` above; the release block overrides it to a
+        // literal false.
+        buildConfigField("boolean", "DEV_OVERLAY_ALLOWED", devOverlayAllowed.toString())
         if (!splitPerAbiRequested) {
             ndk { // Workaround for https://github.com/flutter/flutter/issues/162153#issuecomment-2612443642
                 // Only when no ABI split is requested — see `splitPerAbiRequested`
@@ -210,6 +225,36 @@ android {
             // entry or a channel message. MainActivity.kt only clears the flag
             // when this constant is true, which here it cannot be.
             buildConfigField("boolean", "SCREEN_CAPTURE_ALLOWED", "false")
+            // The accessibility overlay never ships: the constant is a literal
+            // false here regardless of `-Pbarechat.devOverlay`, so a release
+            // build cannot carry the FABs or the DEBUG ribbon no matter how it
+            // was invoked. See dev_overlay_release_guard_test.dart, which fails
+            // if that override is ever removed.
+            buildConfigField("boolean", "DEV_OVERLAY_ALLOWED", "false")
+        }
+        // Measured on this file before this block existed:
+        //   ./gradlew :app:generateProfileBuildConfig --offline
+        //     -> profile/im/barechat/BuildConfig.java: DEV_OVERLAY_ALLOWED = true
+        // `defaultConfig` sets the constant from the property and only `release`
+        // overrode it, so an Android PROFILE build drew the DEBUG ribbon and the
+        // accessibility FABs -- and profile is exactly what the UX audit
+        // photographs on Android, which is the frames this whole switch exists
+        // to keep clean. Every other platform already hid it there: the Dart
+        // default for a build with no `--dart-define` is `kDebugMode`, which is
+        // false for profile. So the two disagreed, and only Android had the
+        // developer tool in its audit frames.
+        //
+        // The pin is a literal false, like release's: `-Pbarechat.devOverlay`
+        // reaches debug, where the overlay is a tool the audit may want, and
+        // reaches nothing else.
+        // `getByName("profile")`, not a bare `profile {` and not
+        // `create("profile")`: the Android plugin already creates a build type
+        // of that name (both were measured — rc=1: "Expression 'profile'
+        // cannot be invoked as a function", then "Cannot add a BuildType with
+        // name 'profile' as a BuildType with that name already exists"), so
+        // this has to configure the existing one.
+        getByName("profile") {
+            buildConfigField("boolean", "DEV_OVERLAY_ALLOWED", "false")
         }
     }
 

@@ -174,6 +174,12 @@ class ChatController extends ChangeNotifier {
       final before = events.length;
       events = mergeIncomingEvents(events, room.newEvents);
       final eventsChanged = events.length != before;
+      // The server handed over only the tail of this room's timeline
+      // (`limited: true`) and said where the rest starts (`prev_batch`). The
+      // model carries both; without taking them here the room would show the
+      // tail it was given as if it were the whole history, and nothing would
+      // ever ask for the messages that were left out.
+      if (room.limited) unawaited(_backfillFromSync(room.prevBatch));
       // REQ-CHAT-064/065: every sync tick is also this app's own signal to
       // re-check what the backend's durable send queue still has pending —
       // see _reconcilePendingSends's own doc comment for why this can't
@@ -564,6 +570,29 @@ class ChatController extends ChangeNotifier {
       debugPrint('Failed to load tombstone state: $e');
     }
   }
+
+  /// Completes a room the server capped: pages the missing history once,
+  /// starting from the `prev_batch` the sync carried.
+  ///
+  /// Seeding [nextToken] before the call is deliberate — `loadMessages` reads
+  /// it to decide whether it is replacing the timeline or appending to it, and
+  /// the right answer here is append: the tail is already on screen.
+  ///
+  /// Guarded by [_backfillingFromSync] because a sync tick repeats every ~35
+  /// seconds and would otherwise start the same fetch again each time, with
+  /// the page replacing nothing and the token drifting.
+  Future<void> _backfillFromSync(String? prevBatch) async {
+    if (_backfillingFromSync || prevBatch == null || prevBatch.isEmpty) return;
+    _backfillingFromSync = true;
+    try {
+      nextToken = prevBatch;
+      await loadMessages();
+    } finally {
+      _backfillingFromSync = false;
+    }
+  }
+
+  bool _backfillingFromSync = false;
 
   Future<void> loadMessages() async {
     try {

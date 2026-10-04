@@ -674,6 +674,7 @@ String convertMarkdownTables(String text) {
 Widget hideValueFromSemantics({
   String? label,
   FocusNode? tapFocuses,
+  ValueChanged<String>? setText,
   required Widget child,
 }) {
   // The wrapper is the field's ONLY node in the platform tree (the child is
@@ -688,7 +689,7 @@ Widget hideValueFromSemantics({
   // real: it appears, it is focusable, and activating it forwards focus to the
   // field. The VALUE stays hidden, which is the whole point of this helper —
   // `label` is announced, the current text never is.
-  return Semantics(
+  Widget buildNode() => Semantics(
     container: true,
     excludeSemantics: true,
     textField: true,
@@ -696,7 +697,28 @@ Widget hideValueFromSemantics({
     focusable: tapFocuses != null,
     focused: tapFocuses?.hasFocus ?? false,
     onTap: tapFocuses == null ? null : () => tapFocuses.requestFocus(),
+    // A text field node that cannot be SET is a node automation has to drive
+    // blind: `uiautomator`, a screen reader and `scripts/devctl.py set-text`
+    // all deliver new text through this action. Without it the node looked
+    // like a field and silently refused input. Handing the text to the
+    // caller's [setText] keeps the write path identical to typing, and keeps
+    // the value out of the tree as well: the child that would report it is
+    // the one excluded above, so nothing written here is ever read back out.
+    onSetText: setText,
     child: child,
+  );
+
+  // `focused` is a snapshot, and a tap on a device changes the FocusNode
+  // WITHOUT rebuilding the screen around it — so a snapshot taken when the
+  // node was built says "not focused" forever, and the one node that is
+  // supposed to report which field is being typed into goes stale the
+  // moment the user touches it. Rebuilding the wrapper from the FocusNode's
+  // own notifications keeps the flag equal to the real focus state in both
+  // directions, and costs nothing when the field is not being edited.
+  if (tapFocuses == null) return buildNode();
+  return ListenableBuilder(
+    listenable: tapFocuses,
+    builder: (context, _) => buildNode(),
   );
 }
 
@@ -758,6 +780,66 @@ String friendlyError(Object e) {
   if (s.contains('SocketException') || s.contains('HandshakeException')) return 'Network error — check your connection';
   if (s.contains('timeout')) return 'Request timed out';
   return s;
+}
+
+/// The login screen's version of [friendlyError], and the reason it exists
+/// separately.
+///
+/// A homeserver-discovery timeout reached the banner as the raw exception.
+/// Measured, not guessed: the native side bounds discovery with
+/// `tokio::time::timeout(20s)` and fails it as `Timed out contacting the
+/// homeserver` (native/barechat_core/src/lib.rs), the FFI job wrapper then
+/// rethrows `Exception('Discover homeserver failed: <that text>')`, and
+/// [friendlyError] matches the substring `timeout` — which "Timed out" does
+/// not contain. So every discover timeout fell through to the final `return s`
+/// and the banner rendered `Exception: Discover homeserver failed: Timed out
+/// contacting the homeserver` in front of a user, in every locale.
+///
+/// Three properties this function must keep:
+///
+///   * no raw text reaches the banner — the last arm is a generic localized
+///     sentence, so an unmapped backend error can never print itself;
+///   * the word "Exception" never reaches the banner — it is an implementation
+///     detail of how the FFI layer rethrows, and on this screen it read as
+///     though the app had broken;
+///   * the raw text still goes somewhere a maintainer can read it, which is
+///     what the `debugPrint` below is for. The code goes to the log, not to
+///     the UI.
+String loginErrorText(L10n l10n, Object e) {
+  final s = e.toString();
+  final lower = s.toLowerCase();
+  // Logged for every failure, localized or not: this is the only place the
+  // backend's own wording survives, and a maintainer reading a bug report is
+  // the one who needs it.
+  debugPrint('barechat: login failed: $s');
+  if (lower.contains('m_forbidden')) {
+    // Same carve-out as friendlyError: in a login flow M_FORBIDDEN is almost
+    // always a wrong password, and the fix for that is to type it again,
+    // not to go looking for a permission.
+    final isLogin = lower.contains('login') ||
+        lower.contains('password') ||
+        lower.contains('auth');
+    return isLogin ? l10n.loginErrorWrongPassword : l10n.loginErrorUnknown;
+  }
+  if (lower.contains('m_unknown_token')) {
+    return l10n.loginErrorSessionExpired;
+  }
+  // "timeout" alone missed this entirely — see the doc comment. "timed out"
+  // is what the native bound actually says, and `contains` on the lowered
+  // string covers both spellings plus the FFI wrapper's own "timed out".
+  if (lower.contains('timeout') || lower.contains('timed out')) {
+    return l10n.loginErrorTimeout;
+  }
+  if (lower.contains('socketexception') ||
+      lower.contains('handshakeexception') ||
+      lower.contains('connection refused') ||
+      lower.contains('connect error') ||
+      lower.contains('dns error') ||
+      lower.contains('network is unreachable') ||
+      lower.contains('failed to lookup address')) {
+    return l10n.loginErrorUnreachable;
+  }
+  return l10n.loginErrorUnknown;
 }
 
 /// REQ-CHAT-050: maps a cancelled interactive-verification flow's `reason`

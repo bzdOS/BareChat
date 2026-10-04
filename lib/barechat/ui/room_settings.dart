@@ -800,13 +800,41 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     final l10n = L10n.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Semantics(header: true, child: Text(l10n.roomSettingsTitle))),
+      appBar: AppBar(
+        // REQ-THEME-037 (desktop audit): the implicit back button arrived as a
+        // node with an action and NO name at all -- measured [8,16][48,56],
+        // actions=tap,focus, label empty -- which is invisible to a screen
+        // reader and unreachable to anything that navigates by name (a
+        // devctl `activate "back"` found nothing to activate). Named here with
+        // the same shape the app-bar controls use, carrying its own action so
+        // naming it costs nothing.
+        leading: Semantics(
+          button: true,
+          label: l10n.back,
+          tooltip: l10n.back,
+          onTap: () => Navigator.of(context).maybePop(),
+          excludeSemantics: true,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: l10n.back,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        title: Semantics(header: true, child: Text(l10n.roomSettingsTitle)),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(child: Text(l10n.errorWithMessage(_error!)))
               : ListView(
-                  padding: const EdgeInsets.all(16),
+                  // REQ-THEME-037 (desktop audit, corrected): this list was
+                  // never unreachable -- measured, its scroll extent is 1770px
+                  // in a 648px viewport and one scroll action brings the last
+                  // button fully into view. What was wrong is that the last
+                  // control comes to REST exactly on the viewport edge, half
+                  // clipped, so it reads as cut off until you scroll. The
+                  // bottom padding is what lets it come fully into view.
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
                   children: [
                     Center(
                       child: Tooltip(
@@ -1179,7 +1207,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
                       title: Text(l10n.mediaLibraryTitle),
                       subtitle: Text(l10n.roomSettingsPhotosAndVideosShared, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push('/bc/rooms/${widget.roomId}/media'),
+                      onTap: () => context.push(
+                          '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/media'),
                     ),
                     // REQ-ROOM-004: the room-first entry point for adding a
                     // room to a space (space_browser.dart's own page is the
@@ -1279,7 +1308,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
                       // reaching into the nested avatars' long-press
                       // handlers.
                       Semantics(button: true, label: l10n.roomSettingsMembersOpenList(_memberCount), child: Material(type: MaterialType.transparency, child: InkWell(
-                        onTap: () => context.push('/bc/rooms/${widget.roomId}/members'),
+                        onTap: () => context.push(
+                            '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members'),
                         child: ExcludeSemantics(child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

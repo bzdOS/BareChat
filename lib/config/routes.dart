@@ -37,6 +37,51 @@ import 'package:barechat/barechat/ui/video_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+/// The room id a `/bc/rooms/…` navigation actually named, recovered whole.
+///
+/// Measured, task 461: a room id containing `#` arrives at `:roomid`
+/// truncated to the part before it. `#` starts a URI fragment, so
+/// `go('/bc/rooms/!#seed433-decrypt:localhost:localhost')` parses as path
+/// `/bc/rooms/!` + fragment `seed433-decrypt:localhost:localhost` —
+/// `state.pathParameters['roomid']` is then `!`, and everything downstream
+/// (the timeline's `/messages` request, room settings, the media library)
+/// addresses a room called `!`. That is exactly what the audit recorded:
+/// `GET /_matrix/client/v3/rooms/!/messages?dir=b&limit=30` for a room whose
+/// own `/state` requests went out correctly percent-encoded.
+///
+/// The id is not lost — `state.uri` still carries the whole location — so it
+/// is put back together here, once, where the route is resolved. Doing it here
+/// rather than at each `context.go` call site also covers deep links, which
+/// arrive as a URI and never passed through our interpolation. Encoding at the
+/// call sites is still the right thing (`Uri.encodeComponent(roomId)`; two
+/// sites already do), but no call site can fix the half that arrives from
+/// outside.
+///
+/// A genuine fragment on this route would be joined onto the id: the app never
+/// navigates to `/bc/rooms/…` with one, and none of these routes reads one.
+String roomIdFromRoute(GoRouterState state) {
+  final raw = state.pathParameters['roomid'] ?? '';
+  final fragment = state.uri.fragment;
+  if (fragment.isEmpty) return raw;
+  // A query string after a `#` belongs to the FRAGMENT, not to the URI's
+  // query: `…/bc/rooms/!#seed:localhost?event=$evt1` parses with a fragment of
+  // `seed:localhost?event=$evt1`. The id therefore stops at the `?`…
+  return '$raw#${fragment.split('?').first}';
+}
+
+/// A query value from this route, read from the fragment too when one is
+/// present — the tail after a `#` never reaches `uri.queryParameters`, so a
+/// deep link naming both a `#`-bearing room and an event would otherwise lose
+/// the event. See [roomIdFromRoute] for why the fragment can be non-empty.
+String? routeQueryValue(GoRouterState state, String key) {
+  final fromQuery = state.uri.queryParameters[key];
+  if (fromQuery != null) return fromQuery;
+  final fragment = state.uri.fragment;
+  final tail = fragment.contains('?') ? fragment.split('?').last : '';
+  if (tail.isEmpty) return null;
+  return Uri.splitQueryString(tail)[key];
+}
+
 abstract class AppRoutes {
   AppRoutes();
 
@@ -80,7 +125,7 @@ abstract class AppRoutes {
             // deep link/URL launch, not just an in-app `context.go`. See
             // BCChatViewController._maybeJumpToNotificationEvent for where
             // this actually scrolls/highlights.
-            final eventId = state.uri.queryParameters['event'];
+            final eventId = routeQueryValue(state, 'event');
             return MaterialPage(
               // REQ-ROOM-020: the spaces rail (BCSpacesRailShell, its own
               // setting/width gate) wraps AdaptiveChatShell here so both
@@ -94,7 +139,7 @@ abstract class AppRoutes {
                 // AdaptiveChatShell for the breakpoint/setting gate.
                 child: AdaptiveChatShell(
                   chat: BCChatView(
-                    roomId: state.pathParameters['roomid']!,
+                    roomId: roomIdFromRoute(state),
                     initialReplyTo: replyTo is BCEvent ? replyTo : null,
                     initialEventId: eventId != null && eventId.isNotEmpty ? eventId : null,
                   ),
@@ -106,13 +151,13 @@ abstract class AppRoutes {
             GoRoute(
               path: 'settings',
               pageBuilder: (context, state) => MaterialPage(
-                child: BCRoomSettings(roomId: state.pathParameters['roomid']!),
+                child: BCRoomSettings(roomId: roomIdFromRoute(state)),
               ),
             ),
             GoRoute(
               path: 'members',
               pageBuilder: (context, state) => MaterialPage(
-                child: BCMemberList(roomId: state.pathParameters['roomid']!),
+                child: BCMemberList(roomId: roomIdFromRoute(state)),
               ),
             ),
             GoRoute(
@@ -123,14 +168,14 @@ abstract class AppRoutes {
               // BCSpacesRailShell's own doc comment for the shell itself.
               pageBuilder: (context, state) => MaterialPage(
                 child: BCSpacesRailShell(
-                  child: BCMediaLibrary(roomId: state.pathParameters['roomid']!),
+                  child: BCMediaLibrary(roomId: roomIdFromRoute(state)),
                 ),
               ),
             ),
             GoRoute(
               path: 'call',
               pageBuilder: (context, state) {
-                final roomId = state.pathParameters['roomid']!;
+                final roomId = roomIdFromRoute(state);
                 // CallUseCase is an app-wide singleton (see its own doc
                 // comment) — every call site below resolves to the same
                 // instance regardless of what's passed here, but the

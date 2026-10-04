@@ -498,6 +498,14 @@ void main() {
     Finder iconButtonFor(IconData icon) =>
         find.ancestor(of: find.byIcon(icon), matching: find.byType(IconButton));
 
+    // A1: the formatting commands live in a menu whose item type is private to
+    // the widget file, so they are found by predicate rather than byType —
+    // `find.byType` compares the exact runtime type and would not match.
+    Finder formatMenuItem(String label) => find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        );
+
     testWidgets('BCPendingAttachmentBar Edit/Remove buttons meet the 48dp minimum', (tester) async {
       await tester.pumpWidget(MaterialApp(home: Scaffold(
         body: BCPendingAttachmentBar(
@@ -528,7 +536,13 @@ void main() {
       expect(size.height, greaterThanOrEqualTo(minTarget.height));
     });
 
-    testWidgets('formatting toolbar buttons (e.g. Bold) meet the 48dp minimum', (tester) async {
+    // A1: the formatting commands moved from a permanent 48px row under the
+    // input into the menu behind the "Aa" button, so this guarantee is now
+    // measured on the menu rows rather than on six always-visible IconButtons.
+    // The guarantee itself did not change: whatever is tappable has to be at
+    // least 48dp on both axes.
+    testWidgets('formatting commands (e.g. Bold) meet the 48dp minimum in the menu',
+        (tester) async {
       final controller = TextEditingController();
       final focusNode = FocusNode();
       addTearDown(controller.dispose);
@@ -538,32 +552,31 @@ void main() {
         body: BCInputBar(controller: controller, focusNode: focusNode, onSend: () {}, onPickMedia: () {}),
       )));
 
-      final size = tester.getSize(iconButtonFor(Icons.format_bold));
+      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.pumpAndSettle();
+
+      final bold = formatMenuItem('Bold');
+      expect(bold, findsOneWidget,
+          reason: 'the formatting menu must carry the same commands the row did');
+      final size = tester.getSize(bold);
       expect(size.width, greaterThanOrEqualTo(minTarget.width));
       expect(size.height, greaterThanOrEqualTo(minTarget.height));
     });
 
-    // REQ-PLAT-057: the quick-reaction row is the one composer control the
-    // REQ-PLAT-039 sweep above never touched — it is a TextButton styled
-    // with `minimumSize`, not an IconButton with `constraints`, so that
-    // sweep's finder never saw it. It declared `Size(32, 32)` plus
-    // `visualDensity: VisualDensity.compact`, and the compact density also
-    // shrank the outer `_InputPadding` tap box from
-    // kMinInteractiveDimension (48) to 40 — which is why the on-device
-    // accessibility checker measured 40x40 while the source said 32x32.
-    // Measured on the TextButton's own render box (the tappable area), not
-    // the 16px emoji glyph inside it, which is deliberately unchanged.
-    // covers: REQ-PLAT-057
-    testWidgets('quick-reaction emoji buttons meet the 48dp minimum', (tester) async {
+    // REQ-PLAT-057 + A1: the quick-reaction ROW is gone — reacting is a
+    // long-press on a message, where the bubble already offers the same emoji
+    // (message_bubble.dart's `_quickReactions`, sized and measured there).
+    // What this file keeps guarding is the thing that actually mattered about
+    // those controls: nothing tappable in the composer is under 48dp. The
+    // formatting commands are the composer controls that remain reachable
+    // beyond the input row, so they are measured here instead.
+    // covers: REQ-PLAT-057 (moved), REQ-PLAT-039
+    testWidgets('the composer keeps no tappable control under 48dp', (tester) async {
       final controller = TextEditingController();
       final focusNode = FocusNode();
       addTearDown(controller.dispose);
       addTearDown(focusNode.dispose);
 
-      // Wide enough that the row's horizontal SingleChildScrollView
-      // (REQ-THEME-018) does not need to scroll, so every one of the five
-      // buttons is laid out and measurable rather than only the ones
-      // inside the viewport.
       tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -573,24 +586,26 @@ void main() {
         body: BCInputBar(controller: controller, focusNode: focusNode, onSend: () {}, onPickMedia: () {}),
       )));
 
-      const emojis = ['👍', '❤️', '😂', '😮', '🙏'];
-      for (final emoji in emojis) {
-        final button = find.ancestor(
-          of: find.text(emoji),
-          matching: find.byType(TextButton),
-        );
-        expect(button, findsOneWidget, reason: 'no TextButton found for $emoji');
-        final size = tester.getSize(button);
-        expect(size.width, greaterThanOrEqualTo(minTarget.width),
-            reason: '$emoji reaction button is only ${size.width}dp wide');
+      // The emoji row that used to be measured here is asserted absent, so a
+      // future "let's put the reactions back under the input" fails here
+      // rather than quietly returning two rows to the composer's height.
+      expect(find.text('👍'), findsNothing,
+          reason: 'reactions belong to the message, not to the composer');
+
+      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.pumpAndSettle();
+      for (final command in ['Bold', 'Italic', 'Strikethrough', 'Inline code', 'Quote', 'Link']) {
+        final item = formatMenuItem(command);
+        expect(item, findsOneWidget, reason: '$command must stay reachable');
+        final size = tester.getSize(item);
         expect(size.height, greaterThanOrEqualTo(minTarget.height),
-            reason: '$emoji reaction button is only ${size.height}dp tall');
+            reason: '$command row is only ${size.height}dp tall');
+        expect(size.width, greaterThanOrEqualTo(minTarget.width));
       }
 
-      // A dense row by design: raising the tap target must not introduce an
-      // overflow (the row is inside a horizontal scroll view, so this is
-      // the assertion that would catch a vertical clip in the surrounding
-      // Column).
+      // A dense menu by design: raising the tap target must not introduce an
+      // overflow (this is the assertion that would catch a vertical clip in
+      // the menu or the surrounding Column).
       expect(tester.takeException(), isNull);
     });
   });

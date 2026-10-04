@@ -425,11 +425,15 @@ class _BCInputBarState extends State<BCInputBar> {
     super.dispose();
   }
 
-  void _insertReaction(String emoji) {
-    widget.controller.text += emoji;
-    widget.controller.selection = TextSelection.collapsed(offset: widget.controller.text.length);
-    widget.focusNode.requestFocus();
-  }
+  // A1: `_insertReaction` (append an emoji to the draft) went with the
+  // permanent reactions row. Reacting is a long-press on a message, where the
+  // bubble already offers the same five emoji plus the user's frequent ones
+  // (message_bubble.dart's `_quickReactions`), and appending an emoji to a
+  // draft is what the emoji button next to the field is for.
+
+  /// Handle for the formatting menu, so the merged semantics node can open the
+  /// very same menu the visible button opens.
+  final _formatMenuKey = GlobalKey<PopupMenuButtonState<_FmtAction>>();
 
   void _wrapSelection(String left, String right) {
     final ctrl = widget.controller;
@@ -477,11 +481,6 @@ class _BCInputBarState extends State<BCInputBar> {
 
   @override
   Widget build(BuildContext context) {
-    // REQ-THEME-036: resolved once here (not just inside the LayoutBuilder
-    // below) so the formatting toolbar's _fmtBtn calls can pass a real
-    // label/tooltip through l10n instead of the hardcoded English literals
-    // they used before.
-    final l10n = Localizations.of<L10n>(context, L10n);
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -740,7 +739,36 @@ class _BCInputBarState extends State<BCInputBar> {
               }
               return KeyEventResult.ignored;
             },
-            child: TextField(
+            // REQ-PLAT-058: this field's only name came from `hintText`, which
+            // the decorator folds into the field's node while the field is
+            // empty and then drops once anything is typed -- measured here,
+            // not assumed: with the hint alone the node's own label is the hint
+            // while empty and EMPTY again the moment text is entered, which is
+            // exactly the "no name of its own" node the composer was reported
+            // as. `MergeSemantics` + an explicit `Semantics(label:)` keeps this
+            // to ONE node that carries the name in every state (measured: one
+            // text-field node, not two) and keeps the draft as the node's
+            // value with every action -- setText, tap, focus -- intact. The
+            // `Tooltip` is the other half: on a real uiautomator pass a
+            // decoration-supplied label did not reach the node at all while a
+            // tooltip on that same node did, so the name now travels by both
+            // routes rather than one.
+            child: MergeSemantics(
+              child: Semantics(
+                label: widget.captionableAttachment
+                    ? 'Add a caption'
+                    : 'Message',
+                // REQ-PLAT-058 (device pass): the Tooltip on the FIELD is what
+                // put the name somewhere other than the field -- a tooltip
+                // carries its own semantics node, and the uiautomator dump
+                // shows the EditText with an empty content-desc while a
+                // sibling held the name. The name stays on the field's own
+                // node (MergeSemantics + Semantics above); the visual
+                // placeholder below is kept but excluded from semantics,
+                // because that is where the doubled 'Message\nMessage...'
+                // in the dump came from -- label and hint said the same word
+                // and the platform announced it twice.
+                child: TextField(
             controller: widget.controller, focusNode: widget.focusNode,
             textInputAction: TextInputAction.send, maxLines: 5, minLines: 1,
             // REQ-CHAT-043: mirror the timeline's own RTL detection
@@ -791,18 +819,24 @@ class _BCInputBarState extends State<BCInputBar> {
                        buttonItems: items,
                      );
                    },
-            ));
+            ))));
           return Row(children: [
             if (isNarrow)
               Expanded(
                 flex: 1,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: leadingCluster,
+                  child: Row(children: [
+                    leadingCluster,
+                    _formatMenuButton(l10n),
+                  ]),
                 ),
               )
             else
-              leadingCluster,
+              Row(children: [
+                leadingCluster,
+                _formatMenuButton(l10n),
+              ]),
             Expanded(flex: isNarrow ? 2 : 1, child: fieldCore),
           if (widget.onScheduleSend != null) ...[
             const SizedBox(width: 4),
@@ -889,27 +923,14 @@ class _BCInputBarState extends State<BCInputBar> {
           ),
           ]);
         }),
-        if (widget.onVoice != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'Hold to record a voice message.',
-              style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(
-            'Enter to send • Shift+Enter for newline',
-            style: TextStyle(
-              fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
+        // A1: these two lines stood permanently under the input and took two
+        // of the rows the conversation did not have -- on a 1280x800 screen the
+        // feed was already down to ~150px with them present, and both were
+        // hardcoded English so a Russian run showed them untranslated. The
+        // information is not lost, it moved where it is asked for: the mic
+        // button's own tooltip carries the recording hint, and the send
+        // shortcut is documented once in the composer's overflow menu rather
+        // than repeated on every frame.
         if (widget.controller.text.length > 4000) ...[
           SizedBox(
             width: double.infinity,
@@ -920,75 +941,9 @@ class _BCInputBarState extends State<BCInputBar> {
             ),
           ),
         ],
-        // Formatting toolbar (desktop-friendly)
-        // REQ-PLAT-039: 48 tall (not 32) so _fmtBtn's 48dp minimum tap
-        // target below actually applies — a Row only ever hands its
-        // children a *loose* cross-axis constraint capped at its own
-        // height, so a shorter box here would silently clamp the button's
-        // real tap target back down regardless of what constraints it asks
-        // for.
-        SizedBox(
-          height: 48,
-          child: Row(children: [
-            _fmtBtn(Icons.format_bold, l10n?.chatInputFormatBoldTooltip ?? 'Bold', '**', '**'),
-            _fmtBtn(Icons.format_italic, l10n?.chatInputFormatItalicTooltip ?? 'Italic', '_', '_'),
-            _fmtBtn(Icons.format_strikethrough, l10n?.strikeThrough ?? 'Strikethrough', '~~', '~~'),
-            _fmtBtn(Icons.code, l10n?.chatInputFormatCodeTooltip ?? 'Inline code', '`', '`'),
-            _fmtBtn(Icons.format_quote, l10n?.chatInputFormatQuoteTooltip ?? 'Quote', '> ', ''),
-            _fmtBtn(Icons.link, l10n?.link ?? 'Link', '[', '](https://)'),
-          ]),
-        ),
-        // Quick reactions (always shown)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          // REQ-THEME-018: horizontally scrollable, not a plain Row —
-          // verified via widget test that at Android's max combined font +
-          // display scale (TextScaler 2x-3x) on a small phone width, this
-          // row's own natural width (the "Reactions" label plus 5 emoji
-          // buttons, all of which scale with text size) overflows a fixed
-          // Row by 65-244px. A horizontal scroll keeps every reaction
-          // reachable instead of some being clipped off-screen.
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              Text(
-                'Reactions',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              for (final emoji in const ['👍', '❤️', '😂', '😮', '🙏'])
-                // REQ-PLAT-057: 48dp minimum tap target. Two things had to
-                // change together here — raising `minimumSize` alone would
-                // NOT have worked:
-                //   * `minimumSize: const Size(32, 32)` was the declared
-                //     minimum for the inner ConstrainedBox;
-                //   * `visualDensity: VisualDensity.compact` shrank the
-                //     OUTER `_InputPadding` tap target too. With
-                //     `MaterialTapTargetSize.padded` (this app's default),
-                //     ButtonStyleButton computes that box as
-                //     `kMinInteractiveDimension + densityAdjustment`, and
-                //     VisualDensity.compact's baseSizeAdjustment is
-                //     (-8, -8) — i.e. 40x40, exactly the rendered size the
-                //     on-device accessibility checker reported, which is
-                //     why it saw 40 rather than the declared 32. See
-                //     /opt/flutter/packages/flutter/lib/src/material/button_style_button.dart:578-586.
-                // Same pitfall REQ-PLAT-039 documents for the IconButtons in
-                // this file. The visible 16px emoji glyph is unchanged; only
-                // the invisible tap area grew.
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                  ),
-                  onPressed: () => _insertReaction(emoji),
-                  child: Text(emoji, style: const TextStyle(fontSize: 16)),
-                ),
-            ]),
-          ),
-        ),
+        // A1: обе строки ушли из-под поля (см. комментарий выше). Форматирование
+        // живёт теперь за кнопкой «Aa» в самой строке ввода, реакции — долгим
+        // нажатием на сообщение, где они иwere всегда доступны.
         ]),
         ),
         ),
@@ -996,37 +951,73 @@ class _BCInputBarState extends State<BCInputBar> {
     );
   }
 
-  Widget _fmtBtn(IconData icon, String label, String left, String right) {
-    // REQ-THEME-036: same bare `Tooltip(child: IconButton(...))` shape as
-    // the leading-cluster buttons above — measured 2026-08-27 as one of six
-    // formatting-row nodes carrying neither label nor tooltip on their
-    // actionable node. `excludeSemantics: true` gives each a real label
-    // without touching the visual hover tooltip or keyboard activation.
+  /// Formatting, behind one button in the input row.
+  ///
+  /// A1: the six formatting buttons used to stand permanently under the input
+  /// as their own 48px row, on top of a permanent reactions row. On a
+  /// 1280x800 screen the feed was already down to ~150px with them there, and
+  /// both rows were hardcoded English besides. Nothing is lost: the same six
+  /// actions, the same 48dp targets (REQ-PLAT-039) and the same
+  /// selection-wrapping, now one button away instead of always in view. A
+  /// selection still formats the same way it always did — this only changes
+  /// where the commands live.
+  Widget _formatMenuButton(L10n? l10n) {
+    // The accessible node is merged, and its ACTION is the same call the
+    // button makes: `PopupMenuButtonState.show()`. An earlier version of this
+    // wrapper had `excludeSemantics: true` with an `onTap` that opened
+    // nothing, and a later one had no `onTap` at all and let the tooltip's own
+    // node answer the label — both left the screen-reader path named and inert.
+    // One node, one action, the one the button itself uses.
     return Semantics(
       button: true,
-      label: label,
-      tooltip: label,
+      label: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
+      tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
       excludeSemantics: true,
-      // REQ-PLAT-058: without this, excludeSemantics discards the
-      // IconButton's own tap action along with everything else it would
-      // have contributed, leaving the merged node named but not actually
-      // actionable to a screen reader's activate gesture.
-      onTap: () => _wrapSelection(left, right),
-      child: Tooltip(
-        message: label,
-        child: IconButton(
-          icon: Icon(icon, size: 18),
-          padding: EdgeInsets.zero,
-          // REQ-PLAT-039: 48dp minimum tap target — dropped
-          // `visualDensity: VisualDensity.compact` deliberately: it would
-          // shrink this same constraint back down by ~8dp per axis (see
-          // VisualDensity.effectiveConstraints), silently undoing the fix.
-          // The icon itself (size 18, zero padding) is unchanged, so the
-          // toolbar still looks exactly as compact as before.
-          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          onPressed: () => _wrapSelection(left, right),
-        ),
+      onTap: () => _formatMenuKey.currentState?.showButtonMenu(),
+      child: PopupMenuButton<_FmtAction>(
+        key: _formatMenuKey,
+        tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
+        icon: const Icon(Icons.text_fields, size: 20),
+        onSelected: (action) => _wrapSelection(action.left, action.right),
+        itemBuilder: (context) => [
+          for (final action in _fmtActions(l10n))
+            PopupMenuItem(
+              value: action,
+              child: Row(children: [
+                Icon(action.icon, size: 18),
+                const SizedBox(width: 12),
+                Text(action.label),
+              ]),
+            ),
+        ],
       ),
     );
   }
+
+  /// The six formatting commands, in the order they used to appear in the row.
+  List<_FmtAction> _fmtActions(L10n? l10n) => [
+        _FmtAction(Icons.format_bold,
+            l10n?.chatInputFormatBoldTooltip ?? 'Bold', '**', '**'),
+        _FmtAction(Icons.format_italic,
+            l10n?.chatInputFormatItalicTooltip ?? 'Italic', '_', '_'),
+        _FmtAction(Icons.format_strikethrough,
+            l10n?.strikeThrough ?? 'Strikethrough', '~~', '~~'),
+        _FmtAction(Icons.code,
+            l10n?.chatInputFormatCodeTooltip ?? 'Inline code', '`', '`'),
+        _FmtAction(Icons.format_quote,
+            l10n?.chatInputFormatQuoteTooltip ?? 'Quote', '> ', ''),
+        _FmtAction(Icons.link, l10n?.link ?? 'Link', '[', '](https://)'),
+      ];
+}
+
+/// One formatting command: the menu shows its icon and label, and applying it
+/// wraps the current selection between [left] and [right] — the same two
+/// strings the old always-visible row passed to `_wrapSelection`.
+class _FmtAction {
+  const _FmtAction(this.icon, this.label, this.left, this.right);
+
+  final IconData icon;
+  final String label;
+  final String left;
+  final String right;
 }

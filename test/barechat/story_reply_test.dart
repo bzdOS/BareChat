@@ -55,7 +55,12 @@ void main() {
 
     expect(createCalls, ['@alice:example.org']);
     expect(navigateCalls, hasLength(1));
-    expect(navigateCalls.single.key, '/bc/rooms/!dm1:example.org');
+    // The location is built with the id ENCODED, which is what every room
+    // navigation in lib/ does now: a raw `#` in an id starts a URI fragment and
+    // the path is cut there. Spelled through Uri.encodeComponent rather than as
+    // a literal so this test states the rule instead of one instance of it.
+    expect(navigateCalls.single.key,
+        '/bc/rooms/${Uri.encodeComponent('!dm1:example.org')}');
     final extra = navigateCalls.single.value;
     expect(extra, isA<Map>());
     // Must be the *actual* story event object, not a re-derived summary —

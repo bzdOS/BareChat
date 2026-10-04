@@ -69,15 +69,18 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   final _homeserverController = TextEditingController(
     text: 'https://matrix-client.matrix.org',
   );
-  final _hsFocusNode = FocusNode();
+  final _hsFocusNode = FocusNode(debugLabel: 'login_homeserver_field');
   final _userController = TextEditingController();
-  final _userFocusNode = FocusNode();
+  final _userFocusNode = FocusNode(debugLabel: 'login_username_field');
   final _passwordController = TextEditingController();
-  final _passwordFocusNode = FocusNode();
+  final _passwordFocusNode = FocusNode(debugLabel: 'login_password_field');
   bool _obscurePassword = true;
   // #51: SSO / access token / session file live behind this disclosure
   // so the primary username/password path is not one of nine equal options.
   bool _showAdvancedSignIn = false;
+  // Collapsed by default: the quick-server list is a convenience, and while it
+  // was open the login fields fell off the bottom of a phone screen.
+  bool _showQuickServers = false;
   bool _rememberMe = true;
   bool _loading = false;
   bool _registering = false;
@@ -308,7 +311,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -335,7 +338,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       await BareChatBackend().loginWithToken(hs, token);
       await _completeAuthSuccess(hs);
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -395,7 +398,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (mounted) setState(() => _resolvedHomeserver = results[0] as String);
       return true;
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
       return false;
     } finally {
       if (mounted) setState(() => _verifyingServer = false);
@@ -560,7 +563,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       } catch (e) {
                         setDialogState(() {
                           loading = false;
-                          error = friendlyError(e);
+                          error = loginErrorText(L10n.of(context), e);
                         });
                       }
                     },
@@ -677,7 +680,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       } catch (e) {
                         setDialogState(() {
                           loading = false;
-                          error = friendlyError(e);
+                          error = loginErrorText(L10n.of(context), e);
                         });
                       }
                     },
@@ -799,7 +802,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                                 clientSecret = result['client_secret'];
                                 setDialogState(() => info = L10n.of(context).loginEmailResent);
                               } catch (e) {
-                                setDialogState(() => error = friendlyError(e));
+                                setDialogState(() => error = loginErrorText(L10n.of(context), e));
                               } finally {
                                 setDialogState(() => loading = false);
                               }
@@ -846,7 +849,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         } catch (e) {
                           setDialogState(() {
                             loading = false;
-                            error = friendlyError(e);
+                            error = loginErrorText(L10n.of(context), e);
                           });
                         }
                       } else {
@@ -871,7 +874,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         } catch (e) {
                           setDialogState(() {
                             loading = false;
-                            error = friendlyError(e);
+                            error = loginErrorText(L10n.of(context), e);
                           });
                         }
                       }
@@ -970,7 +973,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       await _completeAuthSuccess(hs);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = friendlyError(e));
+      setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1135,7 +1138,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _phoneCodeSent = true;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1160,7 +1163,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _phoneSubmitUrl = result['submit_url'] ?? '';
       });
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1191,7 +1194,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _emailVerificationRequested = true;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1214,7 +1217,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _emailClientSecret = result['client_secret'];
       });
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1249,45 +1252,55 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // than a raw inset value since this screen has no other reason to
       // reach into MediaQuery directly.
       body: SafeArea(
-        child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: AutofillGroup(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Tooltip(
-                        message: L10n.of(context).loginAppTooltip,
-                        child: Icon(
-                          Icons.chat_bubble_outline,
-                          size: 36,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Tooltip(
-                        message: L10n.of(context).loginWelcomeTooltip,
-                        child: Text(L10n.of(context).appNameWordmark, style: theme.textTheme.headlineLarge),
-                      ),
-                    ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // The form is one list of blocks. On a body too short to hold that
+            // list in a single column the explanations move into a column of
+            // their own beside the fields, which is what puts the credential
+            // fields on the first screenful at 853x533 instead of 91 and 179px
+            // below the fold. Below the threshold nothing moves: a phone keeps
+            // the layout it has always had, each explanation under its field.
+            // The wordmark and the line under it are pulled out of the form
+            // list: on a body too short for them (landscape with the keyboard
+            // up leaves ~180 logical pixels) they have to stay put while the
+            // columns below them scroll, or focusing a field underneath the
+            // keyboard drags them across the top edge — see the wide branch
+            // at the bottom of this builder.
+            final wordmark = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Tooltip(
+                  message: L10n.of(context).loginAppTooltip,
+                  child: Icon(
+                    Icons.chat_bubble_outline,
+                    size: 36,
+                    color: theme.colorScheme.primary,
                   ),
+                ),
+                const SizedBox(width: 12),
+                Tooltip(
+                  message: L10n.of(context).loginWelcomeTooltip,
+                  child: Text(L10n.of(context).appNameWordmark, style: theme.textTheme.headlineLarge),
+                ),
+              ],
+            );
+            final signInHeading = Text(
+              L10n.of(context).loginSignInToBareChat,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            );
+            final form = <Widget>[
+                  wordmark,
                   const SizedBox(height: 4),
-                  Text(
-                    L10n.of(context).loginSignInToBareChat,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  _Explains(child: signInHeading),
                   const SizedBox(height: 4),
-                  Text(
-                    L10n.of(context).loginTagline,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Text(
+                      L10n.of(context).loginTagline,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 32),
@@ -1362,12 +1375,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginHomeserverHostsAccount,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        L10n.of(context).loginHomeserverHostsAccount,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -1425,25 +1440,49 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ),
                   ],
                   const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginServerAddressHint,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        L10n.of(context).loginServerAddressHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginDataStaysOnHomeserver,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        L10n.of(context).loginDataStaysOnHomeserver,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () =>
+                          setState(() => _showQuickServers = !_showQuickServers),
+                      // The username and password fields sit BELOW this block. On a
+                      // 400x800 phone the server list pushed them past the bottom edge
+                      // (password 222 logical px below it), which put both nodes behind
+                      // isHidden in the platform tree and made them unreachable by a
+                      // tap. The server field itself stays on screen and editable -
+                      // only the convenience list collapses, and it is a button, not a
+                      // gate: nothing about signing in changes.
+                      style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                      child: Text(
+                        L10n.of(context).loginQuickServersLabel,
+                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                  if (_showQuickServers) ...[
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -1615,6 +1654,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                     ),
                   ),
+                  ],
                   if (_hasSavedHomeserver)
                     Padding(
                       padding: const EdgeInsets.only(top: 4),
@@ -1639,12 +1679,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginUsernameIsMatrixId,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        L10n.of(context).loginUsernameIsMatrixId,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
@@ -1697,6 +1739,13 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         hideValueFromSemantics(
                           label: L10n.of(context).password,
                           tapFocuses: _passwordFocusNode,
+                          // A semantic setText (uiautomator, a screen reader,
+                          // devctl.py set-text) has to reach the field the same
+                          // way typing does, including the rebuild that keeps
+                          // the obscured/visible toggle in step.
+                          setText: (text) => setState(() {
+                            _passwordController.text = text;
+                          }),
                           child: TextField(
                           key: const ValueKey('login_password_field'),
                           controller: _passwordController,
@@ -1780,31 +1829,35 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                        ),
                      ),
                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginCapsLockWarning,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          L10n.of(context).loginCapsLockWarning,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        // #92: the one accurate persistence statement —
-                        // what actually stays on the device is the session
-                        // token (the deleted "your password is never stored"
-                        // / "password stays on this device" pair contradicted
-                        // each other and this line says it correctly).
-                        L10n.of(context).loginSessionTokenStored,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          // the one accurate persistence statement —
+                          // what actually stays on the device is the session
+                          // token (the deleted "your password is never stored"
+                          // / "password stays on this device" pair contradicted
+                          // each other and this line says it correctly).
+                          L10n.of(context).loginSessionTokenStored,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
@@ -1851,14 +1904,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginStaySignedInKeepsSession,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                  _Explains(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          L10n.of(context).loginStaySignedInKeepsSession,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
@@ -1889,23 +1944,27 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginPressEnterToSignIn,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                  _Explains(
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        L10n.of(context).loginEncryptedConnectionDefault,
+                        L10n.of(context).loginPressEnterToSignIn,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _Explains(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          L10n.of(context).loginEncryptedConnectionDefault,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
@@ -2258,13 +2317,153 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                        ),
                      ),
                    ],
-                 ],
+            ];
+            if (constraints.maxWidth < 600) {
+              return Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 400),
+                    child: AutofillGroup(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: form,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            // Which of two rules wins depends on how much body there is, not
+            // on whether a keyboard is up: a short body is the same situation
+            // either way, and the height is what the layout actually has to
+            // work with. Tall body: the fields sit on the first screenful,
+            // which login_short_viewport_fields_test.dart locks down at 853x533
+            // — a header above the columns would push the password field under
+            // the fold, so the layout stays exactly what it was. Short body
+            // (landscape with the keyboard up leaves about 180 logical pixels,
+            // and a short desktop window is no better): one scroll extent for
+            // both columns meant that reaching a field underneath the keyboard
+            // dragged the top of the screen out of view with it — the device
+            // screenshot shows the wordmark sliced through its glyphs, at
+            // Rect y=-196..-156. So the wordmark and the heading move above the
+            // columns, out of any scroll view, and each column scrolls alone.
+            final shortBody = constraints.maxHeight < 300;
+            final explanations = <Widget>[
+              for (final block in form)
+                if (block is _Explains && !identical(block.child, signInHeading))
+                  block.child,
+            ];
+            final fields = <Widget>[
+              for (final block in form)
+                if (block is! _Explains && !identical(block, wordmark)) block,
+            ];
+            if (!shortBody) {
+              // Same arrangement as before, wordmark above the fields and the
+              // heading above the explanations, now that both live outside the
+              // list.
+              explanations.insert(0, signInHeading);
+              fields.insert(0, wordmark);
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: explanations,
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          flex: 4,
+                          child: AutofillGroup(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: fields,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      wordmark,
+                      const SizedBox(height: 4),
+                      signInHeading,
+                      const SizedBox(height: 16),
+                      Flexible(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.only(bottom: 24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: explanations,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 4,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.only(bottom: 24),
+                                child: AutofillGroup(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: fields,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
-      ),
       ),
     );
   }
+}
+
+/// One of the form's explanatory lines, marked rather than moved.
+///
+/// [BCLoginController.build] collects the form into one list and, when the body
+/// is wide enough to carry two columns, splits it: the blocks marked here go
+/// into an explanation column beside the fields and everything else stays with
+/// the fields. Below that width threshold the marker renders its child, so a
+/// phone keeps exactly the layout it had.
+class _Explains extends StatelessWidget {
+  const _Explains({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
 }

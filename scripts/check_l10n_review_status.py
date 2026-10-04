@@ -224,5 +224,132 @@ def main():
     return 0
 
 
+def selftest() -> int:
+    """Run the checker against synthetic fixtures: one green tree, then one
+    defect at a time. A defect the checker fails to catch is a test failure.
+
+    The real tree was measured by hand in each direction before these cases
+    were written; the point of keeping them here is that a later edit which
+    narrows a rule breaks this script instead of silently widening it.
+    """
+    import shutil
+    import subprocess
+    import tempfile
+
+    me = os.path.abspath(__file__)
+    failures: list = []
+    CASES: list = []
+
+    def write(root: str, rel: str, text: str) -> None:
+        path = os.path.join(root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as fh:
+            fh.write(text)
+
+    ENUM = ('enum LocaleReviewStatus {\n'
+            '  unreviewed,\n'
+            '  communityReviewed,\n'
+            '  maintainerReviewed,\n'
+            '}\n')
+
+    def green(root: str, entries: str = None) -> None:
+        body = ("const Map<String, LocaleReviewStatus> kLocaleReviewStatus = {\n"
+                "  'en': LocaleReviewStatus.maintainerReviewed,\n"
+                "};\n") if entries is None else entries
+        write(root, 'lib/l10n/intl_en.arb', '{}')
+        write(root, 'lib/l10n/intl_de.arb', '{}')
+        write(root, 'lib/barechat/features/locale_review_status.dart',
+              ENUM + '\n' + body)
+
+    def run_case(root: str):
+        proc = subprocess.run(
+            [sys.executable,
+             os.path.join(root, 'scripts', 'check_l10n_review_status.py')],
+            capture_output=True, text=True)
+        return proc.returncode, proc.stdout + proc.stderr
+
+    def expect(root: str, want_rc: int, needle: str, label: str) -> None:
+        if label != 'green tree':
+            CASES.append(label)
+        rc, out = run_case(root)
+        if rc != want_rc or (needle and needle not in out):
+            failures.append(f'{label}: rc={rc} (want {want_rc}); '
+                            f'needle {needle!r}; output: {out.strip()}')
+
+    with tempfile.TemporaryDirectory() as tmp:
+        os.makedirs(os.path.join(tmp, 'scripts'))
+        shutil.copyfile(me, os.path.join(tmp, 'scripts',
+                                         'check_l10n_review_status.py'))
+
+        green(tmp)
+        expect(tmp, 0, 'Every entry names', 'green tree')
+
+        # An entry for a locale whose ARB file is gone is a claim about a
+        # translation that no longer ships.
+        green(tmp, "const Map<String, LocaleReviewStatus> "
+                   "kLocaleReviewStatus = {\n"
+                   "  'en': LocaleReviewStatus.maintainerReviewed,\n"
+                   "  'xx': LocaleReviewStatus.unreviewed,\n};\n")
+        expect(tmp, 1, 'ORPHAN ENTRY', 'orphan entry')
+
+        # A promotion with no recorded reason is the fabricated-status
+        # failure this requirement exists to prevent.
+        green(tmp, "const Map<String, LocaleReviewStatus> "
+                   "kLocaleReviewStatus = {\n"
+                   "  'en': LocaleReviewStatus.maintainerReviewed,\n"
+                   "  'de': LocaleReviewStatus.communityReviewed,\n};\n")
+        expect(tmp, 1, 'PROMOTION WITH NO RECORDED', 'fabricated promotion')
+
+        # "reviewed" on its own must not be enough -- anyone could type it to
+        # silence the gate for free.
+        green(tmp, "const Map<String, LocaleReviewStatus> "
+                   "kLocaleReviewStatus = {\n"
+                   "  'en': LocaleReviewStatus.maintainerReviewed,\n"
+                   "  'de': LocaleReviewStatus.communityReviewed, "
+                   "// reviewed\n};\n")
+        expect(tmp, 1, 'PROMOTION WITH NO RECORDED', 'bare reviewed comment')
+
+        # ...while a real record is accepted, so the rule above is not a
+        # permanent-fail trap.
+        green(tmp, "const Map<String, LocaleReviewStatus> "
+                   "kLocaleReviewStatus = {\n"
+                   "  'en': LocaleReviewStatus.maintainerReviewed,\n"
+                   "  'de': LocaleReviewStatus.communityReviewed, "
+                   "// reviewed by @handle, PR #1234\n};\n")
+        expect(tmp, 0, 'Every entry names', 'recorded justification')
+
+        # A status the enum does not define cannot dodge the two rules above
+        # by not resembling any known value.
+        green(tmp, "const Map<String, LocaleReviewStatus> "
+                   "kLocaleReviewStatus = {\n"
+                   "  'en': LocaleReviewStatus.maintainerReveiwed,\n};\n")
+        expect(tmp, 1, 'UNKNOWN STATUS VALUE', 'typo status value')
+
+        # An enum that cannot be parsed means the valid set is unknown;
+        # refuse rather than validate against nothing.
+        green(tmp)
+        write(tmp, 'lib/barechat/features/locale_review_status.dart',
+              '// the enum was renamed and nothing says what replaced it\n')
+        expect(tmp, 2, 'could not parse', 'unparseable enum')
+
+        # An ARB-only locale absent from the map is the documented safe
+        # default, never a finding -- a second locale file on disk must not
+        # turn the gate red.
+        green(tmp)
+        write(tmp, 'lib/l10n/intl_fr.arb', '{}')
+        expect(tmp, 0, 'Every entry names', 'unmapped ARB locale')
+
+    if failures:
+        print('check_l10n_review_status --selftest: FAILED')
+        for f in failures:
+            print(f'  - {f}')
+        return 1
+    print('check_l10n_review_status --selftest: OK — green tree passes and '
+          f'each of the {len(CASES)} defect cases fails.')
+    return 0
+
+
 if __name__ == '__main__':
+    if '--selftest' in sys.argv[1:]:
+        sys.exit(selftest())
     sys.exit(main())

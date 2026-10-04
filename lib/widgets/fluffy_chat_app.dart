@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import 'package:accessibility_tools/accessibility_tools.dart';
+import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/barechat/features/locale_resolution.dart';
@@ -18,7 +19,6 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/color_value.dart';
 import 'package:barechat/widgets/theme_builder.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -129,8 +129,25 @@ class App extends StatelessWidget {
                       'appliedPrimary':
                           effectiveTheme.colorScheme.primary.hexValue.toRadixString(16),
                     });
-                return MaterialApp.router(
+                // The gate is a LISTENABLE here, not a bool read once: the platform's
+                // answer arrives after this widget is built, and a bool read once left
+                // the framework's DEBUG ribbon on screen for the rest of the session
+                // even in a build told to keep the overlay off.
+                return ValueListenableBuilder<bool>(
+                  valueListenable: DevOverlay.listenable,
+                  builder: (context, overlayAllowed, _) => MaterialApp.router(
                   title: title,
+                  // Flutter's own DEBUG ribbon. It is drawn by the framework,
+                  // not by `accessibility_tools` (the package has no banner in
+                  // it) and not by the splash app's MaterialApp, which already
+                  // passed false -- so the chat app's MaterialApp was the one
+                  // letting it into every debug build. The audit photographs
+                  // debug builds, so a ribbon in the top-right corner is in
+                  // frame on every screen. Gated on the switch the overlay
+                  // already uses, and deliberately not on the build mode:
+                  // audit frames are taken from debug builds, which is exactly
+                  // why this flag may not follow the build type.
+                  debugShowCheckedModeBanner: overlayAllowed,
                   themeMode: themeMode,
                   locale: locale,
                   theme: theme,
@@ -165,11 +182,12 @@ class App extends StatelessWidget {
                   // they render, including themselves.
                   builder: (context, child) => QuitShortcuts(
                     child: AppLockGate(
-                      child: kDebugMode
+                      child: overlayAllowed
                           ? AccessibilityTools(child: child ?? const SizedBox.shrink())
                           : (child ?? const SizedBox.shrink()),
                     ),
                   ),
+                ),
                 );
               },
             );

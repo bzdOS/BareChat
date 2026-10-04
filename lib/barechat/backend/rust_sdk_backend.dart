@@ -1839,6 +1839,8 @@ class RustSdkBackend implements MatrixBackend {
       if (start != 0) throw Exception(_lastFfiError('GetMessages'));
     } finally { malloc.free(r); if (f != nullptr) malloc.free(f); }
     final data = await _awaitJob('messages', action: 'GetMessages');
+    // TEMP466_FFI (temporary probe; revert after the 466 measurement)
+    print('TEMP466_FFI raw=${(data['events'] as List?)?.length} keys=${data.keys.toList()}');
     final events = (data['events'] as List?)?.map((e) => BCEvent.fromJson(e as Map<String, dynamic>)).toList() ?? [];
     return BCMessagesResult(
       events,

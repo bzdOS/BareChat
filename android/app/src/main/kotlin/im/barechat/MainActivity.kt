@@ -4,16 +4,19 @@ package im.barechat
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.renderer.FlutterUiDisplayListener
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 import android.content.Context
+import android.util.Log
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.PowerManager
 import android.view.WindowManager
 import android.view.ViewConfiguration
+import android.view.inputmethod.InputMethodManager
 import androidx.core.app.Person
 import androidx.core.content.LocusIdCompat
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -95,7 +98,35 @@ class MainActivity : FlutterFragmentActivity() {
         return provideEngine(this)
     }
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        // Before super, so the line sits above Flutter's own setup in logcat.
+        Log.i("FlutterJNI-Trace", "t=${android.os.SystemClock.uptimeMillis()}ms MainActivity.onCreate enter")
+        super.onCreate(savedInstanceState)
+        Log.i("FlutterJNI-Trace", "t=${android.os.SystemClock.uptimeMillis()}ms MainActivity.onCreate exit")
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        // The first drawn frame is the other end of the window the crash
+        // happens in: `FlutterView.onSizeChanged` sends viewport metrics to
+        // this engine, so "metrics sent" and "first frame drawn" are the two
+        // ends we need to see in one logcat to know which side is late.
+        // NOTE on the REUSE path: `onFlutterUiDisplayed` will NOT arrive for a
+        // listener attached while the UI is already displaying, so on a reused
+        // engine the first-frame marker is absent by design — that is why the
+        // reuse path logs `isolateRunning` instead, and why the two ends of the
+        // window have to be read from the CREATED run, not from a warm start.
+        flutterEngine.renderer.addIsDisplayingFlutterUiListener(
+            object : FlutterUiDisplayListener {
+                override fun onFlutterUiDisplayed() {
+                    Log.i("FlutterJNI-Trace", "t=${android.os.SystemClock.uptimeMillis()}ms flutterUiDisplayed")
+                }
+
+                override fun onFlutterUiNoLongerDisplayed() {
+                    // No-op: the display listener is only here to timestamp the
+                    // first frame, and losing the UI needs no marker.
+                }
+            },
+        )
         // Plugin registration happens in provideEngine (see above), not
         // here. These channels are set up per-Activity instead: the
         // security one needs `window`, which is tied to this Activity
@@ -134,6 +165,16 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         result.success(null)
                     }
+                    // The build-time switch for the accessibility overlay. Read
+                    // from the same place the capture switch lives: a
+                    // compile-time constant, false in release by a literal in
+                    // build.gradle.kts, so Dart cannot turn it on and there is
+                    // no runtime surface to flip it.
+                    "getBuildFlags" -> result.success(
+                        mapOf(
+                            "devOverlayAllowed" to BuildConfig.DEV_OVERLAY_ALLOWED,
+                        )
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -308,6 +349,65 @@ class MainActivity : FlutterFragmentActivity() {
         super.onDestroy()
     }
 
+    // ── keyboard probe ──────────────────────────────────────────────────────
+    //
+    // A focused field on screen with no keyboard, on any focus path, warm or
+    // cold, and no exception anywhere: the app-side chain between the field
+    // being focused and the IME being asked for is invisible from Dart, because
+    // the request is made by the engine's TextInputPlugin calling
+    // InputMethodManager directly. These lines are the only place inside the
+    // app where the state that decides that call can be read.
+    //
+    // What each field discriminates:
+    //
+    //   isActive   — InputMethodManager's own answer to "is this view a valid
+    //                input-method target". False while a field is focused means
+    //                the window cannot show an IME no matter what the
+    //                framework asked for.
+    //   editor     — View.onCheckIsTextEditor: what the focused view tells the
+    //                window manager about itself. False means the editing
+    //                client is not attached to that view.
+    //   flags      — window attributes, so FLAG_ALT_FOCUSABLE_IM (0x2000) can
+    //                be read off a running build instead of inferred.
+    //   accepting  — whether any input method is currently accepting text.
+    //
+    // Read them together with `dumpsys input_method`: mShowRequested=false with
+    // a focused field means the framework never asked, while
+    // mShowRequested=true with isActive=false means the ask arrived at a
+    // window that cannot show one.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        // Three samples: the first lands before the engine has settled, the
+        // last is past the point where a raised keyboard would be visible, so
+        // a run that shows three identical lines and no keyboard is itself the
+        // measurement — one line could be a race with the first frame.
+        listOf(500L, 1500L, 4000L).forEach { delayMs ->
+            imeProbeHandler.postDelayed({ logImeProbe("focus+$delayMs") }, delayMs)
+        }
+    }
+
+    private fun logImeProbe(reason: String) {
+        // Debug-only, by the same rule the accessibility overlay follows: a
+        // diagnostic that ships enabled in a release build is a release build
+        // that has to keep the diagnostic forever. The probe is a debugging
+        // aid, so it is pinned off outside debug rather than left at the
+        // caller's discretion.
+        if (!BuildConfig.DEBUG) return
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        val focus = window.currentFocus
+        val attrs = window.attributes
+        Log.i(
+            IME_PROBE_TAG,
+            "imeProbe reason=$reason focus=${focus?.javaClass?.name} " +
+                "isEditor=${focus?.onCheckIsTextEditor()} " +
+                "isActive=${focus?.let { imm.isActive(it) }} " +
+                "acceptingText=${imm.isAcceptingText} " +
+                "flags=0x${Integer.toHexString(attrs.flags)} " +
+                "softInputMode=0x${Integer.toHexString(attrs.softInputMode)}",
+        )
+    }
+
     // REQ-PLAT-031: builds and publishes the dynamic shortcut a room's
     // notification `shortcutId` needs to exist in order for Android to
     // offer bubbling/Priority Conversation treatment. [args] is the raw
@@ -365,10 +465,71 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     companion object {
+        // Tag for the keyboard probe (see onWindowFocusChanged). Read it with
+        // `adb logcat -s BareChatImeProbe`.
+        private const val IME_PROBE_TAG = "BareChatImeProbe"
+
+        // Samples the IME state after the window takes focus, so a run that
+        // raises no keyboard still leaves three comparable lines behind.
+        private val imeProbeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+        // Tag for the start-window trace. Read it with
+        // `adb logcat -s FlutterJNI-Trace` — the lines are what tells us
+        // whether the crash's "viewport metrics arrive before the engine is
+        // attached to native" happens before, during or after engine setup.
+        private const val TRACE_TAG = "FlutterJNI-Trace"
+
+        // A stable per-process identity for the engine, so the trace shows the
+        // SAME engine being reused across Activity instances rather than two
+        // look-alike engines. `hashCode()` is not it: it is overridable.
+        private fun engineTag(engine: FlutterEngine?): String =
+            engine?.let { "engine-${System.identityHashCode(it)}" } ?: "engine-none"
+
+        // Records, with a wall-clock stamp relative to process start, where
+        // this app is when the engine is handed over. The startup sequence in
+        // lib/main.dart is NOT changed by this — the trace only says when.
+        private fun trace(message: String, engine: FlutterEngine?, context: Context?) {
+            Log.i(
+                TRACE_TAG,
+                "t=${android.os.SystemClock.uptimeMillis()}ms $message " +
+                    "engine=${engineTag(engine)} " +
+                    "context=${context?.javaClass?.simpleName}/${context?.let { System.identityHashCode(it) }}",
+            )
+        }
+
+        // Is this engine's Dart isolate executing? That is the closest thing
+        // the public API exposes to "the native side is attached" — the crash
+        // says FlutterJNI.ensureAttachedToNative() threw, and that call only
+        // has a working native to talk to while the isolate runs. It is a
+        // proxy, not the flag itself: the log line names it `isolateRunning`,
+        // so a reader does not mistake it for a guarantee about JNI state.
+        private fun isolateRunning(engine: FlutterEngine?): Boolean =
+            engine?.dartExecutor?.isExecutingDart() ?: false
+
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
-            val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)
+            val existing = engine
+            if (existing != null) {
+                // Reuse is the path the crash hunt is now aimed at: a warm
+                // start (no pm clear) is where the crash was seen and where a
+                // cold start is clean. Log the isolate state here so one
+                // logcat says whether a reused engine was still attached to
+                // its native side when the new Activity's FlutterView reported
+                // its size.
+                trace(
+                    "provideEngine REUSED isolateRunning=${isolateRunning(existing)}",
+                    existing,
+                    context,
+                )
+                return existing
+            }
+            val eng = FlutterEngine(context, emptyArray(), true, false)
             engine = eng
+            trace(
+                "provideEngine CREATED isolateRunning=${isolateRunning(eng)}",
+                eng,
+                context,
+            )
             return eng
         }
     }

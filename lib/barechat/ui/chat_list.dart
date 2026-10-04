@@ -23,6 +23,9 @@ import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
+// ScrollCacheExtent lives in rendering and is the non-deprecated spelling of
+// the cache extent this row needs; see the comment in _filterChips.
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -117,11 +120,44 @@ enum BCChatFilter {
 abstract class BCChatListState extends State<BCChatList>
     with ErrorHandler<BCChatList> {
   final ScrollController scrollController = ScrollController();
+
+  /// The filter row's own controller. It exists so the row can say whether it
+  /// has anything off-screen: without it the row is a plain scroller that looks
+  /// exactly as complete as it is not, which is what a desktop pass reported
+  /// (REQ-THEME-037: "Mentions" was the last visible chip at 1280 and the rest
+  /// simply were not there, with nothing to say so).
+  final ScrollController _chipRowController = ScrollController();
+  bool _chipRowOverflows = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chipRowController.addListener(_onChipRowScroll);
+  }
+
+  /// The fade depends on the row's extent, which changes with the chip set and
+  /// with the window -- so a scroll or a frame is not enough to notice.
+  void _onChipRowScroll() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _chipRowController.dispose();
+    super.dispose();
+  }
   final BareChatBackend _backend = BareChatBackend();
 
   bool _initialLoading = true;
   String? _syncError;
   DateTime? _lastSync;
+
+  /// A sync THIS screen asked for is in flight. The header's spinner says
+  /// "working on it", so it belongs to work whose start the user can see -- a
+  /// pull-to-refresh, the Sync now menu item, an account switch -- and not to
+  /// the background long-poll, which returns on its own schedule forever and
+  /// would keep the indicator alive permanently (see the header).
+  bool _syncing = false;
   final _searchCtrl = TextEditingController();
   String _searchQuery = '';
   BCChatFilter _filter = BCChatFilter.all;
@@ -338,6 +374,7 @@ abstract class BCChatListState extends State<BCChatList>
     setState(() {
       _syncError = null;
       _syncFailed = false;
+      _syncing = true;
     });
     try {
       await _backend.startSync();
@@ -345,12 +382,14 @@ abstract class BCChatListState extends State<BCChatList>
         setState(() {
           _lastSync = DateTime.now();
           _syncFailed = false;
+          _syncing = false;
         });
     } catch (e) {
       if (mounted)
         setState(() {
           _syncError = e.toString();
           _syncFailed = true;
+          _syncing = false;
         });
     }
   }
@@ -684,7 +723,7 @@ mixin RoomJoining on BCChatListState {
       );
       await _refresh();
       if (roomId != null && mounted) {
-        context.go('/bc/rooms/$roomId'); // #1844: open DM on creation
+        context.go('/bc/rooms/${Uri.encodeComponent(roomId)}'); // #1844: open DM on creation
       }
     } catch (e) {
       if (mounted) showError(e);
@@ -862,6 +901,7 @@ class BCChatListController extends BCChatListState
     _filter =
         BCChatFilter.values.asNameMap()[_app.roomListFilter] ??
         BCChatFilter.all;
+    _dropSpacesFilterWhenNoSpaces();
     _searchCtrl.addListener(() {
       _searchDebounce?.cancel();
       _searchDebounce = Timer(const Duration(milliseconds: 250), () {
@@ -928,6 +968,26 @@ class BCChatListController extends BCChatListState
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowWhatsNew());
   }
 
+  /// The persisted filter can name a category the account has none
+  /// of. Measured on a running client: one joined room, prefs
+  /// `room_list_filter='spaces'`, no spaces — the list opened on the spaces
+  /// filter and showed "Showing 0 of 1" / "No spaces yet", stranding the only
+  /// room the user had, with no spaces view to fall back to.
+  ///
+  /// The preference itself is legitimate user state (REQ-ROOM-028) and is
+  /// deliberately NOT rewritten: only the view falls back to "all" while the
+  /// filter's subject does not exist. The moment a space exists the spaces
+  /// view is restored — deterministically, on every cold start, not just
+  /// until the next manual switch. Evaluated on restore AND on every backend
+  /// data update, because the room list may load after initState.
+  void _dropSpacesFilterWhenNoSpaces() {
+    if (_filter == BCChatFilter.spaces &&
+        rooms.isNotEmpty &&
+        !rooms.any((r) => r.isSpace)) {
+      _filter = BCChatFilter.all;
+    }
+  }
+
   void _onAppState() {
     // REQ-ROOM-010: a "Spaces" button elsewhere (e.g. BCChatView's app bar)
     // can request this already-mounted room list jump straight to the
@@ -985,8 +1045,9 @@ class BCChatListController extends BCChatListState
   void onChatTapById(String roomId, [String? eventId]) {
     if (!mounted) return;
     final target = eventId == null || eventId.isEmpty
-        ? '/bc/rooms/$roomId'
-        : '/bc/rooms/$roomId?event=${Uri.encodeQueryComponent(eventId)}';
+        ? '/bc/rooms/${Uri.encodeComponent(roomId)}'
+        : '/bc/rooms/${Uri.encodeComponent(roomId)}'
+            '?event=${Uri.encodeQueryComponent(eventId)}';
     context.go(target);
   }
 
@@ -1045,6 +1106,10 @@ class BCChatListController extends BCChatListState
 
   void _onData() {
     if (!mounted) return;
+    // Rooms may have just arrived (first sync, a join): the restore in
+    // initState ran against whatever was loaded then, so the vacuous-filter
+    // check has to re-run here too — see _dropSpacesFilterWhenNoSpaces.
+    _dropSpacesFilterWhenNoSpaces();
     setState(() {
       _initialLoading = false;
       _syncError = null;
@@ -1236,6 +1301,23 @@ class BCChatListController extends BCChatListState
     final l10n = L10n.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      // REQ-PLAT-058 (second pass): `labelText` does put a stable name on this
+      // field's own framework node -- measured, it survives typing once settled
+      // -- but a real uiautomator pass on the chat list still reported the
+      // EditText with an EMPTY content-desc, while the only named node in that
+      // neighbourhood was the prefix icon's Tooltip. So on that platform a
+      // label merged in from the decoration does not reach the node, and a
+      // tooltip does. The same Tooltip therefore now wraps the field itself:
+      // it stays ONE node (measured: no second text-field node appears, the
+      // value and every action survive), and the name that demonstrably
+      // reached the platform tree now belongs to the field.
+      // REQ-PLAT-058 (device pass): the Tooltip around the FIELD was the
+      // wrong carrier. A tooltip brings its own semantics node, so on Android
+      // the name left the EditText and landed on a sibling View -- measured in
+      // a uiautomator dump: the EditText's content-desc empty in every state,
+      // the only named node next to it the prefix icon's tooltip. The field
+      // keeps the name `labelText` already gives its own node, and the icon
+      // keeps the tooltip, which is what the icon is for.
       child: TextField(
         controller: _searchCtrl,
         focusNode: _searchFocusNode,
@@ -1288,12 +1370,15 @@ class BCChatListController extends BCChatListState
   }
 
   Widget _searchSummary() {
+    final l10n = L10n.of(context);
     final count = _filteredRooms.length;
     final mentions = _filteredRooms.where(_isMention).length;
     final base = count == 1
-        ? '1 room matches "$_searchQuery"'
-        : '$count rooms match "$_searchQuery"';
-    final text = mentions > 0 ? '$base · $mentions mention' : base;
+        ? l10n.chatListRoomsMatchingOne(_searchQuery)
+        : l10n.chatListRoomsMatchingMany(count, _searchQuery);
+    final text = mentions > 0
+        ? '$base · ${mentions == 1 ? l10n.chatListMentionsCountOne : l10n.chatListMentionsCountMany(mentions)}'
+        : base;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: Align(
@@ -1310,11 +1395,19 @@ class BCChatListController extends BCChatListState
   }
 
   Widget _roomCountSummary() {
+    final l10n = L10n.of(context);
     final count = _filteredRooms.length;
     final unread = _filteredRooms.where(_isUnread).length;
     final favourites = _filteredRooms.where((r) => r.isFavourite).length;
-    final base = unread > 0 ? '$count rooms · $unread unread' : '$count rooms';
-    final text = favourites > 0 ? '$base · $favourites fav' : base;
+    final roomsCount = count == 1
+        ? l10n.chatListRoomsCountOne
+        : l10n.chatListRoomsCountMany(count);
+    final base = unread > 0
+        ? l10n.chatListRoomsUnreadSummary(count, unread)
+        : roomsCount;
+    final text = favourites > 0
+        ? '$base · ${favourites == 1 ? l10n.chatListRoomsFavouritesSuffixOne : l10n.chatListRoomsFavouritesSuffixMany(favourites)}'
+        : base;
     final total = rooms.length;
     final globalFav = rooms.where((r) => r.isFavourite).length;
     final filtered = _filter != BCChatFilter.all || _hideEmpty;
@@ -1336,7 +1429,7 @@ class BCChatListController extends BCChatListState
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  'Showing $count of $total rooms',
+                  l10n.chatListShowingRoomsOfTotal(count, total),
                   style: TextStyle(
                     fontSize: 12,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1425,6 +1518,77 @@ class BCChatListController extends BCChatListState
         ],
       ),
     );
+  }
+
+  /// The switch-account sheet, as its own method so the app bar's
+  /// Semantics wrapper can offer the same action the button does -- the two
+  /// must not be able to drift apart.
+  Future<void> _switchAccount() async {
+    final l10n = L10n.of(context);
+    final am = AccountManager();
+                if (am.accounts.length < 2) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.chatListAddAccountsHint)),
+                  );
+                  return;
+                }
+                showModalBottomSheet(
+                  context: context,
+                  builder: (ctx) => SafeArea(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < am.accounts.length; i++)
+                          ListTile(
+                            leading: Icon(
+                              am.activeIndex == i
+                                  ? Icons.check_circle
+                                  : Icons.circle_outlined,
+                            ),
+                            title: Text(am.accounts[i].userId),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              // REQ-MISC-008 (FC #1647, "Switch account cause
+                              // null value problem"): `switchTo` used to be
+                              // fired-and-forgotten via a bare `.then(...)` with
+                              // no error path at all — a failure partway (the
+                              // old backend is disposed before the new
+                              // account's own init even starts, so a genuine
+                              // failure there can leave the app looking
+                              // logged-out/null mid-transition) became an
+                              // unhandled Future rejection instead of a visible,
+                              // recoverable error. `catchError` shows it via
+                              // this class's own ErrorHandler.showError instead
+                              // of letting it vanish; `whenComplete` always
+                              // refreshes afterward (success or failure) so the
+                              // chat list reflects whatever the backend actually
+                              // ended up in, rather than staying frozen on the
+                              // pre-switch view.
+                              am
+                                  .switchTo(i, backend: _backend)
+                                  .catchError((e) {
+                                    showError(
+                                      e,
+                                      label: 'Could not switch account',
+                                    );
+                                  })
+                                  .whenComplete(() {
+                                    if (mounted) _refresh();
+                                  });
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+  }
+
+  /// Whether the filter row has content past its right edge, measured from the
+  /// row's own controller rather than guessed from the number of chips.
+  bool _chipsOverflowRight() {
+    if (!_chipRowController.hasClients) return false;
+    final pos = _chipRowController.position;
+    return pos.maxScrollExtent - pos.pixels > 1.0;
   }
 
   Widget _filterChips() {
@@ -1606,11 +1770,116 @@ class BCChatListController extends BCChatListState
         ),
       );
     }
+    // REQ-THEME-037 (the chip WIDTH, which this row got wrong).
+    //
+    // "Muted" was reported one pixel wide on a running desktop build, at every
+    // window width. Two earlier passes read that as a defect of that one
+    // chip's width; it is not. The chip's own layout was ~93px and correct --
+    // what came back one pixel wide is the SEMANTICS RECT of whichever chip
+    // straddled this row's right edge, because a scroll viewport reports its
+    // children clipped to the visible part of it: the rect is intersected with
+    // the viewport's paint clip and with its semantics clip on the way up
+    // (rendering/object.dart, where those clip rects are intersected; the
+    // semantics half is describeSemanticsClip in rendering/viewport.dart).
+    // Neither clip is something a widget can widen -- a cache extent widens the
+    // semantics clip but not the paint clip, which is why the first attempt at
+    // this (a ListView with a large cache extent) changed nothing and the pin
+    // caught it.
+    //
+    // The row sits inside a maxWidth:800 column, so its viewport is 776px wide
+    // at EVERY window width, which is why the same chip was always the victim
+    // and why widening the window changed nothing. Which chip it is depends
+    // only on where the edge falls: a chip that happens to straddle it is the
+    // one that comes back narrowed, whatever its label. It could just as well
+    // have been "Fav".
+    //
+    // So the row stops being a scroll viewport wherever there is height to
+    // spend: a Wrap cannot clip a chip against an edge, so every chip keeps its
+    // real rect and stays addressable, and nothing is hidden off to the side
+    // any more either -- which also makes this pass's edge-fade affordance
+    // redundant rather than merely unused.
+    //
+    // On a COMPACT window (either dimension under Material's 600px
+    // breakpoint) the row stays a single scrolling line, because there the
+    // space is not free: REQ-ROOM-018 pins the empty state as reachable at
+    // 640x360, and a second line of chips costs it that room -- and at 400px
+    // wide a wrapped filter row pushes real room rows off the bottom too. That
+    // is a deliberate trade and not an oversight: the clipped rect is a defect
+    // for anything addressing chips by coordinate, while losing the empty state
+    // or the last room rows off a small screen is a worse one. The thresholds
+    // are Material's own window-size-class breakpoints, not numbers invented
+    // for this.
+    //
+    // The consequence, stated plainly rather than left for someone to
+    // rediscover: on a compact window a chip that straddles the row's edge
+    // still reports a clipped rect. Widening that case to every window size
+    // means wrapping everywhere, and that is a decision about how dense a
+    // phone-sized room list should be, not one to make inside a defect fix.
+    final size = MediaQuery.sizeOf(context);
+    final roomToWrap = size.width >= 600.0 && size.height >= 600.0;
+    if (roomToWrap) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        child: Wrap(
+          spacing: 0,
+          runSpacing: 4,
+          children: chips,
+        ),
+      );
+    }
+    // The cache extent here is not about painting, it is about the chips
+    // STAYING ADDRESSABLE: a viewport builds only what is within reach of the
+    // visible part, and without this the chips past the edge drop out of the
+    // semantics tree entirely rather than merely reporting a clipped rect --
+    // which is a worse defect than the one being fixed, and is what
+    // SingleChildScrollView never did because it lays out its whole child.
+    const cacheExtent = ScrollCacheExtent.pixels(2000.0);
+    const chipRowHeight = 40.0;
+    final row = SizedBox(
+      height: chipRowHeight,
+      child: ListView(
+        controller: _chipRowController,
+        scrollDirection: Axis.horizontal,
+        scrollCacheExtent: cacheExtent,
+        children: chips,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: chips),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final overflows = _chipsOverflowRight();
+          if (_chipRowOverflows != overflows) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() {});
+            });
+          }
+          _chipRowOverflows = overflows;
+          if (!overflows) return row;
+          return Stack(
+            children: [
+              row,
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 24,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
+                          Theme.of(context).colorScheme.surface,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1621,7 +1890,7 @@ class BCChatListController extends BCChatListState
       context.push('/bc/spaces/${room.id}');
       return;
     }
-    context.go('/bc/rooms/${room.id}');
+    context.go('/bc/rooms/${Uri.encodeComponent(room.id)}');
   }
 
   Future<void> _logout() async {
@@ -1744,6 +2013,7 @@ class BCChatListController extends BCChatListState
   /// existing laziness rather than forcing every row's element/render object
   /// into memory at once.
   List<Widget> _roomListSlivers(ThemeData theme, List<Widget> listItems) {
+    final l10n = L10n.of(context);
     if (_filteredRooms.isEmpty) {
       final Widget content;
       if (_searchQuery.isNotEmpty) {
@@ -1757,7 +2027,7 @@ class BCChatListController extends BCChatListState
             ),
             const SizedBox(height: 16),
             Text(
-              'No rooms match "$_searchQuery"',
+              l10n.chatListNoRoomsMatch(_searchQuery),
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -2018,8 +2288,9 @@ class BCChatListController extends BCChatListState
                   message: l10n.chatListYourConversationsTooltip,
                   child: Text(
                     _unreadCount > 0
-                        ? '${l10n.chats} (${rooms.length} total · $_unreadCount unread)'
-                        : '${l10n.chats} (${rooms.length})',
+                        ? l10n.chatListChatsTotalUnread(
+                            l10n.chats, rooms.length, _unreadCount)
+                        : l10n.chatListChatsTotal(l10n.chats, rooms.length),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2050,9 +2321,22 @@ class BCChatListController extends BCChatListState
               // quiet — suppressing it for the seam's own path is what lets a
               // widget test using this seam reach a stable, assertable frame at
               // all, on top of being the more accurate thing to show.
-              if (widget.rooms == null &&
-                  !_initialLoading &&
-                  _syncError == null) ...[
+              // The indicator is for a sync IN FLIGHT, and nothing else.
+              //
+              // It used to be gated on `widget.rooms == null && !_initialLoading
+              // && _syncError == null`, which in the production path is simply
+              // "always". Measured on a real desktop run: this spinner turned
+              // for more than three minutes on a screen whose own footer read
+              // "Synced just now" -- an indeterminate "still syncing" claim
+              // about a sync that had already finished, and a permanently
+              // animating widget that no screenshot could ever catch at rest.
+              //
+              // It is bound now to `_syncing`, which this screen raises around
+              // a refresh it started itself and lowers when that refresh
+              // returns. A test-injected room list never starts one, so the DI
+              // seam still sees no spinner -- the same outcome as before, now
+              // true by construction rather than by a special case.
+              if (_syncing && _syncError == null) ...[
                 const SizedBox(width: 8),
                 Tooltip(
                   message: l10n.chatListSyncingTooltip,
@@ -2091,67 +2375,30 @@ class BCChatListController extends BCChatListState
                 onPressed: _markAllReadButton,
               ),
             ],
-            IconButton(
-              icon: const Icon(Icons.swap_horiz),
+            // REQ-THEME-037: this control was announced only through its
+            // tooltip, which is what the snapshot checker calls NAMED ONLY BY
+            // TOOLTIP -- reachable for a screen reader, unreachable by
+            // anything that searches by label.
+            //
+            // The name goes on this control's OWN node, and
+            // `excludeSemantics: true` is what makes that literal: the
+            // IconButton's node and its tooltip are dropped, and this wrapper
+            // is the only node -- named, and carrying the tap action itself,
+            // so naming it costs it nothing. `MergeSemantics` was tried here
+            // first and measurably does NOT work on this widget: the
+            // IconButton's node is a boundary, so the merge leaves two nodes
+            // and the label lands on the one with no action.
+            Semantics(
+              button: true,
+              label: l10n.chatListSwitchAccountTooltip,
               tooltip: l10n.chatListSwitchAccountTooltip,
-              onPressed: () async {
-                final am = AccountManager();
-                if (am.accounts.length < 2) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.chatListAddAccountsHint)),
-                  );
-                  return;
-                }
-                showModalBottomSheet(
-                  context: context,
-                  builder: (ctx) => SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < am.accounts.length; i++)
-                          ListTile(
-                            leading: Icon(
-                              am.activeIndex == i
-                                  ? Icons.check_circle
-                                  : Icons.circle_outlined,
-                            ),
-                            title: Text(am.accounts[i].userId),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              // REQ-MISC-008 (FC #1647, "Switch account cause
-                              // null value problem"): `switchTo` used to be
-                              // fired-and-forgotten via a bare `.then(...)` with
-                              // no error path at all — a failure partway (the
-                              // old backend is disposed before the new
-                              // account's own init even starts, so a genuine
-                              // failure there can leave the app looking
-                              // logged-out/null mid-transition) became an
-                              // unhandled Future rejection instead of a visible,
-                              // recoverable error. `catchError` shows it via
-                              // this class's own ErrorHandler.showError instead
-                              // of letting it vanish; `whenComplete` always
-                              // refreshes afterward (success or failure) so the
-                              // chat list reflects whatever the backend actually
-                              // ended up in, rather than staying frozen on the
-                              // pre-switch view.
-                              am
-                                  .switchTo(i, backend: _backend)
-                                  .catchError((e) {
-                                    showError(
-                                      e,
-                                      label: 'Could not switch account',
-                                    );
-                                  })
-                                  .whenComplete(() {
-                                    if (mounted) _refresh();
-                                  });
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+              excludeSemantics: true,
+              onTap: () => unawaited(_switchAccount()),
+              child: IconButton(
+                icon: const Icon(Icons.swap_horiz),
+                tooltip: l10n.chatListSwitchAccountTooltip,
+                onPressed: _switchAccount,
+              ),
             ),
             if (_inviteCount > 0)
               IconButton(

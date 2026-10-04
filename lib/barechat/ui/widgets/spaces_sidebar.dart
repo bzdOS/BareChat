@@ -190,7 +190,7 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     if (room.isSpace) {
       context.push('/bc/spaces/${room.id}');
     } else {
-      context.go('/bc/rooms/${room.id}');
+      context.go('/bc/rooms/${Uri.encodeComponent(room.id)}');
     }
   }
 

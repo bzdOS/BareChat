@@ -300,25 +300,46 @@ void main() {
       expect(on.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     });
 
-    testWidgets('Bold/Italic/Strikethrough/Inline code/Quote/Link: each '
-        'formatting button is findable by label and its tap action really '
-        'wraps the selected text', (tester) async {
+    // A1: the six formatting buttons are no longer always-visible nodes under
+    // the input — they are menu items behind one button. The guarantee this
+    // group exists for is unchanged and is measured at the new place: the
+    // button is named and actionable from the semantics tree, and choosing a
+    // command from it really wraps the selection.
+    testWidgets('the formatting button is named and actionable, and each '
+        'command it opens really wraps the selected text', (tester) async {
       final ctrl = TextEditingController(text: 'hello');
       ctrl.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
       await tester.pumpWidget(inputBarOf(controller: ctrl));
       await tester.pumpAndSettle();
 
-      final node = tester.getSemantics(find.bySemanticsLabel('Bold'));
+      final node = tester.getSemantics(find.bySemanticsLabel('Formatting'));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
       tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
-      expect(ctrl.text, '**hello**',
-          reason: 'the semantics tap action must reach the real _wrapSelection callback, '
-              'not merely exist as a flag with nothing behind it');
+      await tester.pumpAndSettle();
 
-      for (final label in ['Italic', 'Strikethrough', 'Inline code', 'Quote', 'Link']) {
-        final n = tester.getSemantics(find.bySemanticsLabel(label));
-        expect(n.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
-            reason: '"$label" must carry a real tap action too');
+      expect(ctrl.text, 'hello',
+          reason: 'opening the menu must not itself touch the draft');
+
+      for (final entry in const {
+        'Bold': '**hello**',
+        'Italic': '_hello_',
+        'Strikethrough': '~~hello~~',
+        'Inline code': '`hello`',
+        'Quote': '> hello',
+        'Link': '[hello](https://)',
+      }.entries) {
+        expect(find.text(entry.key), findsOneWidget,
+            reason: '${entry.key} must be reachable by name');
+        await tester.tap(find.text(entry.key));
+        await tester.pumpAndSettle();
+        expect(ctrl.text, entry.value,
+            reason: '${entry.key} must still reach the real wrapper callback, '
+                'not merely exist as a menu row with nothing behind it');
+        // Re-open for the next command, and put the selection back.
+        ctrl.text = 'hello';
+        ctrl.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
+        await tester.tap(find.byIcon(Icons.text_fields));
+        await tester.pumpAndSettle();
       }
     });
 

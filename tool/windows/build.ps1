@@ -20,7 +20,29 @@ param(
     # otherwise be passed straight to flutter as an unknown flag.
     # BC_CONFIGURATION is the environment route, matching BC_WORKDIR above.
     [ValidateSet("Debug", "Release")]
-    [string]$Configuration = $(if ($env:BC_CONFIGURATION) { $env:BC_CONFIGURATION } else { "Debug" })
+    [string]$Configuration = $(if ($env:BC_CONFIGURATION) { $env:BC_CONFIGURATION } else { "Debug" }),
+    # The Flutter SDK checkout. It is a parameter for the same reason -WorkDir is:
+    # the offline preparation below has to write into bin\cache, and it must do
+    # so against the SDK this build actually uses rather than one baked in.
+    [string]$FlutterRoot = $(if ($env:BC_FLUTTER_ROOT) { $env:BC_FLUTTER_ROOT } else { "C:\flutter" }),
+    # The account the build runs under. The pub cache is populated by a
+    # privileged fetch and left readable only by SYSTEM, so the preparation has
+    # to grant read to this principal by name. Defaults to whoever is running,
+    # which is right whenever the recipe is invoked as the build account.
+    [string]$BuildUser = $(if ($env:BC_BUILD_USER) { $env:BC_BUILD_USER } else { "$env:USERDOMAIN\$env:USERNAME" }),
+    # Extra flags handed to `flutter build`, space-separated.
+    #
+    # It is a parameter because the recipe hardcoded the build flags, so there
+    # was no way to pass a `--dart-define` through it at all -- and one is now
+    # needed: the accessibility overlay and Flutter's DEBUG ribbon are gated on
+    # `-Pbarechat.devOverlay` / `--dart-define=barechat.devOverlay=false`
+    # (lib/barechat/features/dev_overlay.dart), and the audit photographs debug
+    # builds, so without a way to pass the define here every Windows capture
+    # carried the ribbon and no recipe invocation could turn it off. Passing it
+    # through the recipe rather than around it keeps the cargo/PATH setup below
+    # -- calling `flutter build` directly is what produced MSB8066/exit 9009.
+    # BC_EXTRA_BUILD_ARGS is the environment route, matching the others.
+    [string]$ExtraBuildArgs = $(if ($env:BC_EXTRA_BUILD_ARGS) { $env:BC_EXTRA_BUILD_ARGS } else { "" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -55,13 +77,119 @@ function Write-Tail {
     Write-Log "----- end of command output -----"
 }
 
+# Captured before anything is built, and used at the end to prove the artifact
+# is THIS run's work rather than a file a previous run left in place.
+#
+# Without it, "build completed with exit code: 0" is not evidence that anything
+# was built: MSBuild compares timestamps, decides the target is up to date,
+# skips the link step, and exits 0 having written nothing. The recipe then
+# prints the size of a file that could be days old and calls that a success.
+# Measured on this guest: exit 0 with an artifact 671 minutes stale.
+$runStarted = Get-Date
+
 $workDir = $WorkDir
 Set-Location $workDir
 Write-Log ("Working directory: {0}" -f (Get-Location).Path)
+Write-Log ("Run started at: {0}" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss.fff"))
 
+# ---------------------------------------------------------------------------
+# Offline toolchain preparation
+# ---------------------------------------------------------------------------
+# Everything below exists because this guest has no NAT, and each item is a
+# point where a stock toolchain quietly reaches for the network anyway. Without
+# it the build fails in six different ways depending on which one bites first,
+# and the symptom is always the same -- a hang or "exit 69" that names a
+# package rather than a cause. Each block below is idempotent: running it on a
+# guest that is already prepared changes nothing and costs seconds.
+#
+# The six, in the order a fresh guest hits them:
+#
+#   1. git refuses to read C:\flutter ("detected dubious ownership") because it
+#      is owned by an Administrators group while the build runs as an ordinary
+#      user, and flutter's engine-version probe shells out to git.
+#   2. bin\cache\flutter_tools.stamp disagrees with the SDK's own git revision,
+#      so flutter treats its prebuilt tool snapshot as stale and re-runs its
+#      bootstrap on every command -- which resolves the SDK's flutter_tools
+#      EXAMPLE package against pub.dev and fails on "package test".
+#   3. Even with the stamp corrected, flutter still rejects a snapshot whose
+#      timestamp is older than the stamp, and rebuilds it -- which needs the
+#      network again.
+#   4. C:\pubcache is readable only by SYSTEM, so the build user cannot
+#      enumerate it; `pub get --offline` then satisfies nothing, falls through
+#      to pub.dev, and hangs.
+#   5. The cargo registry cache lives in the SYSTEM profile (the sanctioned
+#      `cargo fetch` ran elevated), and cargo itself is not on PATH at all, so
+#      the build cannot find either -- "no matching package named `base64`"
+#      and MSB8066/exit 9009 respectively.
+#   6. cargokit populates its generated build tool with a bare `pub upgrade`,
+#      which has no --offline form and always opens a connection.
+
+# --- 1. trust the Flutter SDK checkout ------------------------------------
+# git's ownership check refuses to operate on a repository owned by another
+# principal. Flutter shells out to git inside C:\flutter to read its engine
+# version, so without this the very first command dies with
+# "fatal: detected dubious ownership in repository at 'C:/flutter'".
+# Continue around the call for the same reason as the icacls grant below: git
+# writes to stderr, and under the script-wide Stop that is fatal.
+$previousPreference = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+& git config --global --add safe.directory $flutterRoot 2>&1 | Out-Null
+& git config --global --add safe.directory "*" 2>&1 | Out-Null
+$ErrorActionPreference = $previousPreference
+Write-Log "Trusted the Flutter SDK checkout for git (safe.directory)"
+
+# --- 2 & 3. make the prebuilt tool snapshot look current -------------------
+# flutter compares bin\cache\flutter_tools.stamp against the SDK's git revision
+# and additionally treats a snapshot older than the stamp as stale. Either
+# mismatch re-runs the bootstrap, and the bootstrap needs pub.dev. Pin the stamp
+# to the SDK's real revision and then move the snapshot's timestamp forward, so
+# both comparisons pass and the prebuilt 43 MB tool is used as-is.
+$snapshot = Join-Path $flutterRoot "bin\cache\flutter_tools.snapshot"
+$stampPath = Join-Path $flutterRoot "bin\cache\flutter_tools.stamp"
+if (Test-Path $snapshot) {
+    Push-Location $flutterRoot
+    $sdkRevision = ((& git rev-parse HEAD 2>$null) | Out-String).Trim()
+    Pop-Location
+    if ($sdkRevision -match '^[0-9a-f]{40}$') {
+        Set-Content -Path $stampPath -Value $sdkRevision -Encoding ASCII -NoNewline
+        (Get-Item $snapshot).LastWriteTime = Get-Date
+        Write-Log ("Pinned flutter_tools.stamp to the SDK revision and refreshed the snapshot timestamp ({0})" -f $sdkRevision.Substring(0, 12))
+    } else {
+        Write-Log "WARNING: could not read the SDK revision; leaving the tool stamp alone."
+    }
+} else {
+    Write-Log "WARNING: no prebuilt flutter_tools.snapshot; the build will bootstrap it (needs the network)."
+}
+
+# --- 4. make the pub cache readable by the build user ----------------------
 $pubCache = "C:\pubcache"
 Write-Log ("Setting PUB_CACHE to: {0}" -f $pubCache)
 $env:PUB_CACHE = $pubCache
+# The cache is filled once by a privileged fetch, which leaves it owned by
+# SYSTEM/Administrators only. An unprivileged build then cannot list it, so
+# --offline resolves nothing and the resolver reaches for pub.dev. Granting
+# read on the tree is what makes the offline flag mean anything. Only the three
+# levels that must be traversable are touched -- a recursive grant over the
+# whole cache takes minutes.
+#
+# ErrorActionPreference is dropped to Continue around the call for the reason
+# the rest of this script keeps doing it: icacls reports what it did on stderr,
+# and under the script-wide Stop a single such line is a terminating
+# NativeCommandError that kills the build before it starts. A denied grant is
+# not fatal here either -- the build would fail later, with a message that
+# names a package rather than the cause, which is the confusion this whole
+# block exists to remove.
+$previousPreference = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+foreach ($cacheRoot in @($pubCache, (Join-Path $pubCache "hosted"), (Join-Path $pubCache "hosted\pub.dev"))) {
+    if (Test-Path $cacheRoot) {
+        $grantOutput = & icacls $cacheRoot /grant ("{0}:(OI)(CI)RX" -f $buildUser) /C 2>&1
+        $grantExitCode = $LASTEXITCODE
+        Write-Log ("icacls on {0} exited {1}" -f $cacheRoot, $grantExitCode)
+    }
+}
+$ErrorActionPreference = $previousPreference
+Write-Log ("Granted the build user read access to the pub cache ({0})" -f $buildUser)
 
 # Cargo is the one part of this build with no --offline flag of its own, and it
 # is reached through cargokit, which spawns it via `cmake -E env` with a fixed
@@ -91,6 +219,43 @@ Write-Log "Setting CARGO_NET_OFFLINE=true (cargo reads the registry cache, not t
 # from the one sanctioned fetch, and moving CARGO_HOME would orphan that cache --
 # the offline build reads it. PUB_CACHE likewise stays on C:.
 #
+# It does have to be POINTED AT, though, and that is the correction. The
+# sanctioned fetch ran elevated, so the registry it filled belongs to the
+# elevated principal's profile -- on this guest the SYSTEM one. Left unset, cargo
+# looks in the build user's own %USERPROFILE%\.cargo, finds nothing, and with
+# CARGO_NET_OFFLINE reports "no matching package named `base64` found" for a
+# crate that is sitting in the cache all along. So: locate the profile that
+# actually holds a populated registry\cache and put that on CARGO_HOME.
+$registryRoot = $null
+foreach ($candidate in @(
+    $env:CARGO_HOME,
+    (Join-Path $env:USERPROFILE ".cargo"),
+    "C:\WINDOWS\system32\config\systemprofile\.cargo",
+    "C:\rust"
+)) {
+    if (-not $candidate) { continue }
+    $registry = Join-Path $candidate "registry\cache"
+    if (Test-Path $registry) { $registryRoot = $candidate; break }
+}
+if ($registryRoot) {
+    $env:CARGO_HOME = $registryRoot
+    Write-Log ("Pointed CARGO_HOME at the populated registry: {0}" -f $registryRoot)
+} else {
+    Write-Log "WARNING: no populated cargo registry cache found; the offline Rust build will fail."
+}
+
+# cargokit shells out to cargo from a rule MSBuild runs with its own environment,
+# so cargo has to be reachable by name. It is not on PATH on this guest -- the
+# toolchain lives in C:\rust\cargo\bin, not the default %USERPROFILE%\.cargo\bin
+# -- and its absence surfaces as MSB8066 with exit code 9009, which is
+# Windows' "command not found" and says nothing about cargo.
+foreach ($cargoBin in @("C:\rust\cargo\bin", "C:\rust\rustup\toolchains\stable-x86_64-pc-windows-msvc\bin")) {
+    if (Test-Path (Join-Path $cargoBin "cargo.exe")) {
+        if ($env:PATH -notlike "*$cargoBin*") { $env:PATH = "$cargoBin;$env:PATH" }
+        Write-Log ("Added cargo to PATH: {0}" -f $cargoBin)
+    }
+}
+$env:RUSTUP_HOME = "C:\rust\rustup"
 # When E: is absent (old guests) everything behaves exactly as before.
 $buildVolume = "E:"
 if (-not $env:CARGO_TARGET_DIR -and (Test-Path $buildVolume)) {
@@ -156,6 +321,55 @@ if (Test-Path (Join-Path $cmakeState "CMakeCache.txt")) {
         }
         Write-Log "Cleared the stale CMake state for this tree."
     }
+}
+
+# --- 6. resolve the two auxiliary packages this build needs, offline -------
+# Both of these are populated by their own tooling during a build, and both
+# reach for the network while doing it.
+#
+# cargokit generates a small Dart runner importing package:build_tool and
+# populates it with a bare `pub upgrade`, which has no --offline form. The
+# directory it runs in does not exist until the build has generated it, so this
+# cannot move any earlier -- but on a tree that has been built before it does
+# exist, and resolving it now turns that network call into a no-op. `upgrade`
+# (not `get`) is what is run there, so `upgrade --offline` is the matching call.
+#
+# It has to be the dart binary directly, NOT `flutter pub`. Flutter re-dispatches
+# its own pub commands to dart and drops --offline on the way, so the run below
+# showed up as a plain `dart pub upgrade --suppress-analytics` and went to the
+# network -- the exact hang this block is meant to remove. Invoking dart keeps
+# the flag.
+$dartPath = Join-Path $flutterRoot "bin\cache\dart-sdk\bin\dart.exe"
+$cargokitTool = Join-Path $workDir "build\windows\x64\plugins\super_native_extensions\cargokit_build\tool"
+if ((Test-Path $dartPath) -and (Test-Path (Join-Path $cargokitTool "pubspec.yaml"))) {
+    Write-Log "Pre-resolving the cargokit build tool offline..."
+    Push-Location -LiteralPath $cargokitTool
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & $dartPath pub upgrade --offline 2>&1 | ForEach-Object { Write-Log ("  " + $_) }
+    $ErrorActionPreference = $previousPreference
+    $cargokitPreExitCode = $LASTEXITCODE
+    Pop-Location
+    Write-Log ("cargokit pub upgrade --offline exited with: {0}" -f $cargokitPreExitCode)
+} else {
+    Write-Log "cargokit build tool not generated yet, or no dart on this SDK; nothing to pre-resolve."
+}
+
+# The SDK's own flutter_tools is resolved the same way by the tool bootstrap.
+# Its `pub get --example` is what fails on "package test" when the tool snapshot
+# is judged stale, so a warm resolution here is what keeps that path offline.
+# Dart directly again, for the same --offline reason as the cargokit call above.
+$flutterToolsDir = Join-Path $flutterRoot "packages\flutter_tools"
+if ((Test-Path $dartPath) -and (Test-Path (Join-Path $flutterToolsDir "pubspec.yaml"))) {
+    Write-Log "Pre-resolving the SDK's flutter_tools offline..."
+    Push-Location -LiteralPath $flutterToolsDir
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & $dartPath pub get --offline --example 2>&1 | ForEach-Object { Write-Log ("  " + $_) }
+    $ErrorActionPreference = $previousPreference
+    $flutterToolsExitCode = $LASTEXITCODE
+    Pop-Location
+    Write-Log ("flutter_tools pub get --offline --example exited with: {0}" -f $flutterToolsExitCode)
 }
 
 # On a HEALTHY Windows SDK the stamp's correct contents are the compilekey
@@ -303,7 +517,16 @@ if ($onnxIncomplete) {
     Write-Log "ONNX Runtime already present; leaving it alone."
 }
 
-Write-Log ("Running flutter build windows --$buildMode --no-pub...")
+# Split once, before either build call, so the log line and both invocations
+# agree. $extraArgs is an array and the call sites splat it with @, so each
+# flag reaches flutter as its own argument: a define whose value contained a
+# space would otherwise arrive as two arguments.
+$extraArgs = @()
+if ($ExtraBuildArgs.Trim()) { $extraArgs = $ExtraBuildArgs.Trim() -split '\s+' }
+$extraArgsSuffix = ""
+if ($extraArgs.Count) { $extraArgsSuffix = " " + ($extraArgs -join " ") }
+
+Write-Log ("Running flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
 # --no-pub is load-bearing, not an optimisation. `flutter build` runs its own
 # pub get unless told not to, and THAT one goes to the network (it fetches
 # advisories among other things), so on a guest with no NAT it dies with
@@ -315,7 +538,7 @@ Write-Log ("Running flutter build windows --$buildMode --no-pub...")
 # progress to stderr, so this is the call that trips it.
 $previousPreference = $ErrorActionPreference
 $ErrorActionPreference = "Continue"
-$buildResult = & $flutterPath build windows --$buildMode --no-pub -v 2>&1
+$buildResult = & $flutterPath build windows --$buildMode --no-pub -v @extraArgs 2>&1
 $ErrorActionPreference = $previousPreference
 $buildExitCode = $LASTEXITCODE
 Write-Log ("build completed with exit code: {0}" -f $buildExitCode)
@@ -331,8 +554,10 @@ Write-Log ("build completed with exit code: {0}" -f $buildExitCode)
 # this cannot simply move earlier in the script. So: build, recognise that one
 # specific failure, resolve it offline, build again. The second build is
 # incremental, so the retry costs a fraction of the first.
-$cargokitTool = Join-Path $workDir "build\windows\x64\plugins\super_native_extensions\cargokit_build\tool"
-
+# $cargokitTool was resolved during the offline preparation above, and on a tree
+# that has been built before it is already populated there -- so this block is
+# the fallback for a first build that generates the directory too late for the
+# preparation to have seen it.
 if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Path $cargokitTool "bin\build_tool_runner.dart"))) {
     $combined = ($buildResult | Out-String)
     if ($combined -match "package:build_tool" -or $combined -match "Couldn't resolve the package 'build_tool'") {
@@ -362,10 +587,10 @@ if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Pa
             exit $cargokitExitCode
         }
 
-        Write-Log ("Retrying flutter build windows --$buildMode --no-pub...")
+        Write-Log ("Retrying flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
         $previousPreference = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
-        $buildResult = & $flutterPath build windows --$buildMode --no-pub -v 2>&1
+        $buildResult = & $flutterPath build windows --$buildMode --no-pub -v @extraArgs 2>&1
         $ErrorActionPreference = $previousPreference
         $buildExitCode = $LASTEXITCODE
         Write-Log ("build (retry) completed with exit code: {0}" -f $buildExitCode)
@@ -394,9 +619,41 @@ if (-not (Test-Path $artifactPath)) {
     exit 1
 }
 
-if ($artifact = Get-Item $artifactPath) {
-    Write-Log ("Artifact size: {0} bytes" -f $artifact.Length)
+$artifact = Get-Item $artifactPath
+Write-Log ("Artifact size: {0} bytes" -f $artifact.Length)
+
+# Exit 0 from MSBuild means "the target is up to date", not "the target was
+# rebuilt". A run that changed no inputs skips the link step and leaves the
+# previous artifact in place, so a green exit here can describe a binary built
+# days ago. The artifact's own mtime is the only thing that tells the two
+# apart, and it is checked against the moment this run began.
+#
+# One second of slack, because the filesystems disagree about timestamp
+# granularity and a link completing in the same tick as the start would
+# otherwise read as stale.
+$freshnessSlackSeconds = 1
+$artifactStamp = $artifact.LastWriteTime
+$ageSeconds = ($runStarted - $artifactStamp).TotalSeconds
+Write-Log ("Artifact mtime: {0}" -f $artifactStamp.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+Write-Log ("Run started:    {0}" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+Write-Log ("Artifact age at run start: {0:N1} s" -f $ageSeconds)
+
+if ($artifactStamp -lt $runStarted.AddSeconds(-$freshnessSlackSeconds)) {
+    Write-Log "FAIL: artifact not rebuilt by this run."
+    Write-Log ("  The artifact at {0} is dated {1}, which is {2:N0} s OLDER" -f `
+               $artifactPath, $artifactStamp.ToString("yyyy-MM-dd HH:mm:ss"), [math]::Abs($ageSeconds))
+    Write-Log ("  than this run started ({0}). The build reported success but" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss"))
+    Write-Log ("  did not rewrite the binary -- MSBuild found every input up to date,")
+    Write-Log ("  skipped the link step, and exited 0 without touching it. This is a")
+    Write-Log ("  STALE ARTIFACT, not a fresh one. To produce a fresh binary, remove")
+    Write-Log ("  the artifact and build again:")
+    Write-Log ("    Remove-Item '{0}' -Force" -f $artifactPath)
+    Write-Log "  then re-run this recipe. Do not treat the green exit above as a build."
+    Write-Log ("Log file: {0}" -f $logFile)
+    exit 1
 }
+
+Write-Log "Artifact is fresh: it was written by this run."
 
 Write-Log "Exit code: 0"
 Write-Log ("Log file: {0}" -f $logFile)

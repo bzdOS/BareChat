@@ -2,6 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:barechat/barechat/app/account_manager.dart';
@@ -50,6 +51,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// field is editable and saves whatever is typed, so a blank field read
   /// as "no name" risks the user overwriting a real server-side name.
   bool _displayNameFetchFailed = false;
+  /// True when that failure was a TIMEOUT rather than a refusal or a missing
+  /// endpoint. It changes only which sentence the field carries: "the server did
+  /// not answer" is something the user can act on (try again, check the
+  /// connection), and silently folding it into "could not load" is how a dead
+  /// homeserver ends up looking like an empty profile.
+  ///
+  /// Deliberately NOT a page-level banner: REQ-MISC-028 exists because a
+  /// failing profile fetch once replaced the WHOLE Settings body with one error
+  /// line, taking password change and device management with it. A server that
+  /// merely answers slowly must not do that either.
+  bool _displayNameFetchTimedOut = false;
 
   /// REQ-MISC-016 (MSC4133): custom profile fields (pronouns, website, ...).
   List<Map<String, String>> _customFields = [];
@@ -78,49 +90,109 @@ class BCUserSettingsState extends State<BCUserSettings> {
     super.dispose();
   }
 
+  /// Gives a settings row the page's one grid: full width, so the row starts at
+  /// the left edge like every other row's label above it. Without it the
+  /// cross-axis alignment comes from the scroll view's default and short rows
+  /// (a caption, a paragraph) sit centred under a left-aligned heading.
+  static Widget _fullWidth(Widget row) =>
+      SizedBox(width: double.infinity, child: row);
+
+  /// What the avatar's letter fallback shows: the display name when the server
+  /// gave us one, otherwise the localpart of the MXID — which always exists.
+  /// The question mark BCAvatar draws for a null name was the visible symptom
+  /// of a fetch that had not answered yet; the localpart is the same string
+  /// the account is known by, so the initial is real rather than a placeholder.
+  String? get _avatarInitialSource {
+    final name = _displayName;
+    if (name != null && name.trim().isNotEmpty) return name.trim();
+    final userId = _backend.userId;
+    if (userId == null || userId.isEmpty) return null;
+    final local = userId.startsWith('@') ? userId.substring(1) : userId;
+    final cut = local.indexOf(':');
+    return cut > 0 ? local.substring(0, cut) : local;
+  }
+
   void _onNameChanged() {
     if (mounted) setState(() {});
   }
 
+  /// How long one profile field may take before the page says so.
+  ///
+  /// Both profile getters are BLOCKING FFI calls: the Dart side is `async`
+  /// but the native call runs on this thread, and `barechat_get_own_display_
+  /// name` waits for the request with no bound of its own. A server that
+  /// accepts the connection and then goes quiet therefore left the Settings
+  /// screen spinning with no way out. The native side now bounds the wait too;
+  /// this is the Dart-side belt to those braces, and the number sits ABOVE the
+  /// native bound on purpose, so a user gets the specific native wording
+  /// rather than this generic one.
+  static const Duration _profileFieldTimeout = Duration(seconds: 25);
+
+  /// One profile field's outcome. A field never takes the page down with it:
+  /// REQ-MISC-028 wanted a homeserver without the display-name endpoint to
+  /// still render everything else, and REQ-MISC-030 wanted the field itself to
+  /// distinguish "could not load" from "no name set".
+  ///
+  /// Takes the call as a thunk, not a future: a getter that throws BEFORE it
+  /// returns its future — synchronously, on this line — would otherwise land in
+  /// `_load()`'s catch and replace the whole page with one error line, which is
+  /// the exact shape REQ-MISC-028 removed. `rust_sdk_backend`'s getters are
+  /// `async` and cannot do that today; a guard that only handles the async shape
+  /// is a guard waiting for the day one of them stops being.
+  Future<({String? value, bool failed, bool timedOut})> _guard(
+    String what,
+    Future<String> Function() call,
+  ) async {
+    try {
+      return (
+        value: await call().timeout(
+          _profileFieldTimeout,
+          onTimeout: () => throw TimeoutException(what),
+        ),
+        failed: false,
+        timedOut: false,
+      );
+    } on TimeoutException catch (e) {
+      debugPrint('BCUserSettingsPage: $what timed out: $e');
+      return (value: null, failed: true, timedOut: true);
+    } catch (e) {
+      debugPrint('BCUserSettingsPage: $what failed: $e');
+      return (value: null, failed: true, timedOut: false);
+    }
+  }
+
   Future<void> _load() async {
     try {
-      String? name;
-      var fetchFailed = false;
-      try {
-        name = await _backend.getOwnDisplayName();
-      } catch (e) {
-        // A homeserver that doesn't support the display-name endpoint
-        // (e.g. some non-Synapse servers returning 404/M_UNRECOGNIZED)
-        // should not prevent the rest of the Settings screen from rendering
-        // (REQ-MISC-028). But silence alone left the user with no way to
-        // tell this apart from genuinely having no display name set
-        // (REQ-MISC-030) -- record it so the field itself can show a
-        // distinguishable indicator instead of just logging.
-        debugPrint('BCUserSettingsPage: getOwnDisplayName failed: $e');
-        fetchFailed = true;
-      }
-      String? avatar;
-      try {
-        avatar = await _backend.getOwnAvatarUrl();
-      } catch (e) {
-        // Falls back to the default "no avatar" placeholder, which — unlike
-        // the security-relevant fields on this page — is a fair degraded
-        // display: the user still sees a real display name and can retry.
-        // Kept as a diagnostic so a maintainer chasing "my avatar never
-        // shows" has something to go on.
-        debugPrint('BCUserSettingsPage: getOwnAvatarUrl failed: $e');
-      }
+      // Concurrent, and each one bounded. They used to be awaited one after
+      // the other, so a slow display-name call put the avatar behind it and
+      // the page's worst case was the SUM of two stalls; concurrently it is
+      // the slower of the two.
+      final results = await Future.wait([
+        _guard('getOwnDisplayName', _backend.getOwnDisplayName),
+        _guard('getOwnAvatarUrl', _backend.getOwnAvatarUrl),
+      ], eagerError: false);
+      final name = results[0];
+      final avatar = results[1];
       if (!mounted) return;
       setState(() {
-        _displayName = name;
-        _displayNameFetchFailed = fetchFailed;
-        _avatarUrl = avatar;
-        if (name != null) _nameCtrl.text = name;
+        _displayName = name.value;
+        _displayNameFetchFailed = name.failed;
+        _displayNameFetchTimedOut = name.timedOut;
+        _avatarUrl = avatar.value;
+        if (name.value != null) _nameCtrl.text = name.value!;
         _loading = false;
       });
     } catch (e) {
+      // Reached only by something outside the two guarded fields. Not
+      // `e.toString()`: this renders through errorWithMessage, so the raw text
+      // would sit inside a localized sentence and put the backend's wording —
+      // "Exception: ..." — on screen. The raw text stays in the log above.
+      debugPrint('BCUserSettingsPage: profile load failed: $e');
       if (!mounted) return;
-      setState(() { _loading = false; _error = e.toString(); });
+      setState(() {
+        _loading = false;
+        _error = L10n.of(context).userSettingsProfileLoadFailed;
+      });
     }
   }
 
@@ -846,16 +918,19 @@ class BCUserSettingsState extends State<BCUserSettings> {
               ? Center(child: Text(l10n.errorWithMessage(_error!)))
               : ListView(
                   padding: const EdgeInsets.all(16),
+                  // Один стиль на всю страницу: подпись над содержимым,
+                  // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
+                  // _fullWidth ниже — иначе выравнивание приходит из дефолта
+                  // ScrollView (по центру), и одни и те же секции выглядят
+                  // прижатыми влево, а другие — по центру.
                   children: [
-                    Center(
-                      child: Text(
-                        l10n.userSettingsYourPublicProfile,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
+                    Text(
+                      l10n.userSettingsYourPublicProfile,
+                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsYourProfilePicture,
                         child: Text(
@@ -873,7 +948,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     // activatable by default, keeping the exact same
                     // visuals (Semantics > Tooltip > Material > InkWell,
                     // same nesting order).
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Semantics(
                         button: true,
                         label: l10n.changeYourAvatar,
@@ -899,7 +975,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
                                     child: BCAvatar(
                                       radius: 48,
                                       avatarUrl: _avatarUrl,
-                                      name: _displayName,
+                                      // Заглушка «?» появлялась, когда имя
+                                      // с сервера ещё не пришло (или не
+                                      // пришло вовсе): BCAvatar рисует
+                                      // первую букву `name`, а при null это
+                                      // «?». Берём локальную часть MXID — он
+                                      // есть всегда, и инициал получается
+                                      // настоящий, а не вопросительный знак.
+                                      name: _avatarInitialSource,
                                     ),
                                   ),
                                   Positioned(
@@ -921,7 +1004,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Text(
                         l10n.userSettingsTapAvatarToChange,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
@@ -938,7 +1022,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ],
                     const SizedBox(height: 2),
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Text(
                         l10n.userSettingsProfileInfoVisible,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
@@ -946,7 +1031,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     if (_avatarUrl != null) ...[
                       const SizedBox(height: 8),
-                      Center(
+                      Align(
+                        alignment: Alignment.centerLeft,
                         child: TextButton.icon(
                           onPressed: _removeAvatar,
                           icon: const Icon(Icons.remove_circle_outline),
@@ -965,7 +1051,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     // $userId" a screen reader announces into a duplicated
                     // "Copy user ID: $userId\n$userId" (same fix applied to
                     // image_filter_editor.dart's filter-preset chips).
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Semantics(
                         button: true,
                         label: l10n.userSettingsCopyUserIdSemantics(_backend.userId ?? ''),
@@ -997,7 +1084,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 16),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsSessionTooltip,
                         child: Text(
@@ -1007,7 +1094,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Tooltip(
                         message: l10n.userSettingsHomeserverTooltip,
                         child: Text(
@@ -1017,7 +1105,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Tooltip(
                         message: l10n.userSettingsBackendConnectedTooltip,
                         child: Row(
@@ -1050,18 +1139,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
+                    // MXID больше не дублируется: строки «Вы вошли как …»
+                    // под копируемым идентификатором убраны — одно и то же
+                    // дважды подряд, и копируемая строка выше уже несёт
+                    // подпись-тултип этого поля.
                     const SizedBox(height: 4),
-                    Center(
-                      child: Tooltip(
-                        message: l10n.userSettingsAccountIdTooltip,
-                        child: Text(
-                          l10n.userSettingsSignedInAs(_backend.userId ?? l10n.userSettingsUnknown),
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Center(
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Text(
                         l10n.userSettingsSyncAutomaticExplanation,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
@@ -1069,22 +1153,18 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 24),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         l10n.userSettingsDisplayNameWhatOthersSee,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
-                      child: Text(
-                        l10n.userSettingsDisplayNameIsPublic,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Tooltip(
-                      message: l10n.userSettingsYourPublicName,
-                      child: TextField(
+                    // Tooltip с тем же смыслом, что заголовок секции выше,
+                    // убран: два объяснения одного и того же на расстоянии
+                    // одного поля — на экране это читалось как пять строк
+                    // об одном. Имя поля несёт hintText (оно нужно полю и
+                    // для скринридера), заголовок остаётся подписью секции.
+                    TextField(
                         controller: _nameCtrl,
                         decoration: InputDecoration(
                           labelText: l10n.userSettingsDisplayNameLabel,
@@ -1104,8 +1184,22 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           // typing a replacement without knowing the
                           // existing server-side name wasn't shown -- which
                           // this warning addresses directly.
-                          errorText: _displayNameFetchFailed
-                              ? l10n.userSettingsDisplayNameFetchFailed
+                          error: _displayNameFetchFailed
+                              // `error:` (a widget), not `errorText:` (a
+                              // string). InputDecorator draws a string with
+                              // `overflow: TextOverflow.ellipsis` on ONE line
+                              // whatever the width — measured on Flutter
+                              // 3.44.8: at 1280px this sentence lays out as a
+                              // single 1248px line with the tail cut off,
+                              // which is exactly the finding this sentence
+                              // came from. A plain Text wraps.
+                              ? Text(
+                                  _displayNameFetchTimedOut
+                                      ? l10n.userSettingsDisplayNameFetchTimedOut
+                                      : l10n.userSettingsDisplayNameFetchFailed,
+                                  style: theme.textTheme.bodySmall
+                                      ?.copyWith(color: theme.colorScheme.error),
+                                )
                               : null,
                           prefixIcon: _displayNameFetchFailed
                               ? Icon(Icons.error_outline, color: theme.colorScheme.error)
@@ -1114,24 +1208,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _saveDisplayName(),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, top: 4),
-                      child: Text(
-                        l10n.userSettingsOthersSeeThisName,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 4, top: 4),
-                      child: Text(
-                        l10n.userSettingsDisplayNamePublicInRooms,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
                     if (_nameCtrl.text.length > 30)
                       Padding(
-                        padding: const EdgeInsets.only(left: 4, top: 4),
+                        padding: const EdgeInsets.only(top: 4),
                         child: Text(
                           l10n.userSettingsDisplayNameTooLong,
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
@@ -1149,22 +1228,24 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
                         ),
                       ),
+                    // Где именно имя видно — вторая из двух оставленных
+                    // строк. Это не дубль заголовка: заголовок говорит, ЧТО
+                    // такое имя, эта — ГДЕ оно появляется (рядом с
+                    // сообщениями). Строка запинена тестом
+                    // user_settings_name_explanations_test, и снимать её было
+                    // бы ровно тем «косметическим» движением, которого этот
+                    // тест и сторожит.
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.userSettingsDisplayNameShownToMembers,
+                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                    ),
                     Align(
                       alignment: Alignment.centerRight,
                       child: Text(
                         '${_nameCtrl.text.length}/100',
                         style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.userSettingsDisplayNameShownToMembers,
-                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.userSettingsChangesSyncToDevices,
-                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 8),
                     Align(
@@ -1178,7 +1259,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 24),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsExtraFieldsTooltip,
                         child: Text(
@@ -1301,7 +1382,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsHowTheAppLooks,
                         child: Text(
@@ -1334,7 +1415,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 8),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsPreferencesTooltip,
                         child: Text(
@@ -1384,7 +1465,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                     const SizedBox(height: 16),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsPasswordAndAppLockTooltip,
                         child: Text(
@@ -1425,7 +1506,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ],
                     const SizedBox(height: 16),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Tooltip(
                         message: l10n.userSettingsYourAccountsTooltip,
                         child: Text(
@@ -1435,7 +1516,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(left: 4, bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
                         l10n.userSettingsManageAccountsSessions,
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
@@ -1546,7 +1627,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
                       ),
                     ),
-                  ],
+                  ].map(_fullWidth).toList(),
                 ),
     );
   }

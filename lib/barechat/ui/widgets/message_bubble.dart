@@ -1787,7 +1787,15 @@ class BCMessageBubble extends StatelessWidget {
                                 ),
                               );
                             },
-                            child: ExcludeSemantics(child: Column(
+                            // REQ-THEME-037: this node measured 108x24 --
+                            // the status line is one small row of text, so its
+                            // tap area was 24 tall, half the 48dp minimum.
+                            // The InkWell sizes itself to this child, so
+                            // padding the child out grows the tap area; the
+                            // text keeps its own size.
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                              child: ExcludeSemantics(child: Column(
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -1832,12 +1840,24 @@ class BCMessageBubble extends StatelessWidget {
                                   ),
                               ],
                             )),
+                            ),
                           )),
                           ),
                           const SizedBox(width: 4),
                           // REQ-THEME-019: was a bare GestureDetector — see
                           // the timestamp fix above for the full rationale.
-                          Tooltip(
+                          // REQ-THEME-037: this control's node measured
+                          // 16.5x16.5 on the device -- the icon alone, so the
+                          // smallest thing in the message footer was also the
+                          // hardest to hit. The tap area is padded out to
+                          // Material's 48x48 minimum; the icon keeps its own
+                          // size, so the look does not change.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Tooltip(
                             message: l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID',
                             child: Semantics(button: true, label: l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID', child: Material(type: MaterialType.transparency, child: InkWell(
                               onTap: () {
@@ -1861,10 +1881,22 @@ class BCMessageBubble extends StatelessWidget {
                               ),
                             ))),
                           ),
+                            ),
                           const SizedBox(width: 4),
                           // REQ-THEME-019: was a bare GestureDetector — see
                           // the timestamp fix above for the full rationale.
-                          Tooltip(
+                          // REQ-THEME-037: this control's node measured
+                          // 16.5x16.5 -- the icon itself and nothing else, so
+                          // the smallest thing in the message footer was also
+                          // the hardest to hit. The tap area is padded out to
+                          // Material's 48x48 minimum; the icon inside keeps its
+                          // own size, so nothing about the look changes.
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
+                            child: Tooltip(
                             message: l10n?.chatViewCopyPermalinkTooltip ?? 'Copy permalink',
                             child: Semantics(button: true, label: l10n?.chatViewCopyPermalinkTooltip ?? 'Copy permalink', child: Material(type: MaterialType.transparency, child: InkWell(
                               onTap: () {
@@ -1890,6 +1922,7 @@ class BCMessageBubble extends StatelessWidget {
                               ),
                             ))),
                           ),
+                            ),
                           // REQ-E2EE-010: visible countdown while a
                           // self-destruct timer is armed on this message
                           // and it hasn't expired yet — see
@@ -2968,8 +3001,9 @@ class BCMessageBubble extends StatelessWidget {
       }
       context.go(
         eventId == null
-            ? '/bc/rooms/${parsed.roomId}'
-            : '/bc/rooms/${parsed.roomId}?event=${Uri.encodeQueryComponent(eventId)}',
+            ? '/bc/rooms/${Uri.encodeComponent(parsed.roomId)}'
+            : '/bc/rooms/${Uri.encodeComponent(parsed.roomId)}'
+                '?event=${Uri.encodeQueryComponent(eventId)}',
       );
       return;
     }

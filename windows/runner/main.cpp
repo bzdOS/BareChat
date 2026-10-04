@@ -5,6 +5,8 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <algorithm>
+
 // Exported by the app_links plugin's own native Windows implementation
 // (~/.pub-cache/hosted/pub.dev/app_links-7.2.1/windows/app_links_plugin.cpp,
 // a plain hosted pubspec.yaml dependency, not a fork/override -- see
@@ -126,9 +128,47 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
-  if (!window.CreateAndShow(kMainWindowTitle, origin, size)) {
+  // Start inside the desktop's WORK area, not at a fixed offset from the screen
+  // origin. A hardcoded Point(10, 10) plus a fixed 1280x720 is wrong on any
+  // display whose work area is smaller than that or whose origin is not the
+  // top-left of the screen: the frame then hangs off the left edge and the
+  // bottom of it ends up underneath the taskbar, which is exactly what the
+  // audit screenshot showed. The work area is what Windows reserves for a
+  // maximized window, so it already excludes the taskbar on whichever edge the
+  // user keeps it.
+  //
+  // Sizes below the work area are honoured as given: a deliberately small
+  // window is a valid thing to want. What is not valid is a window that starts
+  // off-screen, so the clamp is one-sided on purpose.
+  Win32Window::Size work_area_size(1280, 720);
+  Win32Window::Point work_area_origin(0, 0);
+  {
+    HMONITOR monitor = ::MonitorFromWindow(nullptr, MONITOR_DEFAULTTOPRIMARY);
+    if (monitor != nullptr) {
+      MONITORINFO monitor_info = {};
+      monitor_info.cbSize = sizeof(MONITORINFO);
+      if (::GetMonitorInfoW(monitor, &monitor_info)) {
+        const RECT& work = monitor_info.rcWork;
+        work_area_origin = Win32Window::Point(work.left, work.top);
+        work_area_size = Win32Window::Size(work.right - work.left,
+                                          work.bottom - work.top);
+      }
+    }
+  }
+
+  const unsigned int width = std::min(1280u, work_area_size.width);
+  const unsigned int height = std::min(720u, work_area_size.height);
+  // Centred in the work area, so the frame is visibly inside it on every edge
+  // rather than flush against the taskbar, which would otherwise read as "cut
+  // off".
+  const unsigned int x =
+      work_area_origin.x + (work_area_size.width - width) / 2;
+  const unsigned int y =
+      work_area_origin.y + (work_area_size.height - height) / 2;
+
+  if (!window.CreateAndShow(kMainWindowTitle,
+                            Win32Window::Point(x, y),
+                            Win32Window::Size(width, height))) {
     if (single_instance_mutex != nullptr) {
       ::CloseHandle(single_instance_mutex);
     }

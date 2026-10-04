@@ -180,6 +180,30 @@ class AccountManager extends ChangeNotifier {
     return '$base/barechat_new_${DateTime.now().microsecondsSinceEpoch}.db';
   }
 
+  /// Removes [db] from disk unless some account record actually points at it.
+  ///
+  /// matrix-rust-sdk's sqlite store is a whole DIRECTORY, not a file — so this
+  /// handles both shapes, and [keep] guards the one case where the path IS
+  /// still live: the singleton backend is currently opened on it (the
+  /// displaced account's own store, or, for a very first login that is also a
+  /// re-login, the app's primary store). Deleting a store the open backend
+  /// handle still needs would be far worse than the stray directory this
+  /// exists to remove, so a failure here is swallowed rather than allowed to
+  /// break a successful login.
+  void _discardStoreDir(String db, {required String keep}) {
+    if (db == keep) return;
+    try {
+      final type = FileSystemEntity.typeSync(db);
+      if (type == FileSystemEntityType.directory) {
+        Directory(db).deleteSync(recursive: true);
+      } else if (type == FileSystemEntityType.file) {
+        File(db).deleteSync();
+      }
+    } catch (_) {
+      // Best-effort: an undeletable leftover is litter, not a broken login.
+    }
+  }
+
   /// Register an account after a successful login. The account's db is
   /// whatever store [BareChatBackend] is CURRENTLY (already) using — for
   /// the very first-ever login that's the app's primary db (main.dart's
@@ -192,10 +216,37 @@ class AccountManager extends ChangeNotifier {
     _pendingHandoffUserId = null;
     final db = BareChatBackend().dbPath ?? await _dbFor(userId);
     if (_accounts.any((a) => a.userId == userId)) {
+      final existing = _accounts.firstWhere((a) => a.userId == userId);
       _activeIndex = _accounts.indexWhere((a) => a.userId == userId);
       await _persist();
+      // Re-login of an ALREADY-registered account. [beginAddAccount] pointed
+      // the singleton at a brand-new `barechat_new_<micros>.db`; this branch
+      // keeps the account on its own recorded store, which is exactly what
+      // [beginAddAccount] existed to protect. That leaves the fresh store as
+      // a directory no account record will ever point at, and nothing else
+      // ever removed it — measured on the Windows guest: 3 launches -> 3 new
+      // directories. Drop it here, and put the open backend back on the store
+      // the account owns (leaving the singleton opened on a directory we just
+      // deleted would be worse than the litter).
+      //
+      // Callers run this post-login (see login.dart's _completeAuthSuccess,
+      // itself bounded by _runBestEffort), and the same site's startSync
+      // already began syncing the fresh store — so this is cleanup, not a
+      // fresh login: re-point, re-subscribe, re-register, and never let any
+      // of it turn a successful sign-in into a reported failure.
+      try {
+        _discardStoreDir(db, keep: existing.dbPath);
+        await BareChatBackend().init(dbPath: existing.dbPath);
+        unawaited(AppState().calls.init());
+        unawaited(AppState().push.registerAccountInstance(userId));
+      } catch (_) {
+        // The store dir is already gone (or was never there): the account
+        // record is correct and the user is signed in, which is what matters.
+      }
+      notifyListeners();
       return;
     }
+
     _accounts.add(Account(userId: userId, homeserver: homeserver, dbPath: db));
     _activeIndex = _accounts.length - 1;
     await _persist();
