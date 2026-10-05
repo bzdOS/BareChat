@@ -6004,13 +6004,23 @@ class BCChatViewController extends BCChatViewState
           // scrolled. Six pixels of nothing, no other layout effect.
           if (!c.isEncrypted && !_unencryptedBannerDismissed)
             const SizedBox(height: 6),
-          if (c.searchMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: _searchCtrl.text.isEmpty
-                  ? Tooltip(message: l10n.chatViewSearchMessagesTooltip2, child: searchField)
-                  : searchField,
-            ),
+            if (c.searchMode)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                // The field is built in ONE shape for the whole time the search
+                // panel is open. Swapping the subtree on the first typed
+                // character — Tooltip while empty, bare field afterwards —
+                // rebuilt the TextField's element, and the IME connection
+                // behind it died with the old one: measured on Android, nine
+                // characters sent with `adb input text` left four in the field
+                // (`PROB`) and then stopped accepting keys while the field
+                // still reported focus. A widget whose identity changes on the
+                // first keystroke is a widget that loses the keyboard it was
+                // already talking to, the same failure the login wizard had
+                // (dd44703). The tooltip now hangs off the empty state below
+                // instead, which changes nothing about this element's shape.
+                child: searchField,
+              ),
           if (c.searchMode)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
