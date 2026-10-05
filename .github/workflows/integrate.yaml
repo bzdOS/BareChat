@@ -30,6 +30,8 @@ jobs:
       - run: flutter pub get
       - name: Check if pubspec.lock is up to date
         run: git diff --exit-code pubspec.lock
+      - name: Check version consistency
+        run: bash tool/ci/check_version_consistency.sh
       - name: Check formatting
         run: dart format lib/ test/ --set-exit-if-changed
       - name: Check license compliance
