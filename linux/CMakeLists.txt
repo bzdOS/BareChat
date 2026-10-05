@@ -2,6 +2,34 @@
 cmake_minimum_required(VERSION 3.10)
 project(runner LANGUAGES CXX)
 
+# The version `barechat --version` prints. It is read from pubspec.yaml at
+# configure time because that file is the package's version: a literal here was
+# a second source of truth, and it drifted -- the binary said 1.0.1 while the
+# package it shipped in said something else, and only a comparison caught it.
+#
+# The build name is the part before the `+`, matching what FLUTTER_BUILD_NAME
+# carries on the platforms that generate it from the same file.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../pubspec.yaml" _barechat_version_lines
+     REGEX "^version:")
+list(LENGTH _barechat_version_lines _barechat_version_count)
+if(NOT _barechat_version_count EQUAL 1)
+  message(FATAL_ERROR
+    "linux/CMakeLists.txt: expected exactly one top-level `version:` in "
+    "pubspec.yaml, found ${_barechat_version_count}. The application version "
+    "comes from there and nowhere else.")
+endif()
+string(REGEX MATCH "([0-9]+\\.[0-9]+\\.[0-9]+)" _barechat_version_match
+       "${_barechat_version_lines}")
+if(NOT _barechat_version_match)
+  message(FATAL_ERROR
+    "linux/CMakeLists.txt: could not read a version out of '${_barechat_version_lines}'.")
+endif()
+set(BARECHAT_VERSION "${CMAKE_MATCH_1}")
+message(STATUS "BareChat version from pubspec.yaml: ${BARECHAT_VERSION}")
+unset(_barechat_version_lines)
+unset(_barechat_version_count)
+unset(_barechat_version_match)
+
 # smth sqlcipher_flutter_libs static linking Hundreds
 set(OPENSSL_USE_STATIC_LIBS OFF)
 # The name of the executable created for the application. Change this to change
@@ -71,7 +99,7 @@ if(AYATANA_APPINDICATOR_FOUND)
 endif()
 
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
-add_definitions(-DBARECHAT_VERSION="1.0.1")
+add_definitions(-DBARECHAT_VERSION="${BARECHAT_VERSION}")
 
 # Define the application target. To change its name, change BINARY_NAME above,
 # not the value here, or `flutter run` will no longer work.

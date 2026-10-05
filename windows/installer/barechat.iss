@@ -6,7 +6,12 @@
 ; plugin DLL/asset — see windows/CMakeLists.txt's install(FILES ...) rules).
 ; Requires Inno Setup 6 (ISCC.exe on PATH — `choco install innosetup`).
 ;
-; Usage: ISCC windows\installer\barechat.iss /DMyAppVersion=1.0.1
+; Usage: ISCC windows\installer\barechat.iss /DMyAppVersion=<version>
+; The version is pubspec.yaml's and nothing else's -- it used to be typed into
+; this comment as a number, which meant the installer could carry a version the
+; package never had. Substitute it instead:
+;   $v = (Select-String pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+;   ISCC windows\installer\barechat.iss /DMyAppVersion=$v
 ; (falls back to a placeholder version if /DMyAppVersion isn't passed, so a
 ; manual local run doesn't require memorizing the flag).
 

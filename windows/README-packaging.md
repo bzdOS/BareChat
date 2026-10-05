@@ -79,8 +79,12 @@ shortcut, Add/Remove Programs entry, uninstaller.
 
 ```powershell
 choco install innosetup            # provides ISCC.exe
-ISCC windows\installer\barechat.iss /DMyAppVersion=1.0.1
-# -> build\windows\installer\BareChat-Setup-1.0.1.exe
+# The version is read from pubspec.yaml rather than written here: this file used
+# to carry a literal, which is a second place to forget a bump. Run the check
+# `bash tool/ci/check_version_consistency.sh` if you add a version somewhere.
+$v = (Select-String pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+ISCC windows\installer\barechat.iss /DMyAppVersion=$v
+# -> build\windows\installer\BareChat-Setup-$v.exe
 ```
 
 Design decisions worth knowing before you change the script:
