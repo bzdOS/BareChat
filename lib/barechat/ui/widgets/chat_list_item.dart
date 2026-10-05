@@ -224,7 +224,15 @@ class BCChatListItem extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Flexible(
+                          // Expanded, not Flexible, and with no Spacer beside
+                          // it. Both were flex:1, so the free width was split
+                          // between them — and the timestamp after them was
+                          // pinned to only its share, which is why its right
+                          // edge moved with the width of the room name instead
+                          // of standing on one line. One flex child absorbs
+                          // everything; the timestamp then sits at the row's edge
+                          // in every row.
+                          Expanded(
                             child: Tooltip(
                               message: displayName,
                               child: highlight != null && highlight!.isNotEmpty
@@ -559,7 +567,6 @@ class BCChatListItem extends StatelessWidget {
                               ),
                             ),
                           ],
-                          const Spacer(),
                           if (lastEvent != null && lastEvent.originServerTs > 0)
                             Tooltip(
                               message: l10n.chatListLastActivityTimeTooltip,

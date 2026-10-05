@@ -18,6 +18,8 @@
 // against the gate rather than against a rendered frame so they need no device
 // and no pixels.
 import 'package:barechat/barechat/features/dev_overlay.dart';
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,6 +149,87 @@ void main() {
         reason: 'a build with no implementation at all is the common case on '
             'the desktop test runs, and it used to be silent: $logged');
   });
+
+  test('a silent channel is asked once more, and the flag arrives',
+      () async {
+    // The shape that loses a switch without a sound: the handler is not
+    // registered yet, the call comes back with nothing, and nothing but code
+    // reading the flag can tell that from the platform having said "off".
+    var calls = 0;
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      if (call.method == 'getBuildFlags') {
+        calls++;
+        if (calls == 1) return null; // not registered yet
+        return <String, Object?>{'devOverlayAllowed': false};
+      }
+      return null;
+    });
+
+    await DevOverlay.load();
+
+    expect(calls, 2, reason: 'a silent answer is asked once more');
+    expect(DevOverlay.allowed, isFalse,
+        reason: 'and the flag that arrives on the second ask has to win over '
+            'the compile-time default');
+  });
+
+  test('a flag that arrives as a string is still a flag', () async {
+    // A build that serialised its constants as strings sends "false". Refusing
+    // it would leave the overlay ON in a build that asked for it off.
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      if (call.method == 'getBuildFlags') {
+        return <String, Object?>{'devOverlayAllowed': 'false'};
+      }
+      return null;
+    });
+
+    await DevOverlay.load();
+
+    expect(DevOverlay.allowed, isFalse);
+  });
+
+  test('a value that is neither is written down, not swallowed', () async {
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      if (call.method == 'getBuildFlags') {
+        return <String, Object?>{'devOverlayAllowed': 7};
+      }
+      return null;
+    });
+    final logged = <String>[];
+    final realPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) =>
+        logged.add(message ?? '');
+    addTearDown(() => debugPrint = realPrint);
+
+    await DevOverlay.load();
+
+    debugPrint = realPrint;
+    expect(DevOverlay.allowed, DevOverlay.allowedByDefault,
+        reason: 'the fallback still happens');
+    expect(logged.join('\n'), contains('int:7'),
+        reason: 'the value and its type have to be in the log: an unreadable '
+            'answer is otherwise indistinguishable from no answer');
+  });
+
+  test('a platform that never answers does not hold the app forever', () async {
+    // The other silence. Bounded, and it says it happened.
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      return Completer<dynamic>().future; // never completes
+    });
+    final logged = <String>[];
+    final realPrint = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) =>
+        logged.add(message ?? '');
+    addTearDown(() => debugPrint = realPrint);
+
+    await DevOverlay.load();
+
+    debugPrint = realPrint;
+    expect(DevOverlay.allowed, DevOverlay.allowedByDefault);
+    expect(logged.join('\n'), contains('did not answer within'),
+        reason: 'a frame rendered while this await hangs looks exactly like a '
+            'frame rendered from "off": $logged');
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('the release build keeps the gate off whatever the platform answers',
       () async {

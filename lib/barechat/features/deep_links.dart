@@ -49,7 +49,13 @@ import 'package:gtk/gtk.dart';
           final stripped = parts[2].split('?').first;
           if (stripped.isNotEmpty) eventId = stripped;
         }
-        return (roomId: parts[1], eventId: eventId);
+        // Decoded, because the id in a link is text that was encoded when it
+        // was written: `#` is legal inside a fragment, so a link typed by hand
+        // arrives as the three characters %23 — and those would travel on as
+        // part of the room's name, asking the server about a room called
+        // "!a%23b:c" instead of "!a#b:c". Decoding here is also idempotent for
+        // a link that already carries the id decoded.
+        return (roomId: Uri.decodeComponent(parts[1]), eventId: eventId);
       }
     }
   }

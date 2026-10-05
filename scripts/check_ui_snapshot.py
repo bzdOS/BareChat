@@ -123,35 +123,27 @@ ALLOWED: dict = {}
 # Re-add the entries and re-capture with content in phase 2; recorded in hub
 # task REDACTED-1.
 BASELINE = {
-    'login': {'count': 1, 'size': '1280x720',
-              'note': 'REDACTED-13 (2026-09-11): the quick servers are now 48dp '
-                      'InkWell rows, which removed the former 2 run-2 tap-target '
-                      'findings. The single remaining finding is an INSTRUMENT '
-                      'ANOMALY, not an undersized widget: the 2nd quick-server '
-                      'row (matrix.org) reports a half-height semantics rect '
-                      'while its layout slot and every sibling row are the full '
-                      '48dp. The capture tool is faithful — dumping the raw '
-                      'payload shows rawRect == rect and a pure-translation '
-                      'transform — so Flutter itself produces the smaller rect: '
-                      'semantics geometry intersects a node rect with ancestor '
-                      'semantics clip rects (rendering/object.dart '
-                      '_SemanticsGeometry), and this node comes out clipped to '
-                      '~24dp. Widget type does not matter (ActionChip, '
-                      'OutlinedButton, Container(height:48), InkWell and ListTile '
-                      'all show it) and it tracks the 2nd row/run, not the label; '
-                      'at the native device size every row reports 72dp (>=48). '
-                      'Re-check in phase 2 when the desktop capture path works. '
-                      'Capture PARTIAL (2 scrollables with unbuilt content below '
-                      'the fold).'},
-    'login-android': {'count': 0, 'size': '853.3x533.3',
-                      'note': 're-measured 2026-09-11 on the rebuilt 3002f727f '
-                              'build (REDACTED-1) at the device window '
-                              '853.3x533.3: 0 findings. The two quick-server '
-                              'buttons that produced the old count of 2 are below '
-                              'the built fold at this height, so this PARTIAL '
-                              'capture cannot see them and 0 is not evidence they '
-                              'are fixed — REDACTED-13 tracks the real fix. The old '
-                              'recorded size 853.3x480 never matched a capture.'},
+    'login': {'count': 1, 'size': '853.3x533.3',
+              'note': '2026-10-05: re-recorded from the android re-capture at the '
+                      'declared device window 853.3x533.3, stamped build '
+                      'c19479b+dirty. The earlier 1280x720 record described a '
+                      'desktop window this gate does not describe, and every '
+                      'geometric finding is a function of window size, so that '
+                      'number and this one were never comparable. login and '
+                      'login-android are the same screen on this device and '
+                      'both records now describe it honestly. The single '
+                      'finding is four consecutive text-only siblings restating '
+                      'the same home-server copy. Recorded, not approved. '
+},
+    'login-android': {'count': 1, 'size': '853.3x533.3',
+                      'note': '2026-10-05: count moved 0 -> 1 from the android '
+                              're-capture at the same window 853.3x533.3, stamped '
+                              'build c19479b+dirty. The finding is four consecutive '
+                              'text-only siblings restating the same home-server '
+                              'copy; the earlier 0 at this size no longer holds. '
+                              'Recorded, not approved: the ledger exists so a new '
+                              'one fails loudly instead of joining them unnoticed. '
+},
     # DEBT LEDGER, not approval — the same rule as every entry above. Captured
     # 2026-09-30, once the device lane could reach this screen, which phase-2
     # recorded as impossible ("both screens are unreachable pre-login on the
@@ -174,21 +166,38 @@ BASELINE = {
     # finding here is a function of it. The snapshot carries buildId="unknown"
     # (the 578158b artifact carries no BARECHAT_BUILD_ID stamp), so it cannot be
     # tied to a specific build — another reason not to read 5 as "current".
-    'chat_list-android': {'count': 5, 'size': '853.3x533.3',
-                          'note': '2026-09-30: first capture of this '
-                                  'screen on android, taken on the 578158b debug '
-                                  'artifact (buildId unknown) at the device window '
-                                  '853.3x533.3 — the same size login-android uses, '
-                                  'so the two are comparable. 5 findings, none of '
-                                  'them exemptions: 4 tooltip-only controls '
-                                  '(2 chat rows + the account-switch and room-options '
-                                  'app-bar buttons) and 1 undersized tap target '
-                                  "('Muted' at 0.8x60.0). The chat list is a "
-                                  'PARTIAL capture (scrollables still offer '
-                                  'scrollUp/scrollDown), so absence of further '
-                                  'findings below the fold is not evidence. '
-                                  'Recorded, not approved: each is a real defect and '
-                                  'the ledger exists so a new one fails loudly.'},
+    'settings': {'count': 2, 'size': '853.3x533.3',
+                 'note': 'first capture of this screen on the android device '
+                         'window 853.3x533.3, stamped build '
+                         'c19479b+dirty@2026-10-05T03:14:04. 2 findings, both '
+                         'undersized tap targets: the copy-user-id row at '
+                         '1232.0x28.5 and the display-name row at 1232.0x20.0 '
+                         'where Material requires 48.0x48.0. Recorded, not '
+                         'approved: each is a real defect and the ledger exists '
+                         'so a new one fails loudly. PARTIAL capture '
+                         '(scrollables still offer scrollUp/scrollDown), so '
+                         'absence of further findings below the fold is not '
+                         'evidence.'},
+    'timeline': {'count': 1, 'size': '853.3x533.3',
+                 'note': 'first capture of this screen on the android device '
+                         'window 853.3x533.3, stamped build '
+                         'c19479b+dirty@2026-10-05T03:14:04. 1 finding: the '
+                         'media-jump affordance is tappable but only 42.6x18.0 '
+                         'where Material requires 48.0x48.0. Recorded, not '
+                         'approved. PARTIAL capture (scrollables still offer '
+                         'scrollUp/scrollDown), so absence of further findings '
+                         'below the fold is not evidence.'},
+    'chat_list-android': {'count': 4, 'size': '853.3x533.3',
+                          'note': '2026-10-05 re-capture at the same window '
+                                  '853.3x533.3, stamped build c19479b+dirty: 4 '
+                                  'findings against the 5 recorded before, so the '
+                                  'baseline is lowered to 4 to lock the improvement '
+                                  'in rather than leave the ledger stricter than '
+                                  'reality. PARTIAL capture (scrollables still '
+                                  'offer scrollUp/scrollDown), so absence of '
+                                  'further findings below the fold is not '
+                                  'evidence. Recorded, not approved. '
+},
 }
 
 

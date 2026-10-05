@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="chat_list-android" buildId="9085cd1@2026-10-02T09:24:45" capturedAt="2026-10-02T09:40:49" nodeCount="51" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+<screen name="chat_list-android" buildId="c19479b+dirty@2026-10-05T03:14:04" capturedAt="2026-10-05T03:36:31" nodeCount="51" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
   <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="11 accessibility issues found&#10;&#10;Tap to show issues" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="113" depth="2" rect="1193.0,551.0,1265.0,623.0" w="72.0" h="72.0" label="Show accessibility issues&#10;" actions="tap,focus" flags="button">
-      <node id="114" depth="3" rect="1193.0,551.0,1265.0,623.0" w="72.0" h="72.0" label="Show accessibility issues&#10;" actions="tap,focus" flags="button" />
+    <node id="93" depth="2" rect="1193.0,551.0,1265.0,623.0" w="72.0" h="72.0" label="Show accessibility issues&#10;" actions="tap,focus" flags="button">
+      <node id="94" depth="3" rect="1193.0,551.0,1265.0,623.0" w="72.0" h="72.0" label="Show accessibility issues&#10;" actions="tap,focus" flags="button" />
     </node>
     <node id="15" depth="2" rect="1193.0,641.0,1265.0,713.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button">
       <node id="16" depth="3" rect="1193.0,641.0,1265.0,713.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button" />
@@ -10,24 +10,24 @@
   </node>
   <node id="9" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" unlabeledActionable="true" actions="focus" />
   <node id="61" depth="5" rect="40.0,150.0,1240.0,728.0" w="1200.0" h="578.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
-    <node id="18" depth="6" rect="58.0,1055.2,255.3,1080.8" w="197.3" h="25.6" label="Synced just now · 06:40" tooltip="Последняя успешная синхронизация" flags="hidden" />
+    <node id="18" depth="6" rect="58.0,1055.2,255.3,1080.8" w="197.3" h="25.6" label="Synced just now · 00:16" tooltip="Последняя успешная синхронизация" flags="hidden" />
     <node id="19" depth="6" rect="255.3,1032.0,327.3,1103.0" w="72.0" h="71.0" tooltip="Обновить" tooltipOnly="true" actions="tap,focus" flags="button,hidden" />
     <node id="20" depth="6" rect="58.0,988.5,1222.0,1014.0" w="1164.0" h="25.5" label="Синхронизированные комнаты обновляются в реальном времени" tooltip="Комнаты обновляются в реальном времени во время синхронизации" flags="hidden" />
     <node id="21" depth="6" rect="40.0,574.5,1240.0,676.5" w="1200.0" h="102.0" tooltip="Открыть чат" tooltipOnly="true" actions="tap">
-      <node id="22" depth="7" rect="40.0,574.5,1240.0,676.5" w="1200.0" h="102.0" label="seed433-call&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" />
+      <node id="22" depth="7" rect="40.0,574.5,1240.0,676.5" w="1200.0" h="102.0" label="Empty Room&#10;04.10&#10;Video" tooltip="Открыть чат" actions="tap,longPress,focus" />
     </node>
     <node id="23" depth="6" rect="40.0,676.5,1240.0,728.0" w="1200.0" h="51.5" tooltip="Открыть чат" tooltipOnly="true" actions="tap">
-      <node id="24" depth="7" rect="40.0,676.5,1240.0,728.0" w="1200.0" h="51.5" label="seed433-decrypt&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" />
+      <node id="24" depth="7" rect="40.0,676.5,1240.0,728.0" w="1200.0" h="51.5" label="Empty Room&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" />
     </node>
     <node id="25" depth="6" rect="40.0,778.5,1240.0,880.5" w="1200.0" h="102.0" tooltip="Открыть чат" tooltipOnly="true" actions="tap" flags="hidden">
-      <node id="26" depth="7" rect="40.0,778.5,1240.0,880.5" w="1200.0" h="102.0" label="seed433-media&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" flags="hidden" />
+      <node id="26" depth="7" rect="40.0,778.5,1240.0,880.5" w="1200.0" h="102.0" label="Empty Room&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" flags="hidden" />
     </node>
     <node id="27" depth="6" rect="40.0,880.5,1240.0,982.5" w="1200.0" h="102.0" tooltip="Открыть чат" tooltipOnly="true" actions="tap" flags="hidden">
-      <node id="28" depth="7" rect="40.0,880.5,1240.0,982.5" w="1200.0" h="102.0" label="seed433-selection&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" flags="hidden" />
+      <node id="28" depth="7" rect="40.0,880.5,1240.0,982.5" w="1200.0" h="102.0" label="Empty Room&#10;Say hi! No messages yet" tooltip="Открыть чат" actions="tap,longPress,focus" flags="hidden" />
     </node>
     <node id="29" depth="6" rect="58.0,549.0,137.4,574.5" w="79.4" h="25.5" label="4 комнат" />
     <node id="56" depth="6" rect="58.0,442.5,1177.6,468.0" w="1119.6" h="25.5" label="Поиск находит комнаты и сообщения — нажмите и удерживайте чат, чтобы отключить звук или отметить его непрочитанным." />
-    <node id="58" depth="6" rect="58.0,199.5,1222.0,271.5" w="1164.0" h="72.0" label="Поиск комнат…" tooltip="Поиск чатов (Ctrl+F)" actions="tap,focus" flags="textField" />
+    <node id="58" depth="6" rect="58.0,199.5,1222.0,271.5" w="1164.0" h="72.0" label="Поиск комнат…" actions="tap,focus" flags="textField" />
     <node id="59" depth="6" rect="58.0,199.5,130.0,271.5" w="72.0" h="72.0" tooltip="Поиск чатов (Ctrl+F)" />
     <node id="60" depth="6" rect="58.0,162.0,415.1,187.5" w="357.1" h="25.5" label="Здесь вы найдёте и откроете свои чаты." tooltip="Ваши беседы" />
   </node>

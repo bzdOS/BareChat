@@ -89,8 +89,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       drainKnownUnrelatedError(tester);
 
-      final favourite = find.byTooltip('Add to favourites');
-      expect(favourite, findsOneWidget);
+      // The favourite toggle is reached through the overflow menu: the header
+      // no longer carries its own button for it, because the audit measured
+      // a header holding more icons than the row could show. The toggle
+      // itself is unchanged — what failed on the server before must fail the
+      // same way now, and that is what this test is about.
+      await tester.tap(find.byTooltip('Room options'));
+      await tester.pumpAndSettle();
+      final favourite = find.text('Add to favourites');
+      expect(favourite, findsOneWidget,
+          reason: 'the favourite toggle is in the overflow menu');
       await tester.tap(favourite);
       await tester.pump();
 
