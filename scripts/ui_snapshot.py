@@ -94,6 +94,29 @@ def to_xml(screen: str, payload: dict) -> ET.Element:
             attrs[dst] = f'{float(payload[src]):.1f}'
     root = ET.Element('screen', attrs)
 
+    # A node flagged `hidden` is not on the screen, and neither is anything
+    # below it: its subtree is dropped with it. Keeping the subtree would be the
+    # worse error of the two — an off-screen row is exactly what must not reach a
+    # committed snapshot, since a server address lives in one of them.
+    parent_of = {n['id']: n.get('parent') for n in nodes}
+    hidden = {n['id'] for n in nodes if 'hidden' in (n.get('flags') or [])}
+
+    def off_screen(nid) -> bool:
+        seen = set()
+        cur = nid
+        while cur is not None and cur not in seen:
+            if cur in hidden:
+                return True
+            seen.add(cur)
+            cur = parent_of.get(cur)
+        return False
+
+    nodes = [n for n in nodes if not off_screen(n['id'])]
+    # `root` was already built from `attrs`, so the count is corrected on the
+    # element itself: an attribute that disagrees with the file is worse than a
+    # missing one, because it looks like a measurement.
+    root.set('nodeCount', str(len(nodes)))
+
     # The dump is emitted in pre-order, so a parent always precedes its
     # children and a single pass suffices. Nodes whose parent was filtered out
     # (a parent with no label, no value and no actions is not emitted) attach to

@@ -108,14 +108,24 @@ Future<(int, String)?> cliArgsResult(List<String> args) async {
 }
 
 void main(List<String> args) async {
-  // REQ-PLAT-036 (FC #2493/#2509 "app reports as previous version"): read the
+    // Start-up trace: markers only, no behaviour change. This device drew
+    // a black window with the process alive (gfxinfo N2=0 frames over 20s, zero
+    // im.barechat nodes in the dump, logcat silent), so the question is WHERE
+    // start-up stops. debugPrint goes to logcat under the `flutter` tag, the
+    // same channel the hello probe uses, so one logcat read compares the two:
+    // if hello's first-frame marker appears and these stop early, the gap is
+    // inside our start-up; if both stop at the same point, it is the stack.
+    debugPrint('BAREMAIN 1 main entered');
+    // REQ-PLAT-036 (FC #2493/#2509 "app reports as previous version"): read the
   // real, dynamically-derived version (PackageInfo, sourced from
   // pubspec.yaml at build time) instead of a hand-maintained literal that
   // silently goes stale on every version bump — see cliArgsResult above,
   // which already does this for --version.
   // Debug-only instrument: name each outgoing flutter/textinput method.
-  installTextinputOutgoingProbe();
+      debugPrint('BAREMAIN 2 before textinput probe');
+    installTextinputOutgoingProbe();
   WidgetsFlutterBinding.ensureInitialized();
+    debugPrint('BAREMAIN 3 binding ready');
   // REQ-MEDIA-039: opt into AndroidX's real Photo Picker contract for every
   // "Photos & Videos" pick, on devices that have one, instead of always
   // falling back to DocumentsUI's generic "Files" browser — see
@@ -133,6 +143,7 @@ void main(List<String> args) async {
   // for why (a device pass once spent a long stretch debugging a stale
   // binary, with nothing available to reveal that it was stale).
   bcDebug('build', {'buildId': kBuildId, 'stamped': !kBuildIdIsUnknown});
+    debugPrint('BAREMAIN 4 prefs read done, dev surfaces next');
   final cli = await cliArgsResult(args);
   if (cli != null) {
     print(cli.$2);
@@ -200,13 +211,16 @@ void main(List<String> args) async {
   // Show splash immediately — prevents black screen on desktop (#3312) —
   // now themed to match the persisted preference so dark-theme users never
   // see a light flash first (#51).
-  runApp(_SplashApp(
+      debugPrint('BAREMAIN 5 before runApp splash');
+    runApp(_SplashApp(
     themeMode: splashThemeMode,
     seedColor: splashSeedColor,
     oledMode: splashOledMode,
   ));
 
-  await AppSettings.init();
+      debugPrint('BAREMAIN 6 splash up, entering settings init');
+    await AppSettings.init();
+    debugPrint('BAREMAIN 7 settings init done');
   String? dbPath;
   try {
     final dir = await getApplicationDocumentsDirectory();
@@ -294,7 +308,11 @@ void main(List<String> args) async {
   unawaited(_pruneMediaCaches());
 
   // Switch to the real app
-  runApp(const App());
+      debugPrint('BAREMAIN 8 before runApp App');
+    runApp(const App());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      debugPrint('BAREMAIN 9 first frame rendered');
+    });
 
   // REQ-CALL-002: surface a real incoming-call UI. AppState().calls is the
   // one CallUseCase singleton for the whole app (see its own doc comment);
