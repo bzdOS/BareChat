@@ -100,6 +100,90 @@ reject windows/README-packaging.md \
   'a version literal in the ISCC example; it must be substituted from pubspec' \
   '/DMyAppVersion=[0-9]'
 
+# 5+6. iOS project settings, classified by the xcconfig each configuration is
+#    based on. Both numbers live in the same file, and which of them may point
+#    at Flutter's build settings depends entirely on that base -- so the check
+#    classifies before it judges, rather than treating all 18 lines alike.
+#
+#    awk prints "<line> <base-xcconfig>" for every hardcoded version, walking
+#    each XCBuildConfiguration block and remembering the base it declared.
+ios_literals() {
+  awk '
+    /isa = XCBuildConfiguration/ {in_cfg=1; base=""; next}
+    in_cfg && /baseConfigurationReference/ {
+      if (match($0, /\* [^*]+ \*\//)) {base=substr($0, RSTART+2, RLENGTH-5)}
+      next
+    }
+    in_cfg && $0 ~ /^\t*\};/ {in_cfg=0; base=""; next}
+    in_cfg && /^\t*(MARKETING_VERSION|CURRENT_PROJECT_VERSION) = "?\$?[0-9]/ {
+      gsub(/^[ \t]+/, "")
+      print NR, base
+    }
+  ' ios/Runner.xcodeproj/project.pbxproj 2>/dev/null || true
+}
+
+runner_fails=
+ext_warns=
+while read -r line base; do
+  [ -n "$line" ] || continue
+  entry="$line:$base"
+  case "$base" in
+    *Debug.xcconfig*|*Release.xcconfig*) runner_fails="$runner_fails${runner_fails:+
+}$entry" ;;
+    *) ext_warns="$ext_warns${ext_warns:+
+}$entry" ;;
+  esac
+done <<< "$(ios_literals)"
+
+# The Runner target's configurations are based on Flutter's Debug/Release.xcconfig,
+# which include Generated.xcconfig, where FLUTTER_BUILD_NAME and
+# FLUTTER_BUILD_NUMBER come from pubspec. So the version there has a source to
+# point at, and a literal is a second truth.
+if [ -n "$runner_fails" ]; then
+  note "FAIL ios/Runner.xcodeproj/project.pbxproj: the Runner target hardcodes MARKETING_VERSION/CURRENT_PROJECT_VERSION; they must read \$(FLUTTER_BUILD_NAME)/\$(FLUTTER_BUILD_NUMBER)"
+  printf '%s\n' "$runner_fails" | sed 's/^/  /' >&2
+  fail=1
+fi
+
+# The app extensions are reported, not failed, and that line is deliberate. The
+# Share and Notification Service configurations are based on Pods-*.xcconfig,
+# which CocoaPods regenerates and which does not include Flutter's
+# Generated.xcconfig, so FLUTTER_BUILD_NAME is not defined for them: pointing
+# their Info.plist at it would ship an EMPTY CFBundleShortVersionString, the
+# worst version bug there is, and nothing here could catch it without a Mac build.
+# They keep their literals until the extensions get an xcconfig of their own that
+# includes Generated.xcconfig. The lines are named on every run so the remainder
+# stays visible instead of quietly becoming permanent.
+if [ -n "$ext_warns" ]; then
+  printf 'WARN version literals still in ios/Runner.xcodeproj/project.pbxproj:\n%s\n' \
+    "$ext_warns" >&2
+  printf '  These are the app-extension configurations, based on Pods-*.xcconfig,\n' >&2
+  printf '  which does not define FLUTTER_BUILD_NAME: referencing it there would\n' >&2
+  printf '  leave CFBundleShortVersionString empty. Expected: 12 lines across 6\n' >&2
+  printf '  configurations of 2 extensions. A different count means the split moved\n' >&2
+  printf '  -- read this before assuming it is fine.\n' >&2
+fi
+
+# 7. Info.plist files carry no application version literal today -- they all
+#    reference build settings. Checked so that cannot change unnoticed.
+#    MinimumOSVersion is a deployment target, not a version, and
+#    AppFrameworkInfo.plist describes the embedded Flutter engine rather than the
+#    application; both are excluded by name rather than by pattern.
+for plist in ios/Runner/Info.plist "ios/BareChat Share/Info.plist"; do
+  [ -f "$plist" ] || { note "check_version_consistency: missing $plist"; fail=1; continue; }
+  hits="$(awk '
+    /MinimumOSVersion/ {next}
+    /CFBundleShortVersionString|CFBundleVersion/ {want=1; next}
+    want && /<string>/ {
+      if ($0 !~ /\$\(/) {print NR": "$0}
+      want=0
+    }' "$plist" || true)"
+  [ -n "$hits" ] || continue
+  note "FAIL $plist: CFBundleShortVersionString/CFBundleVersion hold a literal instead of a build setting"
+  printf '%s\n' "$hits" | sed 's/^/  /' >&2
+  fail=1
+done
+
 if [ "$fail" -ne 0 ]; then
   note "check_version_consistency: FAIL -- version literals remain where pubspec should be read"
   exit 1
