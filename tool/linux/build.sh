@@ -69,6 +69,41 @@ set -euo pipefail
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
+# Is the bundle directory about to be reused for a fresh build?
+#
+# `flutter build linux` stages the whole bundle into its own output directory, and
+# `stage` then ADDS the two plugin libraries by COPYING them in. A copy overwrites
+# a file of the same name and quietly keeps a file of any other name -- so a
+# leftover `libonnxruntime.so.1.16.0` from an earlier plugin version survives into
+# a bundle whose `libonnxruntime.so.1.22.0` is this build's, and the two differ in
+# more than a digit. Nothing downstream notices: `verify` walks the bundle and
+# finds a real library at every path, the receipt prints the tree it staged from,
+# and the cross-machine run still fails on the target. Deleting the directory by
+# hand before each run was what kept the recipe honest, which makes the recipe
+# unreproducible by exactly the command it is meant to document.
+#
+# So the directory this script writes into is checked BEFORE the build, not after:
+# once a stale library is in the output tree, the build has already inherited it.
+# Only the two files `stage` ever puts there by hand are grounds for refusal --
+# everything else under lib/ is the Flutter build's own output and is expected to
+# be present on a rebuild. A refusal names every offending file and points at
+# --clean, which is the same contract the webrtc lookup below follows when it
+# finds nothing to stage.
+assert_bundle_clean() {
+  local bundle="$1" listed='' file
+  [ -d "$bundle/lib" ] || return 0
+  for file in "$bundle"/lib/libonnxruntime.so* "$bundle"/lib/libwebrtc.so; do
+    [ -f "$file" ] || continue
+    listed="$listed${listed:+
+}$(basename "$file")"
+  done
+  [ -n "$listed" ] || return 0
+  printf 'stage: bundle/lib already holds libraries this recipe stages by hand:\n%s\n' \
+    "$(printf '%s\n' "$listed" | sed 's/^/  /')" >&2
+  printf 'A build into this directory would inherit them, and `verify` would pass\non the leftovers rather than on this build. Re-run with --clean, or pick a\nfresh bundle directory.\n' >&2
+  return 1
+}
+
 # Every dependency of the shipped binary and of every plugin .so must resolve to
 # a path inside the bundle. `ldd` is asked with the build tree still reachable,
 # because that is the honest hard case: if a plugin's RUNPATH still names the
@@ -180,6 +215,27 @@ stage() {
 
   cp -p "$onnx" "$bundle/lib/$(basename "$onnx")"
   cp -p "$webrtc" "$bundle/lib/libwebrtc.so"
+
+  # One runtime, one version: a bundle carrying two ONNX builds of different
+  # versions is not stale, it is ambiguous, and which one loads is the dynamic
+  # linker's choice rather than the recipe's. This is also the half that still
+  # bites `verify` on its own -- a bundle polluted by hand has never been through
+  # assert_bundle_clean, and verify's job is to grade what it is handed.
+  #
+  # `-type f` is doing real work here. A correctly staged ONNX runtime is a trio
+  # -- libonnxruntime.so, libonnxruntime.so.1 and libonnxruntime.so.1.22.0 --
+  # where only the last is a file and the first two are symlinks to it. Counting
+  # entries instead of files would read that trio as three builds and refuse
+  # every honest bundle.
+  local dupes count
+  for pattern in 'libonnxruntime.so*' 'libwebrtc.so*'; do
+    count="$(find "$bundle/lib" -maxdepth 1 -name "$pattern" -type f 2>/dev/null | wc -l)"
+    [ "$count" -le 1 ] && continue
+    dupes="$(find "$bundle/lib" -maxdepth 1 -name "$pattern" -type f 2>/dev/null \
+      | sed "s#^$bundle/lib/##" | sort | tr '\n' ' ')"
+    die "stage: bundle/lib holds $count files for $pattern, one per run is the contract: $dupes"
+  done
+
   printf 'staged onnx=%s webrtc=%s\n' "$onnx" "$webrtc"
 }
 
@@ -189,9 +245,41 @@ case "${1:-build}" in
     verify "$2"
     ;;
   build)
-    out="${2:-build/linux/x64/release/bundle}"
+    # The subcommand comes off first: reading arguments positionally while it
+    # is still in "$@" makes `out` the word "build", and `--clean` then removes
+    # a directory by that name. It is the build tree, which is why the flag is
+    # not trusted with a plain rm.
     shift || true
+    clean=
+    rest=()
+    for arg in "$@"; do
+      if [ "$arg" = --clean ]; then
+        clean=1
+      else
+        rest+=("$arg")
+      fi
+    done
+    [ "${#rest[@]}" -ge 1 ] || set --
+    [ "${#rest[@]}" -ge 1 ] && set -- "${rest[@]}"
+    out="${1:-build/linux/x64/release/bundle}"
     [ "$#" -ge 1 ] && shift
+    if [ -n "$clean" ]; then
+      # A bundle directory has lib/ inside it. Anything else is a path this
+      # script did not create, and the cost of guessing wrong here is the whole
+      # build tree rather than one stale output -- so the shape is checked, not
+      # the name.
+      [ -n "$out" ] || die "--clean: refusing to remove an empty path"
+      if [ -e "$out" ] && [ ! -d "$out/lib" ]; then
+        die "--clean: refusing to remove $out: no lib/ inside, so it is not a bundle directory"
+      fi
+      # Only the bundle, never the whole release tree: the CMake and plugin
+      # objects up to it are what makes a rebuild cheap, and wiping them turns
+      # --clean into "rebuild the world" by accident.
+      rm -rf -- "$out"
+      printf 'cleaned %s\n' "$out"
+    else
+      assert_bundle_clean "$out"
+    fi
     PUB_CACHE="${PUB_CACHE:?PUB_CACHE must point at ONE pub cache; see docs/LINUX-BUILD-QUIRKS.md}" \
       flutter build linux --release "$@"
     stage build/linux/x64/release "$out" "$(pwd)"
@@ -200,6 +288,6 @@ case "${1:-build}" in
   *)
     # bundle-dir is the build's OWN bundle directory (default
     # build/linux/x64/release/bundle), not a copy destination — see the header.
-    die "usage: $0 {build [bundle-dir] [flutter args…] | verify <bundle-dir>}"
+    die "usage: $0 {build [--clean] [bundle-dir] [flutter args…] | verify <bundle-dir>}"
     ;;
 esac
