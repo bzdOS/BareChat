@@ -80,6 +80,29 @@ DEBUG_BANNER_MAX_B = 45
 DEBUG_BANNER_MIN_R = 100
 DEBUG_BANNER_MIN_PIXELS = 150
 
+# What the ribbon actually looks like, measured rather than assumed, because
+# the rule above is a colour test and a colour test cannot tell the framework's
+# ribbon from anything else the corner happens to contain.
+#
+# On two independent captures (android/460-overlay-off-20261002T1044Z.png and
+# android/audit-apk-nobanner-20261004T0635Z.png) the corner holds 1115 matching
+# pixels spread over 84 rows, y=0..83, and the shape is a DIAGONAL BAND: every
+# row contributes exactly 25 pixels and the run moves one pixel to the right per
+# row (y=0 spans x=1196..1220, y=1 spans x=1197..1221, and the last row is the
+# single pixel x=1279). Two properties of that shape carry the weight:
+#
+#   * it starts at y=0, so it reaches INTO the status bar band. Skipping rows
+#     above the status bar to tell a status-bar icon from the ribbon would
+#     delete the ribbon's own top third — on the capture above, 466 of the 1115
+#     counted pixels are in the first 40 rows.
+#   * it is a band whose x-range advances one pixel per row, which is what
+#     separates it from anything else that happens to be red up there. A
+#     green battery icon is not separable by this rule at all: the corner of
+#     that same capture holds 610 pixels of exactly (24,204,71), and the test
+#     above rejects every one of them twice over — 24 is below the minimum red,
+#     and 204 is far above the maximum green. A status-bar icon cannot be
+#     counted as ribbon pixels; if one ever is, the predicate has changed.
+
 # The corner box the ribbon lives in, as a share of the frame.
 DEBUG_BANNER_BOX_X = 140
 DEBUG_BANNER_BOX_Y = 100

@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/devtools/textinput_outgoing_probe.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/features/android_photo_picker.dart';
@@ -112,6 +113,8 @@ void main(List<String> args) async {
   // pubspec.yaml at build time) instead of a hand-maintained literal that
   // silently goes stale on every version bump — see cliArgsResult above,
   // which already does this for --version.
+  // Debug-only instrument: name each outgoing flutter/textinput method.
+  installTextinputOutgoingProbe();
   WidgetsFlutterBinding.ensureInitialized();
   // REQ-MEDIA-039: opt into AndroidX's real Photo Picker contract for every
   // "Photos & Videos" pick, on devices that have one, instead of always

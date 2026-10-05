@@ -32,6 +32,8 @@
 /// passed.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -90,11 +92,34 @@ class DevOverlay {
     // to this when it cannot answer.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
-        final flags = await _channel.invokeMapMethod<String, Object?>(
-          'getBuildFlags',
-        );
-        final fromPlatform = flags?['devOverlayAllowed'];
-        if (fromPlatform is bool) {
+        var flags = await _channel
+            .invokeMapMethod<String, Object?>('getBuildFlags')
+            .timeout(_answerTimeout);
+        var raw = flags?['devOverlayAllowed'];
+        var fromPlatform = _asFlag(raw);
+
+        // A channel whose handler is not registered yet answers with nothing
+        // at all — no exception, no map — and from here that is the same shape
+        // as a platform that said "off". The platform registers its handlers as
+        // the engine starts, which on a warm or reused engine can be after
+        // this first call has already gone out, so a silent answer gets asked
+        // once more before it is believed.
+        if (raw == null) {
+          await Future<void>.delayed(_retryDelay);
+          flags = await _channel
+              .invokeMapMethod<String, Object?>('getBuildFlags')
+              .timeout(_answerTimeout);
+          raw = flags?['devOverlayAllowed'];
+          fromPlatform = _asFlag(raw);
+        }
+
+        // Whatever came back is written down, typed. The type is the whole
+        // point: a value that is not a bool used to be dropped without a word,
+        // and a dropped value is a switch that quietly did not switch.
+        debugPrint('DevOverlay: platform answered '
+            'devOverlayAllowed=${raw.runtimeType}:$raw -> $fromPlatform');
+
+        if (fromPlatform != null) {
           _allowed = fromPlatform;
           _listenable.value = fromPlatform;
           return;
@@ -110,10 +135,37 @@ class DevOverlay {
       } on MissingPluginException catch (e) {
         debugPrint('DevOverlay: no platform implementation here (${e.message}), '
             'using the compile-time default');
+      } on TimeoutException {
+        // A platform that never answers is the other silence: the await sits
+        // here forever and the switch stays wherever it was. A frame rendered
+        // from that state looks exactly like a frame rendered from "off", so
+        // the wait is bounded and the timeout says so.
+        debugPrint('DevOverlay: platform did not answer within '
+            '${_answerTimeout.inMilliseconds}ms, using the compile-time default');
       }
     }
     _allowed = allowedByDefault;
     _listenable.value = _allowed!;
+  }
+
+  /// How long the platform gets to answer before the switch is read without it,
+  /// and how long to wait before asking a silent channel once more.
+  static const Duration _answerTimeout = Duration(seconds: 2);
+  static const Duration _retryDelay = Duration(milliseconds: 250);
+
+  /// The flag as a bool, or null when it is not one.
+  ///
+  /// A boolean is what the platform sends. A string is what a build that
+  /// serialised its constants as strings sends, and refusing it would leave
+  /// the switch off for a build that asked for it off — the same failure, one
+  /// layer further down.
+  static bool? _asFlag(Object? raw) {
+    if (raw is bool) return raw;
+    if (raw is String) {
+      if (raw == 'true') return true;
+      if (raw == 'false') return false;
+    }
+    return null;
   }
 
   /// What a build that passed no switch gets: the overlay in a debug build and

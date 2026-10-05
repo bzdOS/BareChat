@@ -74,6 +74,19 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   final _userFocusNode = FocusNode(debugLabel: 'login_username_field');
   final _passwordController = TextEditingController();
   final _passwordFocusNode = FocusNode(debugLabel: 'login_password_field');
+
+  // Each credential field gets a key that Flutter matches across the WHOLE
+  // tree, not just one parent. The screen picks between three arrangements by
+  // how much body height it has, and the same field widgets are placed at a
+  // different depth in each — so a keyboard arriving, which is what takes the
+  // body below the threshold, moved the field rather than keeping it. Moved
+  // by a local key means deactivated: the EditableText is disposed, the input
+  // connection goes with it, and the platform is told to put the keyboard away
+  // again — on a field that never lost focus. A global key makes the element
+  // travel with the widget instead of being thrown away and built anew.
+  final _hsFieldKey = GlobalKey();
+  final _userFieldKey = GlobalKey();
+  final _passwordFieldKey = GlobalKey();
   bool _obscurePassword = true;
   // #51: SSO / access token / session file live behind this disclosure
   // so the primary username/password path is not one of nine equal options.
@@ -150,15 +163,23 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_hasSavedHomeserver) _hsFocusNode.requestFocus();
-    });
+    // Where the focus starts is decided once, after the preferences have
+    // been read, and never away from a field the user is already typing in.
+    //
+    // It used to be decided twice and once from the middle of typing: a
+    // post-frame callback focused the address field, and then the
+    // asynchronous preferences read — which on a device lands a moment
+    // later — moved the focus to the login field. Measured on Android, that
+    // landed as focus with no keyboard connection behind it, so everything
+    // typed went to the field the keyboard was already talking to: the first
+    // step filled, the other two empty, Tab walking all three.
+    // A remembered server is the case that triggers it, because that is the
+    // branch that asks for the login step.
     SharedPreferences.getInstance().then((p) {
       final last = p.getString(_lastHsKey);
       if (last != null && last.isNotEmpty && mounted) {
         _hasSavedHomeserver = true;
         _homeserverController.text = last;
-        _userFocusNode.requestFocus();
       }
       final recent = p.getStringList(_recentServersKey) ?? const [];
       final unique = <String>{};
@@ -167,6 +188,15 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
           .where((s) => s.isNotEmpty && unique.add(s))
           .toList();
       if (mounted) setState(() => _recentServers = filtered);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_hsFocusNode.hasFocus ||
+            _userFocusNode.hasFocus ||
+            _passwordFocusNode.hasFocus) {
+          return; // the user got there first; the focus is theirs to keep.
+        }
+        (_hasSavedHomeserver ? _userFocusNode : _hsFocusNode).requestFocus();
+      });
     });
     _loadConfiguredServers();
     // REQ-AUTH-001/009/017/020: complete SSO/CAS login when the browser
@@ -391,10 +421,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       _error = null;
     });
     try {
+      // Bounded. This wait used to have no bound of its own and inherited the
+      // job wait's three thousand polls — five minutes of a spinner on a login
+      // that has produced no error, no message and no line in any log. From
+      // outside, that is indistinguishable from an app that never sent
+      // anything at all, which is what a login that goes nowhere looks like
+      // when the homeserver answers the same credentials from a console.
       final results = await Future.wait([
         BareChatBackend().discoverHomeserver(hs),
         Future<void>.delayed(const Duration(milliseconds: 400)),
-      ]);
+      ]).timeout(_homeserverVerifyTimeout);
       if (mounted) setState(() => _resolvedHomeserver = results[0] as String);
       return true;
     } catch (e) {
@@ -412,6 +448,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// the sync loop, recording the account for account-switching, persisting
   /// a couple of prefs), not a precondition for the room list existing.
   static const _authTailStepBudget = Duration(seconds: 5);
+
+  /// How long a homeserver has to identify itself before the form says so.
+  static const _homeserverVerifyTimeout = Duration(seconds: 30);
 
   /// Shared tail of a successful login/register/SSO/access-token sign-in:
   /// start sync, register the account as switchable, persist prefs, and
@@ -1252,7 +1291,17 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // than a raw inset value since this screen has no other reason to
       // reach into MediaQuery directly.
       body: SafeArea(
-        child: LayoutBuilder(
+        // One autofill group for the screen, above the part that picks the
+        // arrangement. It used to be one group per arrangement, each wrapping
+        // the same field widgets, so the group a focused field belonged to was
+        // disposed the moment the layout crossed its height threshold — and a
+        // soft keyboard is what crosses that threshold. Disposing a topmost
+        // group finishes the autofill context, and the platform answers that
+        // by dropping the client and putting the keyboard away again: a field
+        // that never lost focus, roughly a second after the keyboard appeared,
+        // with nothing else on the screen to explain it.
+        child: AutofillGroup(
+          child: LayoutBuilder(
           builder: (context, constraints) {
             // The form is one list of blocks. On a body too short to hold that
             // list in a single column the explanations move into a column of
@@ -1389,7 +1438,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   const SizedBox(height: 4),
                   Tooltip(
                     message: L10n.of(context).loginServerAddressTooltip,
-                    child: TextField(
+                    child: KeyedSubtree(
+                      key: _hsFieldKey,
+                      child: TextField(
                       key: const ValueKey('login_homeserver_field'),
                       controller: _homeserverController,
                       focusNode: _hsFocusNode,
@@ -1404,6 +1455,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       textInputAction: TextInputAction.next,
                       onChanged: (_) => setState(() => _resolvedHomeserver = null),
                       onSubmitted: (_) => _userFocusNode.requestFocus(),
+                    )
                     ),
                   ),
                   // REQ-AUTH-011/018: visible "Verifying server…" step (see
@@ -1693,7 +1745,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   const SizedBox(height: 4),
                   Tooltip(
                     message: L10n.of(context).loginMatrixIdTooltip,
-                    child: TextField(
+                    child: KeyedSubtree(
+                      key: _userFieldKey,
+                      child: TextField(
                       key: const ValueKey('login_username_field'),
                       controller: _userController,
                       focusNode: _userFocusNode,
@@ -1707,6 +1761,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       autofillHints: const [AutofillHints.username],
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _passwordFocusNode.requestFocus(),
+                    )
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -1746,7 +1801,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           setText: (text) => setState(() {
                             _passwordController.text = text;
                           }),
-                          child: TextField(
+                          child: KeyedSubtree(
+                            key: _passwordFieldKey,
+                            child: TextField(
                           key: const ValueKey('login_password_field'),
                           controller: _passwordController,
                           focusNode: _passwordFocusNode,
@@ -1777,6 +1834,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           onSubmitted: (_) {
                             if (!_loading) _submit();
                           },
+                          )
                           ),
                         ),
                         Positioned(
@@ -2324,11 +2382,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   padding: const EdgeInsets.all(24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 400),
-                    child: AutofillGroup(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: form,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: form,
                     ),
                   ),
                 ),
@@ -2383,11 +2439,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         const SizedBox(width: 24),
                         Expanded(
                           flex: 4,
-                          child: AutofillGroup(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: fields,
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: fields,
                           ),
                         ),
                       ],
@@ -2429,11 +2483,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                               flex: 4,
                               child: SingleChildScrollView(
                                 padding: const EdgeInsets.only(bottom: 24),
-                                child: AutofillGroup(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: fields,
-                                  ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: fields,
                                 ),
                               ),
                             ),
@@ -2445,7 +2497,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 ),
               ),
             );
-          },
+            },
+          ),
         ),
       ),
     );

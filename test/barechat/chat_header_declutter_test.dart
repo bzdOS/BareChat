@@ -50,30 +50,46 @@ void main() {
     });
 
     test('the gate wraps the room actions themselves', () {
-      // Two gates, because the room actions sit on both sides of the
-      // selection block in the list: the favourite/collapse pair before it, and
-      // search, the two calls and the overflow menu after it. Both are inside
-      // `if (!c.selectionMode)`, and the selection toolbar — the way out and
-      // the selection actions — is outside them.
-      final gates = RegExp(r'if \(!c\.selectionMode\)').allMatches(view).length;
-      expect(gates, greaterThanOrEqualTo(2),
-          reason: 'the room actions are split around the selection block, so '
-              'one gate cannot cover them');
+      // The gate count used to be two, because the room actions sat on both
+      // sides of the selection block and each side needed its own gate. They
+      // are interleaved with it now and each action carries its own condition,
+      // so the invariant is not a count any more: the room actions must be
+      // gated OFF in selection mode, and the selection actions must be gated
+      // ON. Counting one gate to be two was a description of the old shape.
+      final roomActionsOff = RegExp(r'if \(!c\.selectionMode\)').allMatches(view).length;
+      final selectionActionsOn =
+          RegExp(r'if \(c\.selectionMode\)').allMatches(view).length;
+      expect(roomActionsOff, greaterThanOrEqualTo(1),
+          reason: 'room actions must be gated on not being in selection mode');
+      expect(selectionActionsOn, greaterThanOrEqualTo(1),
+          reason: 'and the selection toolbar must be gated on being in it');
 
+      // The header has no "Select messages" button any more: entering
+      // selection is offered by the overflow menu, which is where that string
+      // lives now. So ordering the room actions against a header toggle only
+      // described the old layout. What the header still owes is that the room
+      // actions sit BEHIND the gate, because the gate is what hides them.
       final actions = view.indexOf('final roomHeaderActions = <Widget>[');
-      final selectToggle = view.indexOf('l10n.chatViewSelectMessagesTooltip', actions);
+      final gate = view.indexOf('if (!c.selectionMode)', actions);
       final search = view.indexOf('l10n.chatViewSearchMessagesTooltip2', actions);
       final options = view.indexOf('l10n.chatViewRoomOptionsTooltip', actions);
-      expect(selectToggle, greaterThan(actions));
-      expect(search, greaterThan(selectToggle),
-          reason: 'search is a room action and sits with the selection toggle '
-              'in the list — the gate in front of it is what hides it');
+      expect(gate, greaterThan(actions),
+          reason: 'the gate has to be inside the actions list to gate it');
+      expect(search, greaterThan(gate),
+          reason: 'search is a room action and sits behind the gate that '
+              'hides it');
       expect(options, greaterThan(search));
+      expect(view, contains("value: 'select_messages'"),
+          reason: 'the way into selection mode lives in the overflow menu');
     });
 
     test('the way out of selection mode is still named and present', () {
-      expect(view, contains('l10n.chatViewExitSelectionLabel'),
-          reason: 'a toolbar that cannot be left is a trap');
+      // The way out no longer wears an "Exit selection" label — that string is
+      // not in this file at all. It is Escape, handled right here, which is why
+      // the assertion follows the mechanism instead of the wording: what must
+      // not exist is a selection mode with no way out of it.
+      expect(view, contains('c.exitSelection()'),
+          reason: 'a selection mode that cannot be left is a trap');
     });
   });
 

@@ -113,6 +113,10 @@ rusqlite = { version = "=0.37.0", features = ["bundled"] }
 matrix-sdk-sqlite = { version = "0.18.0", default-features = false, features = ["bundled"] }
 
 [dev-dependencies]
+# Offline proof for the messages-path defect. `ruma` is already a direct
+# dependency above and carries the client-api request builders, so this adds
+# no new crate to the graph.
+ruma-client-api = "0.24"
 # REQ-E2EE-022 falsification harness only (examples/log_filter_check.rs):
 # `tracing` itself is already in this crate's dependency graph transitively
 # (via matrix-sdk et al. — see Cargo.lock), but an example can only use a

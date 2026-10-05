@@ -942,14 +942,13 @@ class RustSdkBackend implements MatrixBackend {
   /// Poll the background login/register task until it lands a ready Client on
   /// the handle. UI never blocks — the network call runs on the Rust tokio pool.
   Future<void> _awaitAuth(String action) async {
-    while (true) {
-      final ptr = _authPoll(_handle);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception('$action failed: ${data['error']}');
-      if (data.isNotEmpty) return;
-      await Future.delayed(const Duration(milliseconds: 100));
-    }
+    await pollUntilSettled(
+      () async {
+        final ptr = _authPoll(_handle);
+        return jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+      },
+      action,
+    );
   }
 
   /// Recognizes the `REGISTER_UIA_REQUIRED:<json>` sentinel a failed
@@ -2384,5 +2383,43 @@ class RustSdkBackend implements MatrixBackend {
   void dispose() {
     if (!_available) return;
     _destroy(_handle);
+  }
+}
+/// How long an authentication answer may stay empty before the wait is called
+/// off, and how often it is asked in the meantime.
+///
+/// This loop used to have no bound at all: it asked the core every 100 ms and
+/// waited forever for a payload that had not arrived. The screen that owns it
+/// keeps a spinner up for exactly as long, so a core that never answers — a
+/// request that never completed, a poll that kept returning an empty answer —
+/// looked identical to a login that was merely slow: no error, nothing in any
+/// log, and no way back. The sibling job wait a few lines up has always had a
+/// bound and a timeout message; this one now has the same shape.
+const authAnswerTimeout = Duration(seconds: 30);
+const authPollInterval = Duration(milliseconds: 100);
+
+/// Waits for a poll to produce an answer, and refuses to wait forever.
+///
+/// Throws with [action] named in the message when the answer stays empty past
+/// [timeout], so the failure says which step gave up rather than leaving the
+/// caller to hang.
+Future<void> pollUntilSettled(
+  Future<Map<String, dynamic>> Function() poll,
+  String action, {
+  Duration timeout = authAnswerTimeout,
+  Duration interval = authPollInterval,
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (true) {
+    final data = await poll();
+    if (data.containsKey('error')) {
+      throw Exception('$action failed: ${data['error']}');
+    }
+    if (data.isNotEmpty) return;
+    if (DateTime.now().isAfter(deadline)) {
+      throw Exception('$action timed out after '
+          '${timeout.inSeconds}s with no answer');
+    }
+    await Future<void>.delayed(interval);
   }
 }

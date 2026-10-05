@@ -1,61 +1,58 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="login" buildId="c502d6fef@2026-09-11T14:20:45" capturedAt="2026-09-11T17:34:36" nodeCount="50" windowW="1280.0" windowH="720.0" devicePixelRatio="1.0">
-  <node id="7" depth="1" rect="0.0,0.0,1280.0,720.0" w="1280.0" h="720.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="58" depth="2" rect="1222.0,662.0,1270.0,710.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
-      <node id="59" depth="3" rect="1222.0,662.0,1270.0,710.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
+<screen name="login" buildId="c19479b+dirty@2026-10-05T03:14:04" capturedAt="2026-10-05T03:44:53" nodeCount="45" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Accessibility issue found&#10;&#10;Tap to show issues" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
+    <node id="281" depth="2" rect="1193.0,623.0,1265.0,695.0" w="72.0" h="72.0" label="Show accessibility issues&#10;" actions="tap,focus" flags="button">
+      <node id="282" depth="3" rect="1193.0,623.0,1265.0,695.0" w="72.0" h="72.0" label="Show accessibility issues&#10;" actions="tap,focus" flags="button" />
+    </node>
+    <node id="15" depth="2" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button">
+      <node id="16" depth="3" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button" />
     </node>
   </node>
-  <node id="9" depth="3" rect="416.0,100.0,864.0,389.0" w="448.0" h="289.0" unlabeledActionable="true" actions="scrollUp,scrollDown,scrollToOffset">
-    <node id="10" depth="4" rect="550.4,13.7,586.4,49.7" w="36.0" h="36.0" tooltip="BareChat — приложение для чатов Matrix" flags="hidden" />
-    <node id="11" depth="4" rect="598.4,11.7,729.6,51.7" w="131.2" h="40.0" label="BareChat" tooltip="Добро пожаловать в BareChat" flags="hidden" />
-    <node id="12" depth="4" rect="582.1,55.7,697.9,75.7" w="115.8" h="20.0" label="Войти в BareChat" flags="hidden" />
-    <node id="13" depth="4" rect="440.0,100.0,840.0,111.7" w="400.0" h="11.7" label="Работает с любым аккаунтом Matrix, вход выполняется безопасно." />
-    <node id="14" depth="4" rect="440.0,143.7,483.2,159.7" w="43.2" h="16.0" label="Сервер" tooltip="Адрес вашего сервера Matrix" />
-    <node id="15" depth="4" rect="440.0,163.7,840.0,195.7" w="400.0" h="32.0" label="Ваш домашний сервер размещает ваш аккаунт — это ваш сервер Matrix." />
-    <node id="16" depth="4" rect="440.0,199.7,840.0,247.7" w="400.0" h="48.0" label="Домашний сервер" value="https://matrix-client.matrix.org" tooltip="Адрес вашего сервера Matrix" actions="tap,moveCursorBackwardByCharacter,setSelection,moveCursorBackwardByWord,setText,focus" flags="textField" />
-    <node id="17" depth="4" rect="440.0,251.7,785.8,267.7" w="345.8" h="16.0" label="Адрес сервера — это обычно домен, например matrix.org." />
-    <node id="18" depth="4" rect="440.0,271.7,765.8,287.7" w="325.8" h="16.0" label="Ваши данные остаются на вашем домашнем сервере." />
-    <node id="19" depth="4" rect="440.0,295.7,563.3,315.7" w="123.3" h="20.0" label="Быстрые серверы" tooltip="Популярные серверы" />
-    <node id="20" depth="4" rect="440.0,323.7,840.0,371.7" w="400.0" h="48.0" label="matrix-client.matrix.org" tooltip="Использовать этот сервер" actions="tap,focus" />
-    <node id="21" depth="4" rect="440.0,379.7,840.0,389.0" w="400.0" h="9.3" label="matrix.org" tooltip="Использовать этот сервер" actions="tap,focus" />
-    <node id="22" depth="4" rect="440.0,435.7,840.0,483.7" w="400.0" h="48.0" label="envs.net" tooltip="Использовать этот сервер" actions="tap,focus" flags="hidden" />
-    <node id="23" depth="4" rect="440.0,491.7,840.0,539.7" w="400.0" h="48.0" label="mozilla.org" tooltip="Использовать этот сервер" actions="tap,focus" flags="hidden" />
-    <node id="24" depth="4" rect="440.0,547.7,840.0,595.7" w="400.0" h="48.0" label="one.ems.host" tooltip="Использовать этот сервер" actions="tap,focus" flags="hidden" />
-    <node id="25" depth="4" rect="440.0,607.7,702.0,623.7" w="262.0" h="16.0" label="Нажмите на сервер, чтобы заполнить поле." flags="hidden" />
-    <node id="26" depth="4" rect="440.0,623.7,789.6,671.7" w="349.6" h="48.0" label="Использовать собственный список домашних серверов" actions="tap,focus" flags="button,hidden" />
-    <node id="27" depth="4" rect="440.0,675.7,699.7,691.7" w="259.7" h="16.0" label="Попробуйте matrix.org, чтобы осмотреться." tooltip="Начать со стандартным сервером" flags="hidden" />
-    <node id="28" depth="4" rect="440.0,691.7,661.9,739.7" w="221.9" h="48.0" label="Что такое домашний сервер?" actions="tap,focus" flags="button,hidden" />
-    <node id="29" depth="4" rect="440.0,751.7,551.9,767.7" w="111.9" h="16.0" label="Имя пользователя" flags="hidden" />
-    <node id="30" depth="4" rect="440.0,771.7,706.9,787.7" w="266.9" h="16.0" label="Ваше имя пользователя — это ваш Matrix ID." flags="hidden" />
-    <node id="31" depth="4" rect="440.0,791.7,840.0,839.7" w="400.0" h="48.0" label="Имя пользователя" tooltip="Ваш Matrix ID, например @alice:server" actions="tap,focus" flags="textField,hidden" />
-    <node id="32" depth="4" rect="440.0,851.7,484.4,867.7" w="44.4" h="16.0" label="Пароль" flags="hidden" />
-    <node id="33" depth="4" rect="440.0,871.7,840.0,927.7" w="400.0" h="56.0" tooltip="Ваш пароль отправляется только на ваш домашний сервер" flags="hidden">
-      <node id="34" depth="5" rect="440.0,871.7,840.0,927.7" w="400.0" h="56.0" label="Пароль" actions="tap" flags="textField,hidden" />
-      <node id="35" depth="5" rect="788.0,875.7,836.0,923.7" w="48.0" h="48.0" label="Показать/скрыть пароль" tooltip="Показать/скрыть пароль" actions="tap,focus" flags="button,hidden" />
+  <node id="239" depth="3" rect="36.0,153.0,90.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
+  <node id="240" depth="3" rect="108.0,150.0,304.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
+  <node id="241" depth="3" rect="36.0,216.0,209.8,246.0" w="173.8" h="30.0" label="Войти в BareChat" />
+  <node id="242" depth="3" rect="36.0,270.0,687.1,347.0" w="651.1" h="77.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
+    <node id="243" depth="4" rect="36.0,270.0,643.1,294.0" w="607.1" h="24.0" label="Работает с любым аккаунтом Matrix, вход выполняется безопасно." />
+    <node id="244" depth="4" rect="36.0,294.0,687.1,342.0" w="651.1" h="48.0" label="Ваш домашний сервер размещает ваш аккаунт — это ваш сервер Matrix." />
+    <node id="245" depth="4" rect="36.0,342.0,554.8,347.0" w="518.8" h="5.0" label="Адрес сервера — это обычно домен, например matrix.org." />
+    <node id="246" depth="4" rect="36.0,366.0,524.7,390.0" w="488.7" h="24.0" label="Ваши данные остаются на вашем домашнем сервере." flags="hidden" />
+    <node id="247" depth="4" rect="36.0,390.0,436.4,414.0" w="400.4" h="24.0" label="Ваше имя пользователя — это ваш Matrix ID." flags="hidden" />
+    <node id="248" depth="4" rect="36.0,420.0,497.6,444.0" w="461.6" h="24.0" label="Перед входом убедитесь, что Caps Lock выключен." flags="hidden" />
+    <node id="249" depth="4" rect="36.0,450.0,485.6,474.0" w="449.6" h="24.0" label="Вход сохраняет токен сессии на этом устройстве." flags="hidden" />
+    <node id="250" depth="4" rect="42.0,474.0,687.1,522.0" w="645.1" h="48.0" label="«Оставаться в системе» сохраняет вашу сессию, чтобы не входить заново." flags="hidden" />
+    <node id="251" depth="4" rect="36.0,522.0,294.3,546.0" w="258.3" h="24.0" label="Нажмите Enter, чтобы войти." flags="hidden" />
+    <node id="252" depth="4" rect="36.0,552.0,687.1,600.0" w="651.1" h="48.0" label="Шифрованное соединение по умолчанию — данные для входа защищены при передаче." flags="hidden" />
+  </node>
+  <node id="253" depth="3" rect="723.1,270.0,1244.0,347.0" w="520.9" h="77.0" unlabeledActionable="true" actions="scrollUp,scrollDown,scrollToOffset">
+    <node id="254" depth="4" rect="723.1,-18.0,788.0,6.0" w="64.9" h="24.0" label="Сервер" tooltip="Адрес вашего сервера Matrix" flags="hidden" />
+    <node id="255" depth="4" rect="723.1,18.0,1244.0,90.0" w="520.9" h="72.0" label="Домашний сервер" value="http://stand.invalid:8448" tooltip="Адрес вашего сервера Matrix" actions="tap,moveCursorBackwardByCharacter,moveCursorBackwardByWord,focus" flags="textField,hidden" />
+    <node id="256" depth="4" rect="723.1,102.0,944.1,174.0" w="221.0" h="72.0" label="Быстрые серверы" actions="tap,focus" flags="button,hidden" />
+    <node id="257" depth="4" rect="723.1,180.0,1244.0,228.0" w="520.9" h="48.0" label="Мы запоминаем последний использованный вами сервер" flags="hidden" />
+    <node id="258" depth="4" rect="723.1,270.0,891.0,270.0" w="167.9" h="0.0" label="Имя пользователя" />
+    <node id="259" depth="4" rect="723.1,282.0,1244.0,347.0" w="520.9" h="65.0" label="Имя пользователя&#10;@user:server" tooltip="Ваш Matrix ID, например @alice:server" actions="tap,setSelection,setText,focus" flags="textField" />
+    <node id="260" depth="4" rect="723.1,372.0,789.7,396.0" w="66.6" h="24.0" label="Пароль" flags="hidden" />
+    <node id="261" depth="4" rect="723.1,402.0,1244.0,486.0" w="520.9" h="84.0" tooltip="Ваш пароль отправляется только на ваш домашний сервер" flags="hidden">
+      <node id="262" depth="5" rect="723.1,402.0,1244.0,486.0" w="520.9" h="84.0" label="Пароль" actions="tap,setText" flags="textField,hidden" />
+      <node id="263" depth="5" rect="1166.0,408.0,1238.0,480.0" w="72.0" h="72.0" label="Показать/скрыть пароль" tooltip="Показать/скрыть пароль" actions="tap,focus" flags="button,hidden" />
     </node>
-    <node id="36" depth="4" rect="440.0,931.7,705.1,947.7" w="265.1" h="16.0" label="Ваш домашний сервер проверяет ваш вход." flags="hidden" />
-    <node id="37" depth="4" rect="440.0,951.7,747.8,967.7" w="307.8" h="16.0" label="Перед входом убедитесь, что Caps Lock выключен." flags="hidden" />
-    <node id="38" depth="4" rect="440.0,971.7,739.7,987.7" w="299.7" h="16.0" label="Вход сохраняет токен сессии на этом устройстве." flags="hidden" />
-    <node id="39" depth="4" rect="440.0,987.7,840.0,1035.7" w="400.0" h="48.0" tooltip="Сохранить сессию на этом устройстве" flags="hidden">
-      <node id="40" depth="5" rect="440.0,987.7,840.0,1035.7" w="400.0" h="48.0" label="Оставаться в системе&#10;Оставаться в системе" actions="tap,focus" flags="hidden">
-        <node id="41" depth="6" rect="440.0,987.7,488.0,1035.7" w="48.0" h="48.0" label="Оставаться в системе" actions="tap,focus" />
+    <node id="264" depth="4" rect="723.1,492.0,1120.8,516.0" w="397.7" h="24.0" label="Ваш домашний сервер проверяет ваш вход." flags="hidden" />
+    <node id="265" depth="4" rect="723.1,516.0,1244.0,588.0" w="520.9" h="72.0" tooltip="Сохранить сессию на этом устройстве" flags="hidden">
+      <node id="266" depth="5" rect="723.1,516.0,1244.0,588.0" w="520.9" h="72.0" label="Оставаться в системе&#10;Оставаться в системе" actions="tap,focus" flags="hidden">
+        <node id="267" depth="6" rect="723.1,516.0,795.1,588.0" w="72.0" h="72.0" label="Оставаться в системе" actions="tap,focus" />
       </node>
     </node>
-    <node id="42" depth="4" rect="444.0,1035.7,840.0,1067.7" w="396.0" h="32.0" label="«Оставаться в системе» сохраняет вашу сессию, чтобы не входить заново." flags="hidden" />
-    <node id="43" depth="4" rect="440.0,1091.7,840.0,1139.7" w="400.0" h="48.0" tooltip="Войти в аккаунт" flags="hidden">
-      <node id="44" depth="5" rect="440.0,1091.7,840.0,1139.7" w="400.0" h="48.0" label="Войти" flags="button,hidden" />
+    <node id="268" depth="4" rect="723.1,624.0,1244.0,696.0" w="520.9" h="72.0" tooltip="Войти в аккаунт" flags="hidden">
+      <node id="269" depth="5" rect="723.1,624.0,1244.0,696.0" w="520.9" h="72.0" label="Войти" flags="button,hidden" />
     </node>
-    <node id="45" depth="4" rect="440.0,1143.7,612.2,1159.7" w="172.2" h="16.0" label="Нажмите Enter, чтобы войти." flags="hidden" />
-    <node id="46" depth="4" rect="440.0,1163.7,840.0,1195.7" w="400.0" h="32.0" label="Шифрованное соединение по умолчанию — данные для входа защищены при передаче." flags="hidden" />
-    <node id="47" depth="4" rect="440.0,1203.7,574.1,1251.7" w="134.1" h="48.0" tooltip="Помощь по сбросу пароля" flags="hidden">
-      <node id="48" depth="5" rect="440.0,1203.7,574.1,1251.7" w="134.1" h="48.0" label="Забыли пароль?" actions="tap,focus" flags="button,hidden" />
+    <node id="270" depth="4" rect="723.1,714.0,924.2,786.0" w="201.1" h="72.0" tooltip="Помощь по сбросу пароля" flags="hidden">
+      <node id="271" depth="5" rect="723.1,714.0,924.2,786.0" w="201.1" h="72.0" label="Забыли пароль?" actions="tap,focus" flags="button,hidden" />
     </node>
-    <node id="49" depth="4" rect="456.0,1251.7,840.0,1283.7" w="384.0" h="32.0" label="Если вы регистрировались по электронной почте, проверьте почту на наличие ссылки для сброса." flags="hidden" />
-    <node id="50" depth="4" rect="456.0,1287.7,840.0,1319.7" w="384.0" h="32.0" label="Забыли пароль? Обратитесь к администратору вашего сервера." flags="hidden" />
-    <node id="51" depth="4" rect="509.2,1323.7,770.8,1371.7" w="261.6" h="48.0" label="Нет аккаунта? Зарегистрироваться" actions="tap,focus" flags="button,hidden" />
-    <node id="52" depth="4" rect="440.0,1375.7,840.0,1407.7" w="400.0" h="32.0" label="Новичок в Matrix? Сначала зарегистрируйтесь на вашем домашнем сервере." flags="hidden" />
-    <node id="53" depth="4" rect="440.0,1411.7,840.0,1443.7" w="400.0" h="32.0" label="На некоторых домашних серверах регистрация может быть отключена." flags="hidden" />
-    <node id="54" depth="4" rect="440.0,1451.7,715.1,1499.7" w="275.1" h="48.0" label="Дополнительные способы входа" actions="tap,focus" flags="button,hidden" />
+    <node id="272" depth="4" rect="747.1,786.0,1244.0,834.0" w="496.9" h="48.0" label="Если вы регистрировались по электронной почте, проверьте почту на наличие ссылки для сброса." flags="hidden" />
+    <node id="273" depth="4" rect="747.1,840.0,1244.0,888.0" w="496.9" h="48.0" label="Забыли пароль? Обратитесь к администратору вашего сервера." flags="hidden" />
+    <node id="274" depth="4" rect="787.3,894.0,1179.8,966.0" w="392.5" h="72.0" label="Нет аккаунта? Зарегистрироваться" actions="tap,focus" flags="button,hidden" />
+    <node id="275" depth="4" rect="723.1,972.0,1244.0,1020.0" w="520.9" h="48.0" label="Новичок в Matrix? Сначала зарегистрируйтесь на вашем домашнем сервере." flags="hidden" />
+    <node id="276" depth="4" rect="723.1,1026.0,1244.0,1074.0" w="520.9" h="48.0" label="На некоторых домашних серверах регистрация может быть отключена." flags="hidden" />
+    <node id="277" depth="4" rect="723.1,1086.0,1135.8,1158.0" w="412.7" h="72.0" label="Дополнительные способы входа" actions="tap,focus" flags="button,hidden" />
   </node>
-  <node id="57" depth="5" rect="16.0,50.0,179.0,78.0" w="163.0" h="28.0" label="Вход в BareChat" flags="header" />
+  <node id="280" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
 </screen>

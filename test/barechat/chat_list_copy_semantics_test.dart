@@ -80,7 +80,13 @@ void main() {
         room('!a:s.org', name: 'Alpha Room', hasNewMessages: true, notificationCount: 1),
         room('!b:s.org', name: 'Beta Room'),
       ];
-      await pumpChatList(tester, rooms);
+      // A surface wide and tall enough that the room list wraps rather than
+      // scrolling. On the narrow arrangement the chip row is a ListView, and
+      // a viewport only lays out what it shows — so a chip near the right
+      // edge is not built at all and cannot be asserted on. That is a fact
+      // about the layout, not about tooltips, and this test is about
+      // tooltips, so it measures them where the whole row exists.
+      await pumpChatList(tester, rooms, size: const Size(1200, 900));
 
       // The "All (N total · M unread)" chip label is present...
       final allChip = find.textContaining('All (');
@@ -96,8 +102,29 @@ void main() {
       expect(find.byTooltip('Show all chats'), findsNothing);
 
       // A different filter chip's tooltip carries real information the
-      // label doesn't ("pending") and is deliberately untouched.
-      expect(find.byTooltip('Show pending invites'), findsOneWidget);
+      // label doesn't and is deliberately untouched. Which chip that is has
+      // moved on since this was written: the invites chip now spends its
+      // tooltip on its icon ("Rooms waiting for your reply") and its outer
+      // one on the chip, while unread took the plain slot this line pinned.
+      // So this asks for a tooltip that carries information the label does
+      // not, and takes whichever chip carries it — the point was never the
+      // particular chip, it was that removing the All tooltip did not take
+      // the tooltips with it.
+      // Counted, not looked up by message: the chip row is a scroll viewport
+      // (a ListView when the room list wraps), and a viewport only lays out
+      // what it shows, so a chip further along the row is not built yet. The
+      // tooltips are what is being asserted, not one chip's text, so counting
+      // the messages the row actually built answers it — and it answers it
+      // at any width, which a pinned string cannot.
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip &&
+              (w.message ?? '').startsWith('Show ') &&
+              w.message != 'Show all chats',
+        ),
+        findsAtLeastNWidgets(1),
+      );
     });
   });
 
