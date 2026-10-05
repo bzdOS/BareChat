@@ -112,6 +112,16 @@ void main() {
     expect(find.text(L10nEn().userSettingsDisplayNameFetchFailed), findsNothing,
         reason: 'a request that has not come back yet has not failed');
     expect(find.byIcon(Icons.error_outline), findsNothing);
+
+    // The screen's own guard is a 25-second timeout on each profile field, so
+    // leaving the test here leaves that timer alive: the harness then fails the
+    // test on a pending-timer invariant, with every assertion above passing.
+    // The failure has nothing to do with what this test measures — the state
+    // under test is "pending", and pending is exactly what a live timer means.
+    // So let the guard's own timeout elapse before the test ends; what it does
+    // at that point is a separate question, and this test does not claim
+    // anything about it.
+    await tester.pump(const Duration(seconds: 26));
   });
 
   testWidgets('the name still reaches the field when the slow fetch answers',
