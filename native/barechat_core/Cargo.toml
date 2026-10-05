@@ -20,10 +20,24 @@ name = "barechat_core"
 #     proves nothing: a client will happily "encrypt and decrypt" for itself
 #     while the key-sharing path is dead, which is exactly how this project's
 #     E2EE stayed broken under a green suite.
-# Both need to `use barechat_core::...` as ordinary Rust rather than through
-# dlopen. Flutter's FFI loader only ever opens the cdylib artifact, which stays
-# first-listed; the extra rlib output is inert for it.
-crate-type = ["cdylib", "rlib"]
+  # Both need to `use barechat_core::...` as ordinary Rust rather than through
+  # dlopen. Flutter's FFI loader only ever opens the cdylib artifact, which stays
+  # first-listed; the extra rlib output is inert for it.
+  #
+  # `staticlib` is third, and only the iOS pod needs it. Android keeps taking
+  # the cdylib: the FFI loader dlopens libbarechat_core.so by path, and adding a
+  # crate-type does not change which artifact the loader opens — it still finds
+  # the cdylib, and a static lib that nothing links is inert there exactly like
+  # the rlib. iOS has no equivalent: rust_sdk_backend.dart's Platform.isIOS
+  # branch calls DynamicLibrary.process(), which only resolves symbols already
+  # in the main executable image, so the crate has to be linked in as lib.a.
+  # cargokit's build_pod.dart looks for staticlib first and only falls back to
+  # the dylib-bundle path when it finds none, and that fallback is what would
+  # fail: it swaps a binary inside an existing .framework and errors with
+  # "Unable to find bundle for dynamic library" because ios/ has no framework
+  # to replace. Listing staticlib here is what makes build_pod.dart take the
+  # lipo branch and produce libbarechat_core.a for the pod to link.
+  crate-type = ["cdylib", "rlib", "staticlib"]
 
 [dependencies]
 ffi-core = { path = "../ffi-core" }

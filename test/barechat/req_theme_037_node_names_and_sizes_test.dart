@@ -224,6 +224,32 @@ void main() {
       );
 
   group('REQ-THEME-037: the room list', () {
+    testWidgets('the room-options button is findable by its own label, and '
+        'keeps its tap action', (tester) async {
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final handle = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(chatList());
+        await tester.pumpAndSettle();
+
+        final button = find.bySemanticsLabel('Room options');
+        expect(button, findsOneWidget,
+            reason: 'the button must be reachable by label, not by tooltip '
+                'alone');
+        final node = tester.getSemantics(button);
+        final data = node.getSemanticsData();
+        expect(data.hasAction(SemanticsAction.tap), isTrue,
+            reason: 'a node with a name but no tap is worse than an unnamed '
+                'one: it announces a control that does nothing');
+      } finally {
+        handle.dispose();
+      }
+    });
+
     for (final size in const [Size(1280, 800), Size(400, 900)]) {
       testWidgets('at ${size.width.toInt()}x${size.height.toInt()}: what is '
           'still open on this screen is measured, and the two 72x72 controls '
@@ -317,13 +343,17 @@ void main() {
                 tester.getSize(chipFinder.at(i)).width;
           }
 
-          // The fix wraps the row wherever the window can afford a second
-          // line, and keeps it a single scrolling line on a compact window,
-          // because REQ-ROOM-018 pins the empty state as reachable at 640x360
-          // and a wrapped row costs it that room. So the invariant above is
-          // asserted where the row wraps; where it still scrolls, this asserts
-          // THAT instead -- so the trade is pinned in both directions and
-          // cannot be forgotten in a later pass.
+          // REQ-THEME-037, revisited deliberately rather than silently: the
+          // chip row now wraps at EVERY window size, so the compact-window
+          // trade this file used to pin is gone. That trade existed because a
+          // wrapped row costs the empty state its room at 640x360
+          // (REQ-ROOM-018). What it bought was a scrolling viewport, and a
+          // viewport reports whichever chip straddles its edge clipped to the
+          // visible sliver -- laid out at a real ~150px, reported at 0.8px, and
+          // unreachable by coordinate and by semantics alike. A chip that is
+          // visible but not addressable is worth more than the empty state, so
+          // the row wraps, and both halves of that are asserted here at every
+          // size this file measures instead of being assumed.
           final scrollsHere = <String>[];
           for (final chip in allNodes(root)) {
             final d = chip.getSemanticsData();
@@ -343,39 +373,21 @@ void main() {
               ancestor = ancestor.parent;
             }
           }
-          final roomToWrap = size.width >= 600 && size.height >= 600;
-          if (!roomToWrap) {
-            expect(scrollsHere, isNotEmpty,
-                reason: 'a compact window deliberately keeps the filter row a '
-                    'single scrolling line (see _filterChips), so a chip '
-                    'straddling its edge still reports a clipped rect here. '
-                    'That is the accepted trade, pinned so it stays visible: '
-                    'revisit it with REQ-ROOM-018, not silently');
-          } else {
-            // The other half of that trade, and the half that was missing: the
-            // compact window is the ONLY place a scrolling row is allowed, so
-            // here it must not scroll at all.
-            //
-            // It is asserted from this file's own window size rather than from
-            // whatever _filterChips decided to do, and that is the point: a
-            // threshold moved inside the widget turns this red, where the check
-            // above would have gone quiet -- it asks the widget whether it is
-            // compact, so a widget that wrongly believes it is would agree with
-            // itself and pass. This asks the window.
-            expect(scrollsHere, isEmpty,
-                reason: 'a window with room for a second line must not keep the '
-                    'filter row in a scrolling viewport: the viewport reports '
-                    'whichever chip straddles its edge clipped to the visible '
-                    'sliver, and that is the defect this file exists to catch. '
-                    'The single-line trade is for COMPACT windows only. If the '
-                    'row scrolls here, the wrap threshold moved: $scrollsHere');
-          }
+          // Asserted against the window this file set, not against whatever
+          // _filterChips decided to do: a threshold inside the widget would let
+          // the widget agree with itself. This asks the window.
+          expect(scrollsHere, isEmpty,
+              reason: 'the filter row must not sit in a horizontal viewport at '
+                  'ANY window size: the viewport reports whichever chip '
+                  'straddles its edge clipped to the visible sliver, and that '
+                  'chip is then not addressable by coordinate. If the row '
+                  'scrolls here, the wrap has gone back to being conditional: '
+                  '$scrollsHere');
 
           final misreported = <String>[];
           for (final chip in allNodes(root)) {
             final d = chip.getSemanticsData();
-            if (!roomToWrap ||
-                !d.flagsCollection.isButton ||
+            if (!d.flagsCollection.isButton ||
                 !d.hasAction(SemanticsAction.tap)) {
               continue;
             }
@@ -390,9 +402,8 @@ void main() {
           }
           expect(misreported, isEmpty,
               reason: 'a chip whose reported rect does not match its own '
-                  'layout has been clipped by the row\'s scroll viewport, and '
-                  'is then no longer addressable by coordinate: '
-                  '$misreported');
+                  'layout has been clipped by the row, and is then no longer '
+                  'addressable by coordinate: $misreported');
 
           // REQ-THEME-037 (naming half): the switch-account control must be
           // findable by its label and still activate. Before the fix its node

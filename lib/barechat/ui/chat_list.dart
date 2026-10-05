@@ -25,7 +25,6 @@ import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 // ScrollCacheExtent lives in rendering and is the non-deprecated spelling of
 // the cache extent this row needs; see the comment in _filterChips.
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,31 +120,6 @@ abstract class BCChatListState extends State<BCChatList>
     with ErrorHandler<BCChatList> {
   final ScrollController scrollController = ScrollController();
 
-  /// The filter row's own controller. It exists so the row can say whether it
-  /// has anything off-screen: without it the row is a plain scroller that looks
-  /// exactly as complete as it is not, which is what a desktop pass reported
-  /// (REQ-THEME-037: "Mentions" was the last visible chip at 1280 and the rest
-  /// simply were not there, with nothing to say so).
-  final ScrollController _chipRowController = ScrollController();
-  bool _chipRowOverflows = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _chipRowController.addListener(_onChipRowScroll);
-  }
-
-  /// The fade depends on the row's extent, which changes with the chip set and
-  /// with the window -- so a scroll or a frame is not enough to notice.
-  void _onChipRowScroll() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _chipRowController.dispose();
-    super.dispose();
-  }
   final BareChatBackend _backend = BareChatBackend();
 
   bool _initialLoading = true;
@@ -1583,14 +1557,6 @@ class BCChatListController extends BCChatListState
                 );
   }
 
-  /// Whether the filter row has content past its right edge, measured from the
-  /// row's own controller rather than guessed from the number of chips.
-  bool _chipsOverflowRight() {
-    if (!_chipRowController.hasClients) return false;
-    final pos = _chipRowController.position;
-    return pos.maxScrollExtent - pos.pixels > 1.0;
-  }
-
   Widget _filterChips() {
     final invites = _inviteCount;
     final muted = rooms.where((r) => r.isMuted).length;
@@ -1815,71 +1781,22 @@ class BCChatListController extends BCChatListState
     // still reports a clipped rect. Widening that case to every window size
     // means wrapping everywhere, and that is a decision about how dense a
     // phone-sized room list should be, not one to make inside a defect fix.
-    final size = MediaQuery.sizeOf(context);
-    final roomToWrap = size.width >= 600.0 && size.height >= 600.0;
-    if (roomToWrap) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-        child: Wrap(
-          spacing: 0,
-          runSpacing: 4,
-          children: chips,
-        ),
-      );
-    }
-    // The cache extent here is not about painting, it is about the chips
-    // STAYING ADDRESSABLE: a viewport builds only what is within reach of the
-    // visible part, and without this the chips past the edge drop out of the
-    // semantics tree entirely rather than merely reporting a clipped rect --
-    // which is a worse defect than the one being fixed, and is what
-    // SingleChildScrollView never did because it lays out its whole child.
-    const cacheExtent = ScrollCacheExtent.pixels(2000.0);
-    const chipRowHeight = 40.0;
-    final row = SizedBox(
-      height: chipRowHeight,
-      child: ListView(
-        controller: _chipRowController,
-        scrollDirection: Axis.horizontal,
-        scrollCacheExtent: cacheExtent,
-        children: chips,
-      ),
-    );
+    // REQ-THEME-037: the chip row wraps at EVERY window size. It used to be a
+    // horizontal viewport on a compact window, and a viewport builds only what
+    // it shows -- so the chip that straddled the edge was laid out at a real
+    // ~150px and reported a clipped 0.8x60 rect, unreachable by coordinate and
+    // by semantics alike. A chip that is visible but not addressable is worse
+    // than a chip that is merely on the next line.
+    //
+    // This is the trade the comment above this branch deferred: the cost is
+    // that a phone-sized room list is less dense, the benefit is that every
+    // chip in it is real and addressable.
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final overflows = _chipsOverflowRight();
-          if (_chipRowOverflows != overflows) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) setState(() {});
-            });
-          }
-          _chipRowOverflows = overflows;
-          if (!overflows) return row;
-          return Stack(
-            children: [
-              row,
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
-                width: 24,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
-                          Theme.of(context).colorScheme.surface,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+      child: Wrap(
+        spacing: 0,
+        runSpacing: 4,
+        children: chips,
       ),
     );
   }
@@ -2225,6 +2142,15 @@ class BCChatListController extends BCChatListState
     );
   }
 
+  /// The left inset that puts a full-window-width control on the same line as
+  /// the centred list column: zero at or below the column width, half the
+  /// leftover width above it. One definition, so the header and the column
+  /// cannot each grow their own idea of where the left line is.
+  static double _listColumnLeftInset(double width) {
+    const column = 800.0;
+    return width > column ? (width - column) / 2 : 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -2268,7 +2194,16 @@ class BCChatListController extends BCChatListState
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Semantics(header: true, child: Row(
+          // The header, the search field and the rows must read as ONE column.
+          // The rows sit in a centred maxWidth:800 column while an AppBar
+          // title is pinned to the window's own left edge, so on a wider
+          // window the header floated above empty space as wide as that
+          // inset. Same offset here puts it on the list's left line, and on a
+          // narrow window the offset is zero and nothing moves.
+          title: Padding(
+            padding: EdgeInsets.only(
+                left: _listColumnLeftInset(MediaQuery.sizeOf(context).width)),
+            child: Semantics(header: true, child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               // REQ-ROOM-018: a bare, unbounded `Text` here — the room count can
@@ -2363,6 +2298,7 @@ class BCChatListController extends BCChatListState
               ],
             ],
           )),
+          ),
           actions: [
             if (_hasUnreadRooms) ...[
               IconButton(
@@ -2414,6 +2350,15 @@ class BCChatListController extends BCChatListState
             PopupMenuButton<String>(
               key: const ValueKey('chatlist_popup_room_options'),
               tooltip: l10n.chatViewRoomOptionsTooltip,
+              // REQ-THEME-037: the label goes INSIDE the button, on the icon it
+              // already draws. Wrapping the whole PopupMenuButton instead gives the
+              // node a name while leaving it without a tap action — named but inert,
+              // which is worse than unnamed. Here the button keeps its own action and
+              // gains the name; the tooltip above stays for sighted hover.
+              icon: Semantics(
+                label: l10n.chatViewRoomOptionsTooltip,
+                child: const Icon(Icons.more_vert),
+              ),
               onSelected: (value) {
                 switch (value) {
                   case 'join':

@@ -39,6 +39,7 @@ import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -245,6 +246,21 @@ class BCChatView extends StatefulWidget {
   BCChatViewController createState() => BCChatViewController();
 }
 
+/// Offset that brings [box] flush with the leading edge of the viewport it
+/// sits in, clamped to what [position] actually allows.
+///
+/// Returns null when [box] is not inside a scrollable viewport — the caller
+/// then waits for a later frame instead of scrolling to a guessed offset. This
+/// is the layout-measured replacement for a fixed "120 px per message"
+/// assumption: bubble height follows the text's line count, so no constant
+/// survives contact with a real room.
+double? revealOffsetFor(RenderBox box, ScrollPosition position, {double alignment = 0.0}) {
+  final viewport = RenderAbstractViewport.maybeOf(box);
+  if (viewport == null) return null;
+  final target = viewport.getOffsetToReveal(box, alignment);
+  return target.offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+}
+
 // Base state holding the private members shared by the chat view controller
 // and its behavior mixins. Lives in the same library so mixins can access the
 // private fields while keeping the controller class small.
@@ -290,6 +306,10 @@ abstract class BCChatViewState extends State<BCChatView> with ErrorHandler<BCCha
       GlobalKey<PopupMenuButtonState<String>>();
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
+  /// One key per rendered timeline row, so a jump can ask where a row actually
+  /// landed instead of predicting it (see [revealOffsetFor]).
+  final Map<String, GlobalKey> _timelineRowKeys = <String, GlobalKey>{};
   final FocusNode _focusNode = FocusNode(debugLabel: 'chat_composer_field');
   final BareChatBackend _backend = BareChatBackend();
   late ChatController _ctrl;
@@ -1710,13 +1730,57 @@ class BCChatViewController extends BCChatViewState
       _autoJumpedUnread = true;
       return;
     }
-    _autoJumpedUnread = true;
-    _scrollController.animateTo(
-      120.0 * (marker - 1),
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeOut,
-    );
-  }
+_autoJumpedUnread = true;
+      // The row for the read marker is usually still unbuilt — a reversed
+      // ListView only builds what is near the viewport, and the marker is by
+      // definition above the newest message. Ask after the frame instead of
+      // guessing a pixel offset, and keep asking for a few frames: one is not
+      // always enough once paging adds a page above it.
+      _revealEventWhenBuilt(fr);
+    }
+
+    int _revealRetriesLeft = 5;
+
+    /// Calls [revealOffsetFor] on [eventId]'s row as soon as that row exists.
+    void _revealEventWhenBuilt(String eventId) {
+      if (_revealEvent(eventId)) {
+        _revealRetriesLeft = 5;
+        return;
+      }
+      if (_revealRetriesLeft <= 0 || !mounted) return;
+      _revealRetriesLeft--;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _revealEventWhenBuilt(eventId);
+      });
+    }
+
+    /// Scrolls so [eventId]'s row sits flush with the leading edge, measured
+    /// from where that row actually is.
+    ///
+    /// This used to be `120.0 * (marker - 1)` — one fixed height per message.
+    /// Real bubble heights in the same room measured 81.5, 154.5 and 124.5 px,
+    /// so that arithmetic lands the viewport short or long of its target. The
+    /// consequence is silent and specific: the row is still built, still has a
+    /// real rect, and is still reported by the semantics tree — but it ends up
+    /// above the top edge, which flags it `hidden`, leaves it unpainted and
+    /// removes it from the platform accessibility tree, so uiautomator reports
+    /// an empty timeline while nothing anywhere reports an error. The row's own
+    /// box knows where it is; ask it rather than predicting it.
+    bool _revealEvent(String eventId, {double alignment = 0.0}) {
+      if (!_scrollController.hasClients) return false;
+      final box = _timelineRowKeys[eventId]?.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) return false;
+      final offset = revealOffsetFor(box, _scrollController.position, alignment: alignment);
+      if (offset == null) return false;
+      final position = _scrollController.position;
+      if ((position.pixels - offset).abs() < 0.5) return true;
+      _scrollController.animateTo(
+        offset,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+      return true;
+    }
 
   void _markSyncOnline() {
     _offlineTimer?.cancel();
@@ -2510,8 +2574,6 @@ class BCChatViewController extends BCChatViewState
   void _jumpToToday() {
     if (!_scrollController.hasClients) return;
     final events = _ctrl.filteredEvents;
-    // TEMP466 (temporary probe; revert after the 466 measurement)
-    print('TEMP466 events=${_ctrl.events.length} filteredEvents=${events.length}');
     if (events.isEmpty) return;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -6172,11 +6234,18 @@ class BCChatViewController extends BCChatViewState
                                 ),
                               ],
                               const SizedBox(height: 8),
-                              Semantics(button: true, label: l10n.chatViewOrTryRoomDirectory, child: Material(type: MaterialType.transparency, child: InkWell(
+                              // REQ-THEME-037: the link's tap target was a bare text line, so the
+                              // node measured 25.5 tall — tappable, and far under
+                              // Material's 48. The target is now a full-height row
+                              // while the text itself stays 12pt.
+                              Semantics(button: true, label: l10n.chatViewOrTryRoomDirectory, child: Material(type: MaterialType.transparency, child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 48),
+                                child: Center(child: InkWell(
                                 onTap: () => context.push('/bc/directory'),
                                 child: ExcludeSemantics(child: Text(l10n.chatViewOrTryRoomDirectory,
-                                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant))),
-                              ))),
+                                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
+                                )),
+                              )))),
                             ],
                           ],
                         ),
@@ -6409,7 +6478,13 @@ class BCChatViewController extends BCChatViewState
                               ],
                             );
                           }
-                          return Column(
+                          // Keyed by event id, not by index: indices shift
+                            // whenever a page is prepended, and a jump that
+                            // resolved to the wrong row would be worse than one
+                            // that did not resolve at all.
+                            return KeyedSubtree(
+                              key: _timelineRowKeys.putIfAbsent(event.id, GlobalKey.new),
+                              child: Column(
                             children: [
                               if (showDayDivider) _dayDivider(event),
                               if (showReadMarker)
@@ -6488,7 +6563,8 @@ class BCChatViewController extends BCChatViewState
                                 child: messageWidget,
                               ),
                             ],
-                          );
+                          ),
+                            );
                         },
                       ),
                 ),

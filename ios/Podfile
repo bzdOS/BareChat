@@ -33,6 +33,16 @@ target 'Runner' do
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
 
+  # BareChat's own native core (native/barechat_core), built by the vendored
+  # cargokit tooling and linked into the app. The iOS load path is
+  # DynamicLibrary.process() (lib/barechat/backend/rust_sdk_backend.dart), which
+  # only resolves symbols already in the main executable image, so the crate has
+  # to be compiled in here — Android's dlopen-by-path has no iOS equivalent.
+  # Without this pod the build_debug_ios CI job would produce an app whose
+  # backend symbols are absent. See ios/barechat_core.podspec for the full
+  # reasoning and for the paths build_pod.sh expects.
+  pod 'barechat_core', :path => File.dirname(File.realpath(__FILE__))
+
   # From package https://pub.dev/packages/receive_sharing_intent
   target 'BareChat Share' do
     inherit! :search_paths

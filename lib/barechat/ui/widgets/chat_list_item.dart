@@ -155,7 +155,16 @@ class BCChatListItem extends StatelessWidget {
       // its own (that's what `InkWell` is for), so this row was already
       // keyboard-operable before this sweep; only the bonus right-click
       // shortcut is mouse-only, same as any right-click context menu.
-      child: GestureDetector(
+      // REQ-THEME-037: the row's OWN semantics node carried no label — only
+      // the avatar's tooltip merged up into it — so a screen reader announced
+      // the row while find.bySemanticsLabel and the automation layer could not
+      // reach it. The name now sits on the outer node as a real label, and the
+      // avatar tooltip is left exactly where it was for sighted hover. This
+      // block is self-closing: the GestureDetector below is untouched.
+      child: Semantics(
+        button: true,
+        label: displayName,
+        child: GestureDetector(
         onSecondaryTapDown: onLongPress == null ? null : (d) => onLongPress!(),
         child: InkWell(
           onTap: isInvite ? onInviteInfo : onTap,
@@ -235,7 +244,13 @@ class BCChatListItem extends StatelessWidget {
                           Expanded(
                             child: Tooltip(
                               message: displayName,
-                              child: highlight != null && highlight!.isNotEmpty
+                              // REQ-THEME-037: the row's own node now carries
+                              // the name, so the name inside it would announce
+                              // twice. Only the name text is dropped from the
+                              // tree — badges, timestamp and everything else in
+                              // the row keep their own semantics.
+                              child: ExcludeSemantics(
+                                child: highlight != null && highlight!.isNotEmpty
                                   ? Text.rich(
                                       TextSpan(
                                         children: _highlightedName(
@@ -262,6 +277,7 @@ class BCChatListItem extends StatelessWidget {
                                       ),
                                     ),
                             ),
+                              ),
                           ),
                           if (room.isSpace)
                             Padding(
@@ -730,6 +746,7 @@ class BCChatListItem extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }
