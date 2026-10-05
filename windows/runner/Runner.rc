@@ -63,13 +63,19 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 #ifdef FLUTTER_BUILD_NUMBER
 #define VERSION_AS_NUMBER FLUTTER_BUILD_NUMBER
 #else
-#define VERSION_AS_NUMBER 1,0,0
+// rc.exe cannot read pubspec.yaml, so there is no version to fall back to that
+// is still true. A literal here used to say 1.0.0 while the package said 1.0.1,
+// and nothing noticed until someone compared Add/Remove Programs against the
+// release notes. Failing the build is the honest outcome: `flutter build
+// windows` always defines these, so a missing define means the defines were
+// dropped, which is worth knowing about.
+#error "FLUTTER_BUILD_NUMBER is undefined; build through `flutter build windows` so it is generated from pubspec.yaml"
 #endif
 
 #ifdef FLUTTER_BUILD_NAME
 #define VERSION_AS_STRING #FLUTTER_BUILD_NAME
 #else
-#define VERSION_AS_STRING "1.0.0"
+#error "FLUTTER_BUILD_NAME is undefined; build through `flutter build windows` so it is generated from pubspec.yaml"
 #endif
 
 VS_VERSION_INFO VERSIONINFO
