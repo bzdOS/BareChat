@@ -189,6 +189,19 @@ BASELINE = {
                          'approved. PARTIAL capture (scrollables still offer '
                          'scrollUp/scrollDown), so absence of further findings '
                          'below the fold is not evidence.'},
+    'chat_view-android': {'count': 1, 'size': '853.3x533.3',
+                          'note': '2026-10-05 first capture of the room screen, '
+                                  'stamped build dd44703+dirty@2026-10-05T07:35:16 '
+                                  'at the declared device window 853.3x533.3. One '
+                                  'finding: the "1 video — tap to jump to the '
+                                  'newest media" banner is tappable at 42.6x18.0 '
+                                  'where Material asks 48x48. PARTIAL capture (two '
+                                  'scrollables still offer scrollUp/scrollDown), so '
+                                  'the absence of findings below the fold is not '
+                                  'evidence. Recorded, not approved. The same '
+                                  '42.6x18.0 media-jump affordance is already '
+                                  'recorded against timeline, which is the same '
+                                  'banner one screen earlier.'},
     'chat_list-android': {'count': 4, 'size': '853.3x533.3',
                           'note': '2026-10-05 re-capture at the same window '
                                   '853.3x533.3, stamped build c19479b+dirty: 4 '
