@@ -65,6 +65,8 @@ import datetime
 import glob
 import json
 import os
+import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -213,6 +215,62 @@ def newest_ui_source_mtime() -> float:
                 if f.endswith('.dart'):
                     newest = max(newest, os.path.getmtime(os.path.join(dirpath, f)))
     return newest
+
+
+def ui_source_age() -> tuple:
+    """(epoch, label) — when the UI sources this gate describes were last written.
+
+    mtime alone is a checkout artefact. A fresh `git clone`/`git archive` stamps
+    every file with the moment of extraction, so snapshots captured months ago
+    compare as NEWER than the sources and this gate passes vacuously: measured
+    on a clean `git archive HEAD` of dd44703, five snapshots captured
+    2026-10-05T03:36 read as fresh and the run ended rc=0 "all findings are
+    within the ledger" — a stale set blessing a tree it never saw. The commit
+    date of the last commit touching a UI source survives checkout, so prefer
+    it; fall back to mtime only where there is no git history to ask.
+    """
+    rel = [os.path.relpath(d, ROOT) for d in UI_DIRS]
+    try:
+        out = subprocess.run(
+            ['git', '-C', ROOT, 'log', '-1', '--format=%cI', '--'] + rel,
+            capture_output=True, text=True, timeout=20)
+        stamp = out.stdout.strip()
+        if out.returncode == 0 and stamp:
+            when = datetime.datetime.fromisoformat(stamp)
+            return when.timestamp(), f'newest commit touching {"|".join(rel)} ({stamp})'
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    newest = newest_ui_source_mtime()
+    return newest, f'newest mtime under {"|".join(rel)} (no git history here)'
+
+
+def snapshot_capture_time(path: str) -> tuple:
+    """(epoch|None, screen name, clock) — when the snapshot says it was taken.
+
+    The `capturedAt` the snapshot carries travels with the file; its mtime does
+    not. A snapshot that cannot say when it was captured cannot answer whether
+    it is current, so it counts as stale rather than as fresh.
+    """
+    try:
+        with open(path, encoding='utf-8') as fh:
+            head = fh.read(8192)
+    except OSError as err:
+        return None, os.path.basename(path), f'unreadable ({err.strerror})'
+    root = re.search(r'<screen\b[^>]*>', head)
+    if not root:
+        return None, os.path.basename(path), 'no <screen> root to read capturedAt from'
+    name = re.search(r'\bname="([^"]*)"', root.group(0))
+    stamp = re.search(r'\bcapturedAt="([^"]*)"', root.group(0))
+    screen = name.group(1) if name else os.path.basename(path)
+    if not stamp:
+        return None, screen, 'no capturedAt attribute'
+    try:
+        when = datetime.datetime.fromisoformat(stamp.group(1))
+    except ValueError:
+        return None, screen, f'unreadable capturedAt {stamp.group(1)!r}'
+    if when.tzinfo is not None:
+        when = when.astimezone().replace(tzinfo=None)
+    return when.timestamp(), screen, f'capturedAt {stamp.group(1)}'
 
 
 def arb_strings() -> set:
@@ -398,16 +456,20 @@ def main() -> int:
               'against a running debug build.')
         return 0
 
-    newest_src = newest_ui_source_mtime()
-    stale = [(p, os.path.getmtime(p)) for p in snaps if os.path.getmtime(p) < newest_src]
+    newest_src, src_label = ui_source_age()
+    stale = []
+    for p in snaps:
+        taken, screen, clock = snapshot_capture_time(p)
+        if taken is None or taken < newest_src:
+            stale.append((p, screen, clock))
     if stale:
         print('check_ui_snapshot: STALE — these snapshots predate the UI sources '
               'they describe, so they cannot answer anything about the current '
               'tree. Failing loudly rather than blessing structure that no longer '
               'exists:')
-        for p, m in stale:
-            print(f'  {os.path.relpath(p, ROOT)}  captured {_stamp(m)}  '
-                  f'< newest lib/barechat/ui|features source {_stamp(newest_src)}')
+        for p, screen, clock in stale:
+            print(f'  {screen}  {os.path.relpath(p, ROOT)}  {clock}  '
+                  f'< {src_label} ({_stamp(newest_src)})')
         print('\nRe-capture, then re-run.')
         return 2
 
