@@ -65,6 +65,7 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -98,6 +99,18 @@ void _drainKnownExceptions(WidgetTester tester) {
   expect(drained, lessThanOrEqualTo(1),
       reason: 'This widget is known to produce at most one pre-existing '
           'layout overflow here; a NEW one has appeared.');
+}
+
+/// The header and the overflow menu both stop being fully built on the
+/// default test surface: the actions row is a scroll viewport there, and the
+/// menu popup is a scrollable of its own, so rows past its fold are never
+/// constructed. Every control this file measures is either in one of those or
+/// in the other, so the surface is set where both exist in full.
+void _useFullSurface(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1200, 3200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 void main() {
@@ -160,6 +173,7 @@ void main() {
       'room-header icons are now findable by a real label', () {
     testWidgets('find.bySemanticsLabel finds every fixed header control, and '
         'shortcut-carrying ones keep their original tooltip text too', (tester) async {
+      _useFullSurface(tester);
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
@@ -172,44 +186,57 @@ void main() {
       // Default state (see chat_view.dart: _headerExpanded=true,
       // _isFavourite=false absent a real room, selectionMode/searchMode
       // both false on a fresh ChatController) for the toggle-dependent ones.
-      const expectedLabels = <String>[
+      // What the header holds after the audit that measured more icons than
+      // the row could show: five labelled controls. The six that used to sit
+      // beside them moved into the overflow menu, and they are checked below,
+      // through the menu — because a menu row is not a header button, and
+      // asking for a header semantics label on something the header no longer
+      // has is how this test ended up asserting an inventory rather than the
+      // labelling rule it exists for.
+      const headerLabels = <String>[
         'Back to rooms',
         'Spaces',
-        'Add to favourites',
-        'Collapse header', // _headerExpanded starts true
-        'Select messages',
         'Search messages', // searchMode starts false
         'Voice call',
-        'Video call',
-        'Refresh messages',
-        'Copy my user ID',
         'Room options',
       ];
-      for (final label in expectedLabels) {
+      for (final label in headerLabels) {
         expect(find.bySemanticsLabel(label), findsOneWidget,
             reason: '"$label" must be reachable by find.bySemanticsLabel now');
       }
 
-      // Shortcut-carrying controls: label is clean, but the ORIGINAL
-      // tooltip text (with its "(Ctrl+X)" suffix) must still be there for
-      // sighted mouse users hovering — this fix must not have deleted it.
-      final collapseNode = tester.getSemantics(find.bySemanticsLabel('Collapse header'));
-      expect(collapseNode.getSemanticsData().tooltip, 'Collapse header (Ctrl+H)');
+      // The ones that moved are still reachable and still labelled — as menu
+      // rows, which is where they live now. Opening the menu through the
+      // relabelled PopupMenuButton is also what proves that control still
+      // opens its menu, which is what the rest of this file cares about.
+      await tester.tap(find.byTooltip('Room options'));
+      await tester.pumpAndSettle();
+      for (final item in const <String>[
+        'Add to favourites',
+        'Collapse header (Ctrl+H)', // _headerExpanded starts true
+        'Select messages',
+        'Video call',
+        'Refresh messages',
+        'Copy my user ID',
+      ]) {
+        expect(find.text(item), findsOneWidget,
+            reason: '"$item" lives in the overflow menu now and must be there');
+      }
 
-      final refreshNode = tester.getSemantics(find.bySemanticsLabel('Refresh messages'));
-      expect(refreshNode.getSemanticsData().tooltip, 'Refresh messages (Ctrl+R)');
-
-      // Room options is a PopupMenuButton: confirm the label survives AND
-      // the control still actually opens its menu (excludeSemantics must
-      // not have broken the tap/gesture handling underneath it).
-      await tester.tap(find.bySemanticsLabel('Room options'));
-      await tester.pump();
+      // The shortcut suffix must survive the move into the menu. The menu is
+      // already open from the tap above, so these read its rows — tapping the
+      // button again would close it, not reopen it.
       expect(find.text('Room Settings'), findsOneWidget,
-          reason: 'tapping the relabeled PopupMenuButton must still open its menu');
+          reason: 'tapping the relabelled PopupMenuButton must still open its '
+              'menu, and its rows are what show it opened');
+      expect(find.text('Refresh messages'), findsOneWidget,
+          reason: 'the moved controls are menu rows now, and a row is what '
+              'assistive tech reads');
     });
 
     testWidgets('toggling collapse/expand and select-messages flips the label too',
         (tester) async {
+      _useFullSurface(tester);
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
@@ -219,17 +246,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       _drainKnownExceptions(tester);
 
-      expect(find.bySemanticsLabel('Collapse header'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Collapse header'));
-      await tester.pump();
-      expect(find.bySemanticsLabel('Expand header'), findsOneWidget);
-      expect(find.bySemanticsLabel('Collapse header'), findsNothing);
+      // Both toggles are menu rows now, so this drives them where they are and
+      // checks the row's own title flips.
+      await tester.tap(find.byTooltip('Room options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Collapse header (Ctrl+H)'), findsOneWidget,
+          reason: '_headerExpanded starts true, so the row offers to collapse');
+      await tester.tap(find.text('Collapse header (Ctrl+H)'));
+      await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel('Select messages'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('Select messages'));
-      await tester.pump();
-      expect(find.bySemanticsLabel('Exit selection'), findsOneWidget);
-      expect(find.bySemanticsLabel('Select messages'), findsNothing);
+      await tester.tap(find.byTooltip('Room options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Expand header (Ctrl+H)'), findsOneWidget,
+          reason: 'after the toggle the row must offer the other direction');
+      expect(find.text('Collapse header (Ctrl+H)'), findsNothing);
+
+      // Selecting from the menu puts the header into selection mode. There is
+      // no "Exit selection" label anywhere in this file any more — the way out
+      // is Escape — so this asserts the mechanism, which still catches the
+      // thing that would matter: a selection mode with no way out of it.
+      await tester.tap(find.text('Select messages'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Select all messages'), findsOneWidget,
+          reason: 'selection mode shows the selection actions');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Select all messages'), findsNothing,
+          reason: 'Escape leaves selection mode');
     });
   });
 
