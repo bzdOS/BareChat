@@ -33,6 +33,17 @@ design, not by drift. The same reasoning covers `msix_version` in pubspec
 (MSIX requires a 4-part A.B.C.D), so only its first three components are
 checked against the core.
 
+THIRD RULE, and it is the one that makes the others hold: there
+is exactly ONE writer. pubspec.yaml is the single source of the version, and
+the only thing permitted to rewrite it is `set_build_code_internal` in
+android/fastlane/Fastfile. That lane now writes EVERY hand-copy listed in
+COPIES from the value it just read, in the same pass — so the copies cannot
+fall behind the source, and this checker is the net under that, not the
+mechanism. A copy that only gets corrected by hand is a copy that will be
+wrong again on the next build; the agreement is written here because this
+file is where the list of copies lives, and adding a store means adding a
+line to COPIES and nothing else.
+
 Second rule, android/fastlane/Fastfile (also #86, found the same audit
 pass): the Fastfile used to have TWO lanes that each independently called
 `google_play_track_version_codes` against Play's live track state and each

@@ -35,6 +35,21 @@ platform :android do
       result = config.gsub(re, subst)
 
       File.open("./pubspec.yaml", 'w') { |file| file.write(result) }
+
+      # REQ-BUILD-003: pubspec.yaml is the single source of the
+      # version, and this lane is the only thing that rewrites it. Every other
+      # hand-copy has to be rewritten from the SAME value in the same pass,
+      # because a copy written before this lane ran is stale the moment the
+      # build number moves — which is exactly what happened to snapcraft.yaml,
+      # whose build number was frozen at +1 while this lane kept advancing.
+      # One read, one write, all copies.
+      snap_path = "./snap/snapcraft.yaml"
+      if File.exist?(snap_path)
+        snap = File.read(snap_path)
+        updated = snap.gsub(/^version:\s*['"]?[^'"\n]+['"]?\s*$/,
+                            "version: '#{version_name[0]}+#{last_version+2}'")
+        File.open(snap_path, 'w') { |file| file.write(updated) }
+      end
     end
   end
 
