@@ -222,10 +222,23 @@ void main() {
       expect(find.text('No rooms yet — join one from the directory'), findsNothing);
       expect(find.text('Alpha Room'), findsOneWidget);
       expect(find.text('Beta Room'), findsOneWidget);
+      // Gamma is below the fold at this width, and that is the shape of the page
+      // rather than a fault in it: the filter row wraps (twelve chips at 400px),
+      // so the header chrome is taller than it was when this row sat inside the
+      // first screen, and BCChatList builds its rows through a lazy
+      // SliverList.builder. A row past the fold is not built, which is what
+      // "found 0" meant here. So it is reached the way a user reaches it -- by
+      // scrolling -- and the claim being kept is that the row is REACHABLE, not
+      // that it is pre-scrolled into view.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(find.text('Gamma Room'), findsOneWidget);
       // App bar and filter-chip counts are driven by the SAME injected list
       // (the DI seam's `rooms` getter, not a stale/separate real-backend
       // read) — 3 total, 1 unread (Beta).
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 200));
+      await tester.pumpAndSettle();
       expect(find.text('Chats (3 total · 1 unread)'), findsOneWidget);
     });
   });
@@ -333,8 +346,23 @@ void main() {
     // instead of overflowing, so pumping at these exact sizes should now
     // produce zero RenderFlex-overflow (or any other) exceptions.
     for (final size in [const Size(800, 400), const Size(640, 360)]) {
-      testWidgets('empty state at $size does not overflow', (tester) async {
+      testWidgets('empty state at $size does not overflow, and is reachable by '
+          'scrolling', (tester) async {
         await pumpChatList(tester, const [], size: size);
+        // The overflow pin itself, and the reason this group exists: nothing
+        // above may throw at these exact sizes, however short the viewport.
+        expect(tester.takeException(), isNull);
+        // The empty state used to sit inside the first screen at both sizes. It
+        // no longer does, because the filter row wraps: twelve chips need more
+        // than one line even at 800px wide, so the header chrome alone can be
+        // taller than a 360px-high viewport, and the empty state is below the
+        // fold of the page's own CustomScrollView. Since that page scrolls by
+        // design -- which is the fix this group pins -- "reachable" is the
+        // claim to keep, and it is kept by scrolling rather than by loosening
+        // anything above: the overflow assertion is untouched, and the state
+        // still has to be found.
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('No rooms yet — join one from the directory'), findsOneWidget);
       });
