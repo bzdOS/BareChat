@@ -235,3 +235,11 @@ if(NOT CMAKE_BUILD_TYPE MATCHES "Debug")
   install(FILES "${AOT_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# NOTE: normalising the bundle's RUNPATHs happens in tool/linux/build.sh, not
+# here. Flutter's own generated CMake -- which owns the plugin targets -- gives
+# them an INSTALL_RPATH of `linux/flutter/ephemeral`, and that path is what this
+# file would have to undo. It cannot: `file(RPATH_SET)` refuses a library that
+# carries no RPATH or RUNPATH at all (libapp.so and libbarechat_core.so do not),
+# so the install step dies on the first such file. The recipe does it instead,
+# with patchelf, and it can see which files actually have an entry.

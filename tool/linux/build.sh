@@ -139,7 +139,7 @@ verify() {
   for found in "$bin" "$bundle"/lib/*.so; do
     [ -f "$found" ] || continue
     outside="$(LD_LIBRARY_PATH= ldd "$found" 2>/dev/null \
-      | awk '/=>/ {print $3} /not found/ {print "NOTFOUND"}' \
+      | awk '/not found/ {print "NOTFOUND"; next} /=>/ {print $3}' \
       | grep -v "^$bundle" \
       | grep -vE '^(/usr)?/lib(64)?/|/usr/local/lib/' || true)"
     [ -n "$outside" ] || continue
@@ -239,6 +239,62 @@ stage() {
   printf 'staged onnx=%s webrtc=%s\n' "$onnx" "$webrtc"
 }
 
+# Point every bundle library at the bundle.
+#
+# Flutter's generated CMake owns the plugin targets and gives them an
+# INSTALL_RPATH of `linux/flutter/ephemeral` -- where the engine library is
+# unpacked on the build machine -- and for the onnx plugin a second path into
+# build/linux/.../onnxruntime-linux-x64-1.22.0/lib. On this machine those
+# directories exist, so `ldd` resolves through them and the bundle looks fine; on
+# a target they do not exist, and the loader is left to whatever comes next.
+# Twelve of the bundle's libraries shipped such a path.
+#
+# $ORIGIN is the whole fix, and it is what Windows gets for free: a DLL next to
+# the executable is found with no path recorded at all, so the Linux equivalent is
+# one RUNPATH that points at the directory the library already sits in.
+#
+# $ORIGIN and NOT $ORIGIN/lib, and the difference is not cosmetic: in a RUNPATH,
+# $ORIGIN expands to the directory of the object holding the RUNPATH, which for
+# these files is bundle/lib itself, so $ORIGIN/lib would mean bundle/lib/lib and
+# every one of them would fail to find its neighbours. The executable one level
+# up keeps $ORIGIN/lib, which is right for it, and is not touched here.
+#
+# Only libraries that already carry an entry are rewritten. Adding one to a
+# library that has none would change what resolves for it -- a RUNPATH is
+# searched before the default system directories -- and that is a bigger claim
+# than this fix needs to make. patchelf rather than a CMake install(CODE) hook,
+# because file(RPATH_SET) refuses a library with no entry to rewrite.
+normalize_rpaths() {
+  local bundle="$1" lib had count=0 skipped=0
+  command -v patchelf > /dev/null || {
+    die "patchelf not found; cannot normalise the bundle RUNPATHs (see docs/LINUX-BUILD-QUIRKS.md)"
+  }
+  for lib in "$bundle"/lib/*.so*; do
+    [ -f "$lib" ] || continue
+    # libdartjni.so is left alone on purpose. Its RUNPATH names a JDK directory,
+    # which is a portability defect of its own -- an absolute path into one
+    # machine's JDK -- but rewriting it to $ORIGIN does not fix that, it only
+    # hides it: the library would then fail to load at all, instead of loading
+    # with a JDK it should never have needed. Dropping the dependency is the fix
+    # for that and it is not this step's. Until then the honest state is the one
+    # the verifier prints as KNOWN.
+    case "$lib" in
+      */libdartjni.so)
+        skipped=$((skipped + 1))
+        continue
+        ;;
+    esac
+    had="$(readelf -d "$lib" 2>/dev/null | sed -n 's/.*(R\(UN\)\?PATH).*\[\(.*\)\]/\2/p')"
+    [ -n "$had" ] || continue
+    patchelf --set-rpath '$ORIGIN' "$lib"
+    count=$((count + 1))
+  done
+  printf 'rpath normalised on %d libraries -> $ORIGIN\n' "$count"
+  # A library that ends up with no runpath at all after this pass would silently
+  # rely on the build tree, so the count is printed rather than assumed.
+  printf 'skipped %d libraries with no runpath of their own\n' "$((skipped))"
+}
+
 case "${1:-build}" in
   verify)
     [ "$#" -ge 2 ] || die "usage: $0 verify <bundle-dir>"
@@ -283,7 +339,13 @@ case "${1:-build}" in
     PUB_CACHE="${PUB_CACHE:?PUB_CACHE must point at ONE pub cache; see docs/LINUX-BUILD-QUIRKS.md}" \
       flutter build linux --release "$@"
     stage build/linux/x64/release "$out" "$(pwd)"
+    normalize_rpaths "$out"
     verify "$out"
+    # The strict one: every .so in the bundle, and a system base that is a list
+    # rather than "anything under /usr/lib". Kept separate from `verify` above
+    # because it is stricter, and a stricter check next to a looser one is how
+    # the looser one stays honest.
+    bash tool/linux/verify_self_contained.sh "$out"
     ;;
   *)
     # bundle-dir is the build's OWN bundle directory (default
