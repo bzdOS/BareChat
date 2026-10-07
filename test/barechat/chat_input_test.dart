@@ -902,4 +902,29 @@ void main() {
       expect(find.text('hello world'), findsOneWidget);
     });
   });
+
+  // A1: the composer's last permanent summary strip. It named, in English,
+  // the things the row below it already shows as buttons, and it took a row of
+  // the feed's height to say so. This asserts it is gone rather than asserting
+  // the height, because the height is a symptom that a future row could hide
+  // behind: the strip itself is the thing that was wrong.
+  testWidgets('the input row carries no summary strip of its own',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: BCInputBar(
+          controller: TextEditingController(),
+          focusNode: FocusNode(),
+          onSend: () {},
+          onPickMedia: () {},
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    expect(find.textContaining('Attach a file'), findsNothing);
+    expect(find.textContaining('voice message'), findsNothing,
+        reason: 'the recording hint belongs to the mic button\'s own tooltip, '
+            'not to a line of permanent text under the field');
+  });
 }

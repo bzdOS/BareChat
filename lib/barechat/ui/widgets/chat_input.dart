@@ -520,16 +520,13 @@ class _BCInputBarState extends State<BCInputBar> {
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
           child: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(
-            'Attach a file, image or voice message.',
-            style: TextStyle(
-              fontSize: 11,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
+        // A1: this one-line summary of what the row below it can do stood
+        // permanently above the input, above a field that already says
+        // "Message..." and carries a tooltip on every one of its buttons. It
+        // was the last strip of permanent text left in the composer, it cost
+        // the feed a row of its own on a short screen, and it was hardcoded
+        // English besides -- a Russian run showed it untranslated. Nothing
+        // is lost: the buttons it described are the ones it pointed at.
         // REDACTED-52: with every optional callback enabled (which is how
         // chat_view.dart always constructs this bar on Android — voice,
         // stickers, paste-image, send-later and self-destruct are all
@@ -590,11 +587,11 @@ class _BCInputBarState extends State<BCInputBar> {
           const SizedBox(width: 4),
           Semantics(
             button: true,
-            label: l10n?.chatInputAttachFileTooltip ?? 'Attach a file',
-            tooltip: l10n?.chatInputAttachFileTooltip ?? 'Attach a file',
+            label: l10n?.chatInputAttachFileTooltip ?? '',
+            tooltip: l10n?.chatInputAttachFileTooltip ?? '',
             excludeSemantics: true,
             onTap: widget.onPickMedia,
-            child: Tooltip(message: l10n?.chatInputAttachFileTooltip ?? 'Attach a file', child: IconButton(key: const ValueKey('chat_composer_attach_file'), icon: const Icon(Icons.attach_file_outlined), onPressed: widget.onPickMedia)),
+            child: Tooltip(message: l10n?.chatInputAttachFileTooltip ?? '', child: IconButton(key: const ValueKey('chat_composer_attach_file'), icon: const Icon(Icons.attach_file_outlined), onPressed: widget.onPickMedia)),
           ),
           if (widget.onVoice != null) ...[
             const SizedBox(width: 4),
@@ -756,8 +753,8 @@ class _BCInputBarState extends State<BCInputBar> {
             child: MergeSemantics(
               child: Semantics(
                 label: widget.captionableAttachment
-                    ? 'Add a caption'
-                    : 'Message',
+                    ? (l10n?.chatInputAddCaptionHint ?? 'Add a caption...')
+                    : (l10n?.chatInputMessageHint ?? 'Message...'),
                 // REQ-PLAT-058 (device pass): the Tooltip on the FIELD is what
                 // put the name somewhere other than the field -- a tooltip
                 // carries its own semantics node, and the uiautomator dump
@@ -784,7 +781,9 @@ class _BCInputBarState extends State<BCInputBar> {
               // caption on Send rather than a separate message — the hint
               // says so, since nothing else in the UI otherwise reveals
               // that.
-              hintText: widget.captionableAttachment ? 'Add a caption...' : 'Message...',
+              hintText: widget.captionableAttachment
+                  ? (l10n?.chatInputAddCaptionHint ?? 'Add a caption...')
+                  : (l10n?.chatInputMessageHint ?? 'Message...'),
               // REQ-THEME-018: capped to 1 line — verified via widget test
               // that with several fixed-width icon buttons crowding this
               // Row on a narrow phone screen, the TextField's own available

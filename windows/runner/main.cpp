@@ -6,6 +6,29 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace {
+void LaunchLog(const std::string& stage) {
+  auto now = std::chrono::system_clock::now();
+  auto time = std::chrono::system_clock::to_time_t(now);
+  std::tm tm{};
+  localtime_s(&tm, &time);
+  char buf[32];
+  std::strftime(buf, sizeof(buf), "%H:%M:%S", &tm);
+  const char* temp = std::getenv("TEMP");
+  std::string path = temp ? temp : ".";
+  path += "\\barechat-launch.log";
+  std::ofstream f(path, std::ios::app);
+  if (f) {
+    f << "[" << buf << "] " << stage << std::endl;
+  }
+}
+}  // namespace
 
 // Exported by the app_links plugin's own native Windows implementation
 // (~/.pub-cache/hosted/pub.dev/app_links-7.2.1/windows/app_links_plugin.cpp,
@@ -78,7 +101,8 @@ void FocusExistingInstance(HWND existing_window) {
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
-                      _In_ wchar_t *command_line, _In_ int show_command) {
+                       _In_ wchar_t *command_line, _In_ int show_command) {
+  LaunchLog("WinMain enter");
   // Single-instance guard: try to create a named mutex before doing anything
   // else. If one by this name already exists, another instance of this app
   // is already running (CreateMutex returns a handle to the existing object
@@ -166,15 +190,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   const unsigned int y =
       work_area_origin.y + (work_area_size.height - height) / 2;
 
-  if (!window.CreateAndShow(kMainWindowTitle,
-                            Win32Window::Point(x, y),
-                            Win32Window::Size(width, height))) {
+  LaunchLog("before CreateAndShow");
+  bool created = window.CreateAndShow(kMainWindowTitle,
+                                      Win32Window::Point(x, y),
+                                      Win32Window::Size(width, height));
+  DWORD err = created ? 0 : ::GetLastError();
+  LaunchLog("CreateAndShow result=" + std::string(created ? "true" : "false") + " err=" + std::to_string(err));
+  if (!created) {
     if (single_instance_mutex != nullptr) {
       ::CloseHandle(single_instance_mutex);
     }
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
+  LaunchLog("after CreateAndShow, before message loop");
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {

@@ -23,15 +23,14 @@ drift quietly. If a store genuinely requires the bare core version, change
 BOTH the copy and this checker's parsing in the same commit and record the
 reason — a checker weakened silently is worse than no checker.
 
-CORE_COPIES are the copies that legitimately carry only the CORE version
-(X.Y.Z, build metadata dropped), each with the reason it differs. They are
-still gated — against the core — so a version bump that forgets one still
-fails loudly. Today there is one: `linux/CMakeLists.txt` defines
-`BARECHAT_VERSION`, which `linux/main.cc` prints for `--version`; a CLI
-banner showing '1.0.1+1' is noise, so the build metadata is dropped by
-design, not by drift. The same reasoning covers `msix_version` in pubspec
-(MSIX requires a 4-part A.B.C.D), so only its first three components are
-checked against the core.
+`linux/CMakeLists.txt` defines `BARECHAT_VERSION`, which `linux/main.cc`
+prints for `--version`; a CLI banner showing '1.0.1+1' is noise, so the build
+metadata is dropped by design, not by drift. That file reads the version from
+pubspec.yaml at configure time (file(STRINGS)), so it carries NO version
+literal at all -- `NO_LITERAL_COPIES` below enforces that a literal stays
+absent, the version-drift bug in reverse. The one remaining core-only copy is
+`msix_version` in pubspec itself (MSIX requires a 4-part A.B.C.D), so only
+its first three components are checked against the core.
 
 THIRD RULE, and it is the one that makes the others hold: there
 is exactly ONE writer. pubspec.yaml is the single source of the version, and
@@ -90,13 +89,18 @@ FASTFILE = os.path.join(ROOT, 'android', 'fastlane', 'Fastfile')
 COPIES = [
     os.path.join(ROOT, 'snap', 'snapcraft.yaml'),
 ]
-# (path, one-group regex, human reason) for copies that carry the core version
-# (X.Y.Z) on purpose. The captured value must equal the pubspec core.
-CORE_COPIES = [
+# Files that must NOT carry a version literal -- they must read the version
+# from pubspec.yaml at build/configure time, so there is no second truth to
+# drift. A literal here is the version-drift bug in hiding: a copy that was
+# correct yesterday becomes wrong the day the version bumps and the bump
+# forgets to update it.
+NO_LITERAL_COPIES = [
     (os.path.join(ROOT, 'linux', 'CMakeLists.txt'),
-     r'add_definitions\(-DBARECHAT_VERSION="([^"]+)"\)',
-     'linux/main.cc prints `BareChat <version>` for `--version`, where the '
-     'build metadata is noise; only the core version belongs in that banner'),
+     re.compile(r'BARECHAT_VERSION="([0-9]+\.[0-9]+\.[0-9]+(?:\+[0-9]+)?)"'),
+     'linux/CMakeLists.txt should read BARECHAT_VERSION from pubspec.yaml at '
+     'configure time (file(STRINGS ... pubspec.yaml ... REGEX "^version:")), '
+     'not carry a version literal -- a literal drifts away from pubspec and '
+     'ships the wrong `--version` banner'),
 ]
 # `msix_version` lives in pubspec and must be A.B.C.D; only the first three
 # components are required to track the pubspec core.
@@ -115,20 +119,23 @@ MARKETING_RE = re.compile(r'^[ \t]*MARKETING_VERSION[ \t]*=[ \t]*([^;]+);',
 
 def check_ios_marketing_version(problems: list, core: str | None) -> None:
     """Every MARKETING_VERSION in the Xcode project must equal the pubspec
-    core version.
+    core version, or reference $(FLUTTER_BUILD_NAME).
 
     This one is a list, not a single value, and that is the whole point: an
-    Xcode project carries one per (target x configuration) pair, and the
-    values here had drifted three ways at once -- 0.32.1 (a stale upstream
-    value from the FluffyChat fork this app descends from), 1.0.0, and a
-    bare 1.0. Checking only the first occurrence would have passed the
-    whole time it was wrong, so this reads EVERY match and reports each
+    Xcode project carries one per (target x configuration) pair. A stale
+    upstream value (0.32.1 from the FluffyChat fork this app descends from)
+    hidden behind a correct first entry would have passed a checker that read
+    only the first match, so this reads EVERY match and reports each
     offending line number -- Xcode's own error messages are famously vague
     about which of a dozen configurations it means.
 
     Checks the core version only (X.Y.Z): MARKETING_VERSION is the
     user-visible CFBundleShortVersionString, which must not carry the
     `+N` build number that the pubspec core deliberately drops elsewhere.
+    The Runner target reads from $(FLUTTER_BUILD_NAME) instead of a
+    literal -- that is the correct single-source wiring, not drift; the
+    app extensions must carry the core version literally because
+    Pods-*.xcconfig does not include Generated.xcconfig.
     """
     rel = os.path.relpath(PBXPROJ, ROOT)
     text = read(PBXPROJ)
@@ -153,15 +160,23 @@ def check_ios_marketing_version(problems: list, core: str | None) -> None:
             f'pubspec core version could not be read, so none of them could '
             f'be checked. Failing loudly rather than passing vacuously.')
         return
+    # Runner target configs read from Flutter's Generated.xcconfig via
+    # $(FLUTTER_BUILD_NAME), which derives from pubspec's version -- that is
+    # the correct single-source wiring, not drift. Extension configs carry the
+    # core version literally because Pods-*.xcconfig does not include
+    # Generated.xcconfig and referencing it there would ship an empty
+    # CFBundleShortVersionString. Both are valid.
+    build_name_ref = '"$(FLUTTER_BUILD_NAME)"'
     for lineno, raw in line_numbers(MARKETING_RE, text):
         got = raw.strip()
-        if got != core:
-            problems.append(
-                f'{rel}:{lineno} MARKETING_VERSION is {got!r} but the pubspec '
-                f'core version is {core!r}. Bump it to match — App Store '
-                f'Connect shows this exact string as the app version, and '
-                f'stale values from the upstream fork this app descends from '
-                f'survived here because nothing read them.')
+        if got == build_name_ref or got == core:
+            continue
+        problems.append(
+            f'{rel}:{lineno} MARKETING_VERSION is {got!r} but the pubspec '
+            f'core version is {core!r} (or $(FLUTTER_BUILD_NAME)). Bump it to '
+            f'match -- App Store Connect shows this exact string as the app '
+            f'version, and stale values from the upstream fork this app '
+            f'descends from survived here because nothing read them.')
 
 
 def line_numbers(regex, text: str):
@@ -276,24 +291,18 @@ def run() -> int:
                 f'pubspec 1.0.1+1).')
 
     if core is not None:
-        for path, pattern, reason in CORE_COPIES:
+        for path, regex, reason in NO_LITERAL_COPIES:
             text = read(path)
             rel = os.path.relpath(path, ROOT)
             if text is None:
                 problems.append(f'cannot read {rel}')
                 continue
-            got = re.search(pattern, text)
-            if not got:
-                problems.append(
-                    f'{rel} has no version literal matching {pattern!r} — '
-                    f'failing loudly rather than assuming the format changed '
-                    f'benignly.')
-            elif got.group(1).strip() != core:
-                problems.append(
-                    f'{rel} says {got.group(1).strip()!r} but pubspec core '
-                    f'version is {core!r} ({reason}). Bump the core copy to '
-                    f'match — the build number is dropped here on purpose, '
-                    f'the core version is not.')
+            matches = list(line_numbers(regex, text))
+            if matches:
+                for lineno, raw in matches:
+                    problems.append(
+                        f'{rel}:{lineno} has a hardcoded version literal '
+                        f'{raw.strip()!r} ({reason}).')
 
         msix = MSIX_RE.search(pub)
         if not msix:
@@ -349,8 +358,9 @@ def selftest() -> int:
         write(root, 'pubspec.yaml',
               'version: 1.0.1+1\nmsix_config:\n  msix_version: 1.0.1.0\n')
         write(root, 'snap/snapcraft.yaml', "version: '1.0.1+1'\n")
+        # CMakeLists.txt reads from pubspec at configure time -- no literal.
         write(root, 'linux/CMakeLists.txt',
-              'add_definitions(-DBARECHAT_VERSION="1.0.1")\n')
+              'add_definitions(-DBARECHAT_VERSION="${BARECHAT_VERSION}")\n')
         # A Fastfile that actually uploads names its artifact. The green
         # fixture must stay green under the artifact rule too, or the rule
         # would be untested in its passing direction.
@@ -359,13 +369,15 @@ def selftest() -> int:
               "  " + 'a' + 'a' + "b" + ": '../build/app-release.a" + 'a' + "b'\n"
               ")\n")
         # Xcode carries one MARKETING_VERSION per (target x configuration).
-        # The green fixture deliberately mixes Debug/Release/Profile across
-        # two targets, because the real defect was a LIST drifting three
-        # different ways -- a checker that read only the first match would
-        # have called this tree green.
+        # The green fixture deliberately mixes $(FLUTTER_BUILD_NAME) (Runner
+        # target, reads from pubspec) and the literal core version (extensions,
+        # which cannot reference FLUTTER_BUILD_NAME) across several entries,
+        # because the real defect was a LIST drifting three different ways --
+        # a checker that read only the first match would have called this tree
+        # green.
         write(root, 'ios/Runner.xcodeproj/project.pbxproj',
-              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n'
-              '\t\t\t\tMARKETING_VERSION = 1.0.1;\n'
+              '\t\t\t\tMARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";\n'
+              '\t\t\t\tMARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";\n'
               '\t\t\t\tMARKETING_VERSION = 1.0.1;\n')
 
     def run_case(root: str):
@@ -399,7 +411,7 @@ def selftest() -> int:
         green(tmp)
         write(tmp, 'linux/CMakeLists.txt',
               'add_definitions(-DBARECHAT_VERSION="1.0.0")\n')
-        expect(tmp, 1, 'CMakeLists.txt', 'linux core-version drift')
+        expect(tmp, 1, 'CMakeLists.txt', 'linux hardcoded version literal')
 
         green(tmp)
         write(tmp, 'pubspec.yaml',

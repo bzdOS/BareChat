@@ -72,6 +72,7 @@ class BareChatBackend extends ChangeNotifier {
   late AuthUseCase _auth;
   late RoomUseCase _room;
   late SpaceUseCase _space;
+  static bool _testMode = false;
 
   /// Test-only: inject a mock backend. Resets singleton state.
   @visibleForTesting
@@ -211,16 +212,21 @@ class BareChatBackend extends ChangeNotifier {
 
   StoreKeyService get _storeKeys => storeKeys;
 
+  static void enableTestMode() { _testMode = true; }
+  static void disableTestMode() { _testMode = false; }
+
   Future<void> init({String? dbPath}) async {
     if (_backend != null) {
       _sync.stop();
       _backend?.dispose();
     }
     _dbPath = dbPath;
-    _backend = RustSdkBackend();
+    if (!_testMode) {
+      _backend = RustSdkBackend();
+    }
     // An ephemeral (no dbPath) client has nothing on disk to protect, so
     // there is no key to resolve — tests rely on this path.
-    final storeKey = (dbPath != null && dbPath.isNotEmpty)
+    final storeKey = (dbPath != null && dbPath.isNotEmpty && !_testMode)
         ? await _resolveStoreKey(dbPath)
         : null;
     await _backend!.init(dbPath: dbPath, storeKey: storeKey);
@@ -236,7 +242,9 @@ class BareChatBackend extends ChangeNotifier {
     // [SyncUseCase.initNotifications]'s doc comments.
     _sync = SyncUseCase(_backend!, resolveMxc: resolveMxc, onNotificationResponse: notificationResponseHandler);
     _auth = AuthUseCase(_backend!);
-    await _restoreHomeserverForRestoredSession(dbPath);
+    if (!_testMode) {
+      await _restoreHomeserverForRestoredSession(dbPath);
+    }
     _room = RoomUseCase(_backend!);
     _space = SpaceUseCase(_backend!);
     await _sync.initNotifications();

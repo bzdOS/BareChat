@@ -28,4 +28,16 @@ class MockMatrixBackend extends Mock implements MatrixBackend {
   void fakeLogout() {
     _isLoggedIn = false;
   }
+
+  @override
+  Future<void> init({String? dbPath, String? storeKey}) async {
+    _isLoggedIn = false;
+    _userId = '@testuser:localhost';
+    _homeserver = null;
+  }
+
+  @override
+  Future<BCStoreState> storeState(String dbPath) async {
+    return BCStoreState(exists: false, encrypted: false, needsMigration: false);
+  }
 }

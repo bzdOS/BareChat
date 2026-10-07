@@ -3438,9 +3438,28 @@ pub extern "C" fn barechat_sync(
                                 }
                             }
                             room_json["typing_user_ids"] = serde_json::json!(typing_ids);
-                            room_json["new_events"] = serde_json::json!(
-                                update.timeline.events.iter().filter_map(timeline_event_to_json).collect::<Vec<_>>()
-                            );
+                            let new_events_json: Vec<serde_json::Value> =
+                                update.timeline.events.iter().filter_map(timeline_event_to_json).collect();
+                            room_json["new_events"] = serde_json::json!(new_events_json);
+
+                            // REQ-CHAT-001: update latest_event from the sync
+                            // timeline delta. room_to_json()'s latest_event comes
+                            // from matrix-sdk's room.latest_event() cache (which
+                            // is lazy/empty until listen_to_room seeds it), NOT
+                            // from this tick's actual timeline events — so a fresh
+                            // single-shot sync (barechat_sync) leaves every room's
+                            // preview showing "Say hi! No messages yet" even though
+                            // the timeline delta carried real messages. Use the
+                            // last timeline event whenever it's at least as fresh
+                            // as whatever room_to_json already supplied.
+                            if let Some(last) = new_events_json.last() {
+                                let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
+                                let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
+                                if last_ts >= existing_ts {
+                                    room_json["latest_event"] = last.clone();
+                                    room_json["latest_event_time"] = serde_json::json!(last_ts);
+                                }
+                            }
 
                             // The server says "this timeline is a tail, the rest
                             // starts at prev_batch" — and that pair was being

@@ -2172,6 +2172,8 @@
     },
     "clientWellKnownInformation": "Client-Well-Known Information:",
     "close": "Close",
+    "secretRevealAction": "Reveal",
+    "secretHideAction": "Hide",
     "@close": {
         "type": "String",
         "placeholders": {}
@@ -3662,6 +3664,7 @@
     "loginErrorTimeout": "The homeserver took too long to answer. Check the address and try again.",
     "loginErrorUnreachable": "Could not reach the homeserver. Check the address and your connection.",
     "loginErrorWrongPassword": "Wrong password — please try again",
+    "loginErrorPermissionDenied": "You don't have permission to do that",
     "loginErrorSessionExpired": "Session expired — please sign in again",
     "loginErrorUnknown": "Something went wrong. Check the address and try again.",
     "loginEnterPassphrase": "Enter the passphrase",
@@ -5545,6 +5548,8 @@
     },
     "storeSecurlyOnThisDevice": "Store securely on this device",
     "storiesAreTurnedOff": "Stories are turned off",
+    "storiesBarYourStory": "Your story",
+    "storiesBarAddYourStory": "Add your story",
     "storyPosted": "Story posted",
     "storyVisibilityExplanation": "Only people you explicitly add here can see your story. Nobody is suggested automatically.",
     "strikeThrough": "Strikethrough",
@@ -6347,6 +6352,7 @@
     "chatViewForwardedTooltip": "This message was forwarded",
     "chatViewForwardedLabel": "Forwarded",
     "chatViewStickerTapToViewTooltip": "Sticker — tap to view",
+    "chatViewImageNoSource": "Image unavailable",
     "chatViewFileTypeTooltip": "File type",
     "chatViewFilenameCopiedMessage": "Filename copied",
     "chatViewFileSizeTooltip": "File size",
@@ -6513,11 +6519,56 @@
     "chatViewLinkPreviewOffTooltip": "Link previews are off — tap to show this one",
     "chatViewHidePreviewLabel": "Hide preview",
     "chatViewReactPickerTooltip": "Opens the reaction picker — pick an emoji to add or remove a reaction",
+    "chatViewSelectMessagesAction": "Select messages",
     "chatViewCopyReplyTooltip": "Copies this message as a quoted reply — paste it into the composer to answer",
     "chatListRefreshTooltip": "Refresh",
     "chatListMarkAllReadTooltip": "Mark all read",
     "chatListSwitchAccountTooltip": "Switch account",
     "chatListInvitesTooltip": "Invites",
+    "chatListFilterAll": "All",
+    "chatListFilterUnread": "Unread",
+    "chatListFilterInvites": "Invites",
+    "chatListFilterSpaces": "Spaces",
+    "chatListFilterDirect": "Direct",
+    "chatListFilterGroups": "Groups",
+    "chatListFilterMentions": "Mentions",
+    "chatListFilterAllTotal": "All ({total} total)",
+    "@chatListFilterAllTotal": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListFilterAllTotalUnread": "All ({total} total · {unread} unread)",
+    "@chatListFilterAllTotalUnread": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            },
+            "unread": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListCannotJoinDirectlyTitle": "Cannot join directly",
+    "chatListCannotJoinDirectlySnackbar": "Cannot join directly: {error}",
+    "@chatListCannotJoinDirectlySnackbar": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListCannotJoinDirectlyMessage": "The room may require an invite or approval.\n\nError: {error}\n\nRequest to join instead?",
+    "@chatListCannotJoinDirectlyMessage": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListRequestToJoin": "Request to join",
     "chatListScrollToTopTooltip": "Scroll to top",
     "chatInputEmojiStickersTooltip": "Emoji and stickers",
     "chatInputStickersTooltip": "Stickers",
@@ -6542,6 +6593,8 @@
     "chatInputFormatItalicTooltip": "Italic",
     "chatInputFormatQuoteTooltip": "Quote",
     "chatInputFormatCodeTooltip": "Inline code",
+    "chatInputMessageHint": "Message...",
+    "chatInputAddCaptionHint": "Add a caption...",
     "chatViewCopyFilenameTooltip": "Copy filename",
     "chatViewCopyMessageLinkTooltip2": "Copy link to this message",
     "chatViewCopyQuotedTextTooltip": "Copy quoted text"

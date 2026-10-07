@@ -28,6 +28,7 @@
 /// `StoriesBar(...)` unconditionally without checking the flag themselves.
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/story_viewer.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:flutter/material.dart';
@@ -344,7 +345,7 @@ class _AddStorySlot extends StatelessWidget {
               SizedBox(
                 width: width,
                 child: Text(
-                  'Your story',
+                  L10n.of(context).storiesBarYourStory,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,

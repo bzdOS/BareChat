@@ -31,6 +31,7 @@ import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_data.dart';
 import 'package:barechat/barechat/ui/widgets/emoji_picker.dart';
 import 'package:barechat/barechat/ui/widgets/gif_search_sheet.dart';
+import 'package:barechat/barechat/ui/widgets/keyboard_capped_composer.dart';
 import 'package:barechat/barechat/ui/widgets/media_sheet.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/recent_files_picker.dart';
@@ -279,14 +280,6 @@ abstract class BCChatViewState extends State<BCChatView> with ErrorHandler<BCCha
       );
     }
   }
-
-  /// Reload the timeline and the room info, shared by the app bar's refresh
-  /// button and its accessibility wrapper.
-  void _refreshMessagesAndInfo() {
-    _ctrl.loadMessages();
-    _ctrl.loadRoomInfo();
-  }
-
 
   /// Selection mode on/off, shared by the app bar's button and its
   /// accessibility wrapper.
@@ -1394,30 +1387,6 @@ class BCChatViewController extends BCChatViewState
   /// swipe — comparable to the edge-swipe-back zone on iOS.
   static const double _edgeSwipeZone = 32;
 
-  /// App-bar sync-dot tooltip: connection state plus how long ago the last
-  /// sync happened (or 'never' before the first one). Appends the most recent
-  /// sync error, if any, so the tooltip doubles as a quick error readout.
-  String get _syncTooltip {
-    final state = _syncOnline ? 'online' : 'offline';
-    final ts = _lastSyncAt;
-    final when = ts == null
-        ? 'never synced'
-        : () {
-            final mins = DateTime.now().difference(ts).inMinutes;
-            return mins < 1
-                ? 'just now'
-                : mins < 60
-                    ? '$mins min ago'
-                    : '${(mins / 60).floor()} hr ago';
-          }();
-    var tooltip = 'Sync $state · last sync $when';
-    final err = _lastSyncError;
-    if (err != null && err.isNotEmpty) {
-      tooltip += ' · error: ${err.length > 90 ? '${err.substring(0, 90)}…' : err}';
-    }
-    return tooltip;
-  }
-
   /// Compact "who is typing" label: 0 → '', 1 → name,
   /// 2 → 'A and B', >2 → 'A, B and N others'.
   String _typingLabel(List<String> ids) {
@@ -2069,12 +2038,7 @@ _autoJumpedUnread = true;
     final fr = _ctrl.fullyRead;
     if (fr == null || fr.isEmpty) return false;
     return _ctrl.events.any((e) => e.id == fr);
-  }
-
-  /// Whether the local user manually marked this room unread (Ctrl+Alt+M or
-  /// the app-bar menu). Distinct from [_hasUnread], which follows the server
-  /// read-marker: this flag lives in AppState and drives the header pill.
-  bool get _isMarkedUnread => AppState().unreadRooms.contains(widget.roomId);
+}
 
   /// Count of events loaded after the read marker (events[0] is newest).
   int get _newCount {
@@ -2379,17 +2343,6 @@ _autoJumpedUnread = true;
   /// batch of messages is still loading.
   String get _syncingPrefix => _ctrl.loading ? 'Syncing… · ' : '';
 
-  /// Number of loaded events that mention me. Shows an 'N @' chip next to
-  /// the room name in the app bar.
-  int get _mentionCount {
-    final userId = _backend.userId;
-    if (userId == null) return 0;
-    return _ctrl.events.where((e) {
-      final body = e.body;
-      return body != null && body.contains('@$userId');
-    }).length;
-  }
-
   /// Whether the current room is pinned/favourite. Shows a small pin icon
   /// next to the room name in the app bar.
   bool get _isRoomPinned {
@@ -2499,15 +2452,6 @@ _autoJumpedUnread = true;
     final base = l10n.chatViewNewestTooltipBase(room);
     if (sender == null) return base;
     return '$base${l10n.chatViewNewestTooltipSuffix(shortSenderId(sender))}';
-  }
-
-  /// Return to the newest message from the scroll-position pill.
-  /// Back to the room list on the Spaces filter (REQ-ROOM-010). Its own method
-  /// because the header's accessibility wrapper and the button under it must
-  /// not be able to drift apart -- see the REQ-PLAT-058 note there.
-  void _jumpToSpacesFilter() {
-    AppState().requestFilterJump('spaces');
-    context.go('/bc/rooms');
   }
 
   void _jumpToLatest() {
@@ -2904,19 +2848,7 @@ _autoJumpedUnread = true;
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewMarkedUnread)));
     }
-  }
-
-  /// Clear the manual unread flag (tap on the app-bar 'Marked unread' pill).
-  Future<void> _clearMarkedUnread() async {
-    if (!AppState().unreadRooms.contains(widget.roomId)) return;
-    await AppState().toggleUnread(widget.roomId);
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).chatViewUnreadFlagCleared)),
-      );
-    }
-  }
+}
 
   /// Mark the room as fully read from the selection toolbar: the room is
   /// considered read up to the newest loaded event.
@@ -3998,7 +3930,6 @@ _autoJumpedUnread = true;
       ('Ctrl+C', l10n.chatViewShortcutCopySelected),
       ('Ctrl+Shift+V', l10n.chatViewShortcutCopyEventJson),
       ('Ctrl+Shift+E', l10n.chatViewShortcutExportChat),
-      ('Ctrl+R', l10n.chatViewShortcutReloadMessages),
       ('Ctrl+Alt+R', l10n.chatViewShortcutReplyNewest),
       ('Ctrl+Shift+S', l10n.chatViewShortcutSendDraft),
       ('Ctrl+Space', l10n.chatViewShortcutSendDraft),
@@ -4088,7 +4019,6 @@ _autoJumpedUnread = true;
     final reactions = _ctrl.groupedReactions();
     final events = _ctrl.filteredEvents;
     final c = _ctrl;
-    final threadReplies = _threadReplyCount;
     // REQ-CHAT-058: real m.thread groups (distinct from the legacy/
     // mislabeled reply-count `_threadReplyCount` above) — computed once per
     // build, not per row, since it scans every loaded event.
@@ -4117,6 +4047,11 @@ _autoJumpedUnread = true;
     final matchEvents = c.searchQuery.isNotEmpty ? filterSearchResults(c.events, c.searchQuery) : const <BCEvent>[];
     final media = _mediaCounts;
     final mediaTotal = media['m.image']! + media['m.file']! + media['m.audio']! + media['m.video']!;
+    // Read above the Scaffold below: it strips the inset it consumed from
+    // its body's MediaQuery, so the composer wrapper inside the body could
+    // never see the keyboard from there.
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final screenHeight = MediaQuery.sizeOf(context).height;
     // REQ-FIND-005 (#57): "Tab moves focus between search results" — the
     // only pre-existing Tab handler in the app was the composer's mention/
     // emoji-autocomplete popup, a different feature entirely; this search
@@ -4239,7 +4174,7 @@ _autoJumpedUnread = true;
     // accepted no longer). Size the slot for what it actually holds; the
     // same arithmetic feeds the narrow-layout actions tray budget below.
     final roomHeaderLeadingWidth =
-        48 + 48 + 4 + 2 * AppState().doubleOf('chatAvatarSize') + 8;
+        48 + 4 + 2 * AppState().doubleOf('chatAvatarSize') + 8;
     // REDACTED-52: below this viewport width the room-header actions move
     // into a horizontally-scrollable tray (see the actions: site below).
     final roomHeaderNarrow = MediaQuery.sizeOf(context).width < 600;
@@ -4413,76 +4348,78 @@ _autoJumpedUnread = true;
               child: VerticalDivider(width: 12),
             ),
           if (!c.selectionMode)
-          Semantics(
-            button: true,
-            // REQ-THEME-036: the tooltip stays "Search (Ctrl+F)" in both
-            // states (pre-existing, out of this requirement's scope), but
-            // the label tracks the icon's actual current action.
-            label: c.searchMode ? l10n.chatViewCloseSearchLabel : l10n.chatViewSearchMessagesTooltip2,
-            tooltip: l10n.chatViewSearchCtrlFTooltip,
-            excludeSemantics: true,
-            // REQ-PLAT-058: `excludeSemantics: true` above drops the
-            // descendant's OWN tap action along with its label, so without an
-            // explicit onTap this node is named and reachable but inert --
-            // worse than unnamed, and invisible to any check that only looks
-            // for missing names. Measured live: all nine of these controls
-            // reported actions=- in the semantics tree, and activating one
-            // by name failed with "exposes no tap/longPress action". The
-            // action below is the SAME closure the child runs, so the two
-            // cannot drift apart.
-            onTap: _toggleMessageSearch,
-            child: IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), 
-              icon: Icon(c.searchMode ? Icons.close : Icons.search),
+            Semantics(
+              button: true,
+              // REQ-THEME-036: the tooltip stays "Search (Ctrl+F)" in both
+              // states (pre-existing, out of this requirement's scope), but
+              // the label tracks the icon's actual current action.
+              label: c.searchMode ? l10n.chatViewCloseSearchLabel : l10n.chatViewSearchMessagesTooltip2,
               tooltip: l10n.chatViewSearchCtrlFTooltip,
-              onPressed: _toggleMessageSearch,
+              excludeSemantics: true,
+              // REQ-PLAT-058: `excludeSemantics: true` above drops the
+              // descendant's OWN tap action along with its label, so without an
+              // explicit onTap this node is named and reachable but inert --
+              // worse than unnamed, and invisible to any check that only looks
+              // for missing names. Measured live: all nine of these controls
+              // reported actions=- in the semantics tree, and activating one
+              // by name failed with "exposes no tap/longPress action". The
+              // action below is the SAME closure the child runs, so the two
+              // cannot drift apart.
+              onTap: _toggleMessageSearch,
+              child: IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), 
+                icon: Icon(c.searchMode ? Icons.close : Icons.search),
+                tooltip: l10n.chatViewSearchCtrlFTooltip,
+                onPressed: _toggleMessageSearch,
+              ),
+),
+          if (!c.selectionMode)
+            Semantics(
+              button: true,
+              label: l10n.voiceCall,
+              tooltip: l10n.voiceCall,
+              excludeSemantics: true,
+              // REQ-PLAT-058: `excludeSemantics: true` above drops the
+              // descendant's OWN tap action along with its label, so without an
+              // explicit onTap this node is named and reachable but inert --
+              // worse than unnamed, and invisible to any check that only looks
+              // for missing names. Measured live: all nine of these controls
+              // reported actions=- in the semantics tree, and activating one
+              // by name failed with "exposes no tap/longPress action". The
+              // action below is the SAME closure the child runs, so the two
+              // cannot drift apart.
+              onTap: () => _confirmAndStartCall(video: false),
+              child: IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.phone), tooltip: l10n.voiceCall, onPressed: () {
+                _confirmAndStartCall(video: false);
+              }),
             ),
-          ),
-          Semantics(
-            button: true,
-            label: l10n.voiceCall,
-            tooltip: l10n.voiceCall,
-            excludeSemantics: true,
-            // REQ-PLAT-058: `excludeSemantics: true` above drops the
-            // descendant's OWN tap action along with its label, so without an
-            // explicit onTap this node is named and reachable but inert --
-            // worse than unnamed, and invisible to any check that only looks
-            // for missing names. Measured live: all nine of these controls
-            // reported actions=- in the semantics tree, and activating one
-            // by name failed with "exposes no tap/longPress action". The
-            // action below is the SAME closure the child runs, so the two
-            // cannot drift apart.
-            onTap: () => _confirmAndStartCall(video: false),
-            child: IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.phone), tooltip: l10n.voiceCall, onPressed: () {
-              _confirmAndStartCall(video: false);
-            }),
-          ),
-          // A2: two controls left the bar. The refresh button earlier: live
-          // sync already does it, and the action stayed in the overflow menu.
-          // This one: copying your own user ID was already an overflow item
-          // (`copy_user_id`), so the header carried a second door to the same
-          // door — for a slot the header does not have.
+          // A2: three controls left the bar. The refresh button: live sync
+          // already does it, so the action is gone entirely. Copying your own
+          // user ID was already an overflow item (`copy_user_id`), so the
+          // header carried a second door to the same door — for a slot the
+          // header does not have.
 
-          Semantics(
-            button: true,
-            label: l10n.chatViewRoomOptionsTooltip,
-            tooltip: l10n.chatViewRoomOptionsTooltip,
-            excludeSemantics: true,
-            // REQ-PLAT-058: `excludeSemantics: true` above drops the
-            // descendant's OWN tap action along with its label, so without an
-            // explicit onTap this node is named and reachable but inert --
-            // worse than unnamed, and invisible to any check that only looks
-            // for missing names. Measured live: all nine of these controls
-            // reported actions=- in the semantics tree, and activating one
-            // by name failed with "exposes no tap/longPress action". The
-            // action below is the SAME closure the child runs, so the two
-            // cannot drift apart.
-            //
-            // `PopupMenuButton` exposes no controller in this Flutter version,
-            // so the menu is opened through its own State's documented entry
-            // point instead: `PopupMenuButtonState.showButtonMenu()`, reached
-            // by the key attached below.
-            onTap: () => _roomOptionsMenuKey.currentState?.showButtonMenu(),
-            child: PopupMenuButton<String>(
+          if (!c.selectionMode)
+            Semantics(
+              button: true,
+              label: l10n.chatViewRoomOptionsTooltip,
+              tooltip: l10n.chatViewRoomOptionsTooltip,
+              excludeSemantics: true,
+              // REQ-PLAT-058: `excludeSemantics: true` above drops the
+              // descendant's OWN tap action along with its label, so without an
+              // explicit onTap this node is named and reachable but inert --
+              // worse than unnamed, and invisible to any check that only looks
+              // for missing names. Measured live: all nine of these controls
+              // reported actions=- in the semantics tree, and activating one
+              // by name failed with "exposes no tap/longPress action". The
+              // action below is the SAME closure the child runs, so the two
+              // cannot drift apart.
+              //
+              // `PopupMenuButton` exposes no controller in this Flutter version,
+              // so the menu is opened through its own State's documented entry
+              // point instead: `PopupMenuButtonState.showButtonMenu()`, reached
+              // by the key attached below.
+              onTap: () => _roomOptionsMenuKey.currentState?.showButtonMenu(),
+              child: PopupMenuButton<String>(
               key: _roomOptionsMenuKey,
             tooltip: l10n.chatViewRoomOptionsTooltip,
             onSelected: (v) {
@@ -4500,8 +4437,6 @@ _autoJumpedUnread = true;
                   _toggleSelectionMode();
                 case 'video_call':
                   _confirmAndStartCall(video: true);
-                case 'refresh_messages':
-                  _refreshMessagesAndInfo();
                 case 'copy_room_name':
                   Clipboard.setData(ClipboardData(text: _ctrl.roomName ?? widget.roomId));
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -4724,11 +4659,6 @@ _autoJumpedUnread = true;
                 ),
               ),
               PopupMenuDivider(),
-              PopupMenuItem(value: 'refresh_messages', child: ListTile(
-                leading: const Icon(Icons.refresh),
-                title: Text(l10n.chatViewRefreshMessagesLabel),
-              )),
-              const PopupMenuDivider(),
               PopupMenuItem(
                 value: 'shortcuts',
                 child: ListTile(
@@ -5022,9 +4952,7 @@ _autoJumpedUnread = true;
                 _markRoomRead();
                 return KeyEventResult.handled;
               }
-              _ctrl.loadMessages();
-              _ctrl.loadRoomInfo();
-              return KeyEventResult.handled;
+              break;
             case LogicalKeyboardKey.keyS:
               if (shiftPressed) {
                 if (_textController.text.trim().isNotEmpty) {
@@ -5343,325 +5271,51 @@ _autoJumpedUnread = true;
                     style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               )
-             : Tooltip(
-                 message: l10n.chatViewRoomHeaderTooltip,
-                 // REDACTED-52: on a narrow phone (TECNO BG6, 360dp-wide
-                 // logical viewport) this title Row's fixed-width prefix
-                 // (sync dot + "Encrypted" pill) alone exceeded the AppBar's
-                 // title budget and overflowed ~7px, painting the debug
-                 // overflow banner over the header; at 1280x800 the same row
-                 // overflowed 76px with more badges visible (reproduced by
-                 // test/barechat/chat_view_header_overflow_repro_test.dart,
-                 // un-skipped with this fix). Same remedy as this file's
-                 // REQ-THEME-018 quick-reactions row in chat_input.dart: a
-                 // horizontal scroll keeps every badge reachable instead of
-                 // some being clipped off-screen. The two `Flexible`s this
-                 // Row used to wrap its room-name Column in are gone — a
-                 // flex child under a scroll view's unbounded width
-                 // constraint is a layout crash, and ellipsis is pointless
-                 // when the row itself scrolls (nothing is clipped).
-                 child: SingleChildScrollView(
-                   scrollDirection: Axis.horizontal,
-                   child: Row(
-           mainAxisSize: MainAxisSize.min,
-           children: [
-            Tooltip(
-              message: _syncTooltip,
-              child: Container(
-                width: 8,
-                height: 8,
-                margin: const EdgeInsets.only(right: 6),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _syncOnline
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            if (c.isEncrypted) ...[
-              Tooltip(
-                message: l10n.roomSettingsEndToEndEncrypted,
-                child: Icon(Icons.lock, size: 16, color: Theme.of(context).colorScheme.primary),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(l10n.encrypted,
-                  style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ),
-              const SizedBox(width: 4),
-            ],
-             Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-               Row(mainAxisSize: MainAxisSize.min, children: [
-                 Tooltip(
-                  message: l10n.chatViewRoomSettingsTooltip(widget.roomId),
-                  // REQ-THEME-019: onLongPress (copy room ID) stays
-                  // mouse/touch-only — InkWell's keyboard activation only
-                  // ever fires onTap, same tradeoff already accepted for
-                  // message_bubble.dart's link/reaction-chip long-presses.
-                  child: Semantics(button: true, label: l10n.chatViewRoomSettingsLabel(c.roomName ?? widget.roomId), child: Material(type: MaterialType.transparency, child: InkWell(
-                    onTap: () => context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings'),
-                    onLongPress: () {
-                      Clipboard.setData(ClipboardData(text: widget.roomId));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
-                      );
-                    },
-                     // REQ-THEME-037: this control's node measured 184x30 --
-                     // the tap area was exactly as tall as the room-name text,
-                     // half the 48dp minimum height. The InkWell sizes itself
-                     // to this child, so padding the child out is what grows
-                     // the tap area; the text inside keeps its own size and the
-                     // row's layout is otherwise untouched.
-                     child: ConstrainedBox(
-                       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                       child: ExcludeSemantics(child: Text(c.roomName ?? widget.roomId,
-                          maxLines: 1, overflow: TextOverflow.ellipsis)),
-                     ),
-                   ))),
-                 ),
-                // REQ-ROOM-010: a space's own chat previously looked
-                // identical to a regular room's chat once opened — this
-                // pill mirrors chat_list_item.dart's "Space" badge so the
-                // same visual language marks a space everywhere it appears.
-                if (c.isSpace) ...[
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: l10n.chatViewSpaceChatTooltip,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(l10n.space,
-                        style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant)),
-                    ),
-                  ),
-                ],
-                if (_isDirectRoom) ...[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: l10n.chatViewPrivateChatTooltip,
-                    child: Text(l10n.chatViewDirectMessage,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
-                      )),
-                  ),
-                ],
-                if (_isLeftRoom) ...[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: l10n.chatViewLeftRoomTooltip,
-                    child: Text(l10n.chatViewLeftRoomLabel,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
-                      )),
-                  ),
-                ],
-                if (_isRoomPinned) ...[
-                  const SizedBox(width: 4),
-                  const Icon(Icons.push_pin, size: 14),
-                ],
-                if (_mentionCount > 0) ...[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: l10n.chatViewMentionsSearchTooltip,
-                    child: Semantics(button: true, label: l10n.chatViewMentionsSearchLabel(_mentionCount), child: Material(type: MaterialType.transparency, child: InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () {
-                        final q = '@${_backend.userId ?? ''}';
-                        if (!c.searchMode) c.toggleSearch();
-                        _searchCtrl.text = q;
-                        c.setSearch(q);
-                        _searchMatchIndex = 0;
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: ExcludeSemantics(child: Text('$_mentionCount @',
-                          style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onPrimaryContainer))),
-                      ),
-                    ))),
-                  ),
-                ],
-                if (_muted) ...[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: l10n.chatViewMutedTooltip,
-                    child: Semantics(button: true, label: l10n.chatViewMutedLabel, child: Material(type: MaterialType.transparency, child: InkWell(
-                      onTap: () {
-                        AppState().setMuted(widget.roomId, false);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.chatViewRoomUnmuted)),
-                        );
-                      },
-                      child: ExcludeSemantics(child: Icon(Icons.notifications_off, size: 14,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                    ))),
-                  ),
-                ],
-                if (_newCount > 0) ...[
-                  const SizedBox(width: 6),
-                  // REQ-THEME-040: this pill's count changes as new messages
-                  // arrive without the user re-requesting it — liveRegion
-                  // announces the change instead of requiring the user to
-                  // go looking for it.
-                  Semantics(liveRegion: true, child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Tooltip(
-                          message: l10n.chatViewJumpFirstUnreadTooltip,
-                          child: Semantics(
-                            button: true,
-                            label: l10n.chatViewNewMessagesCount(_newCount),
-                            child: InkWell(
-                              onTap: _jumpToUnread,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 3, 4, 3),
-                                child: Text(
-                                  l10n.chatViewNewMessagesCount(_newCount),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                  ),
-                                ),
+            : Tooltip(
+                message: l10n.chatViewRoomHeaderTooltip,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Room name — tap for settings, long-press to copy room ID.
+                    Semantics(
+                      button: true,
+                      label: l10n.chatViewRoomSettingsLabel(c.roomName ?? widget.roomId),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: () => context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings'),
+                          onLongPress: () {
+                            Clipboard.setData(ClipboardData(text: widget.roomId));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
+                            );
+                          },
+                          // Ensure the tap target meets 48dp minimum height.
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            child: ExcludeSemantics(
+                              child: Text(
+                                c.roomName ?? widget.roomId,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ),
                         ),
-                        Tooltip(
-                          message: l10n.chatViewNextUnreadTooltip,
-                          child: Semantics(
-                            button: true,
-                            label: l10n.chatViewNextUnreadTooltip,
-                            child: InkWell(
-                              onTap: _jumpToNextUnread,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: Icon(
-                                  Icons.arrow_drop_down,
-                                  size: 18,
-                                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )),
-                ],
-                if (c.searchMode) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(l10n.chatViewSearchingLabel,
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onPrimary)),
-                  ),
-                ],
-                if (threadReplies > 0) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-                if (_hasUnread) ...[
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: l10n.chatViewOpeningMarksReadTooltip(_newCount),
-                    child: Text(l10n.unread,
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                  ),
-                ],
-                if (_isMarkedUnread) ...[
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: l10n.chatViewManuallyMarkedUnreadTooltip,
-                    // REQ-THEME-019: deliberately NOT converted to
-                    // Semantics(button)/InkWell like its siblings around it —
-                    // this GestureDetector's onTap is the exact same
-                    // `_clearMarkedUnread` action as the pre-existing `InkWell`
-                    // a few lines below (the "x" icon), which is already
-                    // independently keyboard-focusable/activatable. Wrapping
-                    // this outer GestureDetector the same way would nest a
-                    // second focusable Semantics(button) node directly around
-                    // an existing one — a "button inside a button" pattern
-                    // this pass judged not worth the ambiguous semantics-tree
-                    // interaction for a requirement literally named
-                    // "web_accessibility_compliance" (nested interactive
-                    // controls are an invalid/anti-pattern in ARIA/HTML too),
-                    // especially since the identical action is already
-                    // keyboard-reachable via the inner "x" InkWell. Same
-                    // "two nested focusables for one action" reasoning
-                    // message_bubble.dart's Wave 7 pass used to skip its
-                    // image long-press GestureDetector.
-                    child: GestureDetector(
-                      onTap: _clearMarkedUnread,
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(8, 2, 4, 2),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(l10n.chatViewMarkedUnread,
-                              style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onErrorContainer)),
-                            const SizedBox(width: 2),
-                            Tooltip(
-                              message: l10n.chatViewClearUnreadMarkTooltip,
-                              child: Semantics(
-                                button: true,
-                                label: l10n.chatViewClearUnreadMarkTooltip,
-                                child: InkWell(
-                                  onTap: _clearMarkedUnread,
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(1),
-                                    child: Icon(Icons.close, size: 12,
-                                      color: Theme.of(context).colorScheme.onErrorContainer),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
-                  ),
-                ],
-              ]),
-              if (_headerExpanded) ...[
+                    // One subtitle line: member count, message count, unread, encryption.
+                    Text(
+                      _subtitleSuffix,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (_headerExpanded) ...[
                 if (_roomAlias != null && _roomAlias!.isNotEmpty && _roomAlias != c.roomName)
                   Tooltip(
                     message: l10n.chatViewRoomAliasTooltip,
@@ -5789,36 +5443,29 @@ _autoJumpedUnread = true;
                       ))),
                     ),
                   ),
-              ],
-             ]),
-             if (c.editing != null) ...[
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(12),
+],
+              if (c.editing != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  // REQ-MEDIA-044: matches the "Edit caption" vs "Edit"
+                  // action-sheet wording (message_bubble.dart) — a media
+                  // message's edit only ever changes its caption.
+                  child: Text(
+                    kMediaEditMsgTypes.contains(c.editing!.messageType) ? l10n.chatViewEditingCaption : l10n.chatViewEditingLabel,
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onPrimaryContainer)),
                 ),
-                // REQ-MEDIA-044: matches the "Edit caption" vs "Edit"
-                // action-sheet wording (message_bubble.dart) — a media
-                // message's edit only ever changes its caption.
-                child: Text(
-                  kMediaEditMsgTypes.contains(c.editing!.messageType) ? l10n.chatViewEditingCaption : l10n.chatViewEditingLabel,
-                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onPrimaryContainer)),
-              ),
+              ],
             ],
-           ],
-         ),
-         ),
-         )),
-        // REDACTED-52: this AppBar's custom `leading` Row carries THREE
-        // controls (back, spaces-jump REQ-ROOM-010, room avatar) ≈ 132dp at
-        // the default chatAvatarSize — but AppBar clamps its leading slot to
-        // `leadingWidth` (default 56) with TIGHT constraints, so the row has
-        // always overflowed ~76-84px there, painting the debug overflow
-        // banner over the header (this is the "known, accepted" overflow the
-        // chat_view_* test drains documented — accepted no longer: size the
-        // slot for what it actually holds instead of draining it).
+          ),
+        ),
+        ),
+        // This AppBar's custom `leading` Row carries TWO
+        // controls (back, room avatar) ≈ 84dp at the default chatAvatarSize.
         leadingWidth: roomHeaderLeadingWidth,
         leading: Row(mainAxisSize: MainAxisSize.min, children: [
           Semantics(
@@ -5841,28 +5488,6 @@ _autoJumpedUnread = true;
               icon: const Icon(Icons.arrow_back),
               tooltip: l10n.chatViewShortcutBackToRooms,
               onPressed: () => context.go('/bc/rooms'),
-            ),
-          ),
-          // REQ-ROOM-010: a dedicated, always-available way back to the
-          // Spaces view from any room — unlike the plain back button above
-          // (which always lands on whichever filter was already selected,
-          // per REQ-ROOM-006), this jumps straight to the Spaces filter
-          // regardless of what that was. AppState.requestFilterJump lets
-          // the already-mounted BCChatList (never disposed while a room is
-          // open on top of it) react to this the moment it's raised.
-          Semantics(
-            button: true,
-            label: l10n.chatViewSpacesTooltip,
-            tooltip: l10n.chatViewSpacesTooltip,
-            excludeSemantics: true,
-            // REQ-PLAT-058: same shape and same reason as the back button
-            // above -- this wrapper owns the node, so it has to be able to run
-            // the action itself.
-            onTap: _jumpToSpacesFilter,
-            child: IconButton(
-              icon: const Icon(Icons.folder_outlined),
-              tooltip: l10n.chatViewSpacesTooltip,
-              onPressed: _jumpToSpacesFilter,
             ),
           ),
           Tooltip(
@@ -6165,6 +5790,7 @@ _autoJumpedUnread = true;
                       : const SizedBox.shrink(),
             ),
           Expanded(
+            key: const ValueKey('timelineBox'),
             child: Stack(
               children: [
                 Positioned.fill(
@@ -6407,6 +6033,22 @@ _autoJumpedUnread = true;
                             isPinned: c.pinnedEventIds.contains(event.id),
                             threadReplyCount: threadGroups[event.id]?.length ?? 0,
                             onOpenThread: () => _openThread(event),
+                            // Touch entry point into the selection mode that the
+                            // app bar's button already toggles: long press stays
+                            // with reactions, and selecting comes from the same
+                            // sheet. The long-pressed message is pre-selected, so
+                            // the mode opens on something rather than on an empty
+                            // header.
+                            onStartSelection: () {
+                              if (!c.selectionMode) {
+                                setState(() {
+                                  c.selectionMode = true;
+                                  c.selected.clear();
+                                });
+                              }
+                              c.toggleSelection(event.id);
+                              _focusNode.requestFocus();
+                            },
                             lookupEvent: (id) {
                               for (final e in c.events) {
                                 if (e.id == id) return e;
@@ -6445,9 +6087,6 @@ _autoJumpedUnread = true;
                               decoration: BoxDecoration(
                                 color: theme.colorScheme.surface,
                                 borderRadius: BorderRadius.horizontal(left: Radius.circular(4)),
-                                border: Border(
-                                  left: BorderSide(color: theme.colorScheme.primary, width: 3),
-                                ),
                               ),
                               child: messageWidget,
                             );
@@ -6484,7 +6123,17 @@ _autoJumpedUnread = true;
                             // that did not resolve at all.
                             return KeyedSubtree(
                               key: _timelineRowKeys.putIfAbsent(event.id, GlobalKey.new),
+                              // B4: this timeline row is full width (a
+                              // ListView gives each item a tight cross-axis
+                              // constraint), so aligning the row's children by
+                              // `outgoing` lands an outgoing bubble on the
+                              // right edge and an incoming one on the left,
+                              // instead of both floating in the middle of a
+                              // centred row.
                               child: Column(
+                            crossAxisAlignment: outgoing
+                                ? CrossAxisAlignment.end
+                                : CrossAxisAlignment.start,
                             children: [
                               if (showDayDivider) _dayDivider(event),
                               if (showReadMarker)
@@ -7091,14 +6740,18 @@ _autoJumpedUnread = true;
               duration: c.selfDestructTimer!,
               onCancel: () => c.setSelfDestructTimer(null),
             ),
-          _withComposerFocusRing(
-            _isLeftRoom
-                ? Tooltip(message: l10n.chatViewLeftRoomRejoinToSendTooltip, child: AbsorbPointer(child: composer))
-                : c.replyTo != null
-                    ? Tooltip(message: l10n.chatViewReplyComposerTooltip, child: composer)
-                    : _textController.text.isEmpty
-                        ? Tooltip(message: l10n.chatViewTypeMessageTooltip, child: composer)
-                        : Tooltip(message: l10n.chatViewSendMessageTooltip, child: composer),
+          KeyboardCappedComposer(
+            keyboardInset: keyboardInset,
+            screenHeight: screenHeight,
+            child: _withComposerFocusRing(
+              _isLeftRoom
+                  ? Tooltip(message: l10n.chatViewLeftRoomRejoinToSendTooltip, child: AbsorbPointer(child: composer))
+                  : c.replyTo != null
+                      ? Tooltip(message: l10n.chatViewReplyComposerTooltip, child: composer)
+                      : _textController.text.isEmpty
+                          ? Tooltip(message: l10n.chatViewTypeMessageTooltip, child: composer)
+                          : Tooltip(message: l10n.chatViewSendMessageTooltip, child: composer),
+            ),
           ),
           if (_showScrollFab)
             Padding(
