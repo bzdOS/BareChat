@@ -376,6 +376,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
       return;
     }
     if (!mounted) return;
+    // If the switched-to account has no valid session, navigate to login.
+    if (!_backend.isLoggedIn) {
+      if (mounted) context.go('/bc/login');
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsSwitchedAccount)));
   }
 

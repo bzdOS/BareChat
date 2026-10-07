@@ -55,6 +55,20 @@
 #                                               added by `stage`; the real file
 #                                               from the plugin symlink tree
 #                                               under linux/flutter
+#   build/linux/x64/release/bundle/barechat.sh
+#                                               added by `stage_launch_script`;
+#                                               the way to start the bundle on
+#                                               a target that has nothing but
+#                                               the system base
+#   <artifact store>/<commit>/       added by `deliver`: the bundle
+#                                     plus its provenance (BASE.txt)
+#                                     and a MANIFEST.sha256, under the
+#                                     commit it was built from. The
+#                                     store root is the environment's
+#                                     (BARECHAT_BUNDLE_STORE), and when
+#                                     BARECHAT_BUNDLE_REMOTE names a
+#                                     remote, the same tree is rsynced
+#                                     there verbatim
 #
 # The "staged onnx=... webrtc=..." line is the receipt worth keeping in the log:
 # verify passes on a bundle that still carries a plugin library from an earlier
@@ -295,6 +309,78 @@ normalize_rpaths() {
   printf 'skipped %d libraries with no runpath of their own\n' "$((skipped))"
 }
 
+# Put the launch script into the bundle.
+#
+# The bundle is launched through barechat.sh (see tool/linux/barechat.sh), which
+# supplies the one thing a clean target may not have -- an environment the
+# binary can run in -- and nothing else. Staging it here, beside the binary it
+# launches, is what makes the bundle self-launching rather than merely
+# self-contained: the recipe that proves the bundle carries every library also
+# ships the way to start it.
+stage_launch_script() {
+  local bundle="$1" root="$2"
+  cp -p "$root/tool/linux/barechat.sh" "$bundle/barechat.sh"
+  chmod +x "$bundle/barechat.sh"
+  printf 'staged launch script -> %s/barechat.sh\n' "$bundle"
+}
+
+# Deliver the bundle to the artifact store, and to the remote target if one is
+# configured.
+#
+# The bundle is copied under the commit it was built from, which is the one
+# identity that never collides: a version string repeats on every build of the
+# same release, and a bundle that overwrites its predecessor cannot be told
+# apart from it after the fact. The short sha is the directory name; the full
+# sha, the pubspec version and the build time go into BASE.txt, and every file
+# in the bundle is listed in MANIFEST.sha256 so a delivered bundle can be checked
+# against what the recipe put there.
+#
+# Both destinations are the environment's, not the recipe's: the store
+# root (BARECHAT_BUNDLE_STORE) and the remote (BARECHAT_BUNDLE_REMOTE,
+# a rsync destination spec) arrive at run time, so the recipe carries no
+# machine-specific path and stays publishable. Without the store there is
+# nowhere to deliver to, and the recipe says so rather than guessing a
+# location -- a build whose log carries that notice was built and
+# verified, only not archived.
+deliver() {
+  local bundle="$1"
+  local store="${BARECHAT_BUNDLE_STORE:-}"
+  if [ -z "$store" ]; then
+    printf 'deliver: BARECHAT_BUNDLE_STORE not set -- skipping the\nartifact-store delivery (set it to deliver every build)\n' >&2
+    return 0
+  fi
+  local sha dest
+  sha="$(git rev-parse --short HEAD)"
+  dest="$store/$sha"
+  mkdir -p "$dest"
+  rsync -a --delete "$bundle/" "$dest/"
+  write_provenance "$dest" "$bundle"
+  printf 'delivered %s -> %s\n' "$bundle" "$dest"
+  local remote="${BARECHAT_BUNDLE_REMOTE:-}"
+  if [ -n "$remote" ]; then
+    rsync -a --delete "$dest/" "$remote/$sha/"
+    printf 'delivered %s -> %s/%s\n' "$dest" "$remote" "$sha"
+  fi
+}
+
+write_provenance() {
+  local dest="$1" bundle="$2"
+  local commit version
+  commit="$(git rev-parse HEAD)"
+  version="$(grep -m1 '^version:' pubspec.yaml | sed 's/version: *//')"
+  {
+    printf '# BareChat Linux bundle — provenance\n#\n'
+    printf 'commit:  %s\n' "$commit"
+    printf 'pubspec version: %s\n' "$version"
+    printf 'version from inside the bundle: %s\n' \
+      "$("$bundle/barechat" --version 2>/dev/null || printf unknown)"
+    printf 'built:  %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf 'recipe: bash tool/linux/build.sh build --clean\n'
+  } > "$dest/BASE.txt"
+  (cd "$dest" && find . -type f ! -name MANIFEST.sha256 -print \
+    | sort | xargs sha256sum > MANIFEST.sha256)
+}
+
 case "${1:-build}" in
   verify)
     [ "$#" -ge 2 ] || die "usage: $0 verify <bundle-dir>"
@@ -340,12 +426,19 @@ case "${1:-build}" in
       flutter build linux --release "$@"
     stage build/linux/x64/release "$out" "$(pwd)"
     normalize_rpaths "$out"
+    stage_launch_script "$out" "$(pwd)"
     verify "$out"
     # The strict one: every .so in the bundle, and a system base that is a list
     # rather than "anything under /usr/lib". Kept separate from `verify` above
     # because it is stricter, and a stricter check next to a looser one is how
     # the looser one stays honest.
     bash tool/linux/verify_self_contained.sh "$out"
+    # The recipe ends by delivering what it just proved: the bundle goes
+    # to the artifact store under the commit it was built from, and to
+    # the remote target when BARECHAT_BUNDLE_REMOTE names one. Both
+    # destinations come from the environment; without the store the
+    # build is still verified and the log says the delivery was skipped.
+    deliver "$out"
     ;;
   *)
     # bundle-dir is the build's OWN bundle directory (default

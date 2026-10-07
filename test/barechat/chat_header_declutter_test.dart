@@ -93,14 +93,17 @@ void main() {
     });
   });
 
-  group('the refresh button stays gone', () {
-    test('the header has no refresh control', () {
-      // Earlier A2 work: live sync already refreshes, and the action lives in
-      // the overflow menu. Pinned so it does not come back with the next pass.
+  group('the refresh action is gone entirely', () {
+    test('the header has no refresh control and the menu has no refresh row', () {
+      // A2 verdict: live sync already refreshes, so the action is removed
+      // from both the header and the overflow menu — not moved. Pinned so it
+      // does not come back with the next pass.
       expect(view, isNot(contains('chatViewRefreshMessagesTooltip')),
           reason: 'the header button for refresh is gone and stays gone');
-      expect(view, contains("case 'refresh_messages':"),
-          reason: 'the action itself lives in the overflow menu');
+      expect(view, isNot(contains("case 'refresh_messages':")),
+          reason: 'the overflow menu must not resurrect the refresh action');
+      expect(view, isNot(contains('chatViewRefreshMessagesLabel')),
+          reason: 'no menu row may offer refresh either');
     });
   });
 }

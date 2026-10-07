@@ -647,17 +647,16 @@ mixin RoomJoining on BCChatListState {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(SnackBar(content: Text('Cannot join directly: $e')));
+          ).showSnackBar(SnackBar(content: Text(L10n.of(context).chatListCannotJoinDirectlySnackbar(e.toString()))));
         }
         return;
       }
       if (!mounted) return;
       final knock = await confirmDialog(
         context,
-        title: 'Cannot join directly',
-        message:
-            'The room may require an invite or approval.\n\nError: $e\n\nRequest to join instead?',
-        confirmLabel: 'Request to join',
+        title: L10n.of(context).chatListCannotJoinDirectlyTitle,
+        message: L10n.of(context).chatListCannotJoinDirectlyMessage(e.toString()),
+        confirmLabel: L10n.of(context).chatListRequestToJoin,
       );
       if (!knock) {
         if (mounted) showError(e);
@@ -1583,6 +1582,20 @@ class BCChatListController extends BCChatListState
       BCChatFilter.fav: 'Show favourite chats',
       BCChatFilter.archived: 'Show archived chats',
     };
+    final l10n = L10n.of(context);
+    // Filter chip labels localized in the A4 l10n pass. muted/fav/archived are
+    // not in this step's list and keep the enum-name fallback below.
+    final filterLabels = <BCChatFilter, String>{
+      BCChatFilter.all: l10n.chatListFilterAll,
+      BCChatFilter.unread: l10n.chatListFilterUnread,
+      BCChatFilter.invites: l10n.chatListFilterInvites,
+      BCChatFilter.spaces: l10n.chatListFilterSpaces,
+      BCChatFilter.direct: l10n.chatListFilterDirect,
+      BCChatFilter.groups: l10n.chatListFilterGroups,
+      BCChatFilter.mentions: l10n.chatListFilterMentions,
+    };
+    String filterLabel(BCChatFilter x) =>
+        filterLabels[x] ?? (x.name[0].toUpperCase() + x.name.substring(1));
     final chips = BCChatFilter.values.map((f) {
       final selected = f == _filter;
       final label = f.name;
@@ -1611,8 +1624,10 @@ class BCChatListController extends BCChatListState
           : f == BCChatFilter.archived && archived > 0
           ? 'Archived ($archived)'
           : f == BCChatFilter.all && _filter == BCChatFilter.all
-          ? 'All (${rooms.length} total${unread > 0 ? ' · $unread unread' : ''})'
-          : label[0].toUpperCase() + label.substring(1);
+          ? (unread > 0
+              ? l10n.chatListFilterAllTotalUnread(rooms.length, unread)
+              : l10n.chatListFilterAllTotal(rooms.length))
+          : filterLabel(f);
       final chip = FilterChip(
         label: Text(chipText),
         avatar: f == BCChatFilter.fav && fav > 0
@@ -2200,6 +2215,14 @@ class BCChatListController extends BCChatListState
           // window the header floated above empty space as wide as that
           // inset. Same offset here puts it on the list's left line, and on a
           // narrow window the offset is zero and nothing moves.
+          // The titleSpacing of 12 on wide windows matches the body
+          // content's 12px left padding inside the centred
+          // ConstrainedBox — the search bar, the hint lines and the
+          // filter chips all start there — so the title text joins that
+          // same left line instead of sitting 4px right of it at the
+          // AppBar's default 16; on a narrow window the spacing stays
+          // at that default (null) so nothing moves there.
+          titleSpacing: MediaQuery.sizeOf(context).width > 800 ? 12.0 : null,
           title: Padding(
             padding: EdgeInsets.only(
                 left: _listColumnLeftInset(MediaQuery.sizeOf(context).width)),

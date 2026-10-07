@@ -102,6 +102,8 @@ void main() {
     bool showCaptions = true,
     List<BCEvent>? reactions,
     BCEvent? Function(String)? lookupEvent,
+    VoidCallback? onStartSelection,
+    Map<String, dynamic>? imageFile,
   }) {
     final bubble = BCMessageBubble(
       event: e,
@@ -118,6 +120,8 @@ void main() {
       ogDataList: ogDataList,
       autoLoadImage: autoLoadImage,
       showCaptions: showCaptions,
+      onStartSelection: onStartSelection,
+      imageFile: imageFile,
       onReact: onReact ?? (_) {},
       onDelete: () {},
       onReply: onReply,
@@ -1633,6 +1637,12 @@ void main() {
       await openBubbleMenu(tester, find.text('Sticker'));
 
       expect(find.text('Save sticker'), findsOneWidget);
+      // The sheet scrolls now, so an action near the end of a long list is
+      // genuinely below the fold rather than merely painted past the edge --
+      // which means it has to be scrolled to before it can be tapped. That
+      // is the fix working, not a flake.
+      await tester.ensureVisible(find.text('Save sticker'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save sticker'));
       await tester.pump();
 
@@ -1649,6 +1659,12 @@ void main() {
         imageUrl: 'mxc://example.org/parrot',
       ));
       await openBubbleMenu(tester, find.text('Sticker'));
+      // The sheet scrolls now, so an action near the end of a long list is
+      // genuinely below the fold rather than merely painted past the edge --
+      // which means it has to be scrolled to before it can be tapped. That
+      // is the fix working, not a flake.
+      await tester.ensureVisible(find.text('Save sticker'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Save sticker'));
       await tester.pump();
 
@@ -3037,6 +3053,255 @@ void main() {
               reason: 'mixed text+emoji must NOT use the emoji-only 28px size');
         }
       }
+    });
+  });
+
+  group('an image event with no source at all', () {
+    // m.image whose body is a filename, carrying neither content.url nor
+    // content.file. Before the placeholder branch, this fell through to the text
+    // branch and rendered "photo.png" as if that were the message.
+    BCEvent sourcelessImage() => event(
+          'img-no-source',
+          body: 'photo.png',
+          msgType: 'm.image',
+          content: <String, dynamic>{'info': <String, dynamic>{'size': 4096}},
+        );
+
+    testWidgets('renders an unavailable placeholder instead of the filename as '
+        'message text', (tester) async {
+      await tester.pumpWidget(bubbleOf(sourcelessImage(), isImage: true));
+      await tester.pump();
+
+      expect(find.text('Image unavailable'), findsOneWidget,
+          reason: 'an image with no url and no file must say so on screen');
+
+      // The body IS the filename for an image, and printing it is the defect.
+      // Asserted on the message text specifically rather than "the string is
+      // absent", so that a legitimate future mention of it elsewhere (a tooltip,
+      // say) would not silently fail this gate.
+      final bodyAsText = tester
+          .widgetList<SelectableText>(
+            find.descendant(
+              of: find.byType(BCMessageBubble),
+              matching: find.byType(SelectableText),
+            ),
+          )
+          .where((t) => t.data?.contains('photo.png') == true);
+      expect(bodyAsText, isEmpty,
+          reason: 'the filename must not be rendered as the message body');
+    });
+
+    testWidgets('the placeholder names itself to a screen reader as an image',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(bubbleOf(sourcelessImage(), isImage: true));
+      await tester.pump();
+
+      // Matched as a substring on purpose: the bubble's own semantics node merges
+      // sender, timestamp and body into one label, so an exact-match finder would
+      // pass only while that merge happens to stay absent -- and would then fail
+      // for a reason that has nothing to do with this placeholder.
+      expect(
+        find.bySemanticsLabel(RegExp('Image unavailable')),
+        findsWidgets,
+        reason: 'a row that replaces a picture must say what it is, not read as '
+            'an unlabelled gap where the picture was',
+      );
+      handle.dispose();
+    });
+  });
+
+  group('touch entry point into the selection mode', () {
+    // Long press belongs to reactions; on a touchscreen there is no right-drag and
+    // no row checkbox, so without an action in this sheet the selection mode was
+    // unreachable by touch at all. These cover the two halves the mode needs: the
+    // sheet offers the action, and tapping it hands control back through the
+    // callback the timeline uses to switch the mode on and pre-select this
+    // message. The mode's own header is covered by the selection tests that live
+    // with it -- chat_header_declutter_test.dart and
+    // chat_selection_title_overflow_test.dart -- rather than from inside a bubble,
+    // which has no header to show.
+    testWidgets('long press offers "Select messages" in the sheet', (tester) async {
+      await tester.pumpWidget(
+        bubbleOf(event('sel-1', body: 'hello'), onStartSelection: () {}),
+      );
+
+      // Same gesture-arena workaround this file already uses elsewhere: the
+      // bubble's own BCLongPress callback is invoked directly.
+      tester.widget<BCLongPress>(find.byType(BCLongPress)).onLongPress!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // Pre-existing, unrelated: openBubbleMenu's own sheet overflows on the
+      // default test surface, which the location-action test above already
+      // swallows. Drained here for the same reason -- none of these tests is
+      // about that sheet's height.
+      tester.takeException();
+
+      expect(find.text('Select messages'), findsOneWidget,
+          reason: 'a touch user needs a way into selection mode from this sheet');
+    });
+
+    testWidgets('tapping it hands over through onStartSelection', (tester) async {
+      var entered = 0;
+      await tester.pumpWidget(
+        bubbleOf(
+          event('sel-2', body: 'hello'),
+          onStartSelection: () => entered++,
+        ),
+      );
+
+      tester.widget<BCLongPress>(find.byType(BCLongPress)).onLongPress!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // Pre-existing, unrelated: openBubbleMenu's own sheet overflows on the
+      // default test surface, which the location-action test above already
+      // swallows. Drained here for the same reason -- none of these tests is
+      // about that sheet's height.
+      tester.takeException();
+      expect(entered, 0);
+
+      await tester.tap(find.text('Select messages'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // Pre-existing, unrelated: openBubbleMenu's own sheet overflows on the
+      // default test surface, which the location-action test above already
+      // swallows. Drained here for the same reason -- none of these tests is
+      // about that sheet's height.
+      tester.takeException();
+
+      expect(entered, 1,
+          reason: 'the action must actually reach the selection entry point');
+      expect(find.text('Select messages'), findsNothing,
+          reason: 'and the sheet must close, or the user is left looking at a menu '
+              'that did nothing');
+    });
+
+    testWidgets('no callback, no action -- a bubble with nowhere to go stays '
+        'quiet', (tester) async {
+      await tester.pumpWidget(bubbleOf(event('sel-3', body: 'hello')));
+
+      tester.widget<BCLongPress>(find.byType(BCLongPress)).onLongPress!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      // Pre-existing, unrelated: openBubbleMenu's own sheet overflows on the
+      // default test surface, which the location-action test above already
+      // swallows. Drained here for the same reason -- none of these tests is
+      // about that sheet's height.
+      tester.takeException();
+
+      expect(find.text('Select messages'), findsNothing,
+          reason: 'an action that cannot be taken must not be offered');
+    });
+  });
+
+  group('an encrypted-room image', () {
+    // Encrypted rooms carry the URL inside content.file (that is the shape the
+    // spec asks for and the shape our client sends), so content.url is absent.
+    // The preview gate used to look only at content.url, which sent every image
+    // in an encrypted room to the text branch and printed the filename.
+    Map<String, dynamic> encryptedAttachment() => <String, dynamic>{
+          'file': <String, dynamic>{
+            'url': 'mxc://example.org/enc-image',
+            'key': <String, dynamic>{
+              'alg': 'A256CTR',
+              'ext': true,
+              'k': <String, dynamic>{
+                'key': 'AAYLALXkLPlkb9/j8QM9YVLSG8uP2j1EMqSH6DC9NKI',
+              },
+              'key_ops': <String>['encrypt', 'decrypt'],
+            },
+            'iv': 'wUhepzL0G4vAWCkS9j9JUw',
+            'hashes': <String, dynamic>{'sha256': 'hash'},
+            'v': 'v2',
+          },
+          'info': <String, dynamic>{'mimetype': 'image/png', 'size': 2048},
+        };
+
+    testWidgets('shows the image, not the filename', (tester) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event(
+            'enc-1',
+            body: 'secret.png',
+            msgType: 'm.image',
+            content: encryptedAttachment(),
+          ),
+          isImage: true,
+          imageFile: encryptedAttachment()['file'] as Map<String, dynamic>,
+        ),
+      );
+      await tester.pump();
+
+      // "Tap to load image" lives only inside _ImageContent, so finding it is
+      // proof the image branch was taken rather than the text one.
+      expect(find.text('Tap to load image'), findsOneWidget,
+          reason: 'an encrypted attachment must reach the image branch, which '
+              'is the only place that label exists');
+
+      final bodyAsText = tester
+          .widgetList<SelectableText>(
+            find.descendant(
+              of: find.byType(BCMessageBubble),
+              matching: find.byType(SelectableText),
+            ),
+          )
+          .where((t) => t.data?.contains('secret.png') == true);
+      expect(bodyAsText, isEmpty,
+          reason: 'and the filename must not stand in for the picture');
+    });
+
+    testWidgets('an unencrypted image still previews as before', (tester) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event(
+            'plain-1',
+            body: 'plain.png',
+            msgType: 'm.image',
+            content: <String, dynamic>{
+              'url': 'mxc://example.org/plain-image',
+              'info': <String, dynamic>{'mimetype': 'image/png'},
+            },
+          ),
+          isImage: true,
+          imageUrl: 'mxc://example.org/plain-image',
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('Tap to load image'), findsOneWidget,
+          reason: 'widening the gate must not change the plain case');
+    });
+  });
+
+  group('the long-press sheet fits its surface', () {
+    // The sheet's action list is long enough to exceed a short screen, and it used
+    // to be a fixed-height Column under the default bottom-sheet cap, so the tail
+    // of the list was unreachable -- overflowed, not scrollable. Neighbouring tests
+    // in this file drain that exception with takeException, which is right for what
+    // they are about and wrong as the only record of it: with every drain in place
+    // the defect could not be seen by anything. This asserts its absence instead.
+    testWidgets('a short surface raises no overflow when the sheet opens',
+        (tester) async {
+      // Deliberately small: this is the shape that overflowed.
+      tester.view.physicalSize = const Size(400, 300);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(bubbleOf(event('sheet-1', body: 'hello')));
+      tester.widget<BCLongPress>(find.byType(BCLongPress)).onLongPress!();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // No drain: if the sheet overflows again, this fails on the exception.
+      expect(tester.takeException(), isNull,
+          reason: 'the sheet must scroll within its bound rather than overflow: '
+              'items past the bottom of the screen were unreachable, not hidden');
+
+      // And the content is still there -- scrollable, not truncated.
+      expect(find.byType(SingleChildScrollView), findsWidgets,
+          reason: 'the sheet is the scrollable thing, so the actions below the '
+              'fold are reachable by scrolling');
     });
   });
 }

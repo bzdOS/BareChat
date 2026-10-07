@@ -153,6 +153,10 @@ class BCMessageBubble extends StatelessWidget {
   /// root (starting a new thread, or viewing/replying in an existing one).
   /// Null hides the "Start a thread"/"N replies" affordances entirely.
   final VoidCallback? onOpenThread;
+
+  /// Long-press sheet entry point into the timeline's existing selection mode.
+  /// Null where there is no selection mode to enter (see the sheet's own comment).
+  final VoidCallback? onStartSelection;
   /// Number of already-loaded replies whose `m.relates_to` points at this
   /// event as an `m.thread` root. 0 means "no thread here (yet)".
   final int threadReplyCount;
@@ -228,6 +232,7 @@ class BCMessageBubble extends StatelessWidget {
     this.onJumpToEvent,
     this.onPin,
     this.onOpenThread,
+    this.onStartSelection,
     this.threadReplyCount = 0,
     required this.resolveMxc,
     this.isNew = false,
@@ -814,7 +819,16 @@ class BCMessageBubble extends StatelessWidget {
                       _decryptFailureBody(theme, context)
                     else if (_isUnsupported)
                       _unsupportedBody(theme, context)
-                    else if (isImage && imageUrl != null)
+                    // An encrypted room's attachment carries its URL inside
+                    // content.file, not content.url -- the shape our own client
+                    // sends (see BareChatBackend.uploadMediaForRoom). The gate
+                    // used to test only imageUrl, so every image in an encrypted
+                    // room missed this branch and fell through to the text one
+                    // below, printing the filename. This now matches the
+                    // condition imageContent is already built with a few lines up,
+                    // and the leaf it hands to (BCMediaImage) already takes either
+                    // source and decrypts the encrypted one.
+                    else if (isImage && (imageUrl != null || imageFile != null))
                       // FC #2029: readable text under dark images, FC #2754: constrain caption
                       // Long-press image to save
                       event.messageType == 'm.sticker'
@@ -831,6 +845,17 @@ class BCMessageBubble extends StatelessWidget {
                               ],
                             )
                           : imageContent!
+                    // An event that says it is an image but carries no source at
+                    // all -- neither content.url nor content.file -- used to fall
+                    // through to the text branch below, which printed event.body.
+                    // For an image that body is the FILENAME, so the row read as
+                    // a message whose text happened to be "photo.png": the type was
+                    // recognised and the picture simply was not drawn, with nothing
+                    // on screen saying why. The filename is deliberately NOT shown
+                    // here -- printing it is the defect, and a name without a source
+                    // identifies nothing the user can act on.
+                    else if (isImage && imageUrl == null && imageFile == null)
+                      _imageWithoutSourceBody(theme, context)
                     else if (event.messageType == 'm.file')
                       Tooltip(
                         message: l10n?.openFile ?? 'Open file',
@@ -1541,11 +1566,11 @@ class BCMessageBubble extends StatelessWidget {
                           children: [
                             Padding(
                               padding: const EdgeInsets.only(bottom: 2),
-                              child: Tooltip(
-                                message:
-                                    l10n?.chatViewReactionsChipsHintTooltip ?? 'Tap a chip to toggle · double-tap the bubble to react',
-                                child: Text(
-                                  l10n?.chatViewReactionsListLabel ?? 'Reactions',
+                                child: Tooltip(
+                                  message:
+                                      l10n?.chatViewReactionsChipsHintTooltip ?? '',
+                                  child: Text(
+                                    l10n?.chatViewReactionsListLabel ?? '',
                                   style: TextStyle(
                                     fontSize: 9,
                                     color: outgoing
@@ -1819,8 +1844,19 @@ class BCMessageBubble extends StatelessWidget {
                                       key: const ValueKey('bc-timestamp-text'),
                                       style: TextStyle(
                                         fontSize: 11,
-                                        color: theme
-                                            .colorScheme.onSurfaceVariant,
+                                        // REQ-THEME-037/B4: the footer caption
+                                        // paints straight onto the outgoing
+                                        // bubble's own `primary` fill, where
+                                        // `onSurfaceVariant` is all but
+                                        // invisible (measured ~1.45:1) — use
+                                        // the role meant for content on
+                                        // `primary` there. Incoming bubbles
+                                        // keep `onSurfaceVariant` (their fill
+                                        // is `surfaceContainerHighest`).
+                                        color: outgoing
+                                            ? theme.colorScheme.onPrimary
+                                            : theme
+                                                .colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
@@ -1844,85 +1880,6 @@ class BCMessageBubble extends StatelessWidget {
                           )),
                           ),
                           const SizedBox(width: 4),
-                          // REQ-THEME-019: was a bare GestureDetector — see
-                          // the timestamp fix above for the full rationale.
-                          // REQ-THEME-037: this control's node measured
-                          // 16.5x16.5 on the device -- the icon alone, so the
-                          // smallest thing in the message footer was also the
-                          // hardest to hit. The tap area is padded out to
-                          // Material's 48x48 minimum; the icon keeps its own
-                          // size, so the look does not change.
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            child: Tooltip(
-                            message: l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID',
-                            child: Semantics(button: true, label: l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID', child: Material(type: MaterialType.transparency, child: InkWell(
-                              onTap: () {
-                                Clipboard.setData(
-                                  ClipboardData(text: event.id),
-                                );
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n?.chatViewMessageIdCopiedMessage ?? 'Message ID copied'),
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
-                              },
-                              child: Icon(
-                                Icons.tag,
-                                size: 11,
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.5),
-                              ),
-                            ))),
-                          ),
-                            ),
-                          const SizedBox(width: 4),
-                          // REQ-THEME-019: was a bare GestureDetector — see
-                          // the timestamp fix above for the full rationale.
-                          // REQ-THEME-037: this control's node measured
-                          // 16.5x16.5 -- the icon itself and nothing else, so
-                          // the smallest thing in the message footer was also
-                          // the hardest to hit. The tap area is padded out to
-                          // Material's 48x48 minimum; the icon inside keeps its
-                          // own size, so nothing about the look changes.
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            child: Tooltip(
-                            message: l10n?.chatViewCopyPermalinkTooltip ?? 'Copy permalink',
-                            child: Semantics(button: true, label: l10n?.chatViewCopyPermalinkTooltip ?? 'Copy permalink', child: Material(type: MaterialType.transparency, child: InkWell(
-                              onTap: () {
-                                Clipboard.setData(
-                                  ClipboardData(
-                                    text: permalinkFor(roomId, event.id),
-                                  ),
-                                );
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n?.chatViewPermalinkCopied ?? 'Permalink copied'),
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
-                              },
-                              child: Icon(
-                                Icons.link,
-                                size: 11,
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.5),
-                              ),
-                            ))),
-                          ),
-                            ),
                           // REQ-E2EE-010: visible countdown while a
                           // self-destruct timer is armed on this message
                           // and it hasn't expired yet — see
@@ -2081,9 +2038,15 @@ class BCMessageBubble extends StatelessWidget {
                                   l10n?.chatViewDeliveredLabel ?? 'Delivered',
                                   style: TextStyle(
                                     fontSize: 9,
-                                    color: theme
-                                        .colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.6),
+                                    // B4: this caption only ever renders on an
+                                    // outgoing bubble (the enclosing block is
+                                    // `if (outgoing)`), whose fill is
+                                    // `primary`. `onSurfaceVariant` blended at
+                                    // 0.6 over it measured far below WCAG AA —
+                                    // use the role meant for `primary` content
+                                    // instead of pushing the wrong color's
+                                    // alpha up.
+                                    color: theme.colorScheme.onPrimary,
                                   ),
                                 ),
                               ),
@@ -2419,6 +2382,37 @@ class BCMessageBubble extends StatelessWidget {
 
   /// Muted placeholder for unsupported message types: a help icon and short
   /// text, with the raw event still reachable via 'View source'.
+  /// Placeholder for an image event with no source at all. Shaped like the
+  /// failed-to-load placeholder in image_preview.dart on purpose: a broken-image
+  /// icon over one muted line, and no extra Semantics wrapper -- the visible Text
+  /// is what names the row, exactly as it does there.
+  ///
+  /// It carries no filename. The filename is event.body for an image, and
+  /// rendering it as message text is the defect this branch replaces -- so putting
+  /// it back inside the placeholder would restore the same confusion wearing a
+  /// different shape.
+  Widget _imageWithoutSourceBody(ThemeData theme, BuildContext context) {
+    final color = outgoing
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.onSurfaceVariant;
+    // Deferred-loading-safe lookup -- this runs from build() on the first frame,
+    // before the locale delegate has resolved (see _unsupportedBody for why).
+    final l10n = Localizations.of<L10n>(context, L10n);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.broken_image, size: 16, color: color),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            l10n?.chatViewImageNoSource ?? 'Image unavailable',
+            style: TextStyle(fontSize: 13, color: color),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _unsupportedBody(ThemeData theme, BuildContext context) {
     final color = outgoing
         ? theme.colorScheme.onPrimary
@@ -3957,9 +3951,21 @@ class BCMessageBubble extends StatelessWidget {
     final mimeType = _fileMimeType(event);
     showModalBottomSheet(
       context: context,
+      // The action list is long and grows as more message types add
+      // actions, so the default 9/16-of-the-screen cap clipped it: the
+      // items past the cap were unreachable rather than merely scrolled.
+      // Measured at 1372px over on a default test surface, and this sheet
+      // only got longer. Scrollable now, with the cap kept as a bound so
+      // the sheet still fills a short screen top to bottom when it must.
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
@@ -4103,6 +4109,23 @@ class BCMessageBubble extends StatelessWidget {
                     onOpenThread?.call();
                   },
                 ),
+              ),
+            // Long press belongs to reactions; the selection entry point rides in
+            // the same sheet rather than beside them. On a desktop pointer the
+            // equivalent gesture is right-drag or a checkbox in the row, neither of
+            // which exists on a touchscreen, so a touch-only user had no way in.
+            // Gated on the callback so a bubble rendered outside a timeline (a
+            // preview, a test) does not show an action that does nothing.
+            if (onStartSelection != null)
+              ListTile(
+                leading: const Icon(Icons.checklist),
+                title: Text(
+                  l10n?.chatViewSelectMessagesAction ?? 'Select messages',
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onStartSelection?.call();
+                },
               ),
             Tooltip(
               message:
@@ -4966,6 +4989,8 @@ class BCMessageBubble extends StatelessWidget {
                 ),
               ),
           ],
+            ),
+          ),
         ),
       ),
     );

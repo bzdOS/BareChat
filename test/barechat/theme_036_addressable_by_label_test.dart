@@ -6,7 +6,8 @@
 // 2026-08-27) splits the 25 controls it found into two DIFFERENT defects,
 // and this file keeps that split rather than treating them as one:
 //
-//   * TOOLTIP-ONLY (11 room-header icons in chat_view.dart): the actionable
+//   * TOOLTIP-ONLY (the room-header icons in chat_view.dart as they stood
+//     when this file was written — eleven of them): the actionable
 //     SemanticsNode carries a non-empty `tooltip` field but an EMPTY
 //     `label` field. A screen reader already announces these fine (the
 //     audit's own words: "so REQ-THEME-019 is satisfied and this is not an
@@ -169,8 +170,9 @@ void main() {
     });
   });
 
-  group('REQ-THEME-036: chat_view.dart — all 11 previously tooltip-only '
-      'room-header icons are now findable by a real label', () {
+  group('REQ-THEME-036: chat_view.dart — the slimmed header\'s labels '
+      'are findable, and the controls that left it are not pretending '
+      'to still be there', () {
     testWidgets('find.bySemanticsLabel finds every fixed header control, and '
         'shortcut-carrying ones keep their original tooltip text too', (tester) async {
       _useFullSurface(tester);
@@ -186,16 +188,17 @@ void main() {
       // Default state (see chat_view.dart: _headerExpanded=true,
       // _isFavourite=false absent a real room, selectionMode/searchMode
       // both false on a fresh ChatController) for the toggle-dependent ones.
-      // What the header holds after the audit that measured more icons than
-      // the row could show: five labelled controls. The six that used to sit
-      // beside them moved into the overflow menu, and they are checked below,
-      // through the menu — because a menu row is not a header button, and
-      // asking for a header semantics label on something the header no longer
-      // has is how this test ended up asserting an inventory rather than the
-      // labelling rule it exists for.
+      // What the header holds after the slimming pass: four labelled
+      // controls — back, search, voice call, room options. The spaces-jump
+      // button and the refresh button are gone from the bar (live sync
+      // covers refresh; the spaces filter is reached from the room list),
+      // and the rest of the former header lives in the overflow menu,
+      // checked below through the menu — because a menu row is not a header
+      // button, and asking for a header semantics label on something the
+      // header no longer has is how this test ended up asserting an
+      // inventory rather than the labelling rule it exists for.
       const headerLabels = <String>[
         'Back to rooms',
-        'Spaces',
         'Search messages', // searchMode starts false
         'Voice call',
         'Room options',
@@ -204,6 +207,11 @@ void main() {
         expect(find.bySemanticsLabel(label), findsOneWidget,
             reason: '"$label" must be reachable by find.bySemanticsLabel now');
       }
+      // The two controls that left the bar must not still be findable there.
+      expect(find.bySemanticsLabel('Spaces'), findsNothing,
+          reason: 'the spaces-jump button left the header');
+      expect(find.bySemanticsLabel('Refresh messages'), findsNothing,
+          reason: 'the refresh button left the header entirely');
 
       // The ones that moved are still reachable and still labelled — as menu
       // rows, which is where they live now. Opening the menu through the
@@ -216,12 +224,14 @@ void main() {
         'Collapse header (Ctrl+H)', // _headerExpanded starts true
         'Select messages',
         'Video call',
-        'Refresh messages',
         'Copy my user ID',
       ]) {
         expect(find.text(item), findsOneWidget,
             reason: '"$item" lives in the overflow menu now and must be there');
       }
+      // Refresh is gone from the menu too — live sync covers it.
+      expect(find.text('Refresh messages'), findsNothing,
+          reason: 'the refresh action was removed, not moved into the menu');
 
       // The shortcut suffix must survive the move into the menu. The menu is
       // already open from the tap above, so these read its rows — tapping the
@@ -229,9 +239,6 @@ void main() {
       expect(find.text('Room Settings'), findsOneWidget,
           reason: 'tapping the relabelled PopupMenuButton must still open its '
               'menu, and its rows are what show it opened');
-      expect(find.text('Refresh messages'), findsOneWidget,
-          reason: 'the moved controls are menu rows now, and a row is what '
-              'assistive tech reads');
     });
 
     testWidgets('toggling collapse/expand and select-messages flips the label too',

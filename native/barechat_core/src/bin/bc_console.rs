@@ -230,6 +230,105 @@ fn usage() -> ! {
     std::process::exit(2);
 }
 
+/// Repro of the login FORM's path: the exact FFI sequence the Dart login
+/// screen drives (lib/barechat/ui/login.dart `_submit` → `_verifyHomeserver`
+/// → `BareChatBackend.login`), against the stand in `BARECHAT_HS`.
+///
+/// The console's own `login` command talks to matrix-sdk directly; this one
+/// goes through the same `barechat_*` exports the app calls, so a roundtrip
+/// that breaks only on the FFI/auth path shows up here while `login` stays
+/// green. Prints one JSON line per step; with `RUST_LOG` set the core's
+/// request/response trace lands on stderr.
+async fn cmd_form_login(hs: &str, user: &str, pass: &str) -> Result<(), String> {
+    // The barechat_* FFI exports each drive their own tokio runtime with
+    // block_on, so they must run on a plain thread — not inside this
+    // binary's #[tokio::main] runtime ("Cannot start a runtime from within
+    // a runtime"). The app calls them from the Dart UI thread, which is
+    // exactly such a plain thread; a std::thread reproduces that.
+    let (hs, user, pass) = (hs.to_owned(), user.to_owned(), pass.to_owned());
+    std::thread::spawn(move || form_login_sync(&hs, &user, &pass))
+        .join()
+        .unwrap_or_else(|_| Err("form-login thread panicked".into()))
+}
+
+fn form_login_sync(hs: &str, user: &str, pass: &str) -> Result<(), String> {
+    use std::ffi::{CStr, CString};
+    fn cstr(s: &str) -> Result<CString, String> {
+        CString::new(s).map_err(|e| format!("CString::new: {e}"))
+    }
+    fn peek(ptr: *mut std::os::raw::c_char) -> serde_json::Value {
+        if ptr.is_null() {
+            return serde_json::json!({});
+        }
+        let s = unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned();
+        unsafe { barechat_core::barechat_free_string(ptr) };
+        serde_json::from_str(&s).unwrap_or_else(|_| serde_json::json!({ "raw": s }))
+    }
+    fn answered(v: &serde_json::Value) -> bool {
+        !v.as_object().map(|o| o.is_empty()).unwrap_or(true)
+    }
+
+    let db = std::env::var("BARECHAT_DB_PATH").unwrap_or_else(|_| {
+        let d = std::env::temp_dir().join(format!("bc_form_login_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&d);
+        d.to_string_lossy().into_owned()
+    });
+    let key = std::env::var("BARECHAT_STORE_KEY").unwrap_or_default();
+
+    let (db_c, key_c) = (cstr(&db)?, cstr(&key)?);
+    let handle = unsafe { barechat_core::barechat_init(db_c.as_ptr(), key_c.as_ptr()) };
+    if handle.is_null() {
+        return Err("barechat_init returned NULL".into());
+    }
+
+    // Step 1 — the form's pre-flight: _verifyHomeserver → discover_homeserver.
+    let hs_c = cstr(hs)?;
+    let rc = unsafe { barechat_core::barechat_discover_homeserver(handle, hs_c.as_ptr()) };
+    if rc != 0 {
+        unsafe { barechat_core::barechat_destroy(handle) };
+        return Err(format!("barechat_discover_homeserver rc={rc}"));
+    }
+    let mut discovered = serde_json::json!({});
+    for _ in 0..600 {
+        let op = cstr("discover_homeserver")?;
+        discovered = peek(unsafe { barechat_core::barechat_job_poll(handle, op.as_ptr()) });
+        if answered(&discovered) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+
+    // Step 2 — the form's login: barechat_login → auth_poll.
+    let (u_c, p_c) = (cstr(user)?, cstr(pass)?);
+    let rc = unsafe {
+        barechat_core::barechat_login(handle, hs_c.as_ptr(), u_c.as_ptr(), p_c.as_ptr())
+    };
+    if rc != 0 {
+        unsafe { barechat_core::barechat_destroy(handle) };
+        return Err(format!("barechat_login rc={rc}"));
+    }
+    let mut auth = serde_json::json!({});
+    for _ in 0..300 {
+        auth = peek(unsafe { barechat_core::barechat_auth_poll(handle) });
+        if answered(&auth) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+
+    unsafe { barechat_core::barechat_destroy(handle) };
+    // barechat_auth_poll's success contract is {"ok":true} (no user_id
+    // in the payload — the Client itself carries the identity).
+    let ok = auth.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    out(&serde_json::json!({
+        "ok": ok,
+        "op": "form-login",
+        "discover": discovered,
+        "auth": auth,
+    }));
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -262,6 +361,7 @@ async fn main() {
         "versions" => cmd_versions(&hs).await,
         "register" => cmd_register(&hs, get(0, "user"), get(1, "pass"), device_id).await,
         "login" => cmd_login(&hs, get(0, "user"), get(1, "pass"), device_id).await,
+        "form-login" => cmd_form_login(&hs, get(0, "user"), get(1, "pass")).await,
         "create-room" => {
             let encrypt = pos.contains(&"--encrypt");
             cmd_create_room(&hs, get(0, "user"), get(1, "pass"), device_id, get(2, "room-name"), encrypt).await

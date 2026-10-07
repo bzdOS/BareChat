@@ -31,8 +31,7 @@ class _ImageState extends State<_Image> {
         children: [
           const Icon(Icons.broken_image, size: 48, color: Colors.white54),
           const SizedBox(height: 8),
-          Text(Localizations.of<L10n>(context, L10n)?.imagePreviewFailedToLoad ??
-              'Failed to load image',
+          Text(Localizations.of<L10n>(context, L10n)?.imagePreviewFailedToLoad ?? '',
               style: const TextStyle(color: Colors.white54)),
         ],
       ));

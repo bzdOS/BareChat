@@ -463,8 +463,8 @@ void main() {
   });
 
   group('REQ-THEME-037: the timeline', () {
-    testWidgets('the status line and the copy-permalink control are both at '
-        'least 48x48', (tester) async {
+    testWidgets('the status line is at least 48x48 and nothing in the bubble '
+        'is smaller', (tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -481,9 +481,11 @@ void main() {
             .where((f) => f.rule == 'TAP TARGET TOO SMALL')
             .toList();
 
-        // The status line and the copy controls are the ones this
-        // requirement named by measurement; each must now clear 48x48.
-        for (final want in ['Copy permalink', 'tap to view details']) {
+        // The status line is the control this requirement named by
+        // measurement; it must clear 48x48. (The footer's copy-message-ID /
+        // copy-permalink icons were removed in B4 — those actions now live in
+        // the long-press sheet's ListTiles, not in the timeline.)
+        for (final want in ['tap to view details']) {
           final nodes = allNodes(root)
               .where((n) => n.getSemanticsData().label.contains(want))
               .toList();

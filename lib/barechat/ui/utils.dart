@@ -732,7 +732,7 @@ Widget hideValueFromSemantics({
 /// (a tester found `getOwnDisplayName` swallowed the same Matrix
 /// error as a generic `Exception`, which crashed the Settings screen on
 /// real Android).
-String friendlyError(Object e) {
+String friendlyError(Object e, [L10n? l10n]) {
   final s = e.toString();
   if (s.contains('M_FORBIDDEN')) {
     // M_FORBIDDEN is the homeserver's generic "you may not do that"
@@ -756,8 +756,8 @@ String friendlyError(Object e) {
         lower.contains('password') ||
         lower.contains('auth');
     return isLogin
-        ? 'Wrong password — please try again'
-        : 'You don\'t have permission to do that';
+        ? (l10n?.loginErrorWrongPassword ?? 'Wrong password — please try again')
+        : (l10n?.loginErrorPermissionDenied ?? 'You don\'t have permission to do that');
   }
   if (s.contains('M_UNKNOWN_TOKEN')) {
     // Login on an already-valid session can land here if the homeserver
@@ -863,7 +863,8 @@ Future<String?> pickAndUploadImage(BuildContext context) async {
     return BareChatBackend().uploadMedia(bytes, 'image/jpeg', filename: xFile.name);
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyError(e, L10n.of(context)))));
     }
     return null;
   }
@@ -911,7 +912,7 @@ Future<FilePickerResult?> pickFilesOrShowError(
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${L10n.of(context).chatViewLabelFilePickerFailed}: ${friendlyError(e)}',
+            '${L10n.of(context).chatViewLabelFilePickerFailed}: ${friendlyError(e, L10n.of(context))}',
           ),
         ),
       );
@@ -1076,10 +1077,10 @@ Future<void> showRevealableSecretDialog(
           Text(warning, style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L10n.of(ctx).close)),
           TextButton(
             onPressed: () => setDialogState(() => revealed = !revealed),
-            child: Text(revealed ? 'Hide' : 'Reveal'),
+            child: Text(revealed ? L10n.of(ctx).secretHideAction : L10n.of(ctx).secretRevealAction),
           ),
           TextButton(
             onPressed: () {

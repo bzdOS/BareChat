@@ -243,6 +243,58 @@ void main() {
     });
   });
 
+  group('BCChatList DI seam: wide-window header alignment', () {
+    // The header's own geometry: on a wide window the AppBar
+    // title, the search bar and the centred list column must
+    // read as ONE left line — the column's left edge plus the
+    // body's 12px content padding — not the title floating 4px
+    // right of the search bar at the AppBar's default 16px
+    // titleSpacing, and not pinned to the window's own left
+    // edge above the column's inset. A narrow window keeps its
+    // previous layout exactly.
+    testWidgets('a wide window puts the title on the search bar and list column\'s left line', (tester) async {
+      final rooms = [
+        room('!a:s.org', name: 'Alpha Room'),
+        room('!b:s.org', name: 'Beta Room'),
+      ];
+      await pumpChatList(tester, rooms, size: const Size(1200, 800));
+      expect(tester.takeException(), isNull);
+
+      // The centred maxWidth:800 column's left edge at a 1200px window.
+      const columnLeft = 200.0;
+
+      // The body's own left line: every header-chrome sliver (hint,
+      // search bar, filter chips, summaries) pads 12px inside the
+      // column, so the search field starts exactly there.
+      expect(tester.getTopLeft(find.byType(TextField)).dx,
+          closeTo(columnLeft + 12, 0.5));
+
+      // The AppBar title joins THAT line: the column inset plus the
+      // 12px titleSpacing — the same dx as the search bar, not 4px
+      // right of it at the default 16, and not at the window's edge.
+      expect(tester.getTopLeft(find.text('Chats (2)')).dx,
+          closeTo(columnLeft + 12, 0.5));
+
+      // The list itself hangs from the same column: a room row's box
+      // starts at the column's left edge.
+      expect(tester.getTopLeft(find.byKey(const ValueKey('!a:s.org'))).dx,
+          closeTo(columnLeft, 0.5));
+    });
+
+    testWidgets('a narrow window keeps the default AppBar spacing — nothing moves', (tester) async {
+      await pumpChatList(tester, [room('!a:s.org', name: 'Alpha Room')],
+          size: const Size(400, 800));
+      expect(tester.takeException(), isNull);
+
+      // No column inset at 400px, and the title keeps the AppBar's
+      // default 16px titleSpacing with the search bar at its 12px
+      // padding — the narrow layout is exactly what it was before the
+      // wide-window alignment change.
+      expect(tester.getTopLeft(find.text('Chats (1)')).dx, closeTo(16, 0.5));
+      expect(tester.getTopLeft(find.byType(TextField)).dx, closeTo(12, 0.5));
+    });
+  });
+
   group('BCChatList DI seam: backgrounding + rotation on the REAL widget', () {
     /// Same real `flutter/lifecycle` platform message
     /// chat_list_layout_lifecycle_test.dart uses — the exact channel

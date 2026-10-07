@@ -400,19 +400,9 @@ void main() {
     });
   });
 
-  // covers: REQ-THEME-019
-  group('REQ-THEME-019/focus-visible: message bubble copy-message-ID icon', () {
-    testWidgets('Tab-focusing the icon changes real pixels', (tester) async {
-      final theme = await _buildThemeIn(tester, Brightness.light);
-      final boundaryKey = GlobalKey();
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), theme: theme, boundaryKey: boundaryKey));
-      await expectFocusIsVisible(
-        tester,
-        boundaryKey: boundaryKey,
-        target: find.bySemanticsLabel('Copy message ID'),
-      );
-    });
-  });
+  // The footer's "copy message ID" icon was removed in B4 (the action now
+  // lives in the long-press sheet's ListTile), so its focus-visibility case
+  // no longer has a target in the bubble footer.
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019/focus-visible: message bubble retry-on-error icon', () {
