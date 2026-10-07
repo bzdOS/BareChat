@@ -74,6 +74,26 @@ def resolve_uri(arg: str) -> str:
     return vmservice.http_to_ws(found)
 
 
+# A live session prints its own base URL into the tree ("Сервер: http://…"), and
+# a snapshot is committed to the canon — the address of the stand must not
+# travel with it. SNAPSHOT_SERVER_URL names the base URL the launch is logged
+# into, so the recipe redacts exactly that string instead of guessing one; the
+# default is the mask itself, so an unset variable redacts nothing rather than
+# inventing an address to look for.
+SERVER_MASK = 'http://server.invalid'
+
+
+def _mask(text: str) -> str:
+    live = os.environ.get('SNAPSHOT_SERVER_URL', SERVER_MASK)
+    # Matched without its trailing slash so the slash the app actually rendered
+    # stays where it was: masking "http://host/" as a whole would swallow it and
+    # write "http://server.invalid" for a string that ended in "/".
+    base = live.rstrip('/')
+    if base and base != SERVER_MASK:
+        text = text.replace(base, SERVER_MASK)
+    return text
+
+
 def to_xml(screen: str, payload: dict) -> ET.Element:
     """Flat node list -> nested XML, reconstructed from depth/parent."""
     nodes = payload.get('nodes', [])
@@ -131,9 +151,9 @@ def to_xml(screen: str, payload: dict) -> ET.Element:
         el.set('w', str(round(right - left, 1)))
         el.set('h', str(round(bottom - top, 1)))
         if n.get('label'):
-            el.set('label', n['label'])
+            el.set('label', _mask(n['label']))
         if n.get('value'):
-            el.set('value', n['value'])
+            el.set('value', _mask(n['value']))
         # tooltip is a SEPARATE accessible name from label, and it must be written
         # here along with the TOOLTIP_ONLY marker beside it. Dropping either
         # collapses the Dart side's three states (labelled / tooltip-only /
@@ -141,7 +161,7 @@ def to_xml(screen: str, payload: dict) -> ET.Element:
         # unlabeled invisible: a tapped leaf with no label attribute looks like an
         # unflagged defect when it is in fact named by tooltip.
         if n.get('tooltip'):
-            el.set('tooltip', n['tooltip'])
+            el.set('tooltip', _mask(n['tooltip']))
         if n.get('UNLABELED_ACTIONABLE'):
             el.set('unlabeledActionable', 'true')
         if n.get('TOOLTIP_ONLY_NOT_FINDABLE_BY_LABEL'):
