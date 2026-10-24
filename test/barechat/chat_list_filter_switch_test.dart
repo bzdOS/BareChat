@@ -52,12 +52,16 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await BareChatBackend().init();
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await AppState().setRoomListFilter(BCChatFilter.all.name);
     await AppState().setManualOrder(false);
   });
@@ -66,12 +70,31 @@ void main() {
       BCRoom(id, name: name ?? id, isDirectChat: isDirectChat);
 
   Widget chatListOf(List<BCRoom> rooms) {
-    final router = GoRouter(initialLocation: '/', routes: [
-      GoRoute(path: '/', builder: (context, state) => BCChatList(rooms: rooms, isLoggedIn: true)),
-      GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('fake login screen'))),
-      GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('fake room screen'))),
-      GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('fake whatsnew screen'))),
-    ]);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) =>
+              BCChatList(rooms: rooms, isLoggedIn: true),
+        ),
+        GoRoute(
+          path: '/bc/login',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake login screen')),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake room screen')),
+        ),
+        GoRoute(
+          path: '/bc/whatsnew',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake whatsnew screen')),
+        ),
+      ],
+    );
     return MaterialApp.router(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
@@ -94,7 +117,9 @@ void main() {
   /// 'spaces'; the account has one joined room that is not a space.
   Future<void> pumpStuckList(WidgetTester tester) async {
     await AppState().setRoomListFilter(BCChatFilter.spaces.name);
-    await pumpChatList(tester, [room('!a:s.org', name: 'Alpha DM', isDirectChat: true)]);
+    await pumpChatList(tester, [
+      room('!a:s.org', name: 'Alpha DM', isDirectChat: true),
+    ]);
   }
 
   /// Taps a filter chip the way the win client was driven: a
@@ -104,86 +129,112 @@ void main() {
     final finder = find.widgetWithText(FilterChip, label);
     if (finder.evaluate().isEmpty) return false;
     final node = tester.getSemantics(finder);
-    tester.binding.pipelineOwner.semanticsOwner!
-        .performAction(node.id, SemanticsAction.tap);
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.tap,
+    );
     await tester.pumpAndSettle();
     return true;
   }
 
   group('a persisted spaces filter must not strand the room list', () {
-    testWidgets('prefs filter=spaces with no spaces in the account: the room is listed, the preference is preserved', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpStuckList(tester);
-      // The fix: the list does not open on a filter whose subject the account
-      // has none of — the joined room is visible in the semantics tree.
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
-      // The preference itself is legitimate user state (REQ-ROOM-028) and is
-      // NOT overwritten: it still says 'spaces', so the moment a space
-      // exists the spaces view is what the user gets.
-      expect((await SharedPreferences.getInstance()).getString('room_list_filter'), 'spaces');
-      handle.dispose();
-    });
+    testWidgets(
+      'prefs filter=spaces with no spaces in the account: the room is listed, the preference is preserved',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpStuckList(tester);
+        // The fix: the list does not open on a filter whose subject the account
+        // has none of — the joined room is visible in the semantics tree.
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+        // The preference itself is legitimate user state (REQ-ROOM-028) and is
+        // NOT overwritten: it still says 'spaces', so the moment a space
+        // exists the spaces view is what the user gets.
+        expect(
+          (await SharedPreferences.getInstance()).getString('room_list_filter'),
+          'spaces',
+        );
+        handle.dispose();
+      },
+    );
 
-    testWidgets('prefs filter=spaces WITH a space in the account: the spaces view is kept', (tester) async {
-      final handle = tester.ensureSemantics();
-      await AppState().setRoomListFilter(BCChatFilter.spaces.name);
-      await pumpChatList(tester, [
-        BCRoom('!s:s.org', name: 'Space One', isSpace: true),
-        room('!a:s.org', name: 'Alpha DM', isDirectChat: true),
-      ]);
-      // A space exists, so the filter is not vacuous: the spaces view shows
-      // the space and keeps the non-space room out of it.
-      expect(find.bySemanticsLabel(RegExp('Space One')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
-      handle.dispose();
-    });
+    testWidgets(
+      'prefs filter=spaces WITH a space in the account: the spaces view is kept',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await AppState().setRoomListFilter(BCChatFilter.spaces.name);
+        await pumpChatList(tester, [
+          BCRoom('!s:s.org', name: 'Space One', isSpace: true),
+          room('!a:s.org', name: 'Alpha DM', isDirectChat: true),
+        ]);
+        // A space exists, so the filter is not vacuous: the spaces view shows
+        // the space and keeps the non-space room out of it.
+        expect(find.bySemanticsLabel(RegExp('Space One')), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
+        handle.dispose();
+      },
+    );
 
-    testWidgets('pointer taps on Direct/Groups/All change prefs and the list reacts', (tester) async {
-      await pumpStuckList(tester);
-      final prefs = await SharedPreferences.getInstance();
-      // The preference is still 'spaces' — the fallback is view-only — but
-      // the view is on All, so the room is listed.
-      expect(prefs.getString('room_list_filter'), 'spaces');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+    testWidgets(
+      'pointer taps on Direct/Groups/All change prefs and the list reacts',
+      (tester) async {
+        await pumpStuckList(tester);
+        final prefs = await SharedPreferences.getInstance();
+        // The preference is still 'spaces' — the fallback is view-only — but
+        // the view is on All, so the room is listed.
+        expect(prefs.getString('room_list_filter'), 'spaces');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Direct (1)'));
-      await tester.pumpAndSettle();
-      expect(prefs.getString('room_list_filter'), 'direct');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilterChip, 'Direct (1)'));
+        await tester.pumpAndSettle();
+        expect(prefs.getString('room_list_filter'), 'direct');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Groups'));
-      await tester.pumpAndSettle();
-      expect(prefs.getString('room_list_filter'), 'groups');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
+        await tester.tap(find.widgetWithText(FilterChip, 'Groups'));
+        await tester.pumpAndSettle();
+        expect(prefs.getString('room_list_filter'), 'groups');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'All'));
-      await tester.pumpAndSettle();
-      expect(prefs.getString('room_list_filter'), 'all');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
-    });
+        await tester.tap(find.widgetWithText(FilterChip, 'All'));
+        await tester.pumpAndSettle();
+        expect(prefs.getString('room_list_filter'), 'all');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+      },
+    );
 
-    testWidgets('semantics taps on Direct/Groups/All change prefs and the list reacts', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpStuckList(tester);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('room_list_filter'), 'spaces');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+    testWidgets(
+      'semantics taps on Direct/Groups/All change prefs and the list reacts',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpStuckList(tester);
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('room_list_filter'), 'spaces');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
-      expect(await tapChipBySemantics(tester, 'Direct (1)'), isTrue,
-          reason: 'the Direct chip must be addressable by its label');
-      expect(prefs.getString('room_list_filter'), 'direct');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+        expect(
+          await tapChipBySemantics(tester, 'Direct (1)'),
+          isTrue,
+          reason: 'the Direct chip must be addressable by its label',
+        );
+        expect(prefs.getString('room_list_filter'), 'direct');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
 
-      expect(await tapChipBySemantics(tester, 'Groups'), isTrue,
-          reason: 'the Groups chip must be addressable by its label');
-      expect(prefs.getString('room_list_filter'), 'groups');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
+        expect(
+          await tapChipBySemantics(tester, 'Groups'),
+          isTrue,
+          reason: 'the Groups chip must be addressable by its label',
+        );
+        expect(prefs.getString('room_list_filter'), 'groups');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsNothing);
 
-      expect(await tapChipBySemantics(tester, 'All'), isTrue,
-          reason: 'the All chip must be addressable by its label');
-      expect(prefs.getString('room_list_filter'), 'all');
-      expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
-      handle.dispose();
-    });
+        expect(
+          await tapChipBySemantics(tester, 'All'),
+          isTrue,
+          reason: 'the All chip must be addressable by its label',
+        );
+        expect(prefs.getString('room_list_filter'), 'all');
+        expect(find.bySemanticsLabel(RegExp('Alpha DM')), findsOneWidget);
+        handle.dispose();
+      },
+    );
   });
 }

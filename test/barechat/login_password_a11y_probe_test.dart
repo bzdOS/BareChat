@@ -128,14 +128,14 @@ void printFields(WidgetTester tester, String tag) {
   for (final n in all) {
     final d = n.getSemanticsData();
     if (d.label.isEmpty &&
-        (d.hasAction(SemanticsAction.tap) || d.hasAction(SemanticsAction.focus))) {
+        (d.hasAction(SemanticsAction.tap) ||
+            d.hasAction(SemanticsAction.focus))) {
       // ignore: avoid_print
       print(
         '  NAF id=${n.id} flags=[${flagsOf(d)}] actions=[${actionsOf(d)}] '
         'value="${d.value}"',
       );
-}
-
+    }
   }
   // ignore: avoid_print
   print('=== BCLOGIN-A11Y-PROBE-END ($tag) ===');
@@ -210,32 +210,33 @@ void main() {
   }
 
   for (final size in [const Size(400, 800), const Size(400, 1600)]) {
-    testWidgets('PROBE tap ${size.width}x${size.height}: does a tap move focus', (
-      tester,
-    ) async {
-      probeSize = size;
-      dpr = 1.0;
-      await pumpLogin(tester);
-      // ignore: avoid_print
-      print('--- tap probe at ${size.width}x${size.height} ---');
-      for (final key in const [
-        'login_homeserver_field',
-        'login_username_field',
-        'login_password_field',
-      ]) {
-        final f = find.byKey(ValueKey(key));
-        final rect = tester.getRect(f);
-        final inView = rect.top >= 0 && rect.bottom <= size.height;
+    testWidgets(
+      'PROBE tap ${size.width}x${size.height}: does a tap move focus',
+      (tester) async {
+        probeSize = size;
+        dpr = 1.0;
+        await pumpLogin(tester);
         // ignore: avoid_print
-        print(
-          '$key rect=$rect onScreen=$inView focusBefore='
-          '${await focusState(tester)}',
-        );
-        await tester.tapAt(rect.center);
-        await tester.pumpAndSettle();
-        // ignore: avoid_print
-        print('   after tapAt -> focus=${await focusState(tester)}');
-      }
-    });
+        print('--- tap probe at ${size.width}x${size.height} ---');
+        for (final key in const [
+          'login_homeserver_field',
+          'login_username_field',
+          'login_password_field',
+        ]) {
+          final f = find.byKey(ValueKey(key));
+          final rect = tester.getRect(f);
+          final inView = rect.top >= 0 && rect.bottom <= size.height;
+          // ignore: avoid_print
+          print(
+            '$key rect=$rect onScreen=$inView focusBefore='
+            '${await focusState(tester)}',
+          );
+          await tester.tapAt(rect.center);
+          await tester.pumpAndSettle();
+          // ignore: avoid_print
+          print('   after tapAt -> focus=${await focusState(tester)}');
+        }
+      },
+    );
   }
 }

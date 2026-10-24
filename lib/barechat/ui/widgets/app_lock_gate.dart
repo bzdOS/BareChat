@@ -29,7 +29,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   late bool _locked;
 
   bool get _shouldLock =>
-      PlatformInfos.supportsAppLock && AppState().appLockEnabled && BareChatBackend().isLoggedIn;
+      PlatformInfos.supportsAppLock &&
+      AppState().appLockEnabled &&
+      BareChatBackend().isLoggedIn;
 
   @override
   void initState() {

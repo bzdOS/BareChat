@@ -24,6 +24,10 @@
 
 set -euo pipefail
 
+# Ensure cargo/rustup are discoverable on nodes where they live outside the
+# default PATH.
+export PATH="${HOME}/.cargo/bin:${PATH}"
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CRATE_DIR="$REPO_ROOT/native/barechat_core"
 LIB="$CRATE_DIR/target/debug/libbarechat_core.so"
@@ -38,10 +42,18 @@ if [ -f "$LIB" ] && [ -z "${FORCE_REBUILD:-}" ]; then
 fi
 
 if ! command -v cargo > /dev/null 2>&1; then
+    CACHE_LIB="${BARECHAT_CORE_CACHE:-}"
+    if [ -n "$CACHE_LIB" ] && [ -f "$CACHE_LIB" ]; then
+        mkdir -p "$(dirname "$LIB")"
+        cp "$CACHE_LIB" "$LIB"
+        say "copied core library from BARECHAT_CORE_CACHE"
+        say "now run: flutter test"
+        exit 0
+    fi
     say "ERROR: cargo not found on PATH." >&2
     say "The native crate is built by cargo; without it the Dart suite cannot" >&2
-    say "load the core library at all. Install rustup/cargo, or export" >&2
-    say 'PATH="$HOME/.cargo/bin:$PATH" and run again.' >&2
+    say "load the core library at all. Install rustup/cargo, or set" >&2
+    say "BARECHAT_CORE_CACHE to a pre-built libbarechat_core.so and run again." >&2
     exit 1
 fi
 

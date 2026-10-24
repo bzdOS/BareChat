@@ -10,22 +10,28 @@ void main() {
   // covers: REQ-MEDIA-004
   group('BCImagePreview tap-to-close (REQ-MEDIA-004)', () {
     testWidgets('tapping the viewer background pops the route', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: Center(
-              child: ElevatedButton(
-                child: const Text('open'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-                )),
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  child: const Text('open'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const BCImagePreview(
+                        imageUrl: 'https://example.invalid/photo.jpg',
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ));
+      );
       // Localizations gates the whole subtree on L10n's deferred load
       // resolving — settle once before interacting so 'open' has actually
       // rendered.
@@ -58,11 +64,15 @@ void main() {
     testWidgets('the zoom/save/copy AppBar actions still work alongside the '
         'background tap (a tap on them must not also close the viewer via '
         'the background GestureDetector)', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCImagePreview(
+            imageUrl: 'https://example.invalid/photo.jpg',
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Zoom in'));
@@ -84,11 +94,15 @@ void main() {
     testWidgets('with motion enabled, a bare pump (zero elapsed time) has '
         'not reached the target zoom yet — the 200ms animation is still in '
         'flight', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCImagePreview(
+            imageUrl: 'https://example.invalid/photo.jpg',
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       final before = currentTransform(tester).clone();
 
@@ -114,14 +128,18 @@ void main() {
     testWidgets('with reduce-motion on, a single bare pump already shows the '
         'target zoom — the AnimationController run is skipped entirely, not '
         'merely shortened', (tester) async {
-      await tester.pumpWidget(MediaQuery(
-        data: const MediaQueryData(disableAnimations: true),
-        child: MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCImagePreview(
+              imageUrl: 'https://example.invalid/photo.jpg',
+            ),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       final before = currentTransform(tester).clone();
 
@@ -131,7 +149,8 @@ void main() {
       expect(
         currentTransform(tester),
         isNot(before),
-        reason: 'reduce motion should apply the target zoom immediately, '
+        reason:
+            'reduce motion should apply the target zoom immediately, '
             'not wait out the (skipped) animation',
       );
 
@@ -163,69 +182,104 @@ void main() {
       await tester.tap(target, warnIfMissed: false);
     }
 
-    testWidgets('double-tapping the image zooms in (animated), and does not close the viewer', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-      ));
-      await tester.pumpAndSettle();
-      expect(scaleOf(tester), 1.0);
+    testWidgets(
+      'double-tapping the image zooms in (animated), and does not close the viewer',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCImagePreview(
+              imageUrl: 'https://example.invalid/photo.jpg',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(scaleOf(tester), 1.0);
 
-      await doubleTap(tester, find.byType(BCImagePreview));
-      // Let the 200ms zoom tween run to completion.
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+        await doubleTap(tester, find.byType(BCImagePreview));
+        // Let the 200ms zoom tween run to completion.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.byType(BCImagePreview), findsOneWidget,
-          reason: 'a double-tap must zoom in, not close the viewer like a single tap does');
-      expect(scaleOf(tester), greaterThan(1.5));
-    });
+        expect(
+          find.byType(BCImagePreview),
+          findsOneWidget,
+          reason:
+              'a double-tap must zoom in, not close the viewer like a single tap does',
+        );
+        expect(scaleOf(tester), greaterThan(1.5));
+      },
+    );
 
-    testWidgets('double-tapping again while already zoomed in resets back to 1.0x', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-      ));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'double-tapping again while already zoomed in resets back to 1.0x',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCImagePreview(
+              imageUrl: 'https://example.invalid/photo.jpg',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await doubleTap(tester, find.byType(BCImagePreview));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(scaleOf(tester), greaterThan(1.5));
+        await doubleTap(tester, find.byType(BCImagePreview));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(scaleOf(tester), greaterThan(1.5));
 
-      await doubleTap(tester, find.byType(BCImagePreview));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(scaleOf(tester), closeTo(1.0, 0.01));
-    });
+        await doubleTap(tester, find.byType(BCImagePreview));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(scaleOf(tester), closeTo(1.0, 0.01));
+      },
+    );
 
-    testWidgets('opening the viewer with initialZoom animates straight into a zoomed-in view, '
-        'with no double-tap needed — the "double-tap a thumbnail in the timeline" entry point', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg', initialZoom: true),
-      ));
-      await tester.pumpAndSettle(); // resolve L10n's deferred load before the widget builds
-      await tester.pump(); // build + the addPostFrameCallback that kicks off the zoom
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
+    testWidgets(
+      'opening the viewer with initialZoom animates straight into a zoomed-in view, '
+      'with no double-tap needed — the "double-tap a thumbnail in the timeline" entry point',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCImagePreview(
+              imageUrl: 'https://example.invalid/photo.jpg',
+              initialZoom: true,
+            ),
+          ),
+        );
+        await tester
+            .pumpAndSettle(); // resolve L10n's deferred load before the widget builds
+        await tester
+            .pump(); // build + the addPostFrameCallback that kicks off the zoom
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
 
-      expect(scaleOf(tester), greaterThan(1.5));
-    });
+        expect(scaleOf(tester), greaterThan(1.5));
+      },
+    );
 
-    testWidgets('without initialZoom, opening the viewer stays at 1.0x (no unwanted auto-zoom)', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-      ));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 250));
-      expect(scaleOf(tester), 1.0);
-    });
+    testWidgets(
+      'without initialZoom, opening the viewer stays at 1.0x (no unwanted auto-zoom)',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCImagePreview(
+              imageUrl: 'https://example.invalid/photo.jpg',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(scaleOf(tester), 1.0);
+      },
+    );
   });
 
   // REQ-PLAT-033 (tablet layout follow-up sweep): the AppBar's zoom/save/copy
@@ -236,22 +290,29 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCImagePreview(imageUrl: 'https://example.invalid/photo.jpg'),
-        ));
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: const BCImagePreview(
+                imageUrl: 'https://example.invalid/photo.jpg',
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.byType(BCImagePreview), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.byType(BCImagePreview), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 }

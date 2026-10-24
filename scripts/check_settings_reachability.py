@@ -147,18 +147,60 @@ def dart_sources() -> list:
 READ_RE = re.compile(r"\.(?:boolOf|doubleOf|stringOf)\('([a-zA-Z0-9_]+)'\)")
 WRITE_RE = re.compile(r"\.(?:setBool|setDouble|setString)\('([a-zA-Z0-9_]+)'")
 
+# The trap this checker walked into, and the rule that closes it. A setting
+# whose only write sits in `void _passthrough(bool v) => App.setBool('k', v);`
+# looked user-controllable forever: the literal key is right there in a UI
+# file, so the line counted as a control. It is not a control -- nothing calls
+# the helper, so nothing the user can touch reaches the write. That is the same
+# shape check_backend_reachability.py calls out in its docstring ("a forwarder
+# is not a consumer; X() => _backend!.X() looks like a call and is not one"),
+# and it was the one direction of THIS check that had no answer to it.
+#
+# Two forms are recognised, both cheap and both erring toward reporting: an
+# arrow body that relays the call, and a call that appears nowhere but in the
+# body of a private helper the tree never mentions again. What this still
+# cannot see is a call graph through public helpers or callbacks -- stated
+# here rather than pretended away, because a blind spot written down can be
+# judged and one left implicit cannot.
+ARROW_BODY = re.compile(r'(\w+)\s*\([^)]*\)\s*(?:async\s*)?=>')
+PRIV_CALL = re.compile(r'\b(_[A-Za-z0-9_]+)\s*\(')
+
+
+def uncalled_private_helpers() -> set:
+    """Private helpers mentioned exactly once across the tree: the definition."""
+    seen = {}
+    for path in dart_sources():
+        with open(path) as fh:
+            for line in fh:
+                for m in PRIV_CALL.finditer(line):
+                    seen.setdefault(m.group(1), []).append(line)
+    return {name for name, lines in seen.items() if len(lines) == 1}
+
 
 def scan() -> tuple:
+    orphans = uncalled_private_helpers()
     reads, writes = {}, {}
     for path in dart_sources():
         with open(path) as fh:
             for lineno, line in enumerate(fh, 1):
+                if _is_forwarder_body(line, orphans):
+                    continue
                 rel = os.path.relpath(path, ROOT)
                 for m in READ_RE.finditer(line):
                     reads.setdefault(m.group(1), []).append(f'{rel}:{lineno}')
                 for m in WRITE_RE.finditer(line):
                     writes.setdefault(m.group(1), []).append(f'{rel}:{lineno}')
     return reads, writes
+
+
+def _is_forwarder_body(line: str, orphans: set) -> bool:
+    """True when this line only relays a call from a helper nothing reaches."""
+    if '=>' not in line:
+        return False
+    if not (READ_RE.search(line) or WRITE_RE.search(line)):
+        return False
+    m = ARROW_BODY.search(line)
+    return m is not None and m.group(1) in orphans
 
 
 def main() -> int:

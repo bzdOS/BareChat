@@ -252,52 +252,61 @@ class _StoryAvatarSlot extends StatelessWidget {
       // Semantics(label: ...) (same text as the outer label, left in place
       // unchanged rather than removed as dead weight) and the plain
       // caption Text below it don't duplicate into this node's label.
-      child: Semantics(button: true, label: label, child: Material(type: MaterialType.transparency, child: InkWell(
-        onTap: onTap,
-        child: ExcludeSemantics(child: SizedBox(
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                label: label,
-                child: Container(
-                  key: const Key('story-ring'),
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: storyRingDecoration(
-                    colorScheme,
-                    author.hasUnseen,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                    ),
-                    child: BCAvatar(
-                      radius: radius,
-                      avatarUrl: author.avatarUrl,
-                      name: author.label,
-                      resolveMxc: BareChatBackend().resolveMxc,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: ExcludeSemantics(
+              child: SizedBox(
                 width: width,
-                child: Text(
-                  author.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      label: label,
+                      child: Container(
+                        key: const Key('story-ring'),
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: storyRingDecoration(
+                          colorScheme,
+                          author.hasUnseen,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Theme.of(context).scaffoldBackgroundColor,
+                          ),
+                          child: BCAvatar(
+                            radius: radius,
+                            avatarUrl: author.avatarUrl,
+                            name: author.label,
+                            resolveMxc: BareChatBackend().resolveMxc,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: width,
+                      child: Text(
+                        author.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        )),
-      ))),
+        ),
+      ),
     );
   }
 }
@@ -320,42 +329,51 @@ class _AddStorySlot extends StatelessWidget {
       // and Enter/Space-activatable by default; the icon/label column is
       // excluded from semantics so its own inner Semantics(label: ...) and
       // the plain caption Text don't duplicate into this node's label.
-      child: Semantics(button: true, label: 'Add your story', child: Material(type: MaterialType.transparency, child: InkWell(
-        onTap: onTap,
-        child: ExcludeSemantics(child: SizedBox(
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                label: 'Add your story',
-                child: Container(
-                  key: const Key('add-story-slot'),
-                  width: radius * 2,
-                  height: radius * 2,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: colorScheme.surfaceContainerHighest,
-                    border: Border.all(color: colorScheme.outlineVariant),
-                  ),
-                  child: Icon(Icons.add, color: colorScheme.primary),
-                ),
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
+      child: Semantics(
+        button: true,
+        label: 'Add your story',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: ExcludeSemantics(
+              child: SizedBox(
                 width: width,
-                child: Text(
-                  L10n.of(context).storiesBarYourStory,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.labelSmall,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Semantics(
+                      label: 'Add your story',
+                      child: Container(
+                        key: const Key('add-story-slot'),
+                        width: radius * 2,
+                        height: radius * 2,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colorScheme.surfaceContainerHighest,
+                          border: Border.all(color: colorScheme.outlineVariant),
+                        ),
+                        child: Icon(Icons.add, color: colorScheme.primary),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: width,
+                      child: Text(
+                        L10n.of(context).storiesBarYourStory,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
-        )),
-      ))),
+        ),
+      ),
     );
   }
 }

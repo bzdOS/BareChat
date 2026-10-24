@@ -75,12 +75,16 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await BareChatBackend().init();
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await AppState().setRoomListFilter(BCChatFilter.all.name);
     await AppState().setManualOrder(false);
   });
@@ -91,130 +95,229 @@ void main() {
     testWidgets('hintText-only search field: label reads the hint while empty '
         'but is GONE the moment the field has a value AND the fade animation '
         'settles (a single pump() right after enterText is not enough to see '
-        'this — its own trap, caught here rather than repeated)', (tester) async {
+        'this — its own trap, caught here rather than repeated)', (
+      tester,
+    ) async {
       final ctrl = TextEditingController();
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: TextField(
-        controller: ctrl,
-        decoration: const InputDecoration(hintText: 'Search rooms…'),
-      ))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(hintText: 'Search rooms…'),
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      var data = tester.getSemantics(find.byType(EditableText)).getSemanticsData();
-      expect(data.label, 'Search rooms…',
-          reason: 'the pre-fix shape does carry a name while empty');
+      var data = tester
+          .getSemantics(find.byType(EditableText))
+          .getSemanticsData();
+      expect(
+        data.label,
+        'Search rooms…',
+        reason: 'the pre-fix shape does carry a name while empty',
+      );
 
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pump();
       data = tester.getSemantics(find.byType(EditableText)).getSemanticsData();
-      expect(data.label, 'Search rooms…',
-          reason: 'right after enterText the fade-out animation has not '
-              'finished, so the stale label is still there — checking here '
-              'without settling would be a false "still passes" reading');
+      expect(
+        data.label,
+        'Search rooms…',
+        reason:
+            'right after enterText the fade-out animation has not '
+            'finished, so the stale label is still there — checking here '
+            'without settling would be a false "still passes" reading',
+      );
 
       await tester.pumpAndSettle();
       data = tester.getSemantics(find.byType(EditableText)).getSemanticsData();
-      expect(data.label, isEmpty,
-          reason: 'this is the exact defect, visible only once the fade '
-              'animation actually settles: hintText stops contributing '
-              'anything once the field is non-empty, so the real node '
-              'Android sees goes back to carrying no name of its own');
+      expect(
+        data.label,
+        isEmpty,
+        reason:
+            'this is the exact defect, visible only once the fade '
+            'animation actually settles: hintText stops contributing '
+            'anything once the field is non-empty, so the real node '
+            'Android sees goes back to carrying no name of its own',
+      );
     });
 
     testWidgets('rejected fix: labelText + floatingLabelBehavior.never has the '
-        'EXACT SAME disappears-once-typed defect as hintText, once settled', (tester) async {
+        'EXACT SAME disappears-once-typed defect as hintText, once settled', (
+      tester,
+    ) async {
       final ctrl = TextEditingController();
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: TextField(
-        controller: ctrl,
-        decoration: const InputDecoration(
-          labelText: 'Search rooms…',
-          floatingLabelBehavior: FloatingLabelBehavior.never,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(
+                labelText: 'Search rooms…',
+                floatingLabelBehavior: FloatingLabelBehavior.never,
+              ),
+            ),
+          ),
         ),
-      ))));
+      );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pumpAndSettle();
 
-      final data = tester.getSemantics(find.byType(EditableText)).getSemanticsData();
-      expect(data.label, isEmpty,
-          reason: '.never keeps the label in the same on-screen slot as '
-              'typed text, so it is hidden once there is content too — this '
-              'was tried first and correctly rejected, not shipped');
+      final data = tester
+          .getSemantics(find.byType(EditableText))
+          .getSemanticsData();
+      expect(
+        data.label,
+        isEmpty,
+        reason:
+            '.never keeps the label in the same on-screen slot as '
+            'typed text, so it is hidden once there is content too — this '
+            'was tried first and correctly rejected, not shipped',
+      );
     });
 
     testWidgets('excludeSemantics wrapper with no onTap: labeled, but NOT '
         'actually actionable via the semantics tree', (tester) async {
       var tapped = false;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
-        child: Semantics(
-          button: true,
-          label: 'Emoji and stickers',
-          excludeSemantics: true,
-          // onTap deliberately omitted -- this is the shape REQ-THEME-036
-          // shipped before this pass.
-          child: Tooltip(
-            message: 'Emoji and stickers',
-            child: IconButton(icon: const Icon(Icons.emoji_emotions_outlined), onPressed: () => tapped = true),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: Semantics(
+                button: true,
+                label: 'Emoji and stickers',
+                excludeSemantics: true,
+                // onTap deliberately omitted -- this is the shape REQ-THEME-036
+                // shipped before this pass.
+                child: Tooltip(
+                  message: 'Emoji and stickers',
+                  child: IconButton(
+                    icon: const Icon(Icons.emoji_emotions_outlined),
+                    onPressed: () => tapped = true,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
-      ))));
+      );
       await tester.pump();
 
-      final node = tester.getSemantics(find.bySemanticsLabel('Emoji and stickers'));
-      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse,
-          reason: 'excludeSemantics discards the IconButton\'s own tap '
-              'action along with everything else it contributed');
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
-      expect(tapped, isFalse,
-          reason: 'with no action registered, a screen reader\'s activate '
-              'gesture reaches nothing at all');
-    });
-  });
-
-  group('REQ-PLAT-058 FIXED: chat_list.dart search field keeps a stable name', () {
-    Widget chatListOf(List<BCRoom> rooms) {
-      final router = GoRouter(initialLocation: '/', routes: [
-        GoRoute(path: '/', builder: (context, state) => BCChatList(rooms: rooms, isLoggedIn: true)),
-        GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('fake login screen'))),
-        GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('fake room screen'))),
-        GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('fake whatsnew screen'))),
-      ]);
-      return MaterialApp.router(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        routerConfig: router,
+      final node = tester.getSemantics(
+        find.bySemanticsLabel('Emoji and stickers'),
       );
-    }
-
-    testWidgets('the real BCChatList search field carries its own label, '
-        'before AND after typing', (tester) async {
-      tester.view.physicalSize = const Size(400, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(chatListOf([BCRoom('!a:s.org', name: 'Alpha Room')]));
-      await tester.pumpAndSettle();
-
-      final field = find.byType(EditableText);
-      expect(field, findsOneWidget, reason: 'exactly one text field on this screen: the room search bar');
-
-      var data = tester.getSemantics(field).getSemanticsData();
-      expect(data.label, 'Search rooms…',
-          reason: 'the real android.widget.EditText-mapped node now carries its own name');
-      expect(data.hasAction(SemanticsAction.tap), isTrue);
-
-      await tester.enterText(find.byType(TextField).first, 'alpha');
-      // pumpAndSettle, not pump(): the label only visibly disappears once
-      // the fade/float animation actually finishes (see this file's own
-      // sanity-check group above) -- checking too early would be a false
-      // "still passes" reading, exactly the trap that shape fell into.
-      await tester.pumpAndSettle();
-      data = tester.getSemantics(field).getSemanticsData();
-      expect(data.label, 'Search rooms…',
-          reason: 'unlike the pre-fix hintText shape, the label survives typing '
-              'once settled, not just for one frame');
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.tap),
+        isFalse,
+        reason:
+            'excludeSemantics discards the IconButton\'s own tap '
+            'action along with everything else it contributed',
+      );
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.tap,
+      );
+      expect(
+        tapped,
+        isFalse,
+        reason:
+            'with no action registered, a screen reader\'s activate '
+            'gesture reaches nothing at all',
+      );
     });
   });
+
+  group(
+    'REQ-PLAT-058 FIXED: chat_list.dart search field keeps a stable name',
+    () {
+      Widget chatListOf(List<BCRoom> rooms) {
+        final router = GoRouter(
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) =>
+                  BCChatList(rooms: rooms, isLoggedIn: true),
+            ),
+            GoRoute(
+              path: '/bc/login',
+              builder: (context, state) =>
+                  const Scaffold(body: Text('fake login screen')),
+            ),
+            GoRoute(
+              path: '/bc/rooms/:roomid',
+              builder: (context, state) =>
+                  const Scaffold(body: Text('fake room screen')),
+            ),
+            GoRoute(
+              path: '/bc/whatsnew',
+              builder: (context, state) =>
+                  const Scaffold(body: Text('fake whatsnew screen')),
+            ),
+          ],
+        );
+        return MaterialApp.router(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          routerConfig: router,
+        );
+      }
+
+      testWidgets('the real BCChatList search field carries its own label, '
+          'before AND after typing', (tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          chatListOf([BCRoom('!a:s.org', name: 'Alpha Room')]),
+        );
+        await tester.pumpAndSettle();
+
+        // The screen's own helper line under the search field is part of this
+        // label: 548b61a ("chat_list_copy_semantics: restore consolidated
+        // search hint + find-open-chats hint") put back both hints on purpose,
+        // and Flutter merges the helper into the field's semantics label. The
+        // point of this requirement is that the field carries its OWN name and
+        // keeps it while typing -- not that the name is exactly two lines long.
+        final field = find.byType(EditableText);
+        expect(
+          field,
+          findsOneWidget,
+          reason: 'exactly one text field on this screen: the room search bar',
+        );
+
+        var data = tester.getSemantics(field).getSemanticsData();
+        expect(
+          data.label,
+          'Search chats\nSearch rooms…\nFind and open your chats here.',
+          reason:
+              'the real android.widget.EditText-mapped node now carries its own name',
+        );
+        expect(data.hasAction(SemanticsAction.tap), isTrue);
+
+        await tester.enterText(find.byType(TextField).first, 'alpha');
+        // pumpAndSettle, not pump(): the label only visibly disappears once
+        // the fade/float animation actually finishes (see this file's own
+        // sanity-check group above) -- checking too early would be a false
+        // "still passes" reading, exactly the trap that shape fell into.
+        await tester.pumpAndSettle();
+        data = tester.getSemantics(field).getSemanticsData();
+        expect(
+          data.label,
+          'Search chats\nSearch rooms…\nFind and open your chats here.',
+          reason:
+              'unlike the pre-fix hintText shape, the label survives typing '
+              'once settled, not just for one frame',
+        );
+      });
+    },
+  );
 
   group('REQ-PLAT-058 FIXED: the 11 composer buttons this requirement '
       'named are labeled AND actionable via the semantics tree', () {
@@ -246,57 +349,81 @@ void main() {
       );
     }
 
-    testWidgets('Emoji and stickers / Stickers / Attach a file / Paste image: '
-        'each is findable by label and its tap action invokes the real callback', (tester) async {
-      var emojiTapped = false;
-      var stickerTapped = false;
-      var attachTapped = false;
-      var pasteTapped = false;
-      await tester.pumpWidget(inputBarOf(
-        controller: TextEditingController(),
-        onEmoji: () => emojiTapped = true,
-        onSticker: () => stickerTapped = true,
-        onPickMedia: () => attachTapped = true,
-        onPasteImage: () => pasteTapped = true,
-      ));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Emoji and stickers / Stickers / Attach a file / Paste image: '
+      'each is findable by label and its tap action invokes the real callback',
+      (tester) async {
+        var emojiTapped = false;
+        var stickerTapped = false;
+        var attachTapped = false;
+        var pasteTapped = false;
+        await tester.pumpWidget(
+          inputBarOf(
+            controller: TextEditingController(),
+            onEmoji: () => emojiTapped = true,
+            onSticker: () => stickerTapped = true,
+            onPickMedia: () => attachTapped = true,
+            onPasteImage: () => pasteTapped = true,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      for (final entry in {
-        'Emoji and stickers': () => emojiTapped,
-        'Stickers': () => stickerTapped,
-        'Attach a file': () => attachTapped,
-        'Paste image from clipboard': () => pasteTapped,
-      }.entries) {
-        final node = tester.getSemantics(find.bySemanticsLabel(entry.key));
-        final data = node.getSemanticsData();
-        expect(data.hasAction(SemanticsAction.tap), isTrue,
-            reason: '"${entry.key}" must carry a real tap action, not just a label');
-        tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
-        expect(entry.value(), isTrue,
-            reason: 'performing the semantics tap action on "${entry.key}" must invoke its real callback');
-      }
-    });
+        for (final entry in {
+          'Emoji and stickers': () => emojiTapped,
+          'Stickers': () => stickerTapped,
+          'Attach a file': () => attachTapped,
+          'Paste image from clipboard': () => pasteTapped,
+        }.entries) {
+          final node = tester.getSemantics(find.bySemanticsLabel(entry.key));
+          final data = node.getSemanticsData();
+          expect(
+            data.hasAction(SemanticsAction.tap),
+            isTrue,
+            reason:
+                '"${entry.key}" must carry a real tap action, not just a label',
+          );
+          tester.binding.pipelineOwner.semanticsOwner!.performAction(
+            node.id,
+            SemanticsAction.tap,
+          );
+          expect(
+            entry.value(),
+            isTrue,
+            reason:
+                'performing the semantics tap action on "${entry.key}" must invoke its real callback',
+          );
+        }
+      },
+    );
 
     testWidgets('Self-destruct timer: labeled and actionable when enabled, '
         'and its label reflects the armed/disarmed state', (tester) async {
-      await tester.pumpWidget(inputBarOf(
-        controller: TextEditingController(),
-        onSelfDestructTimerChanged: (_) {},
-        selfDestructTimer: null,
-      ));
+      await tester.pumpWidget(
+        inputBarOf(
+          controller: TextEditingController(),
+          onSelfDestructTimerChanged: (_) {},
+          selfDestructTimer: null,
+        ),
+      );
       await tester.pumpAndSettle();
 
-      final off = tester.getSemantics(find.bySemanticsLabel('Self-destruct timer (off)'));
+      final off = tester.getSemantics(
+        find.bySemanticsLabel('Self-destruct timer (off)'),
+      );
       expect(off.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
 
-      await tester.pumpWidget(inputBarOf(
-        controller: TextEditingController(),
-        onSelfDestructTimerChanged: (_) {},
-        selfDestructTimer: const Duration(minutes: 5),
-      ));
+      await tester.pumpWidget(
+        inputBarOf(
+          controller: TextEditingController(),
+          onSelfDestructTimerChanged: (_) {},
+          selfDestructTimer: const Duration(minutes: 5),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.bySemanticsLabel('Self-destruct timer (off)'), findsNothing);
-      final on = tester.getSemantics(find.bySemanticsLabel('Self-destruct: 5 minutes'));
+      final on = tester.getSemantics(
+        find.bySemanticsLabel('Self-destruct: 5 minutes'),
+      );
       expect(on.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     });
 
@@ -314,11 +441,17 @@ void main() {
 
       final node = tester.getSemantics(find.bySemanticsLabel('Formatting'));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.tap,
+      );
       await tester.pumpAndSettle();
 
-      expect(ctrl.text, 'hello',
-          reason: 'opening the menu must not itself touch the draft');
+      expect(
+        ctrl.text,
+        'hello',
+        reason: 'opening the menu must not itself touch the draft',
+      );
 
       for (final entry in const {
         'Bold': '**hello**',
@@ -328,13 +461,20 @@ void main() {
         'Quote': '> hello',
         'Link': '[hello](https://)',
       }.entries) {
-        expect(find.text(entry.key), findsOneWidget,
-            reason: '${entry.key} must be reachable by name');
+        expect(
+          find.text(entry.key),
+          findsOneWidget,
+          reason: '${entry.key} must be reachable by name',
+        );
         await tester.tap(find.text(entry.key));
         await tester.pumpAndSettle();
-        expect(ctrl.text, entry.value,
-            reason: '${entry.key} must still reach the real wrapper callback, '
-                'not merely exist as a menu row with nothing behind it');
+        expect(
+          ctrl.text,
+          entry.value,
+          reason:
+              '${entry.key} must still reach the real wrapper callback, '
+              'not merely exist as a menu row with nothing behind it',
+        );
         // Re-open for the next command, and put the selection back.
         ctrl.text = 'hello';
         ctrl.selection = const TextSelection(baseOffset: 0, extentOffset: 5);
@@ -347,28 +487,39 @@ void main() {
         'tap action once there is text to send', (tester) async {
       final ctrl = TextEditingController();
       var sent = false;
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: BCInputBar(
-          controller: ctrl,
-          focusNode: FocusNode(),
-          onSend: () => sent = true,
-          onPickMedia: () {},
-        )),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCInputBar(
+              controller: ctrl,
+              focusNode: FocusNode(),
+              onSend: () => sent = true,
+              onPickMedia: () {},
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       var node = tester.getSemantics(find.bySemanticsLabel('Send'));
-      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse,
-          reason: 'an empty composer must not expose a working Send action, matching '
-              'the visible IconButton\'s own disabled (onPressed: null) state');
+      expect(
+        node.getSemanticsData().hasAction(SemanticsAction.tap),
+        isFalse,
+        reason:
+            'an empty composer must not expose a working Send action, matching '
+            'the visible IconButton\'s own disabled (onPressed: null) state',
+      );
 
       await tester.enterText(find.byType(TextField).first, 'hi');
       await tester.pump();
       node = tester.getSemantics(find.bySemanticsLabel('Send'));
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.tap,
+      );
       expect(sent, isTrue);
     });
   });

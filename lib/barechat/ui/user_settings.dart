@@ -39,11 +39,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
   bool _saving = false;
   bool _uploading = false;
   bool _biometricAvailable = false;
+
   /// REQ-ROOM-025: true while an export-session file write is in flight.
   bool _exportSessionBusy = false;
   String? _displayName;
   String? _avatarUrl;
   String? _error;
+
   /// REQ-MISC-030: true when [_load]'s `getOwnDisplayName()` call failed.
   /// Distinct from `_displayName == null`, which also holds when the fetch
   /// genuinely succeeded and the user simply has no display name set --
@@ -51,6 +53,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// field is editable and saves whatever is typed, so a blank field read
   /// as "no name" risks the user overwriting a real server-side name.
   bool _displayNameFetchFailed = false;
+
   /// True when that failure was a TIMEOUT rather than a refusal or a missing
   /// endpoint. It changes only which sentence the field carries: "the server did
   /// not answer" is something the user can act on (try again, check the
@@ -204,13 +207,20 @@ class BCUserSettingsState extends State<BCUserSettings> {
     try {
       await _backend.setDisplayName(name);
       if (mounted) {
-        setState(() { _displayName = name; _saving = false; });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsDisplayNameUpdated)));
+        setState(() {
+          _displayName = name;
+          _saving = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsDisplayNameUpdated)),
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
       }
     }
   }
@@ -223,16 +233,24 @@ class BCUserSettingsState extends State<BCUserSettings> {
     setState(() => _uploading = true);
     try {
       final bytes = await xFile.readAsBytes();
-      final mxcUrl = await _backend.uploadMedia(bytes, 'image/jpeg', filename: xFile.name);
+      final mxcUrl = await _backend.uploadMedia(
+        bytes,
+        'image/jpeg',
+        filename: xFile.name,
+      );
       if (mxcUrl == null) throw Exception('Upload returned no URL');
       await _backend.setOwnAvatar(mxcUrl);
       if (mounted) {
         setState(() => _avatarUrl = mxcUrl);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsAvatarUpdated)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsAvatarUpdated)));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
       }
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -241,7 +259,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
 
   Future<void> _removeAvatar() async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.userSettingsRemoveAvatar,
       message: l10n.userSettingsRemoveAvatarConfirm,
       confirmLabel: l10n.remove,
@@ -252,11 +271,15 @@ class BCUserSettingsState extends State<BCUserSettings> {
       await _backend.setOwnAvatar('');
       if (mounted) {
         setState(() => _avatarUrl = null);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsAvatarRemoved)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsAvatarRemoved)));
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
       }
     }
   }
@@ -291,11 +314,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// dialog widget's own lifecycle (created in initState, disposed in
   /// dispose) sidesteps the race entirely — the same pattern BCInputDialog
   /// in widgets/dialogs.dart already uses.
-  Future<void> _editCustomField({String? existingKey, String? existingValue}) async {
+  Future<void> _editCustomField({
+    String? existingKey,
+    String? existingValue,
+  }) async {
     final l10n = L10n.of(context);
     final result = await showDialog<({String key, String value})>(
       context: context,
-      builder: (ctx) => _CustomFieldDialog(existingKey: existingKey, existingValue: existingValue),
+      builder: (ctx) => _CustomFieldDialog(
+        existingKey: existingKey,
+        existingValue: existingValue,
+      ),
     );
     if (result == null) return;
     final key = result.key;
@@ -303,24 +332,31 @@ class BCUserSettingsState extends State<BCUserSettings> {
     if (key.isEmpty || value.isEmpty) return;
     if (key == 'avatar_url' || key == 'displayname') {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(l10n.userSettingsFieldNameReserved),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsFieldNameReserved)),
+        );
       }
       return;
     }
     try {
       await _backend.setProfileField(key, value);
       await _loadCustomFields();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsProfileFieldSaved)));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsProfileFieldSaved)),
+        );
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
     }
   }
 
   Future<void> _deleteCustomField(String key) async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.userSettingsRemoveField,
       message: l10n.userSettingsRemoveFieldConfirm(key),
       confirmLabel: l10n.remove,
@@ -331,7 +367,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
       await _backend.deleteProfileField(key);
       await _loadCustomFields();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed('$e'))));
     }
   }
 
@@ -347,9 +386,18 @@ class BCUserSettingsState extends State<BCUserSettings> {
           children: [
             for (var i = 0; i < am.accounts.length; i++)
               ListTile(
-                leading: BCAvatar(radius: 16, name: am.accounts[i].userId.isEmpty ? null : am.accounts[i].userId[0]),
+                leading: BCAvatar(
+                  radius: 16,
+                  name: am.accounts[i].userId.isEmpty
+                      ? null
+                      : am.accounts[i].userId[0],
+                ),
                 title: Text(am.accounts[i].userId),
-                trailing: Icon(am.activeIndex == i ? Icons.check_circle : Icons.circle_outlined),
+                trailing: Icon(
+                  am.activeIndex == i
+                      ? Icons.check_circle
+                      : Icons.circle_outlined,
+                ),
                 onTap: () => Navigator.pop(ctx, i),
               ),
           ],
@@ -370,7 +418,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.userSettingsCouldNotSwitchAccount(friendlyError(e)))),
+          SnackBar(
+            content: Text(
+              l10n.userSettingsCouldNotSwitchAccount(friendlyError(e)),
+            ),
+          ),
         );
       }
       return;
@@ -381,7 +433,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
       if (mounted) context.go('/bc/login');
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsSwitchedAccount)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.userSettingsSwitchedAccount)));
   }
 
   /// REQ-ROOM-025: export this account's session (homeserver + user
@@ -400,17 +454,23 @@ class BCUserSettingsState extends State<BCUserSettings> {
     setState(() => _exportSessionBusy = true);
     try {
       final exportJson = await _backend.exportSession(passphrase);
-      final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/barechat_session_${DateTime.now().millisecondsSinceEpoch}.bcsession');
+      final dir =
+          await getDownloadsDirectory() ??
+          await getApplicationDocumentsDirectory();
+      final file = File(
+        '${dir.path}/barechat_session_${DateTime.now().millisecondsSinceEpoch}.bcsession',
+      );
       await file.writeAsString(exportJson);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(l10n.userSettingsSessionExported(file.path)),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsSessionExported(file.path))),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.exportFailedMessage('$e'))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.exportFailedMessage('$e'))));
       }
     } finally {
       if (mounted) setState(() => _exportSessionBusy = false);
@@ -439,39 +499,57 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 Text(l10n.userSettingsExportSessionExplanation),
                 const SizedBox(height: 12),
                 if (error != null) ...[
-                  Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 hideValueFromSemantics(
                   label: l10n.loginPassphraseLabel,
                   child: TextField(
-                  controller: passCtrl,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: l10n.loginPassphraseLabel, border: const OutlineInputBorder()),
+                    controller: passCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: l10n.loginPassphraseLabel,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 hideValueFromSemantics(
                   label: l10n.userSettingsConfirmPassphrase,
                   child: TextField(
-                  controller: confirmCtrl,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: l10n.userSettingsConfirmPassphrase, border: const OutlineInputBorder()),
+                    controller: confirmCtrl,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: l10n.userSettingsConfirmPassphrase,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(l10n.cancel)),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(l10n.cancel),
+            ),
             FilledButton(
               onPressed: () {
                 if (passCtrl.text.isEmpty) {
-                  setDialogState(() => error = l10n.userSettingsEnterAPassphrase);
+                  setDialogState(
+                    () => error = l10n.userSettingsEnterAPassphrase,
+                  );
                   return;
                 }
                 if (passCtrl.text != confirmCtrl.text) {
-                  setDialogState(() => error = l10n.userSettingsPassphrasesDoNotMatch);
+                  setDialogState(
+                    () => error = l10n.userSettingsPassphrasesDoNotMatch,
+                  );
                   return;
                 }
                 Navigator.of(dialogContext).pop(passCtrl.text);
@@ -486,8 +564,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
 
   Future<void> _logout() async {
     final l10n = L10n.of(context);
-    final account = _displayName ?? _backend.userId ?? l10n.userSettingsThisAccount;
-    final confirm = await confirmDialog(context,
+    final account =
+        _displayName ?? _backend.userId ?? l10n.userSettingsThisAccount;
+    final confirm = await confirmDialog(
+      context,
       title: l10n.logout,
       message: l10n.userSettingsLogoutConfirm(account),
       confirmLabel: l10n.logout,
@@ -524,8 +604,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
   /// complete `m.login.sso` at all).
   Future<void> _showDeleteAccountDialog() async {
     final l10n = L10n.of(context);
-    final account = _displayName ?? _backend.userId ?? l10n.userSettingsThisAccount;
-    final confirm = await confirmDialog(context,
+    final account =
+        _displayName ?? _backend.userId ?? l10n.userSettingsThisAccount;
+    final confirm = await confirmDialog(
+      context,
       title: l10n.deleteAccount,
       message: l10n.userSettingsDeleteAccountConfirm(account),
       confirmLabel: l10n.continueText,
@@ -545,7 +627,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
       info = await _backend.deactivateAccountUiaInfo();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e)))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e)))),
+        );
       }
       return;
     }
@@ -562,9 +646,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
       deleted = await _deleteAccountWithSsoFallback(info.session);
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(l10n.userSettingsAuthMethodNotSupported),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsAuthMethodNotSupported)),
+        );
       }
       return;
     }
@@ -598,17 +682,24 @@ class BCUserSettingsState extends State<BCUserSettings> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (error != null) ...[
-                Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
                 const SizedBox(height: 8),
               ],
               hideValueFromSemantics(
                 label: l10n.userSettingsCurrentPassword,
                 child: TextField(
-                controller: passwordCtrl,
-                obscureText: obscure,
-                enabled: !deleting,
-                autofillHints: const [AutofillHints.password],
-                decoration: InputDecoration(labelText: l10n.userSettingsCurrentPassword),
+                  controller: passwordCtrl,
+                  obscureText: obscure,
+                  enabled: !deleting,
+                  autofillHints: const [AutofillHints.password],
+                  decoration: InputDecoration(
+                    labelText: l10n.userSettingsCurrentPassword,
+                  ),
                 ),
               ),
               CheckboxListTile(
@@ -623,16 +714,22 @@ class BCUserSettingsState extends State<BCUserSettings> {
           ),
           actions: [
             TextButton(
-              onPressed: deleting ? null : () => Navigator.of(dialogContext).pop(false),
+              onPressed: deleting
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
               child: Text(l10n.cancel),
             ),
             FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              ),
               onPressed: deleting
                   ? null
                   : () async {
                       if (passwordCtrl.text.isEmpty) {
-                        setDialogState(() => error = l10n.userSettingsEnterYourPassword);
+                        setDialogState(
+                          () => error = l10n.userSettingsEnterYourPassword,
+                        );
                         return;
                       }
                       setDialogState(() {
@@ -651,7 +748,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       }
                     },
               child: deleting
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(l10n.deleteAccount),
             ),
           ],
@@ -676,7 +777,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
     final l10n = L10n.of(context);
     final accounts = AccountManager().accounts;
     final idx = AccountManager().activeIndex;
-    final homeserver = (idx >= 0 && idx < accounts.length) ? accounts[idx].homeserver : '';
+    final homeserver = (idx >= 0 && idx < accounts.length)
+        ? accounts[idx].homeserver
+        : '';
     if (homeserver.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -685,8 +788,12 @@ class BCUserSettingsState extends State<BCUserSettings> {
       }
       return false;
     }
-    final root = homeserver.endsWith('/') ? homeserver.substring(0, homeserver.length - 1) : homeserver;
-    final fallbackUrl = Uri.parse('$root/_matrix/client/v3/auth/m.login.sso/fallback/web?session=$session');
+    final root = homeserver.endsWith('/')
+        ? homeserver.substring(0, homeserver.length - 1)
+        : homeserver;
+    final fallbackUrl = Uri.parse(
+      '$root/_matrix/client/v3/auth/m.login.sso/fallback/web?session=$session',
+    );
 
     if (!mounted) return false;
     final proceed = await showDialog<bool>(
@@ -695,17 +802,25 @@ class BCUserSettingsState extends State<BCUserSettings> {
         title: Text(l10n.deleteAccount),
         content: Text(l10n.userSettingsSsoDeleteExplanation),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(l10n.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
           TextButton(
             onPressed: () async {
               if (await canLaunchUrl(fallbackUrl)) {
-                await launchUrl(fallbackUrl, mode: LaunchMode.externalApplication);
+                await launchUrl(
+                  fallbackUrl,
+                  mode: LaunchMode.externalApplication,
+                );
               }
             },
             child: Text(l10n.loginOpenInBrowser),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(l10n.continueText),
           ),
@@ -718,7 +833,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
       return true;
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e)))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsFailed(friendlyError(e)))),
+        );
       }
       return false;
     }
@@ -735,7 +852,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
         await AppState().setAppLockEnabled(true);
       }
     } else {
-      final confirm = await confirmDialog(context,
+      final confirm = await confirmDialog(
+        context,
         title: l10n.disableAppLock,
         message: l10n.userSettingsDisableAppLockConfirm,
         confirmLabel: l10n.userSettingsDisable,
@@ -752,8 +870,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
         // lock off, so silently leaving this uncaught would just hide a
         // real error and skip the setState below with no explanation.
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(l10n.userSettingsAppLockDisabledButPinError(friendlyError(e)))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                l10n.userSettingsAppLockDisabledButPinError(friendlyError(e)),
+              ),
+            ),
+          );
         }
       }
     }
@@ -764,7 +887,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
     final l10n = L10n.of(context);
     final saved = await context.push<bool>('/bc/settings/applock/setup');
     if (saved == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsPinUpdated)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.userSettingsPinUpdated)));
     }
   }
 
@@ -791,43 +916,53 @@ class BCUserSettingsState extends State<BCUserSettings> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (error != null) ...[
-                  Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 hideValueFromSemantics(
                   label: l10n.userSettingsCurrentPassword,
                   child: TextField(
-                  controller: oldCtrl,
-                  obscureText: obscure,
-                  enabled: !saving,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(labelText: l10n.userSettingsCurrentPassword),
+                    controller: oldCtrl,
+                    obscureText: obscure,
+                    enabled: !saving,
+                    autofillHints: const [AutofillHints.password],
+                    decoration: InputDecoration(
+                      labelText: l10n.userSettingsCurrentPassword,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 hideValueFromSemantics(
                   label: l10n.newPassword,
                   child: TextField(
-                  controller: newCtrl,
-                  obscureText: obscure,
-                  enabled: !saving,
-                  autofillHints: const [AutofillHints.newPassword],
-                  decoration: InputDecoration(labelText: l10n.newPassword),
+                    controller: newCtrl,
+                    obscureText: obscure,
+                    enabled: !saving,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration: InputDecoration(labelText: l10n.newPassword),
                   ),
                 ),
                 const SizedBox(height: 8),
                 hideValueFromSemantics(
                   label: l10n.loginConfirmNewPasswordLabel,
                   child: TextField(
-                  controller: confirmCtrl,
-                  obscureText: obscure,
-                  enabled: !saving,
-                  decoration: InputDecoration(labelText: l10n.loginConfirmNewPasswordLabel),
+                    controller: confirmCtrl,
+                    obscureText: obscure,
+                    enabled: !saving,
+                    decoration: InputDecoration(
+                      labelText: l10n.loginConfirmNewPasswordLabel,
+                    ),
                   ),
                 ),
                 CheckboxListTile(
                   value: !obscure,
-                  onChanged: (v) => setDialogState(() => obscure = !(v ?? false)),
+                  onChanged: (v) =>
+                      setDialogState(() => obscure = !(v ?? false)),
                   title: Text(l10n.userSettingsShowPasswords),
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
@@ -838,7 +973,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
           ),
           actions: [
             TextButton(
-              onPressed: saving ? null : () => Navigator.of(dialogContext).pop(),
+              onPressed: saving
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
               child: Text(l10n.cancel),
             ),
             FilledButton(
@@ -846,11 +983,15 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   ? null
                   : () async {
                       if (oldCtrl.text.isEmpty || newCtrl.text.isEmpty) {
-                        setDialogState(() => error = l10n.userSettingsFillInAllFields);
+                        setDialogState(
+                          () => error = l10n.userSettingsFillInAllFields,
+                        );
                         return;
                       }
                       if (newCtrl.text != confirmCtrl.text) {
-                        setDialogState(() => error = l10n.userSettingsNewPasswordsDontMatch);
+                        setDialogState(
+                          () => error = l10n.userSettingsNewPasswordsDontMatch,
+                        );
                         return;
                       }
                       setDialogState(() {
@@ -858,12 +999,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         error = null;
                       });
                       try {
-                        await _backend.changePassword(oldCtrl.text, newCtrl.text);
+                        await _backend.changePassword(
+                          oldCtrl.text,
+                          newCtrl.text,
+                        );
                         if (!dialogContext.mounted) return;
                         Navigator.of(dialogContext).pop();
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(l10n.userSettingsPasswordChanged)),
+                            SnackBar(
+                              content: Text(l10n.userSettingsPasswordChanged),
+                            ),
                           );
                         }
                       } catch (e) {
@@ -874,7 +1020,11 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       }
                     },
               child: saving
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(l10n.change),
             ),
           ],
@@ -897,109 +1047,247 @@ class BCUserSettingsState extends State<BCUserSettings> {
     final syncStatus = _backend.isInitialized
         ? 'ready'
         : !_backend.isAvailable
-            ? 'noBackend'
-            : 'connecting';
+        ? 'noBackend'
+        : 'connecting';
     final syncStatusLabel = syncStatus == 'ready'
         ? l10n.userSettingsSyncStatusReady
         : syncStatus == 'connecting'
-            ? l10n.userSettingsSyncStatusConnecting
-            : l10n.userSettingsSyncStatusNoBackend;
+        ? l10n.userSettingsSyncStatusConnecting
+        : l10n.userSettingsSyncStatusNoBackend;
     final accountCount = AccountManager().accounts.length;
 
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.account_box),
-            const SizedBox(width: 8),
-            Text(l10n.settings),
-          ],
-        )),
+        automaticallyImplyLeading: false,
+        leading: Semantics(
+          button: true,
+          label: l10n.close,
+          child: IconButton(
+            tooltip: l10n.close,
+            icon: const Icon(Icons.close),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        title: Semantics(
+          header: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.account_box),
+              const SizedBox(width: 8),
+              Text(l10n.settings),
+            ],
+          ),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(l10n.errorWithMessage(_error!)))
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  // Один стиль на всю страницу: подпись над содержимым,
-                  // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
-                  // _fullWidth ниже — иначе выравнивание приходит из дефолта
-                  // ScrollView (по центру), и одни и те же секции выглядят
-                  // прижатыми влево, а другие — по центру.
-                  children: [
-                    Text(
-                      l10n.userSettingsYourPublicProfile,
-                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+          ? Center(child: Text(l10n.errorWithMessage(_error!)))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              // Один стиль на всю страницу: подпись над содержимым,
+              // обе слева, абзацы слева. Ширину каждому ребёнку задаёт
+              // _fullWidth ниже — иначе выравнивание приходит из дефолта
+              // ScrollView (по центру), и одни и те же секции выглядят
+              // прижатыми влево, а другие — по центру.
+              children: [
+                Text(
+                  l10n.userSettingsYourPublicProfile,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsYourProfilePicture,
+                    child: Text(
+                      l10n.userSettingsAvatarLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsYourProfilePicture,
-                        child: Text(
-                          l10n.userSettingsAvatarLabel,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                // REQ-THEME-019: was a bare GestureDetector — reachable
+                // by mouse/touch only, invisible to keyboard focus
+                // traversal despite being the only way to change the
+                // avatar. Same fix as theme_settings.dart's swatches:
+                // Material + InkWell is focusable and Enter/Space-
+                // activatable by default, keeping the exact same
+                // visuals (Semantics > Tooltip > Material > InkWell,
+                // same nesting order).
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: l10n.changeYourAvatar,
+                    child: Tooltip(
+                      message: l10n.changeYourAvatar,
+                      child: Material(
+                        type: MaterialType.circle,
+                        color: Colors.transparent,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _pickAvatar,
+                          child: Stack(
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: theme.colorScheme.primary,
+                                    width: 2,
+                                  ),
+                                ),
+                                padding: const EdgeInsets.all(2),
+                                child: BCAvatar(
+                                  radius: 48,
+                                  avatarUrl: _avatarUrl,
+                                  // Заглушка «?» появлялась, когда имя
+                                  // с сервера ещё не пришло (или не
+                                  // пришло вовсе): BCAvatar рисует
+                                  // первую букву `name`, а при null это
+                                  // «?». Берём локальную часть MXID — он
+                                  // есть всегда, и инициал получается
+                                  // настоящий, а не вопросительный знак.
+                                  name: _avatarInitialSource,
+                                ),
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt,
+                                    size: 18,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    // REQ-THEME-019: was a bare GestureDetector — reachable
-                    // by mouse/touch only, invisible to keyboard focus
-                    // traversal despite being the only way to change the
-                    // avatar. Same fix as theme_settings.dart's swatches:
-                    // Material + InkWell is focusable and Enter/Space-
-                    // activatable by default, keeping the exact same
-                    // visuals (Semantics > Tooltip > Material > InkWell,
-                    // same nesting order).
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        button: true,
-                        label: l10n.changeYourAvatar,
-                        child: Tooltip(
-                          message: l10n.changeYourAvatar,
-                          child: Material(
-                            type: MaterialType.circle,
-                            color: Colors.transparent,
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: _pickAvatar,
-                              child: Stack(
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l10n.userSettingsTapAvatarToChange,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                if (_uploading) ...[
+                  const SizedBox(height: 8),
+                  const Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 2),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l10n.userSettingsProfileInfoVisible,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                if (_avatarUrl != null) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _removeAvatar,
+                      icon: const Icon(Icons.remove_circle_outline),
+                      label: Text(l10n.userSettingsRemoveAvatar),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                // REQ-THEME-019: same bare-GestureDetector bug as the
+                // avatar above. The visible user-ID Text/copy Icon are
+                // wrapped in ExcludeSemantics: without it, Text's own
+                // default semantics label would merge into this outer
+                // Semantics node (Flutter merges unless a descendant is
+                // its own boundary), turning the clean "Copy user ID:
+                // $userId" a screen reader announces into a duplicated
+                // "Copy user ID: $userId\n$userId" (same fix applied to
+                // image_filter_editor.dart's filter-preset chips).
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: l10n.userSettingsCopyUserIdSemantics(
+                      _backend.userId ?? '',
+                    ),
+                    child: Tooltip(
+                      message: l10n.memberListCopyUserId,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            await Clipboard.setData(
+                              ClipboardData(text: _backend.userId ?? ''),
+                            );
+                            if (!mounted) return;
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(l10n.memberListUserIdCopied),
+                              ),
+                            );
+                          },
+                          child: ExcludeSemantics(
+                            // Tap-target gate: this row rendered 1232.0x28.5
+                            // where Material requires 48x48 — the same shape
+                            // as chat_view.dart's room-name/topic header
+                            // targets, fixed there with an identical
+                            // ConstrainedBox minimum.
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: theme.colorScheme.primary,
-                                        width: 2,
-                                      ),
-                                    ),
-                                    padding: const EdgeInsets.all(2),
-                                    child: BCAvatar(
-                                      radius: 48,
-                                      avatarUrl: _avatarUrl,
-                                      // Заглушка «?» появлялась, когда имя
-                                      // с сервера ещё не пришло (или не
-                                      // пришло вовсе): BCAvatar рисует
-                                      // первую букву `name`, а при null это
-                                      // «?». Берём локальную часть MXID — он
-                                      // есть всегда, и инициал получается
-                                      // настоящий, а не вопросительный знак.
-                                      name: _avatarInitialSource,
+                                  Text(
+                                    _backend.userId ?? '',
+                                    style: TextStyle(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontSize: 13,
                                     ),
                                   ),
-                                  Positioned(
-                                    bottom: 0, right: 0,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(Icons.camera_alt, size: 18, color: Colors.white),
-                                    ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.copy,
+                                    size: 14,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ],
                               ),
@@ -1008,632 +1296,655 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        l10n.userSettingsTapAvatarToChange,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsSessionTooltip,
+                    child: Text(
+                      l10n.userSettingsSessionLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    if (_uploading) ...[
-                      const SizedBox(height: 8),
-                      const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Tooltip(
+                    message: l10n.userSettingsHomeserverTooltip,
+                    child: Text(
+                      l10n.userSettingsServerLabel(
+                        _backend.homeserver ?? l10n.userSettingsUnknown,
                       ),
-                    ],
-                    const SizedBox(height: 2),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        l10n.userSettingsProfileInfoVisible,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
-                    if (_avatarUrl != null) ...[
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _removeAvatar,
-                          icon: const Icon(Icons.remove_circle_outline),
-                          label: Text(l10n.userSettingsRemoveAvatar),
-                          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    // REQ-THEME-019: same bare-GestureDetector bug as the
-                    // avatar above. The visible user-ID Text/copy Icon are
-                    // wrapped in ExcludeSemantics: without it, Text's own
-                    // default semantics label would merge into this outer
-                    // Semantics node (Flutter merges unless a descendant is
-                    // its own boundary), turning the clean "Copy user ID:
-                    // $userId" a screen reader announces into a duplicated
-                    // "Copy user ID: $userId\n$userId" (same fix applied to
-                    // image_filter_editor.dart's filter-preset chips).
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Semantics(
-                        button: true,
-                        label: l10n.userSettingsCopyUserIdSemantics(_backend.userId ?? ''),
-                        child: Tooltip(
-                          message: l10n.memberListCopyUserId,
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              onTap: () async {
-                                final messenger = ScaffoldMessenger.of(context);
-                                await Clipboard.setData(ClipboardData(text: _backend.userId ?? ''));
-                                if (!mounted) return;
-                                messenger.showSnackBar(SnackBar(content: Text(l10n.memberListUserIdCopied)));
-                              },
-                              child: ExcludeSemantics(
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(_backend.userId ?? '', style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
-                                    const SizedBox(width: 4),
-                                    Icon(Icons.copy, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                                  ],
-                                ),
-                              ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Tooltip(
+                    message: l10n.userSettingsBackendConnectedTooltip,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Tooltip(
+                          message: l10n.userSettingsSyncStatusTooltip,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: syncStatus == 'ready'
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.error,
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsSessionTooltip,
-                        child: Text(
-                          l10n.userSettingsSessionLabel,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Text(
+                          l10n.userSettingsSyncStatusLabel(syncStatusLabel),
+                          style: TextStyle(
+                            color: syncStatus == 'ready'
+                                ? theme.colorScheme.onSurfaceVariant
+                                : theme.colorScheme.error,
+                            fontSize: 12,
+                          ),
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+                // MXID больше не дублируется: строки «Вы вошли как …»
+                // под копируемым идентификатором убраны — одно и то же
+                // дважды подряд, и копируемая строка выше уже несёт
+                // подпись-тултип этого поля.
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l10n.userSettingsSyncAutomaticExplanation,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    l10n.userSettingsDisplayNameWhatOthersSee,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                // Tooltip с тем же смыслом, что заголовок секции выше,
+                // убран: два объяснения одного и того же на расстоянии
+                // одного поля — на экране это читалось как пять строк
+                // об одном. Имя поля несёт hintText (оно нужно полю и
+                // для скринридера), заголовок остаётся подписью секции.
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: l10n.userSettingsDisplayNameLabel,
+                    hintText: l10n.userSettingsYourDisplayNameHint,
+                    border: const OutlineInputBorder(),
+                    // REQ-MISC-030: field-level indication that the
+                    // fetch failed, distinguishable from the field
+                    // genuinely being empty. Deliberately on this
+                    // field only, not a page-level banner -- that
+                    // would reintroduce the whole-page-error problem
+                    // REQ-MISC-028 fixed. The save action is left
+                    // enabled rather than disabled: saving is already
+                    // guarded against writing a blank name
+                    // (_saveDisplayName returns early on an empty
+                    // trimmed value), so the real risk is the user
+                    // mistaking "could not load" for "no name set" and
+                    // typing a replacement without knowing the
+                    // existing server-side name wasn't shown -- which
+                    // this warning addresses directly.
+                    error: _displayNameFetchFailed
+                        // `error:` (a widget), not `errorText:` (a
+                        // string). InputDecorator draws a string with
+                        // `overflow: TextOverflow.ellipsis` on ONE line
+                        // whatever the width — measured on Flutter
+                        // 3.44.8: at 1280px this sentence lays out as a
+                        // single 1248px line with the tail cut off,
+                        // which is exactly the finding this sentence
+                        // came from. A plain Text wraps.
+                        ? Text(
+                            _displayNameFetchTimedOut
+                                ? l10n.userSettingsDisplayNameFetchTimedOut
+                                : l10n.userSettingsDisplayNameFetchFailed,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.error,
+                            ),
+                          )
+                        : null,
+                    prefixIcon: _displayNameFetchFailed
+                        ? Icon(
+                            Icons.error_outline,
+                            color: theme.colorScheme.error,
+                          )
+                        : null,
+                  ),
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _saveDisplayName(),
+                ),
+                if (_nameCtrl.text.length > 30)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      l10n.userSettingsDisplayNameTooLong,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Tooltip(
-                        message: l10n.userSettingsHomeserverTooltip,
-                        child: Text(
-                          l10n.userSettingsServerLabel(_backend.homeserver ?? l10n.userSettingsUnknown),
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                  ),
+                // REQ-MISC-030: this hint asserts the user genuinely has
+                // no display name set, which is not known when the fetch
+                // itself failed -- the errorText above already covers
+                // that case, so this must not also fire and contradict it.
+                if (_displayName == null && !_displayNameFetchFailed)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: Text(
+                      l10n.userSettingsSetADisplayName,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Tooltip(
-                        message: l10n.userSettingsBackendConnectedTooltip,
-                        child: Row(
+                  ),
+                // Где именно имя видно — вторая из двух оставленных
+                // строк. Это не дубль заголовка: заголовок говорит, ЧТО
+                // такое имя, эта — ГДЕ оно появляется (рядом с
+                // сообщениями). Строка запинена тестом
+                // user_settings_name_explanations_test, и снимать её было
+                // бы ровно тем «косметическим» движением, которого этот
+                // тест и сторожит.
+                const SizedBox(height: 2),
+                Text(
+                  l10n.userSettingsDisplayNameShownToMembers,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '${_nameCtrl.text.length}/100',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonal(
+                    onPressed: _saving ? null : _saveDisplayName,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(l10n.save),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsExtraFieldsTooltip,
+                    child: Text(
+                      l10n.userSettingsCustomProfileFields,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_fieldsLoading)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: LinearProgressIndicator(),
+                  )
+                else if (_fieldsUnsupported)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      l10n.userSettingsHomeserverNoExtendedFields,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else ...[
+                  for (final field in _customFields)
+                    Card(
+                      child: ListTile(
+                        dense: true,
+                        title: Text(field['key'] ?? ''),
+                        subtitle: Text(field['value'] ?? ''),
+                        trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Tooltip(
-                              message: l10n.userSettingsSyncStatusTooltip,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: syncStatus == 'ready'
-                                      ? theme.colorScheme.primary
-                                      : theme.colorScheme.error,
-                                ),
+                            IconButton(
+                              icon: const Icon(Icons.edit, size: 18),
+                              tooltip: l10n.edit,
+                              onPressed: () => _editCustomField(
+                                existingKey: field['key'],
+                                existingValue: field['value'],
                               ),
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              l10n.userSettingsSyncStatusLabel(syncStatusLabel),
-                              style: TextStyle(
-                                color: syncStatus == 'ready'
-                                    ? theme.colorScheme.onSurfaceVariant
-                                    : theme.colorScheme.error,
-                                fontSize: 12,
-                              ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, size: 18),
+                              tooltip: l10n.remove,
+                              onPressed: () =>
+                                  _deleteCustomField(field['key']!),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    // MXID больше не дублируется: строки «Вы вошли как …»
-                    // под копируемым идентификатором убраны — одно и то же
-                    // дважды подряд, и копируемая строка выше уже несёт
-                    // подпись-тултип этого поля.
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        l10n.userSettingsSyncAutomaticExplanation,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _editCustomField,
+                      icon: const Icon(Icons.add),
+                      label: Text(l10n.userSettingsAddCustomField),
                     ),
-                    const SizedBox(height: 24),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        l10n.userSettingsDisplayNameWhatOthersSee,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    // Tooltip с тем же смыслом, что заголовок секции выше,
-                    // убран: два объяснения одного и того же на расстоянии
-                    // одного поля — на экране это читалось как пять строк
-                    // об одном. Имя поля несёт hintText (оно нужно полю и
-                    // для скринридера), заголовок остаётся подписью секции.
-                    TextField(
-                        controller: _nameCtrl,
-                        decoration: InputDecoration(
-                          labelText: l10n.userSettingsDisplayNameLabel,
-                          hintText: l10n.userSettingsYourDisplayNameHint,
-                          border: const OutlineInputBorder(),
-                          // REQ-MISC-030: field-level indication that the
-                          // fetch failed, distinguishable from the field
-                          // genuinely being empty. Deliberately on this
-                          // field only, not a page-level banner -- that
-                          // would reintroduce the whole-page-error problem
-                          // REQ-MISC-028 fixed. The save action is left
-                          // enabled rather than disabled: saving is already
-                          // guarded against writing a blank name
-                          // (_saveDisplayName returns early on an empty
-                          // trimmed value), so the real risk is the user
-                          // mistaking "could not load" for "no name set" and
-                          // typing a replacement without knowing the
-                          // existing server-side name wasn't shown -- which
-                          // this warning addresses directly.
-                          error: _displayNameFetchFailed
-                              // `error:` (a widget), not `errorText:` (a
-                              // string). InputDecorator draws a string with
-                              // `overflow: TextOverflow.ellipsis` on ONE line
-                              // whatever the width — measured on Flutter
-                              // 3.44.8: at 1280px this sentence lays out as a
-                              // single 1248px line with the tail cut off,
-                              // which is exactly the finding this sentence
-                              // came from. A plain Text wraps.
-                              ? Text(
-                                  _displayNameFetchTimedOut
-                                      ? l10n.userSettingsDisplayNameFetchTimedOut
-                                      : l10n.userSettingsDisplayNameFetchFailed,
-                                  style: theme.textTheme.bodySmall
-                                      ?.copyWith(color: theme.colorScheme.error),
-                                )
-                              : null,
-                          prefixIcon: _displayNameFetchFailed
-                              ? Icon(Icons.error_outline, color: theme.colorScheme.error)
-                              : null,
-                        ),
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (_) => _saveDisplayName(),
-                      ),
-                    if (_nameCtrl.text.length > 30)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          l10n.userSettingsDisplayNameTooLong,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
-                      ),
-                    // REQ-MISC-030: this hint asserts the user genuinely has
-                    // no display name set, which is not known when the fetch
-                    // itself failed -- the errorText above already covers
-                    // that case, so this must not also fire and contradict it.
-                    if (_displayName == null && !_displayNameFetchFailed)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: Text(
-                          l10n.userSettingsSetADisplayName,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
-                      ),
-                    // Где именно имя видно — вторая из двух оставленных
-                    // строк. Это не дубль заголовка: заголовок говорит, ЧТО
-                    // такое имя, эта — ГДЕ оно появляется (рядом с
-                    // сообщениями). Строка запинена тестом
-                    // user_settings_name_explanations_test, и снимать её было
-                    // бы ровно тем «косметическим» движением, которого этот
-                    // тест и сторожит.
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.userSettingsDisplayNameShownToMembers,
-                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '${_nameCtrl.text.length}/100',
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: FilledButton.tonal(
-                        onPressed: _saving ? null : _saveDisplayName,
-                        child: _saving
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(l10n.save),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsExtraFieldsTooltip,
-                        child: Text(
-                          l10n.userSettingsCustomProfileFields,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    if (_fieldsLoading)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: LinearProgressIndicator(),
-                      )
-                    else if (_fieldsUnsupported)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                        child: Text(
-                          l10n.userSettingsHomeserverNoExtendedFields,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      )
-                    else ...[
-                      for (final field in _customFields)
-                        Card(
-                          child: ListTile(
-                            dense: true,
-                            title: Text(field['key'] ?? ''),
-                            subtitle: Text(field['value'] ?? ''),
-                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit, size: 18),
-                                tooltip: l10n.edit,
-                                onPressed: () => _editCustomField(existingKey: field['key'], existingValue: field['value']),
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 18),
-                                tooltip: l10n.remove,
-                                onPressed: () => _deleteCustomField(field['key']!),
-                              ),
-                            ]),
-                          ),
-                        ),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                          onPressed: _editCustomField,
-                          icon: const Icon(Icons.add),
-                          label: Text(l10n.userSettingsAddCustomField),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/devices'),
-                      icon: const Icon(Icons.devices),
-                      label: Text(l10n.devices),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/notifications'),
-                      icon: const Icon(Icons.notifications_outlined),
-                      label: Text(l10n.notifications),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/backup'),
-                      icon: const Icon(Icons.cloud_outlined),
-                      label: Text(l10n.chatBackup),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/platform'),
-                      icon: const Icon(Icons.desktop_windows),
-                      label: Text(l10n.desktopSettings),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/theme'),
-                      icon: const Icon(Icons.palette),
-                      label: Text(l10n.themeTitle),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/downloads'),
-                      icon: const Icon(Icons.download_outlined),
-                      label: Text(l10n.downloads),
-                    ),
-                    const SizedBox(height: 8),
-                    // REQ-MEDIA-034: BCMediaSettings's "Auto-load images"
-                    // toggle (and link previews, captions, sticker size,
-                    // media cache) existed but had no way to reach it from
-                    // the running app.
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/media'),
-                      icon: const Icon(Icons.perm_media_outlined),
-                      label: Text(l10n.mediaAndDisplay),
-                    ),
-                    const SizedBox(height: 8),
-                    // REQ-MISC-018/FC #265/#268/#272: explicit, manual
-                    // invite-only story-viewer management — see
-                    // story_visibility_settings.dart.
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/story-visibility'),
-                      icon: const Icon(Icons.auto_stories_outlined),
-                      label: Text(l10n.whoCanViewMyStory),
-                    ),
-                    const SizedBox(height: 8),
-                    // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every
-                    // generated `page="settings"` row — "Hide app content in
-                    // recents", "Room list sidebar on wide screens", and
-                    // ~30 others with no dedicated screen of their own) was
-                    // fully implemented but unreachable from anywhere in the
-                    // running app — the same class of gap REQ-MEDIA-034
-                    // already fixed once for the "Media & Display" button
-                    // above, just missed for this second settings screen.
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/settings/app'),
-                      icon: const Icon(Icons.tune),
-                      label: Text(l10n.appSettingsTitle),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsHowTheAppLooks,
-                        child: Text(
-                          l10n.appearanceLabel,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsThemeFollowsSettings,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsAppearanceShared,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/bc/whatsnew'),
-                      icon: const Icon(Icons.new_releases),
-                      label: Text(l10n.userSettingsWhatsNew),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsPreferencesTooltip,
-                        child: Text(
-                          l10n.userSettingsPreferences,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.language),
-                      title: Text(l10n.userSettingsLanguage),
-                      trailing: DropdownButton<String>(
-                        value: AppState().locale.isEmpty ? 'system' : AppState().locale,
-                        // REQ-L10N-001: offer every locale BareChat ships a
-                        // translation for, not just System/English/Russian —
-                        // labeled with each language's own native name so a
-                        // user can find it without already reading English.
-                        // REQ-L10N-005: every locale translates 100% of the
-                        // template's keys, but that was produced by
-                        // translation agents, not reviewed by a speaker —
-                        // LocaleReviewBadge marks the ones nobody has read
-                        // yet so the picker doesn't show them identically
-                        // to a genuinely reviewed one.
-                        items: [
-                          DropdownMenuItem(value: 'system', child: Text(l10n.systemTheme)),
-                          for (final l in L10n.supportedLocales)
-                            DropdownMenuItem(
-                              value: l.toString(),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      localeNativeName(l),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  LocaleReviewBadge(locale: l),
-                                ],
-                              ),
-                            ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) AppState().setLocale(v == 'system' ? '' : v);
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsPasswordAndAppLockTooltip,
-                        child: Text(
-                          l10n.security,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.password),
-                      title: Text(l10n.changePassword),
-                      subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
-                      onTap: _showChangePasswordDialog,
-                    ),
-                    if (PlatformInfos.supportsAppLock) ...[
-                      SwitchListTile(
-                        secondary: const Icon(Icons.lock_outline),
-                        title: Text(l10n.appLock),
-                        subtitle: Text(l10n.userSettingsRequirePinSubtitle),
-                        value: AppState().appLockEnabled,
-                        onChanged: _toggleAppLock,
-                      ),
-                      if (AppState().appLockEnabled) ...[
-                        if (_biometricAvailable)
-                          SwitchListTile(
-                            secondary: const Icon(Icons.fingerprint),
-                            title: Text(l10n.appLockUnlockWithBiometrics),
-                            subtitle: Text(l10n.userSettingsUseFingerprintSubtitle),
-                            value: AppState().appLockBiometricEnabled,
-                            onChanged: (v) => AppState().setAppLockBiometricEnabled(v),
-                          ),
-                        ListTile(
-                          leading: const Icon(Icons.pin_outlined),
-                          title: Text(l10n.userSettingsChangePin),
-                          onTap: _changePin,
-                        ),
-                      ],
-                    ],
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.userSettingsYourAccountsTooltip,
-                        child: Text(
-                          l10n.account,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        l10n.userSettingsManageAccountsSessions,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    // REQ-THEME-019-adjacent: no Tooltip here on purpose — a
-                    // 'Add another account' tooltip on an already-visible
-                    // "Add Account" label restated the label in different
-                    // words rather than adding information, producing two
-                    // near-identical accessible names for the same control
-                    // (device accessibility-tree pass on ***REMOVED***).
-                    OutlinedButton.icon(
-                      onPressed: () => context.go('/bc/login'), // FC #169: second account
-                      icon: const Icon(Icons.person_add),
-                      label: Text(l10n.addAccount),
-                    ),
-                    if (AccountManager().accounts.length > 1) ...[
-                      const SizedBox(height: 8),
-                      Tooltip(
-                        message: l10n.userSettingsAddOrSwitchAccounts,
-                        child: OutlinedButton.icon(
-                          onPressed: _switchAccount,
-                          icon: const Icon(Icons.swap_horiz),
-                          label: Text(l10n.userSettingsSwitchAccount),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsSwitchBetweenAccounts(accountCount),
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsSwitchingKeepsSignedIn,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // REQ-ROOM-025: export this account's session (homeserver +
-                    // tokens, encrypted with a passphrase — NOT message
-                    // history or E2EE keys) so it can be moved to another
-                    // device/reinstall without re-entering credentials. See
-                    // login.dart's "Import session file" for the other half.
-                    Tooltip(
-                      message: l10n.userSettingsSaveEncryptedCopyTooltip,
-                      child: OutlinedButton.icon(
-                        onPressed: _exportSessionBusy ? null : _exportSession,
-                        icon: _exportSessionBusy
-                            ? const SizedBox(
-                                width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.file_upload_outlined),
-                        label: Text(l10n.userSettingsExportSessionTitle),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // No Tooltip here on purpose — 'Sign out' just restated
-                    // the visible 'Logout' label, producing a second,
-                    // synonymous accessible name (see the Add Account fix
-                    // above for the same pattern).
-                    OutlinedButton.icon(
-                      onPressed: _logout,
-                      icon: const Icon(Icons.logout),
-                      label: Text(l10n.logout),
-                      style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsPasswordStaysWithHomeserver,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsSigningOutExplanation,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // REQ-AUTH-006: server-side account deletion, distinct
-                    // from the client-only Logout above.
-                    Tooltip(
-                      message: l10n.userSettingsPermanentlyDeleteTooltip,
-                      child: OutlinedButton.icon(
-                        onPressed: _showDeleteAccountDialog,
-                        icon: const Icon(Icons.delete_forever),
-                        label: Text(l10n.deleteAccount),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: theme.colorScheme.error,
-                          side: BorderSide(color: theme.colorScheme.error),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.userSettingsDeletingAccountPermanent,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                  ].map(_fullWidth).toList(),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/devices'),
+                  icon: const Icon(Icons.devices),
+                  label: Text(l10n.devices),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/notifications'),
+                  icon: const Icon(Icons.notifications_outlined),
+                  label: Text(l10n.notifications),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/backup'),
+                  icon: const Icon(Icons.cloud_outlined),
+                  label: Text(l10n.chatBackup),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/platform'),
+                  icon: const Icon(Icons.desktop_windows),
+                  label: Text(l10n.desktopSettings),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/theme'),
+                  icon: const Icon(Icons.palette),
+                  label: Text(l10n.themeTitle),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/downloads'),
+                  icon: const Icon(Icons.download_outlined),
+                  label: Text(l10n.downloads),
+                ),
+                const SizedBox(height: 8),
+                // REQ-MEDIA-034: BCMediaSettings's "Auto-load images"
+                // toggle (and link previews, captions, sticker size,
+                // media cache) existed but had no way to reach it from
+                // the running app.
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/media'),
+                  icon: const Icon(Icons.perm_media_outlined),
+                  label: Text(l10n.mediaAndDisplay),
+                ),
+                const SizedBox(height: 8),
+                // REQ-MISC-018/FC #265/#268/#272: explicit, manual
+                // invite-only story-viewer management — see
+                // story_visibility_settings.dart.
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      context.push('/bc/settings/story-visibility'),
+                  icon: const Icon(Icons.auto_stories_outlined),
+                  label: Text(l10n.whoCanViewMyStory),
+                ),
+                const SizedBox(height: 8),
+                // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every
+                // generated `page="settings"` row — "Hide app content in
+                // recents", "Room list sidebar on wide screens", and
+                // ~30 others with no dedicated screen of their own) was
+                // fully implemented but unreachable from anywhere in the
+                // running app — the same class of gap REQ-MEDIA-034
+                // already fixed once for the "Media & Display" button
+                // above, just missed for this second settings screen.
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/settings/app'),
+                  icon: const Icon(Icons.tune),
+                  label: Text(l10n.appSettingsTitle),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsHowTheAppLooks,
+                    child: Text(
+                      l10n.appearanceLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsThemeFollowsSettings,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsAppearanceShared,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/bc/whatsnew'),
+                  icon: const Icon(Icons.new_releases),
+                  label: Text(l10n.userSettingsWhatsNew),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsPreferencesTooltip,
+                    child: Text(
+                      l10n.userSettingsPreferences,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.language),
+                  title: Text(l10n.userSettingsLanguage),
+                  trailing: DropdownButton<String>(
+                    value: AppState().locale.isEmpty
+                        ? 'system'
+                        : AppState().locale,
+                    // REQ-L10N-001: offer every locale BareChat ships a
+                    // translation for, not just System/English/Russian —
+                    // labeled with each language's own native name so a
+                    // user can find it without already reading English.
+                    // REQ-L10N-005: every locale translates 100% of the
+                    // template's keys, but that was produced by
+                    // translation agents, not reviewed by a speaker —
+                    // LocaleReviewBadge marks the ones nobody has read
+                    // yet so the picker doesn't show them identically
+                    // to a genuinely reviewed one.
+                    items: [
+                      DropdownMenuItem(
+                        value: 'system',
+                        child: Text(l10n.systemTheme),
+                      ),
+                      for (final l in L10n.supportedLocales)
+                        DropdownMenuItem(
+                          value: l.toString(),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  localeNativeName(l),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              LocaleReviewBadge(locale: l),
+                            ],
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null)
+                        AppState().setLocale(v == 'system' ? '' : v);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsPasswordAndAppLockTooltip,
+                    child: Text(
+                      l10n.security,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.password),
+                  title: Text(l10n.changePassword),
+                  subtitle: Text(l10n.userSettingsChangeYourMatrixPassword),
+                  onTap: _showChangePasswordDialog,
+                ),
+                if (PlatformInfos.supportsAppLock) ...[
+                  SwitchListTile(
+                    secondary: const Icon(Icons.lock_outline),
+                    title: Text(l10n.appLock),
+                    subtitle: Text(l10n.userSettingsRequirePinSubtitle),
+                    value: AppState().appLockEnabled,
+                    onChanged: _toggleAppLock,
+                  ),
+                  if (AppState().appLockEnabled) ...[
+                    if (_biometricAvailable)
+                      SwitchListTile(
+                        secondary: const Icon(Icons.fingerprint),
+                        title: Text(l10n.appLockUnlockWithBiometrics),
+                        subtitle: Text(l10n.userSettingsUseFingerprintSubtitle),
+                        value: AppState().appLockBiometricEnabled,
+                        onChanged: (v) =>
+                            AppState().setAppLockBiometricEnabled(v),
+                      ),
+                    ListTile(
+                      leading: const Icon(Icons.pin_outlined),
+                      title: Text(l10n.userSettingsChangePin),
+                      onTap: _changePin,
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.userSettingsYourAccountsTooltip,
+                    child: Text(
+                      l10n.account,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    l10n.userSettingsManageAccountsSessions,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                // REQ-THEME-019-adjacent: no Tooltip here on purpose — a
+                // 'Add another account' tooltip on an already-visible
+                // "Add Account" label restated the label in different
+                // words rather than adding information, producing two
+                // near-identical accessible names for the same control
+                // (device accessibility-tree pass on ***REMOVED***).
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      context.go('/bc/login'), // FC #169: second account
+                  icon: const Icon(Icons.person_add),
+                  label: Text(l10n.addAccount),
+                ),
+                if (AccountManager().accounts.length > 1) ...[
+                  const SizedBox(height: 8),
+                  Tooltip(
+                    message: l10n.userSettingsAddOrSwitchAccounts,
+                    child: OutlinedButton.icon(
+                      onPressed: _switchAccount,
+                      icon: const Icon(Icons.swap_horiz),
+                      label: Text(l10n.userSettingsSwitchAccount),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsSwitchBetweenAccounts(accountCount),
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsSwitchingKeepsSignedIn,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // REQ-ROOM-025: export this account's session (homeserver +
+                // tokens, encrypted with a passphrase — NOT message
+                // history or E2EE keys) so it can be moved to another
+                // device/reinstall without re-entering credentials. See
+                // login.dart's "Import session file" for the other half.
+                Tooltip(
+                  message: l10n.userSettingsSaveEncryptedCopyTooltip,
+                  child: OutlinedButton.icon(
+                    onPressed: _exportSessionBusy ? null : _exportSession,
+                    icon: _exportSessionBusy
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.file_upload_outlined),
+                    label: Text(l10n.userSettingsExportSessionTitle),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                // No Tooltip here on purpose — 'Sign out' just restated
+                // the visible 'Logout' label, producing a second,
+                // synonymous accessible name (see the Add Account fix
+                // above for the same pattern).
+                OutlinedButton.icon(
+                  onPressed: _logout,
+                  icon: const Icon(Icons.logout),
+                  label: Text(l10n.logout),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsPasswordStaysWithHomeserver,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsSigningOutExplanation,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                // REQ-AUTH-006: server-side account deletion, distinct
+                // from the client-only Logout above.
+                Tooltip(
+                  message: l10n.userSettingsPermanentlyDeleteTooltip,
+                  child: OutlinedButton.icon(
+                    onPressed: _showDeleteAccountDialog,
+                    icon: const Icon(Icons.delete_forever),
+                    label: Text(l10n.deleteAccount),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                      side: BorderSide(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.userSettingsDeletingAccountPermanent,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ].map(_fullWidth).toList(),
+            ),
     );
   }
 }
@@ -1657,7 +1968,9 @@ class _CustomFieldDialog extends StatefulWidget {
 
 class _CustomFieldDialogState extends State<_CustomFieldDialog> {
   late final _keyCtrl = TextEditingController(text: widget.existingKey ?? '');
-  late final _valueCtrl = TextEditingController(text: widget.existingValue ?? '');
+  late final _valueCtrl = TextEditingController(
+    text: widget.existingValue ?? '',
+  );
 
   @override
   void dispose() {
@@ -1671,25 +1984,41 @@ class _CustomFieldDialogState extends State<_CustomFieldDialog> {
     final l10n = L10n.of(context);
     final isNew = widget.existingKey == null;
     return AlertDialog(
-      title: Text(isNew ? l10n.userSettingsAddCustomField : l10n.userSettingsEditCustomField),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(
-          controller: _keyCtrl,
-          enabled: isNew,
-          autofocus: isNew,
-          decoration: InputDecoration(labelText: l10n.userSettingsFieldName, hintText: l10n.userSettingsFieldNameHint),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _valueCtrl,
-          autofocus: !isNew,
-          decoration: InputDecoration(labelText: l10n.userSettingsValue),
-        ),
-      ]),
+      title: Text(
+        isNew
+            ? l10n.userSettingsAddCustomField
+            : l10n.userSettingsEditCustomField,
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _keyCtrl,
+            enabled: isNew,
+            autofocus: isNew,
+            decoration: InputDecoration(
+              labelText: l10n.userSettingsFieldName,
+              hintText: l10n.userSettingsFieldNameHint,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _valueCtrl,
+            autofocus: !isNew,
+            decoration: InputDecoration(labelText: l10n.userSettingsValue),
+          ),
+        ],
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.cancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.cancel),
+        ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, (key: _keyCtrl.text.trim(), value: _valueCtrl.text.trim())),
+          onPressed: () => Navigator.pop(context, (
+            key: _keyCtrl.text.trim(),
+            value: _valueCtrl.text.trim(),
+          )),
           child: Text(l10n.save),
         ),
       ],

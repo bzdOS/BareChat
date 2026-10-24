@@ -21,8 +21,9 @@ import 'package:go_router/go_router.dart';
 
 void main() {
   group('a room id with # and : reaches the page whole', () {
-    testWidgets('the id the router resolved is the id we navigated to',
-        (tester) async {
+    testWidgets('the id the router resolved is the id we navigated to', (
+      tester,
+    ) async {
       const id = '!#seed433-decrypt:localhost:localhost';
       String? seen;
       late final GoRouter router;
@@ -30,7 +31,9 @@ void main() {
         initialLocation: '/',
         routes: [
           GoRoute(
-              path: '/', builder: (_, _) => const Scaffold(body: Text('r'))),
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('r')),
+          ),
           GoRoute(
             path: '/bc/rooms/:roomid',
             builder: (context, state) {
@@ -45,13 +48,18 @@ void main() {
       router.go('/bc/rooms/$id');
       await tester.pumpAndSettle();
 
-      expect(seen, id,
-          reason: 'the whole id must reach the page: a truncated one sends '
-              '/messages, /state and settings at a room called "!"');
+      expect(
+        seen,
+        id,
+        reason:
+            'the whole id must reach the page: a truncated one sends '
+            '/messages, /state and settings at a room called "!"',
+      );
     });
 
-    testWidgets('falsification: the bare path parameter IS the truncated one',
-        (tester) async {
+    testWidgets('falsification: the bare path parameter IS the truncated one', (
+      tester,
+    ) async {
       // Reproduced here so the reason for roomIdFromRoute cannot rot: without
       // it, this whole file would pass on a router that silently drops
       // everything after the `#`.
@@ -61,7 +69,9 @@ void main() {
         initialLocation: '/',
         routes: [
           GoRoute(
-              path: '/', builder: (_, _) => const Scaffold(body: Text('r'))),
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('r')),
+          ),
           GoRoute(
             path: '/bc/rooms/:roomid',
             builder: (context, state) {
@@ -76,8 +86,11 @@ void main() {
       router.go('/bc/rooms/!#seed433-decrypt:localhost:localhost');
       await tester.pumpAndSettle();
 
-      expect(raw, '!',
-          reason: 'falsification: go_router cuts the id at the fragment');
+      expect(
+        raw,
+        '!',
+        reason: 'falsification: go_router cuts the id at the fragment',
+      );
       expect(raw, isNot('!#seed433-decrypt:localhost:localhost'));
     });
 
@@ -88,7 +101,9 @@ void main() {
         initialLocation: '/',
         routes: [
           GoRoute(
-              path: '/', builder: (_, _) => const Scaffold(body: Text('r'))),
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('r')),
+          ),
           GoRoute(
             path: '/bc/rooms/:roomid',
             builder: (context, state) {
@@ -103,12 +118,16 @@ void main() {
       router.go('/bc/rooms/!abc123:localhost');
       await tester.pumpAndSettle();
 
-      expect(seen, '!abc123:localhost',
-          reason: 'no fragment means nothing to rejoin');
+      expect(
+        seen,
+        '!abc123:localhost',
+        reason: 'no fragment means nothing to rejoin',
+      );
     });
 
-    testWidgets('the event deep link keeps its query alongside the whole id',
-        (tester) async {
+    testWidgets('the event deep link keeps its query alongside the whole id', (
+      tester,
+    ) async {
       String? seen;
       String? event;
       late final GoRouter router;
@@ -116,7 +135,9 @@ void main() {
         initialLocation: '/',
         routes: [
           GoRoute(
-              path: '/', builder: (_, _) => const Scaffold(body: Text('r'))),
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('r')),
+          ),
           GoRoute(
             path: '/bc/rooms/:roomid',
             builder: (context, state) {
@@ -133,8 +154,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(seen, '!#seed433:localhost');
-      expect(event, '\$evt1',
-          reason: 'rejoining the fragment must not eat the query string');
+      expect(
+        event,
+        '\$evt1',
+        reason: 'rejoining the fragment must not eat the query string',
+      );
     });
   });
 }

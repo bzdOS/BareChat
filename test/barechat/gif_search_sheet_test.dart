@@ -19,7 +19,11 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  Future<Object?> openSheet(WidgetTester tester, BuildContext context, TenorGifService service) {
+  Future<Object?> openSheet(
+    WidgetTester tester,
+    BuildContext context,
+    TenorGifService service,
+  ) {
     return showModalBottomSheet<Object?>(
       context: context,
       builder: (_) => BCGifSearchSheet(service: service),
@@ -27,37 +31,46 @@ void main() {
   }
 
   Widget harness(void Function(BuildContext) captureContext) => MaterialApp(
-        home: Scaffold(
-          body: Builder(builder: (context) {
-            captureContext(context);
-            return const SizedBox();
-          }),
-        ),
-      );
+    home: Scaffold(
+      body: Builder(
+        builder: (context) {
+          captureContext(context);
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
 
-  testWidgets('with no api key configured, shows an unavailable message and a fallback', (tester) async {
-    BuildContext? ctx;
-    await tester.pumpWidget(harness((c) => ctx = c));
-    await tester.pump();
+  testWidgets(
+    'with no api key configured, shows an unavailable message and a fallback',
+    (tester) async {
+      BuildContext? ctx;
+      await tester.pumpWidget(harness((c) => ctx = c));
+      await tester.pump();
 
-    final service = TenorGifService(apiKey: '');
-    final future = openSheet(tester, ctx!, service);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400)); // sheet open animation
+      final service = TenorGifService(apiKey: '');
+      final future = openSheet(tester, ctx!, service);
+      await tester.pump();
+      await tester.pump(
+        const Duration(milliseconds: 400),
+      ); // sheet open animation
 
-    expect(find.textContaining('GIF search is unavailable'), findsOneWidget);
-    expect(find.text('Pick a .gif file instead'), findsWidgets);
+      expect(find.textContaining('GIF search is unavailable'), findsOneWidget);
+      expect(find.text('Pick a .gif file instead'), findsWidgets);
 
-    await tester.tap(find.text('Pick a .gif file instead').first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Pick a .gif file instead').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    final result = await future;
-    expect(identical(result, kBrowseGifFileRequested), isTrue);
-  });
+      final result = await future;
+      expect(identical(result, kBrowseGifFileRequested), isTrue);
+    },
+  );
 
   // covers: REQ-FIND-007
-  testWidgets('typing a keyword shows matching GIFs after the debounce', (tester) async {
+  testWidgets('typing a keyword shows matching GIFs after the debounce', (
+    tester,
+  ) async {
     final client = MockClient((request) async {
       expect(request.url.queryParameters['q'], 'laugh');
       return http.Response(
@@ -99,21 +112,23 @@ void main() {
   });
 
   testWidgets('tapping a result returns the selected TenorGif', (tester) async {
-    final client = MockClient((request) async => http.Response(
-          jsonEncode({
-            'results': [
-              {
-                'id': 'g1',
-                'content_description': 'laughing',
-                'media_formats': {
-                  'gif': {'url': 'https://tenor.example/g1.gif'},
-                  'tinygif': {'url': 'https://tenor.example/g1-tiny.gif'},
-                },
+    final client = MockClient(
+      (request) async => http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'id': 'g1',
+              'content_description': 'laughing',
+              'media_formats': {
+                'gif': {'url': 'https://tenor.example/g1.gif'},
+                'tinygif': {'url': 'https://tenor.example/g1-tiny.gif'},
               },
-            ],
-          }),
-          200,
-        ));
+            },
+          ],
+        }),
+        200,
+      ),
+    );
     final service = TenorGifService(client: client, apiKey: 'test-key');
 
     BuildContext? ctx;
@@ -137,7 +152,9 @@ void main() {
     expect((result as TenorGif).id, 'g1');
   });
 
-  testWidgets('a provider error is shown inline, not as a crash', (tester) async {
+  testWidgets('a provider error is shown inline, not as a crash', (
+    tester,
+  ) async {
     final client = MockClient((request) async => http.Response('boom', 500));
     final service = TenorGifService(client: client, apiKey: 'test-key');
 
@@ -166,21 +183,23 @@ void main() {
   // Semantics(button: true, label: 'GIF: <description>').
   testWidgets('a GIF result tile is reachable via Tab, exposes a screen-reader '
       'label, and is activatable via Enter', (tester) async {
-    final client = MockClient((request) async => http.Response(
-          jsonEncode({
-            'results': [
-              {
-                'id': 'g1',
-                'content_description': 'laughing',
-                'media_formats': {
-                  'gif': {'url': 'https://tenor.example/g1.gif'},
-                  'tinygif': {'url': 'https://tenor.example/g1-tiny.gif'},
-                },
+    final client = MockClient(
+      (request) async => http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'id': 'g1',
+              'content_description': 'laughing',
+              'media_formats': {
+                'gif': {'url': 'https://tenor.example/g1.gif'},
+                'tinygif': {'url': 'https://tenor.example/g1-tiny.gif'},
               },
-            ],
-          }),
-          200,
-        ));
+            },
+          ],
+        }),
+        200,
+      ),
+    );
     final service = TenorGifService(client: client, apiKey: 'test-key');
 
     BuildContext? ctx;
@@ -196,14 +215,20 @@ void main() {
     await tester.pump();
 
     final tile = find.bySemanticsLabel('GIF: laughing');
-    expect(tile, findsOneWidget,
-        reason: 'the result tile must carry a descriptive screen-reader label');
+    expect(
+      tile,
+      findsOneWidget,
+      reason: 'the result tile must carry a descriptive screen-reader label',
+    );
 
     bool primaryFocusIsWithin(Finder subtreeRoot) {
       final primaryContext = FocusManager.instance.primaryFocus?.context;
       if (primaryContext == null) return false;
       return find
-          .descendant(of: subtreeRoot, matching: find.byElementPredicate((e) => e == primaryContext))
+          .descendant(
+            of: subtreeRoot,
+            matching: find.byElementPredicate((e) => e == primaryContext),
+          )
           .evaluate()
           .isNotEmpty;
     }
@@ -217,10 +242,14 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
-    expect(reached, isTrue,
-        reason: 'keyboard Tab traversal must be able to reach the GIF result '
-            'tile — a GestureDetector-based tile would never accept focus, so '
-            'this would fail before the fix');
+    expect(
+      reached,
+      isTrue,
+      reason:
+          'keyboard Tab traversal must be able to reach the GIF result '
+          'tile — a GestureDetector-based tile would never accept focus, so '
+          'this would fail before the fix',
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
@@ -238,46 +267,53 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('the results grid renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
-          (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        'the results grid renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        final client = MockClient((request) async => http.Response(
+          final client = MockClient(
+            (request) async => http.Response(
               jsonEncode({
                 'results': [
                   for (var i = 0; i < 6; i++)
                     {
                       'id': 'g$i',
-                      'content_description': 'A genuinely long GIF description number $i that keeps going',
+                      'content_description':
+                          'A genuinely long GIF description number $i that keeps going',
                       'media_formats': {
                         'gif': {'url': 'https://tenor.example/g$i.gif'},
-                        'tinygif': {'url': 'https://tenor.example/g$i-tiny.gif'},
+                        'tinygif': {
+                          'url': 'https://tenor.example/g$i-tiny.gif',
+                        },
                       },
                     },
                 ],
               }),
               200,
-            ));
-        final service = TenorGifService(client: client, apiKey: 'test-key');
+            ),
+          );
+          final service = TenorGifService(client: client, apiKey: 'test-key');
 
-        BuildContext? ctx;
-        await tester.pumpWidget(harness((c) => ctx = c));
-        await tester.pump();
-        unawaited(openSheet(tester, ctx!, service));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
+          BuildContext? ctx;
+          await tester.pumpWidget(harness((c) => ctx = c));
+          await tester.pump();
+          unawaited(openSheet(tester, ctx!, service));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
 
-        await tester.enterText(find.byType(TextField), 'laugh');
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 450));
-        await tester.pump();
+          await tester.enterText(find.byType(TextField), 'laugh');
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.pump();
 
-        expect(find.byType(GridView), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.byType(GridView), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 }

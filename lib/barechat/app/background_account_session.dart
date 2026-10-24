@@ -38,7 +38,8 @@
 // END_BACKGROUND_ACCOUNT_SESSION
 
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
-import 'package:barechat/barechat/barechat_backend.dart' show BareChatBackend, resolveMxcUrl;
+import 'package:barechat/barechat/barechat_backend.dart'
+    show BareChatBackend, resolveMxcUrl;
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 
 class BackgroundAccountSession {
@@ -68,7 +69,8 @@ class BackgroundAccountSession {
     }
     final sync = SyncUseCase(
       backend,
-      resolveMxc: (mxc) => resolveMxcUrl(mxc, homeserver: homeserver, userId: backend.userId),
+      resolveMxc: (mxc) =>
+          resolveMxcUrl(mxc, homeserver: homeserver, userId: backend.userId),
       accountKey: userId,
       // REQ-PLAT-034: `FlutterLocalNotificationsPlugin()` is a process-wide
       // singleton whose `.initialize()` unconditionally overwrites the

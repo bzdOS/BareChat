@@ -28,44 +28,75 @@ void main() {
   // Verbatim reproduction of the title Row content added to
   // room_directory.dart: the room name, then the "Space" pill gated on
   // `room['room_type'] == 'm.space'`.
-  Widget titleRow(BuildContext context, {required String name, required Map<String, dynamic> room}) {
+  Widget titleRow(
+    BuildContext context, {
+    required String name,
+    required Map<String, dynamic> room,
+  }) {
     final theme = Theme.of(context);
     final isSpaceEntry = room['room_type']?.toString() == 'm.space';
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      if (isSpaceEntry) ...[
-        const SizedBox(width: 6),
-        Tooltip(
-          message: 'This is a space, not a room',
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+        if (isSpaceEntry) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: 'This is a space, not a room',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Space',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-            child: Text('Space',
-              style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant)),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    required String name,
+    required Map<String, dynamic> room,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => titleRow(context, name: name, room: room),
           ),
         ),
-      ],
-    ]);
-  }
-
-  Future<void> pump(WidgetTester tester, {required String name, required Map<String, dynamic> room}) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(builder: (context) => titleRow(context, name: name, room: room)),
       ),
-    ));
+    );
   }
 
-  testWidgets('shows a "Space" pill when the directory entry has room_type "m.space"', (tester) async {
-    await pump(tester, name: 'Engineering HQ', room: {'room_type': 'm.space'});
-    expect(find.text('Engineering HQ'), findsOneWidget);
-    expect(find.text('Space'), findsOneWidget);
-  });
+  testWidgets(
+    'shows a "Space" pill when the directory entry has room_type "m.space"',
+    (tester) async {
+      await pump(
+        tester,
+        name: 'Engineering HQ',
+        room: {'room_type': 'm.space'},
+      );
+      expect(find.text('Engineering HQ'), findsOneWidget);
+      expect(find.text('Space'), findsOneWidget);
+    },
+  );
 
-  testWidgets('shows no pill for a plain room entry (no room_type)', (tester) async {
+  testWidgets('shows no pill for a plain room entry (no room_type)', (
+    tester,
+  ) async {
     await pump(tester, name: 'general', room: {});
     expect(find.text('general'), findsOneWidget);
     expect(find.text('Space'), findsNothing);

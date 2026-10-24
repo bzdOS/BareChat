@@ -32,9 +32,12 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         home: ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => const BCThemeSettings(),
+          builder: (context, themeMode, primaryColor) =>
+              const BCThemeSettings(),
         ),
       ),
     );
@@ -42,14 +45,20 @@ void main() {
   }
 
   group('TASK 2: "Reset theme" no longer carries a restating tooltip', () {
-    testWidgets('label renders, and the old restating tooltip is gone', (tester) async {
+    testWidgets('label renders, and the old restating tooltip is gone', (
+      tester,
+    ) async {
       await pumpThemeSettings(tester);
 
       expect(find.text('Reset theme'), findsOneWidget);
       expect(
-        find.ancestor(of: find.text('Reset theme'), matching: find.byType(Tooltip)),
+        find.ancestor(
+          of: find.text('Reset theme'),
+          matching: find.byType(Tooltip),
+        ),
         findsNothing,
-        reason: 'Restore default theme merely restated "Reset theme" in '
+        reason:
+            'Restore default theme merely restated "Reset theme" in '
             'different words — a second, synonymous accessible name for the '
             'same button (device accessibility-tree pass on ***REMOVED***)',
       );
@@ -58,13 +67,16 @@ void main() {
   });
 
   group('OLED switch subtitle no longer leaks an upstream issue number', () {
-    testWidgets('subtitle is the real description, not "FC #2766"', (tester) async {
+    testWidgets('subtitle is the real description, not "FC #2766"', (
+      tester,
+    ) async {
       await pumpThemeSettings(tester);
 
       expect(
         find.text('FC #2766'),
         findsNothing,
-        reason: 'The OLED dark switch subtitle was a hardcoded, '
+        reason:
+            'The OLED dark switch subtitle was a hardcoded, '
             'unlocalized upstream FluffyChat issue number rendered '
             'verbatim to the user (seen in a screenshot of the release '
             'Windows build) instead of a real description.',
@@ -74,17 +86,27 @@ void main() {
   });
 
   group('TASK 3: appearance-block copy consolidation preserves every fact', () {
-    testWidgets('consolidated copy renders, redundant restatements are gone', (tester) async {
+    testWidgets('consolidated copy renders, redundant restatements are gone', (
+      tester,
+    ) async {
       await pumpThemeSettings(tester);
 
       expect(
-        find.text('System follows your OS; changes apply instantly across every page.'),
+        find.text(
+          'System follows your OS; changes apply instantly across every page.',
+        ),
         findsOneWidget,
       );
-      expect(find.text('Dark mode uses less light and saves battery.'), findsOneWidget);
+      expect(
+        find.text('Dark mode uses less light and saves battery.'),
+        findsOneWidget,
+      );
 
       expect(find.text('System theme follows your OS.'), findsNothing);
-      expect(find.text('Changes apply instantly across the app.'), findsNothing);
+      expect(
+        find.text('Changes apply instantly across the app.'),
+        findsNothing,
+      );
       expect(find.text('Theme applies to all pages.'), findsNothing);
       expect(find.text('Dark mode uses less light.'), findsNothing);
       expect(find.text('Dark mode saves battery.'), findsNothing);

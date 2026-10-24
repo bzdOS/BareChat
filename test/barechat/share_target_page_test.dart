@@ -12,44 +12,74 @@ void main() {
   // covers: REQ-MEDIA-020
   // covers: REQ-MEDIA-041
   group('BCShareTargetPage (REQ-MEDIA-020/041)', () {
-    testWidgets('shows a text share summary and a search field, never crashes', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCShareTargetPage(files: [
-          SharedMediaFile(path: 'Check this out: https://example.com', type: SharedMediaType.text),
-        ]),
-      ));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'shows a text share summary and a search field, never crashes',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCShareTargetPage(
+              files: [
+                SharedMediaFile(
+                  path: 'Check this out: https://example.com',
+                  type: SharedMediaType.text,
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Share to...'), findsOneWidget);
-      expect(find.textContaining('Check this out'), findsOneWidget);
-      expect(find.byType(TextField), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.text('Share to...'), findsOneWidget);
+        expect(find.textContaining('Check this out'), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('shows a filename summary for a shared image', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCShareTargetPage(files: [
-          SharedMediaFile(path: '/tmp/vacation.jpg', type: SharedMediaType.image, mimeType: 'image/jpeg'),
-        ]),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCShareTargetPage(
+            files: [
+              SharedMediaFile(
+                path: '/tmp/vacation.jpg',
+                type: SharedMediaType.image,
+                mimeType: 'image/jpeg',
+              ),
+            ],
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('vacation.jpg'), findsOneWidget);
     });
 
     testWidgets('summarizes multiple shared files together', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCShareTargetPage(files: [
-          SharedMediaFile(path: '/tmp/a.jpg', type: SharedMediaType.image, mimeType: 'image/jpeg'),
-          SharedMediaFile(path: '/tmp/b.jpg', type: SharedMediaType.image, mimeType: 'image/jpeg'),
-        ]),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCShareTargetPage(
+            files: [
+              SharedMediaFile(
+                path: '/tmp/a.jpg',
+                type: SharedMediaType.image,
+                mimeType: 'image/jpeg',
+              ),
+              SharedMediaFile(
+                path: '/tmp/b.jpg',
+                type: SharedMediaType.image,
+                mimeType: 'image/jpeg',
+              ),
+            ],
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('2 files'), findsOneWidget);
@@ -57,13 +87,15 @@ void main() {
 
     testWidgets('the close button is present so a share can be dismissed '
         'without picking a room', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCShareTargetPage(files: [
-          SharedMediaFile(path: 'hello', type: SharedMediaType.text),
-        ]),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCShareTargetPage(
+            files: [SharedMediaFile(path: 'hello', type: SharedMediaType.text)],
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byTooltip('Cancel'), findsOneWidget);
     });
@@ -75,28 +107,35 @@ void main() {
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: BCShareTargetPage(files: [
-              SharedMediaFile(
-                path: '/tmp/${'a-genuinely-long-filename-' * 5}.jpg',
-                type: SharedMediaType.image,
-                mimeType: 'image/jpeg',
+            await tester.pumpWidget(
+              MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: BCShareTargetPage(
+                  files: [
+                    SharedMediaFile(
+                      path: '/tmp/${'a-genuinely-long-filename-' * 5}.jpg',
+                      type: SharedMediaType.image,
+                      mimeType: 'image/jpeg',
+                    ),
+                  ],
+                ),
               ),
-            ]),
-          ));
-          await tester.pumpAndSettle();
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.byType(BCShareTargetPage), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+            expect(find.byType(BCShareTargetPage), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
 
@@ -115,42 +154,55 @@ void main() {
     // room-name Text on this same page (the ListTile titles below it).
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: "Sending to..." row (verbatim reproduction)', () {
-      Widget sendingRow(String roomName, int sent, int total) => Row(children: [
-            const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            const SizedBox(width: 12),
-            Flexible(
-              child: Text(
-                'Sending to $roomName… ($sent/$total)',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+      Widget sendingRow(String roomName, int sent, int total) => Row(
+        children: [
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              'Sending to $roomName… ($sent/$total)',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ]);
+          ),
+        ],
+      );
 
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('a long room name does not overflow at ${size.width.toInt()}x${size.height.toInt()}',
-            (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'a long room name does not overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(MaterialApp(
-            home: Scaffold(
-              body: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: sendingRow(
-                  'A Genuinely Extremely Long Room Name That Keeps Going On And On And On',
-                  3,
-                  10,
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: sendingRow(
+                      'A Genuinely Extremely Long Room Name That Keeps Going On And On And On',
+                      3,
+                      10,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ));
-          await tester.pump();
+            );
+            await tester.pump();
 
-          expect(tester.takeException(), isNull);
-        });
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
   });

@@ -22,10 +22,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Widget app() => const MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCLogin(),
-      );
+    localizationsDelegates: L10n.localizationsDelegates,
+    supportedLocales: L10n.supportedLocales,
+    home: BCLogin(),
+  );
 
   bool focused(tester, String key) {
     final field = tester.widget<TextField>(find.byKey(ValueKey(key)));
@@ -37,8 +37,9 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
     });
 
-    testWidgets('Enter walks address to login to password, each taking input',
-        (tester) async {
+    testWidgets('Enter walks address to login to password, each taking input', (
+      tester,
+    ) async {
       await AppSettings.init(loadWebConfigFile: false);
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
@@ -48,35 +49,55 @@ void main() {
       await tester.pump();
       tester.testTextInput.enterText('https://hs.example.org');
       await tester.pump();
-      expect(tester.testTextInput.hasAnyClients, isTrue,
-          reason: 'the address field opens the keyboard');
+      expect(
+        tester.testTextInput.hasAnyClients,
+        isTrue,
+        reason: 'the address field opens the keyboard',
+      );
 
       // One press: the address steps to the login, and the login takes input.
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
-      expect(focused(tester, 'login_username_field'), isTrue,
-          reason: 'one press from the address focuses the login');
-      expect(tester.testTextInput.hasAnyClients, isTrue,
-          reason: 'and that field owns the keyboard connection — a focused '
-              'field with no connection is focus that only looks real');
+      expect(
+        focused(tester, 'login_username_field'),
+        isTrue,
+        reason: 'one press from the address focuses the login',
+      );
+      expect(
+        tester.testTextInput.hasAnyClients,
+        isTrue,
+        reason:
+            'and that field owns the keyboard connection — a focused '
+            'field with no connection is focus that only looks real',
+      );
       tester.testTextInput.enterText('@alice:hs.example.org');
       await tester.pump();
-      expect(find.text('@alice:hs.example.org'), findsWidgets,
-          reason: 'the second step accepts what is typed into it');
+      expect(
+        find.text('@alice:hs.example.org'),
+        findsWidgets,
+        reason: 'the second step accepts what is typed into it',
+      );
 
       // One more press: the login steps to the password, and it takes input.
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
-      expect(focused(tester, 'login_password_field'), isTrue,
-          reason: 'one press from the login focuses the password');
+      expect(
+        focused(tester, 'login_password_field'),
+        isTrue,
+        reason: 'one press from the login focuses the password',
+      );
       tester.testTextInput.enterText('hunter2');
       await tester.pump();
-      expect(find.text('hunter2'), findsWidgets,
-          reason: 'the third step accepts what is typed into it');
+      expect(
+        find.text('hunter2'),
+        findsWidgets,
+        reason: 'the third step accepts what is typed into it',
+      );
     });
 
-    testWidgets('the step in focus is the one labelled as in focus',
-        (tester) async {
+    testWidgets('the step in focus is the one labelled as in focus', (
+      tester,
+    ) async {
       await AppSettings.init(loadWebConfigFile: false);
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
@@ -113,17 +134,25 @@ void main() {
       });
     });
 
-    testWidgets('a remembered server fills the address and keeps its field',
-        (tester) async {
+    testWidgets('a remembered server fills the address and keeps its field', (
+      tester,
+    ) async {
       await AppSettings.init(loadWebConfigFile: false);
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      expect(find.text('https://remembered.example.org'), findsWidgets,
-          reason: 'the remembered server is filled into the address');
-      expect(focused(tester, 'login_username_field'), isTrue,
-          reason: 'and the wizard starts on the login step, because the '
-              'address is already answered');
+      expect(
+        find.text('https://remembered.example.org'),
+        findsWidgets,
+        reason: 'the remembered server is filled into the address',
+      );
+      expect(
+        focused(tester, 'login_username_field'),
+        isTrue,
+        reason:
+            'and the wizard starts on the login step, because the '
+            'address is already answered',
+      );
 
       // The user goes back to the address to change it and starts typing.
       await tester.tap(find.byKey(const ValueKey('login_homeserver_field')));
@@ -136,13 +165,23 @@ void main() {
       // else — must leave the field the user is typing in alone.
       await tester.pumpAndSettle();
 
-      expect(focused(tester, 'login_homeserver_field'), isTrue,
-          reason: 'a field the user is typing in must not lose the focus to '
-              'a field filled in behind their back');
-      expect(tester.testTextInput.hasAnyClients, isTrue,
-          reason: 'and must keep the keyboard connection open');
-      expect(find.text('https://hs.example.org'), findsWidgets,
-          reason: 'the address the user typed is still there');
+      expect(
+        focused(tester, 'login_homeserver_field'),
+        isTrue,
+        reason:
+            'a field the user is typing in must not lose the focus to '
+            'a field filled in behind their back',
+      );
+      expect(
+        tester.testTextInput.hasAnyClients,
+        isTrue,
+        reason: 'and must keep the keyboard connection open',
+      );
+      expect(
+        find.text('https://hs.example.org'),
+        findsWidgets,
+        reason: 'the address the user typed is still there',
+      );
     });
   });
 }

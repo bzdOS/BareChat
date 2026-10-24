@@ -32,7 +32,8 @@ class MessageQueuedException implements Exception {
   final String localId;
   const MessageQueuedException(this.localId);
   @override
-  String toString() => 'Message queued, not yet confirmed sent (local id: $localId)';
+  String toString() =>
+      'Message queued, not yet confirmed sent (local id: $localId)';
 }
 
 /// Thrown by [MatrixBackend.register]/[MatrixBackend.registerWithAuth] when
@@ -64,9 +65,9 @@ class RegisterUiaRequiredException implements Exception {
   /// case the UI can resolve with a single extra prompt (a token, a
   /// verification code, ...).
   bool needs(String authType) => flows.any((flow) {
-        final remaining = flow.where((s) => !completed.contains(s)).toList();
-        return remaining.length == 1 && remaining.first == authType;
-      });
+    final remaining = flow.where((s) => !completed.contains(s)).toList();
+    return remaining.length == 1 && remaining.first == authType;
+  });
 
   /// The single stage type needed next, if some flow is exactly one stage
   /// away from complete — regardless of whether the UI has native input for
@@ -136,9 +137,9 @@ class DeactivateUiaInfo {
   /// True if some flow can be completed next by supplying just [authType]
   /// alone — e.g. `needs('m.login.password')` / `needs('m.login.sso')`.
   bool needs(String authType) => flows.any((flow) {
-        final remaining = flow.where((s) => !completed.contains(s)).toList();
-        return remaining.length == 1 && remaining.first == authType;
-      });
+    final remaining = flow.where((s) => !completed.contains(s)).toList();
+    return remaining.length == 1 && remaining.first == authType;
+  });
 }
 
 /// What kind of local store already exists at a path, as reported by
@@ -167,10 +168,10 @@ class BCStoreState {
   bool get isFresh => !exists;
 
   factory BCStoreState.fromJson(Map<String, dynamic> json) => BCStoreState(
-        exists: json['exists'] as bool? ?? false,
-        encrypted: json['encrypted'] as bool? ?? false,
-        needsMigration: json['needs_migration'] as bool? ?? false,
-      );
+    exists: json['exists'] as bool? ?? false,
+    encrypted: json['encrypted'] as bool? ?? false,
+    needsMigration: json['needs_migration'] as bool? ?? false,
+  );
 
   @override
   String toString() =>
@@ -197,7 +198,12 @@ abstract class MatrixBackend {
   /// otherwise open the existing (wrong-account) store.
   Future<void> wipeStore(String dbPath);
   Future<void> login(String homeserver, String user, String password);
-  Future<void> register(String homeserver, String user, String password, {String? displayName});
+  Future<void> register(
+    String homeserver,
+    String user,
+    String password, {
+    String? displayName,
+  });
   Future<void> logout();
   bool get isLoggedIn;
   String? get userId;
@@ -205,6 +211,7 @@ abstract class MatrixBackend {
   Future<BCSyncResult> sync({String? since});
   Future<void> syncStart({String? since});
   Future<BCSyncResult?> syncPoll();
+
   /// Send a text message. Returns the real server event id once the send is
   /// CONFIRMED. REQ-CHAT-064/065: a message that could only be durably
   /// queued (matrix-sdk's own persisted send queue — still trying, or
@@ -215,6 +222,7 @@ abstract class MatrixBackend {
   /// a still-queued message later (e.g. after reopening the room or
   /// restarting the app).
   Future<String?> sendMessage(String roomId, String body);
+
   /// REQ-CHAT-064/065: list this room's still-pending (durably queued, not
   /// yet confirmed sent) messages, so a caller can re-render them after
   /// reopening the room or restarting the app instead of losing them from
@@ -223,6 +231,7 @@ abstract class MatrixBackend {
   /// — `wedged: true` means it failed unrecoverably and will NOT be
   /// auto-retried.
   Future<List<Map<String, dynamic>>> getPendingSends(String roomId);
+
   /// REQ-CALL-001/002/003, REQ-E2EE-006: send a real Matrix VoIP
   /// call-signaling event (`m.call.invite`/`m.call.answer`/
   /// `m.call.candidates`/`m.call.hangup`/...) as its own message-like
@@ -232,13 +241,18 @@ abstract class MatrixBackend {
   /// like a normal chat message (see barechat_send_call_event's doc
   /// comment). [contentJson] must be a JSON object string. Returns the new
   /// event's id, or throws on failure.
-  Future<String?> sendCallEvent(String roomId, String eventType, String contentJson);
+  Future<String?> sendCallEvent(
+    String roomId,
+    String eventType,
+    String contentJson,
+  );
   Future<void> sendReaction(String roomId, String eventId, String reaction);
   Future<void> setTyping(String roomId, bool typing);
   Future<void> markRead(String roomId, String eventId);
   Future<List<BCRoom>> getRooms();
   Future<BCRoom?> getRoom(String roomId);
   Future<List<BCUser>> getMembers(String roomId);
+
   /// REQ-FIND-011 (#1574): search the homeserver's user directory by
   /// display name/user id (`/_matrix/client/v3/user_directory/search`) —
   /// unlike [getMembers], not scoped to any one room and always a real
@@ -247,6 +261,7 @@ abstract class MatrixBackend {
   Future<List<BCUser>> searchUserDirectory(String query, {int limit = 10});
   Future<void> setDisplayName(String name);
   Future<void> changePassword(String oldPassword, String newPassword);
+
   /// REQ-AUTH-006: permanently deactivate (delete) the account server-side —
   /// distinct from [logout], which only ends this device's session and
   /// leaves the account registered. Completes the `m.login.password` UIA
@@ -276,6 +291,7 @@ abstract class MatrixBackend {
   /// (see [DeactivateUiaInfo]'s doc comment). [session] comes from
   /// [deactivateAccountUiaInfo]'s result.
   Future<void> deactivateAccountWithAuth(Map<String, dynamic> authData);
+
   /// REQ-AUTH-013: refresh the session's access token if one is available
   /// (the homeserver issued a refresh token at login) — a deliberate no-op,
   /// not an error, when there's nothing to refresh.
@@ -289,14 +305,36 @@ abstract class MatrixBackend {
   Future<void> kickUser(String roomId, String userId, {String? reason});
   Future<void> banUser(String roomId, String userId, {String? reason});
   Future<void> unbanUser(String roomId, String userId);
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30});
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  });
   Future<void> redact(String roomId, String eventId, {String? reason});
-  Future<String?> createRoom({String? name, String? topic, bool isDm, List<String>? inviteUserIds});
-  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds});
-  Future<void> addSpaceChild(String spaceId, String childRoomId, {bool suggested, String? order});
+  Future<String?> createRoom({
+    String? name,
+    String? topic,
+    bool isDm,
+    List<String>? inviteUserIds,
+  });
+  Future<String?> createSpace({
+    String? name,
+    String? topic,
+    List<String>? inviteUserIds,
+  });
+  Future<void> addSpaceChild(
+    String spaceId,
+    String childRoomId, {
+    bool suggested,
+    String? order,
+  });
   Future<void> removeSpaceChild(String spaceId, String childRoomId);
   Future<List<BCSpaceChild>> getSpaceChildren(String spaceId);
-  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename});
+  Future<String?> uploadMedia(
+    List<int> data,
+    String mimeType, {
+    String? filename,
+  });
 
   /// Room-aware upload for timeline attachments (image/video/file/sticker
   /// thumbnail): transparently AES-CTR-256-encrypts the bytes first when
@@ -311,7 +349,12 @@ abstract class MatrixBackend {
   /// map (or, for a thumbnail, remap into `info.thumbnail_url`/
   /// `info.thumbnail_file`) — both shapes are exactly what the spec expects
   /// there. Returns null on failure.
-  Future<Map<String, dynamic>?> uploadMediaForRoom(String roomId, List<int> data, String mimeType, {String? filename});
+  Future<Map<String, dynamic>?> uploadMediaForRoom(
+    String roomId,
+    List<int> data,
+    String mimeType, {
+    String? filename,
+  });
 
   /// REQ-CHAT-064/065's own recorded gap ("media/voice sends still go
   /// through their own upload+send path, unchanged by this fix"): sends
@@ -370,7 +413,10 @@ abstract class MatrixBackend {
   /// or passes the url through unchanged — no extra network round trip — when
   /// it isn't. Same `{"url":...}` / `{"file":...}` result contract as
   /// [uploadMediaForRoom].
-  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl);
+  Future<Map<String, dynamic>?> prepareStickerMedia(
+    String roomId,
+    String mxcUrl,
+  );
 
   /// Downloads and decrypts an encrypted attachment (the `file` object from
   /// `content.file` or `info.thumbnail_file`, as a JSON string) to a local
@@ -408,6 +454,7 @@ abstract class MatrixBackend {
   Future<void> setRoomTopic(String roomId, String topic);
   Future<void> pinEvent(String roomId, String eventId);
   Future<void> unpinEvent(String roomId, String eventId);
+
   /// [msgtype] preserves the original event's type across the edit
   /// (REQ-CHAT-011) — e.g. re-editing an `m.emote`/`m.notice` message keeps
   /// its styling instead of silently downgrading to `m.text`. Defaults to
@@ -425,16 +472,34 @@ abstract class MatrixBackend {
   /// data-loss bug this param exists to close: "editing an image's caption"
   /// used to delete the image server-side). Null/omitted for a text/emote/
   /// notice edit, which has no attachment to preserve.
-  Future<String?> sendEdit(String roomId, String editEventId, String newText, {String msgtype = 'm.text', String? mentionsJson, String? originalContentJson});
+  Future<String?> sendEdit(
+    String roomId,
+    String editEventId,
+    String newText, {
+    String msgtype = 'm.text',
+    String? mentionsJson,
+    String? originalContentJson,
+  });
+
   /// [mentionsJson] (REQ-CHAT-045): see [sendEdit].
-  Future<String?> sendReply(String roomId, String replyToEventId, String text, {String? mentionsJson});
+  Future<String?> sendReply(
+    String roomId,
+    String replyToEventId,
+    String text, {
+    String? mentionsJson,
+  });
 
   /// REQ-CHAT-052: send a well-formed custom state event — a power-user/
   /// developer affordance distinct from ordinary timeline messages.
   /// [contentJson] must be a JSON object string (`{}` is valid, e.g. to
   /// unset a relation). Returns the new event's id, or throws on failure
   /// (e.g. insufficient power level).
-  Future<String?> sendStateEvent(String roomId, String eventType, String stateKey, String contentJson);
+  Future<String?> sendStateEvent(
+    String roomId,
+    String eventType,
+    String stateKey,
+    String contentJson,
+  );
 
   /// REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): announces
   /// "I am live-sharing my location" by sending an `m.beacon_info` state
@@ -446,13 +511,21 @@ abstract class MatrixBackend {
   /// sampling loop and calls [stopLocationBeacon] when it elapses. Returns
   /// the new state event's id, used as [sendBeaconUpdate]'s relation
   /// target.
-  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs);
+  Future<String?> startLocationBeacon(
+    String roomId,
+    String description,
+    int timeoutMs,
+  );
 
   /// REQ-CHAT-046/REQ-MISC-006: sends one `m.beacon` position update,
   /// relating back to [beaconInfoEventId] (from [startLocationBeacon]).
   /// [geoUri] is a `geo:lat,lon` URI, same shape as the pre-existing
   /// one-shot `m.location` share.
-  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri);
+  Future<String?> sendBeaconUpdate(
+    String roomId,
+    String beaconInfoEventId,
+    String geoUri,
+  );
 
   /// REQ-CHAT-046/REQ-MISC-006: stops the caller's own active beacon in
   /// [roomId] by sending a fresh `m.beacon_info` state event with `live:
@@ -480,6 +553,7 @@ abstract class MatrixBackend {
   Future<void> setUnreadFlag(String roomId, int unread);
   Future<void> setIsDirect(String roomId, int is_direct);
   Future<void> discardRoomKey(String roomId);
+
   /// REQ-E2EE-007: a REAL purge of this room's local matrix-sdk EventCache
   /// (see native/barechat_core/src/lib.rs's barechat_clear_message_cache
   /// doc comment) — replaces room_settings.dart's previous no-op "Local
@@ -490,14 +564,20 @@ abstract class MatrixBackend {
   Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne);
   Future<void> setRoomFavourite(String roomId, bool isFavourite);
   Future<void> setRoomLowPriority(String roomId, bool isLowPriority);
+
   /// REQ-ROOM-030/REQ-FIND-009: mirrors [setRoomFavourite]/
   /// [setRoomLowPriority] but for this app's own custom
   /// `im.barechat.archived` room tag (Matrix has no standard "archived
   /// room" tag).
   Future<void> setRoomArchived(String roomId, bool isArchived);
   Future<List<BCSearchResult>> searchMessages(String query);
-  Future<void> sendPollResponse(String roomId, String pollEventId, List<String> answerIds);
+  Future<void> sendPollResponse(
+    String roomId,
+    String pollEventId,
+    List<String> answerIds,
+  );
   Future<String?> getAccessToken();
+
   /// Synchronous variant of [getAccessToken] — the underlying FFI call
   /// (`barechat_get_access_token`) is itself a plain synchronous read of
   /// already-in-memory session state, never a network round trip, so this
@@ -509,6 +589,7 @@ abstract class MatrixBackend {
   /// `NetworkImage` need their `headers` map available synchronously at
   /// widget-build time, not as a `Future`.
   String? getAccessTokenSync();
+
   /// REQ-ROOM-025: export the currently logged-in session (homeserver +
   /// user id/device id/access+refresh tokens — everything
   /// native/barechat_core/src/lib.rs's session.json already persists, NOT
@@ -518,6 +599,7 @@ abstract class MatrixBackend {
   /// returned text straight to a file (file_picker's save-file flow);
   /// throws if there's no active session or [passphrase] is empty.
   Future<String> exportSession(String passphrase);
+
   /// The reverse of [exportSession]: decrypts [exportJson] with
   /// [passphrase] and writes the recovered session into `dbPath` (a fresh,
   /// not-yet-initialized local storage path — see AccountManager's "add
@@ -529,23 +611,32 @@ abstract class MatrixBackend {
   /// incorrect passphrase or a corrupted/foreign file.
   /// [storeKey]: at-rest key of the store being imported INTO (see
   /// StoreKeyService), not the export file's own [passphrase].
-  Future<String> importSession(String dbPath, String exportJson, String passphrase,
-      {String? storeKey});
+  Future<String> importSession(
+    String dbPath,
+    String exportJson,
+    String passphrase, {
+    String? storeKey,
+  });
+
   /// REQ-MISC-016 (MSC4133): set an arbitrary custom field on the caller's
   /// own global profile (e.g. `pronouns`, `website`). Overwrites any
   /// existing value for [key].
   Future<void> setProfileField(String key, String value);
+
   /// Reads a single profile field for the caller's own profile. Returns
   /// null if the field isn't set; throws on a real request failure.
   Future<String?> getProfileField(String key);
+
   /// Removes a custom field from the caller's own profile.
   Future<void> deleteProfileField(String key);
+
   /// Lists every profile field the homeserver returns for the caller's own
   /// profile, excluding `displayname`/`avatar_url` (already covered by
   /// dedicated calls) — i.e. just the custom MSC4133 fields.
   Future<List<Map<String, String>>> listCustomProfileFields();
   Future<String?> getEvent(String roomId, String eventId);
   Future<String?> getStateEvent(String roomId, String eventType);
+
   /// REQ-EMOJI-006/REQ-EMOJI-019: a room's custom-emoji "image pack" per
   /// MSC2545 (`im.ponies.room_emotes`/`m.image_pack`) — the merged
   /// `images` object (`{"shortcode": {"url": "mxc://...", ...}}`) across
@@ -554,6 +645,7 @@ abstract class MatrixBackend {
   /// just reuse [getStateEvent]'s generic top-level merge). Null when the
   /// room itself can't be resolved; `{}` when it has no image pack.
   Future<String?> getRoomImagePack(String roomId);
+
   /// REQ-EMOJI-006: the caller's own account-wide MSC2545 image pack
   /// (`im.ponies.user_emotes`/`m.image_pack` GLOBAL ACCOUNT DATA, not room
   /// state) — same merged `images`-object shape/contract as
@@ -564,6 +656,7 @@ abstract class MatrixBackend {
   Future<void> reportContent(String roomId, String eventId, {String? reason});
   Future<void> ignoreUser(String userId);
   Future<void> unignoreUser(String userId);
+
   /// REQ-MOD-002: the caller's current `m.ignored_user_list` — the Matrix
   /// user ids [ignoreUser]/[unignoreUser] add to/remove from — so the
   /// timeline can filter an ignored user's messages out of the rendered
@@ -571,21 +664,25 @@ abstract class MatrixBackend {
   /// response, which carries no such filtering itself).
   Future<List<String>> getIgnoredUsers();
   Future<void> verifyDevice(String userId, String deviceId);
+
   /// Deletes [deviceId] from the caller's own account. Throws
   /// [UiaRequiredException] if the homeserver requires a password (UIA) for
   /// this operation — REQ-E2EE-009 — in which case the caller should prompt
   /// for a password and retry via [deleteDeviceWithPassword].
   Future<void> deleteDevice(String deviceId);
   Future<void> deleteDeviceWithPassword(String deviceId, String password);
+
   /// Renames [deviceId] server-side (not just a local display override) so
   /// the new name is visible to every other client — REQ-E2EE-009.
   Future<void> renameDevice(String deviceId, String displayName);
   Future<String?> getRecoveryKey();
   Future<Map<String, dynamic>> crossSigningStatus();
+
   /// Throws [UiaRequiredException] if the homeserver requires a password
   /// (UIA) for this operation — see [bootstrapCrossSigningWithPassword].
   Future<void> bootstrapCrossSigning();
   Future<void> bootstrapCrossSigningWithPassword(String password);
+
   /// Builds a fresh client for [homeserver] (rather than reusing whatever
   /// client is already attached — see native/barechat_core/src/
   /// lib.rs:barechat_get_sso_url) so the returned SSO URL targets the
@@ -714,21 +811,27 @@ abstract class MatrixBackend {
   /// REQ-E2EE-001 / REQ-CHAT-050: interactive SAS device verification.
   /// Requests pending from other devices, discovered via sync.
   Future<List<Map<String, dynamic>>> verificationIncoming();
+
   /// Start verifying [deviceId] belonging to [userId] (self-verification of
   /// one of the current user's own other devices, in BareChat's UI).
   Future<void> verificationStart(String userId, String deviceId);
+
   /// Accept an incoming request (from [verificationIncoming]) and start
   /// driving it from this side.
   Future<void> verificationAccept(String userId, String flowId);
+
   /// Poll the active flow's status. Shape: `{"phase": "none"|"requested"|
   /// "ready"|"sas_started"|"accepted"|"emoji"|"confirmed"|"done"|"cancelled"|
   /// "unsupported_method", "emojis": [...], "reason": "...", ...}`.
   Future<Map<String, dynamic>> verificationStatus();
+
   /// The emoji/decimal comparison matched.
   Future<void> verificationConfirm();
+
   /// The emoji/decimal comparison did NOT match — cancels with a specific
   /// reason rather than a generic cancel.
   Future<void> verificationMismatch();
+
   /// Cancel whichever verification flow is active.
   Future<void> verificationCancel();
 

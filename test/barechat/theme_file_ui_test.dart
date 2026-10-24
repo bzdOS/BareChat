@@ -55,8 +55,7 @@ class _FakeFilePicker extends FilePicker {
     bool withReadStream = false,
     bool lockParentWindow = false,
     bool readSequential = false,
-  }) async =>
-      result;
+  }) async => result;
 }
 
 void main() {
@@ -74,11 +73,16 @@ void main() {
   });
 
   Future<void> pumpSettings(WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-      home: ThemeBuilder(
-        builder: (context, themeMode, primaryColor) => const BCThemeSettings(),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: ThemeBuilder(
+          builder: (context, themeMode, primaryColor) =>
+              const BCThemeSettings(),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
@@ -94,7 +98,8 @@ void main() {
   /// is needed here anymore, just a plain scroll.)
   Future<void> scrollToButton(WidgetTester tester, String label) async {
     await tester.scrollUntilVisible(
-      find.widgetWithText(OutlinedButton, label), 300,
+      find.widgetWithText(OutlinedButton, label),
+      300,
       scrollable: find.byType(Scrollable),
     );
   }
@@ -108,25 +113,36 @@ void main() {
   /// underlying write/read genuinely takes varies with real disk load, so
   /// this polls in short real increments (bounded total wait) rather than
   /// assuming one fixed delay is always enough.
-  Future<void> pumpUntil(WidgetTester tester, bool Function() ready,
-      {Duration timeout = const Duration(seconds: 10)}) async {
+  Future<void> pumpUntil(
+    WidgetTester tester,
+    bool Function() ready, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
     final deadline = DateTime.now().add(timeout);
     while (!ready() && DateTime.now().isBefore(deadline)) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
       await tester.pump();
     }
   }
 
   // covers: REQ-THEME-025
   testWidgets('REQ-THEME-025: "Export theme to file" writes a real JSON '
-      'file decodable by BCThemeFileData, containing the current settings',
-      (tester) async {
+      'file decodable by BCThemeFileData, containing the current settings', (
+    tester,
+  ) async {
     await pumpSettings(tester);
 
     await scrollToButton(tester, 'Export theme to file');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Export theme to file'));
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Export theme to file'),
+    );
     await tester.pumpAndSettle();
-    await pumpUntil(tester, () => find.textContaining('Theme exported to').evaluate().isNotEmpty);
+    await pumpUntil(
+      tester,
+      () => find.textContaining('Theme exported to').evaluate().isNotEmpty,
+    );
 
     // A user-facing confirmation with the real path was shown, before it
     // has a chance to auto-dismiss (checked right as pumpUntil found it,
@@ -138,7 +154,11 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.json'))
         .toList();
-    expect(written, hasLength(1), reason: 'expected exactly one exported theme file');
+    expect(
+      written,
+      hasLength(1),
+      reason: 'expected exactly one exported theme file',
+    );
 
     final data = BCThemeFileData.decode(written.first.readAsStringSync());
     // Defaults for a freshly-mocked SharedPreferences: system mode, no
@@ -153,8 +173,9 @@ void main() {
 
   // covers: REQ-THEME-025
   testWidgets('REQ-THEME-025: "Import theme from file" applies a picked '
-      'file\'s settings through the same setters the UI controls use',
-      (tester) async {
+      'file\'s settings through the same setters the UI controls use', (
+    tester,
+  ) async {
     const imported = BCThemeFileData(
       mode: 'dark',
       oled: true,
@@ -165,13 +186,17 @@ void main() {
       chatBackground: 0xFF263238,
     );
     final bytes = Uint8List.fromList(imported.encode().codeUnits);
-    FilePicker.platform = _FakeFilePicker(FilePickerResult([
-      PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
-    ]));
+    FilePicker.platform = _FakeFilePicker(
+      FilePickerResult([
+        PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
+      ]),
+    );
 
     await pumpSettings(tester);
     await scrollToButton(tester, 'Import theme from file');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Import theme from file'));
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Import theme from file'),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Theme imported'), findsOneWidget);
@@ -192,17 +217,28 @@ void main() {
   testWidgets('REQ-THEME-025: importing a corrupt file shows an error and '
       'does not change any persisted setting', (tester) async {
     final bytes = Uint8List.fromList('not a valid theme file'.codeUnits);
-    FilePicker.platform = _FakeFilePicker(FilePickerResult([
-      PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
-    ]));
+    FilePicker.platform = _FakeFilePicker(
+      FilePickerResult([
+        PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
+      ]),
+    );
 
     await pumpSettings(tester);
     await scrollToButton(tester, 'Import theme from file');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Import theme from file'));
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'Import theme from file'),
+    );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Not a valid BareChat theme file'), findsOneWidget);
+    expect(
+      find.textContaining('Not a valid BareChat theme file'),
+      findsOneWidget,
+    );
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('oledMode'), isNull, reason: 'nothing should have been persisted');
+    expect(
+      prefs.getBool('oledMode'),
+      isNull,
+      reason: 'nothing should have been persisted',
+    );
   });
 }

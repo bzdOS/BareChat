@@ -30,6 +30,7 @@ import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/barechat/features/dev_inspect_server.dart';
 import 'package:barechat/barechat/features/dev_test_login.dart';
 import 'package:barechat/barechat/features/dev_vmservice.dart';
+import 'package:barechat/barechat/startup.dart';
 import 'package:barechat/barechat/features/edge_to_edge_navbar.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
@@ -54,7 +55,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// REQ-PLAT-013: usage text for the second verify bullet ("run the
 /// executable with an unrecognized flag; verify it prints a usage message
 /// rather than launching the GUI unchanged").
-const String kCliUsage = 'Usage: barechat [--version]\n'
+const String kCliUsage =
+    'Usage: barechat [--version]\n'
     '  --version    Print the app version and exit.';
 
 /// REQ-PUSH-015/025: the flag `unifiedpush_android`'s own Android connector
@@ -108,24 +110,24 @@ Future<(int, String)?> cliArgsResult(List<String> args) async {
 }
 
 void main(List<String> args) async {
-    // Start-up trace: markers only, no behaviour change. This device drew
-    // a black window with the process alive (gfxinfo N2=0 frames over 20s, zero
-    // im.barechat nodes in the dump, logcat silent), so the question is WHERE
-    // start-up stops. debugPrint goes to logcat under the `flutter` tag, the
-    // same channel the hello probe uses, so one logcat read compares the two:
-    // if hello's first-frame marker appears and these stop early, the gap is
-    // inside our start-up; if both stop at the same point, it is the stack.
-    debugPrint('BAREMAIN 1 main entered');
-    // REQ-PLAT-036 (FC #2493/#2509 "app reports as previous version"): read the
+  // Start-up trace: markers only, no behaviour change. This device drew
+  // a black window with the process alive (gfxinfo N2=0 frames over 20s, zero
+  // im.barechat nodes in the dump, logcat silent), so the question is WHERE
+  // start-up stops. debugPrint goes to logcat under the `flutter` tag, the
+  // same channel the hello probe uses, so one logcat read compares the two:
+  // if hello's first-frame marker appears and these stop early, the gap is
+  // inside our start-up; if both stop at the same point, it is the stack.
+  debugPrint('BAREMAIN 1 main entered');
+  // REQ-PLAT-036 (FC #2493/#2509 "app reports as previous version"): read the
   // real, dynamically-derived version (PackageInfo, sourced from
   // pubspec.yaml at build time) instead of a hand-maintained literal that
   // silently goes stale on every version bump — see cliArgsResult above,
   // which already does this for --version.
   // Debug-only instrument: name each outgoing flutter/textinput method.
-      debugPrint('BAREMAIN 2 before textinput probe');
-    installTextinputOutgoingProbe();
+  debugPrint('BAREMAIN 2 before textinput probe');
+  installTextinputOutgoingProbe();
   WidgetsFlutterBinding.ensureInitialized();
-    debugPrint('BAREMAIN 3 binding ready');
+  debugPrint('BAREMAIN 3 binding ready');
   // REQ-MEDIA-039: opt into AndroidX's real Photo Picker contract for every
   // "Photos & Videos" pick, on devices that have one, instead of always
   // falling back to DocumentsUI's generic "Files" browser — see
@@ -143,7 +145,7 @@ void main(List<String> args) async {
   // for why (a device pass once spent a long stretch debugging a stale
   // binary, with nothing available to reveal that it was stale).
   bcDebug('build', {'buildId': kBuildId, 'stamped': !kBuildIdIsUnknown});
-    debugPrint('BAREMAIN 4 prefs read done, dev surfaces next');
+  debugPrint('BAREMAIN 4 prefs read done, dev surfaces next');
   final cli = await cliArgsResult(args);
   if (cli != null) {
     print(cli.$2);
@@ -177,7 +179,8 @@ void main(List<String> args) async {
   // on web) — so it adds a few ms at most, negligible next to the
   // multi-minute backend init the splash exists to paper over (#3312).
   final prefs = await SharedPreferences.getInstance();
-  final splashThemeMode = ThemeMode.values.singleWhereOrNull(
+  final splashThemeMode =
+      ThemeMode.values.singleWhereOrNull(
         (m) => m.name == prefs.getString('theme_mode'),
       ) ??
       ThemeMode.system;
@@ -188,7 +191,8 @@ void main(List<String> args) async {
   // this channel exists to expose.
   DevCtl.instance.register(
     'prefs',
-    () => DevCtl.describeAll({for (final k in prefs.getKeys()) k: prefs.get(k)}),
+    () =>
+        DevCtl.describeAll({for (final k in prefs.getKeys()) k: prefs.get(k)}),
   );
   unawaited(DevCtl.instance.start());
   // Platform-uniform companion to the file-poll protocol above: exposes the
@@ -211,24 +215,44 @@ void main(List<String> args) async {
   // Show splash immediately — prevents black screen on desktop (#3312) —
   // now themed to match the persisted preference so dark-theme users never
   // see a light flash first (#51).
-      debugPrint('BAREMAIN 5 before runApp splash');
-    runApp(_SplashApp(
-    themeMode: splashThemeMode,
-    seedColor: splashSeedColor,
-    oledMode: splashOledMode,
-  ));
+  debugPrint('BAREMAIN 5 before runApp splash');
+  runApp(
+    _SplashApp(
+      themeMode: splashThemeMode,
+      seedColor: splashSeedColor,
+      oledMode: splashOledMode,
+    ),
+  );
 
-      debugPrint('BAREMAIN 6 splash up, entering settings init');
-    await AppSettings.init();
-    debugPrint('BAREMAIN 7 settings init done');
+  debugPrint('BAREMAIN 6 splash up, entering settings init');
+  try {
+    await startupStep(() async => AppSettings.init());
+  } on TimeoutException {
+    runApp(
+      _StartupErrorApp(
+        onRetry: () => main(const []),
+      ),
+    );
+    return;
+  }
+  debugPrint('BAREMAIN 7 settings init done');
   String? dbPath;
   try {
     final dir = await getApplicationDocumentsDirectory();
     dbPath = '${dir.path}/barechat.db';
   } catch (_) {}
 
-  await AppState().init(dbPath: dbPath);
-  await AccountManager().load();
+  try {
+    await startupStep(() async => AppState().init(dbPath: dbPath));
+    await startupStep(() async => AccountManager().load());
+  } on TimeoutException {
+    runApp(
+      _StartupErrorApp(
+        onRetry: () => main(const []),
+      ),
+    );
+    return;
+  }
   // An automated desktop run (the Windows UX audit) cannot type credentials
   // into three text fields reliably, so it names a file instead and the app
   // signs in from it here. Placed after the two lines above because a login
@@ -308,11 +332,11 @@ void main(List<String> args) async {
   unawaited(_pruneMediaCaches());
 
   // Switch to the real app
-      debugPrint('BAREMAIN 8 before runApp App');
-    runApp(const App());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      debugPrint('BAREMAIN 9 first frame rendered');
-    });
+  debugPrint('BAREMAIN 8 before runApp App');
+  runApp(const App());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    debugPrint('BAREMAIN 9 first frame rendered');
+  });
 
   // REQ-CALL-002: surface a real incoming-call UI. AppState().calls is the
   // one CallUseCase singleton for the whole app (see its own doc comment);
@@ -473,11 +497,41 @@ void installGlobalErrorHandling() {
 /// fresh install) without affecting the other or the app's startup.
 Future<void> _pruneMediaCaches() async {
   try {
-    await BareChatBackend().pruneMediaCache(maxAgeSecs: 7 * 24 * 3600, maxTotalMb: 500);
+    await BareChatBackend().pruneMediaCache(
+      maxAgeSecs: 7 * 24 * 3600,
+      maxTotalMb: 500,
+    );
   } catch (_) {}
   try {
     await TempCleanup.pruneNotificationAvatars(await getTemporaryDirectory());
   } catch (_) {}
+}
+
+
+class _StartupErrorApp extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _StartupErrorApp({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.wifi_off, size: 64),
+              const SizedBox(height: 16),
+              const Text('Server unavailable / no network'),
+              const SizedBox(height: 32),
+              ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SplashApp extends StatelessWidget {

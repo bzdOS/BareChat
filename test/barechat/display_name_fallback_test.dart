@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// REQ-ROOM-042 / REDACTED-162: verify BCRoom.displayName fallback chain:
+/// REQ-ROOM-042 / display-name-fallback: verify BCRoom.displayName fallback chain:
 ///   canonical alias → room_id → current default
 ///
 /// Rooms without m.room.name get "Empty Room" from the backend. This test
@@ -26,7 +26,7 @@ BCRoom _room({
 }
 
 void main() {
-  group('REQ-ROOM-042 / REDACTED-162: displayName fallback chain', () {
+  group('REQ-ROOM-042 / display-name-fallback: displayName fallback chain', () {
     test('returns name when it is a real (non-Empty-Room) name', () {
       final room = _room(name: 'My Room');
       expect(room.displayName, 'My Room');
@@ -42,18 +42,12 @@ void main() {
     });
 
     test('returns room id when name is Empty Room and no canonical alias', () {
-      final room = _room(
-        name: 'Empty Room',
-        memberCount: 3,
-      );
+      final room = _room(name: 'Empty Room', memberCount: 3);
       expect(room.displayName, '!test:localhost');
     });
 
     test('returns Empty Room for solo rooms (memberCount <= 1)', () {
-      final room = _room(
-        name: 'Empty Room',
-        memberCount: 1,
-      );
+      final room = _room(name: 'Empty Room', memberCount: 1);
       expect(room.displayName, 'Empty Room');
     });
 
@@ -63,22 +57,19 @@ void main() {
     });
 
     test('returns canonical alias when name is null', () {
-      final room = _room(
-        name: null,
-        canonicalAlias: '#chat:localhost',
-      );
+      final room = _room(name: null, canonicalAlias: '#chat:localhost');
       expect(room.displayName, '#chat:localhost');
     });
 
-    test('NEVER shows Empty Room for multi-member rooms regardless of alias', () {
-      // Stress the chain: Empty Room + 10 members + no alias = room id
-      final room = _room(
-        name: 'Empty Room',
-        memberCount: 10,
-      );
-      expect(room.displayName, isNot('Empty Room'));
-      expect(room.displayName, '!test:localhost');
-    });
+    test(
+      'NEVER shows Empty Room for multi-member rooms regardless of alias',
+      () {
+        // Stress the chain: Empty Room + 10 members + no alias = room id
+        final room = _room(name: 'Empty Room', memberCount: 10);
+        expect(room.displayName, isNot('Empty Room'));
+        expect(room.displayName, '!test:localhost');
+      },
+    );
 
     test('canonical alias takes priority over room id', () {
       final room = _room(

@@ -17,7 +17,8 @@ import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/image_download.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/barechat/features/video_thumbnailer.dart';
-import 'package:barechat/barechat/ui/chat_controller.dart' show kMediaEditMsgTypes;
+import 'package:barechat/barechat/ui/chat_controller.dart'
+    show kMediaEditMsgTypes;
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
@@ -102,11 +103,13 @@ class BCMessageBubble extends StatelessWidget {
   final List<BCEvent> reactions;
   final bool isImage;
   final String? imageUrl;
+
   /// Encrypted-attachment counterpart of [imageUrl] (`content.file` instead
   /// of `content.url` — see BareChatBackend.uploadMediaForRoom/the Matrix
   /// spec's "Sending encrypted attachments"). Exactly one of the two is
   /// non-null for an image/sticker message in an encrypted room.
   final Map<String, dynamic>? imageFile;
+
   /// REQ-CHAT-056: OpenGraph metadata for every link in this message that's
   /// been successfully fetched so far (in the order the links appear in
   /// the body) — a message with several links shows one preview card per
@@ -122,6 +125,7 @@ class BCMessageBubble extends StatelessWidget {
   final VoidCallback? onTranslate;
   final VoidCallback? onForward;
   final VoidCallback? onMessageTap;
+
   /// REQ-CHAT-033: entering selection mode AND selecting this message, in
   /// one hover+click — offered as a hover-only affordance (desktop/mouse,
   /// see [_HoverSelectRegion]) so a user isn't forced to activate
@@ -138,6 +142,7 @@ class BCMessageBubble extends StatelessWidget {
   final bool selected;
   final BCEvent? Function(String eventId)? lookupEvent;
   final void Function(String eventId)? onReplyTap;
+
   /// REQ-CHAT-039: called instead of navigating when a tapped matrix.to
   /// permalink (see [_openUrl]) names an event in THIS room — the room
   /// already on screen. Navigating via `context.go()` to the room's own
@@ -149,6 +154,7 @@ class BCMessageBubble extends StatelessWidget {
   /// regardless of whether it was already called with this same id before.
   final void Function(String eventId)? onJumpToEvent;
   final void Function()? onPin;
+
   /// REQ-CHAT-058: opens the thread view with this event as the thread
   /// root (starting a new thread, or viewing/replying in an existing one).
   /// Null hides the "Start a thread"/"N replies" affordances entirely.
@@ -157,10 +163,12 @@ class BCMessageBubble extends StatelessWidget {
   /// Long-press sheet entry point into the timeline's existing selection mode.
   /// Null where there is no selection mode to enter (see the sheet's own comment).
   final VoidCallback? onStartSelection;
+
   /// Number of already-loaded replies whose `m.relates_to` points at this
   /// event as an `m.thread` root. 0 means "no thread here (yet)".
   final int threadReplyCount;
   final String? senderAvatarUrl;
+
   /// REQ-CHAT-060: the sender's last-known presence ('online'/'unavailable'/
   /// 'offline'), or null/empty when unknown. Rendered as a small colored dot
   /// on the sender avatar, incoming messages only.
@@ -168,6 +176,7 @@ class BCMessageBubble extends StatelessWidget {
   final bool isNew;
   final bool encrypted;
   final bool highlighted;
+
   /// REQ-MOD-003: whether the viewer holds enough room power to redact
   /// *other* members' messages (their own power level >= the room's
   /// `m.room.power_levels` `redact` threshold, default 50 — see
@@ -175,17 +184,20 @@ class BCMessageBubble extends StatelessWidget {
   /// beyond [outgoing]; "Edit" stays outgoing-only since Matrix only ever
   /// accepts an `m.replace` from the original sender.
   final bool canRedactOthers;
+
   /// REQ-CHAT-023 (FC #2776): true when this event's id is in the room's
   /// current `pinned_event_ids`. Previously nothing rendered any
   /// per-message indication of this — a pinned message looked identical
   /// to any other while scrolling, with only a bottom summary bar
   /// ("N pinned messages") hinting anything was pinned at all.
   final bool isPinned;
+
   /// REQ-CHAT-038 (issue #2116): true when [roomId] is a 1:1 direct chat —
   /// suppresses the "via bridge-name" bridge-bot attribution below, since a
   /// DM already makes it obvious who a message is from without also naming
   /// the bridge every single ghost-user message goes through.
   final bool isDirectRoom;
+
   /// REQ-EMOJI-006/REQ-EMOJI-019: this room's MSC2545 custom-emoji
   /// shortcode → `mxc://` URL map (ChatController.customEmoji, populated via
   /// `getRoomImagePack` merged with the caller's own account-wide
@@ -277,8 +289,8 @@ class BCMessageBubble extends StatelessWidget {
     final timeStr = time == null
         ? ''
         : AppState().boolOf('discordTimestamps')
-            ? discordStyleTimestamp(time, l10n, locale)
-            : _relativeTime(time, locale, l10n);
+        ? discordStyleTimestamp(time, l10n, locale)
+        : _relativeTime(time, locale, l10n);
     final fullTs = DateTime.fromMillisecondsSinceEpoch(
       event.originServerTs,
     ).toLocal();
@@ -304,10 +316,9 @@ class BCMessageBubble extends StatelessWidget {
     final displaySpans = hasFormatted
         ? parseHtmlToSpans(event.formattedBody!)
         : null;
-    final searchMatches =
-        searchHighlight != null && searchHighlight!.isNotEmpty
-            ? _countOccurrences(displayBody, searchHighlight!)
-            : 0;
+    final searchMatches = searchHighlight != null && searchHighlight!.isNotEmpty
+        ? _countOccurrences(displayBody, searchHighlight!)
+        : 0;
     final onlyEmoji = _isOnlyEmoji(displayBody);
     final linkPreviewsOn = AppState().boolOf('linkPreviews');
     // REQ-CHAT-056: every http(s) link in the body, paired with its fetched
@@ -318,7 +329,9 @@ class BCMessageBubble extends StatelessWidget {
     // below, which still only ever shows one link's hint.
     final previewUrls = _allUrls(displayBody);
     final previewPairs = previewUrls
-        .map((u) => (url: u, og: ogDataList.where((o) => o.url == u).firstOrNull))
+        .map(
+          (u) => (url: u, og: ogDataList.where((o) => o.url == u).firstOrNull),
+        )
         .toList();
     final previewUrl = previewUrls.firstOrNull;
     final ogData = ogDataList.firstOrNull;
@@ -326,7 +339,9 @@ class BCMessageBubble extends StatelessWidget {
     final radius = AppState().doubleOf('bubbleRadius') == 0
         ? 12.0
         : AppState().doubleOf('bubbleRadius');
-    final color = _senderColor(event.senderId);
+    final color = outgoing
+        ? theme.colorScheme.onSurfaceVariant
+        : _senderColor(event.senderId);
     // REQ-CHAT-038 (issue #2116): a DM's own header already identifies who
     // you're talking to, so the "via <bridge>" tag on every single message
     // is just noise there — only shown outside direct chats.
@@ -343,9 +358,7 @@ class BCMessageBubble extends StatelessWidget {
     final imageCount = _imageCount(event);
     final imageContent = isImage && (imageUrl != null || imageFile != null)
         ? _fileTooltip(
-            event.messageType == 'm.sticker'
-                ? _stickerName()
-                : _imageAltText(),
+            event.messageType == 'm.sticker' ? _stickerName() : _imageAltText(),
             _ImageContent(
               imageUrl: imageUrl,
               imageFile: imageFile,
@@ -358,7 +371,9 @@ class BCMessageBubble extends StatelessWidget {
               // under the image — gated by 'showCaptions' (the tooltip a
               // few lines above is hover/long-press accessibility text, not
               // a displayed caption, so it isn't gated the same way).
-              alt: event.messageType == 'm.sticker' || !showCaptions ? null : _imageAltText(),
+              alt: event.messageType == 'm.sticker' || !showCaptions
+                  ? null
+                  : _imageAltText(),
               imageCount: imageCount,
               size: event.content?['info']?['size'] is num
                   ? event.content?['info']?['size'] as num
@@ -366,7 +381,12 @@ class BCMessageBubble extends StatelessWidget {
               info: event.content?['info'],
               onFullscreen: () => context.push(
                 '/bc/image',
-                extra: {'url': imageUrl, 'file': imageFile, 'hero': 'img-${event.id}', 'filename': event.body},
+                extra: {
+                  'url': imageUrl,
+                  'file': imageFile,
+                  'hero': 'img-${event.id}',
+                  'filename': event.body,
+                },
               ),
               // REQ-CHAT-026: no `hero` tag — the double-tap-to-zoom entry
               // opens already zoomed in, and animating a Hero transition
@@ -375,7 +395,12 @@ class BCMessageBubble extends StatelessWidget {
               // transition is enough for this less-common entry point.
               onDoubleTapZoom: () => context.push(
                 '/bc/image',
-                extra: {'url': imageUrl, 'file': imageFile, 'filename': event.body, 'zoom': true},
+                extra: {
+                  'url': imageUrl,
+                  'file': imageFile,
+                  'filename': event.body,
+                  'zoom': true,
+                },
               ),
             ),
           )
@@ -543,7 +568,9 @@ class BCMessageBubble extends StatelessWidget {
                     ),
                   outgoing
                       ? Tooltip(
-                          message: l10n?.chatViewYourMessageTooltip ?? 'This is your message.',
+                          message:
+                              l10n?.chatViewYourMessageTooltip ??
+                              'This is your message.',
                           child: Text(
                             l10n?.you ?? 'You',
                             style: TextStyle(fontSize: 12, color: color),
@@ -583,7 +610,10 @@ class BCMessageBubble extends StatelessWidget {
                                   ..hideCurrentSnackBar()
                                   ..showSnackBar(
                                     SnackBar(
-                                      content: Text(l10n?.chatViewSenderIdCopiedMessage ?? 'Sender ID copied'),
+                                      content: Text(
+                                        l10n?.chatViewSenderIdCopiedMessage ??
+                                            'Sender ID copied',
+                                      ),
                                       duration: Duration(seconds: 2),
                                     ),
                                   );
@@ -657,1009 +687,1861 @@ class BCMessageBubble extends StatelessWidget {
           _SwipeToReplyGesture(
             onReply: onMessageTap == null ? onReply : null,
             child: BCLongPress(
-            // REQ-PLAT-020: this is the canonical "long-press a message"
-            // gesture — honors the system-configured long-press delay
-            // (Android) and gates haptic feedback on the app's own toggle
-            // (iPhone), instead of a hardcoded duration/always-vibrate.
-            //
-            // REQ-THEME-037: this whole-bubble gesture region is its own,
-            // separate SemanticsNode (BCLongPress's own Semantics wrapper,
-            // not merged with the message content below it) and until now
-            // carried no label at all — mirrors the exact three states the
-            // onTap/onLongPress wiring below already distinguishes, so the
-            // label always matches what activating this node actually does.
-            semanticLabel: onMessageTap != null
-                ? (selected
-                    ? (l10n?.chatViewDeselectMessageTooltip ?? 'Deselect this message')
-                    : (l10n?.chatViewSelectMessageTooltip ?? 'Select this message'))
-                : (outgoing && event.status == BCEventStatus.error
-                    ? (l10n?.chatViewNotSentTapToRetry ?? 'Not sent — tap to retry')
-                    : (l10n?.chatViewMessageOptionsTooltip ?? 'Message options')),
-            onTap: outgoing && event.status == BCEventStatus.error
-                ? (onRetry ?? onMessageTap)
-                : onMessageTap,
-            onLongPress: onMessageTap != null ? null : () => _showMenu(context),
-            onSecondaryTapDown: onMessageTap != null
-                ? null
-                : (d) => _showMenuAt(context, d.globalPosition),
-            // FC #3314: double-tap to react (still the default). REQ-CHAT-042:
-            // when the opt-in "Double-tap to edit instead of react" setting is
-            // on, double-tap instead triggers the same Edit entry point the
-            // long-press menu's own outgoing-only Edit item calls
-            // (onEdit — see _showMenu/_showMenuAt above) — kept outgoing-only
-            // here too, since editing someone else's message was never
-            // offered in the menu either; double-tapping an incoming message
-            // still just reacts even with the setting on.
-            onDoubleTap: () {
-              if (AppState().boolOf('doubleTapToEdit') && outgoing && onEdit != null) {
-                onEdit!.call();
-              } else {
-                _toggleReaction(context, '👍');
-              }
-            },
-            child: Opacity(
-              opacity: outgoing && event.status == BCEventStatus.sending
-                  ? 0.7
-                  : 1.0,
-              // REQ-CHAT-033: reveal a hover checkbox (desktop/mouse only —
-              // see _HoverSelectRegion) so a message can be selected without
-              // first activating selection mode globally via the toolbar
-              // toggle/keyboard shortcut. Only offered when not already in
-              // selection mode (onMessageTap is how that's expressed here —
-              // see BCMessageBubble.onMessageTap's use in chat_view.dart)
-              // and when the caller actually wired one up.
-              child: _HoverSelectRegion(
-                onHoverSelect: onMessageTap == null ? onHoverSelect : null,
-                child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                foregroundDecoration: selected
-                  ? BoxDecoration(
-                      border: Border.all(
-                        color: theme.colorScheme.primary,
-                        width: 2,
-                      ),
-                      borderRadius: BorderRadius.circular(radius),
-                    )
-                  : null,
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.75,
-              ),
-              padding: EdgeInsets.only(
-                left: isImage
-                    ? 2
-                    : (AppState().boolOf('compactMode') ? 6 : 12),
-                right: isImage
-                    ? 2
-                    : (AppState().boolOf('compactMode') ? 6 : 12),
-                top:
-                    (isImage
-                            ? 2
-                            : (AppState().boolOf('compactMode') ? 6 : 12)) +
-                        (onlyEmoji ? 4 : 0),
-                bottom:
-                    (isImage
-                            ? 2
-                            : (AppState().boolOf('compactMode') ? 6 : 12)) +
-                        (onlyEmoji ? 4 : 0),
-              ),
-              decoration: BoxDecoration(
-                color: isImage
-                    ? Colors.transparent
-                    : outgoing
-                    ? theme.colorScheme.primary
-                    : highlighted
-                    ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                    : theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(radius).copyWith(
-                  bottomRight: outgoing ? const Radius.circular(2) : null,
-                  bottomLeft: !outgoing ? const Radius.circular(2) : null,
-                ),
-                border: isNew
-                    ? Border(
-                        bottom: BorderSide(
-                          color: theme.colorScheme.primary,
-                          width: 2,
-                        ),
-                      )
-                    : outgoing && event.status == BCEventStatus.sending
-                    ? Border.all(
-                        color: theme.colorScheme.onPrimary.withValues(
-                          alpha: 0.5,
-                        ),
-                        width: 1,
-                      )
-                    : null,
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0F000000),
-                    blurRadius: 4,
-                    offset: Offset(0, 1),
-                  ),
-                ],
-              ),
-              child: SelectionArea(
-                child: _constrainedBubble(
-                  child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (_isForwarded)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Tooltip(
-                          message: l10n?.chatViewForwardedTooltip ?? 'This message was forwarded',
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.forward,
-                                size: 11,
-                                color: forwardedTagColor(theme),
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                l10n?.chatViewForwardedLabel ?? 'Forwarded',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: forwardedTagColor(theme),
+              // REQ-PLAT-020: this is the canonical "long-press a message"
+              // gesture — honors the system-configured long-press delay
+              // (Android) and gates haptic feedback on the app's own toggle
+              // (iPhone), instead of a hardcoded duration/always-vibrate.
+              //
+              // REQ-THEME-037: this whole-bubble gesture region is its own,
+              // separate SemanticsNode (BCLongPress's own Semantics wrapper,
+              // not merged with the message content below it) and until now
+              // carried no label at all — mirrors the exact three states the
+              // onTap/onLongPress wiring below already distinguishes, so the
+              // label always matches what activating this node actually does.
+              semanticLabel: onMessageTap != null
+                  ? (selected
+                        ? (l10n?.chatViewDeselectMessageTooltip ??
+                              'Deselect this message')
+                        : (l10n?.chatViewSelectMessageTooltip ??
+                              'Select this message'))
+                  : (outgoing && event.status == BCEventStatus.error
+                        ? (l10n?.chatViewNotSentTapToRetry ??
+                              'Not sent — tap to retry')
+                        : (l10n?.chatViewMessageOptionsTooltip ??
+                              'Message options')),
+              onTap: outgoing && event.status == BCEventStatus.error
+                  ? (onRetry ?? onMessageTap)
+                  : onMessageTap,
+              onLongPress: onMessageTap != null
+                  ? null
+                  : () => _showMenu(context),
+              onSecondaryTapDown: onMessageTap != null
+                  ? null
+                  : (d) => _showMenuAt(context, d.globalPosition),
+              // FC #3314: double-tap to react (still the default). REQ-CHAT-042:
+              // when the opt-in "Double-tap to edit instead of react" setting is
+              // on, double-tap instead triggers the same Edit entry point the
+              // long-press menu's own outgoing-only Edit item calls
+              // (onEdit — see _showMenu/_showMenuAt above) — kept outgoing-only
+              // here too, since editing someone else's message was never
+              // offered in the menu either; double-tapping an incoming message
+              // still just reacts even with the setting on.
+              onDoubleTap: () {
+                if (AppState().boolOf('doubleTapToEdit') &&
+                    outgoing &&
+                    onEdit != null) {
+                  onEdit!.call();
+                } else {
+                  _toggleReaction(context, '👍');
+                }
+              },
+              child: Opacity(
+                opacity: outgoing && event.status == BCEventStatus.sending
+                    ? 0.7
+                    : 1.0,
+                // REQ-CHAT-033: reveal a hover checkbox (desktop/mouse only —
+                // see _HoverSelectRegion) so a message can be selected without
+                // first activating selection mode globally via the toolbar
+                // toggle/keyboard shortcut. Only offered when not already in
+                // selection mode (onMessageTap is how that's expressed here —
+                // see BCMessageBubble.onMessageTap's use in chat_view.dart)
+                // and when the caller actually wired one up.
+                child: _HoverSelectRegion(
+                  onHoverSelect: onMessageTap == null ? onHoverSelect : null,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        foregroundDecoration: selected
+                            ? BoxDecoration(
+                                border: Border.all(
+                                  color: theme.colorScheme.primary,
+                                  width: 2,
                                 ),
-                              ),
-                            ],
-                          ),
+                                borderRadius: BorderRadius.circular(radius),
+                              )
+                            : null,
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.75,
                         ),
-                      ),
-                    if (!_isRedacted &&
-                        event.threadRoot != null &&
-                        lookupEvent != null)
-                      ..._replyQuote(theme, context),
-                    if (_isRedacted)
-                      _redactedBody(theme, l10n)
-                    else if (_isDecryptFailure)
-                      _decryptFailureBody(theme, context)
-                    else if (_isUnsupported)
-                      _unsupportedBody(theme, context)
-                    // An encrypted room's attachment carries its URL inside
-                    // content.file, not content.url -- the shape our own client
-                    // sends (see BareChatBackend.uploadMediaForRoom). The gate
-                    // used to test only imageUrl, so every image in an encrypted
-                    // room missed this branch and fell through to the text one
-                    // below, printing the filename. This now matches the
-                    // condition imageContent is already built with a few lines up,
-                    // and the leaf it hands to (BCMediaImage) already takes either
-                    // source and decrypts the encrypted one.
-                    else if (isImage && (imageUrl != null || imageFile != null))
-                      // FC #2029: readable text under dark images, FC #2754: constrain caption
-                      // Long-press image to save
-                      event.messageType == 'm.sticker'
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Tooltip(
-                                  message: l10n?.chatViewStickerTapToViewTooltip ?? 'Sticker — tap to view',
-                                  child: imageContent,
-                                ),
-                                const SizedBox(height: 2),
-                                _stickerCaption(theme, context),
-                              ],
-                            )
-                          : imageContent!
-                    // An event that says it is an image but carries no source at
-                    // all -- neither content.url nor content.file -- used to fall
-                    // through to the text branch below, which printed event.body.
-                    // For an image that body is the FILENAME, so the row read as
-                    // a message whose text happened to be "photo.png": the type was
-                    // recognised and the picture simply was not drawn, with nothing
-                    // on screen saying why. The filename is deliberately NOT shown
-                    // here -- printing it is the defect, and a name without a source
-                    // identifies nothing the user can act on.
-                    else if (isImage && imageUrl == null && imageFile == null)
-                      _imageWithoutSourceBody(theme, context)
-                    else if (event.messageType == 'm.file')
-                      Tooltip(
-                        message: l10n?.openFile ?? 'Open file',
-                        child: Semantics(
-                          button: true,
-                          label: l10n?.openFile ?? 'Open file',
-                          child: InkWell(
-                            onTap: () async {
-                              // FC #2009: open file by default
-                              final file = event.content?['file'];
-                              if (file is Map) {
-                                final path = await EncryptedMediaCache.resolve(
-                                  event.id, file.cast<String, dynamic>(),
-                                );
-                                if (path != null) await launchUrl(Uri.file(path));
-                                return;
-                              }
-                              final url = resolveMxc(
-                                event.content?['url']?.toString() ?? '',
-                              );
-                              if (await canLaunchUrl(Uri.parse(url)))
-                                await launchUrl(Uri.parse(url));
-                            },
-                            child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (fileSizeText.isEmpty)
-                                Tooltip(
-                                  message: l10n?.openFile ?? 'Open file',
-                                  child: mimeType.isNotEmpty
-                                      ? Tooltip(
-                                          message: 'File type: $mimeType',
-                                          child: Icon(
-                                            Icons.insert_drive_file,
-                                            size: isMediaFile ? 28 : null,
-                                            color: fileIconColor,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.insert_drive_file,
-                                          size: isMediaFile ? 28 : null,
-                                          color: fileIconColor,
-                                        ),
+                        padding: EdgeInsets.only(
+                          left: isImage
+                              ? 2
+                              : (AppState().boolOf('compactMode') ? 6 : 12),
+                          right: isImage
+                              ? 2
+                              : (AppState().boolOf('compactMode') ? 6 : 12),
+                          top:
+                              (isImage
+                                  ? 2
+                                  : (AppState().boolOf('compactMode')
+                                        ? 6
+                                        : 12)) +
+                              (onlyEmoji ? 4 : 0),
+                          bottom:
+                              (isImage
+                                  ? 2
+                                  : (AppState().boolOf('compactMode')
+                                        ? 6
+                                        : 12)) +
+                              (onlyEmoji ? 4 : 0),
+                        ),
+                        decoration: BoxDecoration(
+                          // B5: media bubbles keep the standard fill instead
+                          // of the old transparent background — a caption
+                          // (filename/dimensions) and the timestamp footer
+                          // under an image need a visible bubble surface to
+                          // sit inside; transparent left them reading as
+                          // text glued outside the bubble.
+                          color: outgoing
+                              ? (_isUnsupported
+                                    ? theme.colorScheme.surfaceContainerHighest
+                                    : theme.colorScheme.primary)
+                              : highlighted
+                              ? theme.colorScheme.primary.withValues(
+                                  alpha: 0.18,
                                 )
-                              else
-                                Tooltip(
-                                  message: l10n?.openFile ?? 'Open file',
-                                  child: Tooltip(
-                                    message: 'File size: $fileSizeText',
-                                    child: mimeType.isNotEmpty
-                                        ? Tooltip(
-                                            message: 'File type: $mimeType',
-                                            child: Icon(
-                                              Icons.insert_drive_file,
-                                              size: isMediaFile ? 28 : null,
-                                              color: fileIconColor,
-                                            ),
-                                          )
-                                        : Icon(
-                                            Icons.insert_drive_file,
-                                            size: isMediaFile ? 28 : null,
-                                            color: fileIconColor,
-                                          ),
+                              : theme.colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(radius).copyWith(
+                            bottomRight: outgoing
+                                ? const Radius.circular(2)
+                                : null,
+                            bottomLeft: !outgoing
+                                ? const Radius.circular(2)
+                                : null,
+                          ),
+                          border: isNew
+                              ? Border(
+                                  bottom: BorderSide(
+                                    color: theme.colorScheme.primary,
+                                    width: 2,
                                   ),
-                                ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: SelectableText(
-                                          event.body ?? 'File',
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            color: outgoing
-                                                ? theme
-                                                    .colorScheme
-                                                    .onPrimary
-                                                : theme
-                                                    .colorScheme
-                                                    .onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                      if (fileExt.isNotEmpty)
-                                        Padding(
-                                          // REQ-L10N-002: direction-aware —
-                                          // separates this tag from the
-                                          // filename that precedes it in
-                                          // reading order.
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                start: 6,
-                                              ),
-                                          child: Tooltip(
-                                            message: l10n?.chatViewFileTypeTooltip ?? 'File type',
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 4,
-                                                    vertical: 1,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: outgoing
-                                                    ? theme.colorScheme.onPrimary
-                                                        .withValues(alpha: 0.15)
-                                                    : theme
-                                                        .colorScheme
-                                                        .surfaceContainerHigh,
-                                                borderRadius:
-                                                    BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                '.${fileExt.toLowerCase()}',
-                                                style: TextStyle(
-                                                  fontSize: 10,
-                                                  fontFamily: 'monospace',
-                                                  color: outgoing
-                                                      ? theme.colorScheme.onPrimary
-                                                          .withValues(alpha: 0.8)
-                                                      : theme.colorScheme
-                                                          .onSurfaceVariant,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      IconButton(
-                                        icon: Icon(
-                                          Icons.copy,
-                                          size: 14,
-                                          color: outgoing
-                                              ? theme.colorScheme.onPrimary
-                                              : theme.colorScheme.primary,
-                                        ),
-                                        tooltip: l10n?.chatViewCopyFilenameTooltip ?? 'Copy filename',
-                                        visualDensity: VisualDensity.compact,
-                                        padding: EdgeInsets.zero,
-                                        constraints: const BoxConstraints(
-                                          minWidth: 28,
-                                          minHeight: 28,
-                                        ),
-                                        onPressed: () {
-                                          Clipboard.setData(
-                                            ClipboardData(
-                                              text: event.body ?? '',
-                                            ),
-                                          );
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(l10n?.chatViewFilenameCopiedMessage ?? 'Filename copied'),
-                                              duration: Duration(seconds: 2),
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                    ],
+                                )
+                              : outgoing &&
+                                    event.status == BCEventStatus.sending
+                              ? Border.all(
+                                  color: theme.colorScheme.onPrimary.withValues(
+                                    alpha: 0.5,
                                   ),
-                                  if (mimeType.isNotEmpty)
-                                    Text(
-                                      mimeType,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: outgoing
-                                            ? theme.colorScheme.onPrimary
-                                                .withValues(alpha: 0.7)
-                                            : theme.colorScheme.onSurfaceVariant,
+                                  width: 1,
+                                )
+                              : null,
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x0F000000),
+                              blurRadius: 4,
+                              offset: Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: SelectionArea(
+                          child: _constrainedBubble(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (_isForwarded)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 4),
+                                    child: Tooltip(
+                                      message:
+                                          l10n?.chatViewForwardedTooltip ??
+                                          'This message was forwarded',
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.forward,
+                                            size: 11,
+                                            color: forwardedTagColor(theme),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Text(
+                                            l10n?.chatViewForwardedLabel ??
+                                                'Forwarded',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: forwardedTagColor(theme),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  if (fileMeta.isNotEmpty)
-                                    Tooltip(
-                                      message: l10n?.chatViewFileSizeTooltip ?? 'File size',
-                                      child: Text.rich(
-                                        TextSpan(
+                                  ),
+                                if (!_isRedacted &&
+                                    event.threadRoot != null &&
+                                    lookupEvent != null)
+                                  ..._replyQuote(theme, context),
+                                if (_isRedacted)
+                                  _redactedBody(theme, l10n)
+                                else if (_isDecryptFailure)
+                                  _decryptFailureBody(theme, context)
+                                else if (_isUnsupported)
+                                  _unsupportedBody(theme, context)
+                                // An encrypted room's attachment carries its URL inside
+                                // content.file, not content.url -- the shape our own client
+                                // sends (see BareChatBackend.uploadMediaForRoom). The gate
+                                // used to test only imageUrl, so every image in an encrypted
+                                // room missed this branch and fell through to the text one
+                                // below, printing the filename. This now matches the
+                                // condition imageContent is already built with a few lines up,
+                                // and the leaf it hands to (BCMediaImage) already takes either
+                                // source and decrypts the encrypted one.
+                                else if (isImage &&
+                                    (imageUrl != null || imageFile != null))
+                                  // FC #2029: readable text under dark images, FC #2754: constrain caption
+                                  // Long-press image to save
+                                  event.messageType == 'm.sticker'
+                                      ? Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            if (fileExt.isNotEmpty) ...[
-                                              TextSpan(text: fileExt),
-                                              const TextSpan(text: ' · '),
-                                            ],
-                                            if (fileSizeText.isNotEmpty)
-                                              TextSpan(
-                                                text: fileSizeText,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
+                                            Tooltip(
+                                              message:
+                                                  l10n?.chatViewStickerTapToViewTooltip ??
+                                                  'Sticker — tap to view',
+                                              child: imageContent,
+                                            ),
+                                            const SizedBox(height: 2),
+                                            _stickerCaption(theme, context),
+                                          ],
+                                        )
+                                      : imageContent!
+                                // An event that says it is an image but carries no source at
+                                // all -- neither content.url nor content.file -- used to fall
+                                // through to the text branch below, which printed event.body.
+                                // For an image that body is the FILENAME, so the row read as
+                                // a message whose text happened to be "photo.png": the type was
+                                // recognised and the picture simply was not drawn, with nothing
+                                // on screen saying why. The filename is deliberately NOT shown
+                                // here -- printing it is the defect, and a name without a source
+                                // identifies nothing the user can act on.
+                                else if (isImage &&
+                                    imageUrl == null &&
+                                    imageFile == null)
+                                  _imageWithoutSourceBody(theme, context)
+                                else if (event.messageType == 'm.file')
+                                  Tooltip(
+                                    message: l10n?.openFile ?? 'Open file',
+                                    child: Semantics(
+                                      button: true,
+                                      label: l10n?.openFile ?? 'Open file',
+                                      child: InkWell(
+                                        onTap: () async {
+                                          // FC #2009: open file by default
+                                          final file = event.content?['file'];
+                                          if (file is Map) {
+                                            final path =
+                                                await EncryptedMediaCache.resolve(
+                                                  event.id,
+                                                  file.cast<String, dynamic>(),
+                                                );
+                                            if (path != null)
+                                              await launchUrl(Uri.file(path));
+                                            return;
+                                          }
+                                          final url = resolveMxc(
+                                            event.content?['url']?.toString() ??
+                                                '',
+                                          );
+                                          if (await canLaunchUrl(
+                                            Uri.parse(url),
+                                          ))
+                                            await launchUrl(Uri.parse(url));
+                                        },
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (fileSizeText.isEmpty)
+                                              Tooltip(
+                                                message:
+                                                    l10n?.openFile ??
+                                                    'Open file',
+                                                child: mimeType.isNotEmpty
+                                                    ? Tooltip(
+                                                        message:
+                                                            'File type: $mimeType',
+                                                        child: Icon(
+                                                          Icons
+                                                              .insert_drive_file,
+                                                          size: isMediaFile
+                                                              ? 28
+                                                              : null,
+                                                          color: fileIconColor,
+                                                        ),
+                                                      )
+                                                    : Icon(
+                                                        Icons.insert_drive_file,
+                                                        size: isMediaFile
+                                                            ? 28
+                                                            : null,
+                                                        color: fileIconColor,
+                                                      ),
+                                              )
+                                            else
+                                              Tooltip(
+                                                message:
+                                                    l10n?.openFile ??
+                                                    'Open file',
+                                                child: Tooltip(
+                                                  message:
+                                                      'File size: $fileSizeText',
+                                                  child: mimeType.isNotEmpty
+                                                      ? Tooltip(
+                                                          message:
+                                                              'File type: $mimeType',
+                                                          child: Icon(
+                                                            Icons
+                                                                .insert_drive_file,
+                                                            size: isMediaFile
+                                                                ? 28
+                                                                : null,
+                                                            color:
+                                                                fileIconColor,
+                                                          ),
+                                                        )
+                                                      : Icon(
+                                                          Icons
+                                                              .insert_drive_file,
+                                                          size: isMediaFile
+                                                              ? 28
+                                                              : null,
+                                                          color: fileIconColor,
+                                                        ),
                                                 ),
                                               ),
+                                            const SizedBox(width: 8),
+                                            Flexible(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Flexible(
+                                                        child: SelectableText(
+                                                          event.body ?? 'File',
+                                                          maxLines: 1,
+                                                          style: TextStyle(
+                                                            color: outgoing
+                                                                ? theme
+                                                                      .colorScheme
+                                                                      .onPrimary
+                                                                : theme
+                                                                      .colorScheme
+                                                                      .onSurface,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      if (fileExt.isNotEmpty)
+                                                        Padding(
+                                                          // REQ-L10N-002: direction-aware —
+                                                          // separates this tag from the
+                                                          // filename that precedes it in
+                                                          // reading order.
+                                                          padding:
+                                                              const EdgeInsetsDirectional.only(
+                                                                start: 6,
+                                                              ),
+                                                          child: Tooltip(
+                                                            message:
+                                                                l10n?.chatViewFileTypeTooltip ??
+                                                                'File type',
+                                                            child: Container(
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        4,
+                                                                    vertical: 1,
+                                                                  ),
+                                                              decoration: BoxDecoration(
+                                                                color: outgoing
+                                                                    ? theme
+                                                                          .colorScheme
+                                                                          .onPrimary
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                0.15,
+                                                                          )
+                                                                    : theme
+                                                                          .colorScheme
+                                                                          .surfaceContainerHigh,
+                                                                borderRadius:
+                                                                    BorderRadius.circular(
+                                                                      4,
+                                                                    ),
+                                                              ),
+                                                              child: Text(
+                                                                '.${fileExt.toLowerCase()}',
+                                                                style: TextStyle(
+                                                                  fontSize: 10,
+                                                                  fontFamily:
+                                                                      'monospace',
+                                                                  color:
+                                                                      outgoing
+                                                                      ? theme
+                                                                            .colorScheme
+                                                                            .onPrimary
+                                                                            .withValues(
+                                                                              alpha: 0.8,
+                                                                            )
+                                                                      : theme
+                                                                            .colorScheme
+                                                                            .onSurfaceVariant,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      IconButton(
+                                                        icon: Icon(
+                                                          Icons.copy,
+                                                          size: 14,
+                                                          color: outgoing
+                                                              ? theme
+                                                                    .colorScheme
+                                                                    .onPrimary
+                                                              : theme
+                                                                    .colorScheme
+                                                                    .primary,
+                                                        ),
+                                                        tooltip:
+                                                            l10n?.chatViewCopyFilenameTooltip ??
+                                                            'Copy filename',
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .compact,
+                                                        padding:
+                                                            EdgeInsets.zero,
+                                                        constraints:
+                                                            const BoxConstraints(
+                                                              minWidth: 28,
+                                                              minHeight: 28,
+                                                            ),
+                                                        onPressed: () {
+                                                          Clipboard.setData(
+                                                            ClipboardData(
+                                                              text:
+                                                                  event.body ??
+                                                                  '',
+                                                            ),
+                                                          );
+                                                          ScaffoldMessenger.of(
+                                                            context,
+                                                          ).showSnackBar(
+                                                            SnackBar(
+                                                              content: Text(
+                                                                l10n?.chatViewFilenameCopiedMessage ??
+                                                                    'Filename copied',
+                                                              ),
+                                                              duration:
+                                                                  Duration(
+                                                                    seconds: 2,
+                                                                  ),
+                                                            ),
+                                                          );
+                                                        },
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  if (mimeType.isNotEmpty)
+                                                    Text(
+                                                      mimeType,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        color: outgoing
+                                                            ? theme
+                                                                  .colorScheme
+                                                                  .onPrimary
+                                                                  .withValues(
+                                                                    alpha: 0.7,
+                                                                  )
+                                                            : theme
+                                                                  .colorScheme
+                                                                  .onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  if (fileMeta.isNotEmpty)
+                                                    Tooltip(
+                                                      message:
+                                                          l10n?.chatViewFileSizeTooltip ??
+                                                          'File size',
+                                                      child: Text.rich(
+                                                        TextSpan(
+                                                          children: [
+                                                            if (fileExt
+                                                                .isNotEmpty) ...[
+                                                              TextSpan(
+                                                                text: fileExt,
+                                                              ),
+                                                              const TextSpan(
+                                                                text: ' · ',
+                                                              ),
+                                                            ],
+                                                            if (fileSizeText
+                                                                .isNotEmpty)
+                                                              TextSpan(
+                                                                text:
+                                                                    fileSizeText,
+                                                                style: const TextStyle(
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                ),
+                                                              ),
+                                                          ],
+                                                        ),
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          color: outgoing
+                                                              ? theme
+                                                                    .colorScheme
+                                                                    .onPrimary
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          0.7,
+                                                                    )
+                                                              : theme
+                                                                    .colorScheme
+                                                                    .onSurfaceVariant,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
                                           ],
                                         ),
+                                      ),
+                                    ),
+                                  )
+                                else if (event.messageType == 'm.audio')
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      _audioCaption(theme, context),
+                                      if (_isDefaultVoiceBody)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 4,
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Tooltip(
+                                                message:
+                                                    l10n?.voiceMessage ??
+                                                    'Voice message',
+                                                child: Icon(
+                                                  Icons.mic,
+                                                  size: 11,
+                                                  color: outgoing
+                                                      ? theme
+                                                            .colorScheme
+                                                            .onPrimary
+                                                            .withValues(
+                                                              alpha: 0.7,
+                                                            )
+                                                      : theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                l10n?.voiceMessage ??
+                                                    'Voice message',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: outgoing
+                                                      ? theme
+                                                            .colorScheme
+                                                            .onPrimary
+                                                            .withValues(
+                                                              alpha: 0.7,
+                                                            )
+                                                      : theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                ),
+                                              ),
+                                              if (_audioDurationSeconds(
+                                                    event,
+                                                  ) !=
+                                                  null) ...[
+                                                const SizedBox(width: 4),
+                                                Tooltip(
+                                                  message:
+                                                      l10n?.chatViewDurationTooltip ??
+                                                      'Duration',
+                                                  child: Text(
+                                                    '· ${_audioDurationSeconds(event)}s',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: outgoing
+                                                          ? theme
+                                                                .colorScheme
+                                                                .onPrimary
+                                                                .withValues(
+                                                                  alpha: 0.6,
+                                                                )
+                                                          : theme
+                                                                .colorScheme
+                                                                .onSurfaceVariant
+                                                                .withValues(
+                                                                  alpha: 0.8,
+                                                                ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                              if (fileSizeText.isNotEmpty) ...[
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  '· $fileSizeText',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: outgoing
+                                                        ? theme
+                                                              .colorScheme
+                                                              .onPrimary
+                                                              .withValues(
+                                                                alpha: 0.6,
+                                                              )
+                                                        : theme
+                                                              .colorScheme
+                                                              .onSurfaceVariant
+                                                              .withValues(
+                                                                alpha: 0.8,
+                                                              ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      _AudioMessagePlayer(
+                                        url: event.content?['file'] == null
+                                            ? resolveMxc(
+                                                event.content?['url']
+                                                        ?.toString() ??
+                                                    '',
+                                              )
+                                            : null,
+                                        file: event.content?['file'] is Map
+                                            ? Map<String, dynamic>.from(
+                                                event.content!['file'] as Map,
+                                              )
+                                            : null,
+                                        jobId: event.id,
+                                        duration: _audioDuration(event),
+                                        durationSeconds: _audioDurationSeconds(
+                                          event,
+                                        ),
+                                        meta: fileMeta,
+                                        outgoing: outgoing,
+                                        sizeText: fileSizeText,
+                                      ),
+                                    ],
+                                  )
+                                else if (event.messageType == 'm.video')
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      videoContent!,
+                                      if (fileMeta.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          fileMeta,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: outgoing
+                                                ? theme.colorScheme.onPrimary
+                                                      .withValues(alpha: 0.7)
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  )
+                                else if (event.messageType == 'm.location')
+                                  _LocationContent(
+                                    geoUri:
+                                        event.content?['geo_uri']?.toString() ??
+                                        '',
+                                    label:
+                                        event.content?['label']?.toString() ??
+                                        event
+                                            .content?['org.matrix.msc3488.location']?['label']
+                                            ?.toString() ??
+                                        '',
+                                    uncertainty: event
+                                        .content?['org.matrix.msc3488.location']?['uncertainty'],
+                                    outgoing: outgoing,
+                                    // REQ-CHAT-046/REQ-MISC-006: opens the real in-app
+                                    // map (lib/barechat/ui/widgets/location_map_view.dart)
+                                    // instead of always launching an external
+                                    // OpenStreetMap browser tab — 'Open in Maps' (the
+                                    // navigation IconButton inside _LocationContent
+                                    // itself, plus the long-press context menu's own
+                                    // entry below) remains as the explicit "still open
+                                    // externally" action.
+                                    onTap: () => context.push(
+                                      '/bc/map',
+                                      extra: {
+                                        'geoUri':
+                                            event.content?['geo_uri']
+                                                ?.toString() ??
+                                            '',
+                                        'live': false,
+                                      },
+                                    ),
+                                  )
+                                // REQ-CHAT-011: `m.emote` renders as "* Alice waves" in
+                                // italics — the sender name is added purely for display
+                                // (never stored in the body), so re-editing the message
+                                // never feeds a literal leading "*" back through markdown
+                                // parsing. Checked ahead of the generic hasFormatted/
+                                // displaySpans/else branches below so an emote with a
+                                // formatted_body (e.g. from markdown) still gets emote
+                                // styling instead of plain formatted-message rendering.
+                                else if (event.messageType == 'm.emote')
+                                  _codeBody(
+                                    Tooltip(
+                                      message:
+                                          l10n?.chatViewEmoteMessageTooltip ??
+                                          'Emote message (/me)',
+                                      child: RichText(
+                                        text: TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text:
+                                                  '* ${shortSenderId(event.senderId ?? '')} ',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontStyle: FontStyle.italic,
+                                                color: outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurface,
+                                              ),
+                                            ),
+                                            ..._linkifyWithEmoji(
+                                              displayBody,
+                                              _bodyStyle(
+                                                theme,
+                                                displayBody,
+                                              ).copyWith(
+                                                fontStyle: FontStyle.italic,
+                                              ),
+                                              context,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                // REQ-CHAT-011: `m.notice` (bot/automated messages) is
+                                // visually distinguished from a normal message with a
+                                // tinted background, accent border and bot icon, rather
+                                // than falling into the "Unsupported message type"
+                                // placeholder or rendering identically to plain text.
+                                else if (event.messageType == 'm.notice')
+                                  Tooltip(
+                                    message:
+                                        l10n?.chatViewNoticeMessageTooltip ??
+                                        'Automated notice message',
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            (outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant)
+                                                .withValues(alpha: 0.08),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border(
+                                          left: BorderSide(
+                                            color: theme.colorScheme.tertiary,
+                                            width: 3,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Icon(
+                                            Icons.smart_toy_outlined,
+                                            size: 14,
+                                            color: theme.colorScheme.tertiary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: RichText(
+                                              text: TextSpan(
+                                                children: _linkifyWithEmoji(
+                                                  displayBody,
+                                                  _bodyStyle(
+                                                    theme,
+                                                    displayBody,
+                                                  ),
+                                                  context,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                else if (event.body != null &&
+                                    event.body!.isNotEmpty &&
+                                    isImage)
+                                  Text(
+                                    event.body!,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: outgoing
+                                          ? theme.colorScheme.onPrimary
+                                          : theme.colorScheme.onSurface,
+                                    ),
+                                  )
+                                else if (hasFormatted)
+                                  _codeBody(
+                                    Tooltip(
+                                      message:
+                                          l10n?.chatViewFormattedMessageTooltip ??
+                                          'Formatted message — long-press to copy',
+                                      child: RichText(
+                                        text: TextSpan(
+                                          children: parseHtmlToStyled(
+                                            event.formattedBody!,
+                                            TextStyle(
+                                              color: outgoing
+                                                  ? theme.colorScheme.onPrimary
+                                                  : theme.colorScheme.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else if (displaySpans != null &&
+                                    displaySpans.any(
+                                      (s) => s.style?.fontFamily == 'monospace',
+                                    ))
+                                  _codeBody(
+                                    RichText(
+                                      text: TextSpan(
+                                        children: displaySpans,
                                         style: TextStyle(
-                                          fontSize: 11,
                                           color: outgoing
                                               ? theme.colorScheme.onPrimary
-                                                  .withValues(alpha: 0.7)
-                                              : theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
+                                              : theme.colorScheme.onSurface,
                                         ),
                                       ),
                                     ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                    else if (event.messageType == 'm.audio')
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _audioCaption(theme, context),
-                          if (_isDefaultVoiceBody)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Tooltip(
-                                    message: l10n?.voiceMessage ?? 'Voice message',
-                                    child: Icon(
-                                      Icons.mic,
-                                      size: 11,
-                                      color: outgoing
-                                          ? theme.colorScheme.onPrimary
-                                              .withValues(alpha: 0.7)
-                                          : theme.colorScheme.onSurfaceVariant,
+                                  )
+                                // REQ-CHAT-046/REQ-MISC-006: the `m.beacon_info`
+                                // announcement itself — renders "live"/"ended" computed
+                                // straight from THIS event's own `live`/`ts`/`timeout`
+                                // fields (MSC3489's own liveness formula: `live && ts +
+                                // timeout > now`, mirroring ruma's `BeaconInfoEventContent
+                                // ::is_live()`), not a static pin. This is what makes a
+                                // recipient's timeline visibly distinguish an active
+                                // share from the one-shot `m.location` pin, without
+                                // needing an in-app map.
+                                else if (_beaconInfoEventTypes.contains(
+                                  event.eventType,
+                                ))
+                                  _BeaconInfoContent(
+                                    senderName:
+                                        event.senderName ??
+                                        shortSenderId(event.senderId ?? ''),
+                                    live: event.content?['live'] == true,
+                                    tsMs:
+                                        (event.content?['org.matrix.msc3488.ts']
+                                                as num?)
+                                            ?.toInt() ??
+                                        event.originServerTs,
+                                    timeoutMs:
+                                        (event.content?['timeout'] as num?)
+                                            ?.toInt() ??
+                                        0,
+                                    outgoing: outgoing,
+                                  )
+                                // REQ-CHAT-046/REQ-MISC-006: one `m.beacon` position
+                                // update — same OSM-backed rendering as the one-shot
+                                // `m.location` pin ([_LocationContent]), plus a "LIVE"
+                                // tag so it doesn't read as just another static pin.
+                                else if (_beaconEventTypes.contains(
+                                  event.eventType,
+                                ))
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 2,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.circle,
+                                              size: 8,
+                                              color: outgoing
+                                                  ? theme.colorScheme.onPrimary
+                                                  : Colors.redAccent,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              l10n?.chatViewLiveLocationBadge ??
+                                                  'LIVE LOCATION',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                letterSpacing: 0.5,
+                                                color: outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                          .withValues(
+                                                            alpha: 0.8,
+                                                          )
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      _LocationContent(
+                                        // REQ-CHAT-046/REQ-MISC-006: an `m.beacon`'s
+                                        // location sub-object is ruma's `LocationContent`
+                                        // (see ruma-events-0.34's location.rs), whose geo
+                                        // URI field serializes as `uri` — NOT `geo_uri`
+                                        // like the top-level `m.location` msgtype's own
+                                        // content uses. Caught live: a first pass here
+                                        // read `geo_uri` (matching the wrong sibling
+                                        // convention) and the E2E check's own read-back
+                                        // of a real server-stored `m.beacon` event
+                                        // (tool/e2e_server_check.dart) failed on exactly
+                                        // this field name before this fix.
+                                        geoUri:
+                                            event
+                                                .content?['org.matrix.msc3488.location']?['uri']
+                                                ?.toString() ??
+                                            '',
+                                        outgoing: outgoing,
+                                        // REQ-CHAT-046/REQ-MISC-006: opens the in-app
+                                        // map in live mode, wired to a real
+                                        // [beaconPositionStream] (see routes.dart's
+                                        // '/bc/map' handler) filtered to THIS beacon's
+                                        // own `m.beacon_info` via its `m.relates_to`
+                                        // reference — so the marker keeps moving as
+                                        // further `m.beacon` updates for the same share
+                                        // arrive while the map is open, not just a
+                                        // snapshot of wherever the tapped bubble was.
+                                        onTap: () => context.push(
+                                          '/bc/map',
+                                          extra: {
+                                            'geoUri':
+                                                event
+                                                    .content?['org.matrix.msc3488.location']?['uri']
+                                                    ?.toString() ??
+                                                '',
+                                            'label':
+                                                event.senderName ??
+                                                shortSenderId(
+                                                  event.senderId ?? '',
+                                                ),
+                                            'live': true,
+                                            'roomId': roomId,
+                                            'beaconInfoEventId': event
+                                                .content?['m.relates_to']?['event_id']
+                                                ?.toString(),
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else if (event.eventType == 'm.poll.start')
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 4,
+                                        ),
+                                        child: Text(
+                                          'Poll by ${shortSenderId(event.senderId ?? '')}',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: outgoing
+                                                ? theme.colorScheme.onPrimary
+                                                      .withValues(alpha: 0.7)
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      BCPollView(
+                                        content: event.content ?? {},
+                                        onVote: (a) => onPollVote?.call(a),
+                                      ),
+                                    ],
+                                  )
+                                else if (hasSpoilers)
+                                  _codeBody(
+                                    RichText(
+                                      text: TextSpan(
+                                        children: _revealableSpoilerSpans(
+                                          displayBody,
+                                          TextStyle(
+                                            color: outgoing
+                                                ? theme.colorScheme.onPrimary
+                                                : theme.colorScheme.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else if (searchHighlight != null &&
+                                    searchHighlight!.isNotEmpty &&
+                                    displayBody.toLowerCase().contains(
+                                      searchHighlight!.toLowerCase(),
+                                    ))
+                                  _codeBody(
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Flexible(
+                                          child: Tooltip(
+                                            message:
+                                                l10n?.chatViewSearchMatchTooltip ??
+                                                'Search match',
+                                            child: RichText(
+                                              text: TextSpan(
+                                                children: _highlightSpans(
+                                                  displayBody,
+                                                  searchHighlight!,
+                                                  _bodyStyle(
+                                                    theme,
+                                                    displayBody,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        if (searchMatches > 1)
+                                          Padding(
+                                            // REQ-L10N-002: direction-aware — separates
+                                            // this tag from the matched text that
+                                            // precedes it in reading order.
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  start: 6,
+                                                ),
+                                            child: Text(
+                                              '$searchMatches matches',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                          .withValues(
+                                                            alpha: 0.7,
+                                                          )
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  )
+                                // REQ-EMOJI-006/REQ-EMOJI-019: the `hasCustomEmojiMatch`
+                                // half of this gate is what actually routes a message
+                                // containing only a `:shortcode:` custom emoji (no
+                                // URL/mention otherwise) into the spans-based renderer
+                                // at all — previously such a body fell straight to the
+                                // plain-text `else` below, so a `:shortcode:` never had
+                                // anywhere in the render tree to become anything but
+                                // literal text, no matter what a room's pack contained.
+                                else if (_linkRegExp.hasMatch(displayBody) ||
+                                    hasCustomEmojiMatch(
+                                      displayBody,
+                                      customEmoji,
+                                    ))
+                                  _codeBody(
+                                    RichText(
+                                      text: TextSpan(
+                                        children: _linkifyWithEmoji(
+                                          displayBody,
+                                          _bodyStyle(theme, displayBody),
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  _codeBody(
+                                    _bodyStatsTooltip(
+                                      _emojiOnlyTooltip(
+                                        onlyEmoji,
+                                        l10n,
+                                        onlyEmoji
+                                            // FC: emoji-only bodies are plain text, so render
+                                            // them selectable (with the large sticker-like font
+                                            // and tooltip kept intact).
+                                            ? SelectableText(
+                                                displayBody,
+                                                textDirection:
+                                                    isRtlText(displayBody)
+                                                    ? TextDirection.rtl
+                                                    : null, // FC #63/#3302
+                                                style: _bodyStyle(
+                                                  theme,
+                                                  displayBody,
+                                                ),
+                                              )
+                                            : Tooltip(
+                                                message:
+                                                    l10n?.chatViewCopyPlainTextTooltip ??
+                                                    'Copy plain text',
+                                                child: _ExpandableText(
+                                                  text: displayBody,
+                                                  maxLines:
+                                                      AppState().doubleOf(
+                                                            'previewLines',
+                                                          ) ==
+                                                          0
+                                                      ? 2
+                                                      : AppState()
+                                                            .doubleOf(
+                                                              'previewLines',
+                                                            )
+                                                            .round(),
+                                                  textDirection:
+                                                      isRtlText(displayBody)
+                                                      ? TextDirection.rtl
+                                                      : null, // FC #63/#3302
+                                                  style: _bodyStyle(
+                                                    theme,
+                                                    displayBody,
+                                                  ),
+                                                ),
+                                              ),
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    l10n?.voiceMessage ?? 'Voice message',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: outgoing
-                                          ? theme.colorScheme.onPrimary
-                                              .withValues(alpha: 0.7)
-                                          : theme.colorScheme.onSurfaceVariant,
+                                if (reactions.isNotEmpty && !event.redacted)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 2,
+                                          ),
+                                          child: Tooltip(
+                                            message:
+                                                l10n?.chatViewReactionsChipsHintTooltip ??
+                                                '',
+                                            child: Text(
+                                              l10n?.chatViewReactionsListLabel ??
+                                                  '',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                color: outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                          .withValues(
+                                                            alpha: 0.5,
+                                                          )
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant
+                                                          .withValues(
+                                                            alpha: 0.6,
+                                                          ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Wrap(
+                                          spacing: 4,
+                                          runSpacing: 2,
+                                          children: _buildReactionChips(
+                                            context,
+                                            theme,
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
+                                          child: Tooltip(
+                                            message: _reactionsTotal == 1
+                                                ? '1 reaction on this message'
+                                                : '$_reactionsTotal reactions on this message',
+                                            child: Text(
+                                              _reactionsTotal == 1
+                                                  ? '1 reaction'
+                                                  : '$_reactionsTotal reactions',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                color: outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                          .withValues(
+                                                            alpha: 0.5,
+                                                          )
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant
+                                                          .withValues(
+                                                            alpha: 0.6,
+                                                          ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
+                                          child: Text(
+                                            l10n?.chatViewTapReactionToToggleHint ??
+                                                'Tap a reaction to toggle',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              color: outgoing
+                                                  ? theme.colorScheme.onPrimary
+                                                        .withValues(alpha: 0.5)
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: 0.6),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  if (_audioDurationSeconds(event) != null) ...[
-                                    const SizedBox(width: 4),
-                                    Tooltip(
-                                      message: l10n?.chatViewDurationTooltip ?? 'Duration',
-                                      child: Text(
-                                        '· ${_audioDurationSeconds(event)}s',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: outgoing
-                                              ? theme
-                                                  .colorScheme
-                                                  .onPrimary
-                                                  .withValues(alpha: 0.6)
-                                              : theme
+                                // REQ-CHAT-058: "N replies" opens the thread view;
+                                // shown for any root that already has thread replies
+                                // grouped/indicated right here in the main timeline.
+                                if (threadReplyCount > 0 &&
+                                    onOpenThread != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Semantics(
+                                      button: true,
+                                      label: threadReplyCount == 1
+                                          ? '1 reply'
+                                          : '$threadReplyCount replies',
+                                      child: InkWell(
+                                        onTap: onOpenThread,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.forum_outlined,
+                                              size: 13,
+                                              color: outgoing
+                                                  ? theme.colorScheme.onPrimary
+                                                        .withValues(alpha: 0.85)
+                                                  : theme.colorScheme.primary,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              threadReplyCount == 1
+                                                  ? '1 reply'
+                                                  : '$threadReplyCount replies',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: outgoing
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                          .withValues(
+                                                            alpha: 0.85,
+                                                          )
+                                                    : theme.colorScheme.primary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Padding(
+                                  // B5: the footer row (timestamp + status
+                                  // icons) of a media bubble is inset the
+                                  // same way as the caption texts below the
+                                  // image, so it doesn't hug the bubble's
+                                  // left/right edge at the old 2px padding.
+                                  padding: EdgeInsets.only(
+                                    top: 2,
+                                    left: isImage ? 8 : 0,
+                                    right: isImage ? 8 : 0,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (!outgoing && onlyEmoji) ...[
+                                        Text(
+                                          l10n?.chatViewDoubleTapToReactHint ??
+                                              'Double-tap to react',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant
+                                                .withValues(alpha: 0.6),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                      ],
+                                      if (encrypted) ...[
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewEncryptedTooltip ??
+                                              'This message is encrypted end-to-end',
+                                          child: Icon(
+                                            Icons.lock_outline,
+                                            size: 10,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewEncryptedTooltip ??
+                                              'This message is encrypted end-to-end',
+                                          child: Text(
+                                            l10n?.encrypted ?? 'Encrypted',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              color: theme
                                                   .colorScheme
                                                   .onSurfaceVariant
-                                                  .withValues(alpha: 0.8),
+                                                  .withValues(alpha: 0.6),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                      ],
+                                      if (_mentionsMe) ...[
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewMentionsYouTooltip ??
+                                              'This message mentions you',
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.primary
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.alternate_email,
+                                                  size: 10,
+                                                  color:
+                                                      theme.colorScheme.primary,
+                                                ),
+                                                const SizedBox(width: 2),
+                                                Text(
+                                                  l10n?.chatViewMentionsYouLabel ??
+                                                      'mentions you',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (isPinned) ...[
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewPinnedInRoomTooltip ??
+                                              'This message is pinned in the room',
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.primary
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.push_pin,
+                                                  size: 10,
+                                                  color:
+                                                      theme.colorScheme.primary,
+                                                ),
+                                                const SizedBox(width: 2),
+                                                Text(
+                                                  l10n?.chatViewPinned ??
+                                                      'Pinned',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      // REQ-THEME-019: was a bare GestureDetector —
+                                      // reachable by mouse/touch only, invisible to
+                                      // keyboard focus traversal despite being the only
+                                      // way to reveal the full send time + message id.
+                                      // Material + InkWell is focusable and Enter/Space-
+                                      // activatable by default; the Semantics label
+                                      // reuses the exact same detail string as the
+                                      // nested Tooltip's `message` (REQ-PLAT-025's
+                                      // "fold meaning into one message" approach, same
+                                      // file), and the visible Column is wrapped in
+                                      // ExcludeSemantics so its own Text/Tooltip
+                                      // contributions don't duplicate into this node's
+                                      // label.
+                                      Semantics(
+                                        button: true,
+                                        label:
+                                            '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id} — tap to view details',
+                                        child: Material(
+                                          type: MaterialType.transparency,
+                                          child: InkWell(
+                                            onTap: () {
+                                              final full = fullTs
+                                                  .toString()
+                                                  .substring(0, 16);
+                                              final sender =
+                                                  event.senderId != null
+                                                  ? ' — ${shortSenderId(event.senderId!)}'
+                                                  : '';
+                                              ScaffoldMessenger.of(
+                                                context,
+                                              ).showSnackBar(
+                                                SnackBar(
+                                                  content: Text(
+                                                    '$full$editedSuffix$sender${event.isEdited ? ' · View edits' : ''}',
+                                                  ),
+                                                  duration: const Duration(
+                                                    seconds: 2,
+                                                  ),
+                                                ),
+                                              );
+                                            },
+                                            // REQ-THEME-037: this node measured 108x24 --
+                                            // the status line is one small row of text, so its
+                                            // tap area was 24 tall, half the 48dp minimum.
+                                            // The InkWell sizes itself to this child, so
+                                            // padding the child out grows the tap area; the
+                                            // text keeps its own size.
+                                            child: ConstrainedBox(
+                                              constraints: const BoxConstraints(
+                                                minWidth: 48,
+                                                minHeight: 48,
+                                              ),
+                                              child: ExcludeSemantics(
+                                                child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Tooltip(
+                                                      message:
+                                                          '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id}',
+                                                      // REQ-CHAT-027: Opacity (not a conditional
+                                                      // omission) so the layout footprint, the
+                                                      // Tooltip's own hover region and the
+                                                      // enclosing GestureDetector's tap-to-reveal
+                                                      // snackbar all still work identically when
+                                                      // hidden — only the paint is suppressed.
+                                                      child: Opacity(
+                                                        opacity:
+                                                            alwaysShowTimestamp
+                                                            ? 1
+                                                            : 0,
+                                                        child: Text(
+                                                          timeStr,
+                                                          // REQ-L10N-003/REQ-SMALL-003: stable key
+                                                          // so tests can target this specific
+                                                          // (locale-sensitive) label without a
+                                                          // fragile text-content heuristic.
+                                                          key: const ValueKey(
+                                                            'bc-timestamp-text',
+                                                          ),
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            // REQ-THEME-037/B4: the footer caption
+                                                            // paints straight onto the outgoing
+                                                            // bubble's own `primary` fill, where
+                                                            // `onSurfaceVariant` is all but
+                                                            // invisible (measured ~1.45:1) — use
+                                                            // the role meant for content on
+                                                            // `primary` there. Incoming bubbles
+                                                            // keep `onSurfaceVariant` (their fill
+                                                            // is `surfaceContainerHighest`).
+                                                            color: outgoing
+                                                                ? theme
+                                                                      .colorScheme
+                                                                      .onPrimary
+                                                                : theme
+                                                                      .colorScheme
+                                                                      .onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    if (selected)
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets.only(
+                                                              top: 1,
+                                                            ),
+                                                        child: Text(
+                                                          l10n?.chatViewSelectedLabel ??
+                                                              'Selected',
+                                                          style: TextStyle(
+                                                            fontSize: 9,
+                                                            color: theme
+                                                                .colorScheme
+                                                                .onSurfaceVariant
+                                                                .withValues(
+                                                                  alpha: 0.7,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                  if (fileSizeText.isNotEmpty) ...[
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      '· $fileSizeText',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: outgoing
-                                            ? theme.colorScheme.onPrimary
-                                                .withValues(alpha: 0.6)
-                                            : theme.colorScheme.onSurfaceVariant
-                                                .withValues(alpha: 0.8),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          _AudioMessagePlayer(
-                            url: event.content?['file'] == null
-                                ? resolveMxc(event.content?['url']?.toString() ?? '')
-                                : null,
-                            file: event.content?['file'] is Map
-                                ? Map<String, dynamic>.from(event.content!['file'] as Map)
-                                : null,
-                            jobId: event.id,
-                            duration: _audioDuration(event),
-                            durationSeconds: _audioDurationSeconds(event),
-                            meta: fileMeta,
-                            outgoing: outgoing,
-                            sizeText: fileSizeText,
-                          ),
-                        ],
-                      )
-                    else if (event.messageType == 'm.video')
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          videoContent!,
-                          if (fileMeta.isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              fileMeta,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: outgoing
-                                    ? theme.colorScheme.onPrimary
-                                          .withValues(alpha: 0.7)
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ],
-                      )
-                    else if (event.messageType == 'm.location')
-                      _LocationContent(
-                        geoUri: event.content?['geo_uri']?.toString() ?? '',
-                        label: event.content?['label']?.toString() ??
-                            event.content?['org.matrix.msc3488.location']?['label']
-                                ?.toString() ??
-                            '',
-                        uncertainty:
-                            event.content?['org.matrix.msc3488.location']?['uncertainty'],
-                        outgoing: outgoing,
-                        // REQ-CHAT-046/REQ-MISC-006: opens the real in-app
-                        // map (lib/barechat/ui/widgets/location_map_view.dart)
-                        // instead of always launching an external
-                        // OpenStreetMap browser tab — 'Open in Maps' (the
-                        // navigation IconButton inside _LocationContent
-                        // itself, plus the long-press context menu's own
-                        // entry below) remains as the explicit "still open
-                        // externally" action.
-                        onTap: () => context.push('/bc/map', extra: {
-                          'geoUri': event.content?['geo_uri']?.toString() ?? '',
-                          'live': false,
-                        }),
-                      )
-                    // REQ-CHAT-011: `m.emote` renders as "* Alice waves" in
-                    // italics — the sender name is added purely for display
-                    // (never stored in the body), so re-editing the message
-                    // never feeds a literal leading "*" back through markdown
-                    // parsing. Checked ahead of the generic hasFormatted/
-                    // displaySpans/else branches below so an emote with a
-                    // formatted_body (e.g. from markdown) still gets emote
-                    // styling instead of plain formatted-message rendering.
-                    else if (event.messageType == 'm.emote')
-                      _codeBody(
-                        Tooltip(
-                          message: l10n?.chatViewEmoteMessageTooltip ?? 'Emote message (/me)',
-                          child: RichText(
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: '* ${shortSenderId(event.senderId ?? '')} ',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontStyle: FontStyle.italic,
-                                    color: outgoing
-                                        ? theme.colorScheme.onPrimary
-                                        : theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                                ..._linkifyWithEmoji(
-                                  displayBody,
-                                  _bodyStyle(theme, displayBody)
-                                      .copyWith(fontStyle: FontStyle.italic),
-                                  context,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    // REQ-CHAT-011: `m.notice` (bot/automated messages) is
-                    // visually distinguished from a normal message with a
-                    // tinted background, accent border and bot icon, rather
-                    // than falling into the "Unsupported message type"
-                    // placeholder or rendering identically to plain text.
-                    else if (event.messageType == 'm.notice')
-                      Tooltip(
-                        message: l10n?.chatViewNoticeMessageTooltip ?? 'Automated notice message',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                (outgoing
-                                        ? theme.colorScheme.onPrimary
-                                        : theme.colorScheme.onSurfaceVariant)
-                                    .withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border(
-                              left: BorderSide(
-                                color: theme.colorScheme.tertiary,
-                                width: 3,
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(
-                                Icons.smart_toy_outlined,
-                                size: 14,
-                                color: theme.colorScheme.tertiary,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: RichText(
-                                  text: TextSpan(
-                                    children: _linkifyWithEmoji(
-                                      displayBody,
-                                      _bodyStyle(theme, displayBody),
-                                      context,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else if (event.body != null &&
-                        event.body!.isNotEmpty &&
-                        isImage)
-                      Text(
-                        event.body!,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: outgoing
-                              ? theme.colorScheme.onPrimary
-                              : theme.colorScheme.onSurface,
-                        ),
-                      )
-                    else if (hasFormatted)
-                      _codeBody(
-                        Tooltip(
-                          message:
-                              l10n?.chatViewFormattedMessageTooltip ?? 'Formatted message — long-press to copy',
-                          child: RichText(
-                            text: TextSpan(
-                              children: parseHtmlToStyled(
-                                event.formattedBody!,
-                                TextStyle(
-                                  color: outgoing
-                                      ? theme.colorScheme.onPrimary
-                                      : theme.colorScheme.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (displaySpans != null &&
-                        displaySpans.any(
-                          (s) => s.style?.fontFamily == 'monospace',
-                        ))
-                      _codeBody(
-                        RichText(
-                          text: TextSpan(
-                            children: displaySpans,
-                            style: TextStyle(
-                              color: outgoing
-                                  ? theme.colorScheme.onPrimary
-                                  : theme.colorScheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      )
-                    // REQ-CHAT-046/REQ-MISC-006: the `m.beacon_info`
-                    // announcement itself — renders "live"/"ended" computed
-                    // straight from THIS event's own `live`/`ts`/`timeout`
-                    // fields (MSC3489's own liveness formula: `live && ts +
-                    // timeout > now`, mirroring ruma's `BeaconInfoEventContent
-                    // ::is_live()`), not a static pin. This is what makes a
-                    // recipient's timeline visibly distinguish an active
-                    // share from the one-shot `m.location` pin, without
-                    // needing an in-app map.
-                    else if (_beaconInfoEventTypes.contains(event.eventType))
-                      _BeaconInfoContent(
-                        senderName: event.senderName ?? shortSenderId(event.senderId ?? ''),
-                        live: event.content?['live'] == true,
-                        tsMs: (event.content?['org.matrix.msc3488.ts'] as num?)?.toInt() ?? event.originServerTs,
-                        timeoutMs: (event.content?['timeout'] as num?)?.toInt() ?? 0,
-                        outgoing: outgoing,
-                      )
-                    // REQ-CHAT-046/REQ-MISC-006: one `m.beacon` position
-                    // update — same OSM-backed rendering as the one-shot
-                    // `m.location` pin ([_LocationContent]), plus a "LIVE"
-                    // tag so it doesn't read as just another static pin.
-                    else if (_beaconEventTypes.contains(event.eventType))
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.circle, size: 8,
-                                  color: outgoing ? theme.colorScheme.onPrimary : Colors.redAccent),
-                                const SizedBox(width: 4),
-                                Text(l10n?.chatViewLiveLocationBadge ?? 'LIVE LOCATION', style: TextStyle(
-                                  fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5,
-                                  color: outgoing
-                                      ? theme.colorScheme.onPrimary.withValues(alpha: 0.8)
-                                      : theme.colorScheme.onSurfaceVariant,
-                                )),
-                              ],
-                            ),
-                          ),
-                          _LocationContent(
-                            // REQ-CHAT-046/REQ-MISC-006: an `m.beacon`'s
-                            // location sub-object is ruma's `LocationContent`
-                            // (see ruma-events-0.34's location.rs), whose geo
-                            // URI field serializes as `uri` — NOT `geo_uri`
-                            // like the top-level `m.location` msgtype's own
-                            // content uses. Caught live: a first pass here
-                            // read `geo_uri` (matching the wrong sibling
-                            // convention) and the E2E check's own read-back
-                            // of a real server-stored `m.beacon` event
-                            // (tool/e2e_server_check.dart) failed on exactly
-                            // this field name before this fix.
-                            geoUri: event.content?['org.matrix.msc3488.location']?['uri']?.toString() ?? '',
-                            outgoing: outgoing,
-                            // REQ-CHAT-046/REQ-MISC-006: opens the in-app
-                            // map in live mode, wired to a real
-                            // [beaconPositionStream] (see routes.dart's
-                            // '/bc/map' handler) filtered to THIS beacon's
-                            // own `m.beacon_info` via its `m.relates_to`
-                            // reference — so the marker keeps moving as
-                            // further `m.beacon` updates for the same share
-                            // arrive while the map is open, not just a
-                            // snapshot of wherever the tapped bubble was.
-                            onTap: () => context.push('/bc/map', extra: {
-                              'geoUri': event.content?['org.matrix.msc3488.location']?['uri']?.toString() ?? '',
-                              'label': event.senderName ?? shortSenderId(event.senderId ?? ''),
-                              'live': true,
-                              'roomId': roomId,
-                              'beaconInfoEventId': event.content?['m.relates_to']?['event_id']?.toString(),
-                            }),
-                          ),
-                        ],
-                      )
-                    else if (event.eventType == 'm.poll.start')
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              'Poll by ${shortSenderId(event.senderId ?? '')}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: outgoing
-                                    ? theme.colorScheme.onPrimary
-                                        .withValues(alpha: 0.7)
-                                    : theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          BCPollView(
-                            content: event.content ?? {},
-                            onVote: (a) => onPollVote?.call(a),
-                          ),
-                        ],
-                      )
-                    else if (hasSpoilers)
-                      _codeBody(
-                        RichText(
-                          text: TextSpan(
-                            children: _revealableSpoilerSpans(
-                              displayBody,
-                              TextStyle(
-                                color: outgoing
-                                    ? theme.colorScheme.onPrimary
-                                    : theme.colorScheme.onSurface,
-                              ),
-                            ),
-                          ),
-                        ),
-                      )
-                    else if (searchHighlight != null &&
-                        searchHighlight!.isNotEmpty &&
-                        displayBody.toLowerCase().contains(
-                          searchHighlight!.toLowerCase(),
-                        ))
-                      _codeBody(
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Flexible(
-                              child: Tooltip(
-                                message: l10n?.chatViewSearchMatchTooltip ?? 'Search match',
-                                child: RichText(
-                                  text: TextSpan(
-                                    children: _highlightSpans(
-                                      displayBody,
-                                      searchHighlight!,
-                                      _bodyStyle(theme, displayBody),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (searchMatches > 1)
-                              Padding(
-                                // REQ-L10N-002: direction-aware — separates
-                                // this tag from the matched text that
-                                // precedes it in reading order.
-                                padding: const EdgeInsetsDirectional.only(
-                                  start: 6,
-                                ),
-                                child: Text(
-                                  '$searchMatches matches',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: outgoing
-                                        ? theme.colorScheme.onPrimary
-                                            .withValues(alpha: 0.7)
-                                        : theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      )
-                    // REQ-EMOJI-006/REQ-EMOJI-019: the `hasCustomEmojiMatch`
-                    // half of this gate is what actually routes a message
-                    // containing only a `:shortcode:` custom emoji (no
-                    // URL/mention otherwise) into the spans-based renderer
-                    // at all — previously such a body fell straight to the
-                    // plain-text `else` below, so a `:shortcode:` never had
-                    // anywhere in the render tree to become anything but
-                    // literal text, no matter what a room's pack contained.
-                    else if (_linkRegExp.hasMatch(displayBody) ||
-                        hasCustomEmojiMatch(displayBody, customEmoji))
-                      _codeBody(
-                        RichText(
-                          text: TextSpan(
-                            children: _linkifyWithEmoji(
-                              displayBody,
-                              _bodyStyle(theme, displayBody),
-                              context,
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      _codeBody(
-                        _bodyStatsTooltip(
-                          _emojiOnlyTooltip(
-                            onlyEmoji,
-                            l10n,
-                            onlyEmoji
-                                // FC: emoji-only bodies are plain text, so render
-                                // them selectable (with the large sticker-like font
-                                // and tooltip kept intact).
-                                ? SelectableText(
-                                    displayBody,
-                                    textDirection: isRtlText(displayBody)
-                                        ? TextDirection.rtl
-                                        : null, // FC #63/#3302
-                                    style: _bodyStyle(theme, displayBody),
-                                  )
-                                : Tooltip(
-                                    message: l10n?.chatViewCopyPlainTextTooltip ?? 'Copy plain text',
-                                    child: _ExpandableText(
-                                      text: displayBody,
-                                      maxLines:
-                                          AppState()
-                                                  .doubleOf('previewLines') ==
-                                              0
-                                          ? 2
-                                          : AppState()
-                                              .doubleOf('previewLines')
-                                              .round(),
-                                      textDirection: isRtlText(displayBody)
-                                          ? TextDirection.rtl
-                                          : null, // FC #63/#3302
-                                      style: _bodyStyle(theme, displayBody),
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    if (reactions.isNotEmpty && !event.redacted)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                                child: Tooltip(
-                                  message:
-                                      l10n?.chatViewReactionsChipsHintTooltip ?? '',
-                                  child: Text(
-                                    l10n?.chatViewReactionsListLabel ?? '',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: outgoing
-                                        ? theme.colorScheme.onPrimary
-                                            .withValues(alpha: 0.5)
-                                        : theme.colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Wrap(
-                              spacing: 4,
-                              runSpacing: 2,
-                              children: _buildReactionChips(context, theme),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Tooltip(
-                                message: _reactionsTotal == 1
-                                    ? '1 reaction on this message'
-                                    : '$_reactionsTotal reactions on this message',
-                                child: Text(
-                                  _reactionsTotal == 1
-                                      ? '1 reaction'
-                                      : '$_reactionsTotal reactions',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: outgoing
-                                        ? theme.colorScheme.onPrimary
-                                            .withValues(alpha: 0.5)
-                                        : theme.colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                l10n?.chatViewTapReactionToToggleHint ?? 'Tap a reaction to toggle',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: outgoing
-                                      ? theme.colorScheme.onPrimary
-                                          .withValues(alpha: 0.5)
-                                      : theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.6),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    // REQ-CHAT-058: "N replies" opens the thread view;
-                    // shown for any root that already has thread replies
-                    // grouped/indicated right here in the main timeline.
-                    if (threadReplyCount > 0 && onOpenThread != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Semantics(
-                          button: true,
-                          label: threadReplyCount == 1
-                              ? '1 reply'
-                              : '$threadReplyCount replies',
-                          child: InkWell(
-                            onTap: onOpenThread,
-                            borderRadius: BorderRadius.circular(8),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.forum_outlined,
-                                  size: 13,
-                                  color: outgoing
-                                      ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
-                                      : theme.colorScheme.primary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  threadReplyCount == 1
-                                      ? '1 reply'
-                                      : '$threadReplyCount replies',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: outgoing
-                                        ? theme.colorScheme.onPrimary.withValues(alpha: 0.85)
-                                        : theme.colorScheme.primary,
+                                      const SizedBox(width: 4),
+                                      // REQ-E2EE-010: visible countdown while a
+                                      // self-destruct timer is armed on this message
+                                      // and it hasn't expired yet — see
+                                      // BCEvent.selfDestructContentKey for the
+                                      // client-side convention behind it. Recomputes
+                                      // live because ChatController's expiry ticker
+                                      // calls notifyListeners() every second while any
+                                      // loaded message carries a timer.
+                                      if (selfDestructAt != null &&
+                                          !event.isSelfDestructExpiredAt(
+                                            DateTime.now(),
+                                          )) ...[
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message:
+                                              'Disappears at ${_fullTimestamp(selfDestructAt, locale)} — '
+                                              'client-side timer, not a server-enforced guarantee',
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.timer_outlined,
+                                                size: 11,
+                                                color: theme.colorScheme.error
+                                                    .withValues(alpha: 0.8),
+                                              ),
+                                              const SizedBox(width: 2),
+                                              Text(
+                                                BCMessageBubble.selfDestructCountdownLabel(
+                                                  selfDestructAt,
+                                                  DateTime.now(),
+                                                ),
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: theme.colorScheme.error
+                                                      .withValues(alpha: 0.8),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                      if (event.isEdited) ...[
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message: editTimeTooltip != null
+                                              ? 'This message was edited at $editTimeTooltip'
+                                              : 'This message was edited',
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme
+                                                  .colorScheme
+                                                  .surfaceContainerHigh,
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              l10n?.chatViewEditedTag ??
+                                                  'edited',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                      if (searchHighlight != null &&
+                                          searchHighlight!.isNotEmpty) ...[
+                                        const SizedBox(width: 4),
+                                        // The visible Text below already states this
+                                        // badge's meaning, so no Tooltip is needed on
+                                        // top of it (a Tooltip repeating a visible
+                                        // label is redundant, not additive).
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 1,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: theme
+                                                .colorScheme
+                                                .surfaceContainerHigh,
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.search,
+                                                size: 10,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                              const SizedBox(width: 2),
+                                              Text(
+                                                l10n?.chatViewSearchResultBadge ??
+                                                    'Search result',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                      if (outgoing) ...[
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message:
+                                              l10n?.chatViewSendStatusTooltip ??
+                                              'Send status',
+                                          // REQ-THEME-019: was a bare GestureDetector —
+                                          // see the timestamp fix above for the full
+                                          // rationale.
+                                          child:
+                                              event.status ==
+                                                      BCEventStatus.error &&
+                                                  onRetry != null
+                                              ? Semantics(
+                                                  button: true,
+                                                  label:
+                                                      l10n?.chatViewNotSentTapToRetry ??
+                                                      'Not sent — tap to retry',
+                                                  child: Material(
+                                                    type: MaterialType
+                                                        .transparency,
+                                                    child: InkWell(
+                                                      onTap: onRetry,
+                                                      child: ExcludeSemantics(
+                                                        child: Tooltip(
+                                                          message:
+                                                              l10n?.chatViewNotSentTapToRetry ??
+                                                              'Not sent — tap to retry',
+                                                          child: _StatusIcon(
+                                                            event.status,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                              : _StatusIcon(event.status),
+                                        ),
+                                        if (event.status ==
+                                            BCEventStatus.sending) ...[
+                                          const SizedBox(width: 3),
+                                          Tooltip(
+                                            message:
+                                                l10n?.chatViewSendingMessageTooltip ??
+                                                'Sending this message...',
+                                            child: Text(
+                                              l10n?.chatViewSendingLabel ??
+                                                  'Sending...',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant
+                                                    .withValues(alpha: 0.6),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        if (event.status ==
+                                                BCEventStatus.error &&
+                                            onRetry != null) ...[
+                                          const SizedBox(width: 3),
+                                          // Visible Text already states this, so no
+                                          // Tooltip on top of it (would just repeat
+                                          // the same words).
+                                          Text(
+                                            l10n?.chatViewNotSentTapToRetry ??
+                                                'Not sent — tap to retry',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              color: theme.colorScheme.error
+                                                  .withValues(alpha: 0.9),
+                                            ),
+                                          ),
+                                        ],
+                                        if (event.status ==
+                                            BCEventStatus.sent) ...[
+                                          const SizedBox(width: 3),
+                                          Tooltip(
+                                            message:
+                                                l10n?.chatViewSentDeliveredTooltip ??
+                                                'Sent and delivered',
+                                            child: Text(
+                                              l10n?.chatViewDeliveredLabel ??
+                                                  'Delivered',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                // B4: this caption only ever renders on an
+                                                // outgoing bubble (the enclosing block is
+                                                // `if (outgoing)`), whose fill is
+                                                // `primary`. `onSurfaceVariant` blended at
+                                                // 0.6 over it measured far below WCAG AA —
+                                                // use the role meant for `primary` content
+                                                // instead of pushing the wrong color's
+                                                // alpha up.
+                                                color:
+                                                    theme.colorScheme.onPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        // REQ-CHAT-064/065: distinct from "Not sent —
+                                        // tap to retry" (BCEventStatus.error) on
+                                        // purpose — this message hasn't been given up
+                                        // on, it's durably queued and will keep being
+                                        // retried automatically once the network is
+                                        // back, so no retry affordance is offered here.
+                                        if (event.status ==
+                                            BCEventStatus.queued) ...[
+                                          const SizedBox(width: 3),
+                                          Tooltip(
+                                            message:
+                                                l10n?.chatViewWaitingToSendTooltip ??
+                                                'Waiting for a connection — will send automatically',
+                                            child: Text(
+                                              l10n?.chatViewWaitingToSend ??
+                                                  'Waiting to send…',
+                                              style: TextStyle(
+                                                fontSize: 9,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant
+                                                    .withValues(alpha: 0.6),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ],
                                   ),
                                 ),
                               ],
@@ -1667,449 +2549,34 @@ class BCMessageBubble extends StatelessWidget {
                           ),
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (!outgoing && onlyEmoji) ...[
-                            Text(
-                              l10n?.chatViewDoubleTapToReactHint ?? 'Double-tap to react',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.6),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          if (encrypted) ...[
-                            Tooltip(
-                              message: l10n?.chatViewEncryptedTooltip ?? 'This message is encrypted end-to-end',
-                              child: Icon(
-                                Icons.lock_outline,
-                                size: 10,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Tooltip(
-                              message: l10n?.chatViewEncryptedTooltip ?? 'This message is encrypted end-to-end',
-                              child: Text(
-                                l10n?.encrypted ?? 'Encrypted',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.6),
+                      if (selected)
+                        Positioned(
+                          top: -5,
+                          right: -5,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surface,
+                              shape: BoxShape.circle,
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x26000000),
+                                  blurRadius: 3,
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          if (_mentionsMe) ...[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message: l10n?.chatViewMentionsYouTooltip ?? 'This message mentions you',
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.alternate_email,
-                                      size: 10,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      l10n?.chatViewMentionsYouLabel ?? 'mentions you',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (isPinned) ...[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message: l10n?.chatViewPinnedInRoomTooltip ?? 'This message is pinned in the room',
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primary.withValues(
-                                    alpha: 0.12,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.push_pin,
-                                      size: 10,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      l10n?.chatViewPinned ?? 'Pinned',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: theme.colorScheme.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                          // REQ-THEME-019: was a bare GestureDetector —
-                          // reachable by mouse/touch only, invisible to
-                          // keyboard focus traversal despite being the only
-                          // way to reveal the full send time + message id.
-                          // Material + InkWell is focusable and Enter/Space-
-                          // activatable by default; the Semantics label
-                          // reuses the exact same detail string as the
-                          // nested Tooltip's `message` (REQ-PLAT-025's
-                          // "fold meaning into one message" approach, same
-                          // file), and the visible Column is wrapped in
-                          // ExcludeSemantics so its own Text/Tooltip
-                          // contributions don't duplicate into this node's
-                          // label.
-                          Semantics(
-                            button: true,
-                            label:
-                                '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id} — tap to view details',
-                            child: Material(type: MaterialType.transparency, child: InkWell(
-                            onTap: () {
-                              final full = fullTs.toString().substring(0, 16);
-                              final sender = event.senderId != null
-                                  ? ' — ${shortSenderId(event.senderId!)}'
-                                  : '';
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    '$full$editedSuffix$sender${event.isEdited ? ' · View edits' : ''}',
-                                  ),
-                                  duration: const Duration(seconds: 2),
-                                ),
-                              );
-                            },
-                            // REQ-THEME-037: this node measured 108x24 --
-                            // the status line is one small row of text, so its
-                            // tap area was 24 tall, half the 48dp minimum.
-                            // The InkWell sizes itself to this child, so
-                            // padding the child out grows the tap area; the
-                            // text keeps its own size.
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                              child: ExcludeSemantics(child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Tooltip(
-                                  message:
-                                      '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id}',
-                                  // REQ-CHAT-027: Opacity (not a conditional
-                                  // omission) so the layout footprint, the
-                                  // Tooltip's own hover region and the
-                                  // enclosing GestureDetector's tap-to-reveal
-                                  // snackbar all still work identically when
-                                  // hidden — only the paint is suppressed.
-                                  child: Opacity(
-                                    opacity: alwaysShowTimestamp ? 1 : 0,
-                                    child: Text(
-                                      timeStr,
-                                      // REQ-L10N-003/REQ-SMALL-003: stable key
-                                      // so tests can target this specific
-                                      // (locale-sensitive) label without a
-                                      // fragile text-content heuristic.
-                                      key: const ValueKey('bc-timestamp-text'),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        // REQ-THEME-037/B4: the footer caption
-                                        // paints straight onto the outgoing
-                                        // bubble's own `primary` fill, where
-                                        // `onSurfaceVariant` is all but
-                                        // invisible (measured ~1.45:1) — use
-                                        // the role meant for content on
-                                        // `primary` there. Incoming bubbles
-                                        // keep `onSurfaceVariant` (their fill
-                                        // is `surfaceContainerHighest`).
-                                        color: outgoing
-                                            ? theme.colorScheme.onPrimary
-                                            : theme
-                                                .colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                if (selected)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 1),
-                                    child: Text(
-                                      l10n?.chatViewSelectedLabel ?? 'Selected',
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        color: theme
-                                            .colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                  ),
                               ],
-                            )),
                             ),
-                          )),
+                            padding: const EdgeInsets.all(1),
+                            child: Icon(
+                              Icons.check_circle,
+                              size: 14,
+                              color: theme.colorScheme.primary,
+                            ),
                           ),
-                          const SizedBox(width: 4),
-                          // REQ-E2EE-010: visible countdown while a
-                          // self-destruct timer is armed on this message
-                          // and it hasn't expired yet — see
-                          // BCEvent.selfDestructContentKey for the
-                          // client-side convention behind it. Recomputes
-                          // live because ChatController's expiry ticker
-                          // calls notifyListeners() every second while any
-                          // loaded message carries a timer.
-                          if (selfDestructAt != null &&
-                              !event.isSelfDestructExpiredAt(DateTime.now())) ...[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message:
-                                  'Disappears at ${_fullTimestamp(selfDestructAt, locale)} — '
-                                  'client-side timer, not a server-enforced guarantee',
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.timer_outlined,
-                                    size: 11,
-                                    color: theme.colorScheme.error.withValues(alpha: 0.8),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    BCMessageBubble.selfDestructCountdownLabel(
-                                      selfDestructAt,
-                                      DateTime.now(),
-                                    ),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme.colorScheme.error.withValues(alpha: 0.8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          if (event.isEdited) ...[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message: editTimeTooltip != null
-                                  ? 'This message was edited at $editTimeTooltip'
-                                  : 'This message was edited',
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surfaceContainerHigh,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  l10n?.chatViewEditedTag ?? 'edited',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (searchHighlight != null &&
-                              searchHighlight!.isNotEmpty) ...[
-                            const SizedBox(width: 4),
-                            // The visible Text below already states this
-                            // badge's meaning, so no Tooltip is needed on
-                            // top of it (a Tooltip repeating a visible
-                            // label is redundant, not additive).
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 1,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.search,
-                                    size: 10,
-                                    color: theme
-                                        .colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    l10n?.chatViewSearchResultBadge ??
-                                        'Search result',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme
-                                          .colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                          if (outgoing) ...[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message: l10n?.chatViewSendStatusTooltip ?? 'Send status',
-                              // REQ-THEME-019: was a bare GestureDetector —
-                              // see the timestamp fix above for the full
-                              // rationale.
-                              child: event.status == BCEventStatus.error &&
-                                      onRetry != null
-                                  ? Semantics(button: true, label: l10n?.chatViewNotSentTapToRetry ?? 'Not sent — tap to retry', child: Material(type: MaterialType.transparency, child: InkWell(
-                                      onTap: onRetry,
-                                      child: ExcludeSemantics(child: Tooltip(
-                                        message: l10n?.chatViewNotSentTapToRetry ?? 'Not sent — tap to retry',
-                                        child: _StatusIcon(event.status),
-                                      )),
-                                    )))
-                                  : _StatusIcon(event.status),
-                            ),
-                            if (event.status == BCEventStatus.sending) ...[
-                              const SizedBox(width: 3),
-                              Tooltip(
-                                message: l10n?.chatViewSendingMessageTooltip ?? 'Sending this message...',
-                                child: Text(
-                                  l10n?.chatViewSendingLabel ?? 'Sending...',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: theme.colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ),
-                            ],
-                            if (event.status == BCEventStatus.error &&
-                                onRetry != null) ...[
-                              const SizedBox(width: 3),
-                              // Visible Text already states this, so no
-                              // Tooltip on top of it (would just repeat
-                              // the same words).
-                              Text(
-                                l10n?.chatViewNotSentTapToRetry ??
-                                    'Not sent — tap to retry',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: theme.colorScheme.error
-                                      .withValues(alpha: 0.9),
-                                ),
-                              ),
-                            ],
-                            if (event.status == BCEventStatus.sent) ...[
-                              const SizedBox(width: 3),
-                              Tooltip(
-                                message: l10n?.chatViewSentDeliveredTooltip ?? 'Sent and delivered',
-                                child: Text(
-                                  l10n?.chatViewDeliveredLabel ?? 'Delivered',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    // B4: this caption only ever renders on an
-                                    // outgoing bubble (the enclosing block is
-                                    // `if (outgoing)`), whose fill is
-                                    // `primary`. `onSurfaceVariant` blended at
-                                    // 0.6 over it measured far below WCAG AA —
-                                    // use the role meant for `primary` content
-                                    // instead of pushing the wrong color's
-                                    // alpha up.
-                                    color: theme.colorScheme.onPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            // REQ-CHAT-064/065: distinct from "Not sent —
-                            // tap to retry" (BCEventStatus.error) on
-                            // purpose — this message hasn't been given up
-                            // on, it's durably queued and will keep being
-                            // retried automatically once the network is
-                            // back, so no retry affordance is offered here.
-                            if (event.status == BCEventStatus.queued) ...[
-                              const SizedBox(width: 3),
-                              Tooltip(
-                                message: l10n?.chatViewWaitingToSendTooltip ??
-                                    'Waiting for a connection — will send automatically',
-                                child: Text(
-                                  l10n?.chatViewWaitingToSend ??
-                                      'Waiting to send…',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    color: theme.colorScheme.onSurfaceVariant
-                                        .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-              if (selected)
-                Positioned(
-                  top: -5,
-                  right: -5,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      shape: BoxShape.circle,
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x26000000),
-                          blurRadius: 3,
                         ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(1),
-                    child: Icon(
-                      Icons.check_circle,
-                      size: 14,
-                      color: theme.colorScheme.primary,
-                    ),
+                    ],
                   ),
                 ),
-              ],
-            ),
               ),
             ),
-        ),
           ),
           // Previews on: REQ-CHAT-056 — one card per link that has OG data so
           // far, so a message with several links no longer collapses to at
@@ -2174,11 +2641,10 @@ class BCMessageBubble extends StatelessWidget {
     );
 
     Widget result = bubble;
-    if (outgoing &&
-        event.status == BCEventStatus.error &&
-        onRetry != null) {
+    if (outgoing && event.status == BCEventStatus.error && onRetry != null) {
       result = Tooltip(
-        message: l10n?.chatViewTapToRetrySendingTooltip ?? 'Tap to retry sending',
+        message:
+            l10n?.chatViewTapToRetrySendingTooltip ?? 'Tap to retry sending',
         child: result,
       );
     }
@@ -2234,7 +2700,10 @@ class BCMessageBubble extends StatelessWidget {
     final newContent = event.content?['m.new_content'];
     final ts = newContent is Map ? newContent['timestamp'] : null;
     if (ts is! num || ts.toInt() <= 0) return null;
-    return _fullTimestamp(DateTime.fromMillisecondsSinceEpoch(ts.toInt()), locale);
+    return _fullTimestamp(
+      DateTime.fromMillisecondsSinceEpoch(ts.toInt()),
+      locale,
+    );
   }
 
   /// Heuristic for a forwarded message: content carries an `m.forward`
@@ -2249,8 +2718,7 @@ class BCMessageBubble extends StatelessWidget {
     if (relatesTo is Map && relatesTo['m.forward'] != null) return true;
     if (content.containsKey('io.element.forward') == true) return true;
     final formatted = event.formattedBody;
-    return formatted != null &&
-        formatted.toLowerCase().contains('<tg-forward');
+    return formatted != null && formatted.toLowerCase().contains('<tg-forward');
   }
 
   /// True when the message body contains the current user's full Matrix ID
@@ -2340,15 +2808,21 @@ class BCMessageBubble extends StatelessWidget {
     'm.beacon',
   };
 
-  static const _beaconInfoEventTypes = <String>{'org.matrix.msc3672.beacon_info', 'm.beacon_info'};
-  static const _beaconEventTypes = <String>{'org.matrix.msc3672.beacon', 'm.beacon'};
+  static const _beaconInfoEventTypes = <String>{
+    'org.matrix.msc3672.beacon_info',
+    'm.beacon_info',
+  };
+  static const _beaconEventTypes = <String>{
+    'org.matrix.msc3672.beacon',
+    'm.beacon',
+  };
 
   /// True when the event is an encrypted message that could not be decrypted
   /// — the SDK delivered the ciphertext but no usable key. Visually
   /// distinguishable from "Unsupported message type" so the user knows this
-  /// is a security/keys issue, not a feature gap (REQ-E2EE, REDACTED-79).
+  /// is a security/keys issue, not a feature gap (REQ-E2EE, e2ee-keys).
   ///
-  /// REDACTED-52: this used to require `body.contains('Unable to decrypt')` —
+  /// ux-finding: this used to require `body.contains('Unable to decrypt')` —
   /// the body convention of the upstream dart-matrix SDK, which this app's
   /// Rust core does not follow. `timeline_event_to_json`/
   /// `raw_timeline_to_json` (native/barechat_core/src/lib.rs) deliver an
@@ -2414,9 +2888,7 @@ class BCMessageBubble extends StatelessWidget {
   }
 
   Widget _unsupportedBody(ThemeData theme, BuildContext context) {
-    final color = outgoing
-        ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurfaceVariant;
+    final color = theme.colorScheme.onSurfaceVariant;
     // Deferred-loading-safe lookup — see build()'s own comment on why this
     // uses the nullable `Localizations.of<L10n>` rather than
     // `L10n.of(context)`: this method is reached from build() itself
@@ -2435,7 +2907,8 @@ class BCMessageBubble extends StatelessWidget {
             Icon(Icons.help_outline, size: 16, color: color),
             const SizedBox(width: 6),
             Text(
-              l10n?.chatViewUnsupportedMessageType ?? 'Unsupported message type',
+              l10n?.chatViewUnsupportedMessageType ??
+                  'Unsupported message type',
               style: TextStyle(
                 fontSize: _fontSize,
                 fontStyle: FontStyle.italic,
@@ -2462,23 +2935,32 @@ class BCMessageBubble extends StatelessWidget {
         // visible Text is excluded from semantics so it doesn't duplicate
         // into this Semantics node's label (same pattern as
         // image_filter_editor.dart's filter chips).
-        Semantics(button: true, label: l10n?.chatViewViewSourceAction ?? 'View source', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: () => _showSourceDialog(context),
-          child: ExcludeSemantics(child: Text(
-            l10n?.chatViewViewSourceAction ?? 'View source',
-            style: TextStyle(
-              fontSize: 11,
-              decoration: TextDecoration.underline,
-              color: color,
+        Semantics(
+          button: true,
+          label: l10n?.chatViewViewSourceAction ?? 'View source',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () => _showSourceDialog(context),
+              child: ExcludeSemantics(
+                child: Text(
+                  l10n?.chatViewViewSourceAction ?? 'View source',
+                  style: TextStyle(
+                    fontSize: 11,
+                    decoration: TextDecoration.underline,
+                    color: color,
+                  ),
+                ),
+              ),
             ),
-          )),
-        ))),
+          ),
+        ),
       ],
     );
   }
 
   /// Security-visibility placeholder for encrypted messages that could not be
-  /// decrypted (REQ-E2EE, REDACTED-79). Distinct from _unsupportedBody: a
+  /// decrypted (REQ-E2EE, e2ee-keys). Distinct from _unsupportedBody: a
   /// lock icon + red-tinted text signals "keys problem" rather than "feature
   /// gap", and the description names the specific failure. The raw ciphertext
   /// is still reachable via 'View source'.
@@ -2519,17 +3001,26 @@ class BCMessageBubble extends StatelessWidget {
             ),
           ),
         ),
-        Semantics(button: true, label: l10n?.chatViewViewSourceAction ?? 'View source', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: () => _showSourceDialog(context),
-          child: ExcludeSemantics(child: Text(
-            l10n?.chatViewViewSourceAction ?? 'View source',
-            style: TextStyle(
-              fontSize: 11,
-              decoration: TextDecoration.underline,
-              color: color,
+        Semantics(
+          button: true,
+          label: l10n?.chatViewViewSourceAction ?? 'View source',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () => _showSourceDialog(context),
+              child: ExcludeSemantics(
+                child: Text(
+                  l10n?.chatViewViewSourceAction ?? 'View source',
+                  style: TextStyle(
+                    fontSize: 11,
+                    decoration: TextDecoration.underline,
+                    color: color,
+                  ),
+                ),
+              ),
             ),
-          )),
-        ))),
+          ),
+        ),
       ],
     );
   }
@@ -2598,8 +3089,10 @@ class BCMessageBubble extends StatelessWidget {
     // event type, not an `m.room.message` msgtype (same shape as
     // `m.poll.start`), so they aren't reachable via the msgtype switch
     // below at all.
-    if (_beaconInfoEventTypes.contains(event.eventType)) return 'Live location share';
-    if (_beaconEventTypes.contains(event.eventType)) return 'Live location update';
+    if (_beaconInfoEventTypes.contains(event.eventType))
+      return 'Live location share';
+    if (_beaconEventTypes.contains(event.eventType))
+      return 'Live location update';
     switch (event.messageType) {
       case 'm.text':
         return 'Text message';
@@ -2628,7 +3121,10 @@ class BCMessageBubble extends StatelessWidget {
   /// large-emoji body also conveys its nature on hover/long-press.
   Widget _emojiOnlyTooltip(bool onlyEmoji, L10n? l10n, Widget child) {
     if (!onlyEmoji) return child;
-    return Tooltip(message: l10n?.chatViewEmojiOnlyMessageTooltip ?? 'Emoji-only message', child: child);
+    return Tooltip(
+      message: l10n?.chatViewEmojiOnlyMessageTooltip ?? 'Emoji-only message',
+      child: child,
+    );
   }
 
   /// 'N words · M characters' for a plain-text body, or null when the body is
@@ -2650,15 +3146,16 @@ class BCMessageBubble extends StatelessWidget {
         }.contains(event.messageType)) {
       return null;
     }
-    final words =
-        body.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final words = body
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
     final chars = body.runes.length;
     // FC: reading-time estimate — only meaningful once the body is long
     // enough to take roughly a minute to read, so short messages keep the
     // compact stats tooltip exactly as before.
-    final readText = words >= 100
-        ? ' · ~${(words / 200).ceil()} min read'
-        : '';
+    final readText = words >= 100 ? ' · ~${(words / 200).ceil()} min read' : '';
     return '$words ${words == 1 ? 'word' : 'words'} · '
         '$chars ${chars == 1 ? 'character' : 'characters'}$readText';
   }
@@ -2759,7 +3256,8 @@ class BCMessageBubble extends StatelessWidget {
   /// Bridge name for a bridged message sender, or null for normal users.
   /// See [bridgeNameFromUserId] (ui/utils.dart) for the id convention this
   /// detects — shared with story_visibility_settings.dart's bridge warning.
-  static String? _bridgeName(BCEvent event) => bridgeNameFromUserId(event.senderId);
+  static String? _bridgeName(BCEvent event) =>
+      bridgeNameFromUserId(event.senderId);
 
   /// REQ-CHAT-036 (#1705/#2246/#1790/#2031/#270): render `||spoiler||`
   /// segments as tap-to-reveal spans. [parseSpoilers] (ui/utils.dart)
@@ -2778,13 +3276,20 @@ class BCMessageBubble extends StatelessWidget {
     var lastEnd = 0;
     for (final match in pattern.allMatches(text)) {
       if (match.start > lastEnd) {
-        result.add(TextSpan(text: text.substring(lastEnd, match.start), style: baseStyle));
+        result.add(
+          TextSpan(
+            text: text.substring(lastEnd, match.start),
+            style: baseStyle,
+          ),
+        );
       }
-      result.add(WidgetSpan(
-        alignment: PlaceholderAlignment.baseline,
-        baseline: TextBaseline.alphabetic,
-        child: _SpoilerReveal(text: match.group(1)!, style: baseStyle),
-      ));
+      result.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: _SpoilerReveal(text: match.group(1)!, style: baseStyle),
+        ),
+      );
       lastEnd = match.end;
     }
     if (lastEnd < text.length) {
@@ -2816,17 +3321,24 @@ class BCMessageBubble extends StatelessWidget {
   /// emoji it contains. Skips straight to plain [_linkify] when this room
   /// has no custom emoji at all — the overwhelmingly common case — so this
   /// never adds a real cost over the pre-existing behavior.
-  List<InlineSpan> _linkifyWithEmoji(String text, TextStyle base, BuildContext context) {
+  List<InlineSpan> _linkifyWithEmoji(
+    String text,
+    TextStyle base,
+    BuildContext context,
+  ) {
     if (customEmoji.isEmpty) return _linkify(text, base, context);
     final spans = <InlineSpan>[];
     for (final piece in _linkify(text, base, context)) {
       if (piece is TextSpan && piece.children == null && piece.text != null) {
-        spans.addAll(customEmojiSpans(
-          piece.text!,
-          customEmoji,
-          piece.style ?? base,
-          (shortcode, mxcUrl) => _customEmojiImageSpan(shortcode, mxcUrl, piece.style ?? base),
-        ));
+        spans.addAll(
+          customEmojiSpans(
+            piece.text!,
+            customEmoji,
+            piece.style ?? base,
+            (shortcode, mxcUrl) =>
+                _customEmojiImageSpan(shortcode, mxcUrl, piece.style ?? base),
+          ),
+        );
       } else {
         spans.add(piece);
       }
@@ -2841,7 +3353,11 @@ class BCMessageBubble extends StatelessWidget {
   /// bubble already uses. Falls back to the literal `:shortcode:` text (not
   /// a broken-image icon) on a load failure — a failed fetch shouldn't make
   /// the message harder to read than before this feature existed.
-  WidgetSpan _customEmojiImageSpan(String shortcode, String mxcUrl, TextStyle base) {
+  WidgetSpan _customEmojiImageSpan(
+    String shortcode,
+    String mxcUrl,
+    TextStyle base,
+  ) {
     final size = (base.fontSize ?? 14) * 1.4;
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
@@ -2863,11 +3379,7 @@ class BCMessageBubble extends StatelessWidget {
 
   /// Build a tappable span for a URL / @mention / #alias token. URLs open,
   /// mentions and aliases copy their text to the clipboard.
-  WidgetSpan _tappableSpan(
-    String token,
-    TextStyle base,
-    BuildContext context,
-  ) {
+  WidgetSpan _tappableSpan(String token, TextStyle base, BuildContext context) {
     if (token.startsWith('@') || token.startsWith('#')) {
       // REQ-CHAT-010: render as a pill on a highlighted background (the
       // requirement's own verify step), not just bold/colored inline text.
@@ -2888,21 +3400,33 @@ class BCMessageBubble extends StatelessWidget {
         // focusable and Enter/Space-activatable by default; the visible
         // Text is excluded from semantics so it doesn't duplicate into this
         // Semantics node's label.
-        child: Semantics(button: true, label: 'Copy $token', child: Material(type: MaterialType.transparency, child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () => _copyToken(context, token),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-            decoration: BoxDecoration(
-              color: pillBg,
+        child: Semantics(
+          button: true,
+          label: 'Copy $token',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
               borderRadius: BorderRadius.circular(10),
+              onTap: () => _copyToken(context, token),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: ExcludeSemantics(
+                  child: Text(
+                    token,
+                    style: base.copyWith(
+                      color: pillFg,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
             ),
-            child: ExcludeSemantics(child: Text(
-              token,
-              style: base.copyWith(color: pillFg, fontWeight: FontWeight.bold),
-            )),
           ),
-        ))),
+        ),
       );
     }
     // REQ-CHAT-037: a `geo:` URI opens the map (via the same OpenStreetMap
@@ -2910,12 +3434,13 @@ class BCMessageBubble extends StatelessWidget {
     // here without an http(s)/matrix.to scheme is the bare-email
     // alternative, which opens the device's mail client via `mailto:`.
     final isGeo = token.startsWith('geo:');
-    final isEmail = !isGeo && !token.startsWith('http') && !token.startsWith('matrix.to');
+    final isEmail =
+        !isGeo && !token.startsWith('http') && !token.startsWith('matrix.to');
     final actionLabel = isGeo
         ? 'Open location: $token'
         : isEmail
-            ? 'Email: $token'
-            : 'Open link: $token';
+        ? 'Email: $token'
+        : 'Open link: $token';
     return WidgetSpan(
       alignment: PlaceholderAlignment.baseline,
       baseline: TextBaseline.alphabetic,
@@ -2927,28 +3452,37 @@ class BCMessageBubble extends StatelessWidget {
       // mouse/touch-only, same tradeoff sticker_manager.dart's tiles
       // already accepted for REQ-THEME-019). The visible Text is excluded
       // from semantics so it doesn't duplicate into this node's label.
-      child: Semantics(button: true, label: actionLabel, child: Material(type: MaterialType.transparency, child: InkWell(
-        onTap: () {
-          if (isGeo) {
-            _openOsm(token);
-          } else if (isEmail) {
-            _openEmail(token);
-          } else {
-            _openUrl(context, token);
-          }
-        },
-        onLongPress: () {
-          bcHapticFeedback(); // REQ-PLAT-020
-          _copyToken(context, token);
-        },
-        child: ExcludeSemantics(child: Text(
-          token,
-          style: base.copyWith(
-            color: Colors.blue,
-            decoration: TextDecoration.underline,
+      child: Semantics(
+        button: true,
+        label: actionLabel,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () {
+              if (isGeo) {
+                _openOsm(token);
+              } else if (isEmail) {
+                _openEmail(token);
+              } else {
+                _openUrl(context, token);
+              }
+            },
+            onLongPress: () {
+              bcHapticFeedback(); // REQ-PLAT-020
+              _copyToken(context, token);
+            },
+            child: ExcludeSemantics(
+              child: Text(
+                token,
+                style: base.copyWith(
+                  color: Colors.blue,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
           ),
-        )),
-      ))),
+        ),
+      ),
     );
   }
 
@@ -2965,7 +3499,10 @@ class BCMessageBubble extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('Copied $token'), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text('Copied $token'),
+          duration: const Duration(seconds: 2),
+        ),
       );
   }
 
@@ -2987,9 +3524,11 @@ class BCMessageBubble extends StatelessWidget {
   Future<void> _openUrl(BuildContext context, String url) async {
     final target = url.startsWith('matrix.to') ? 'https://$url' : url;
     final parsed = matrixToTarget(target);
-    if (parsed != null && BareChatBackend().rooms.any((r) => r.id == parsed.roomId)) {
+    if (parsed != null &&
+        BareChatBackend().rooms.any((r) => r.id == parsed.roomId)) {
       final eventId = parsed.eventId;
-      if (permalinkTargetsCurrentRoomEvent(parsed, roomId) && onJumpToEvent != null) {
+      if (permalinkTargetsCurrentRoomEvent(parsed, roomId) &&
+          onJumpToEvent != null) {
         onJumpToEvent!(eventId!);
         return;
       }
@@ -2997,7 +3536,7 @@ class BCMessageBubble extends StatelessWidget {
         eventId == null
             ? '/bc/rooms/${Uri.encodeComponent(parsed.roomId)}'
             : '/bc/rooms/${Uri.encodeComponent(parsed.roomId)}'
-                '?event=${Uri.encodeQueryComponent(eventId)}',
+                  '?event=${Uri.encodeQueryComponent(eventId)}',
       );
       return;
     }
@@ -3061,9 +3600,10 @@ class BCMessageBubble extends StatelessWidget {
   /// (`event.caption`/`event.body`), backfilled by how often this user has
   /// actually reacted with each emoji, not a fixed list.
   List<String> get _quickReactions => withContextualReactions(
-      event.caption ?? event.body,
-      AppState().frequentReactions(_quickReactionsFallback, take: 6),
-      take: 6);
+    event.caption ?? event.body,
+    AppState().frequentReactions(_quickReactionsFallback, take: 6),
+    take: 6,
+  );
 
   /// Total number of reaction events on this message (sum of all counts),
   /// for the muted 'N reactions' label under the reaction chips.
@@ -3097,8 +3637,7 @@ class BCMessageBubble extends StatelessWidget {
               reactions.any(
                 (r) =>
                     r.senderId == myId &&
-                    r.content?['m.relates_to']?['key']?.toString() ==
-                        entry.key,
+                    r.content?['m.relates_to']?['key']?.toString() == entry.key,
               ),
         ),
     ];
@@ -3145,15 +3684,14 @@ class BCMessageBubble extends StatelessWidget {
               overflow: TextOverflow.visible,
               style: TextStyle(
                 fontSize: key.length > 2 ? 11 : 13,
-                fontFamily: key.length > 2 &&
+                fontFamily:
+                    key.length > 2 &&
                         !key.contains(
                           RegExp(r'[\u{1F600}-\u{1F9FF}]', unicode: true),
                         )
                     ? 'monospace'
                     : null,
-                color: isMine
-                    ? theme.colorScheme.onPrimary
-                    : null,
+                color: isMine ? theme.colorScheme.onPrimary : null,
               ),
             ),
           ),
@@ -3183,57 +3721,69 @@ class BCMessageBubble extends StatelessWidget {
     final fullLabel = onReact != null
         ? '$tooltip — tap to toggle · long-press to copy'
         : '$tooltip — long-press to copy';
-    final body = Semantics(button: true, label: fullLabel, selected: isMine, child: Material(type: MaterialType.transparency, child: InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onReact != null ? () => _toggleReaction(context, key) : null,
-      onLongPress: () {
-        bcHapticFeedback(); // REQ-PLAT-020
-        Clipboard.setData(ClipboardData(text: key));
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(l10n?.chatViewReactionCopiedMessage ?? 'Reaction copied'),
-              duration: Duration(seconds: 2),
-            ),
-          );
-      },
-      child: ExcludeSemantics(child: chip),
-    )));
-    return Tooltip(
-      message: fullLabel,
-      child: body,
+    final body = Semantics(
+      button: true,
+      label: fullLabel,
+      selected: isMine,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onReact != null ? () => _toggleReaction(context, key) : null,
+          onLongPress: () {
+            bcHapticFeedback(); // REQ-PLAT-020
+            Clipboard.setData(ClipboardData(text: key));
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(
+                    l10n?.chatViewReactionCopiedMessage ?? 'Reaction copied',
+                  ),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+          },
+          child: ExcludeSemantics(child: chip),
+        ),
+      ),
     );
+    return Tooltip(message: fullLabel, child: body);
   }
 
-  Widget _moreReactionChip(
-    BuildContext context,
-    ThemeData theme,
-    int hidden,
-  ) {
+  Widget _moreReactionChip(BuildContext context, ThemeData theme, int hidden) {
     final l10n = Localizations.of<L10n>(context, L10n);
     // REQ-THEME-019: was a bare GestureDetector — see the reaction chip
     // above for the full rationale.
     return Tooltip(
       message: l10n?.chatViewShowAllReactionsTooltip ?? 'Show all reactions',
-      child: Semantics(button: true, label: 'Show all reactions ($hidden more)', child: Material(type: MaterialType.transparency, child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => _showReactionPicker(context),
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 28),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHigh,
+      child: Semantics(
+        button: true,
+        label: 'Show all reactions ($hidden more)',
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
             borderRadius: BorderRadius.circular(10),
+            onTap: () => _showReactionPicker(context),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 28),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ExcludeSemantics(
+                child: Text(
+                  '+$hidden more',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ),
           ),
-          child: ExcludeSemantics(child: Text(
-            '+$hidden more',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11),
-          )),
         ),
-      ))),
+      ),
     );
   }
 
@@ -3470,8 +4020,10 @@ class BCMessageBubble extends StatelessWidget {
   Future<void> _openVideo() async {
     final videoFile = _videoFile();
     final uri = videoFile != null
-        ? await EncryptedMediaCache.resolve(event.id, videoFile)
-            .then((path) => path != null ? Uri.file(path) : null)
+        ? await EncryptedMediaCache.resolve(
+            event.id,
+            videoFile,
+          ).then((path) => path != null ? Uri.file(path) : null)
         : Uri.parse(resolveMxc(event.content?['url']?.toString() ?? ''));
     if (uri != null && await canLaunchUrl(uri)) await launchUrl(uri);
   }
@@ -3492,7 +4044,8 @@ class BCMessageBubble extends StatelessWidget {
   /// A plain getter (not gated behind `inAppVideoSupported`, so it stays
   /// correct if that check's platform list ever changes) used only to decide
   /// whether to skip the in-app player for a WebM video specifically.
-  static bool get _appleVideoBackend => !kIsWeb && (Platform.isIOS || Platform.isMacOS);
+  static bool get _appleVideoBackend =>
+      !kIsWeb && (Platform.isIOS || Platform.isMacOS);
 
   /// Whether [event] is (or very likely is) a WebM-container video, from its
   /// declared MIME type or filename extension — the same two signals
@@ -3570,7 +4123,8 @@ class BCMessageBubble extends StatelessWidget {
   /// Open the in-app fullscreen player when supported, otherwise fall back
   /// to the external launch used before this platform had one.
   void _openVideoFullscreen(BuildContext context) {
-    if (!inAppVideoSupported || shouldFallbackForWebm(_appleVideoBackend, event)) {
+    if (!inAppVideoSupported ||
+        shouldFallbackForWebm(_appleVideoBackend, event)) {
       _openVideo();
       return;
     }
@@ -3578,7 +4132,8 @@ class BCMessageBubble extends StatelessWidget {
     context.push(
       '/bc/video',
       extra: {
-        if (videoFile == null) 'url': resolveMxc(event.content?['url']?.toString() ?? ''),
+        if (videoFile == null)
+          'url': resolveMxc(event.content?['url']?.toString() ?? ''),
         'file': videoFile,
         'jobId': event.id,
         'aspectRatio': _videoAspectRatio(),
@@ -3650,30 +4205,44 @@ class BCMessageBubble extends StatelessWidget {
               // FC: the sticker name is a hover target that copies the name to
               // the clipboard on tap — same gesture as the audio-filename
               // caption, so the hint says so and never misleads.
-              message: l10n?.chatViewStickerNameTapToCopyTooltip ?? 'Sticker name — tap to copy',
+              message:
+                  l10n?.chatViewStickerNameTapToCopyTooltip ??
+                  'Sticker name — tap to copy',
               // REQ-THEME-019: was a bare GestureDetector — see the
               // timestamp fix above for the full rationale.
-              child: Semantics(button: true, label: 'Copy sticker name: $stickerName', child: Material(type: MaterialType.transparency, child: InkWell(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: stickerName));
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewStickerNameCopiedMessage ?? 'Sticker name copied'),
-                        duration: Duration(seconds: 2),
+              child: Semantics(
+                button: true,
+                label: 'Copy sticker name: $stickerName',
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: stickerName));
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewStickerNameCopiedMessage ??
+                                  'Sticker name copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                    },
+                    child: ExcludeSemantics(
+                      child: Text(
+                        stickerName,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    );
-                },
-                child: ExcludeSemantics(child: Text(
-                  stickerName,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                )),
-              ))),
+                ),
+              ),
             ),
           ),
       ],
@@ -3721,60 +4290,78 @@ class BCMessageBubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Tooltip(
-        message: l10n?.chatViewAudioFileTapToCopyNameTooltip ?? 'Audio file — tap to copy name',
+        message:
+            l10n?.chatViewAudioFileTapToCopyNameTooltip ??
+            'Audio file — tap to copy name',
         // REQ-THEME-019: was a bare GestureDetector — see the timestamp fix
         // above for the full rationale.
-        child: Semantics(button: true, label: 'Copy audio file name: $body', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: body));
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                SnackBar(
-                  content: Text(l10n?.chatViewAudioNameCopiedMessage ?? 'Audio name copied'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-          },
-          child: ExcludeSemantics(child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  body,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: nameColor),
+        child: Semantics(
+          button: true,
+          label: 'Copy audio file name: $body',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: body));
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        l10n?.chatViewAudioNameCopiedMessage ??
+                            'Audio name copied',
+                      ),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+              },
+              child: ExcludeSemantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: nameColor),
+                      ),
+                    ),
+                    if (ext.isNotEmpty) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: outgoing
+                              ? theme.colorScheme.onPrimary.withValues(
+                                  alpha: 0.15,
+                                )
+                              : theme.colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '.${ext.toLowerCase()}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontFamily: 'monospace',
+                            color: outgoing
+                                ? theme.colorScheme.onPrimary.withValues(
+                                    alpha: 0.8,
+                                  )
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (ext.isNotEmpty) ...[
-                const SizedBox(width: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: outgoing
-                        ? theme.colorScheme.onPrimary.withValues(alpha: 0.15)
-                        : theme.colorScheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '.${ext.toLowerCase()}',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontFamily: 'monospace',
-                      color: outgoing
-                          ? theme.colorScheme.onPrimary.withValues(alpha: 0.8)
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          )),
-        ))),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3810,9 +4397,12 @@ class BCMessageBubble extends StatelessWidget {
   static String _relativeTime(DateTime dt, Locale locale, L10n? l10n) {
     final diff = DateTime.now().difference(dt);
     if (diff.inSeconds < 60) return l10n?.justNow ?? 'just now';
-    if (diff.inMinutes < 60) return l10n?.minutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return l10n?.hoursAgo(diff.inHours) ?? '${diff.inHours}h ago';
-    if (diff.inDays < 7) return l10n?.daysAgo(diff.inDays) ?? '${diff.inDays}d ago';
+    if (diff.inMinutes < 60)
+      return l10n?.minutesAgo(diff.inMinutes) ?? '${diff.inMinutes}m ago';
+    if (diff.inHours < 24)
+      return l10n?.hoursAgo(diff.inHours) ?? '${diff.inHours}h ago';
+    if (diff.inDays < 7)
+      return l10n?.daysAgo(diff.inDays) ?? '${diff.inDays}d ago';
     return intl.DateFormat.Md(locale.toString()).format(dt);
   }
 
@@ -3911,7 +4501,9 @@ class BCMessageBubble extends StatelessWidget {
                 },
               ),
               Tooltip(
-                message: l10n?.chatViewDeleteMessageTooltip ?? 'Delete this message — this cannot be undone',
+                message:
+                    l10n?.chatViewDeleteMessageTooltip ??
+                    'Delete this message — this cannot be undone',
                 child: ListTile(
                   leading: const Icon(Icons.delete_outline),
                   title: Text(l10n?.delete ?? 'Delete'),
@@ -3932,7 +4524,8 @@ class BCMessageBubble extends StatelessWidget {
         ? stripHtml(event.formattedBody!)
         : (event.body ?? '');
     final formattedBody = event.formattedBody ?? '';
-    final hasCodeBlock = displayText.contains('```') ||
+    final hasCodeBlock =
+        displayText.contains('```') ||
         formattedBody.contains('<code>') ||
         formattedBody.contains('<pre>');
     final locationLabel =
@@ -3947,7 +4540,8 @@ class BCMessageBubble extends StatelessWidget {
     // that's a different field name, not just a different path).
     final menuGeoUri = event.messageType == 'm.location'
         ? (event.content?['geo_uri']?.toString() ?? '')
-        : (event.content?['org.matrix.msc3488.location']?['uri']?.toString() ?? '');
+        : (event.content?['org.matrix.msc3488.location']?['uri']?.toString() ??
+              '');
     final mimeType = _fileMimeType(event);
     showModalBottomSheet(
       context: context,
@@ -3966,1029 +4560,1265 @@ class BCMessageBubble extends StatelessWidget {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: Tooltip(
-                message: 'Message type: ${_messageTypeLabel()}',
-                child: Text(
-                  '${_messageTypeLabel()} · ${_fullTimestamp(
-                    DateTime.fromMillisecondsSinceEpoch(
-                      event.originServerTs,
-                    ).toLocal(),
-                    Localizations.localeOf(ctx),
-                  )}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(
-                      ctx,
-                    ).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: Text(
-                l10n?.chatViewLongPressElsewhereHint ?? 'Long-press elsewhere to select text',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: Theme.of(
-                    ctx,
-                  ).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Tooltip(
+                    message: 'Message type: ${_messageTypeLabel()}',
                     child: Text(
-                      l10n?.chatViewQuickReactionsLabel ?? 'Quick reactions',
+                      '${_messageTypeLabel()} · ${_fullTimestamp(DateTime.fromMillisecondsSinceEpoch(event.originServerTs).toLocal(), Localizations.localeOf(ctx))}',
                       style: TextStyle(
                         fontSize: 11,
-                        color: Theme.of(
-                          ctx,
-                        ).colorScheme.onSurfaceVariant,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    // REQ-THEME-019: each was a bare GestureDetector —
-                    // reachable by mouse/touch only, invisible to keyboard
-                    // focus traversal. Material + InkWell is focusable and
-                    // Enter/Space-activatable by default.
-                    children:
-                        _quickReactions
-                            .map<Widget>(
-                              (emoji) => Semantics(button: true, label: 'React with $emoji', child: Material(type: MaterialType.transparency, shape: const CircleBorder(), child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  _toggleReaction(context, emoji);
-                                },
-                                child: ExcludeSemantics(child: Text(
-                                  emoji,
-                                  style: const TextStyle(fontSize: 28),
-                                )),
-                              ))),
-                            )
-                            .toList()
-                          ..add(
-                            Tooltip(
-                              message: l10n?.chatViewMoreReactionsTooltip ?? 'More reactions',
-                              child: Semantics(button: true, label: l10n?.chatViewMoreReactionsTooltip ?? 'More reactions', child: Material(type: MaterialType.transparency, shape: const CircleBorder(), child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  _showReactionPicker(context);
-                                },
-                                child: const ExcludeSemantics(child: Icon(Icons.add, size: 24)),
-                              ))),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(
-                'Font: ${_fontSizeLabel()}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Theme.of(
-                    ctx,
-                  ).colorScheme.onSurfaceVariant,
                 ),
-              ),
-            ),
-            const Divider(height: 1),
-            Tooltip(
-              message:
-                  l10n?.chatViewReactPickerTooltip ?? 'Opens the reaction picker — pick an emoji to add or remove a reaction',
-              child: ListTile(
-                leading: const Icon(Icons.emoji_emotions),
-                title: Text(l10n?.chatViewReactAction ?? 'React'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showReactionPicker(context);
-                },
-              ),
-            ),
-            Tooltip(
-              message: onReply != null
-                  ? 'Reply to this message'
-                  : 'Reply to this message — not available in this room',
-              child: ListTile(
-                leading: const Icon(Icons.reply),
-                title: Text(l10n?.reply ?? 'Reply'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onReply?.call();
-                },
-              ),
-            ),
-            if (onOpenThread != null)
-              Tooltip(
-                message: threadReplyCount > 0
-                    ? 'Open this message\'s thread'
-                    : 'Start a Matrix thread from this message',
-                child: ListTile(
-                  leading: const Icon(Icons.forum_outlined),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                  child: Text(
+                    l10n?.chatViewLongPressElsewhereHint ??
+                        'Long-press elsewhere to select text',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          l10n?.chatViewQuickReactionsLabel ??
+                              'Quick reactions',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        // REQ-THEME-019: each was a bare GestureDetector —
+                        // reachable by mouse/touch only, invisible to keyboard
+                        // focus traversal. Material + InkWell is focusable and
+                        // Enter/Space-activatable by default.
+                        children:
+                            _quickReactions
+                                .map<Widget>(
+                                  (emoji) => Semantics(
+                                    button: true,
+                                    label:
+                                        l10n?.chatViewReactWithLabel(emoji) ??
+                                        'React with $emoji',
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () {
+                                          Navigator.pop(ctx);
+                                          _toggleReaction(context, emoji);
+                                        },
+                                        child: ExcludeSemantics(
+                                          child: Text(
+                                            emoji,
+                                            style: const TextStyle(
+                                              fontSize: 28,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList()
+                              ..add(
+                                Tooltip(
+                                  message:
+                                      l10n?.chatViewMoreReactionsTooltip ??
+                                      'More reactions',
+                                  child: Semantics(
+                                    button: true,
+                                    label:
+                                        l10n?.chatViewMoreReactionsTooltip ??
+                                        'More reactions',
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () {
+                                          Navigator.pop(ctx);
+                                          _showReactionPicker(context);
+                                        },
+                                        child: const ExcludeSemantics(
+                                          child: Icon(Icons.add, size: 24),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    'Font: ${_fontSizeLabel()}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Tooltip(
+                  message:
+                      l10n?.chatViewReactPickerTooltip ??
+                      'Opens the reaction picker — pick an emoji to add or remove a reaction',
+                  child: ListTile(
+                    leading: const Icon(Icons.emoji_emotions),
+                    title: Text(l10n?.chatViewReactAction ?? 'React'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showReactionPicker(context);
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message: onReply != null
+                      ? 'Reply to this message'
+                      : 'Reply to this message — not available in this room',
+                  child: ListTile(
+                    leading: const Icon(Icons.reply),
+                    title: Text(l10n?.reply ?? 'Reply'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onReply?.call();
+                    },
+                  ),
+                ),
+                if (onOpenThread != null)
+                  Tooltip(
+                    message: threadReplyCount > 0
+                        ? l10n?.chatViewOpenThreadTooltip ??
+                              "Open this message's thread"
+                        : l10n?.chatViewStartThreadTooltip ??
+                              'Start a Matrix thread from this message',
+                    child: ListTile(
+                      leading: const Icon(Icons.forum_outlined),
+                      title: Text(
+                        threadReplyCount > 0
+                            ? l10n?.chatViewViewThreadAction(
+                                    threadReplyCount,
+                                  ) ??
+                                  'View thread ($threadReplyCount)'
+                            : l10n?.chatViewStartThreadAction ??
+                                  'Start a thread',
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onOpenThread?.call();
+                      },
+                    ),
+                  ),
+                // Long press belongs to reactions; the selection entry point rides in
+                // the same sheet rather than beside them. On a desktop pointer the
+                // equivalent gesture is right-drag or a checkbox in the row, neither of
+                // which exists on a touchscreen, so a touch-only user had no way in.
+                // Gated on the callback so a bubble rendered outside a timeline (a
+                // preview, a test) does not show an action that does nothing.
+                if (onStartSelection != null)
+                  ListTile(
+                    leading: const Icon(Icons.checklist),
+                    title: Text(
+                      l10n?.chatViewSelectMessagesTooltip ?? 'Select messages',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onStartSelection?.call();
+                    },
+                  ),
+                Tooltip(
+                  message:
+                      l10n?.chatViewCopyReplyTooltip ??
+                      'Copies this message as a quoted reply — paste it into the composer to answer',
+                  child: ListTile(
+                    leading: const Icon(Icons.reply),
+                    title: Text(l10n?.chatViewCopyReplyAction ?? 'Copy reply'),
+                    onTap: () {
+                      final quoted = event.threadRoot != null
+                          ? lookupEvent?.call(event.threadRoot!)
+                          : null;
+                      final String copyText;
+                      if (quoted != null) {
+                        final quotedBody = quoted.redacted
+                            ? 'Message removed'
+                            : quoted.formattedBody != null &&
+                                  quoted.formattedBody!.isNotEmpty
+                            ? stripHtml(quoted.formattedBody!)
+                            : (quoted.body ?? '');
+                        copyText =
+                            '> ${shortSenderId(quoted.senderId ?? '')}: $quotedBody';
+                      } else {
+                        copyText = event.body ?? '';
+                      }
+                      Clipboard.setData(ClipboardData(text: copyText));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewReplyCopiedMessage ?? 'Reply copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message:
+                      l10n?.chatViewCopyMessageLinkTooltip ??
+                      'Copy a link to this message',
+                  child: ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(l10n?.chatViewPermalinkAction ?? 'Permalink'),
+                    onTap: () {
+                      final url = permalinkFor(roomId, event.id);
+                      Clipboard.setData(ClipboardData(text: url));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewPermalinkCopied ?? 'Permalink copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.tag),
                   title: Text(
-                    threadReplyCount > 0 ? 'View thread ($threadReplyCount)' : 'Start a thread',
+                    l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID',
                   ),
                   onTap: () {
+                    Clipboard.setData(ClipboardData(text: event.id));
                     Navigator.pop(ctx);
-                    onOpenThread?.call();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          l10n?.chatViewMessageIdCopiedMessage ??
+                              'Message ID copied',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
                   },
                 ),
-              ),
-            // Long press belongs to reactions; the selection entry point rides in
-            // the same sheet rather than beside them. On a desktop pointer the
-            // equivalent gesture is right-drag or a checkbox in the row, neither of
-            // which exists on a touchscreen, so a touch-only user had no way in.
-            // Gated on the callback so a bubble rendered outside a timeline (a
-            // preview, a test) does not show an action that does nothing.
-            if (onStartSelection != null)
-              ListTile(
-                leading: const Icon(Icons.checklist),
-                title: Text(
-                  l10n?.chatViewSelectMessagesAction ?? 'Select messages',
+                ListTile(
+                  leading: const Icon(Icons.schedule),
+                  title: Text(
+                    l10n?.chatViewCopyTimestampAction ?? 'Copy timestamp',
+                  ),
+                  onTap: () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: _fullTimestamp(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            event.originServerTs,
+                          ).toLocal(),
+                          Localizations.localeOf(ctx),
+                        ),
+                      ),
+                    );
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          l10n?.chatViewTimestampCopiedMessage ??
+                              'Timestamp copied',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
                 ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onStartSelection?.call();
-                },
-              ),
-            Tooltip(
-              message:
-                  l10n?.chatViewCopyReplyTooltip ?? 'Copies this message as a quoted reply — paste it into the composer to answer',
-              child: ListTile(
-              leading: const Icon(Icons.reply),
-              title: Text(l10n?.chatViewCopyReplyAction ?? 'Copy reply'),
-              onTap: () {
-                final quoted = event.threadRoot != null
-                    ? lookupEvent?.call(event.threadRoot!)
-                    : null;
-                final String copyText;
-                if (quoted != null) {
-                  final quotedBody = quoted.redacted
-                      ? 'Message removed'
-                      : quoted.formattedBody != null &&
-                              quoted.formattedBody!.isNotEmpty
-                          ? stripHtml(quoted.formattedBody!)
-                          : (quoted.body ?? '');
-                  copyText =
-                      '> ${shortSenderId(quoted.senderId ?? '')}: $quotedBody';
-                } else {
-                  copyText = event.body ?? '';
-                }
-                Clipboard.setData(ClipboardData(text: copyText));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n?.chatViewReplyCopiedMessage ?? 'Reply copied'),
-                    duration: Duration(seconds: 2),
+                // REQ-CHAT-013: sent time + per-recipient read receipts, not
+                // just the single send timestamp the header/tooltip already show.
+                Tooltip(
+                  message:
+                      l10n?.chatViewMessageInfoTooltip ??
+                      'When this message was sent and who has read it',
+                  child: ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(l10n?.messageInfo ?? 'Message Info'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) =>
+                            _MessageInfoSheet(roomId: roomId, event: event),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            ),
-            Tooltip(
-              message: l10n?.chatViewCopyMessageLinkTooltip ?? 'Copy a link to this message',
-              child: ListTile(
-              leading: const Icon(Icons.link),
-              title: Text(l10n?.chatViewPermalinkAction ?? 'Permalink'),
-              onTap: () {
-                final url = permalinkFor(roomId, event.id);
-                Clipboard.setData(ClipboardData(text: url));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n?.chatViewPermalinkCopied ?? 'Permalink copied'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.tag),
-              title: Text(l10n?.chatViewCopyMessageIdAction ?? 'Copy message ID'),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: event.id));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n?.chatViewMessageIdCopiedMessage ?? 'Message ID copied'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.schedule),
-              title: Text(l10n?.chatViewCopyTimestampAction ?? 'Copy timestamp'),
-              onTap: () {
-                Clipboard.setData(
-                  ClipboardData(
-                    text: _fullTimestamp(
-                      DateTime.fromMillisecondsSinceEpoch(
-                        event.originServerTs,
-                      ).toLocal(),
-                      Localizations.localeOf(ctx),
-                    ),
-                  ),
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n?.chatViewTimestampCopiedMessage ?? 'Timestamp copied'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            // REQ-CHAT-013: sent time + per-recipient read receipts, not
-            // just the single send timestamp the header/tooltip already show.
-            Tooltip(
-              message: l10n?.chatViewMessageInfoTooltip ?? 'When this message was sent and who has read it',
-              child: ListTile(
-                leading: const Icon(Icons.info_outline),
-                title: Text(l10n?.messageInfo ?? 'Message Info'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    builder: (_) =>
-                        _MessageInfoSheet(roomId: roomId, event: event),
-                  );
-                },
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy),
-              title: Text(l10n?.copy ?? 'Copy'),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: event.body ?? ''));
-                Navigator.pop(ctx);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.copy),
-              title: Text(l10n?.chatViewCopyTextAction ?? 'Copy text'),
-              onTap: () {
-                Clipboard.setData(ClipboardData(text: event.body ?? ''));
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n?.chatViewTextCopiedMessage ?? 'Text copied'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-            Tooltip(
-              message: l10n?.chatViewCopyFormattedTextTooltip ?? 'Copies the formatted text',
-              child: ListTile(
-                leading: const Icon(Icons.text_fields),
-                title: Text(l10n?.chatViewCopyFormattedTextAction ?? 'Copy formatted text'),
-                onTap: () {
-                  final formatted = event.formattedBody != null &&
-                          event.formattedBody!.isNotEmpty
-                      ? event.formattedBody!
-                      : event.body ?? '';
-                  Clipboard.setData(ClipboardData(text: formatted));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewFormattedTextCopiedMessage ?? 'Formatted text copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Tooltip(
-              message: l10n?.chatViewCopyAsPlainTextTooltip ?? 'Copies the message as plain text',
-              child: ListTile(
-                leading: const Icon(Icons.copy_all),
-                title: Text(l10n?.chatViewCopyAsPlainTextAction ?? 'Copy as plain text'),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: event.body ?? ''));
-                  Navigator.pop(ctx);
-                },
-              ),
-            ),
-            Tooltip(
-              message: l10n?.chatViewCopyBodyTooltip ?? 'Copy the message body',
-              child: ListTile(
-                leading: const Icon(Icons.text_snippet),
-                title: Text(l10n?.chatViewCopyBodyAction ?? 'Copy body'),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: event.body ?? ''));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewBodyCopiedMessage ?? 'Body copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (hasCodeBlock)
-              Tooltip(
-                message: l10n?.chatViewCopyAsCodeTooltip ?? 'Copies the body as a code block',
-                child: ListTile(
-                  leading: const Icon(Icons.code),
-                  title: Text(l10n?.chatViewCopyAsCodeAction ?? 'Copy as code'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: Text(l10n?.copy ?? 'Copy'),
                   onTap: () {
                     Clipboard.setData(ClipboardData(text: event.body ?? ''));
                     Navigator.pop(ctx);
                   },
                 ),
-              ),
-            Tooltip(
-              message: event.messageType == 'm.text' ||
-                      event.messageType == 'm.emote' ||
-                      event.messageType == null
-                  ? 'Copies the message as a markdown blockquote'
-                  : 'Copies the media as a markdown link',
-              child: ListTile(
-                leading: const Icon(Icons.code),
-                title: Text(l10n?.chatViewCopyAsMarkdownAction ?? 'Copy as markdown'),
-                onTap: () {
-                  final isText = event.messageType == 'm.text' ||
-                      event.messageType == 'm.emote' ||
-                      event.messageType == null;
-                  final String markdown;
-                  if (isText) {
-                    markdown =
-                        '> ${displayText.replaceAll('\n', '\n> ')}\n';
-                  } else {
-                    markdown =
-                        '[${event.body ?? 'File'}](${resolveMxc(event.content?['url']?.toString() ?? '')})';
-                  }
-                  Clipboard.setData(ClipboardData(text: markdown));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewCopiedAsMarkdownMessage ?? 'Copied as markdown'),
-                      duration: Duration(seconds: 2),
+                ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: Text(l10n?.chatViewCopyTextAction ?? 'Copy text'),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: event.body ?? ''));
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          l10n?.chatViewTextCopiedMessage ?? 'Text copied',
+                        ),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                ),
+                Tooltip(
+                  message:
+                      l10n?.chatViewCopyFormattedTextTooltip ??
+                      'Copies the formatted text',
+                  child: ListTile(
+                    leading: const Icon(Icons.text_fields),
+                    title: Text(
+                      l10n?.chatViewCopyFormattedTextAction ??
+                          'Copy formatted text',
                     ),
-                  );
-                },
-              ),
-            ),
-            Tooltip(
-              message: l10n?.chatViewCopyAsHtmlTooltip ?? 'Copies as HTML',
-              child: ListTile(
-                leading: const Icon(Icons.code),
-                title: Text(l10n?.chatViewCopyAsHtmlAction ?? 'Copy as HTML'),
-                onTap: () {
-                  final raw = event.formattedBody != null &&
-                          event.formattedBody!.isNotEmpty
-                      ? event.formattedBody!
-                      : null;
-                  final html = raw ?? '<p>${event.body ?? ''}</p>';
-                  Clipboard.setData(ClipboardData(text: html));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewCopiedAsHtmlMessage ?? 'Copied as HTML'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Tooltip(
-              message: l10n?.chatViewCopyJsonTooltip ?? 'Copy the raw event JSON',
-              child: ListTile(
-              leading: const Icon(Icons.code),
-              title: Text(l10n?.chatViewCopyJsonAction ?? 'Copy JSON'),
-              onTap: () {
-                Clipboard.setData(
-                  ClipboardData(text: jsonEncode(event.content)),
-                );
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(l10n?.chatViewJsonCopiedMessage ?? 'JSON copied'),
-                    duration: Duration(seconds: 2),
+                    onTap: () {
+                      final formatted =
+                          event.formattedBody != null &&
+                              event.formattedBody!.isNotEmpty
+                          ? event.formattedBody!
+                          : event.body ?? '';
+                      Clipboard.setData(ClipboardData(text: formatted));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewFormattedTextCopiedMessage ??
+                                'Formatted text copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
-            ),
-            if (event.messageType == 'm.image')
-              ListTile(
-                leading: const Icon(Icons.link),
-                title: Text(l10n?.chatViewCopyImageUrlAction ?? 'Copy image URL'),
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(
-                      text: resolveMxc(event.content?['url']?.toString() ?? ''),
-                    ),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewImageUrlCopiedMessage ?? 'Image URL copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            if (event.messageType == 'm.image' &&
-                event.body != null &&
-                event.body!.isNotEmpty &&
-                !_isUrl(event.body!))
-              Tooltip(
-                message: l10n?.chatViewCopyAltTextTooltip ?? 'Copy the image description',
-                child: ListTile(
-                  leading: const Icon(Icons.notes),
-                  title: Text(l10n?.chatViewCopyAltTextAction ?? 'Copy alt text'),
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: event.body!));
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewAltTextCopiedMessage ?? 'Alt text copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
                 ),
-              ),
-            if (event.messageType == 'm.sticker')
-              Tooltip(
-                message: l10n?.chatViewCopyStickerUrlTooltip ?? 'Copy the sticker image URL',
-                child: ListTile(
-                  leading: const Icon(Icons.image),
-                  title: Text(l10n?.chatViewCopyStickerUrlAction ?? 'Copy sticker URL'),
-                  onTap: () {
-                    Clipboard.setData(
-                      ClipboardData(
-                        text: resolveMxc(event.content?['url']?.toString() ?? ''),
-                      ),
-                    );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewStickerUrlCopiedMessage ?? 'Sticker URL copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
+                Tooltip(
+                  message:
+                      l10n?.chatViewCopyAsPlainTextTooltip ??
+                      'Copies the message as plain text',
+                  child: ListTile(
+                    leading: const Icon(Icons.copy_all),
+                    title: Text(
+                      l10n?.chatViewCopyAsPlainTextAction ??
+                          'Copy as plain text',
+                    ),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: event.body ?? ''));
+                      Navigator.pop(ctx);
+                    },
+                  ),
                 ),
-              ),
-            if (event.messageType == 'm.sticker')
-              Tooltip(
-                message: l10n?.chatViewSaveStickerTooltip ?? 'Save this sticker to your personal collection for quick reuse',
-                child: ListTile(
-                  leading: const Icon(Icons.bookmark_add_outlined),
-                  title: Text(l10n?.chatViewSaveStickerAction ?? 'Save sticker'),
-                  onTap: () async {
-                    final url = resolveMxc(event.content?['url']?.toString() ?? '');
-                    Navigator.pop(ctx);
-                    if (url.isEmpty) return;
-                    final alreadySaved = AppState().savedStickers.contains(url);
-                    await AppState().addSavedSticker(url);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(alreadySaved ? 'Already in your saved stickers' : 'Sticker saved'),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
+                Tooltip(
+                  message:
+                      l10n?.chatViewCopyBodyTooltip ?? 'Copy the message body',
+                  child: ListTile(
+                    leading: const Icon(Icons.text_snippet),
+                    title: Text(l10n?.chatViewCopyBodyAction ?? 'Copy body'),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: event.body ?? ''));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewBodyCopiedMessage ?? 'Body copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            if (event.messageType == 'm.sticker' &&
-                event.body != null &&
-                event.body!.isNotEmpty &&
-                !_isUrl(event.body!))
-              ListTile(
-                leading: const Icon(Icons.notes),
-                title: Text(l10n?.chatViewCopyStickerAltAction ?? 'Copy sticker alt'),
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: event.body!));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewStickerAltCopiedMessage ?? 'Sticker alt copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            if (event.messageType == 'm.audio')
-              ListTile(
-                leading: const Icon(Icons.link),
-                title: Text(l10n?.chatViewCopyAudioUrlAction ?? 'Copy audio URL'),
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(
-                      text: resolveMxc(event.content?['url']?.toString() ?? ''),
-                    ),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewAudioUrlCopiedMessage ?? 'Audio URL copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            if (event.messageType == 'm.video')
-              ListTile(
-                leading: const Icon(Icons.link),
-                title: Text(l10n?.chatViewCopyVideoUrlAction ?? 'Copy video URL'),
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(
-                      text: resolveMxc(event.content?['url']?.toString() ?? ''),
-                    ),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewVideoUrlCopiedMessage ?? 'Video URL copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            if (event.messageType == 'm.video')
-              Tooltip(
-                message:
-                    l10n?.chatViewDownloadVideoTooltip ?? 'Downloads and saves the video to your device — the saved path is shown in the confirmation',
-                child: ListTile(
-                  leading: const Icon(Icons.download),
-                  title: Text(l10n?.chatViewDownloadVideoAction ?? 'Download video'),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    // REQ-MEDIA-013: write the video to device storage from
-                    // within the app (matching the "Save image"/"Save file"
-                    // actions) instead of only handing the URL off to the
-                    // OS/browser via launchUrl.
-                    try {
-                      final String path;
-                      final file = event.content?['file'];
-                      if (file is Map) {
-                        final decryptedPath = await EncryptedMediaCache.resolve(
-                          event.id, file.cast<String, dynamic>(),
+                if (hasCodeBlock)
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopyAsCodeTooltip ??
+                        'Copies the body as a code block',
+                    child: ListTile(
+                      leading: const Icon(Icons.code),
+                      title: Text(
+                        l10n?.chatViewCopyAsCodeAction ?? 'Copy as code',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: event.body ?? ''),
                         );
-                        if (decryptedPath == null) throw Exception('decrypt failed');
-                        path = await saveLocalFileToDisk(
-                          decryptedPath,
-                          extensionHint: '.mp4',
-                          suggestedName: event.body,
-                        );
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                  ),
+                Tooltip(
+                  message:
+                      event.messageType == 'm.text' ||
+                          event.messageType == 'm.emote' ||
+                          event.messageType == null
+                      ? 'Copies the message as a markdown blockquote'
+                      : 'Copies the media as a markdown link',
+                  child: ListTile(
+                    leading: const Icon(Icons.code),
+                    title: Text(
+                      l10n?.chatViewCopyAsMarkdownAction ?? 'Copy as markdown',
+                    ),
+                    onTap: () {
+                      final isText =
+                          event.messageType == 'm.text' ||
+                          event.messageType == 'm.emote' ||
+                          event.messageType == null;
+                      final String markdown;
+                      if (isText) {
+                        markdown =
+                            '> ${displayText.replaceAll('\n', '\n> ')}\n';
                       } else {
+                        markdown =
+                            '[${event.body ?? 'File'}](${resolveMxc(event.content?['url']?.toString() ?? '')})';
+                      }
+                      Clipboard.setData(ClipboardData(text: markdown));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewCopiedAsMarkdownMessage ??
+                                'Copied as markdown',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message: l10n?.chatViewCopyAsHtmlTooltip ?? 'Copies as HTML',
+                  child: ListTile(
+                    leading: const Icon(Icons.code),
+                    title: Text(
+                      l10n?.chatViewCopyAsHtmlAction ?? 'Copy as HTML',
+                    ),
+                    onTap: () {
+                      final raw =
+                          event.formattedBody != null &&
+                              event.formattedBody!.isNotEmpty
+                          ? event.formattedBody!
+                          : null;
+                      final html = raw ?? '<p>${event.body ?? ''}</p>';
+                      Clipboard.setData(ClipboardData(text: html));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewCopiedAsHtmlMessage ??
+                                'Copied as HTML',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message:
+                      l10n?.chatViewCopyJsonTooltip ??
+                      'Copy the raw event JSON',
+                  child: ListTile(
+                    leading: const Icon(Icons.code),
+                    title: Text(l10n?.chatViewCopyJsonAction ?? 'Copy JSON'),
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(text: jsonEncode(event.content)),
+                      );
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewJsonCopiedMessage ?? 'JSON copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (event.messageType == 'm.image')
+                  ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(
+                      l10n?.chatViewCopyImageUrlAction ?? 'Copy image URL',
+                    ),
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: resolveMxc(
+                            event.content?['url']?.toString() ?? '',
+                          ),
+                        ),
+                      );
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewImageUrlCopiedMessage ??
+                                'Image URL copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                if (event.messageType == 'm.image' &&
+                    event.body != null &&
+                    event.body!.isNotEmpty &&
+                    !_isUrl(event.body!))
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopyAltTextTooltip ??
+                        'Copy the image description',
+                    child: ListTile(
+                      leading: const Icon(Icons.notes),
+                      title: Text(
+                        l10n?.chatViewCopyAltTextAction ?? 'Copy alt text',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: event.body!));
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewAltTextCopiedMessage ??
+                                  'Alt text copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (event.messageType == 'm.sticker')
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopyStickerUrlTooltip ??
+                        'Copy the sticker image URL',
+                    child: ListTile(
+                      leading: const Icon(Icons.image),
+                      title: Text(
+                        l10n?.chatViewCopyStickerUrlAction ??
+                            'Copy sticker URL',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: resolveMxc(
+                              event.content?['url']?.toString() ?? '',
+                            ),
+                          ),
+                        );
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewStickerUrlCopiedMessage ??
+                                  'Sticker URL copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (event.messageType == 'm.sticker')
+                  Tooltip(
+                    message:
+                        l10n?.chatViewSaveStickerTooltip ??
+                        'Save this sticker to your personal collection for quick reuse',
+                    child: ListTile(
+                      leading: const Icon(Icons.bookmark_add_outlined),
+                      title: Text(
+                        l10n?.chatViewSaveStickerAction ?? 'Save sticker',
+                      ),
+                      onTap: () async {
                         final url = resolveMxc(
                           event.content?['url']?.toString() ?? '',
                         );
-                        path = await saveImageToDisk(url);
-                      }
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(
-                          context,
-                        ).showSnackBar(SnackBar(content: Text('Saved to $path')));
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to save: $e')),
+                        Navigator.pop(ctx);
+                        if (url.isEmpty) return;
+                        final alreadySaved = AppState().savedStickers.contains(
+                          url,
                         );
-                      }
-                    }
-                  },
-                ),
-              ),
-            // REQ-CHAT-046/REQ-MISC-006: this block used to be gated on
-            // `m.location` alone — extended to `m.beacon` position updates
-            // too (their geo URI lives at a different content path, ruma's
-            // nested `org.matrix.msc3488.location.uri` rather than a
-            // top-level `geo_uri` key; see [menuGeoUri] and
-            // message_bubble.dart's own beacon-rendering comment for why).
-            if (event.messageType == 'm.location' ||
-                _beaconEventTypes.contains(event.eventType)) ...[
-              Tooltip(
-                message: l10n?.chatViewCopyGeoUriTooltip ?? 'Copy the geo link',
-                child: ListTile(
-                  leading: const Icon(Icons.my_location),
-                  title: Text(l10n?.chatViewCopyGeoUriAction ?? 'Copy geo URI'),
-                  onTap: () {
-                    Clipboard.setData(
-                      ClipboardData(text: menuGeoUri),
-                    );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewGeoUriCopiedMessage ?? 'Geo URI copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.my_location),
-                title: Text(l10n?.chatViewCopyCoordinatesAction ?? 'Copy coordinates'),
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(text: menuGeoUri),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewCoordinatesCopiedMessage ?? 'Coordinates copied'),
-                      duration: Duration(seconds: 2),
+                        await AppState().addSavedSticker(url);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              alreadySaved
+                                  ? 'Already in your saved stickers'
+                                  : 'Sticker saved',
+                            ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
-              if (locationLabel.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.label_outline),
-                  title: Text(l10n?.chatViewCopyLocationLabelAction ?? 'Copy location label'),
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: locationLabel));
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewLocationLabelCopiedMessage ?? 'Location label copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              Tooltip(
-                message: l10n?.chatViewCopyLocationUrlTooltip ?? 'Copy the map link',
-                child: ListTile(
-                  leading: const Icon(Icons.link),
-                  title: Text(l10n?.chatViewCopyLocationUrlAction ?? 'Copy location URL'),
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: _osmUrl(menuGeoUri)));
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewLocationUrlCopiedMessage ?? 'Location URL copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              // REQ-CHAT-046/REQ-MISC-006: the primary way to view a
-              // location is now tapping the bubble itself (opens the
-              // in-app map — see _LocationContent's `onTap`); this stays
-              // as the explicit "still open externally too" action, same
-              // as this app already offers for other media (e.g. a
-              // video's fallback external-player launch).
-              ListTile(
-                leading: const Icon(Icons.map),
-                title: Text(l10n?.openInMaps ?? 'Open in Maps'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _openOsm(menuGeoUri);
-                },
-              ),
-            ],
-            ListTile(
-              leading: const Icon(Icons.person),
-              title: Text(l10n?.chatViewViewProfileAction ?? 'View profile'),
-              onTap: () {
-                Navigator.pop(ctx);
-                onViewProfile?.call();
-              },
-            ),
-            Tooltip(
-              message: event.messageType == 'm.text' ||
-                      event.messageType == 'm.emote' ||
-                      event.messageType == null
-                  ? 'Copies the message as a quote'
-                  : 'Copies the media as a quoted link',
-              child: ListTile(
-                leading: const Icon(Icons.format_quote),
-                title: Text(l10n?.chatViewCopyAsQuoteAction ?? 'Copy as quote'),
-                onTap: () {
-                  final isText = event.messageType == 'm.text' ||
-                      event.messageType == 'm.emote' ||
-                      event.messageType == null;
-                  final String quote;
-                  if (isText) {
-                    quote = '> ${event.body ?? ''}\n';
-                  } else {
-                    quote =
-                        '> [${event.body ?? 'File'}](${resolveMxc(event.content?['url']?.toString() ?? '')})';
-                  }
-                  Clipboard.setData(ClipboardData(text: quote));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewQuoteCopiedMessage ?? 'Quote copied'),
-                      duration: Duration(seconds: 2),
+                  ),
+                if (event.messageType == 'm.sticker' &&
+                    event.body != null &&
+                    event.body!.isNotEmpty &&
+                    !_isUrl(event.body!))
+                  ListTile(
+                    leading: const Icon(Icons.notes),
+                    title: Text(
+                      l10n?.chatViewCopyStickerAltAction ?? 'Copy sticker alt',
                     ),
-                  );
-                },
-              ),
-            ),
-            if (event.senderId != null)
-              Tooltip(
-                message: l10n?.chatViewCopyMentionTooltip ?? 'Copy a mention of the sender',
-                child: ListTile(
-                leading: const Icon(Icons.alternate_email),
-                title: Text(l10n?.memberListCopyMention ?? 'Copy mention'),
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(text: '@${event.senderId}'),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewMentionCopied ?? 'Mention copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-              ),
-            if ((event.senderName ?? event.senderId) != null)
-              Tooltip(
-                message: l10n?.chatViewCopySenderNameTooltip ?? "Copy the sender's display name",
-                child: ListTile(
-                  leading: const Icon(Icons.person),
-                  title: Text(l10n?.chatViewCopySenderNameAction ?? 'Copy sender name'),
-                  onTap: () {
-                    Clipboard.setData(
-                      ClipboardData(
-                        text: event.senderName ?? event.senderId ?? '',
-                      ),
-                    );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewSenderNameCopiedMessage ?? 'Sender name copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            if (event.senderId != null)
-              Tooltip(
-                message: l10n?.chatViewCopySenderIdTooltip ?? "Copy the sender's Matrix ID",
-                child: ListTile(
-                  leading: const Icon(Icons.alternate_email_outlined),
-                  title: Text(l10n?.chatViewCopySenderIdAction ?? 'Copy sender ID'),
-                  onTap: () {
-                    Clipboard.setData(
-                      ClipboardData(text: event.senderId ?? ''),
-                    );
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewSenderIdCopiedMessage ?? 'Sender ID copied'),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            if (event.senderId != null)
-              ListTile(
-                leading: const Icon(Icons.dns),
-                title: Text(l10n?.chatViewCopySenderServerAction ?? 'Copy sender server'),
-                onTap: () {
-                  final sender = event.senderId;
-                  final server = sender != null && sender.contains(':')
-                      ? sender.substring(sender.lastIndexOf(':') + 1)
-                      : (sender ?? '');
-                  Clipboard.setData(ClipboardData(text: server));
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewServerCopiedMessage ?? 'Server copied'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-            Tooltip(
-              message: onTranslate != null
-                  ? 'Translate the message into your preferred language'
-                  : 'Translate — not available for this message',
-              child: ListTile(
-                leading: const Icon(Icons.translate),
-                title: Text(l10n?.chatViewTranslateAction ?? 'Translate'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onTranslate?.call();
-                },
-              ),
-            ),
-            Tooltip(
-              message: onReplyPrivate != null
-                  ? 'Reply to this message privately — opens a direct message with the sender'
-                  : 'Reply privately — not available in this room',
-              child: ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: Text(l10n?.chatViewReplyPrivatelyTooltip ?? 'Reply privately'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onReplyPrivate?.call();
-                },
-              ),
-            ),
-            Tooltip(
-              message:
-                  l10n?.chatViewReportTooltip ?? 'Report this message to the server admins — abuse or spam gets flagged for review',
-              child: ListTile(
-                leading: const Icon(Icons.flag),
-                title: Text(l10n?.chatViewReportAction ?? 'Report'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onReport?.call();
-                },
-              ),
-            ),
-            Tooltip(
-              message:
-                  l10n?.chatViewViewSourceTooltip ?? 'View source — shows the raw event JSON with the full body',
-              child: ListTile(
-                leading: const Icon(Icons.code),
-                title: Text(l10n?.chatViewViewSourceAction ?? 'View source'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _showSourceDialog(context);
-                },
-              ),
-            ),
-            Tooltip(
-              message: l10n?.pin ?? 'Pin',
-              child: ListTile(
-                leading: const Icon(Icons.push_pin),
-                title: Text(l10n?.chatViewPinUnpinItem ?? 'Pin/Unpin'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onPin?.call();
-                },
-              ),
-            ),
-            if (event.messageType == 'm.file') ...[
-              // Visible ListTile title already states this, so no Tooltip
-              // on top of it (would just repeat the same words).
-              ListTile(
-                leading: const Icon(Icons.link),
-                title: Text(l10n?.chatViewCopyFileUrlAction ?? 'Copy file URL'),
-                onTap: () {
-                  Clipboard.setData(
-                    ClipboardData(
-                      text: resolveMxc(event.content?['url']?.toString() ?? ''),
-                    ),
-                  );
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(l10n?.chatViewFileUrlCopied ?? 'File URL copied'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.open_in_new),
-                title: Text(l10n?.open ?? 'Open'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final file = event.content?['file'];
-                  if (file is Map) {
-                    final path = await EncryptedMediaCache.resolve(
-                      event.id, file.cast<String, dynamic>(),
-                    );
-                    if (path != null) await launchUrl(Uri.file(path));
-                    return;
-                  }
-                  final url = resolveMxc(
-                    event.content?['url']?.toString() ?? '',
-                  );
-                  if (await canLaunchUrl(Uri.parse(url)))
-                    await launchUrl(Uri.parse(url));
-                },
-              ),
-              Tooltip(
-                message:
-                    l10n?.chatViewSaveFileTooltip ?? 'Downloads and saves the file to your device — the saved path is shown in the confirmation',
-                child: ListTile(
-                leading: const Icon(Icons.download),
-                title: Text(l10n?.saveFile ?? 'Save file'),
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    final String path;
-                    final file = event.content?['file'];
-                    if (file is Map) {
-                      final decryptedPath = await EncryptedMediaCache.resolve(
-                        event.id, file.cast<String, dynamic>(),
-                      );
-                      if (decryptedPath == null) throw Exception('decrypt failed');
-                      path = await saveLocalFileToDisk(decryptedPath, suggestedName: event.body);
-                    } else {
-                      final url = resolveMxc(
-                        event.content?['url']?.toString() ?? '',
-                      );
-                      path = await saveImageToDisk(url);
-                    }
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(
-                        context,
-                      ).showSnackBar(SnackBar(content: Text('Saved to $path')));
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: event.body!));
+                      Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Failed to save: $e')),
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewStickerAltCopiedMessage ??
+                                'Sticker alt copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
                       );
-                    }
-                  }
-                },
-              ),
-              ),
-              if (mimeType.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.info),
-                  title: Text(l10n?.chatViewCopyMimeTypeAction ?? 'Copy MIME type'),
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: mimeType));
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n?.chatViewMimeTypeCopiedMessage ?? 'MIME type copied'),
-                        duration: Duration(seconds: 2),
+                    },
+                  ),
+                if (event.messageType == 'm.audio')
+                  ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(
+                      l10n?.chatViewCopyAudioUrlAction ?? 'Copy audio URL',
+                    ),
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: resolveMxc(
+                            event.content?['url']?.toString() ?? '',
+                          ),
+                        ),
+                      );
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewAudioUrlCopiedMessage ??
+                                'Audio URL copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                if (event.messageType == 'm.video')
+                  ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(
+                      l10n?.chatViewCopyVideoUrlAction ?? 'Copy video URL',
+                    ),
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: resolveMxc(
+                            event.content?['url']?.toString() ?? '',
+                          ),
+                        ),
+                      );
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewVideoUrlCopiedMessage ??
+                                'Video URL copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                if (event.messageType == 'm.video')
+                  Tooltip(
+                    message:
+                        l10n?.chatViewDownloadVideoTooltip ??
+                        'Downloads and saves the video to your device — the saved path is shown in the confirmation',
+                    child: ListTile(
+                      leading: const Icon(Icons.download),
+                      title: Text(
+                        l10n?.chatViewDownloadVideoAction ?? 'Download video',
                       ),
-                    );
-                  },
-                ),
-            ],
-            Tooltip(
-              message: l10n?.chatViewForwardTooltip ?? 'Forward this message',
-              child: ListTile(
-                leading: const Icon(Icons.forward),
-                title: Text(l10n?.forward ?? 'Forward'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  onForward?.call();
-                },
-              ),
-            ),
-            if (outgoing)
-              Tooltip(
-                // REQ-MEDIA-044: a media message's "Edit" only ever changes
-                // its caption (the attachment itself is preserved) — say so
-                // explicitly rather than the generic "Edit this message"
-                // wording, which used to also be shown here even though the
-                // action silently replaced the image/video/file with a
-                // plain-text message before this fix.
-                message: kMediaEditMsgTypes.contains(event.messageType)
-                    ? 'Edit this message\'s caption — keeps the attachment'
-                    : 'Edit this message — opens the input with the current text',
-                child: ListTile(
-                  leading: const Icon(Icons.edit),
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        // REQ-MEDIA-013: write the video to device storage from
+                        // within the app (matching the "Save image"/"Save file"
+                        // actions) instead of only handing the URL off to the
+                        // OS/browser via launchUrl.
+                        try {
+                          final String path;
+                          final file = event.content?['file'];
+                          if (file is Map) {
+                            final decryptedPath =
+                                await EncryptedMediaCache.resolve(
+                                  event.id,
+                                  file.cast<String, dynamic>(),
+                                );
+                            if (decryptedPath == null)
+                              throw Exception('decrypt failed');
+                            path = await saveLocalFileToDisk(
+                              decryptedPath,
+                              extensionHint: '.mp4',
+                              suggestedName: event.body,
+                            );
+                          } else {
+                            final url = resolveMxc(
+                              event.content?['url']?.toString() ?? '',
+                            );
+                            path = await saveImageToDisk(url);
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Saved to $path')),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to save: $e')),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                // REQ-CHAT-046/REQ-MISC-006: this block used to be gated on
+                // `m.location` alone — extended to `m.beacon` position updates
+                // too (their geo URI lives at a different content path, ruma's
+                // nested `org.matrix.msc3488.location.uri` rather than a
+                // top-level `geo_uri` key; see [menuGeoUri] and
+                // message_bubble.dart's own beacon-rendering comment for why).
+                if (event.messageType == 'm.location' ||
+                    _beaconEventTypes.contains(event.eventType)) ...[
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopyGeoUriTooltip ?? 'Copy the geo link',
+                    child: ListTile(
+                      leading: const Icon(Icons.my_location),
+                      title: Text(
+                        l10n?.chatViewCopyGeoUriAction ?? 'Copy geo URI',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: menuGeoUri));
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewGeoUriCopiedMessage ??
+                                  'Geo URI copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.my_location),
+                    title: Text(
+                      l10n?.chatViewCopyCoordinatesAction ?? 'Copy coordinates',
+                    ),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: menuGeoUri));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewCoordinatesCopiedMessage ??
+                                'Coordinates copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                  if (locationLabel.isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.label_outline),
+                      title: Text(
+                        l10n?.chatViewCopyLocationLabelAction ??
+                            'Copy location label',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: locationLabel));
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewLocationLabelCopiedMessage ??
+                                  'Location label copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopyLocationUrlTooltip ??
+                        'Copy the map link',
+                    child: ListTile(
+                      leading: const Icon(Icons.link),
+                      title: Text(
+                        l10n?.chatViewCopyLocationUrlAction ??
+                            'Copy location URL',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: _osmUrl(menuGeoUri)),
+                        );
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewLocationUrlCopiedMessage ??
+                                  'Location URL copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  // REQ-CHAT-046/REQ-MISC-006: the primary way to view a
+                  // location is now tapping the bubble itself (opens the
+                  // in-app map — see _LocationContent's `onTap`); this stays
+                  // as the explicit "still open externally too" action, same
+                  // as this app already offers for other media (e.g. a
+                  // video's fallback external-player launch).
+                  ListTile(
+                    leading: const Icon(Icons.map),
+                    title: Text(l10n?.openInMaps ?? 'Open in Maps'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _openOsm(menuGeoUri);
+                    },
+                  ),
+                ],
+                ListTile(
+                  leading: const Icon(Icons.person),
                   title: Text(
-                    kMediaEditMsgTypes.contains(event.messageType) ? 'Edit caption' : 'Edit',
+                    l10n?.chatViewViewProfileAction ?? 'View profile',
                   ),
                   onTap: () {
                     Navigator.pop(ctx);
-                    onEdit?.call();
+                    onViewProfile?.call();
                   },
                 ),
-              ),
-            if (outgoing || canRedactOthers)
-              Tooltip(
-                message: l10n?.chatViewDeleteMessageTooltip ?? 'Delete this message — this cannot be undone',
-                child: ListTile(
-                  leading: const Icon(Icons.delete_outline),
-                  title: Text(l10n?.delete ?? 'Delete'),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    onDelete();
-                  },
+                Tooltip(
+                  message:
+                      event.messageType == 'm.text' ||
+                          event.messageType == 'm.emote' ||
+                          event.messageType == null
+                      ? 'Copies the message as a quote'
+                      : 'Copies the media as a quoted link',
+                  child: ListTile(
+                    leading: const Icon(Icons.format_quote),
+                    title: Text(
+                      l10n?.chatViewCopyAsQuoteAction ?? 'Copy as quote',
+                    ),
+                    onTap: () {
+                      final isText =
+                          event.messageType == 'm.text' ||
+                          event.messageType == 'm.emote' ||
+                          event.messageType == null;
+                      final String quote;
+                      if (isText) {
+                        quote = '> ${event.body ?? ''}\n';
+                      } else {
+                        quote =
+                            '> [${event.body ?? 'File'}](${resolveMxc(event.content?['url']?.toString() ?? '')})';
+                      }
+                      Clipboard.setData(ClipboardData(text: quote));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewQuoteCopiedMessage ?? 'Quote copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
-          ],
+                if (event.senderId != null)
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopyMentionTooltip ??
+                        'Copy a mention of the sender',
+                    child: ListTile(
+                      leading: const Icon(Icons.alternate_email),
+                      title: Text(
+                        l10n?.memberListCopyMention ?? 'Copy mention',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: '@${event.senderId}'),
+                        );
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewMentionCopied ?? 'Mention copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if ((event.senderName ?? event.senderId) != null)
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopySenderNameTooltip ??
+                        "Copy the sender's display name",
+                    child: ListTile(
+                      leading: const Icon(Icons.person),
+                      title: Text(
+                        l10n?.chatViewCopySenderNameAction ??
+                            'Copy sender name',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(
+                            text: event.senderName ?? event.senderId ?? '',
+                          ),
+                        );
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewSenderNameCopiedMessage ??
+                                  'Sender name copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (event.senderId != null)
+                  Tooltip(
+                    message:
+                        l10n?.chatViewCopySenderIdTooltip ??
+                        "Copy the sender's Matrix ID",
+                    child: ListTile(
+                      leading: const Icon(Icons.alternate_email_outlined),
+                      title: Text(
+                        l10n?.chatViewCopySenderIdAction ?? 'Copy sender ID',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(
+                          ClipboardData(text: event.senderId ?? ''),
+                        );
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewSenderIdCopiedMessage ??
+                                  'Sender ID copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (event.senderId != null)
+                  ListTile(
+                    leading: const Icon(Icons.dns),
+                    title: Text(
+                      l10n?.chatViewCopySenderServerAction ??
+                          'Copy sender server',
+                    ),
+                    onTap: () {
+                      final sender = event.senderId;
+                      final server = sender != null && sender.contains(':')
+                          ? sender.substring(sender.lastIndexOf(':') + 1)
+                          : (sender ?? '');
+                      Clipboard.setData(ClipboardData(text: server));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewServerCopiedMessage ??
+                                'Server copied',
+                          ),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                Tooltip(
+                  message: onTranslate != null
+                      ? 'Translate the message into your preferred language'
+                      : 'Translate — not available for this message',
+                  child: ListTile(
+                    leading: const Icon(Icons.translate),
+                    title: Text(l10n?.chatViewTranslateAction ?? 'Translate'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onTranslate?.call();
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message: onReplyPrivate != null
+                      ? 'Reply to this message privately — opens a direct message with the sender'
+                      : 'Reply privately — not available in this room',
+                  child: ListTile(
+                    leading: const Icon(Icons.lock_outline),
+                    title: Text(
+                      l10n?.chatViewReplyPrivatelyTooltip ?? 'Reply privately',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onReplyPrivate?.call();
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message:
+                      l10n?.chatViewReportTooltip ??
+                      'Report this message to the server admins — abuse or spam gets flagged for review',
+                  child: ListTile(
+                    leading: const Icon(Icons.flag),
+                    title: Text(l10n?.chatViewReportAction ?? 'Report'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onReport?.call();
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message:
+                      l10n?.chatViewViewSourceTooltip ??
+                      'View source — shows the raw event JSON with the full body',
+                  child: ListTile(
+                    leading: const Icon(Icons.code),
+                    title: Text(
+                      l10n?.chatViewViewSourceAction ?? 'View source',
+                    ),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _showSourceDialog(context);
+                    },
+                  ),
+                ),
+                Tooltip(
+                  message: l10n?.pin ?? 'Pin',
+                  child: ListTile(
+                    leading: const Icon(Icons.push_pin),
+                    title: Text(l10n?.chatViewPinUnpinItem ?? 'Pin/Unpin'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onPin?.call();
+                    },
+                  ),
+                ),
+                if (event.messageType == 'm.file') ...[
+                  // Visible ListTile title already states this, so no Tooltip
+                  // on top of it (would just repeat the same words).
+                  ListTile(
+                    leading: const Icon(Icons.link),
+                    title: Text(
+                      l10n?.chatViewCopyFileUrlAction ?? 'Copy file URL',
+                    ),
+                    onTap: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: resolveMxc(
+                            event.content?['url']?.toString() ?? '',
+                          ),
+                        ),
+                      );
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            l10n?.chatViewFileUrlCopied ?? 'File URL copied',
+                          ),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    },
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.open_in_new),
+                    title: Text(l10n?.open ?? 'Open'),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final file = event.content?['file'];
+                      if (file is Map) {
+                        final path = await EncryptedMediaCache.resolve(
+                          event.id,
+                          file.cast<String, dynamic>(),
+                        );
+                        if (path != null) await launchUrl(Uri.file(path));
+                        return;
+                      }
+                      final url = resolveMxc(
+                        event.content?['url']?.toString() ?? '',
+                      );
+                      if (await canLaunchUrl(Uri.parse(url)))
+                        await launchUrl(Uri.parse(url));
+                    },
+                  ),
+                  Tooltip(
+                    message:
+                        l10n?.chatViewSaveFileTooltip ??
+                        'Downloads and saves the file to your device — the saved path is shown in the confirmation',
+                    child: ListTile(
+                      leading: const Icon(Icons.download),
+                      title: Text(l10n?.saveFile ?? 'Save file'),
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        try {
+                          final String path;
+                          final file = event.content?['file'];
+                          if (file is Map) {
+                            final decryptedPath =
+                                await EncryptedMediaCache.resolve(
+                                  event.id,
+                                  file.cast<String, dynamic>(),
+                                );
+                            if (decryptedPath == null)
+                              throw Exception('decrypt failed');
+                            path = await saveLocalFileToDisk(
+                              decryptedPath,
+                              suggestedName: event.body,
+                            );
+                          } else {
+                            final url = resolveMxc(
+                              event.content?['url']?.toString() ?? '',
+                            );
+                            path = await saveImageToDisk(url);
+                          }
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Saved to $path')),
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Failed to save: $e')),
+                            );
+                          }
+                        }
+                      },
+                    ),
+                  ),
+                  if (mimeType.isNotEmpty)
+                    ListTile(
+                      leading: const Icon(Icons.info),
+                      title: Text(
+                        l10n?.chatViewCopyMimeTypeAction ?? 'Copy MIME type',
+                      ),
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: mimeType));
+                        Navigator.pop(ctx);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              l10n?.chatViewMimeTypeCopiedMessage ??
+                                  'MIME type copied',
+                            ),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+                Tooltip(
+                  message:
+                      l10n?.chatViewForwardTooltip ?? 'Forward this message',
+                  child: ListTile(
+                    leading: const Icon(Icons.forward),
+                    title: Text(l10n?.forward ?? 'Forward'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onForward?.call();
+                    },
+                  ),
+                ),
+                if (outgoing)
+                  Tooltip(
+                    // REQ-MEDIA-044: a media message's "Edit" only ever changes
+                    // its caption (the attachment itself is preserved) — say so
+                    // explicitly rather than the generic "Edit this message"
+                    // wording, which used to also be shown here even though the
+                    // action silently replaced the image/video/file with a
+                    // plain-text message before this fix.
+                    message: kMediaEditMsgTypes.contains(event.messageType)
+                        ? 'Edit this message\'s caption — keeps the attachment'
+                        : 'Edit this message — opens the input with the current text',
+                    child: ListTile(
+                      leading: const Icon(Icons.edit),
+                      title: Text(
+                        kMediaEditMsgTypes.contains(event.messageType)
+                            ? l10n?.chatViewEditCaptionAction ?? 'Edit caption'
+                            : l10n?.edit ?? 'Edit',
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onEdit?.call();
+                      },
+                    ),
+                  ),
+                if (outgoing || canRedactOthers)
+                  Tooltip(
+                    message:
+                        l10n?.chatViewDeleteMessageTooltip ??
+                        'Delete this message — this cannot be undone',
+                    child: ListTile(
+                      leading: const Icon(Icons.delete_outline),
+                      title: Text(l10n?.delete ?? 'Delete'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        onDelete();
+                      },
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -5038,7 +5868,9 @@ class BCMessageBubble extends StatelessWidget {
           value: 'copysender',
           child: ListTile(
             leading: Icon(Icons.person),
-            title: Text(l10n?.chatViewCopySenderNameAction ?? 'Copy sender name'),
+            title: Text(
+              l10n?.chatViewCopySenderNameAction ?? 'Copy sender name',
+            ),
             dense: true,
           ),
         ),
@@ -5117,7 +5949,11 @@ class BCMessageBubble extends StatelessWidget {
           // edit only ever changes its caption, never the attachment.
           child: ListTile(
             leading: const Icon(Icons.edit),
-            title: Text(kMediaEditMsgTypes.contains(event.messageType) ? 'Edit caption' : 'Edit'),
+            title: Text(
+              kMediaEditMsgTypes.contains(event.messageType)
+                  ? l10n?.chatViewEditCaptionAction ?? 'Edit caption'
+                  : l10n?.edit ?? 'Edit',
+            ),
             dense: true,
           ),
         ),
@@ -5160,8 +5996,7 @@ class BCMessageBubble extends StatelessWidget {
         Clipboard.setData(ClipboardData(text: event.senderId ?? ''));
       case 'open':
         final url = resolveMxc(event.content?['url']?.toString() ?? '');
-        if (await canLaunchUrl(Uri.parse(url)))
-          await launchUrl(Uri.parse(url));
+        if (await canLaunchUrl(Uri.parse(url))) await launchUrl(Uri.parse(url));
       case 'copyurl':
         Clipboard.setData(
           ClipboardData(
@@ -5251,7 +6086,8 @@ class BCMessageBubble extends StatelessWidget {
 
   void _toggleReaction(BuildContext context, String emoji) {
     final myId = BareChatBackend().userId;
-    final alreadyReacted = myId != null &&
+    final alreadyReacted =
+        myId != null &&
         reactions.any(
           (r) =>
               r.senderId == myId &&
@@ -5299,7 +6135,8 @@ class BCMessageBubble extends StatelessWidget {
           : theme.colorScheme.onSurface;
       return [
         Tooltip(
-          message: l10n?.chatViewTapToJumpIfLoadedTooltip ?? 'Tap to jump if loaded',
+          message:
+              l10n?.chatViewTapToJumpIfLoadedTooltip ?? 'Tap to jump if loaded',
           // REQ-CHAT-016: this used to be a dead end — the tooltip/label
           // promised "tap to load" but no tap handler existed at all. Wire
           // it to the same jump-to-original path the loaded case below
@@ -5312,57 +6149,59 @@ class BCMessageBubble extends StatelessWidget {
                 ? null
                 : () => onReplyTap!(event.threadRoot!),
             child: Container(
-            // REQ-L10N-002: deliberately left physical, unlike the
-            // header/footer spacing fixed elsewhere in this file this
-            // pass — this blockquote-style accent bar is a `Border`
-            // (`BoxDecoration.border`), which doesn't mirror under
-            // Directionality the way `EdgeInsetsDirectional` does, so
-            // converting just this padding to `start`/`end` without also
-            // switching the border itself to `BorderDirectional` would
-            // strand the padding on the opposite side from the bar it's
-            // meant to clear — a net regression, not a fix. Left as a
-            // matched physical pair rather than a half-converted one;
-            // out of this requirement's specific verify scope (the
-            // per-message header/footer row), so not attempted this pass.
-            padding: const EdgeInsets.only(left: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
-                  color: textColor.withValues(alpha: 0.4),
-                  width: 3,
+              // REQ-L10N-002: deliberately left physical, unlike the
+              // header/footer spacing fixed elsewhere in this file this
+              // pass — this blockquote-style accent bar is a `Border`
+              // (`BoxDecoration.border`), which doesn't mirror under
+              // Directionality the way `EdgeInsetsDirectional` does, so
+              // converting just this padding to `start`/`end` without also
+              // switching the border itself to `BorderDirectional` would
+              // strand the padding on the opposite side from the bar it's
+              // meant to clear — a net regression, not a fix. Left as a
+              // matched physical pair rather than a half-converted one;
+              // out of this requirement's specific verify scope (the
+              // per-message header/footer row), so not attempted this pass.
+              padding: const EdgeInsets.only(left: 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(
+                    color: textColor.withValues(alpha: 0.4),
+                    width: 3,
+                  ),
                 ),
               ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: Text(
-                    l10n?.chatViewOriginalMessageNotLoadedLabel ?? 'Original message not loaded',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                      color: textColor.withValues(alpha: 0.6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      l10n?.chatViewOriginalMessageNotLoadedLabel ??
+                          'Original message not loaded',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
+                        color: textColor.withValues(alpha: 0.6),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  l10n?.chatViewTapToLoadLabel ?? 'Tap to load',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: textColor.withValues(alpha: 0.45),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n?.chatViewTapToLoadLabel ?? 'Tap to load',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: textColor.withValues(alpha: 0.45),
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
             ),
           ),
         ),
         const SizedBox(height: 4),
       ];
     }
-    final isMediaOriginal = original.messageType == 'm.file' ||
+    final isMediaOriginal =
+        original.messageType == 'm.file' ||
         original.messageType == 'm.video' ||
         original.messageType == 'm.audio';
     // REQ-CHAT-016/FC #276: a reply to a story used to fall into the plain
@@ -5376,14 +6215,20 @@ class BCMessageBubble extends StatelessWidget {
         : isMediaOriginal
         ? _quoteMediaFilename(original)
         : isStoryOriginal
-        ? (original.body != null && original.body!.isNotEmpty ? original.body! : 'Story')
+        ? (original.body != null && original.body!.isNotEmpty
+              ? original.body!
+              : 'Story')
         : original.formattedBody != null && original.formattedBody!.isNotEmpty
         ? stripHtml(original.formattedBody!)
         : (original.body ?? '');
-    final quoteImageUrl = (original.messageType == 'm.image' || isStoryOriginal) && original.content?['url'] != null
+    final quoteImageUrl =
+        (original.messageType == 'm.image' || isStoryOriginal) &&
+            original.content?['url'] != null
         ? resolveMxc(original.content?['url']?.toString() ?? '')
         : '';
-    final quoteImageFile = (original.messageType == 'm.image' || isStoryOriginal) && original.content?['file'] is Map
+    final quoteImageFile =
+        (original.messageType == 'm.image' || isStoryOriginal) &&
+            original.content?['file'] is Map
         ? Map<String, dynamic>.from(original.content!['file'] as Map)
         : null;
     var sender = shortSenderId(original.senderId ?? '');
@@ -5436,254 +6281,274 @@ class BCMessageBubble extends StatelessWidget {
     };
     return [
       Tooltip(
-        message: l10n?.chatViewTapToJumpTooltip ?? 'Tap to jump to the original message',
+        message:
+            l10n?.chatViewTapToJumpTooltip ??
+            'Tap to jump to the original message',
         child: InkWell(
           onTap: onReplyTap == null
               ? null
               : () => onReplyTap!(event.threadRoot!),
           child: Container(
-          // REQ-L10N-002: deliberately left physical — same reasoning as
-          // the placeholder reply-quote block above (matched physical
-          // Border+padding pair; converting one without the other would
-          // regress rather than fix).
-          padding: const EdgeInsets.only(left: 8),
-          decoration: BoxDecoration(
-            border: Border(
-              left: BorderSide(
-                color: textColor.withValues(alpha: 0.6),
-                width: 3,
+            // REQ-L10N-002: deliberately left physical — same reasoning as
+            // the placeholder reply-quote block above (matched physical
+            // Border+padding pair; converting one without the other would
+            // regress rather than fix).
+            padding: const EdgeInsets.only(left: 8),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: textColor.withValues(alpha: 0.6),
+                  width: 3,
+                ),
               ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Tooltip(
-                    message: l10n?.chatViewReplyTapToJumpTooltip ?? 'This message is a reply — tap to jump',
-                    child: Text(
-                      '↪',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: outgoing
-                            ? theme.colorScheme.onPrimary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: shortSenderId(original.senderId ?? ''),
-                    child: Container(
-                      padding: const EdgeInsets.all(1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _senderColor(original.senderId),
-                          width: 2,
-                        ),
-                      ),
-                      child: BCAvatar(
-                        radius: 8,
-                        name: shortSenderId(original.senderId ?? ''),
-                        resolveMxc: resolveMxc,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  // REQ-THEME-019: NOT converted this pass — same
-                  // onLongPress-only shape as the header sender-name copy
-                  // above, and the same reasoning applies: InkWell's
-                  // keyboard Enter/Space activation only ever invokes
-                  // `onTap` (see Flutter's InkResponse.simulateTap), never
-                  // `onLongPress`, so wrapping this in InkWell as-is would
-                  // make it Tab-focusable but silently do nothing on
-                  // Enter/Space — a discoverable dead end, arguably worse
-                  // than today's status quo. Wiring `onTap` to the same
-                  // copy action to fix that would mean a plain tap on this
-                  // reply-quote sender name — inside the swipe-to-reply/
-                  // tap-to-select gesture region — no longer falls through
-                  // to the ancestor's tap handling, a real behavior change
-                  // this pass isn't confident enough to make without
-                  // deeper testing. See requirements/audit/ui_theme.xml's
-                  // REQ-THEME-019 entry.
-                  Tooltip(
-                    message: original.senderId ?? '',
-                    child: GestureDetector(
-                      onLongPress: () {
-                        bcHapticFeedback(); // REQ-PLAT-020
-                        Clipboard.setData(
-                          ClipboardData(text: original.senderId ?? ''),
-                        );
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(l10n?.chatViewSenderIdCopiedMessage ?? 'Sender ID copied'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                      },
-                      child: Text(
-                        sender,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: outgoing
-                              ? textColor.withValues(alpha: 0.8)
-                              : _senderColor(original.senderId),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Tooltip(
-                    message: l10n?.chatViewOriginalTimeTooltip ?? 'Original time',
-                    child: Text(
-                      _fullTimestamp(
-                        DateTime.fromMillisecondsSinceEpoch(
-                          original.originServerTs,
-                        ).toLocal(),
-                        Localizations.localeOf(context),
-                      ),
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: textColor.withValues(alpha: 0.5),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (quoteImageUrl.isNotEmpty || quoteImageFile != null) ...[
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Tooltip(
-                      message: l10n?.chatViewOpenImageTooltip ?? 'Open image',
-                      child: InkWell(
-                        onTap: () => context.push(
-                          '/bc/image',
-                          extra: {
-                            'url': quoteImageUrl.isNotEmpty ? quoteImageUrl : null,
-                            'file': quoteImageFile,
-                            'hero': 'img-${original.id}',
-                          },
+                      message:
+                          l10n?.chatViewReplyTapToJumpTooltip ??
+                          'This message is a reply — tap to jump',
+                      child: Text(
+                        '↪',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: outgoing
+                              ? theme.colorScheme.onPrimary
+                              : theme.colorScheme.onSurfaceVariant,
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(4),
-                          child: BCMediaImage(
-                            url: quoteImageUrl.isNotEmpty ? quoteImageUrl : null,
-                            file: quoteImageFile,
-                            jobId: original.id,
-                            width: 24,
-                            height: 24,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: shortSenderId(original.senderId ?? ''),
+                      child: Container(
+                        padding: const EdgeInsets.all(1),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _senderColor(original.senderId),
+                            width: 2,
+                          ),
+                        ),
+                        child: BCAvatar(
+                          radius: 8,
+                          name: shortSenderId(original.senderId ?? ''),
+                          resolveMxc: resolveMxc,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    // REQ-THEME-019: NOT converted this pass — same
+                    // onLongPress-only shape as the header sender-name copy
+                    // above, and the same reasoning applies: InkWell's
+                    // keyboard Enter/Space activation only ever invokes
+                    // `onTap` (see Flutter's InkResponse.simulateTap), never
+                    // `onLongPress`, so wrapping this in InkWell as-is would
+                    // make it Tab-focusable but silently do nothing on
+                    // Enter/Space — a discoverable dead end, arguably worse
+                    // than today's status quo. Wiring `onTap` to the same
+                    // copy action to fix that would mean a plain tap on this
+                    // reply-quote sender name — inside the swipe-to-reply/
+                    // tap-to-select gesture region — no longer falls through
+                    // to the ancestor's tap handling, a real behavior change
+                    // this pass isn't confident enough to make without
+                    // deeper testing. See requirements/audit/ui_theme.xml's
+                    // REQ-THEME-019 entry.
+                    Tooltip(
+                      message: original.senderId ?? '',
+                      child: GestureDetector(
+                        onLongPress: () {
+                          bcHapticFeedback(); // REQ-PLAT-020
+                          Clipboard.setData(
+                            ClipboardData(text: original.senderId ?? ''),
+                          );
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n?.chatViewSenderIdCopiedMessage ??
+                                      'Sender ID copied',
+                                ),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                        },
+                        child: Text(
+                          sender,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: outgoing
+                                ? textColor.withValues(alpha: 0.8)
+                                : _senderColor(original.senderId),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Tooltip(
+                      message:
+                          l10n?.chatViewOriginalTimeTooltip ?? 'Original time',
+                      child: Text(
+                        _fullTimestamp(
+                          DateTime.fromMillisecondsSinceEpoch(
+                            original.originServerTs,
+                          ).toLocal(),
+                          Localizations.localeOf(context),
+                        ),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: textColor.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (quoteImageUrl.isNotEmpty || quoteImageFile != null) ...[
+                      Tooltip(
+                        message: l10n?.chatViewOpenImageTooltip ?? 'Open image',
+                        child: InkWell(
+                          onTap: () => context.push(
+                            '/bc/image',
+                            extra: {
+                              'url': quoteImageUrl.isNotEmpty
+                                  ? quoteImageUrl
+                                  : null,
+                              'file': quoteImageFile,
+                              'hero': 'img-${original.id}',
+                            },
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: BCMediaImage(
+                              url: quoteImageUrl.isNotEmpty
+                                  ? quoteImageUrl
+                                  : null,
+                              file: quoteImageFile,
+                              jobId: original.id,
                               width: 24,
                               height: 24,
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              child: Icon(
-                                Icons.broken_image,
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Container(
+                                width: 24,
+                                height: 24,
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
+                                child: Icon(
+                                  Icons.broken_image,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  if (quoteMediaIcon != null) ...[
-                    Tooltip(
-                      message: l10n?.chatViewQuotedMediaTooltip ?? 'Quoted media',
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Icon(
-                          quoteMediaIcon,
-                          size: 16,
-                          color: quoteMediaColor,
-                        ),
-                      ),
-                    ),
-                    if (quoteDurationLabel != null) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        quoteDurationLabel,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: textColor.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ] else if (quoteMediaLabel != null) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        quoteMediaLabel,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: textColor.withValues(alpha: 0.6),
-                        ),
-                      ),
+                      const SizedBox(width: 6),
                     ],
-                    const SizedBox(width: 6),
-                  ],
-                  Flexible(
-                    child: Tooltip(
-                      message: l10n?.chatViewOriginalMessageTooltip ?? 'Original message',
-                      child: SelectableText(
-                        body,
-                        maxLines: 2,
-                        style: TextStyle(
-                          fontSize: _isOnlyEmoji(body) ? 20 : 12,
-                          color: body.startsWith('http')
-                              ? textColor.withValues(alpha: 0.45)
-                              : textColor.withValues(alpha: 0.7),
-                          decoration: body.startsWith('http')
-                              ? TextDecoration.underline
-                              : null,
+                    if (quoteMediaIcon != null) ...[
+                      Tooltip(
+                        message:
+                            l10n?.chatViewQuotedMediaTooltip ?? 'Quoted media',
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: Icon(
+                            quoteMediaIcon,
+                            size: 16,
+                            color: quoteMediaColor,
+                          ),
+                        ),
+                      ),
+                      if (quoteDurationLabel != null) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          quoteDurationLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: textColor.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ] else if (quoteMediaLabel != null) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          quoteMediaLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: textColor.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Tooltip(
+                        message:
+                            l10n?.chatViewOriginalMessageTooltip ??
+                            'Original message',
+                        child: SelectableText(
+                          body,
+                          maxLines: 2,
+                          style: TextStyle(
+                            fontSize: _isOnlyEmoji(body) ? 20 : 12,
+                            color: body.startsWith('http')
+                                ? textColor.withValues(alpha: 0.45)
+                                : textColor.withValues(alpha: 0.7),
+                            decoration: body.startsWith('http')
+                                ? TextDecoration.underline
+                                : null,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 24,
-                      minHeight: 24,
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
+                      icon: Icon(
+                        Icons.link,
+                        size: 13,
+                        color: textColor.withValues(alpha: 0.6),
+                      ),
+                      tooltip:
+                          l10n?.chatViewCopyMessageLinkTooltip2 ??
+                          'Copy link to this message',
+                      onPressed: () => _copyQuoteLink(context),
                     ),
-                    icon: Icon(
-                      Icons.link,
-                      size: 13,
-                      color: textColor.withValues(alpha: 0.6),
+                    const SizedBox(width: 2),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 24,
+                        minHeight: 24,
+                      ),
+                      icon: Icon(
+                        Icons.content_copy,
+                        size: 13,
+                        color: textColor.withValues(alpha: 0.6),
+                      ),
+                      tooltip:
+                          l10n?.chatViewCopyQuotedTextTooltip ??
+                          'Copy quoted text',
+                      onPressed: () => _copyQuoteText(context, body),
                     ),
-                    tooltip: l10n?.chatViewCopyMessageLinkTooltip2 ?? 'Copy link to this message',
-                    onPressed: () => _copyQuoteLink(context),
-                  ),
-                  const SizedBox(width: 2),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 24,
-                      minHeight: 24,
-                    ),
-                    icon: Icon(
-                      Icons.content_copy,
-                      size: 13,
-                      color: textColor.withValues(alpha: 0.6),
-                    ),
-                    tooltip: l10n?.chatViewCopyQuotedTextTooltip ?? 'Copy quoted text',
-                    onPressed: () => _copyQuoteText(context, body),
-                  ),
-                ],
-              ),
-            ],
-          ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -5732,7 +6597,9 @@ class BCMessageBubble extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(l10n?.chatViewQuotedTextCopiedMessage ?? 'Quoted text copied'),
+          content: Text(
+            l10n?.chatViewQuotedTextCopiedMessage ?? 'Quoted text copied',
+          ),
           duration: Duration(seconds: 2),
         ),
       );
@@ -5742,16 +6609,16 @@ class BCMessageBubble extends StatelessWidget {
   /// very wide screens; other body types keep their own sizing. The cap is
   /// applied to the bubble content only, not the surrounding row.
   ///
-  /// REQ-MEDIA-008 (FC #553): images are deliberately excluded from the text
-  /// cap — an image should scale up to whatever width the surrounding bubble
-  /// Container actually has available (already bounded by the 0.75×-screen-width
-  /// constraint on that Container, and in turn by the chat pane's own max
-  /// width), not be stuck at a small fixed thumbnail size on a wide desktop
-  /// window. `_ImageContent` itself asks for `width: double.infinity` so it
-  /// grows to fill whatever this returns.
+  /// B5 (supersedes the old REQ-MEDIA-008 fill-the-bubble note here):
+  /// images are still excluded from the TEXT cap, but their bubble no longer
+  /// stretches to the Container's full width either — _ImageContent sizes
+  /// the media block to the image's declared width (capped by the feed),
+  /// with placeholder cards the same content-derived width, and the bubble
+  /// hugs that content.
   Widget _constrainedBubble({required Widget child}) {
     if (isImage) return child;
-    final isTextLike = event.messageType == 'm.text' ||
+    final isTextLike =
+        event.messageType == 'm.text' ||
         event.messageType == 'm.emote' ||
         event.messageType == null;
     if (!isTextLike) return child;
@@ -5799,8 +6666,10 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
 
   Future<void> _load() async {
     try {
-      final receipts =
-          await BareChatBackend().getReceipts(widget.roomId, widget.event.id);
+      final receipts = await BareChatBackend().getReceipts(
+        widget.roomId,
+        widget.event.id,
+      );
       if (!mounted) return;
       setState(() {
         _receipts = receipts;
@@ -5827,13 +6696,18 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n?.messageInfo ?? 'Message Info', style: theme.textTheme.titleMedium),
+            Text(
+              l10n?.messageInfo ?? 'Message Info',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
                 Icon(Icons.send, size: 16, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
-                Text('Sent · ${BCMessageBubble._fullTimestamp(sentTs, locale)}'),
+                Text(
+                  'Sent · ${BCMessageBubble._fullTimestamp(sentTs, locale)}',
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -5857,7 +6731,8 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
-                  l10n?.chatViewNoReadReceiptsLabel ?? 'No one has read this message yet.',
+                  l10n?.chatViewNoReadReceiptsLabel ??
+                      'No one has read this message yet.',
                   style: TextStyle(
                     fontStyle: FontStyle.italic,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -5869,13 +6744,20 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
                 final uid = r['user_id']?.toString() ?? '';
                 final ts = (r['ts'] as num?)?.toInt() ?? 0;
                 final tsLabel = ts > 0
-                    ? BCMessageBubble._fullTimestamp(DateTime.fromMillisecondsSinceEpoch(ts).toLocal(), locale)
+                    ? BCMessageBubble._fullTimestamp(
+                        DateTime.fromMillisecondsSinceEpoch(ts).toLocal(),
+                        locale,
+                      )
                     : 'unknown time';
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      Icon(Icons.done_all, size: 14, color: theme.colorScheme.primary),
+                      Icon(
+                        Icons.done_all,
+                        size: 14,
+                        color: theme.colorScheme.primary,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -5891,9 +6773,9 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
             const SizedBox(height: 10),
             Text(
               l10n?.chatViewDeliveredExplanationNote ??
-              'Matrix has no separate "delivered" state beyond the homeserver '
-              'accepting the message (Sent, above) — only public read '
-              'receipts are shown here.',
+                  'Matrix has no separate "delivered" state beyond the homeserver '
+                      'accepting the message (Sent, above) — only public read '
+                      'receipts are shown here.',
               style: TextStyle(
                 fontSize: 10,
                 fontStyle: FontStyle.italic,
@@ -5977,7 +6859,8 @@ class _SwipeToReplyGestureState extends State<_SwipeToReplyGesture> {
   void _onPointerCancel(PointerCancelEvent event) => _finish();
 
   void _finish() {
-    final triggered = _isHorizontal == true && -_dragExtent >= _triggerThreshold;
+    final triggered =
+        _isHorizontal == true && -_dragExtent >= _triggerThreshold;
     _downPosition = null;
     _isHorizontal = null;
     if (_dragExtent != 0) {
@@ -6142,18 +7025,27 @@ class _SpoilerRevealState extends State<_SpoilerReveal> {
     // ever revealed — the explicit label here tracks [_revealed] instead,
     // and the real Text is excluded from semantics so it can't leak
     // through underneath it.
-    return Semantics(button: true, label: _revealed ? widget.text : 'Hidden spoiler — tap to reveal', child: Material(type: MaterialType.transparency, child: InkWell(
-      onTap: () => setState(() => _revealed = !_revealed),
-      child: ExcludeSemantics(child: Text(
-        widget.text,
-        style: _revealed
-            ? widget.style
-            : widget.style.copyWith(
-                backgroundColor: Colors.black,
-                color: Colors.transparent,
-              ),
-      )),
-    )));
+    return Semantics(
+      button: true,
+      label: _revealed ? widget.text : 'Hidden spoiler — tap to reveal',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => setState(() => _revealed = !_revealed),
+          child: ExcludeSemantics(
+            child: Text(
+              widget.text,
+              style: _revealed
+                  ? widget.style
+                  : widget.style.copyWith(
+                      backgroundColor: Colors.black,
+                      color: Colors.transparent,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -6207,32 +7099,48 @@ class _HoverSelectRegionState extends State<_HoverSelectRegion> {
               // no way to make it appear in the first place — fixing that
               // would mean redesigning when this checkbox renders at all,
               // out of scope for this pass's narrow GestureDetector fix.
-              child: Semantics(button: true, label: l10n?.chatViewSelectMessageTooltip ?? 'Select this message', child: Material(type: MaterialType.circle, color: Colors.transparent, child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onHoverSelect,
-                child: Tooltip(
-                  message: l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
-                  child: ExcludeSemantics(child: Container(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: theme.colorScheme.outline,
-                        width: 1.5,
+              child: Semantics(
+                button: true,
+                label:
+                    l10n?.chatViewSelectMessageTooltip ?? 'Select this message',
+                child: Material(
+                  type: MaterialType.circle,
+                  color: Colors.transparent,
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onHoverSelect,
+                    child: Tooltip(
+                      message:
+                          l10n?.chatViewSelectMessageTooltip ??
+                          'Select this message',
+                      child: ExcludeSemantics(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surface,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: theme.colorScheme.outline,
+                              width: 1.5,
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x26000000),
+                                blurRadius: 3,
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(1),
+                          child: Icon(
+                            Icons.radio_button_unchecked,
+                            size: 14,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x26000000), blurRadius: 3),
-                      ],
                     ),
-                    padding: const EdgeInsets.all(1),
-                    child: Icon(
-                      Icons.radio_button_unchecked,
-                      size: 14,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )),
+                  ),
                 ),
-              ))),
+              ),
             ),
         ],
       ),
@@ -6312,10 +7220,7 @@ class _CodeBlock extends StatelessWidget {
           // truncation is untouched) without soft-wrapping it, and any line
           // wider than the bubble simply scrolls instead of wrapping or
           // being clipped.
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: child,
-          ),
+          SingleChildScrollView(scrollDirection: Axis.horizontal, child: child),
           Align(
             alignment: Alignment.centerRight,
             child: Tooltip(
@@ -6385,8 +7290,7 @@ class _ExpandableTextState extends State<_ExpandableText>
         final painter = TextPainter(
           text: TextSpan(text: widget.text, style: style),
           maxLines: maxLines,
-          textDirection:
-              widget.textDirection ?? Directionality.of(context),
+          textDirection: widget.textDirection ?? Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
         )..layout(maxWidth: constraints.maxWidth);
         final isTruncated = painter.didExceedMaxLines;
@@ -6398,8 +7302,7 @@ class _ExpandableTextState extends State<_ExpandableText>
         if (isTruncated) {
           final full = TextPainter(
             text: TextSpan(text: widget.text, style: style),
-            textDirection:
-                widget.textDirection ?? Directionality.of(context),
+            textDirection: widget.textDirection ?? Directionality.of(context),
             textScaler: MediaQuery.textScalerOf(context),
           )..layout(maxWidth: constraints.maxWidth);
           final totalLines = full.computeLineMetrics().length;
@@ -6509,10 +7412,11 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
       },
     );
     _player.onDurationChanged.listen((d) {
-      if (mounted) setState(() {
-        _total = d;
-        _ready = true;
-      });
+      if (mounted)
+        setState(() {
+          _total = d;
+          _ready = true;
+        });
     });
     _player.onPlayerStateChanged.listen((state) {
       if (mounted && state != PlayerState.stopped) {
@@ -6563,7 +7467,10 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   Future<Source?> _source() async {
     final file = widget.file;
     if (file == null) return UrlSource(widget.url ?? '');
-    final path = await EncryptedMediaCache.resolve(widget.jobId ?? file['url']?.toString() ?? '', file);
+    final path = await EncryptedMediaCache.resolve(
+      widget.jobId ?? file['url']?.toString() ?? '',
+      file,
+    );
     return path != null ? DeviceFileSource(path) : null;
   }
 
@@ -6590,7 +7497,11 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     });
     final source = await _source();
     if (source == null) {
-      if (mounted) setState(() { _loadError = true; _playing = false; });
+      if (mounted)
+        setState(() {
+          _loadError = true;
+          _playing = false;
+        });
       return;
     }
     await _player.play(source);
@@ -6701,7 +7612,10 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
                 const SizedBox(width: 4),
                 Text(
                   'Attempt $_retryCount',
-                  style: TextStyle(fontSize: 11, color: muted.withValues(alpha: 0.8)),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: muted.withValues(alpha: 0.8),
+                  ),
                 ),
               ],
               const SizedBox(width: 4),
@@ -6734,225 +7648,231 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
           ? 'Voice message (${widget.durationSeconds}s)'
           : 'Voice message',
       child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Tooltip(
-          message: widget.durationSeconds != null
-              ? 'Play/pause voice message (${widget.durationSeconds} s)'
-              : 'Play/pause voice message',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: _ready
-                ? Icon(
-                    _playing ? Icons.pause : Icons.play_arrow,
-                    color: color,
-                  )
-                : SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: widget.durationSeconds != null
+                ? 'Play/pause voice message (${widget.durationSeconds} s)'
+                : 'Play/pause voice message',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: _ready
+                  ? Icon(
+                      _playing ? Icons.pause : Icons.play_arrow,
                       color: color,
+                    )
+                  : SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: color,
+                      ),
+                    ),
+              onPressed: _toggle,
+            ),
+          ),
+          Tooltip(
+            message: l10n?.chatViewSkipBackTooltip ?? 'Skip back 10 seconds',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.replay_10,
+                size: 18,
+                color: color.withValues(alpha: 0.8),
+              ),
+              onPressed: _skipBack10,
+            ),
+          ),
+          Tooltip(
+            message:
+                l10n?.chatViewSkipForwardTooltip ?? 'Skip forward 10 seconds',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.forward_10,
+                size: 18,
+                color: color.withValues(alpha: 0.8),
+              ),
+              onPressed: _skipForward10,
+            ),
+          ),
+          Tooltip(
+            message: _muted ? 'Unmute' : 'Mute',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                _muted ? Icons.volume_off : Icons.volume_up,
+                size: 18,
+                color: color.withValues(alpha: _muted ? 0.6 : 1.0),
+              ),
+              onPressed: _toggleMute,
+            ),
+          ),
+          Tooltip(
+            message: 'Volume: ${(_volume * 100).round()}%',
+            child: SizedBox(
+              width: 60,
+              height: 28,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 10,
+                  ),
+                ),
+                child: Slider(
+                  value: _volume,
+                  onChanged: _setVolume,
+                  activeColor: color,
+                  inactiveColor: color.withValues(alpha: 0.2),
+                ),
+              ),
+            ),
+          ),
+          Tooltip(
+            message:
+                'Speed: ${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}× — tap to cycle',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.speed,
+                    size: 16,
+                    color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
+                  ),
+                  Text(
+                    '${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}×',
+                    style: TextStyle(
+                      fontSize: 9,
+                      height: 1,
+                      color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
                     ),
                   ),
-            onPressed: _toggle,
-          ),
-        ),
-        Tooltip(
-          message: l10n?.chatViewSkipBackTooltip ?? 'Skip back 10 seconds',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.replay_10,
-              size: 18,
-              color: color.withValues(alpha: 0.8),
-            ),
-            onPressed: _skipBack10,
-          ),
-        ),
-        Tooltip(
-          message: l10n?.chatViewSkipForwardTooltip ?? 'Skip forward 10 seconds',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.forward_10,
-              size: 18,
-              color: color.withValues(alpha: 0.8),
-            ),
-            onPressed: _skipForward10,
-          ),
-        ),
-        Tooltip(
-          message: _muted ? 'Unmute' : 'Mute',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              _muted ? Icons.volume_off : Icons.volume_up,
-              size: 18,
-              color: color.withValues(alpha: _muted ? 0.6 : 1.0),
-            ),
-            onPressed: _toggleMute,
-          ),
-        ),
-        Tooltip(
-          message: 'Volume: ${(_volume * 100).round()}%',
-          child: SizedBox(
-            width: 60,
-            height: 28,
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
-                thumbShape: const RoundSliderThumbShape(
-                  enabledThumbRadius: 6,
-                ),
-                overlayShape: const RoundSliderOverlayShape(
-                  overlayRadius: 10,
-                ),
+                ],
               ),
-              child: Slider(
-                value: _volume,
-                onChanged: _setVolume,
-                activeColor: color,
-                inactiveColor: color.withValues(alpha: 0.2),
-              ),
+              onPressed: _cycleRate,
             ),
           ),
-        ),
-        Tooltip(
-          message:
-              'Speed: ${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}× — tap to cycle',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Column(
+          Tooltip(
+            message: l10n?.chatViewLoopTooltip ?? 'Loop',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.repeat,
+                size: 18,
+                color: color.withValues(alpha: _loop ? 1.0 : 0.6),
+              ),
+              onPressed: _toggleLoop,
+            ),
+          ),
+          Tooltip(
+            message: widget.sizeText.isEmpty
+                ? 'Download audio'
+                : 'Download audio (${widget.sizeText})',
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: Icon(
+                Icons.download,
+                size: 18,
+                color: color.withValues(alpha: 0.8),
+              ),
+              onPressed: () async {
+                // Encrypted attachment: there is no plaintext URL to open
+                // externally — decrypt to a local temp file first (same
+                // EncryptedMediaCache path playback itself uses) and open that.
+                final file = widget.file;
+                final uri = file != null
+                    ? await EncryptedMediaCache.resolve(
+                        widget.jobId ?? file['url']?.toString() ?? '',
+                        file,
+                      ).then((path) => path != null ? Uri.file(path) : null)
+                    : Uri.parse(widget.url ?? '');
+                if (uri != null && await canLaunchUrl(uri))
+                  await launchUrl(uri);
+              },
+            ),
+          ),
+          if (_total != null && _total!.inSeconds > 0) ...[
+            Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.speed,
-                  size: 16,
-                  color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
+                // REQ-THEME-019: NOT converted this pass. This is an audio
+                // scrubber — `onTapDown`'s `d.localPosition` is a continuous
+                // position along the bar, not a single discrete action, so
+                // the established Semantics(button)+Material+InkWell pattern
+                // used everywhere else in this file doesn't fit: InkWell's
+                // `onTap` carries no position information to seek to, and
+                // Enter/Space has no natural "where" to seek. Making this
+                // genuinely keyboard-accessible would mean a real slider
+                // widget/semantics (increase/decrease actions, a value
+                // label) — a bigger, separate redesign, not a mechanical
+                // GestureDetector->InkWell swap. See requirements/audit/
+                // ui_theme.xml's REQ-THEME-019 entry.
+                Tooltip(
+                  message: '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
+                  child: GestureDetector(
+                    onTapDown: (d) => _seekTo(d.localPosition),
+                    child: SizedBox(
+                      width: _barWidth,
+                      child: LinearProgressIndicator(
+                        value:
+                            _position.inMilliseconds / _total!.inMilliseconds,
+                        color: color,
+                        backgroundColor: color.withValues(alpha: 0.2),
+                      ),
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 2),
                 Text(
-                  '${_rate.toStringAsFixed(_rate == 1.0 ? 0 : 1)}×',
+                  '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
                   style: TextStyle(
-                    fontSize: 9,
-                    height: 1,
-                    color: color.withValues(alpha: _rate == 1.0 ? 0.6 : 1.0),
+                    fontSize: 10,
+                    color: color.withValues(alpha: 0.6),
                   ),
                 ),
               ],
             ),
-            onPressed: _cycleRate,
-          ),
-        ),
-        Tooltip(
-          message: l10n?.chatViewLoopTooltip ?? 'Loop',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.repeat,
-              size: 18,
-              color: color.withValues(alpha: _loop ? 1.0 : 0.6),
-            ),
-            onPressed: _toggleLoop,
-          ),
-        ),
-        Tooltip(
-          message: widget.sizeText.isEmpty
-              ? 'Download audio'
-              : 'Download audio (${widget.sizeText})',
-          child: IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: Icon(
-              Icons.download,
-              size: 18,
-              color: color.withValues(alpha: 0.8),
-            ),
-            onPressed: () async {
-              // Encrypted attachment: there is no plaintext URL to open
-              // externally — decrypt to a local temp file first (same
-              // EncryptedMediaCache path playback itself uses) and open that.
-              final file = widget.file;
-              final uri = file != null
-                  ? await EncryptedMediaCache.resolve(widget.jobId ?? file['url']?.toString() ?? '', file)
-                      .then((path) => path != null ? Uri.file(path) : null)
-                  : Uri.parse(widget.url ?? '');
-              if (uri != null && await canLaunchUrl(uri)) await launchUrl(uri);
-            },
-          ),
-        ),
-        if (_total != null && _total!.inSeconds > 0) ...[
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // REQ-THEME-019: NOT converted this pass. This is an audio
-              // scrubber — `onTapDown`'s `d.localPosition` is a continuous
-              // position along the bar, not a single discrete action, so
-              // the established Semantics(button)+Material+InkWell pattern
-              // used everywhere else in this file doesn't fit: InkWell's
-              // `onTap` carries no position information to seek to, and
-              // Enter/Space has no natural "where" to seek. Making this
-              // genuinely keyboard-accessible would mean a real slider
-              // widget/semantics (increase/decrease actions, a value
-              // label) — a bigger, separate redesign, not a mechanical
-              // GestureDetector->InkWell swap. See requirements/audit/
-              // ui_theme.xml's REQ-THEME-019 entry.
+            if (_playing) ...[
+              const SizedBox(width: 6),
               Tooltip(
-                message: '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
-                child: GestureDetector(
-                  onTapDown: (d) => _seekTo(d.localPosition),
-                  child: SizedBox(
-                    width: _barWidth,
-                    child: LinearProgressIndicator(
-                      value:
-                          _position.inMilliseconds / _total!.inMilliseconds,
-                      color: color,
-                      backgroundColor: color.withValues(alpha: 0.2),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${_fmtMmSs(_position)} / ${_fmtMmSs(_total!)}',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: color.withValues(alpha: 0.6),
-                ),
+                message:
+                    l10n?.chatViewEqualizerAnimationTooltip ??
+                    'Equalizer animation',
+                child: _AudioEqualizer(color: color),
               ),
             ],
-          ),
-          if (_playing) ...[
             const SizedBox(width: 6),
             Tooltip(
-              message: l10n?.chatViewEqualizerAnimationTooltip ?? 'Equalizer animation',
-              child: _AudioEqualizer(color: color),
+              message: l10n?.chatViewTimeLeftTooltip ?? 'Time left',
+              child: Text(
+                _remainingLabel(),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: color.withValues(alpha: 0.7),
+                ),
+              ),
             ),
-          ],
-          const SizedBox(width: 6),
-          Tooltip(
-            message: l10n?.chatViewTimeLeftTooltip ?? 'Time left',
-            child: Text(
-              _remainingLabel(),
+          ] else
+            Text(widget.duration, style: TextStyle(fontSize: 12, color: color)),
+          if (widget.meta.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Text(
+              widget.meta,
               style: TextStyle(
                 fontSize: 11,
                 color: color.withValues(alpha: 0.7),
               ),
             ),
-          ),
-        ] else
-          Text(widget.duration, style: TextStyle(fontSize: 12, color: color)),
-        if (widget.meta.isNotEmpty) ...[
-          const SizedBox(width: 8),
-          Text(
-            widget.meta,
-            style: TextStyle(
-              fontSize: 11,
-              color: color.withValues(alpha: 0.7),
-            ),
-          ),
+          ],
         ],
-      ],
       ),
     );
   }
@@ -7000,7 +7920,8 @@ class _AudioEqualizerState extends State<_AudioEqualizer>
       if (reduceMotion) {
         _controller
           ..stop()
-          ..value = 0.5; // static, mid-height bars instead of a frozen mid-pulse frame
+          ..value =
+              0.5; // static, mid-height bars instead of a frozen mid-pulse frame
       } else {
         _controller.repeat(reverse: true);
       }
@@ -7081,40 +8002,70 @@ class _BeaconInfoContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final color = outgoing ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
+    final color = outgoing
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.onSurface;
     final mutedColor = outgoing
         ? theme.colorScheme.onPrimary
         : theme.colorScheme.onSurfaceVariant;
     if (!live) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text('$senderName stopped sharing their live location',
-            style: TextStyle(fontSize: 13, color: color, fontStyle: FontStyle.italic)),
-        ),
-      ]);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '$senderName stopped sharing their live location',
+              style: TextStyle(
+                fontSize: 13,
+                color: color,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
+      );
     }
     if (!_isLive) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text('$senderName\'s live location share has ended',
-            style: TextStyle(fontSize: 13, color: color, fontStyle: FontStyle.italic)),
-        ),
-      ]);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.location_off_outlined, size: 16, color: mutedColor),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '$senderName\'s live location share has ended',
+              style: TextStyle(
+                fontSize: 13,
+                color: color,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ),
+        ],
+      );
     }
     final expiresAt = DateTime.fromMillisecondsSinceEpoch(tsMs + timeoutMs);
-    final until = '${expiresAt.hour.toString().padLeft(2, '0')}:${expiresAt.minute.toString().padLeft(2, '0')}';
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.location_on, size: 16, color: outgoing ? color : Colors.redAccent),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text('$senderName is sharing their live location · until $until',
-          style: TextStyle(fontSize: 13, color: color)),
-      ),
-    ]);
+    final until =
+        '${expiresAt.hour.toString().padLeft(2, '0')}:${expiresAt.minute.toString().padLeft(2, '0')}';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.location_on,
+          size: 16,
+          color: outgoing ? color : Colors.redAccent,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            '$senderName is sharing their live location · until $until',
+            style: TextStyle(fontSize: 13, color: color),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -7165,189 +8116,215 @@ class _LocationContent extends StatelessWidget {
     return Tooltip(
       message: l10n?.chatViewViewMapTooltip ?? 'View map',
       child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.location_on, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Tooltip(
-                              message: l10n?.chatViewTapToCopyTooltip ?? 'Tap to copy',
-                              child: SelectableText(
-                                label,
-                                maxLines: 1,
-                                style: TextStyle(color: color, fontSize: 13),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.location_on, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Tooltip(
+                                message:
+                                    l10n?.chatViewTapToCopyTooltip ??
+                                    'Tap to copy',
+                                child: SelectableText(
+                                  label,
+                                  maxLines: 1,
+                                  style: TextStyle(color: color, fontSize: 13),
+                                ),
                               ),
                             ),
-                          ),
-                          if (_uncertaintyLabel != null) ...[
-                            const SizedBox(width: 4),
-                            Tooltip(
-                              message:
-                                  'Location accuracy: ${_uncertaintyLabel!}',
-                              child: Text(
-                                _uncertaintyLabel!,
+                            if (_uncertaintyLabel != null) ...[
+                              const SizedBox(width: 4),
+                              Tooltip(
+                                message:
+                                    'Location accuracy: ${_uncertaintyLabel!}',
+                                child: Text(
+                                  _uncertaintyLabel!,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        Tooltip(
+                          message:
+                              l10n?.chatViewOpenInMapAppTooltip ??
+                              'Open in a map app',
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.zoom_in,
+                                size: 14,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                l10n?.chatViewOpenMapLabel ?? 'Open map',
                                 style: TextStyle(
                                   fontSize: 11,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                          ],
-                        ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (match != null) ...[
+                    Tooltip(
+                      message:
+                          l10n?.chatViewOpenInMapsAppTooltip ??
+                          'Open in maps app',
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.navigation,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        // REQ-PLAT-039: 48dp minimum tap target. No
+                        // `visualDensity: VisualDensity.compact` — it would
+                        // shrink this same constraint back below the minimum
+                        // (see VisualDensity.effectiveConstraints); the icon
+                        // stays visually the same size regardless.
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: () async {
+                          final uri = Uri.parse(geoUri);
+                          if (await canLaunchUrl(uri)) await launchUrl(uri);
+                        },
                       ),
-                      Tooltip(
-                        message: l10n?.chatViewOpenInMapAppTooltip ?? 'Open in a map app',
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.zoom_in,
-                              size: 14,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              l10n?.chatViewOpenMapLabel ?? 'Open map',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    Tooltip(
+                      message:
+                          l10n?.chatViewCopyCoordinatesAction ??
+                          'Copy coordinates',
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.copy,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        // REQ-PLAT-039: see the "Open in maps app" button above.
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: label));
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n?.chatViewCoordinatesCopiedMessage ??
+                                      'Coordinates copied',
+                                ),
+                                duration: Duration(seconds: 2),
                               ),
-                            ),
-                          ],
+                            );
+                        },
+                      ),
+                    ),
+                  ],
+                  if (copyLabel.isNotEmpty)
+                    Tooltip(
+                      message:
+                          l10n?.chatViewCopyLocationLabelAction ??
+                          'Copy location label',
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.edit_location_alt,
+                          size: 18,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
+                        // REQ-PLAT-039: see the location-row buttons above.
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: copyLabel));
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  l10n?.chatViewLocationCopiedMessage ??
+                                      'Location copied',
+                                ),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                        },
                       ),
-                    ],
-                  ),
-                ),
-                if (match != null) ...[
-                  Tooltip(
-                    message: l10n?.chatViewOpenInMapsAppTooltip ?? 'Open in maps app',
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.navigation,
-                        size: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      // REQ-PLAT-039: 48dp minimum tap target. No
-                      // `visualDensity: VisualDensity.compact` — it would
-                      // shrink this same constraint back below the minimum
-                      // (see VisualDensity.effectiveConstraints); the icon
-                      // stays visually the same size regardless.
-                      padding: const EdgeInsets.all(4),
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onPressed: () async {
-                        final uri = Uri.parse(geoUri);
-                        if (await canLaunchUrl(uri)) await launchUrl(uri);
-                      },
                     ),
-                  ),
-                  Tooltip(
-                    message: l10n?.chatViewCopyCoordinatesAction ?? 'Copy coordinates',
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.copy,
-                        size: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      // REQ-PLAT-039: see the "Open in maps app" button above.
-                      padding: const EdgeInsets.all(4),
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: label));
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(l10n?.chatViewCoordinatesCopiedMessage ?? 'Coordinates copied'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                      },
-                    ),
-                  ),
                 ],
-                if (copyLabel.isNotEmpty)
-                  Tooltip(
-                    message: l10n?.chatViewCopyLocationLabelAction ?? 'Copy location label',
-                    child: IconButton(
-                      icon: Icon(
-                        Icons.edit_location_alt,
-                        size: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      // REQ-PLAT-039: see the location-row buttons above.
-                      padding: const EdgeInsets.all(4),
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: copyLabel));
-                        ScaffoldMessenger.of(context)
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text(l10n?.chatViewLocationCopiedMessage ?? 'Location copied'),
-                              duration: Duration(seconds: 2),
-                            ),
-                          );
-                      },
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l10n?.chatViewTapToOpenLabel ?? 'Tap to open',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.6,
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n?.chatViewTapToOpenLabel ?? 'Tap to open',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.6,
+                      ),
                     ),
                   ),
-                ),
-                if (match != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 1),
-                    child: Text(
-                      l10n?.chatViewTapToCopyCoordinatesLabel ?? 'Tap to copy coordinates',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.5,
+                  if (match != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        l10n?.chatViewTapToCopyCoordinatesLabel ??
+                            'Tap to copy coordinates',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.5,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -7368,6 +8345,7 @@ class _ImageContent extends StatefulWidget {
   final num? size;
   final int imageCount;
   final Map<dynamic, dynamic>? info;
+
   /// REQ-CHAT-040: the sender-declared `info.mimetype` (e.g. 'image/heic'),
   /// used only to give a HEIC/HEIF decode failure a specific, honest error
   /// message instead of the generic "tap to retry" — Flutter's `Image`
@@ -7376,6 +8354,7 @@ class _ImageContent extends StatefulWidget {
   /// it's retried. Empty string when the event carries no mimetype.
   final String mimeType;
   final VoidCallback onFullscreen;
+
   /// REQ-CHAT-026 (#665/#1559/#2242): opens the same fullscreen viewer as
   /// [onFullscreen] but pre-zoomed — the thumbnail itself has no room to
   /// "zoom" in place, so a double-tap here opens straight into an animated
@@ -7407,6 +8386,29 @@ class _ImageContentState extends State<_ImageContent> {
   late bool _load = widget.autoLoad;
   int _attempt = 0;
 
+  /// B5: width of the media block itself — the image's own declared width
+  /// (`info.w`) once loading is on, capped by what the bubble can offer
+  /// (the same 0.75×-screen the bubble Container allows, minus its 2px
+  /// side padding); the not-loaded/failed placeholders get the same
+  /// content-derived width but never shrink below 96px or grow past the
+  /// 320px default when the event declares no dimensions. The old
+  /// `width: double.infinity` made every media bubble — including a
+  /// failed 1×1 image — stretch to the full feed width; the bubble now
+  /// hugs this width instead.
+  double _mediaWidth(BuildContext context) {
+    final avail = MediaQuery.sizeOf(context).width * 0.75 - 4;
+    final infoW = widget.info?['w'];
+    final intrinsic = infoW is num && infoW > 0 ? infoW.toDouble() : null;
+    if (_load) {
+      if (intrinsic == null) return avail;
+      return intrinsic > avail ? avail : intrinsic;
+    }
+    const placeholderDefault = 320.0;
+    final base = intrinsic ?? placeholderDefault;
+    final floored = base < 96.0 ? 96.0 : base;
+    return floored > avail ? avail : floored;
+  }
+
   @override
   Widget build(BuildContext context) {
     final sizeStr = BCMessageBubble._formatSize(widget.size);
@@ -7426,59 +8428,91 @@ class _ImageContentState extends State<_ImageContent> {
     if (sizeStr.isEmpty &&
         countStr.isEmpty &&
         dimsStr.isEmpty &&
-        altStr.isEmpty) return image;
+        altStr.isEmpty)
+      return image;
     final captionStyle = TextStyle(
       fontSize: 11,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        image,
-        if (altStr.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(altStr, style: captionStyle),
+    // B5: caption rows sit inset from the bubble's left edge (the bubble
+    // Container's own padding is only 2px for media), so the filename /
+    // size / dimensions line reads as text inside the bubble.
+    const captionPad = EdgeInsets.symmetric(horizontal: 8);
+    final mediaW = _mediaWidth(context);
+    return SizedBox(
+      width: mediaW,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          image,
+          if (altStr.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Padding(
+              padding: captionPad,
+              child: Text(altStr, style: captionStyle),
+            ),
+          ],
+          if (sizeStr.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Padding(
+              padding: captionPad,
+              child: Text(sizeStr, style: captionStyle),
+            ),
+          ],
+          if (dimsStr.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Padding(
+              padding: captionPad,
+              child: Text(dimsStr, style: captionStyle),
+            ),
+          ],
+          if (countStr.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Padding(
+              padding: captionPad,
+              child: Text(countStr, style: captionStyle),
+            ),
+          ],
         ],
-        if (sizeStr.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(sizeStr, style: captionStyle),
-        ],
-        if (dimsStr.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(dimsStr, style: captionStyle),
-        ],
-        if (countStr.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(countStr, style: captionStyle),
-        ],
-      ],
+      ),
     );
   }
 
   Widget _buildImage(BuildContext context) {
     final l10n = Localizations.of<L10n>(context, L10n);
     if (!_load) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: () => setState(() => _load = true),
-          child: Container(
-            width: double.infinity,
-            height: 120,
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.image_outlined,
-                  size: 28,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(height: 4),
-                Text(l10n?.chatViewTapToLoadImageLabel ?? 'Tap to load image', style: TextStyle(fontSize: 12)),
-              ],
+      // B5: the "tap to load" card is content-sized, not feed-wide — the
+      // SizedBox is what gives the placeholder (and the error/loading cards
+      // further down, which ask for `width: double.infinity` inside
+      // BCMediaImage) their width; without it they stretch to the bubble's
+      // full 0.75×-screen allowance.
+      return SizedBox(
+        width: _mediaWidth(context),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: InkWell(
+            onTap: () => setState(() => _load = true),
+            child: Container(
+              width: double.infinity,
+              height: 120,
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.image_outlined,
+                    size: 28,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n?.chatViewTapToLoadImageLabel ?? 'Tap to load image',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -7505,15 +8539,16 @@ class _ImageContentState extends State<_ImageContent> {
     // gesture wiring at all, so the tradeoff that ruled out full conversion
     // does not apply to it.
     void showSaveImageSheet() {
-        bcHapticFeedback(); // REQ-PLAT-020
-        showModalBottomSheet(
+      bcHapticFeedback(); // REQ-PLAT-020
+      showModalBottomSheet(
         context: context,
         builder: (ctx) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Tooltip(
-                message: l10n?.chatViewSaveImageTooltip ?? 'Save the image to disk',
+                message:
+                    l10n?.chatViewSaveImageTooltip ?? 'Save the image to disk',
                 child: ListTile(
                   leading: const Icon(Icons.download),
                   title: Text(l10n?.imagePreviewSaveImage ?? 'Save image'),
@@ -7523,16 +8558,23 @@ class _ImageContentState extends State<_ImageContent> {
                       final String saved;
                       final file = widget.imageFile;
                       if (file != null) {
-                        final decryptedPath = await EncryptedMediaCache.resolve(widget.jobId!, file);
-                        if (decryptedPath == null) throw Exception('decrypt failed');
-                        saved = await saveLocalFileToDisk(decryptedPath, suggestedName: widget.displayBody);
+                        final decryptedPath = await EncryptedMediaCache.resolve(
+                          widget.jobId!,
+                          file,
+                        );
+                        if (decryptedPath == null)
+                          throw Exception('decrypt failed');
+                        saved = await saveLocalFileToDisk(
+                          decryptedPath,
+                          suggestedName: widget.displayBody,
+                        );
                       } else {
                         saved = await saveImageToDisk(widget.imageUrl!);
                       }
                       if (ctx.mounted) {
-                        ScaffoldMessenger.of(
-                          ctx,
-                        ).showSnackBar(SnackBar(content: Text('Saved to $saved')));
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          SnackBar(content: Text('Saved to $saved')),
+                        );
                       }
                     } catch (e) {
                       if (ctx.mounted) {
@@ -7550,126 +8592,159 @@ class _ImageContentState extends State<_ImageContent> {
       );
     }
 
-    return Semantics(
-      label: l10n?.chatViewLongPressSaveImageLabel ?? 'Long-press to save image',
-      onLongPress: showSaveImageSheet,
-      child: GestureDetector(
-      onLongPress: showSaveImageSheet,
-      // REQ-THEME-037: this GestureDetector's own default Semantics
-      // contribution has never carried a label, so — left at its default —
-      // it is its own, separate, genuinely unlabeled actionable
-      // SemanticsNode (confirmed with a real semantics-tree dump: a
-      // duplicate of the outer Semantics above, not the same node as it, and
-      // not merged with "View full image" further down either). Excluding
-      // it loses nothing since the outer Semantics above already declares
-      // the same onLongPress explicitly; this does not add or remove a Tab
-      // stop or touch gesture wiring, so the tradeoff that ruled out full
-      // Material/InkWell conversion above does not apply to it.
-      excludeFromSemantics: true,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Tooltip(
-          message: widget.onDoubleTapZoom != null
-              ? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'
-              : 'Tap to view full image\nLong-press to save image',
-          // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
-          // touch only, invisible to keyboard focus traversal despite being
-          // the only way to open the fullscreen viewer. Material + InkWell
-          // is focusable and Enter/Space-activatable by default (firing
-          // `onTap`; `onDoubleTap`'s zoom-in shortcut stays mouse/touch-
-          // only, same tradeoff as the reaction chip/link span above).
-          child: Semantics(button: true, label: l10n?.chatViewViewFullImageLabel ?? 'View full image', child: Material(type: MaterialType.transparency, child: InkWell(
-            onTap: widget.onFullscreen,
-            onDoubleTap: widget.onDoubleTapZoom,
-            child: KeyedSubtree(
-              key: ValueKey<int>(_attempt),
-              // REQ-MEDIA-008 (FC #553): fill the available bubble width
-              // (now uncapped for images — see BCMessageBubble._constrainedBubble)
-              // instead of sizing to the image's own intrinsic resolution.
-              // Leaving `height` null makes Image compute it from the
-              // image's natural aspect ratio once `width` is fixed, so
-              // nothing is stretched or squeezed.
-              child: BCMediaImage(
-                url: widget.imageUrl,
-                file: widget.imageFile,
-                jobId: widget.jobId,
-                fit: BoxFit.contain,
-                width: double.infinity,
-                errorBuilder: (_, _, _) {
-                  final muted = Theme.of(
-                    context,
-                  ).colorScheme.onSurfaceVariant;
-                  // REQ-CHAT-040 (issues #2539/#3268): a HEIC/HEIF photo
-                  // sent from an iOS device has no built-in decoder in
-                  // Flutter's `Image` widget on Android/Linux — retrying
-                  // can never succeed there, so telling the user to "tap to
-                  // retry" is actively misleading. Name the real cause
-                  // instead once decoding has genuinely failed for one of
-                  // those two mimetypes.
-                  final isHeic = widget.mimeType == 'image/heic' || widget.mimeType == 'image/heif';
-                  return Tooltip(
-                    message: isHeic
-                        ? "This device can't display HEIC photos"
-                        : 'Failed to load image — tap to retry',
-                    child: InkWell(
-                      onTap: isHeic ? null : () => setState(() => _attempt++),
-                      child: Container(
-                        width: double.infinity,
-                        height: 120,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              isHeic ? Icons.image_not_supported_outlined : Icons.refresh,
-                              size: 24,
-                              color: muted,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isHeic ? 'HEIC photo not supported' : 'Image failed to load',
-                              style: TextStyle(fontSize: 12, color: muted),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              isHeic ? "This device can't decode HEIC images" : 'Tap to retry',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontStyle: FontStyle.italic,
-                                color: muted.withValues(alpha: 0.8),
+    // B5: the loaded/attempting image is bounded by _mediaWidth — its own
+    // declared size (capped by the feed) — so the bubble hugs the media
+    // instead of stretching the image to the bubble's maximum width.
+    return SizedBox(
+      width: _mediaWidth(context),
+      child: Semantics(
+        label:
+            l10n?.chatViewLongPressSaveImageLabel ?? 'Long-press to save image',
+        onLongPress: showSaveImageSheet,
+        child: GestureDetector(
+        onLongPress: showSaveImageSheet,
+        // REQ-THEME-037: this GestureDetector's own default Semantics
+        // contribution has never carried a label, so — left at its default —
+        // it is its own, separate, genuinely unlabeled actionable
+        // SemanticsNode (confirmed with a real semantics-tree dump: a
+        // duplicate of the outer Semantics above, not the same node as it, and
+        // not merged with "View full image" further down either). Excluding
+        // it loses nothing since the outer Semantics above already declares
+        // the same onLongPress explicitly; this does not add or remove a Tab
+        // stop or touch gesture wiring, so the tradeoff that ruled out full
+        // Material/InkWell conversion above does not apply to it.
+        excludeFromSemantics: true,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Tooltip(
+            message: widget.onDoubleTapZoom != null
+                ? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'
+                : 'Tap to view full image\nLong-press to save image',
+            // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
+            // touch only, invisible to keyboard focus traversal despite being
+            // the only way to open the fullscreen viewer. Material + InkWell
+            // is focusable and Enter/Space-activatable by default (firing
+            // `onTap`; `onDoubleTap`'s zoom-in shortcut stays mouse/touch-
+            // only, same tradeoff as the reaction chip/link span above).
+            child: Semantics(
+              button: true,
+              label: l10n?.chatViewViewFullImageLabel ?? 'View full image',
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: widget.onFullscreen,
+                  onDoubleTap: widget.onDoubleTapZoom,
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_attempt),
+                    // B5: the SizedBox around the whole image widget (see
+                    // _buildImage) now fixes this block's width — the
+                    // image's declared size, capped by the feed — so
+                    // `width: double.infinity` below fills THAT box instead
+                    // of stretching the media bubble to the bubble
+                    // Container's full 0.75×-screen allowance (the old
+                    // REQ-MEDIA-008/FC #553 fill-the-bubble behavior,
+                    // superseded by the content-width media bubble).
+                    // Leaving `height` null makes Image compute it from the
+                    // image's natural aspect ratio once `width` is fixed, so
+                    // nothing is stretched or squeezed.
+                    child: BCMediaImage(
+                      url: widget.imageUrl,
+                      file: widget.imageFile,
+                      jobId: widget.jobId,
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      errorBuilder: (_, _, _) {
+                        final muted = Theme.of(
+                          context,
+                        ).colorScheme.onSurfaceVariant;
+                        // REQ-CHAT-040 (issues #2539/#3268): a HEIC/HEIF photo
+                        // sent from an iOS device has no built-in decoder in
+                        // Flutter's `Image` widget on Android/Linux — retrying
+                        // can never succeed there, so telling the user to "tap to
+                        // retry" is actively misleading. Name the real cause
+                        // instead once decoding has genuinely failed for one of
+                        // those two mimetypes.
+                        final isHeic =
+                            widget.mimeType == 'image/heic' ||
+                            widget.mimeType == 'image/heif';
+                        return Tooltip(
+                          message: isHeic
+                              ? "This device can't display HEIC photos"
+                              : 'Failed to load image — tap to retry',
+                          child: InkWell(
+                            onTap: isHeic
+                                ? null
+                                : () => setState(() => _attempt++),
+                            child: Container(
+                              width: double.infinity,
+                              height: 120,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isHeic
+                                        ? Icons.image_not_supported_outlined
+                                        : Icons.refresh,
+                                    size: 24,
+                                    color: muted,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    isHeic
+                                        ? 'HEIC photo not supported'
+                                        : 'Image failed to load',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    isHeic
+                                        ? "This device can't decode HEIC images"
+                                        : 'Tap to retry',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontStyle: FontStyle.italic,
+                                      color: muted.withValues(alpha: 0.8),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      },
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return Container(
+                          width: double.infinity,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-                loadingBuilder: (context, child, progress) {
-                  if (progress == null) return child;
-                  return Container(
-                    width: double.infinity,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
-          ))),
+          ),
         ),
       ),
-    ));
+      ),
+    );
   }
 }
 
@@ -7742,7 +8817,11 @@ class _VideoContentState extends State<_VideoContent> {
                       color: theme.colorScheme.primary,
                     ),
                     const SizedBox(height: 4),
-                    Text(l10n?.chatViewTapToLoadVideoPreviewLabel ?? 'Tap to load video preview', style: TextStyle(fontSize: 12)),
+                    Text(
+                      l10n?.chatViewTapToLoadVideoPreviewLabel ??
+                          'Tap to load video preview',
+                      style: TextStyle(fontSize: 12),
+                    ),
                   ],
                 ),
               ),
@@ -7764,70 +8843,88 @@ class _VideoContentState extends State<_VideoContent> {
         // (thumbnail/play icon/duration badge) is excluded from semantics
         // so its own duration-label Text doesn't duplicate into this
         // node's label.
-        child: Semantics(button: true, label: BCMessageBubble.inAppVideoSupported ? 'Play video' : 'Open video', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: widget.onTap,
-          child: ExcludeSemantics(child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 280),
-            child: AspectRatio(
-              aspectRatio: ratio,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  Container(color: theme.colorScheme.surfaceContainerHigh),
-                  if ((widget.thumbnailUrl != null || widget.thumbnailFile != null) && !_thumbnailErrored)
-                    BCMediaImage(
-                      url: widget.thumbnailUrl,
-                      file: widget.thumbnailFile,
-                      jobId: widget.jobId,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted) setState(() => _thumbnailErrored = true);
-                        });
-                        return const SizedBox.shrink();
-                      },
-                    )
-                  else
-                    Icon(
-                      Icons.videocam,
-                      size: 32,
-                      color: theme.colorScheme.primary.withValues(alpha: 0.6),
-                    ),
-                  Container(color: Colors.black26),
-                  const Center(
-                    child: Icon(
-                      Icons.play_circle_fill,
-                      size: 48,
-                      color: Colors.white,
-                    ),
-                  ),
-                  if (durationSeconds != null)
-                    Positioned(
-                      right: 6,
-                      bottom: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
+        child: Semantics(
+          button: true,
+          label: BCMessageBubble.inAppVideoSupported
+              ? 'Play video'
+              : 'Open video',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: widget.onTap,
+              child: ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 280),
+                  child: AspectRatio(
+                    aspectRatio: ratio,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(
+                          color: theme.colorScheme.surfaceContainerHigh,
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          formatVideoDuration(durationSeconds),
-                          style: const TextStyle(
+                        if ((widget.thumbnailUrl != null ||
+                                widget.thumbnailFile != null) &&
+                            !_thumbnailErrored)
+                          BCMediaImage(
+                            url: widget.thumbnailUrl,
+                            file: widget.thumbnailFile,
+                            jobId: widget.jobId,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted)
+                                  setState(() => _thumbnailErrored = true);
+                              });
+                              return const SizedBox.shrink();
+                            },
+                          )
+                        else
+                          Icon(
+                            Icons.videocam,
+                            size: 32,
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.6,
+                            ),
+                          ),
+                        Container(color: Colors.black26),
+                        const Center(
+                          child: Icon(
+                            Icons.play_circle_fill,
+                            size: 48,
                             color: Colors.white,
-                            fontSize: 11,
                           ),
                         ),
-                      ),
+                        if (durationSeconds != null)
+                          Positioned(
+                            right: 6,
+                            bottom: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black54,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                formatVideoDuration(durationSeconds),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
-          )),
-        ))),
+          ),
+        ),
       ),
     );
   }
@@ -7841,7 +8938,8 @@ class BCReadMarkerDivider extends StatelessWidget {
     final l10n = Localizations.of<L10n>(context, L10n);
     return Tooltip(
       message:
-          l10n?.chatViewReadUpToTooltip ?? 'You have read up to this message — messages above are already read',
+          l10n?.chatViewReadUpToTooltip ??
+          'You have read up to this message — messages above are already read',
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         child: Row(
@@ -7975,7 +9073,9 @@ class _CollapsedLinkHintState extends State<_CollapsedLinkHint> {
         // FC: link previews are off for this room — this hint row is the only
         // affordance that reveals them for the current message, so explain
         // what tapping it does.
-        message: l10n?.chatViewLinkPreviewOffTooltip ?? 'Link previews are off — tap to show this one',
+        message:
+            l10n?.chatViewLinkPreviewOffTooltip ??
+            'Link previews are off — tap to show this one',
         child: InkWell(
           onTap: _revealPreview,
           borderRadius: BorderRadius.circular(4),
@@ -8010,7 +9110,9 @@ class _CollapsedLinkHintState extends State<_CollapsedLinkHint> {
               // is exactly what the parent's resolveMxc() would hand back
               // unchanged for the same value (resolveMxcUrl only rewrites
               // `mxc://`), so passing it through directly is equivalent.
-              resolvedImage: widget.ogData != null ? widget.resolvedImage : og.image,
+              resolvedImage: widget.ogData != null
+                  ? widget.resolvedImage
+                  : og.image,
             )
           else
             _MinimalLinkCard(url: widget.url, domain: widget.domain),
@@ -8062,11 +9164,7 @@ class _MinimalLinkCard extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.open_in_new,
-              size: 14,
-              color: theme.colorScheme.primary,
-            ),
+            Icon(Icons.open_in_new, size: 14, color: theme.colorScheme.primary),
             const SizedBox(width: 6),
             Flexible(
               child: Column(

@@ -34,47 +34,62 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCAppSettings()));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCAppSettings(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
   // covers: REQ-THEME-030
-  testWidgets('REQ-THEME-030: "Hide my profile picture" toggle is present and persists', (tester) async {
-    await pumpSettings(tester);
+  testWidgets(
+    'REQ-THEME-030: "Hide my profile picture" toggle is present and persists',
+    (tester) async {
+      await pumpSettings(tester);
 
-    final toggle = find.widgetWithText(SwitchListTile, 'Hide my profile picture');
-    expect(toggle, findsOneWidget);
+      final toggle = find.widgetWithText(
+        SwitchListTile,
+        'Hide my profile picture',
+      );
+      expect(toggle, findsOneWidget);
 
-    // Default is false.
-    expect(AppState().boolOf('hideMyAvatar'), isFalse);
+      // Default is false.
+      expect(AppState().boolOf('hideMyAvatar'), isFalse);
 
-    // Tap to enable.
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(AppState().boolOf('hideMyAvatar'), isTrue);
+      // Tap to enable.
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(AppState().boolOf('hideMyAvatar'), isTrue);
 
-    // Tap again to disable.
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(AppState().boolOf('hideMyAvatar'), isFalse);
-  });
+      // Tap again to disable.
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(AppState().boolOf('hideMyAvatar'), isFalse);
+    },
+  );
 
   // covers: REQ-THEME-030
-  testWidgets('REQ-THEME-030: "Chat avatar size" slider is present and persists', (tester) async {
-    await pumpSettings(tester);
+  testWidgets(
+    'REQ-THEME-030: "Chat avatar size" slider is present and persists',
+    (tester) async {
+      await pumpSettings(tester);
 
-    // The setting row exists with the label.
-    expect(find.text('Chat avatar size'), findsOneWidget);
+      // The setting row exists with the label.
+      expect(find.text('Chat avatar size'), findsOneWidget);
 
-    // Default is 16 (from kSettings definition).
-    expect(AppState().doubleOf('chatAvatarSize'), 16.0);
+      // Default is 16 (from kSettings definition).
+      expect(AppState().doubleOf('chatAvatarSize'), 16.0);
 
-    // The slider is present.
-    final sliderFinder = find.byType(Slider);
-    expect(sliderFinder, findsWidgets);
+      // The slider is present.
+      final sliderFinder = find.byType(Slider);
+      expect(sliderFinder, findsWidgets);
 
-    // Change via AppState directly (slider thumb-tap is unreliable in tests).
-    await AppState().setDouble('chatAvatarSize', 24.0);
-    expect(AppState().doubleOf('chatAvatarSize'), 24.0);
-  });
+      // Change via AppState directly (slider thumb-tap is unreliable in tests).
+      await AppState().setDouble('chatAvatarSize', 24.0);
+      expect(AppState().doubleOf('chatAvatarSize'), 24.0);
+    },
+  );
 }

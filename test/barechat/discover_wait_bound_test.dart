@@ -28,8 +28,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// or a request that never completed. It resolves to nothing, ever.
 class _SilentHomeserverBackend implements MatrixBackend {
   @override
-  Future<String> discoverHomeserver(String input) =>
-      Completer<String>().future;
+  Future<String> discoverHomeserver(String input) => Completer<String>().future;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -38,8 +37,9 @@ class _SilentHomeserverBackend implements MatrixBackend {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a homeserver that never answers ends the form and says why',
-      (tester) async {
+  testWidgets('a homeserver that never answers ends the form and says why', (
+    tester,
+  ) async {
     BareChatBackend.injectTestBackend(_SilentHomeserverBackend());
     addTearDown(BareChatBackend.resetBackend);
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -77,15 +77,16 @@ void main() {
     final buttonFinder = find.byKey(const ValueKey('login_sign_in_button'));
     await tester.ensureVisible(buttonFinder);
     await tester.pumpAndSettle();
-    final button =
-        tester.widget<ButtonStyleButton>(buttonFinder);
+    final button = tester.widget<ButtonStyleButton>(buttonFinder);
     // ignore: avoid_print
     print('DISCOVER-WAIT buttonLive=${button.onPressed != null}');
     await tester.tap(buttonFinder);
     await tester.pump();
     // ignore: avoid_print
-    print('DISCOVER-WAIT submitted, waiting '
-        'spinner=${find.byType(CircularProgressIndicator).evaluate().length}');
+    print(
+      'DISCOVER-WAIT submitted, waiting '
+      'spinner=${find.byType(CircularProgressIndicator).evaluate().length}',
+    );
 
     // Past the bound the form must have come back. The clock here is the test's
     // own, so this costs no real time.
@@ -95,10 +96,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // ignore: avoid_print
-    print('DISCOVER-WAIT after 31s '
-        'spinner=${find.byType(CircularProgressIndicator).evaluate().length}');
-    expect(find.byType(CircularProgressIndicator), findsNothing,
-        reason: 'the check is bounded: an address that never answers ends the '
-            'form instead of holding it for minutes with nothing to read');
+    print(
+      'DISCOVER-WAIT after 31s '
+      'spinner=${find.byType(CircularProgressIndicator).evaluate().length}',
+    );
+    expect(
+      find.byType(CircularProgressIndicator),
+      findsNothing,
+      reason:
+          'the check is bounded: an address that never answers ends the '
+          'form instead of holding it for minutes with nothing to read',
+    );
   });
 }

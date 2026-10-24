@@ -18,9 +18,17 @@ void main() {
     });
 
     test('records an attachment, newest first', () async {
-      await SentFileHistory.record('/home/me/a.pdf', 'a.pdf', 'application/pdf');
+      await SentFileHistory.record(
+        '/home/me/a.pdf',
+        'a.pdf',
+        'application/pdf',
+      );
       await Future<void>.delayed(const Duration(milliseconds: 2));
-      await SentFileHistory.record('/home/me/b.docx', 'b.docx', 'application/vnd.openxmlformats');
+      await SentFileHistory.record(
+        '/home/me/b.docx',
+        'b.docx',
+        'application/vnd.openxmlformats',
+      );
 
       final entries = await SentFileHistory.list();
       expect(entries.length, 2);
@@ -28,16 +36,35 @@ void main() {
       expect(entries.last.filename, 'a.pdf');
     });
 
-    test('re-recording the same path replaces (not duplicates) its entry', () async {
-      await SentFileHistory.record('/home/me/a.pdf', 'a.pdf', 'application/pdf');
-      await SentFileHistory.record('/home/me/a.pdf', 'a.pdf', 'application/pdf');
-      final entries = await SentFileHistory.list();
-      expect(entries.length, 1);
-    });
+    test(
+      're-recording the same path replaces (not duplicates) its entry',
+      () async {
+        await SentFileHistory.record(
+          '/home/me/a.pdf',
+          'a.pdf',
+          'application/pdf',
+        );
+        await SentFileHistory.record(
+          '/home/me/a.pdf',
+          'a.pdf',
+          'application/pdf',
+        );
+        final entries = await SentFileHistory.list();
+        expect(entries.length, 1);
+      },
+    );
 
     test('removeAt removes only the matching entry', () async {
-      await SentFileHistory.record('/home/me/a.pdf', 'a.pdf', 'application/pdf');
-      await SentFileHistory.record('/home/me/b.pdf', 'b.pdf', 'application/pdf');
+      await SentFileHistory.record(
+        '/home/me/a.pdf',
+        'a.pdf',
+        'application/pdf',
+      );
+      await SentFileHistory.record(
+        '/home/me/b.pdf',
+        'b.pdf',
+        'application/pdf',
+      );
 
       await SentFileHistory.removeAt('/home/me/a.pdf');
 
@@ -47,14 +74,22 @@ void main() {
     });
 
     test('clear empties the history', () async {
-      await SentFileHistory.record('/home/me/a.pdf', 'a.pdf', 'application/pdf');
+      await SentFileHistory.record(
+        '/home/me/a.pdf',
+        'a.pdf',
+        'application/pdf',
+      );
       await SentFileHistory.clear();
       expect(await SentFileHistory.list(), isEmpty);
     });
 
     test('caps the history length rather than growing unbounded', () async {
       for (var i = 0; i < 150; i++) {
-        await SentFileHistory.record('/home/me/f$i.pdf', 'f$i.pdf', 'application/pdf');
+        await SentFileHistory.record(
+          '/home/me/f$i.pdf',
+          'f$i.pdf',
+          'application/pdf',
+        );
       }
       final entries = await SentFileHistory.list();
       expect(entries.length, lessThanOrEqualTo(100));

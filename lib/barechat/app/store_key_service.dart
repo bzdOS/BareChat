@@ -43,7 +43,7 @@ const int kStoreKeyBytes = 32;
 /// one compromised key exposes every account.
 class StoreKeyService {
   StoreKeyService({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 

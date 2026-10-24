@@ -25,15 +25,30 @@ class AuthUseCase {
     await _backend.login(hs, user, password);
   }
 
-  Future<void> register(String hs, String user, String password, {String? displayName}) async {
+  Future<void> register(
+    String hs,
+    String user,
+    String password, {
+    String? displayName,
+  }) async {
     homeserver = hs;
-    await _backend.register(hs, user, password, displayName: displayName ?? BareChatConfig.defaultDeviceName);
+    await _backend.register(
+      hs,
+      user,
+      password,
+      displayName: displayName ?? BareChatConfig.defaultDeviceName,
+    );
   }
 
   /// REQ-AUTH-025/027/009: retry registration after completing one UIA
   /// stage (registration token, phone/email 3pid, or a fallback
   /// acknowledgement) — see [MatrixBackend.registerWithAuth].
-  Future<void> registerWithAuth(String hs, String user, String password, Map<String, dynamic> authData) async {
+  Future<void> registerWithAuth(
+    String hs,
+    String user,
+    String password,
+    Map<String, dynamic> authData,
+  ) async {
     homeserver = hs;
     await _backend.registerWithAuth(hs, user, password, authData);
   }
@@ -46,7 +61,12 @@ class AuthUseCase {
   }
 
   /// REQ-AUTH-020: log in directly with an already-issued access token.
-  Future<void> loginWithAccessToken(String hs, String userId, String deviceId, String accessToken) async {
+  Future<void> loginWithAccessToken(
+    String hs,
+    String userId,
+    String deviceId,
+    String accessToken,
+  ) async {
     homeserver = hs;
     await _backend.loginWithAccessToken(hs, userId, deviceId, accessToken);
   }
@@ -83,11 +103,15 @@ class AuthUseCase {
 
   /// REQ-ROOM-025: export the currently logged-in session as a
   /// passphrase-encrypted blob — see [MatrixBackend.exportSession].
-  Future<String> exportSession(String passphrase) => _backend.exportSession(passphrase);
+  Future<String> exportSession(String passphrase) =>
+      _backend.exportSession(passphrase);
 
   /// REQ-ROOM-025: decrypt and restore a previously-exported session into
   /// [dbPath] — see [MatrixBackend.importSession]. Returns the restored
   /// account's homeserver URL.
-  Future<String> importSession(String dbPath, String exportJson, String passphrase) =>
-      _backend.importSession(dbPath, exportJson, passphrase);
+  Future<String> importSession(
+    String dbPath,
+    String exportJson,
+    String passphrase,
+  ) => _backend.importSession(dbPath, exportJson, passphrase);
 }

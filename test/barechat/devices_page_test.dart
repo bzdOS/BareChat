@@ -21,11 +21,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../mocks/mock_matrix_backend.dart';
 
-BCDevice device(String id, {String? displayName, bool verified = false}) => BCDevice(
-  deviceId: id,
-  displayName: displayName,
-  isVerified: verified,
-);
+BCDevice device(String id, {String? displayName, bool verified = false}) =>
+    BCDevice(deviceId: id, displayName: displayName, isVerified: verified);
 
 void main() {
   // covers: REQ-MISC-012
@@ -62,37 +59,43 @@ void main() {
       );
     });
 
-    test('ignores its own current name (renaming to the same name is not a collision)', () {
-      final devices = [device('A', displayName: "Bob's Phone")];
-      expect(
-        deviceNameCollides(
-          devices: devices,
-          overrides: const {},
-          excludingDeviceId: 'A',
-          candidateName: "Bob's Phone",
-        ),
-        isFalse,
-      );
-    });
+    test(
+      'ignores its own current name (renaming to the same name is not a collision)',
+      () {
+        final devices = [device('A', displayName: "Bob's Phone")];
+        expect(
+          deviceNameCollides(
+            devices: devices,
+            overrides: const {},
+            excludingDeviceId: 'A',
+            candidateName: "Bob's Phone",
+          ),
+          isFalse,
+        );
+      },
+    );
 
-    test('checks a SharedPreferences override name, not just the raw displayName', () {
-      final devices = [
-        device('A', displayName: 'original-name-A'),
-        device('B', displayName: 'original-name-B'),
-      ];
-      // Device A was renamed (via the override map) to "Renamed" — a
-      // second device trying to rename to "Renamed" should collide with
-      // that override, even though A's raw displayName never changed.
-      expect(
-        deviceNameCollides(
-          devices: devices,
-          overrides: const {'A': 'Renamed'},
-          excludingDeviceId: 'B',
-          candidateName: 'Renamed',
-        ),
-        isTrue,
-      );
-    });
+    test(
+      'checks a SharedPreferences override name, not just the raw displayName',
+      () {
+        final devices = [
+          device('A', displayName: 'original-name-A'),
+          device('B', displayName: 'original-name-B'),
+        ];
+        // Device A was renamed (via the override map) to "Renamed" — a
+        // second device trying to rename to "Renamed" should collide with
+        // that override, even though A's raw displayName never changed.
+        expect(
+          deviceNameCollides(
+            devices: devices,
+            overrides: const {'A': 'Renamed'},
+            excludingDeviceId: 'B',
+            candidateName: 'Renamed',
+          ),
+          isTrue,
+        );
+      },
+    );
 
     test('false when the name is not used by any other device', () {
       final devices = [
@@ -110,41 +113,50 @@ void main() {
       );
     });
 
-    test('falls back to the device id when neither override nor displayName exist', () {
-      final devices = [device('device-id-xyz', displayName: null)];
-      expect(
-        deviceNameCollides(
-          devices: devices,
-          overrides: const {},
-          excludingDeviceId: 'other',
-          candidateName: 'device-id-xyz',
-        ),
-        isTrue,
-      );
-    });
+    test(
+      'falls back to the device id when neither override nor displayName exist',
+      () {
+        final devices = [device('device-id-xyz', displayName: null)];
+        expect(
+          deviceNameCollides(
+            devices: devices,
+            overrides: const {},
+            excludingDeviceId: 'other',
+            candidateName: 'device-id-xyz',
+          ),
+          isTrue,
+        );
+      },
+    );
   });
 
   // covers: REQ-MISC-012
   group('clearDeviceNameOverride', () {
-    test('removes the device_name_<id> key so a deleted device leaves no stale override behind', () async {
-      SharedPreferences.setMockInitialValues({
-        'device_name_to-delete': 'My old phone',
-        'device_name_keep-me': 'Untouched',
-      });
+    test(
+      'removes the device_name_<id> key so a deleted device leaves no stale override behind',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'device_name_to-delete': 'My old phone',
+          'device_name_keep-me': 'Untouched',
+        });
 
-      await clearDeviceNameOverride('to-delete');
+        await clearDeviceNameOverride('to-delete');
 
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('device_name_to-delete'), isNull);
-      expect(prefs.getString('device_name_keep-me'), 'Untouched');
-    });
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('device_name_to-delete'), isNull);
+        expect(prefs.getString('device_name_keep-me'), 'Untouched');
+      },
+    );
 
-    test('is a no-op (does not throw) when there was no override to begin with', () async {
-      SharedPreferences.setMockInitialValues({});
-      await clearDeviceNameOverride('never-renamed');
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('device_name_never-renamed'), isNull);
-    });
+    test(
+      'is a no-op (does not throw) when there was no override to begin with',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        await clearDeviceNameOverride('never-renamed');
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString('device_name_never-renamed'), isNull);
+      },
+    );
   });
 
   // REQ-PLAT-025: the device row's leading verified-state icon
@@ -178,61 +190,86 @@ void main() {
   // they tapped "They match" and the dialog just quietly stopped acting,
   // while the device was never actually confirmed as verified. This proves
   // the failure is now surfaced, not silently eaten.
-  group('BCSasVerificationDialog: a failed confirm/mismatch is surfaced, not swallowed', () {
-    late MockMatrixBackend mock;
+  group(
+    'BCSasVerificationDialog: a failed confirm/mismatch is surfaced, not swallowed',
+    () {
+      late MockMatrixBackend mock;
 
-    setUp(() {
-      mock = MockMatrixBackend();
-      when(() => mock.verificationStatus()).thenAnswer((_) async => {
-        'phase': 'emoji',
-        'emojis': ['🐶 Dog', '🎉 Party'],
+      setUp(() {
+        mock = MockMatrixBackend();
+        when(() => mock.verificationStatus()).thenAnswer(
+          (_) async => {
+            'phase': 'emoji',
+            'emojis': ['🐶 Dog', '🎉 Party'],
+          },
+        );
+        BareChatBackend.injectTestBackend(mock);
       });
-      BareChatBackend.injectTestBackend(mock);
-    });
 
-    tearDown(() => BareChatBackend.resetBackend());
+      tearDown(() => BareChatBackend.resetBackend());
 
-    Future<void> pumpDialog(WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: BCSasVerificationDialog(backend: BareChatBackend())),
-      ));
-      await tester.pump();
-      await tester.pump();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 600));
-      await tester.pump();
-    }
+      Future<void> pumpDialog(WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: BCSasVerificationDialog(backend: BareChatBackend()),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump();
+      }
 
-    testWidgets('verificationConfirm() failure shows an error instead of silently doing nothing', (tester) async {
-      when(() => mock.verificationConfirm()).thenThrow(Exception('connection reset'));
+      testWidgets(
+        'verificationConfirm() failure shows an error instead of silently doing nothing',
+        (tester) async {
+          when(
+            () => mock.verificationConfirm(),
+          ).thenThrow(Exception('connection reset'));
 
-      await pumpDialog(tester);
-      expect(find.text('They Match'), findsOneWidget);
+          await pumpDialog(tester);
+          expect(find.text('They Match'), findsOneWidget);
 
-      await tester.tap(find.text('They Match'));
-      await tester.pump();
-      await tester.pump();
+          await tester.tap(find.text('They Match'));
+          await tester.pump();
+          await tester.pump();
 
-      expect(find.textContaining("Couldn't complete verification"), findsOneWidget);
-      expect(find.textContaining('connection reset'), findsOneWidget);
-      verify(() => mock.verificationConfirm()).called(1);
-    });
+          expect(
+            find.textContaining("Couldn't complete verification"),
+            findsOneWidget,
+          );
+          expect(find.textContaining('connection reset'), findsOneWidget);
+          verify(() => mock.verificationConfirm()).called(1);
+        },
+      );
 
-    testWidgets('verificationMismatch() failure shows an error instead of silently doing nothing', (tester) async {
-      when(() => mock.verificationMismatch()).thenThrow(Exception('server rejected'));
+      testWidgets(
+        'verificationMismatch() failure shows an error instead of silently doing nothing',
+        (tester) async {
+          when(
+            () => mock.verificationMismatch(),
+          ).thenThrow(Exception('server rejected'));
 
-      await pumpDialog(tester);
-      expect(find.text("They Don't Match"), findsOneWidget);
+          await pumpDialog(tester);
+          expect(find.text("They Don't Match"), findsOneWidget);
 
-      await tester.tap(find.text("They Don't Match"));
-      await tester.pump();
-      await tester.pump();
+          await tester.tap(find.text("They Don't Match"));
+          await tester.pump();
+          await tester.pump();
 
-      expect(find.textContaining("Couldn't complete verification"), findsOneWidget);
-      expect(find.textContaining('server rejected'), findsOneWidget);
-      verify(() => mock.verificationMismatch()).called(1);
-    });
-  });
+          expect(
+            find.textContaining("Couldn't complete verification"),
+            findsOneWidget,
+          );
+          expect(find.textContaining('server rejected'), findsOneWidget);
+          verify(() => mock.verificationMismatch()).called(1);
+        },
+      );
+    },
+  );
 }

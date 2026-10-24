@@ -46,58 +46,82 @@ void main() {
       // renders in the "not yet joined" section, which is exactly the real
       // per-row layout (avatar + name + join button) this requirement's own
       // "no UI element is clipped" goal is about.
-      when(() => mock.getSpaceChildren(_spaceId)).thenAnswer((_) async => const [
-            BCSpaceChild(roomId: '!short:s.org'),
-            BCSpaceChild(roomId: '!long:s.org'),
-            BCSpaceChild(roomId: '!third:s.org'),
-          ]);
+      when(() => mock.getSpaceChildren(_spaceId)).thenAnswer(
+        (_) async => const [
+          BCSpaceChild(roomId: '!short:s.org'),
+          BCSpaceChild(roomId: '!long:s.org'),
+          BCSpaceChild(roomId: '!third:s.org'),
+        ],
+      );
       when(() => mock.getMembers(_spaceId)).thenAnswer((_) async => []);
-      when(() => mock.getStateEvent('!short:s.org', 'm.room.name'))
-          .thenAnswer((_) async => '{"name": "Design"}');
+      when(
+        () => mock.getStateEvent('!short:s.org', 'm.room.name'),
+      ).thenAnswer((_) async => '{"name": "Design"}');
       when(() => mock.getStateEvent('!long:s.org', 'm.room.name')).thenAnswer(
-          (_) async =>
-              '{"name": "A Genuinely Extremely Long Room Name That Keeps Going On And On Forever And Ever"}');
-      when(() => mock.getStateEvent('!third:s.org', 'm.room.name'))
-          .thenAnswer((_) async => '{"name": "Engineering Announcements"}');
+        (_) async =>
+            '{"name": "A Genuinely Extremely Long Room Name That Keeps Going On And On Forever And Ever"}',
+      );
+      when(
+        () => mock.getStateEvent('!third:s.org', 'm.room.name'),
+      ).thenAnswer((_) async => '{"name": "Engineering Announcements"}');
       BareChatBackend.injectTestBackend(mock);
     });
 
     tearDown(() => BareChatBackend.resetBackend());
 
-    testWidgets('mounts via the injected mock backend without crashing', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCSpaceBrowser(spaceId: _spaceId),
-      ));
+    testWidgets('mounts via the injected mock backend without crashing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCSpaceBrowser(spaceId: _spaceId),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(BCSpaceBrowser), findsOneWidget);
       expect(find.text('Design'), findsOneWidget);
-      expect(find.text('A Genuinely Extremely Long Room Name That Keeps Going On And On Forever And Ever'), findsOneWidget);
+      expect(
+        find.text(
+          'A Genuinely Extremely Long Room Name That Keeps Going On And On Forever And Ever',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
 
     // covers: REQ-PLAT-048
     group('REQ-PLAT-048: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders its space-child list with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders its space-child list with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(const MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: BCSpaceBrowser(spaceId: _spaceId),
-          ));
-          await tester.pumpAndSettle();
+            await tester.pumpWidget(
+              const MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: BCSpaceBrowser(spaceId: _spaceId),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.byType(BCSpaceBrowser), findsOneWidget);
-          expect(find.text('A Genuinely Extremely Long Room Name That Keeps Going On And On Forever And Ever'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+            expect(find.byType(BCSpaceBrowser), findsOneWidget);
+            expect(
+              find.text(
+                'A Genuinely Extremely Long Room Name That Keeps Going On And On Forever And Ever',
+              ),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
   });

@@ -14,12 +14,10 @@ import 'package:barechat/barechat/domain/room_store.dart'
         aggregatedNotificationCount,
         filterByArchived,
         spaceChildRoomIds;
-import 'package:barechat/barechat/ui/story_composer.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/barechat/ui/widgets/dialogs.dart';
-import 'package:barechat/barechat/ui/widgets/stories_bar.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
@@ -343,7 +341,44 @@ abstract class BCChatListState extends State<BCChatList>
     return total + manual.length;
   }
 
+  String _filterDisplayName(L10n l10n, BCChatFilter f) {
+    switch (f) {
+      case BCChatFilter.all:
+        return l10n.all;
+      case BCChatFilter.unread:
+        return l10n.unread;
+      case BCChatFilter.invites:
+        return l10n.chatListInvitesTooltip;
+      case BCChatFilter.spaces:
+        return l10n.chatViewSpacesTooltip;
+      case BCChatFilter.direct:
+        return l10n.chatListFilterDirect;
+      case BCChatFilter.groups:
+        return l10n.groups;
+      case BCChatFilter.mentions:
+        return l10n.chatListFilterMentions;
+      case BCChatFilter.fav:
+        return l10n.chatListFilterFav;
+      case BCChatFilter.archived:
+        return l10n.chatListArchivedBadge;
+      case BCChatFilter.muted:
+        return l10n.chatListMutedBadge;
+    }
+  }
+
   Future<void> _refresh() async {
+    // DI seam: a test-injected room list has no live session to sync, so
+    // stopSync/startSync are no-ops on the real backend and their FFI poll
+    // timer would leak past pumpAndSettle — same reasoning as the initState
+    // guard above. Skip the real sync path entirely when rooms are injected.
+    if (widget.rooms != null) {
+      setState(() {
+        _syncError = null;
+        _syncFailed = false;
+        _syncing = false;
+      });
+      return;
+    }
     _backend.stopSync();
     setState(() {
       _syncError = null;
@@ -373,18 +408,6 @@ abstract class BCChatListState extends State<BCChatList>
 // Room actions
 // ---------------------------------------------------------------------------
 mixin RoomActions on BCChatListState {
-  /// REQ-CHAT-016/REQ-MISC-018: opens the "post a story" composer, wired to
-  /// stories_bar.dart's `onAddStory` slot below. Gating (REQ-MISC-018/
-  /// FC #287: `storiesEnabled` off means no way to post at all) lives both
-  /// in `StoriesBar` itself (renders nothing when the setting is off, so the
-  /// slot never appears) and inside StoryComposerPage, in case something
-  /// else ever opens it directly.
-  Future<void> _openStoryComposer() async {
-    await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const StoryComposerPage()));
-  }
-
   Future<void> _markUnread(BCRoom room) async {
     await _app.toggleUnread(room.id);
     // Mirror the flag server-side so unread state survives other devices.
@@ -645,9 +668,15 @@ mixin RoomJoining on BCChatListState {
       final direct = _app.boolOf('joinDirect');
       if (direct) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(L10n.of(context).chatListCannotJoinDirectlySnackbar(e.toString()))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                L10n.of(
+                  context,
+                ).chatListCannotJoinDirectlySnackbar(e.toString()),
+              ),
+            ),
+          );
         }
         return;
       }
@@ -655,7 +684,9 @@ mixin RoomJoining on BCChatListState {
       final knock = await confirmDialog(
         context,
         title: L10n.of(context).chatListCannotJoinDirectlyTitle,
-        message: L10n.of(context).chatListCannotJoinDirectlyMessage(e.toString()),
+        message: L10n.of(
+          context,
+        ).chatListCannotJoinDirectlyMessage(e.toString()),
         confirmLabel: L10n.of(context).chatListRequestToJoin,
       );
       if (!knock) {
@@ -696,7 +727,9 @@ mixin RoomJoining on BCChatListState {
       );
       await _refresh();
       if (roomId != null && mounted) {
-        context.go('/bc/rooms/${Uri.encodeComponent(roomId)}'); // #1844: open DM on creation
+        context.go(
+          '/bc/rooms/${Uri.encodeComponent(roomId)}',
+        ); // #1844: open DM on creation
       }
     } catch (e) {
       if (mounted) showError(e);
@@ -1020,7 +1053,7 @@ class BCChatListController extends BCChatListState
     final target = eventId == null || eventId.isEmpty
         ? '/bc/rooms/${Uri.encodeComponent(roomId)}'
         : '/bc/rooms/${Uri.encodeComponent(roomId)}'
-            '?event=${Uri.encodeQueryComponent(eventId)}';
+              '?event=${Uri.encodeQueryComponent(eventId)}';
     context.go(target);
   }
 
@@ -1167,7 +1200,9 @@ class BCChatListController extends BCChatListState
         // user acts on — one room's lookup failing just leaves its dot
         // absent/stale rather than showing a wrong presence, and the loop
         // must keep going for the other 29 rooms either way.
-        debugPrint('BCChatListPage: DM presence lookup failed for ${room.id}: $e');
+        debugPrint(
+          'BCChatListPage: DM presence lookup failed for ${room.id}: $e',
+        );
       }
     }
   }
@@ -1196,16 +1231,24 @@ class BCChatListController extends BCChatListState
         await _backend.setUnreadFlag(room.id, false);
       } catch (e) {
         failedCount++;
-        debugPrint('BCChatListPage: mark-all-read failed for room ${room.id}: $e');
+        debugPrint(
+          'BCChatListPage: mark-all-read failed for room ${room.id}: $e',
+        );
       }
     }
     if (!mounted) return;
     setState(() {});
     final l10n = L10n.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(failedCount == 0 ? l10n.chatListAllCaughtUp : l10n.chatListMarkAllReadPartialFailure(failedCount)),
-      duration: Duration(seconds: failedCount == 0 ? 1 : 3),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failedCount == 0
+              ? l10n.chatListAllCaughtUp
+              : l10n.chatListMarkAllReadPartialFailure(failedCount),
+        ),
+        duration: Duration(seconds: failedCount == 0 ? 1 : 3),
+      ),
+    );
   }
 
   void _clearSearch() {
@@ -1291,52 +1334,75 @@ class BCChatListController extends BCChatListState
       // the only named node next to it the prefix icon's tooltip. The field
       // keeps the name `labelText` already gives its own node, and the icon
       // keeps the tooltip, which is what the icon is for.
-      child: TextField(
-        controller: _searchCtrl,
-        focusNode: _searchFocusNode,
-        decoration: InputDecoration(
-          // REQ-PLAT-058: `hintText` renders as a plain `Text` widget that
-          // `InputDecorator`'s internal semantics-merging delegate folds into
-          // this field's own accessible node as its `label` — but the hint
-          // widget fades out and is removed once the field has content
-          // (proven with a real widget test that pumps to full settle, not
-          // just one frame: a single `pump()` right after `enterText` still
-          // shows the old label because the fade animation hasn't finished,
-          // which is a trap in its own right — `pumpAndSettle()` shows the
-          // label really does go back to empty). At that point the real
-          // android.widget.EditText node Android exposes carries no name of
-          // its own again. `floatingLabelBehavior: .never` was tried and
-          // rejected: it turns out to have the exact same disappears-once-
-          // typed problem as `hintText`, since with `.never` the label sits
-          // in the SAME on-screen slot as typed text and so is hidden once
-          // there's content to avoid overlapping it — proven false by the
-          // same pumpAndSettle check before this was corrected. `labelText`
-          // with the DEFAULT (`.auto`) floating behavior is what actually
-          // fixes it: the label floats above the field once focused or
-          // non-empty instead of disappearing, verified stable after
-          // `pumpAndSettle()` with real text entered. Test/barechat/
-          // req_plat_058_android_node_names_test.dart falsifies this in both
-          // directions. The one visible change: a small floating label now
-          // appears above the field once it has focus or a query typed
-          // (standard Material behavior); at rest (empty, unfocused — this
-          // screen's default state) it looks exactly as before.
-          labelText: l10n.chatListSearchRoomsHint,
-          prefixIcon: Tooltip(
-            message: l10n.chatListSearchChatsTooltip,
-            child: const Icon(Icons.search, size: 20),
+      // REQ-PLAT-058 (semantic-label pass): the decoration route is still not
+      // the one that reaches the platform node -- measured on a fresh
+      // uiautomator pass (TSV 460-a11y-search-{rest,focus,typed}): with
+      // `labelText` alone the EditText's content-desc AND text are empty in
+      // all three states, the "Поиск чатов (Ctrl+F)" name still living on the
+      // prefix icon's own node. The route that demonstrably DOES put a name on
+      // a field's Android node is the composer's (chat_input.dart): an
+      // explicit `Semantics(label:)` folded into the field's own node by
+      // `MergeSemantics` -- one text-field node, not a named wrapper around an
+      // unnamed field, the name present in every state, the draft kept as the
+      // node's value with setText/tap/focus intact. That shape wraps the
+      // field below. `labelText` (the floating label) and the prefix icon's
+      // tooltip are untouched, so the merged node's label is the semantic name
+      // first, then the visible label; pins, behavior and layout unchanged.
+      child: MergeSemantics(
+        child: Semantics(
+          label: l10n.chatListSearchChatsSemantics,
+          child: TextField(
+            controller: _searchCtrl,
+            focusNode: _searchFocusNode,
+            decoration: InputDecoration(
+              // REQ-PLAT-058: `hintText` renders as a plain `Text` widget that
+              // `InputDecorator`'s internal semantics-merging delegate folds into
+              // this field's own accessible node as its `label` — but the hint
+              // widget fades out and is removed once the field has content
+              // (proven with a real widget test that pumps to full settle, not
+              // just one frame: a single `pump()` right after `enterText` still
+              // shows the old label because the fade animation hasn't finished,
+              // which is a trap in its own right — `pumpAndSettle()` shows the
+              // label really does go back to empty). At that point the real
+              // android.widget.EditText node Android exposes carries no name of
+              // its own again. `floatingLabelBehavior: .never` was tried and
+              // rejected: it turns out to have the exact same disappears-once-
+              // typed problem as `hintText`, since with `.never` the label sits
+              // in the SAME on-screen slot as typed text and so is hidden once
+              // there's content to avoid overlapping it — proven false by the
+              // same pumpAndSettle check before this was corrected. `labelText`
+              // with the DEFAULT (`.auto`) floating behavior is what actually
+              // fixes it: the label floats above the field once focused or
+              // non-empty instead of disappearing, verified stable after
+              // `pumpAndSettle()` with real text entered. Test/barechat/
+              // req_plat_058_android_node_names_test.dart falsifies this in both
+              // directions. The one visible change: a small floating label now
+              // appears above the field once it has focus or a query typed
+              // (standard Material behavior); at rest (empty, unfocused — this
+              // screen's default state) it looks exactly as before.
+              labelText: l10n.chatListSearchRoomsHint,
+              hintText: l10n.chatListSearchHint,
+              helperText: l10n.chatListFindOpenChatsHint,
+              prefixIcon: Tooltip(
+                message: l10n.chatListSearchChatsTooltip,
+                child: const Icon(Icons.search, size: 20),
+              ),
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? Tooltip(
+                      message: l10n.clearSearch,
+                      child: IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        onPressed: _clearSearch,
+                      ),
+                    )
+                  : null,
+            ),
           ),
-          isDense: true,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
-          contentPadding: const EdgeInsets.symmetric(vertical: 8),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? Tooltip(
-                  message: l10n.clearSearch,
-                  child: IconButton(
-                    icon: const Icon(Icons.clear, size: 18),
-                    onPressed: _clearSearch,
-                  ),
-                )
-              : null,
         ),
       ),
     );
@@ -1370,79 +1436,43 @@ class BCChatListController extends BCChatListState
   Widget _roomCountSummary() {
     final l10n = L10n.of(context);
     final count = _filteredRooms.length;
-    final unread = _filteredRooms.where(_isUnread).length;
-    final favourites = _filteredRooms.where((r) => r.isFavourite).length;
-    final roomsCount = count == 1
-        ? l10n.chatListRoomsCountOne
-        : l10n.chatListRoomsCountMany(count);
-    final base = unread > 0
-        ? l10n.chatListRoomsUnreadSummary(count, unread)
-        : roomsCount;
-    final text = favourites > 0
-        ? '$base · ${favourites == 1 ? l10n.chatListRoomsFavouritesSuffixOne : l10n.chatListRoomsFavouritesSuffixMany(favourites)}'
-        : base;
     final total = rooms.length;
-    final globalFav = rooms.where((r) => r.isFavourite).length;
     final filtered = _filter != BCChatFilter.all || _hideEmpty;
+    // The total · unread counter lives in the AppBar title (the ONE place the
+    // goal pins it); this meta line may only carry what the title cannot say:
+    // how many rooms the active filter shows out of the total. One line, only
+    // while a filter actually narrows the list.
+    if (!filtered) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (filtered)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  l10n.chatListShowingRoomsOfTotal(count, total),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            if (unread > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  L10n.of(context).chatListUnreadFirstHint,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            if (_filter == BCChatFilter.all && globalFav > 0)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  L10n.of(context).chatListFavouritesPinnedHint,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-          ],
+        child: Text(
+          l10n.chatListShowingRoomsOfTotal(count, total),
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );
   }
 
+  /// 'just now' / '5m ago' / '3h ago' / '2d ago', in the UI's own language.
+  ///
+  /// These four used to be Dart string literals here, which is why the room
+  /// list's own snapshot carried the English "Synced just now · 05:21" on a
+  /// Russian screen — the one hardcoded string the snapshot checker reported
+  /// on this screen. The project already has localized relative-time keys
+  /// (`justNow`, `minutesAgo`, `hoursAgo`, `daysAgo`); this is now their only
+  /// caller on the chat list, and there is no English left to fall back on.
   String _relativeSyncTime(DateTime t) {
+    final l10n = L10n.of(context);
     final diff = DateTime.now().difference(t);
-    if (diff.inSeconds < 60) return 'just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return '${diff.inDays}d ago';
+    if (diff.inSeconds < 60) return l10n.justNow;
+    if (diff.inMinutes < 60) return l10n.minutesAgo(diff.inMinutes);
+    if (diff.inHours < 24) return l10n.hoursAgo(diff.inHours);
+    return l10n.daysAgo(diff.inDays);
   }
 
   String _clockTime(DateTime t) {
@@ -1451,43 +1481,59 @@ class BCChatListController extends BCChatListState
     return '$h:$m';
   }
 
+  /// The room list's ONE sync status line: when the last successful sync
+  /// happened, next to the ⟳ that means "sync now".
+  ///
+  /// It is the only place this screen says anything about syncing. A second,
+  /// always-true panel sat above it — "Synced rooms update live" — claiming a
+  /// capability rather than a fact, restating what the ⟳ and this line already
+  /// say; it is gone (see the sliver removed below).
   Widget _syncFooter(ThemeData theme) {
+    final l10n = L10n.of(context);
     final errorColor = theme.colorScheme.error;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          Icon(
+            Icons.sync,
+            size: 13,
+            color: _syncFailed
+                ? errorColor
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 4),
           if (_syncFailed)
             Tooltip(
-              message: L10n.of(context).chatListSyncFailedTapRetryTooltip,
+              message: l10n.chatListSyncFailedTapRetryTooltip,
               child: InkWell(
                 onTap: _refresh,
                 borderRadius: BorderRadius.circular(4),
                 child: Text(
-                  L10n.of(context).chatListSyncFailedTapRetryLabel,
+                  l10n.chatListSyncFailedTapRetryLabel,
                   style: TextStyle(fontSize: 12, color: errorColor),
                 ),
               ),
             )
           else
             Tooltip(
-              message: L10n.of(context).chatListLastSuccessfulSyncTooltip,
-              child: Text(
-                'Synced ${_relativeSyncTime(_lastSync!)} · ${_clockTime(_lastSync!)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.colorScheme.onSurfaceVariant,
+              message: l10n.chatListLastSuccessfulSyncTooltip,
+              child: Flexible(
+                child: Text(
+                  l10n.chatListSyncedStatusAt(
+                    _relativeSyncTime(_lastSync!),
+                    _clockTime(_lastSync!),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 16),
-            tooltip: L10n.of(context).chatListRefreshTooltip,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            onPressed: _refresh,
-          ),
         ],
       ),
     );
@@ -1499,61 +1545,58 @@ class BCChatListController extends BCChatListState
   Future<void> _switchAccount() async {
     final l10n = L10n.of(context);
     final am = AccountManager();
-                if (am.accounts.length < 2) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.chatListAddAccountsHint)),
-                  );
-                  return;
-                }
-                showModalBottomSheet(
-                  context: context,
-                  builder: (ctx) => SafeArea(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < am.accounts.length; i++)
-                          ListTile(
-                            leading: Icon(
-                              am.activeIndex == i
-                                  ? Icons.check_circle
-                                  : Icons.circle_outlined,
-                            ),
-                            title: Text(am.accounts[i].userId),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              // REQ-MISC-008 (FC #1647, "Switch account cause
-                              // null value problem"): `switchTo` used to be
-                              // fired-and-forgotten via a bare `.then(...)` with
-                              // no error path at all — a failure partway (the
-                              // old backend is disposed before the new
-                              // account's own init even starts, so a genuine
-                              // failure there can leave the app looking
-                              // logged-out/null mid-transition) became an
-                              // unhandled Future rejection instead of a visible,
-                              // recoverable error. `catchError` shows it via
-                              // this class's own ErrorHandler.showError instead
-                              // of letting it vanish; `whenComplete` always
-                              // refreshes afterward (success or failure) so the
-                              // chat list reflects whatever the backend actually
-                              // ended up in, rather than staying frozen on the
-                              // pre-switch view.
-                              am
-                                  .switchTo(i, backend: _backend)
-                                  .catchError((e) {
-                                    showError(
-                                      e,
-                                      label: 'Could not switch account',
-                                    );
-                                  })
-                                  .whenComplete(() {
-                                    if (mounted) _refresh();
-                                  });
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-                );
+    if (am.accounts.length < 2) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.chatListAddAccountsHint)));
+      return;
+    }
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < am.accounts.length; i++)
+              ListTile(
+                leading: Icon(
+                  am.activeIndex == i
+                      ? Icons.check_circle
+                      : Icons.circle_outlined,
+                ),
+                title: Text(am.accounts[i].userId),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  // REQ-MISC-008 (FC #1647, "Switch account cause
+                  // null value problem"): `switchTo` used to be
+                  // fired-and-forgotten via a bare `.then(...)` with
+                  // no error path at all — a failure partway (the
+                  // old backend is disposed before the new
+                  // account's own init even starts, so a genuine
+                  // failure there can leave the app looking
+                  // logged-out/null mid-transition) became an
+                  // unhandled Future rejection instead of a visible,
+                  // recoverable error. `catchError` shows it via
+                  // this class's own ErrorHandler.showError instead
+                  // of letting it vanish; `whenComplete` always
+                  // refreshes afterward (success or failure) so the
+                  // chat list reflects whatever the backend actually
+                  // ended up in, rather than staying frozen on the
+                  // pre-switch view.
+                  am
+                      .switchTo(i, backend: _backend)
+                      .catchError((e) {
+                        showError(e, label: 'Could not switch account');
+                      })
+                      .whenComplete(() {
+                        if (mounted) _refresh();
+                      });
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _filterChips() {
@@ -1583,16 +1626,17 @@ class BCChatListController extends BCChatListState
       BCChatFilter.archived: 'Show archived chats',
     };
     final l10n = L10n.of(context);
-    // Filter chip labels localized in the A4 l10n pass. muted/fav/archived are
-    // not in this step's list and keep the enum-name fallback below.
     final filterLabels = <BCChatFilter, String>{
-      BCChatFilter.all: l10n.chatListFilterAll,
-      BCChatFilter.unread: l10n.chatListFilterUnread,
-      BCChatFilter.invites: l10n.chatListFilterInvites,
-      BCChatFilter.spaces: l10n.chatListFilterSpaces,
+      BCChatFilter.all: l10n.all,
+      BCChatFilter.unread: l10n.unread,
+      BCChatFilter.invites: l10n.chatListInvitesTooltip,
+      BCChatFilter.spaces: l10n.chatViewSpacesTooltip,
       BCChatFilter.direct: l10n.chatListFilterDirect,
-      BCChatFilter.groups: l10n.chatListFilterGroups,
+      BCChatFilter.groups: l10n.groups,
       BCChatFilter.mentions: l10n.chatListFilterMentions,
+      BCChatFilter.fav: l10n.chatListFilterFav,
+      BCChatFilter.archived: l10n.chatListArchivedBadge,
+      BCChatFilter.muted: l10n.chatListMutedBadge,
     };
     String filterLabel(BCChatFilter x) =>
         filterLabels[x] ?? (x.name[0].toUpperCase() + x.name.substring(1));
@@ -1612,23 +1656,25 @@ class BCChatListController extends BCChatListState
         BCChatFilter.archived: Icons.archive_outlined,
       };
       final chipText = f == BCChatFilter.invites && invites > 0
-          ? 'Invites ($invites)'
+          ? l10n.chatListFilterInvitesTotal(invites)
           : f == BCChatFilter.muted && muted > 0
-          ? 'Muted ($muted)'
+          ? '${filterLabel(BCChatFilter.muted)} ($muted)'
           : f == BCChatFilter.spaces && spaces > 0
-          ? 'Spaces ($spaces)'
+          ? l10n.chatListFilterSpacesTotal(spaces)
           : f == BCChatFilter.direct && direct > 0
-          ? 'Direct ($direct)'
+          ? l10n.chatListFilterDirectTotal(direct)
           : f == BCChatFilter.groups && groups > 0
-          ? 'Groups ($groups)'
+          ? '${filterLabel(BCChatFilter.groups)} ($groups)'
           : f == BCChatFilter.archived && archived > 0
-          ? 'Archived ($archived)'
+          ? '${filterLabel(BCChatFilter.archived)} ($archived)'
           : f == BCChatFilter.all && _filter == BCChatFilter.all
           ? (unread > 0
-              ? l10n.chatListFilterAllTotalUnread(rooms.length, unread)
-              : l10n.chatListFilterAllTotal(rooms.length))
+                ? l10n.chatListFilterAllTotalUnread(rooms.length, unread)
+                : l10n.chatListFilterAllTotal(rooms.length))
           : filterLabel(f);
-      final chip = FilterChip(
+      final chip = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: FilterChip(
         label: Text(chipText),
         avatar: f == BCChatFilter.fav && fav > 0
             ? Badge(
@@ -1647,7 +1693,9 @@ class BCChatListController extends BCChatListState
           _filter = f;
           unawaited(_app.setRoomListFilter(f.name));
         }),
-        visualDensity: VisualDensity.compact,
+        visualDensity: VisualDensity.standard,
+        materialTapTargetSize: MaterialTapTargetSize.padded,
+      ),
       );
       return Padding(
         padding: const EdgeInsets.only(right: 6),
@@ -1669,13 +1717,17 @@ class BCChatListController extends BCChatListState
         padding: const EdgeInsets.only(right: 6),
         child: Tooltip(
           message: L10n.of(context).chatListHideEmptyTooltip,
+          child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: FilterChip(
             label: Text(L10n.of(context).chatListHideEmptyLabel),
             avatar: const Icon(Icons.vertical_align_bottom, size: 16),
             selected: _hideEmpty,
             onSelected: (v) => setState(() => _hideEmpty = v),
-            visualDensity: VisualDensity.compact,
+            visualDensity: VisualDensity.standard,
+            materialTapTargetSize: MaterialTapTargetSize.padded,
           ),
+        ),
         ),
       ),
     );
@@ -1686,15 +1738,19 @@ class BCChatListController extends BCChatListState
         padding: const EdgeInsets.only(right: 6),
         child: Tooltip(
           message: L10n.of(context).chatListManualOrderTooltip,
-          child: FilterChip(
-            label: Text(L10n.of(context).chatListManualOrderLabel),
-            avatar: const Icon(Icons.drag_indicator, size: 16),
-            selected: _manualOrder,
-            onSelected: (v) => setState(() {
-              _manualOrder = v;
-              unawaited(_app.setManualOrder(v));
-            }),
-            visualDensity: VisualDensity.compact,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: FilterChip(
+              label: Text(L10n.of(context).chatListManualOrderLabel),
+              avatar: const Icon(Icons.drag_indicator, size: 16),
+              selected: _manualOrder,
+              onSelected: (v) => setState(() {
+                _manualOrder = v;
+                unawaited(_app.setManualOrder(v));
+              }),
+              visualDensity: VisualDensity.standard,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+            ),
           ),
         ),
       ),
@@ -1707,13 +1763,17 @@ class BCChatListController extends BCChatListState
           padding: const EdgeInsets.only(right: 6),
           child: Tooltip(
             message: 'Show only rooms in "$folder"',
-            child: FilterChip(
-              label: Text(folder),
-              avatar: const Icon(Icons.folder, size: 16),
-              selected: selected,
-              onSelected: (v) =>
-                  setState(() => _folderFilter = v ? folder : null),
-              visualDensity: VisualDensity.compact,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: FilterChip(
+                label: Text(folder),
+                avatar: const Icon(Icons.folder, size: 16),
+                selected: selected,
+                onSelected: (v) =>
+                    setState(() => _folderFilter = v ? folder : null),
+                visualDensity: VisualDensity.standard,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+              ),
             ),
           ),
         ),
@@ -1741,7 +1801,8 @@ class BCChatListController extends BCChatListState
                 unawaited(_app.setManualOrder(false));
               }),
               style: TextButton.styleFrom(
-                visualDensity: VisualDensity.compact,
+                visualDensity: VisualDensity.standard,
+                tapTargetSize: MaterialTapTargetSize.padded,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: Size.zero,
               ),
@@ -1808,11 +1869,7 @@ class BCChatListController extends BCChatListState
     // chip in it is real and addressable.
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      child: Wrap(
-        spacing: 0,
-        runSpacing: 4,
-        children: chips,
-      ),
+      child: Wrap(spacing: 0, runSpacing: 4, children: chips),
     );
   }
 
@@ -2036,9 +2093,24 @@ class BCChatListController extends BCChatListState
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 16),
-            FilledButton.tonal(
-              onPressed: _joinRoom,
-              child: Text(L10n.of(context).chatListJoinRoomButton),
+            // The empty list's primary action was measured at 347.4x6.5: the
+            // button's own rect is full height, but the inner scroll viewport
+            // clips it to a sliver at the box's bottom edge. Give the control
+            // its own named node with a 48dp minimum (the same shape as the
+            // refresh/scroll-top fixes) so it is addressable by label and its
+            // target is never the clipped sliver.
+            Semantics(
+              button: true,
+              label: L10n.of(context).chatListJoinRoomButton,
+              excludeSemantics: true,
+              onTap: _joinRoom,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: FilledButton.tonal(
+                  onPressed: _joinRoom,
+                  child: Text(L10n.of(context).chatListJoinRoomButton),
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
@@ -2183,8 +2255,12 @@ class BCChatListController extends BCChatListState
             setState(() {});
             return KeyEventResult.handled;
           }
-          if (mounted) _logout();
-          return KeyEventResult.handled;
+          // REQ-CHAT-068: Escape must not trigger logout as a side effect. Logout is
+          // an explicit user action (chat list menu / settings), so an
+          // ambient Escape — including any key event that arrives while the
+          // outer Focus node is auto-focused at startup — must not open the
+          // confirmation dialog on top of the room list.
+          return KeyEventResult.ignored;
         }
         if (HardwareKeyboard.instance.isControlPressed) {
           switch (event.logicalKey) {
@@ -2202,6 +2278,11 @@ class BCChatListController extends BCChatListState
                 if (mounted) _createDm();
               }
               return KeyEventResult.handled;
+            case LogicalKeyboardKey.keyS:
+              if (HardwareKeyboard.instance.isShiftPressed) {
+                if (mounted) context.push('/bc/settings');
+                return KeyEventResult.handled;
+              }
             default:
           }
         }
@@ -2225,102 +2306,100 @@ class BCChatListController extends BCChatListState
           titleSpacing: MediaQuery.sizeOf(context).width > 800 ? 12.0 : null,
           title: Padding(
             padding: EdgeInsets.only(
-                left: _listColumnLeftInset(MediaQuery.sizeOf(context).width)),
-            child: Semantics(header: true, child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // REQ-ROOM-018: a bare, unbounded `Text` here — the room count can
-              // grow arbitrarily long ("... total · ... unread") — is a real
-              // RenderFlex-overflow risk once the trailing action icons (switch
-              // account, mark-all-read, invites, room-options menu) leave only a
-              // narrow title slot, e.g. on a rotated narrow-landscape phone.
-              // Found the same way as the two footer-row fixes below: this is
-              // the first time any test has ever actually built this REAL
-              // AppBar (the live-backend login gate always blocked it before —
-              // see chat_list_di_seam_test.dart). `Flexible` + ellipsis lets the
-              // title shrink/truncate instead of overflowing regardless of
-              // exactly how long the count text or how narrow the title slot
-              // ends up being.
-              Flexible(
-                child: Tooltip(
-                  message: l10n.chatListYourConversationsTooltip,
-                  child: Text(
-                    _unreadCount > 0
-                        ? l10n.chatListChatsTotalUnread(
-                            l10n.chats, rooms.length, _unreadCount)
-                        : l10n.chatListChatsTotal(l10n.chats, rooms.length),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              if (_unreadCount > 0) ...[
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: '$_unreadCount unread chats',
-                  child: Badge(
-                    label: Text('$_unreadCount'),
-                    isLabelVisible: true,
+              left: _listColumnLeftInset(MediaQuery.sizeOf(context).width),
+            ),
+            child: Semantics(
+              header: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // REQ-ROOM-018: a bare, unbounded `Text` here — the room count can
+                  // grow arbitrarily long ("... total · ... unread") — is a real
+                  // RenderFlex-overflow risk once the trailing action icons (switch
+                  // account, mark-all-read, invites, room-options menu) leave only a
+                  // narrow title slot, e.g. on a rotated narrow-landscape phone.
+                  // Found the same way as the two footer-row fixes below: this is
+                  // the first time any test has ever actually built this REAL
+                  // AppBar (the live-backend login gate always blocked it before —
+                  // see chat_list_di_seam_test.dart). `Flexible` + ellipsis lets the
+                  // title shrink/truncate instead of overflowing regardless of
+                  // exactly how long the count text or how narrow the title slot
+                  // ends up being.
+                  Flexible(
                     child: Tooltip(
-                      message: l10n.chatListUnreadRoomsCountTooltip,
-                      child: const Icon(Icons.mark_email_unread, size: 16),
+                      message: l10n.chatListYourConversationsTooltip,
+                      child: Text(
+                        _filter == BCChatFilter.all
+                            ? (_unreadCount > 0
+                                ? l10n.chatListChatsTotalUnread(
+                                    l10n.chats,
+                                    rooms.length,
+                                    _unreadCount,
+                                  )
+                                : l10n.chatListChatsTotal(
+                                    l10n.chats,
+                                    rooms.length,
+                                  ))
+                            : '${_unreadCount > 0 ? l10n.chatListChatsTotalUnread(l10n.chats, rooms.length, _unreadCount) : l10n.chatListChatsTotal(l10n.chats, rooms.length)} · ${_filterDisplayName(l10n, _filter)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
-                ),
-              ],
-              // `widget.rooms == null` (the DI seam's default/production path,
-              // see BCChatList's own doc comment): a test-injected room list has
-              // no real backend sync loop running behind it at all (initState
-              // deliberately never calls `_refresh()` for one — see the matching
-              // comment there), so an indeterminate "still syncing" spinner
-              // would be actively misleading there, not just decorative. It
-              // also happens to be exactly the kind of perpetually-animating
-              // widget `WidgetTester.pumpAndSettle()` can never observe going
-              // quiet — suppressing it for the seam's own path is what lets a
-              // widget test using this seam reach a stable, assertable frame at
-              // all, on top of being the more accurate thing to show.
-              // The indicator is for a sync IN FLIGHT, and nothing else.
-              //
-              // It used to be gated on `widget.rooms == null && !_initialLoading
-              // && _syncError == null`, which in the production path is simply
-              // "always". Measured on a real desktop run: this spinner turned
-              // for more than three minutes on a screen whose own footer read
-              // "Synced just now" -- an indeterminate "still syncing" claim
-              // about a sync that had already finished, and a permanently
-              // animating widget that no screenshot could ever catch at rest.
-              //
-              // It is bound now to `_syncing`, which this screen raises around
-              // a refresh it started itself and lowers when that refresh
-              // returns. A test-injected room list never starts one, so the DI
-              // seam still sees no spinner -- the same outcome as before, now
-              // true by construction rather than by a special case.
-              if (_syncing && _syncError == null) ...[
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: l10n.chatListSyncingTooltip,
-                  child: SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.5,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  // `widget.rooms == null` (the DI seam's default/production path,
+                  // see BCChatList's own doc comment): a test-injected room list has
+                  // no real backend sync loop running behind it at all (initState
+                  // deliberately never calls `_refresh()` for one — see the matching
+                  // comment there), so an indeterminate "still syncing" spinner
+                  // would be actively misleading there, not just decorative. It
+                  // also happens to be exactly the kind of perpetually-animating
+                  // widget `WidgetTester.pumpAndSettle()` can never observe going
+                  // quiet — suppressing it for the seam's own path is what lets a
+                  // widget test using this seam reach a stable, assertable frame at
+                  // all, on top of being the more accurate thing to show.
+                  // The indicator is for a sync IN FLIGHT, and nothing else.
+                  //
+                  // It used to be gated on `widget.rooms == null && !_initialLoading
+                  // && _syncError == null`, which in the production path is simply
+                  // "always". Measured on a real desktop run: this spinner turned
+                  // for more than three minutes on a screen whose own footer read
+                  // "Synced just now" -- an indeterminate "still syncing" claim
+                  // about a sync that had already finished, and a permanently
+                  // animating widget that no screenshot could ever catch at rest.
+                  //
+                  // It is bound now to `_syncing`, which this screen raises around
+                  // a refresh it started itself and lowers when that refresh
+                  // returns. A test-injected room list never starts one, so the DI
+                  // seam still sees no spinner -- the same outcome as before, now
+                  // true by construction rather than by a special case.
+                  if (_syncing && _syncError == null) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: l10n.chatListSyncingTooltip,
+                      child: SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.5,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ],
-              if (_syncError != null) ...[
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: _syncError,
-                  child: const Icon(
-                    Icons.cloud_off,
-                    size: 16,
-                    color: Colors.orange,
-                  ),
-                ),
-              ],
-            ],
-          )),
+                  ],
+                  if (_syncError != null) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: _syncError,
+                      child: const Icon(
+                        Icons.cloud_off,
+                        size: 16,
+                        color: Colors.orange,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
           actions: [
             if (_hasUnreadRooms) ...[
@@ -2591,89 +2670,11 @@ class BCChatListController extends BCChatListState
                         controller: scrollController,
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Tooltip(
-                                  message:
-                                      l10n.chatListYourConversationsTooltip,
-                                  child: Text(
-                                    l10n.chatListFindOpenChatsHint,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                           SliverToBoxAdapter(child: _searchBar()),
-                          // REQ-CHAT-016/REQ-MISC-018: only makes sense against the
-                          // unfiltered chat list — hidden during a search or while
-                          // viewing spaces/mentions/muted, same as the hint texts
-                          // below. StoriesBar renders nothing itself when
-                          // storiesEnabled (FC #287) is off, so no separate gate is
-                          // needed here for that.
-                          if (_searchQuery.isEmpty &&
-                              _filter == BCChatFilter.all)
-                            SliverToBoxAdapter(
-                              child: StoriesBar(onAddStory: _openStoryComposer),
-                            ),
-                          if (_searchQuery.isEmpty)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  2,
-                                  12,
-                                  0,
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    l10n.chatListSearchHint,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                           if (_searchQuery.isEmpty)
                             SliverToBoxAdapter(child: _filterChips()),
                           if (_searchQuery.isEmpty)
                             SliverToBoxAdapter(child: _roomCountSummary()),
-                          if (_searchQuery.isEmpty && _unreadCount > 0)
-                            SliverToBoxAdapter(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  2,
-                                  12,
-                                  0,
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    l10n.chatListUnreadMarkedBelowHint,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
                           if (_filter == BCChatFilter.spaces)
                             SliverToBoxAdapter(
                               child: Padding(
@@ -2705,7 +2706,10 @@ class BCChatListController extends BCChatListState
                                               : Icons.expand_less,
                                           size: 20,
                                         ),
-                                        visualDensity: VisualDensity.compact,
+                                        visualDensity: VisualDensity.standard,
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize: MaterialTapTargetSize.padded,
+                                        ),
                                         onPressed: () =>
                                             _app.setSpacesSectionCollapsed(
                                               !_app.spacesSectionCollapsed,
@@ -2829,53 +2833,16 @@ class BCChatListController extends BCChatListState
                           // each message's own encryption indicator (REQ-E2EE-004)
                           // already tell the truth about that specific room,
                           // making a list-wide banner redundant even when true.
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 4,
-                              ),
-                              child: Tooltip(
-                                message: l10n.chatListRealtimeSyncTooltip,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.sync,
-                                      size: 13,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    // REQ-ROOM-018: a bare `Text` here (no width control at
-                                    // all) is a real RenderFlex-overflow risk on a narrow
-                                    // screen — caught by chat_list_di_seam_test.dart
-                                    // actually rendering this REAL widget end to end for
-                                    // the first time (a live-backend gate had always
-                                    // blocked every previous test from reaching it). Same
-                                    // class of "genuinely distorted layout" bug, and same
-                                    // kind of defensive fix, as the SingleChildScrollView
-                                    // wrap already applied to this requirement's empty-state
-                                    // boxes above: `Flexible` + ellipsis lets this row
-                                    // shrink/truncate instead of overflowing regardless of
-                                    // exactly how wide this text renders.
-                                    Flexible(
-                                      child: Text(
-                                        l10n.chatListSyncedLiveLabel,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: theme
-                                              .colorScheme
-                                              .onSurfaceVariant,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                          //
+                          // The panel that stood here said "Synced rooms
+                          // update live" — a permanent, always-true claim
+                          // about a capability, in the same muted footer voice
+                          // as the real status line right below it. Two texts
+                          // about syncing, side by side, and the one that
+                          // carried no information was the one that never
+                          // went away. The ⟳ moved into [_syncFooter], so the
+                          // row the user reads now is the row that says when
+                          // the last sync actually happened.
                           if (_lastSync != null || _syncFailed)
                             SliverToBoxAdapter(child: _syncFooter(theme)),
                         ],
@@ -2885,14 +2852,31 @@ class BCChatListController extends BCChatListState
                 ),
         ),
         floatingActionButton: _showScrollTop
-            ? FloatingActionButton.small(
+            // REQ-THEME-037: the FAB was announced only through its tooltip
+            // (NAMED ONLY BY TOOLTIP, plus an unlabeled inner actionable in
+            // settings/timeline captures) -- same shape as the switch-account
+            // button: the name goes on this control's OWN node,
+            // `excludeSemantics: true` drops the FAB's nodes, and this wrapper
+            // is the only node -- named, and carrying the tap action itself.
+            ? Semantics(
+                button: true,
+                label: l10n.chatListScrollToTopTooltip,
                 tooltip: l10n.chatListScrollToTopTooltip,
-                onPressed: () => scrollController.animateTo(
+                excludeSemantics: true,
+                onTap: () => scrollController.animateTo(
                   0,
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOut,
                 ),
-                child: const Icon(Icons.keyboard_arrow_up),
+                child: FloatingActionButton.small(
+                  tooltip: l10n.chatListScrollToTopTooltip,
+                  onPressed: () => scrollController.animateTo(
+                    0,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOut,
+                  ),
+                  child: const Icon(Icons.keyboard_arrow_up),
+                ),
               )
             : null,
       ),

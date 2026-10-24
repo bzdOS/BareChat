@@ -18,22 +18,40 @@ class SpaceUseCase {
 
   /// Create a new space (a room with `creation_content.type: "m.space"`).
   /// REQ-ROOM-001.
-  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) =>
-      _backend.createSpace(name: name, topic: topic, inviteUserIds: inviteUserIds);
+  Future<String?> createSpace({
+    String? name,
+    String? topic,
+    List<String>? inviteUserIds,
+  }) => _backend.createSpace(
+    name: name,
+    topic: topic,
+    inviteUserIds: inviteUserIds,
+  );
 
   /// The full `m.space.child` list for a space, with `via`/`suggested`/
   /// `order` — REQ-ROOM-002/007/013.
-  Future<List<BCSpaceChild>> getChildren(String spaceId) => _backend.getSpaceChildren(spaceId);
+  Future<List<BCSpaceChild>> getChildren(String spaceId) =>
+      _backend.getSpaceChildren(spaceId);
 
   /// Add (or update — e.g. toggle `suggested`) [childRoomId] as a child of
   /// [spaceId]. Rejects a space being added as a child of itself before even
   /// reaching the FFI call, so the error is instant (REQ-ROOM-001); the Rust
   /// side enforces the same check authoritatively regardless of call site.
-  Future<void> addChild(String spaceId, String childRoomId, {bool suggested = false, String? order}) async {
+  Future<void> addChild(
+    String spaceId,
+    String childRoomId, {
+    bool suggested = false,
+    String? order,
+  }) async {
     if (spaceId == childRoomId) {
       throw ArgumentError('A space cannot be added as a child of itself.');
     }
-    return _backend.addSpaceChild(spaceId, childRoomId, suggested: suggested, order: order);
+    return _backend.addSpaceChild(
+      spaceId,
+      childRoomId,
+      suggested: suggested,
+      order: order,
+    );
   }
 
   /// Remove a room from a space (REQ-ROOM-004). The room itself is

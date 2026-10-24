@@ -87,7 +87,8 @@ class CallUseCase {
   /// constructor call working — just returning the same instance every
   /// time — avoids touching those call sites.
   static CallUseCase? _instance;
-  factory CallUseCase(MatrixBackend backend) => _instance ??= CallUseCase._(backend);
+  factory CallUseCase(MatrixBackend backend) =>
+      _instance ??= CallUseCase._(backend);
 
   CallUseCase._(this._backend);
 
@@ -110,12 +111,21 @@ class CallUseCase {
   final Map<String, List<RTCIceCandidate>> _pendingCandidates = {};
   final Map<String, BCCallSignal> _pendingInvites = {};
 
+  /// Test-only seam so unit tests can force the audio-device probe to report
+  /// no devices without depending on a headless media runtime. Production
+  /// leaves this null and uses [flutter_webrtc]'s
+  /// `navigator.mediaDevices.enumerateDevices()`.
+  @visibleForTesting
+  static Future<List<dynamic>> Function()? audioDevicesProbe;
+
   /// Real remote-party media, for [BCCallScreen] to render (video calls) or
   /// just leave attached (audio auto-plays once a stream is connected to a
   /// live peer connection — no separate "renderer" needed for audio-only).
   final ValueNotifier<MediaStream?> remoteStream = ValueNotifier(null);
   final ValueNotifier<MediaStream?> localStream = ValueNotifier(null);
-  final ValueNotifier<CallLifecycle> lifecycle = ValueNotifier(CallLifecycle.idle);
+  final ValueNotifier<CallLifecycle> lifecycle = ValueNotifier(
+    CallLifecycle.idle,
+  );
 
   /// Fired when a fresh, still-live `m.call.invite` from someone else
   /// arrives — wired (in `main.dart`) to navigate to
@@ -145,14 +155,17 @@ class CallUseCase {
   /// this after (re-)initializing the backend).
   Future<void> init() async {
     await _signalSub?.cancel();
-    _signalSub = BareChatBackend().onCallSignal.listen(_handleSignal, onError: (Object e) {
-      // A dropped call-signal stream previously left no trace at all — a
-      // maintainer investigating "calls stopped ringing/connecting after
-      // some time" would have nothing to go on. This never surfaces to the
-      // user directly: an incoming invite simply wouldn't arrive, which is
-      // indistinguishable (from the UI) from no call happening.
-      debugPrint('CallUseCase: onCallSignal stream error: $e');
-    });
+    _signalSub = BareChatBackend().onCallSignal.listen(
+      _handleSignal,
+      onError: (Object e) {
+        // A dropped call-signal stream previously left no trace at all — a
+        // maintainer investigating "calls stopped ringing/connecting after
+        // some time" would have nothing to go on. This never surfaces to the
+        // user directly: an incoming invite simply wouldn't arrive, which is
+        // indistinguishable (from the UI) from no call happening.
+        debugPrint('CallUseCase: onCallSignal stream error: $e');
+      },
+    );
   }
 
   /// REQ-CALL-003: ICE server configuration — a public STUN server plus,
@@ -185,15 +198,26 @@ class CallUseCase {
     });
     pc.onIceCandidate = (RTCIceCandidate candidate) {
       final call = _activeCall;
-      if (call == null || candidate.candidate == null || candidate.candidate!.isEmpty) return;
-      unawaited(_live.sendCallEvent(call.roomId, 'm.call.candidates', jsonEncode({
-        'call_id': call.callId,
-        'version': '1',
-        'candidates': [candidate.toMap()],
-      })).catchError((Object e) {
-        debugPrint('CallUseCase: failed to send candidate: $e');
-        return null;
-      }));
+      if (call == null ||
+          candidate.candidate == null ||
+          candidate.candidate!.isEmpty)
+        return;
+      unawaited(
+        _live
+            .sendCallEvent(
+              call.roomId,
+              'm.call.candidates',
+              jsonEncode({
+                'call_id': call.callId,
+                'version': '1',
+                'candidates': [candidate.toMap()],
+              }),
+            )
+            .catchError((Object e) {
+              debugPrint('CallUseCase: failed to send candidate: $e');
+              return null;
+            }),
+      );
     };
     pc.onTrack = (RTCTrackEvent event) {
       if (event.streams.isNotEmpty) remoteStream.value = event.streams.first;
@@ -229,73 +253,122 @@ class CallUseCase {
     final callId = _generateCallId();
     _activeCall = MatrixCall(roomId: roomId, callId: callId, video: video);
     lifecycle.value = CallLifecycle.connecting;
+    try {
+      // Guard before touching native audio code: if this machine has no audio
+      // capture device, flutter_webRTC can crash the whole process inside
+      // the native ADM initialisation (media/engine/adm_helpers.cc:
+      // "Check failed 0==adm->Init"). Surface the absence as a normal
+      // exception instead of a crash.
+      final devices = audioDevicesProbe != null
+          ? await audioDevicesProbe!()
+          : await navigator.mediaDevices.enumerateDevices();
+      final hasAudioInput =
+          devices.any((device) => device.kind == 'audioinput');
+      if (!hasAudioInput) {
+        throw StateError('no audio input device available');
+      }
+      final pc = _pc = await _newPeerConnection();
+      final stream = _localStream = await _getLocalMedia(video: video);
+      for (final track in stream.getTracks()) {
+        await pc.addTrack(track, stream);
+      }
 
-    final pc = _pc = await _newPeerConnection();
-    final stream = _localStream = await _getLocalMedia(video: video);
-    for (final track in stream.getTracks()) {
-      await pc.addTrack(track, stream);
+      final offer = await pc.createOffer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': video,
+      });
+      await pc.setLocalDescription(offer);
+
+      await _live.sendCallEvent(
+        roomId,
+        'm.call.invite',
+        jsonEncode({
+          'call_id': callId,
+          'version': '1',
+          'lifetime': 60000,
+          // Not a standard Matrix field, but harmless/ignored by clients that
+          // don't know it — lets our own callee skip SDP-sniffing to tell a
+          // voice call from a video one before the user answers.
+          'video': video,
+          'offer': {'type': offer.type, 'sdp': offer.sdp},
+        }),
+      );
+    } catch (e) {
+      // Never leave a half-started call behind; callers see the failure as
+      // an exception / idle lifecycle rather than an isolated native crash.
+      await _teardown();
+      lifecycle.value = CallLifecycle.idle;
+      debugPrint('CallUseCase.startCall failed: $e');
+      rethrow;
     }
-
-    final offer = await pc.createOffer({
-      'offerToReceiveAudio': true,
-      'offerToReceiveVideo': video,
-    });
-    await pc.setLocalDescription(offer);
-
-    await _live.sendCallEvent(roomId, 'm.call.invite', jsonEncode({
-      'call_id': callId,
-      'version': '1',
-      'lifetime': 60000,
-      // Not a standard Matrix field, but harmless/ignored by clients that
-      // don't know it — lets our own callee skip SDP-sniffing to tell a
-      // voice call from a video one before the user answers.
-      'video': video,
-      'offer': {'type': offer.type, 'sdp': offer.sdp},
-    }));
   }
 
   /// purpose: Answer an incoming call — sets the caller's offer as the
   /// remote description, creates a real SDP answer, sends `m.call.answer`.
-  Future<void> answerCall(String roomId, String callId, {bool video = false}) async {
+  Future<void> answerCall(
+    String roomId,
+    String callId, {
+    bool video = false,
+  }) async {
     final invite = _pendingInvites.remove(callId);
     await _teardown();
     _activeCall = MatrixCall(roomId: roomId, callId: callId, video: video);
     lifecycle.value = CallLifecycle.connecting;
 
-    final pc = _pc = await _newPeerConnection();
-    final stream = _localStream = await _getLocalMedia(video: video);
-    for (final track in stream.getTracks()) {
-      await pc.addTrack(track, stream);
+    try {
+      final devices = audioDevicesProbe != null
+          ? await audioDevicesProbe!()
+          : await navigator.mediaDevices.enumerateDevices();
+      if (!devices.any((device) => device.kind == 'audioinput')) {
+        throw StateError('no audio input device available');
+      }
+      final pc = _pc = await _newPeerConnection();
+      final stream = _localStream = await _getLocalMedia(video: video);
+      for (final track in stream.getTracks()) {
+        await pc.addTrack(track, stream);
+      }
+
+      final offer = invite?.content['offer'];
+      if (offer is Map) {
+        await pc.setRemoteDescription(
+          RTCSessionDescription(
+            offer['sdp']?.toString(),
+            offer['type']?.toString() ?? 'offer',
+          ),
+        );
+        _remoteDescriptionSet = true;
+        await _flushPendingCandidates(callId);
+      }
+
+      final answer = await pc.createAnswer({
+        'offerToReceiveAudio': true,
+        'offerToReceiveVideo': video,
+      });
+      await pc.setLocalDescription(answer);
+
+      await _live.sendCallEvent(
+        roomId,
+        'm.call.answer',
+        jsonEncode({
+          'call_id': callId,
+          'version': '1',
+          'answer': {'type': answer.type, 'sdp': answer.sdp},
+        }),
+      );
+      lifecycle.value = CallLifecycle.active;
+    } catch (e) {
+      await _teardown();
+      lifecycle.value = CallLifecycle.idle;
+      debugPrint('CallUseCase.answerCall failed: $e');
+      rethrow;
     }
-
-    final offer = invite?.content['offer'];
-    if (offer is Map) {
-      await pc.setRemoteDescription(RTCSessionDescription(
-        offer['sdp']?.toString(),
-        offer['type']?.toString() ?? 'offer',
-      ));
-      _remoteDescriptionSet = true;
-      await _flushPendingCandidates(callId);
-    }
-
-    final answer = await pc.createAnswer({
-      'offerToReceiveAudio': true,
-      'offerToReceiveVideo': video,
-    });
-    await pc.setLocalDescription(answer);
-
-    await _live.sendCallEvent(roomId, 'm.call.answer', jsonEncode({
-      'call_id': callId,
-      'version': '1',
-      'answer': {'type': answer.type, 'sdp': answer.sdp},
-    }));
-    lifecycle.value = CallLifecycle.active;
   }
 
   /// purpose: Mute/unmute the local microphone — flips the real audio
   /// track's `enabled` flag (no renegotiation needed).
   void setMuted(bool muted) {
-    for (final t in _localStream?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
+    for (final t
+        in _localStream?.getAudioTracks() ?? const <MediaStreamTrack>[]) {
       t.enabled = !muted;
     }
   }
@@ -303,7 +376,8 @@ class CallUseCase {
   /// purpose: Turn the local camera on/off — flips the real video track's
   /// `enabled` flag. No-op if this call never requested a video track.
   void setCameraEnabled(bool enabled) {
-    for (final t in _localStream?.getVideoTracks() ?? const <MediaStreamTrack>[]) {
+    for (final t
+        in _localStream?.getVideoTracks() ?? const <MediaStreamTrack>[]) {
       t.enabled = enabled;
     }
   }
@@ -325,18 +399,19 @@ class CallUseCase {
   /// to call this (active voice call + earpiece routing), same split of
   /// responsibility as [setSpeakerphoneOn] above; this is just the thin
   /// platform-reaching half.
-  Future<void> setProximityWakeLockActive(bool active) => ProximityWakeLock.setActive(active);
+  Future<void> setProximityWakeLockActive(bool active) =>
+      ProximityWakeLock.setActive(active);
 
   /// purpose: Hang up the active call, notifying the other party.
   Future<void> hangUp({String reason = 'user_hangup'}) async {
     final call = _activeCall;
     if (call == null) return;
     try {
-      await _live.sendCallEvent(call.roomId, 'm.call.hangup', jsonEncode({
-        'call_id': call.callId,
-        'version': '1',
-        'reason': reason,
-      }));
+      await _live.sendCallEvent(
+        call.roomId,
+        'm.call.hangup',
+        jsonEncode({'call_id': call.callId, 'version': '1', 'reason': reason}),
+      );
     } catch (e) {
       debugPrint('CallUseCase: failed to send hangup: $e');
     }
@@ -355,11 +430,11 @@ class CallUseCase {
       lifecycle.value = CallLifecycle.idle;
     }
     try {
-      await _live.sendCallEvent(roomId, 'm.call.hangup', jsonEncode({
-        'call_id': callId,
-        'version': '1',
-        'reason': 'reject',
-      }));
+      await _live.sendCallEvent(
+        roomId,
+        'm.call.hangup',
+        jsonEncode({'call_id': callId, 'version': '1', 'reason': 'reject'}),
+      );
     } catch (e) {
       debugPrint('CallUseCase: failed to send decline: $e');
     }
@@ -405,12 +480,14 @@ class CallUseCase {
     final video = sig.content['video'] == true;
     _pendingInvites[sig.callId] = sig;
     lifecycle.value = CallLifecycle.ringing;
-    onIncomingCall?.call(IncomingCall(
-      roomId: sig.roomId,
-      callId: sig.callId,
-      video: video,
-      callerId: sig.senderId,
-    ));
+    onIncomingCall?.call(
+      IncomingCall(
+        roomId: sig.roomId,
+        callId: sig.callId,
+        video: video,
+        callerId: sig.senderId,
+      ),
+    );
   }
 
   Future<void> _handleAnswer(BCCallSignal sig) async {
@@ -419,10 +496,12 @@ class CallUseCase {
     if (call == null || pc == null || call.callId != sig.callId) return;
     final answer = sig.content['answer'];
     if (answer is! Map) return;
-    await pc.setRemoteDescription(RTCSessionDescription(
-      answer['sdp']?.toString(),
-      answer['type']?.toString() ?? 'answer',
-    ));
+    await pc.setRemoteDescription(
+      RTCSessionDescription(
+        answer['sdp']?.toString(),
+        answer['type']?.toString() ?? 'answer',
+      ),
+    );
     _remoteDescriptionSet = true;
     await _flushPendingCandidates(sig.callId);
     lifecycle.value = CallLifecycle.active;
@@ -431,18 +510,24 @@ class CallUseCase {
   Future<void> _handleCandidates(BCCallSignal sig) async {
     final raw = sig.content['candidates'];
     if (raw is! List) return;
-    final candidates = raw.whereType<Map>().map((c) => RTCIceCandidate(
-          c['candidate']?.toString(),
-          c['sdpMid']?.toString(),
-          (c['sdpMLineIndex'] as num?)?.toInt(),
-        )).toList();
+    final candidates = raw
+        .whereType<Map>()
+        .map(
+          (c) => RTCIceCandidate(
+            c['candidate']?.toString(),
+            c['sdpMid']?.toString(),
+            (c['sdpMLineIndex'] as num?)?.toInt(),
+          ),
+        )
+        .toList();
     _pendingCandidates.putIfAbsent(sig.callId, () => []).addAll(candidates);
     await _flushPendingCandidates(sig.callId);
   }
 
   Future<void> _flushPendingCandidates(String callId) async {
     final pc = _pc;
-    if (pc == null || _activeCall?.callId != callId || !_remoteDescriptionSet) return;
+    if (pc == null || _activeCall?.callId != callId || !_remoteDescriptionSet)
+      return;
     final queued = _pendingCandidates.remove(callId);
     if (queued == null) return;
     for (final c in queued) {

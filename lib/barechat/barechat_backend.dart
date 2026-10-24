@@ -50,7 +50,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// [BareChatBackend.mediaAuthHeaders], threaded into `Image.network`/
 /// `NetworkImage` wherever a `resolveMxc`-produced URL is actually
 /// rendered (BCMediaImage, BCAvatar).
-String resolveMxcUrl(String mxcUrl, {required String? homeserver, required String? userId}) {
+String resolveMxcUrl(
+  String mxcUrl, {
+  required String? homeserver,
+  required String? userId,
+}) {
   if (!mxcUrl.startsWith('mxc://')) return mxcUrl;
   final parts = mxcUrl.replaceFirst('mxc://', '').split('/');
   if (parts.length < 2) return mxcUrl;
@@ -80,7 +84,11 @@ class BareChatBackend extends ChangeNotifier {
     _instance._backend = mock;
     _instance._dbPath = null;
     // Initialize use cases with the mock backend
-    _instance._sync = SyncUseCase(mock, resolveMxc: (mxc) => '', onNotificationResponse: null);
+    _instance._sync = SyncUseCase(
+      mock,
+      resolveMxc: (mxc) => '',
+      onNotificationResponse: null,
+    );
     _instance._auth = AuthUseCase(mock);
     _instance._room = RoomUseCase(mock);
     _instance._space = SpaceUseCase(mock);
@@ -118,7 +126,8 @@ class BareChatBackend extends ChangeNotifier {
   void Function(NotificationResponse)? notificationResponseHandler;
 
   MatrixBackend get backend => _backend!;
-  bool get isAvailable => _backend is RustSdkBackend && (_backend as RustSdkBackend).isAvailable;
+  bool get isAvailable =>
+      _backend is RustSdkBackend && (_backend as RustSdkBackend).isAvailable;
   bool get isInitialized => _backend != null;
   bool get isLoggedIn => _auth.isLoggedIn;
   String? get userId => _auth.userId;
@@ -129,6 +138,7 @@ class BareChatBackend extends ChangeNotifier {
 
   Stream<BCSyncResult> get onSync => _sync.onSync;
   Stream<String> get onSyncError => _sync.onSyncError;
+
   /// REQ-CALL-002/003: real Matrix VoIP call-signaling events
   /// (m.call.invite/answer/candidates/hangup/reject) surfaced from the sync
   /// loop, for [CallUseCase] to drive incoming-call detection and active
@@ -212,8 +222,13 @@ class BareChatBackend extends ChangeNotifier {
 
   StoreKeyService get _storeKeys => storeKeys;
 
-  static void enableTestMode() { _testMode = true; }
-  static void disableTestMode() { _testMode = false; }
+  static void enableTestMode() {
+    _testMode = true;
+  }
+
+  static void disableTestMode() {
+    _testMode = false;
+  }
 
   Future<void> init({String? dbPath}) async {
     if (_backend != null) {
@@ -240,7 +255,11 @@ class BareChatBackend extends ChangeNotifier {
     // already-registered real callback with null. See
     // [notificationResponseHandler]'s and
     // [SyncUseCase.initNotifications]'s doc comments.
-    _sync = SyncUseCase(_backend!, resolveMxc: resolveMxc, onNotificationResponse: notificationResponseHandler);
+    _sync = SyncUseCase(
+      _backend!,
+      resolveMxc: resolveMxc,
+      onNotificationResponse: notificationResponseHandler,
+    );
     _auth = AuthUseCase(_backend!);
     if (!_testMode) {
       await _restoreHomeserverForRestoredSession(dbPath);
@@ -278,8 +297,13 @@ class BareChatBackend extends ChangeNotifier {
     if (_auth.homeserver != null && _auth.homeserver!.isNotEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final records = prefs.getStringList(kAccountRecordsPrefKey) ?? const <String>[];
-      final restored = persistedHomeserverFor(records, dbPath: dbPath, userId: _auth.userId);
+      final records =
+          prefs.getStringList(kAccountRecordsPrefKey) ?? const <String>[];
+      final restored = persistedHomeserverFor(
+        records,
+        dbPath: dbPath,
+        userId: _auth.userId,
+      );
       if (restored != null && restored.isNotEmpty) _auth.homeserver = restored;
     } catch (_) {
       // No prefs (e.g. a platform channel with no handler in a test) — the
@@ -288,9 +312,14 @@ class BareChatBackend extends ChangeNotifier {
   }
 
   // ───── Auth ─────
-  Future<void> login(String hs, String user, String password) => _auth.login(hs, user, password);
-  Future<void> register(String hs, String user, String password, {String? displayName}) =>
-      _auth.register(hs, user, password, displayName: displayName);
+  Future<void> login(String hs, String user, String password) =>
+      _auth.login(hs, user, password);
+  Future<void> register(
+    String hs,
+    String user,
+    String password, {
+    String? displayName,
+  }) => _auth.register(hs, user, password, displayName: displayName);
 
   /// REQ-AUTH-XXX (relogin-after-logout): erase this device's matrix-sdk
   /// on-disk store (state, crypto identity, event cache, media cache) and
@@ -321,7 +350,22 @@ class BareChatBackend extends ChangeNotifier {
     // 2. Wipe on-disk store + at-rest key. After this the directory
     //    either does not exist or is empty.
     await backend.wipeStore(path);
-    await _storeKeys.forget(path);
+    // Dropping the key is best-effort and must never abort the logout. The
+    // secure-storage `delete` goes through the platform's secret service, and
+    // a machine that has none (a bare Linux session, a locked keyring, a
+    // container) answers with a PlatformException that nothing above this
+    // method could catch: the step below never ran, `_backend` stayed null for
+    // the rest of the session, and the next room opened a red screen on a
+    // hard null check. Leaving the key behind is the honest outcome here and
+    // it is logged; taking the app down over it is never right.
+    try {
+      await _storeKeys.forget(path);
+    } catch (e) {
+      debugPrint(
+        'wipeStore: at-rest key for $path was NOT dropped ($e) — the store '
+        'itself is wiped, but a stale key may remain in secure storage',
+      );
+    }
     // 3. Reopen a fresh backend against the same path so the next
     //    [login] starts with an empty store, not the previous session.
     //    `_resolveStoreKey` will mint a new key (no key on disk,
@@ -330,76 +374,142 @@ class BareChatBackend extends ChangeNotifier {
     await init(dbPath: path);
   }
 
-  Future<void> logout() async { stopSync(); await _auth.logout(); }
+  Future<void> logout() async {
+    stopSync();
+    await _auth.logout();
+  }
+
   Future<void> changePassword(String oldPassword, String newPassword) =>
       _auth.changePassword(oldPassword, newPassword);
+
   /// REQ-AUTH-006: permanently deactivate (delete) the account server-side.
   Future<void> deactivateAccount(String password) =>
       _auth.deactivateAccount(password);
+
   /// REQ-AUTH-006: probe which UIA stage(s) the homeserver actually
   /// requires to deactivate this account, before prompting for anything —
   /// see [MatrixBackend.deactivateAccountUiaInfo].
   Future<DeactivateUiaInfo> deactivateAccountUiaInfo() =>
       _auth.deactivateAccountUiaInfo();
+
   /// REQ-AUTH-006: complete deactivation with a specific UIA stage (e.g. an
   /// SSO-only account's `m.login.sso` fallback acknowledgement) — see
   /// [MatrixBackend.deactivateAccountWithAuth].
   Future<void> deactivateAccountWithAuth(Map<String, dynamic> authData) =>
       _auth.deactivateAccountWithAuth(authData);
+
   /// REQ-AUTH-013: refresh the session's access token (no-op if the current
   /// session has no refresh token to use).
   Future<void> refreshAccessToken() => _auth.refreshAccessToken();
+
   /// REQ-ROOM-025: export the currently logged-in session as a
   /// passphrase-encrypted blob the UI can save to a file — see
   /// [MatrixBackend.exportSession].
-  Future<String> exportSession(String passphrase) => _auth.exportSession(passphrase);
+  Future<String> exportSession(String passphrase) =>
+      _auth.exportSession(passphrase);
+
   /// REQ-ROOM-025: decrypt a previously-exported session file into
   /// [dbPath] (a fresh, not-yet-initialized local storage path) — see
   /// [MatrixBackend.importSession]. Call `init(dbPath: dbPath)` right
   /// after this succeeds to actually restore the session, exactly like
   /// AccountManager's "add account" flow does after a normal login.
-  Future<String> importSession(String dbPath, String exportJson, String passphrase) =>
-      _auth.importSession(dbPath, exportJson, passphrase);
+  Future<String> importSession(
+    String dbPath,
+    String exportJson,
+    String passphrase,
+  ) => _auth.importSession(dbPath, exportJson, passphrase);
+
   /// REQ-AUTH-025/027/009: retry registration after completing one UIA
   /// stage — see [MatrixBackend.registerWithAuth].
-  Future<void> registerWithAuth(String hs, String user, String password, Map<String, dynamic> authData) =>
-      _auth.registerWithAuth(hs, user, password, authData);
+  Future<void> registerWithAuth(
+    String hs,
+    String user,
+    String password,
+    Map<String, dynamic> authData,
+  ) => _auth.registerWithAuth(hs, user, password, authData);
+
   /// REQ-AUTH-001/009/017/020: finish an SSO/CAS login after the browser
   /// redirected back with a `loginToken`.
-  Future<void> loginWithToken(String hs, String loginToken) => _auth.loginWithToken(hs, loginToken);
+  Future<void> loginWithToken(String hs, String loginToken) =>
+      _auth.loginWithToken(hs, loginToken);
+
   /// REQ-AUTH-020: log in directly with an already-issued access token.
-  Future<void> loginWithAccessToken(String hs, String userId, String deviceId, String accessToken) =>
-      _auth.loginWithAccessToken(hs, userId, deviceId, accessToken);
+  Future<void> loginWithAccessToken(
+    String hs,
+    String userId,
+    String deviceId,
+    String accessToken,
+  ) => _auth.loginWithAccessToken(hs, userId, deviceId, accessToken);
+
   /// REQ-AUTH-011/018: resolve a homeserver via real discovery before login.
-  Future<String> discoverHomeserver(String input) => _backend!.discoverHomeserver(input);
+  Future<String> discoverHomeserver(String input) =>
+      _backend!.discoverHomeserver(input);
+
   /// REQ-AUTH-007 step 1: request a password-reset email.
   Future<Map<String, String>> requestPasswordReset(String hs, String email) =>
       _backend!.requestPasswordReset(hs, email);
+
   /// REQ-AUTH-007/029: resend the password-reset email.
-  Future<Map<String, String>> resendPasswordReset(String hs, String email, String clientSecret, int sendAttempt) =>
-      _backend!.resendPasswordReset(hs, email, clientSecret, sendAttempt);
+  Future<Map<String, String>> resendPasswordReset(
+    String hs,
+    String email,
+    String clientSecret,
+    int sendAttempt,
+  ) => _backend!.resendPasswordReset(hs, email, clientSecret, sendAttempt);
+
   /// REQ-AUTH-007 step 2: complete a password reset.
-  Future<void> confirmPasswordReset(String hs, String sid, String clientSecret, String newPassword) =>
-      _backend!.confirmPasswordReset(hs, sid, clientSecret, newPassword);
+  Future<void> confirmPasswordReset(
+    String hs,
+    String sid,
+    String clientSecret,
+    String newPassword,
+  ) => _backend!.confirmPasswordReset(hs, sid, clientSecret, newPassword);
+
   /// REQ-AUTH-025/029: request a registration verification code by email.
-  Future<Map<String, String>> requestRegistrationTokenEmail(String hs, String email, int sendAttempt) =>
-      _backend!.requestRegistrationTokenEmail(hs, email, sendAttempt);
+  Future<Map<String, String>> requestRegistrationTokenEmail(
+    String hs,
+    String email,
+    int sendAttempt,
+  ) => _backend!.requestRegistrationTokenEmail(hs, email, sendAttempt);
+
   /// REQ-AUTH-025/029: request a registration verification code by SMS.
-  Future<Map<String, String>> requestRegistrationTokenMsisdn(String hs, String country, String phoneNumber, int sendAttempt) =>
-      _backend!.requestRegistrationTokenMsisdn(hs, country, phoneNumber, sendAttempt);
+  Future<Map<String, String>> requestRegistrationTokenMsisdn(
+    String hs,
+    String country,
+    String phoneNumber,
+    int sendAttempt,
+  ) => _backend!.requestRegistrationTokenMsisdn(
+    hs,
+    country,
+    phoneNumber,
+    sendAttempt,
+  );
+
   /// REQ-AUTH-025: submit a received SMS/email verification code to
   /// whatever submit_url the two methods above returned.
-  Future<void> submitVerificationToken(String submitUrl, String sid, String clientSecret, String token) =>
-      _backend!.submitVerificationToken(submitUrl, sid, clientSecret, token);
+  Future<void> submitVerificationToken(
+    String submitUrl,
+    String sid,
+    String clientSecret,
+    String token,
+  ) => _backend!.submitVerificationToken(submitUrl, sid, clientSecret, token);
 
   // ───── Sync ─────
-  Future<void> startSync() async { _sync.start(); }
-  void stopSync() { _sync.stop(); }
-  void cancelRoomNotification(String roomId) => _sync.cancelRoomNotification(roomId);
+  Future<void> startSync() async {
+    _sync.start();
+  }
+
+  void stopSync() {
+    _sync.stop();
+  }
+
+  void cancelRoomNotification(String roomId) =>
+      _sync.cancelRoomNotification(roomId);
 
   // ───── Rooms ─────
   Future<BCRoom?> getRoom(String roomId) => _room.getRoom(roomId);
   Future<List<BCUser>> getMembers(String roomId) => _room.getMembers(roomId);
+
   /// REQ-FIND-011 (#1574): search the homeserver's user directory by
   /// display name/user id, so a person can be found to start a DM with
   /// without already knowing their exact Matrix ID.
@@ -408,37 +518,86 @@ class BareChatBackend extends ChangeNotifier {
   Future<List<BCRoom>> getRooms() => _backend!.getRooms();
 
   // ───── Messages ─────
-  Future<String?> sendMessage(String roomId, String contentJson) => _backend!.sendMessage(roomId, contentJson);
+  Future<String?> sendMessage(String roomId, String contentJson) =>
+      _backend!.sendMessage(roomId, contentJson);
+
   /// REQ-CHAT-064/065: see [MatrixBackend.getPendingSends].
-  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) => _backend!.getPendingSends(roomId);
-  Future<String?> sendTextMessage(String roomId, String text) =>
-      _backend!.sendMessage(roomId, jsonEncode({'body': text, 'msgtype': 'm.text'}));
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) =>
+      _backend!.getPendingSends(roomId);
+  Future<String?> sendTextMessage(String roomId, String text) => _backend!
+      .sendMessage(roomId, jsonEncode({'body': text, 'msgtype': 'm.text'}));
+
   /// REQ-CALL-001/002/003, REQ-E2EE-006: send a real Matrix call-signaling
   /// event — see [MatrixBackend.sendCallEvent].
-  Future<String?> sendCallEvent(String roomId, String eventType, String contentJson) =>
-      _backend!.sendCallEvent(roomId, eventType, contentJson);
-  Future<String?> sendEdit(String roomId, String editEventId, String newText, {String msgtype = 'm.text', String? mentionsJson, String? originalContentJson}) =>
-      _room.sendEdit(roomId, editEventId, newText, msgtype: msgtype, mentionsJson: mentionsJson, originalContentJson: originalContentJson);
-  Future<String?> sendReply(String roomId, String replyToEventId, String text, {String? mentionsJson}) =>
+  Future<String?> sendCallEvent(
+    String roomId,
+    String eventType,
+    String contentJson,
+  ) => _backend!.sendCallEvent(roomId, eventType, contentJson);
+  Future<String?> sendEdit(
+    String roomId,
+    String editEventId,
+    String newText, {
+    String msgtype = 'm.text',
+    String? mentionsJson,
+    String? originalContentJson,
+  }) => _room.sendEdit(
+    roomId,
+    editEventId,
+    newText,
+    msgtype: msgtype,
+    mentionsJson: mentionsJson,
+    originalContentJson: originalContentJson,
+  );
+  Future<String?> sendReply(
+    String roomId,
+    String replyToEventId,
+    String text, {
+    String? mentionsJson,
+  }) =>
       _room.sendReply(roomId, replyToEventId, text, mentionsJson: mentionsJson);
   Future<void> sendReaction(String roomId, String eventId, String reaction) =>
       _room.sendReaction(roomId, eventId, reaction);
-  Future<void> setTyping(String roomId, bool typing) => _room.setTyping(roomId, typing);
-  Future<void> markRead(String roomId, String eventId) => _room.markRead(roomId, eventId);
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) =>
-      _room.loadMessages(roomId, from: from, limit: limit);
+  Future<void> setTyping(String roomId, bool typing) =>
+      _room.setTyping(roomId, typing);
+  Future<void> markRead(String roomId, String eventId) =>
+      _room.markRead(roomId, eventId);
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) => _room.loadMessages(roomId, from: from, limit: limit);
   Future<void> redact(String roomId, String eventId, {String? reason}) =>
       _room.redact(roomId, eventId, reason: reason);
-  Future<String?> createRoom({String? name, String? topic, bool isDm = false, List<String>? inviteUserIds}) =>
-      _backend!.createRoom(name: name, topic: topic, isDm: isDm, inviteUserIds: inviteUserIds);
-  Future<String?> uploadMedia(List<int> data, String mimeType, {String? filename}) =>
-      _room.uploadMedia(data, mimeType, filename: filename);
+  Future<String?> createRoom({
+    String? name,
+    String? topic,
+    bool isDm = false,
+    List<String>? inviteUserIds,
+  }) => _backend!.createRoom(
+    name: name,
+    topic: topic,
+    isDm: isDm,
+    inviteUserIds: inviteUserIds,
+  );
+  Future<String?> uploadMedia(
+    List<int> data,
+    String mimeType, {
+    String? filename,
+  }) => _room.uploadMedia(data, mimeType, filename: filename);
+
   /// Room-aware upload: encrypts before upload when [roomId] is an encrypted
   /// room (see [MatrixBackend.uploadMediaForRoom]). Used for every timeline
   /// attachment instead of [uploadMedia], which stays plain-only for
   /// non-timeline uploads (avatars, sticker-pack import).
-  Future<Map<String, dynamic>?> uploadMediaForRoom(String roomId, List<int> data, String mimeType, {String? filename}) =>
+  Future<Map<String, dynamic>?> uploadMediaForRoom(
+    String roomId,
+    List<int> data,
+    String mimeType, {
+    String? filename,
+  }) =>
       _backend!.uploadMediaForRoom(roomId, data, mimeType, filename: filename);
+
   /// REQ-CHAT-064/065's media/voice gap: routes an attachment through
   /// matrix-sdk's own persisted send queue — see [MatrixBackend.sendMedia].
   Future<Map<String, dynamic>?> sendMedia(
@@ -456,39 +615,60 @@ class BareChatBackend extends ChangeNotifier {
     String? thumbnailMimeType,
     int? thumbnailWidth,
     int? thumbnailHeight,
-  }) =>
-      _backend!.sendMedia(
-        roomId, data, mimeType, filename,
-        caption: caption,
-        replyEventId: replyEventId,
-        width: width,
-        height: height,
-        durationMs: durationMs,
-        isVoice: isVoice,
-        thumbnailBytes: thumbnailBytes,
-        thumbnailMimeType: thumbnailMimeType,
-        thumbnailWidth: thumbnailWidth,
-        thumbnailHeight: thumbnailHeight,
-      );
-  Future<Map<String, dynamic>?> prepareStickerMedia(String roomId, String mxcUrl) =>
-      _backend!.prepareStickerMedia(roomId, mxcUrl);
+  }) => _backend!.sendMedia(
+    roomId,
+    data,
+    mimeType,
+    filename,
+    caption: caption,
+    replyEventId: replyEventId,
+    width: width,
+    height: height,
+    durationMs: durationMs,
+    isVoice: isVoice,
+    thumbnailBytes: thumbnailBytes,
+    thumbnailMimeType: thumbnailMimeType,
+    thumbnailWidth: thumbnailWidth,
+    thumbnailHeight: thumbnailHeight,
+  );
+  Future<Map<String, dynamic>?> prepareStickerMedia(
+    String roomId,
+    String mxcUrl,
+  ) => _backend!.prepareStickerMedia(roomId, mxcUrl);
+
   /// Downloads + decrypts an encrypted attachment to a local cache file,
   /// returning its path (see [MatrixBackend.decryptMedia]).
   Future<String?> decryptMedia(String jobId, String fileJson) =>
       _backend!.decryptMedia(jobId, fileJson);
+
   /// Total bytes used by the on-disk decrypted-media cache (REQ-PLAT-026).
   Future<int> mediaCacheSize() => _backend!.mediaCacheSize();
+
   /// Clears the decrypted-media cache; returns bytes freed (REQ-PLAT-026).
   Future<int> clearMediaCache() => _backend!.clearMediaCache();
+
   /// Prunes [decryptMedia]'s on-disk cache (see [MatrixBackend.pruneMediaCache]).
   Future<int> pruneMediaCache({int maxAgeSecs = 0, int maxTotalMb = 0}) =>
       _backend!.pruneMediaCache(maxAgeSecs: maxAgeSecs, maxTotalMb: maxTotalMb);
 
   // ───── Spaces (REQ-ROOM-001/002/004/007/013) ─────
-  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) =>
-      _space.createSpace(name: name, topic: topic, inviteUserIds: inviteUserIds);
-  Future<List<BCSpaceChild>> getSpaceChildren(String spaceId) => _space.getChildren(spaceId);
-  Future<void> addSpaceChild(String spaceId, String childRoomId, {bool suggested = false, String? order}) =>
+  Future<String?> createSpace({
+    String? name,
+    String? topic,
+    List<String>? inviteUserIds,
+  }) => _space.createSpace(
+    name: name,
+    topic: topic,
+    inviteUserIds: inviteUserIds,
+  );
+  Future<List<BCSpaceChild>> getSpaceChildren(String spaceId) =>
+      _space.getChildren(spaceId);
+  Future<void> addSpaceChild(
+    String spaceId,
+    String childRoomId, {
+    bool suggested = false,
+    String? order,
+  }) =>
       _space.addChild(spaceId, childRoomId, suggested: suggested, order: order);
   Future<void> removeSpaceChild(String spaceId, String childRoomId) =>
       _space.removeChild(spaceId, childRoomId);
@@ -507,72 +687,133 @@ class BareChatBackend extends ChangeNotifier {
     await _room.leaveRoom(roomId);
     unawaited(ConversationShortcuts.remove(roomId));
   }
+
   Future<void> joinRoom(String roomId) => _room.joinRoom(roomId);
-  Future<void> knockRoom(String roomIdOrAlias, {String? reason}) => _backend!.knockRoom(roomIdOrAlias, reason: reason);
-  Future<void> inviteUser(String roomId, String userId) => _room.inviteUser(roomId, userId);
-  Future<void> kickUser(String roomId, String userId, {String? reason}) => _room.kickUser(roomId, userId, reason: reason);
-  Future<void> banUser(String roomId, String userId, {String? reason}) => _room.banUser(roomId, userId, reason: reason);
-  Future<void> unbanUser(String roomId, String userId) => _room.unbanUser(roomId, userId);
-  Future<void> setPowerLevel(String roomId, String userId, int level) => _backend!.setPowerLevel(roomId, userId, level);
+  Future<void> knockRoom(String roomIdOrAlias, {String? reason}) =>
+      _backend!.knockRoom(roomIdOrAlias, reason: reason);
+  Future<void> inviteUser(String roomId, String userId) =>
+      _room.inviteUser(roomId, userId);
+  Future<void> kickUser(String roomId, String userId, {String? reason}) =>
+      _room.kickUser(roomId, userId, reason: reason);
+  Future<void> banUser(String roomId, String userId, {String? reason}) =>
+      _room.banUser(roomId, userId, reason: reason);
+  Future<void> unbanUser(String roomId, String userId) =>
+      _room.unbanUser(roomId, userId);
+  Future<void> setPowerLevel(String roomId, String userId, int level) =>
+      _backend!.setPowerLevel(roomId, userId, level);
   Future<void> forgetRoom(String roomId) => _backend!.forget(roomId);
-  Future<void> enableEncryption(String roomId) => _backend!.enableEncryption(roomId);
-  Future<void> discardRoomKey(String roomId) => _backend!.discardRoomKey(roomId);
+  Future<void> enableEncryption(String roomId) =>
+      _backend!.enableEncryption(roomId);
+  Future<void> discardRoomKey(String roomId) =>
+      _backend!.discardRoomKey(roomId);
+
   /// REQ-E2EE-007: real local message-cache purge for one room — see
   /// MatrixBackend.clearMessageCache's doc comment.
-  Future<void> clearMessageCache(String roomId) => _backend!.clearMessageCache(roomId);
-  Future<void> setUnreadFlag(String roomId, bool unread) => _backend!.setUnreadFlag(roomId, unread ? 1 : 0);
-  Future<String?> getRoomNotificationMode(String roomId) => _backend!.getRoomNotificationMode(roomId);
-  Future<void> setRoomNotificationMode(String roomId, String mode) => _backend!.setRoomNotificationMode(roomId, mode);
-  Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne) => _backend!.unmuteRoom(roomId, isEncrypted, isOneToOne);
-  Future<void> setRoomFavourite(String roomId, bool isFavourite) => _backend!.setRoomFavourite(roomId, isFavourite);
-  Future<void> setRoomLowPriority(String roomId, bool isLowPriority) => _backend!.setRoomLowPriority(roomId, isLowPriority);
-  Future<void> setRoomArchived(String roomId, bool isArchived) => _backend!.setRoomArchived(roomId, isArchived);
-  Future<List<BCSearchResult>> searchMessages(String query) => _backend!.searchMessages(query);
-  Future<void> setIsDirect(String roomId, bool direct) => _backend!.setIsDirect(roomId, direct ? 1 : 0);
-  Future<void> sendPollResponse(String roomId, String pollEventId, List<String> answerIds) => _backend!.sendPollResponse(roomId, pollEventId, answerIds);
+  Future<void> clearMessageCache(String roomId) =>
+      _backend!.clearMessageCache(roomId);
+  Future<void> setUnreadFlag(String roomId, bool unread) =>
+      _backend!.setUnreadFlag(roomId, unread ? 1 : 0);
+  Future<String?> getRoomNotificationMode(String roomId) =>
+      _backend!.getRoomNotificationMode(roomId);
+  Future<void> setRoomNotificationMode(String roomId, String mode) =>
+      _backend!.setRoomNotificationMode(roomId, mode);
+  Future<void> unmuteRoom(String roomId, bool isEncrypted, bool isOneToOne) =>
+      _backend!.unmuteRoom(roomId, isEncrypted, isOneToOne);
+  Future<void> setRoomFavourite(String roomId, bool isFavourite) =>
+      _backend!.setRoomFavourite(roomId, isFavourite);
+  Future<void> setRoomLowPriority(String roomId, bool isLowPriority) =>
+      _backend!.setRoomLowPriority(roomId, isLowPriority);
+  Future<void> setRoomArchived(String roomId, bool isArchived) =>
+      _backend!.setRoomArchived(roomId, isArchived);
+  Future<List<BCSearchResult>> searchMessages(String query) =>
+      _backend!.searchMessages(query);
+  Future<void> setIsDirect(String roomId, bool direct) =>
+      _backend!.setIsDirect(roomId, direct ? 1 : 0);
+  Future<void> sendPollResponse(
+    String roomId,
+    String pollEventId,
+    List<String> answerIds,
+  ) => _backend!.sendPollResponse(roomId, pollEventId, answerIds);
   Future<String?> getAccessToken() => _backend!.getAccessToken();
+
   /// REQ-MISC-016 (MSC4133): custom profile fields.
-  Future<void> setProfileField(String key, String value) => _backend!.setProfileField(key, value);
+  Future<void> setProfileField(String key, String value) =>
+      _backend!.setProfileField(key, value);
   Future<String?> getProfileField(String key) => _backend!.getProfileField(key);
-  Future<void> deleteProfileField(String key) => _backend!.deleteProfileField(key);
-  Future<List<Map<String, String>>> listCustomProfileFields() => _backend!.listCustomProfileFields();
+  Future<void> deleteProfileField(String key) =>
+      _backend!.deleteProfileField(key);
+  Future<List<Map<String, String>>> listCustomProfileFields() =>
+      _backend!.listCustomProfileFields();
   Future<void> ignoreUser(String userId) => _backend!.ignoreUser(userId);
-  Future<void> reportContent(String roomId, String eventId, {String? reason}) => _backend!.reportContent(roomId, eventId, reason: reason);
-  Future<void> deleteDevice(String deviceId) => _backend!.deleteDevice(deviceId);
-  Future<void> deleteDeviceWithPassword(String deviceId, String password) => _backend!.deleteDeviceWithPassword(deviceId, password);
-  Future<void> renameDevice(String deviceId, String displayName) => _backend!.renameDevice(deviceId, displayName);
+  Future<void> reportContent(String roomId, String eventId, {String? reason}) =>
+      _backend!.reportContent(roomId, eventId, reason: reason);
+  Future<void> deleteDevice(String deviceId) =>
+      _backend!.deleteDevice(deviceId);
+  Future<void> deleteDeviceWithPassword(String deviceId, String password) =>
+      _backend!.deleteDeviceWithPassword(deviceId, password);
+  Future<void> renameDevice(String deviceId, String displayName) =>
+      _backend!.renameDevice(deviceId, displayName);
   Future<String?> getRecoveryKey() => _backend!.getRecoveryKey();
-  Future<String?> getEvent(String roomId, String eventId) => _backend!.getEvent(roomId, eventId);
-  Future<String?> getStateEvent(String roomId, String eventType) => _backend!.getStateEvent(roomId, eventType);
+  Future<String?> getEvent(String roomId, String eventId) =>
+      _backend!.getEvent(roomId, eventId);
+  Future<String?> getStateEvent(String roomId, String eventType) =>
+      _backend!.getStateEvent(roomId, eventType);
+
   /// REQ-EMOJI-006/REQ-EMOJI-019: a room's MSC2545 custom-emoji image pack.
-  Future<String?> getRoomImagePack(String roomId) => _backend!.getRoomImagePack(roomId);
+  Future<String?> getRoomImagePack(String roomId) =>
+      _backend!.getRoomImagePack(roomId);
+
   /// REQ-EMOJI-006: the caller's own account-wide MSC2545 image pack.
   Future<String?> getUserImagePack() => _backend!.getUserImagePack();
+
   /// REQ-CHAT-052: send a well-formed custom state event.
-  Future<String?> sendStateEvent(String roomId, String eventType, String stateKey, String contentJson) =>
-      _backend!.sendStateEvent(roomId, eventType, stateKey, contentJson);
+  Future<String?> sendStateEvent(
+    String roomId,
+    String eventType,
+    String stateKey,
+    String contentJson,
+  ) => _backend!.sendStateEvent(roomId, eventType, stateKey, contentJson);
+
   /// REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon).
-  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs) =>
-      _backend!.startLocationBeacon(roomId, description, timeoutMs);
-  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri) =>
-      _backend!.sendBeaconUpdate(roomId, beaconInfoEventId, geoUri);
-  Future<String?> stopLocationBeacon(String roomId) => _backend!.stopLocationBeacon(roomId);
+  Future<String?> startLocationBeacon(
+    String roomId,
+    String description,
+    int timeoutMs,
+  ) => _backend!.startLocationBeacon(roomId, description, timeoutMs);
+  Future<String?> sendBeaconUpdate(
+    String roomId,
+    String beaconInfoEventId,
+    String geoUri,
+  ) => _backend!.sendBeaconUpdate(roomId, beaconInfoEventId, geoUri);
+  Future<String?> stopLocationBeacon(String roomId) =>
+      _backend!.stopLocationBeacon(roomId);
+
   /// REQ-CHAT-013: per-recipient read receipts for a "Message Info" sheet.
-  Future<List<Map<String, dynamic>>> getReceipts(String roomId, String eventId) =>
-      _backend!.getReceipts(roomId, eventId);
+  Future<List<Map<String, dynamic>>> getReceipts(
+    String roomId,
+    String eventId,
+  ) => _backend!.getReceipts(roomId, eventId);
+
   /// REQ-CHAT-060: a user's last-known presence (local store, no network).
-  Future<Map<String, dynamic>?> getPresence(String userId) => _backend!.getPresence(userId);
+  Future<Map<String, dynamic>?> getPresence(String userId) =>
+      _backend!.getPresence(userId);
   Future<void> unignoreUser(String userId) => _backend!.unignoreUser(userId);
+
   /// REQ-MOD-002: the caller's current ignore list, so the timeline can
   /// filter an ignored user's messages out of the rendered view.
   Future<List<String>> getIgnoredUsers() => _backend!.getIgnoredUsers();
-  Future<void> setAvatar(String roomId, String mxcUrl) => _backend!.setAvatar(roomId, mxcUrl);
+  Future<void> setAvatar(String roomId, String mxcUrl) =>
+      _backend!.setAvatar(roomId, mxcUrl);
 
   // ───── Room settings ─────
-  Future<void> setRoomName(String roomId, String name) => _room.setRoomName(roomId, name);
-  Future<void> setRoomTopic(String roomId, String topic) => _room.setRoomTopic(roomId, topic);
-  Future<void> pinEvent(String roomId, String eventId) => _backend!.pinEvent(roomId, eventId);
-  Future<void> unpinEvent(String roomId, String eventId) => _backend!.unpinEvent(roomId, eventId);
+  Future<void> setRoomName(String roomId, String name) =>
+      _room.setRoomName(roomId, name);
+  Future<void> setRoomTopic(String roomId, String topic) =>
+      _room.setRoomTopic(roomId, topic);
+  Future<void> pinEvent(String roomId, String eventId) =>
+      _backend!.pinEvent(roomId, eventId);
+  Future<void> unpinEvent(String roomId, String eventId) =>
+      _backend!.unpinEvent(roomId, eventId);
 
   // ───── Profile ─────
   Future<String> getOwnDisplayName() => _room.getOwnDisplayName();
@@ -585,13 +826,19 @@ class BareChatBackend extends ChangeNotifier {
     final json = await _backend!.backupState();
     return jsonDecode(json) as Map<String, dynamic>;
   }
+
   Future<void> enableBackup() => _backend!.enableBackup();
+
   /// REQ-MISC-013: restore encrypted room history from a recovery key.
-  Future<void> recoverBackup(String recoveryKey) => _backend!.recoverBackup(recoveryKey);
+  Future<void> recoverBackup(String recoveryKey) =>
+      _backend!.recoverBackup(recoveryKey);
 
   // ───── E2EE ─────
-  Future<List<BCDevice>> getDevices(String userId) => _backend!.getDevices(userId);
-  Future<void> verifyDevice(String userId, String deviceId) => _backend!.verifyDevice(userId, deviceId);
+  Future<List<BCDevice>> getDevices(String userId) =>
+      _backend!.getDevices(userId);
+  Future<void> verifyDevice(String userId, String deviceId) =>
+      _backend!.verifyDevice(userId, deviceId);
+
   /// REQ-E2EE-008: authoritative cross-signing state from matrix-sdk
   /// (`{has_master, has_self_signing, has_user_signing}`), rather than the
   /// `cross_signing_set_up_<uid>` preference that only records whether THIS
@@ -602,15 +849,22 @@ class BareChatBackend extends ChangeNotifier {
       _backend!.crossSigningStatus();
 
   Future<void> bootstrapCrossSigning() => _backend!.bootstrapCrossSigning();
+
   /// REQ-AUTH-026: retry bootstrapCrossSigning with a UIA password response.
-  Future<void> bootstrapCrossSigningWithPassword(String password) => _backend!.bootstrapCrossSigningWithPassword(password);
-  Future<String> getSsoUrl(String homeserver, String redirectUrl) => _backend!.getSsoUrl(homeserver, redirectUrl);
+  Future<void> bootstrapCrossSigningWithPassword(String password) =>
+      _backend!.bootstrapCrossSigningWithPassword(password);
+  Future<String> getSsoUrl(String homeserver, String redirectUrl) =>
+      _backend!.getSsoUrl(homeserver, redirectUrl);
 
   // ───── REQ-E2EE-001 / REQ-CHAT-050: interactive SAS device verification ─────
-  Future<List<Map<String, dynamic>>> verificationIncoming() => _backend!.verificationIncoming();
-  Future<void> verificationStart(String userId, String deviceId) => _backend!.verificationStart(userId, deviceId);
-  Future<void> verificationAccept(String userId, String flowId) => _backend!.verificationAccept(userId, flowId);
-  Future<Map<String, dynamic>> verificationStatus() => _backend!.verificationStatus();
+  Future<List<Map<String, dynamic>>> verificationIncoming() =>
+      _backend!.verificationIncoming();
+  Future<void> verificationStart(String userId, String deviceId) =>
+      _backend!.verificationStart(userId, deviceId);
+  Future<void> verificationAccept(String userId, String flowId) =>
+      _backend!.verificationAccept(userId, flowId);
+  Future<Map<String, dynamic>> verificationStatus() =>
+      _backend!.verificationStatus();
   Future<void> verificationConfirm() => _backend!.verificationConfirm();
   Future<void> verificationMismatch() => _backend!.verificationMismatch();
   Future<void> verificationCancel() => _backend!.verificationCancel();
@@ -627,18 +881,29 @@ class BareChatBackend extends ChangeNotifier {
     String overlayText = '',
     double overlayDx = -1.0,
     double overlayDy = -1.0,
-  }) =>
-      _backend!.postStory(
-        roomId, data, mimeType, storyMediaMsgtype,
-        filename: filename, overlayText: overlayText, overlayDx: overlayDx, overlayDy: overlayDy,
-      );
-  Future<void> inviteStoryViewer(String userId) => _backend!.inviteStoryViewer(userId);
-  Future<void> removeStoryViewer(String userId) => _backend!.removeStoryViewer(userId);
-  Future<List<Map<String, dynamic>>> listStoryViewers() => _backend!.listStoryViewers();
+  }) => _backend!.postStory(
+    roomId,
+    data,
+    mimeType,
+    storyMediaMsgtype,
+    filename: filename,
+    overlayText: overlayText,
+    overlayDx: overlayDx,
+    overlayDy: overlayDy,
+  );
+  Future<void> inviteStoryViewer(String userId) =>
+      _backend!.inviteStoryViewer(userId);
+  Future<void> removeStoryViewer(String userId) =>
+      _backend!.removeStoryViewer(userId);
+  Future<List<Map<String, dynamic>>> listStoryViewers() =>
+      _backend!.listStoryViewers();
   Future<List<Map<String, dynamic>>> storyFeed() => _backend!.storyFeed();
-  Future<List<Map<String, dynamic>>> getStoryItems(String roomId) => _backend!.getStoryItems(roomId);
-  Future<void> markStorySeen(String roomId, String eventId) => _backend!.markStorySeen(roomId, eventId);
-  Future<void> deleteStory(String roomId, String eventId) => _backend!.deleteStory(roomId, eventId);
+  Future<List<Map<String, dynamic>>> getStoryItems(String roomId) =>
+      _backend!.getStoryItems(roomId);
+  Future<void> markStorySeen(String roomId, String eventId) =>
+      _backend!.markStorySeen(roomId, eventId);
+  Future<void> deleteStory(String roomId, String eventId) =>
+      _backend!.deleteStory(roomId, eventId);
 
   // ───── MXC ─────
   String resolveMxc(String mxcUrl) =>
@@ -651,7 +916,9 @@ class BareChatBackend extends ChangeNotifier {
   /// rather than send a request that can only 401.
   Map<String, String>? get mediaAuthHeaders {
     final token = _backend?.getAccessTokenSync();
-    return (token == null || token.isEmpty) ? null : {'Authorization': 'Bearer $token'};
+    return (token == null || token.isEmpty)
+        ? null
+        : {'Authorization': 'Bearer $token'};
   }
 
   @override

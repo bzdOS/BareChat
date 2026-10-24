@@ -58,19 +58,18 @@ class ClipboardMedia {
     }
   }
 
-  static Future<Uint8List?> _readFileBytes(ClipboardReader reader, SimpleFileFormat format) {
+  static Future<Uint8List?> _readFileBytes(
+    ClipboardReader reader,
+    SimpleFileFormat format,
+  ) {
     final completer = Completer<Uint8List?>();
-    final progress = reader.getFile(
-      format,
-      (file) async {
-        try {
-          completer.complete(await file.readAll());
-        } catch (_) {
-          completer.complete(null);
-        }
-      },
-      onError: (_) => completer.complete(null),
-    );
+    final progress = reader.getFile(format, (file) async {
+      try {
+        completer.complete(await file.readAll());
+      } catch (_) {
+        completer.complete(null);
+      }
+    }, onError: (_) => completer.complete(null));
     // getFile() returns null (and never invokes the callback) when the
     // format turns out not to be available after all.
     if (progress == null) completer.complete(null);

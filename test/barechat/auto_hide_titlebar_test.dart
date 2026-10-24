@@ -31,9 +31,9 @@ void main() {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
+            calls.add(call);
+            return null;
+          });
 
       await AutoHideTitlebar.apply(true);
 
@@ -47,9 +47,9 @@ void main() {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
+            calls.add(call);
+            return null;
+          });
 
       await AutoHideTitlebar.apply(false);
 
@@ -62,9 +62,9 @@ void main() {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
+            calls.add(call);
+            return null;
+          });
 
       await AutoHideTitlebar.apply(true);
 
@@ -75,8 +75,8 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        throw PlatformException(code: 'unavailable');
-      });
+            throw PlatformException(code: 'unavailable');
+          });
 
       await expectLater(AutoHideTitlebar.apply(true), completes);
     });

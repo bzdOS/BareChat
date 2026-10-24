@@ -27,7 +27,13 @@ void main() {
       'e1',
       senderId: '@bob:example.org',
       eventType: 'm.reaction',
-      content: {'m.relates_to': {'rel_type': 'm.annotation', 'event_id': 't1', 'key': '🔥'}},
+      content: {
+        'm.relates_to': {
+          'rel_type': 'm.annotation',
+          'event_id': 't1',
+          'key': '🔥',
+        },
+      },
     );
     expect(useCase.reactionNotificationText(ev), 'Reacted with 🔥');
   });
@@ -49,22 +55,45 @@ void main() {
   });
 
   test('showContent on -> message body shown with sender prefix', () {
-    final ev = BCEvent('e3', senderId: '@b:o', body: 'secret', eventType: 'm.room.message');
+    final ev = BCEvent(
+      'e3',
+      senderId: '@b:o',
+      body: 'secret',
+      eventType: 'm.room.message',
+    );
     expect(useCase.notificationBody(ev), 'b: secret');
   });
 
-  test('showContent off -> generic "New message" hides the body (#49/#1588)', () async {
-    final state = AppState();
-    await state.setBool('showContent', false);
-    final ev = BCEvent('e4', senderId: '@b:o', body: 'secret', eventType: 'm.room.message');
-    expect(useCase.notificationBody(ev), 'New message');
-  });
+  test(
+    'showContent off -> generic "New message" hides the body (#49/#1588)',
+    () async {
+      final state = AppState();
+      await state.setBool('showContent', false);
+      final ev = BCEvent(
+        'e4',
+        senderId: '@b:o',
+        body: 'secret',
+        eventType: 'm.room.message',
+      );
+      expect(useCase.notificationBody(ev), 'New message');
+    },
+  );
 
   test('showContent on -> reaction text still shown', () async {
     final state = AppState();
     await state.setBool('showContent', true);
-    final ev = BCEvent('e5', senderId: '@b:o', eventType: 'm.reaction',
-      content: {'m.relates_to': {'rel_type': 'm.annotation', 'event_id': 't', 'key': '🔥'}});
+    final ev = BCEvent(
+      'e5',
+      senderId: '@b:o',
+      eventType: 'm.reaction',
+      content: {
+        'm.relates_to': {
+          'rel_type': 'm.annotation',
+          'event_id': 't',
+          'key': '🔥',
+        },
+      },
+    );
     expect(useCase.notificationBody(ev), 'Reacted with 🔥');
   });
 }

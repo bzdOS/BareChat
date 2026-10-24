@@ -56,11 +56,12 @@ bool parseAclAllowIpLiterals(String? raw) {
 /// always stays the maximally-permissive `["*"]` (narrowing it is a
 /// separate, much rarer federation-allowlist use case this UI doesn't
 /// attempt).
-String buildAclContent(List<String> denyServers, bool allowIpLiterals) => jsonEncode({
-  'allow': ['*'],
-  'deny': denyServers,
-  'allow_ip_literals': allowIpLiterals,
-});
+String buildAclContent(List<String> denyServers, bool allowIpLiterals) =>
+    jsonEncode({
+      'allow': ['*'],
+      'deny': denyServers,
+      'allow_ip_literals': allowIpLiterals,
+    });
 
 /// REQ-MOD-003 ("clean an entire room's messages"): a real, hard-to-misclick
 /// confirmation for the bulk room-wide redact — typing [roomLabel] exactly
@@ -70,7 +71,10 @@ String buildAclContent(List<String> denyServers, bool allowIpLiterals) => jsonEn
 /// so it's directly widget-testable without needing a live backend to build
 /// the whole settings page around it — see room_settings_test.dart.
 /// Returns true only if the user actually confirmed; false/null otherwise.
-Future<bool?> showTypeRoomNameToConfirmDialog(BuildContext context, String roomLabel) {
+Future<bool?> showTypeRoomNameToConfirmDialog(
+  BuildContext context,
+  String roomLabel,
+) {
   return showDialog<bool>(
     context: context,
     builder: (dialogContext) => _TypeToConfirmDialog(roomLabel: roomLabel),
@@ -118,19 +122,25 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
         children: [
           Text(l10n.roomSettingsClearMessagesExplanation),
           const SizedBox(height: 16),
-          Text.rich(TextSpan(
-            text: l10n.roomSettingsTypeToConfirmPrefix,
-            children: [
-              TextSpan(text: widget.roomLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
-              TextSpan(text: l10n.roomSettingsTypeToConfirmSuffix),
-            ],
-          )),
+          Text.rich(
+            TextSpan(
+              text: l10n.roomSettingsTypeToConfirmPrefix,
+              children: [
+                TextSpan(
+                  text: widget.roomLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                TextSpan(text: l10n.roomSettingsTypeToConfirmSuffix),
+              ],
+            ),
+          ),
           const SizedBox(height: 8),
           TextField(
             controller: _ctrl,
             autofocus: true,
             decoration: const InputDecoration(border: OutlineInputBorder()),
-            onChanged: (v) => setState(() => _matches = v.trim() == widget.roomLabel),
+            onChanged: (v) =>
+                setState(() => _matches = v.trim() == widget.roomLabel),
           ),
         ],
       ),
@@ -140,7 +150,9 @@ class _TypeToConfirmDialogState extends State<_TypeToConfirmDialog> {
           child: Text(l10n.cancel),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
           onPressed: _matches ? () => Navigator.pop(context, true) : null,
           child: Text(l10n.roomSettingsClearAllMessages),
         ),
@@ -157,7 +169,8 @@ class BCRoomSettings extends StatefulWidget {
   BCRoomSettingsState createState() => BCRoomSettingsState();
 }
 
-class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoomSettings> {
+class BCRoomSettingsState extends State<BCRoomSettings>
+    with ErrorHandler<BCRoomSettings> {
   final BareChatBackend _backend = BareChatBackend();
   final _nameCtrl = TextEditingController();
   final _topicCtrl = TextEditingController();
@@ -207,13 +220,15 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     if (_membership != BCMembership.join) return;
     final room = _backend.rooms.where((r) => r.id == widget.roomId).firstOrNull;
     if (room == null) return;
-    if (room.membership == BCMembership.leave || room.membership == BCMembership.ban) {
+    if (room.membership == BCMembership.leave ||
+        room.membership == BCMembership.ban) {
       setState(() => _membership = room.membership);
       context.go('/bc/rooms');
     }
   }
 
   int _memberCount = 0;
+
   /// Set when [BareChatBackend.getMembers] failed. Without this, a failed
   /// fetch left `_memberCount` at its initial 0 and the whole members
   /// section below just disappeared (`if (_memberCount > 0)`) — indistinguishable
@@ -222,8 +237,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
   List<BCUser> _members = const [];
   String _memberQuery = '';
 
-  int get _pendingInviteCount =>
-      _members.where((m) => parseMembership(m.membership) == BCMembership.invite).length;
+  int get _pendingInviteCount => _members
+      .where((m) => parseMembership(m.membership) == BCMembership.invite)
+      .length;
   int? _myPower;
   bool _isEncrypted = false;
   bool _isDirect = false;
@@ -276,7 +292,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
       child: GestureDetector(
         onLongPress: () {
           Clipboard.setData(ClipboardData(text: m.userId));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListUserIdCopied)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.memberListUserIdCopied)));
         },
         child: BCAvatar(
           radius: 8,
@@ -297,7 +315,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
         members = await _backend.getMembers(widget.roomId);
       } catch (e) {
         membersFailed = true;
-        debugPrint('BCRoomSettingsPage: getMembers(${widget.roomId}) failed: $e');
+        debugPrint(
+          'BCRoomSettingsPage: getMembers(${widget.roomId}) failed: $e',
+        );
       }
       if (!mounted) return;
       setState(() {
@@ -309,7 +329,10 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
         _memberCount = members.length;
         // REQ-ROOM-026: same power-level ordering as member_list.dart.
         _members = sortMembersByPowerLevel(members);
-        _myPower = members.where((m) => m.userId == _backend.userId).firstOrNull?.powerLevel;
+        _myPower = members
+            .where((m) => m.userId == _backend.userId)
+            .firstOrNull
+            ?.powerLevel;
         _membership = room?.membership ?? BCMembership.unknown;
         _isEncrypted = room?.isEncrypted ?? false;
         _isDirect = room?.isDirectChat ?? false;
@@ -329,7 +352,10 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     // just means "nothing blocked yet", same as parseAclDenyList's own
     // null/malformed handling.
     try {
-      final raw = await _backend.getStateEvent(widget.roomId, 'm.room.server_acl');
+      final raw = await _backend.getStateEvent(
+        widget.roomId,
+        'm.room.server_acl',
+      );
       if (!mounted) return;
       setState(() {
         _aclDenyServers = parseAclDenyList(raw);
@@ -357,7 +383,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
       );
       if (mounted) setState(() => _aclDenyServers = denyServers);
     } catch (e) {
-      if (mounted) showError(e, label: l10n.roomSettingsFailedToUpdateServerAcl);
+      if (mounted)
+        showError(e, label: l10n.roomSettingsFailedToUpdateServerAcl);
     } finally {
       if (mounted) setState(() => _aclSaving = false);
     }
@@ -377,8 +404,14 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(l10n.block)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: Text(l10n.block),
+          ),
         ],
       ),
     );
@@ -392,48 +425,43 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     await _saveAcl(_aclDenyServers.where((s) => s != server).toList());
   }
 
-  Future<void> _saveName() async {
+  /// Saves the name and topic the [RoomNameTopicForm] hands over in one tap:
+  /// each field only when it actually changed (an empty name is left alone —
+  /// the server rejects it, and clearing a name is not this form's job), and a
+  /// single "Changes saved" snackbar covers both. A failure on either field
+  /// surfaces through the shared error path and leaves the form's text as
+  /// typed — the user can retry without re-entering anything.
+  Future<void> _saveAll(String name, String topic) async {
     final l10n = L10n.of(context);
-    final name = _nameCtrl.text.trim();
-    if (name.isEmpty || name == _name) return;
+    final trimmedName = name.trim();
+    final trimmedTopic = topic.trim();
+    final nameChanged = trimmedName.isNotEmpty && trimmedName != _name;
+    final topicChanged = trimmedTopic != _topic;
+    if (!nameChanged && !topicChanged) return;
     setState(() => _saving = true);
     try {
-      await _backend.setRoomName(widget.roomId, name);
+      if (nameChanged) {
+        await _backend.setRoomName(widget.roomId, trimmedName);
+      }
+      if (topicChanged) {
+        await _backend.setRoomTopic(widget.roomId, trimmedTopic);
+      }
       if (mounted) {
-        setState(() { _name = name; _saving = false; });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsRoomNameSaved)));
+        setState(() {
+          if (nameChanged) _name = trimmedName;
+          if (topicChanged) _topic = trimmedTopic;
+          _saving = false;
+        });
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.changesSaved)));
       }
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        showError(e, label: l10n.roomSettingsFailedToSetName);
+        showError(e, label: l10n.failedToSaveChanges);
       }
     }
-  }
-
-  Future<void> _saveTopic() async {
-    final l10n = L10n.of(context);
-    final topic = _topicCtrl.text.trim();
-    if (topic == _topic) return;
-    setState(() => _saving = true);
-    try {
-      await _backend.setRoomTopic(widget.roomId, topic);
-      if (mounted) {
-        setState(() { _topic = topic; _saving = false; });
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsTopicSaved)));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _saving = false);
-        showError(e, label: l10n.roomSettingsFailedToSetTopic);
-      }
-    }
-  }
-
-  void _copyTopic() {
-    final l10n = L10n.of(context);
-    Clipboard.setData(ClipboardData(text: _topic ?? ''));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.chatViewTopicCopied)));
   }
 
   Future<void> _pickAvatar() async {
@@ -444,12 +472,18 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
 
     try {
       final bytes = await xFile.readAsBytes();
-      final mxcUrl = await _backend.uploadMedia(bytes, 'image/jpeg', filename: xFile.name);
+      final mxcUrl = await _backend.uploadMedia(
+        bytes,
+        'image/jpeg',
+        filename: xFile.name,
+      );
       if (mxcUrl == null) throw Exception('Upload returned no URL');
       await _backend.setAvatar(widget.roomId, mxcUrl);
       if (mounted) {
         setState(() => _avatarUrl = mxcUrl);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsAvatarUpdated)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.userSettingsAvatarUpdated)));
       }
     } catch (e) {
       if (mounted) {
@@ -471,7 +505,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     try {
       await _backend.inviteUser(widget.roomId, invited);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListInvited(invited))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.memberListInvited(invited))),
+        );
         _load();
       }
     } catch (e) {
@@ -520,7 +556,11 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
       if (mounted) {
         final space = spaces.where((s) => s.id == spaceId).firstOrNull;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.roomSettingsAddedToSpace(space?.displayName ?? spaceId))),
+          SnackBar(
+            content: Text(
+              l10n.roomSettingsAddedToSpace(space?.displayName ?? spaceId),
+            ),
+          ),
         );
       }
     } catch (e) {
@@ -530,7 +570,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
 
   Future<void> _leaveRoom() async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.chatViewLeaveRoomTitle,
       message: l10n.roomSettingsLeaveRoomConfirm,
       confirmLabel: l10n.leave,
@@ -553,9 +594,12 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
   /// Leave and forget a room: removes it from your room list entirely (FC #2379).
   Future<void> _forgetRoom() async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.roomSettingsForgetRoom,
-      message: _isEncrypted ? l10n.roomSettingsForgetRoomConfirmEncrypted : l10n.roomSettingsForgetRoomConfirm,
+      message: _isEncrypted
+          ? l10n.roomSettingsForgetRoomConfirmEncrypted
+          : l10n.roomSettingsForgetRoomConfirm,
       confirmLabel: l10n.roomSettingsForget,
       destructive: true,
     );
@@ -577,7 +621,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
   /// Enable end-to-end encryption for a room (FC #2567).
   Future<void> _enableEncryption() async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.enableEncryption,
       message: l10n.roomSettingsEnableEncryptionConfirm,
       confirmLabel: l10n.roomSettingsEnable,
@@ -586,7 +631,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     try {
       await _backend.enableEncryption(widget.roomId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsEncryptionEnabled)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.roomSettingsEncryptionEnabled)),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -610,7 +657,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
   /// to decrypt.
   Future<void> _clearLocalCache() async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.roomSettingsClearLocalTimelineCache,
       message: l10n.roomSettingsClearLocalCacheConfirm,
       confirmLabel: l10n.clear,
@@ -619,7 +667,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     try {
       await _backend.clearMessageCache(widget.roomId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsLocalTimelineCacheCleared)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.roomSettingsLocalTimelineCacheCleared)),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -667,37 +717,43 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     final progressNotifier = ValueNotifier<BulkRedactProgress?>(null);
     final cancelledNotifier = ValueNotifier<bool>(false);
 
-    unawaited(showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          title: Text(l10n.roomSettingsClearingRoomMessages),
-          content: ValueListenableBuilder<BulkRedactProgress?>(
-            valueListenable: progressNotifier,
-            builder: (context, p, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(bulkRedactStatusText(p)),
-                const SizedBox(height: 16),
-                LinearProgressIndicator(value: bulkRedactProgressFraction(p)),
-              ],
-            ),
-          ),
-          actions: [
-            ValueListenableBuilder<bool>(
-              valueListenable: cancelledNotifier,
-              builder: (context, cancelled, _) => TextButton(
-                onPressed: cancelled ? null : () => cancelledNotifier.value = true,
-                child: Text(cancelled ? l10n.roomSettingsCancelling : l10n.cancel),
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            title: Text(l10n.roomSettingsClearingRoomMessages),
+            content: ValueListenableBuilder<BulkRedactProgress?>(
+              valueListenable: progressNotifier,
+              builder: (context, p, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(bulkRedactStatusText(p)),
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(value: bulkRedactProgressFraction(p)),
+                ],
               ),
             ),
-          ],
+            actions: [
+              ValueListenableBuilder<bool>(
+                valueListenable: cancelledNotifier,
+                builder: (context, cancelled, _) => TextButton(
+                  onPressed: cancelled
+                      ? null
+                      : () => cancelledNotifier.value = true,
+                  child: Text(
+                    cancelled ? l10n.roomSettingsCancelling : l10n.cancel,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
 
     final runner = BulkRedactRunner(
       roomId: widget.roomId,
@@ -738,7 +794,10 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
               },
               child: Text(l10n.roomSettingsViewDetails),
             ),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext), child: Text(l10n.ok)),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.ok),
+          ),
         ],
       ),
     );
@@ -750,7 +809,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.roomSettingsMessagesCouldNotBeRedacted(failures.length)),
+        title: Text(
+          l10n.roomSettingsMessagesCouldNotBeRedacted(failures.length),
+        ),
         content: SizedBox(
           width: double.maxFinite,
           child: ListView.builder(
@@ -767,7 +828,10 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
           ),
         ),
         actions: [
-          FilledButton(onPressed: () => Navigator.pop(dialogContext), child: Text(l10n.close)),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(l10n.close),
+          ),
         ],
       ),
     );
@@ -776,7 +840,8 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
   /// Reset the room's encryption keys (FC #3105): forces a new key share.
   Future<void> _resetEncryptionKeys() async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.roomSettingsResetEncryptionKeys,
       message: l10n.roomSettingsResetEncryptionKeysConfirm,
       confirmLabel: l10n.reset,
@@ -785,7 +850,9 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
     try {
       await _backend.discardRoomKey(widget.roomId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsEncryptionKeysReset)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.roomSettingsEncryptionKeysReset)),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -825,670 +892,329 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(l10n.errorWithMessage(_error!)))
-              : ListView(
-                  // REQ-THEME-037 (desktop audit, corrected): this list was
-                  // never unreachable -- measured, its scroll extent is 1770px
-                  // in a 648px viewport and one scroll action brings the last
-                  // button fully into view. What was wrong is that the last
-                  // control comes to REST exactly on the viewport edge, half
-                  // clipped, so it reads as cut off until you scroll. The
-                  // bottom padding is what lets it come fully into view.
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
-                  children: [
-                    Center(
-                      child: Tooltip(
-                        message: l10n.roomSettingsTapToChangeAvatar,
-                        // REQ-THEME-019: converted to the established
-                        // Semantics(button)/Material/InkWell pattern (see
-                        // chat_view.dart's leading-avatar conversion) even
-                        // though the "Change Avatar" TextButton.icon a few
-                        // lines below already reaches the same _pickAvatar
-                        // action — chat_view.dart's own leading avatar was
-                        // converted on the same reasoning despite its room
-                        // name text doing the identical thing, since each
-                        // visually-tappable element gets its own reachable
-                        // target rather than assuming a user tabs past the
-                        // avatar straight to a button they may not expect.
-                        child: Semantics(button: true, label: l10n.roomSettingsChangeRoomAvatar, child: Material(type: MaterialType.transparency, shape: const CircleBorder(), child: InkWell(
+          ? Center(child: Text(l10n.errorWithMessage(_error!)))
+          : ListView(
+              // REQ-THEME-037 (desktop audit, corrected): this list was
+              // never unreachable -- measured, its scroll extent is 1770px
+              // in a 648px viewport and one scroll action brings the last
+              // button fully into view. What was wrong is that the last
+              // control comes to REST exactly on the viewport edge, half
+              // clipped, so it reads as cut off until you scroll. The
+              // bottom padding is what lets it come fully into view.
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 48),
+              children: [
+                Center(
+                  child: Tooltip(
+                    message: l10n.roomSettingsTapToChangeAvatar,
+                    // REQ-THEME-019: converted to the established
+                    // Semantics(button)/Material/InkWell pattern (see
+                    // chat_view.dart's leading-avatar conversion) even
+                    // though the "Change Avatar" TextButton.icon a few
+                    // lines below already reaches the same _pickAvatar
+                    // action — chat_view.dart's own leading avatar was
+                    // converted on the same reasoning despite its room
+                    // name text doing the identical thing, since each
+                    // visually-tappable element gets its own reachable
+                    // target rather than assuming a user tabs past the
+                    // avatar straight to a button they may not expect.
+                    child: Semantics(
+                      button: true,
+                      label: l10n.roomSettingsChangeRoomAvatar,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        shape: const CircleBorder(),
+                        child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: _pickAvatar,
-                          child: ExcludeSemantics(child: BCAvatar(
-                            radius: 48,
-                            avatarUrl: _avatarUrl,
-                            name: _name,
-                          )),
-                        ))),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Text(
-                        l10n.roomSettingsTapAvatarToChange,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Center(
-                      child: TextButton.icon(
-                        onPressed: _pickAvatar,
-                        icon: const Icon(Icons.photo_library_outlined, size: 18),
-                        label: Text(l10n.roomSettingsChangeAvatar),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    if (_isDirect)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.person, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                            const SizedBox(width: 4),
-                            Text(
-                              l10n.chatViewDirectMessage,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (_isDirect) const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        l10n.roomSettingsDetails,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        l10n.roomSettingsRoomLabel,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Tooltip(
-                      message: l10n.roomSettingsNameShownInRoomList,
-                      child: TextField(
-                        controller: _nameCtrl,
-                        decoration: InputDecoration(labelText: l10n.roomSettingsRoomName, border: const OutlineInputBorder()),
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [LengthLimitingTextInputFormatter(255)],
-                        onChanged: (_) => setState(() {}),
-                        onSubmitted: (_) => _saveName(),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        l10n.roomSettingsMembersSeeThisName,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    if (_nameCtrl.text.length > 255)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          l10n.roomSettingsRoomNameTooLong,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    if (_name == null || _name!.isEmpty || _name == widget.roomId)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Tooltip(
-                          message: l10n.roomSettingsNamesShownInRoomList,
-                          child: Text(
-                            l10n.roomSettingsGoodNameHelpsFind,
-                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                        ),
-                      ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Tooltip(
-                        message: l10n.roomSettingsCharactersLeft,
-                        child: Text(
-                          '${_nameCtrl.text.length}/255',
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        l10n.roomSettingsRenameToFindEasily,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: l10n.roomSettingsCopyTheRoomName,
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: _nameCtrl.text));
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.chatViewRoomNameCopied)));
-                            },
-                            icon: const Icon(Icons.copy),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            tooltip: l10n.chatViewShortcutCopyRoomId,
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: widget.roomId));
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.chatViewRoomIdCopied)));
-                            },
-                            icon: const Icon(Icons.tag),
-                          ),
-                          const SizedBox(width: 4),
-                          Tooltip(
-                            message: l10n.roomSettingsSaveName,
-                            child: FilledButton.tonal(
-                              onPressed: _saving ? null : _saveName,
-                              child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(l10n.roomSettingsSaveName),
+                          child: ExcludeSemantics(
+                            child: BCAvatar(
+                              radius: 48,
+                              avatarUrl: _avatarUrl,
+                              name: _name,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    if (_alias != null && _alias!.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Tooltip(
-                                message: l10n.roomSettingsRoomAddressOthersCanUse,
-                                child: Text(
-                                  l10n.roomSettingsAliasLabel(_alias ?? ''),
-                                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Tooltip(
-                                message: l10n.roomSettingsCopyTheRoomAlias,
-                                child: InkWell(
-                                  onTap: () {
-                                    Clipboard.setData(ClipboardData(text: _alias!));
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsAliasCopied)));
-                                  },
-                                  child: Icon(Icons.copy, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
                       ),
-                    const SizedBox(height: 24),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        l10n.roomSettingsTopicLabel,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    l10n.roomSettingsTapAvatarToChange,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _pickAvatar,
+                    icon: const Icon(Icons.photo_library_outlined, size: 18),
+                    label: Text(l10n.roomSettingsChangeAvatar),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                if (_isDirect)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.person,
+                          size: 14,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Tooltip(
-                      message: l10n.roomSettingsWhatThisRoomIsAbout,
-                      child: TextField(
-                        controller: _topicCtrl,
-                        decoration: InputDecoration(labelText: l10n.roomSettingsTopicLabel, hintText: l10n.roomSettingsAddATopic, border: const OutlineInputBorder()),
-                        maxLines: 3,
-                        inputFormatters: [LengthLimitingTextInputFormatter(255)],
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        l10n.roomSettingsTopicsHelpFind,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    if (_topicCtrl.text.length > 255)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          l10n.roomSettingsTopicTooLong,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    if (_topic == null || _topic!.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Tooltip(
-                          message: l10n.roomSettingsSetATopicToDescribe,
-                          child: Text(
-                            l10n.roomSettingsNoTopicSetYet,
-                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 4),
+                        Text(
+                          l10n.chatViewDirectMessage,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        '${_topicCtrl.text.length}/255',
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                      ],
+                    ),
+                  ),
+                if (_isDirect) const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    l10n.roomSettingsDetails,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    l10n.roomSettingsRoomLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                RoomNameTopicForm(
+                  initialName: _name ?? '',
+                  initialTopic: _topic ?? '',
+                  alias: _alias,
+                  roomId: widget.roomId,
+                  onSave: _saveAll,
+                  saving: _saving,
+                ),
+                const SizedBox(height: 16),
+                if (_alias != null && _alias!.isNotEmpty) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.alternate_email),
+                    title: Text(l10n.roomSettingsCanonicalAddress),
+                    subtitle: Text(
+                      _alias!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: l10n.chatViewCopyTopic,
-                            onPressed: _topic?.isNotEmpty == true ? _copyTopic : null,
-                            icon: const Icon(Icons.copy),
-                          ),
-                          const SizedBox(width: 4),
-                          Tooltip(
-                            message: l10n.roomSettingsSaveTopic,
-                            child: FilledButton.tonal(
-                              onPressed: _saving ? null : _saveTopic,
-                              child: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : Text(l10n.roomSettingsSaveTopic),
-                            ),
-                          ),
-                        ],
+                    trailing: const Icon(Icons.copy, size: 18),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: _alias!));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.roomSettingsAliasCopied)),
+                      );
+                    },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                    child: Text(
+                      l10n.roomSettingsAliasIsPublicAddress,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        l10n.roomSettingsChangesApplyOnSave,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                    child: Text(
+                      l10n.roomSettingsAliasIsRoomAddress,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    if (_alias != null && _alias!.isNotEmpty) ...[
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.alternate_email),
-                        title: Text(l10n.roomSettingsCanonicalAddress),
-                        subtitle: Text(_alias!, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                        trailing: const Icon(Icons.copy, size: 18),
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: _alias!));
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsAliasCopied)));
-                        },
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                        child: Text(
-                          l10n.roomSettingsAliasIsPublicAddress,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-                        child: Text(
-                          l10n.roomSettingsAliasIsRoomAddress,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.tag),
-                      title: SelectableText(l10n.roomSettingsRoomIdLabel(widget.roomId), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                      // REQ-THEME-019: converted despite living inside this
-                      // ListTile's own subtitle slot (the ListTile itself
-                      // also has an onTap below, copying the room ID, not
-                      // the alias) — unlike chat_view.dart's marked-unread
-                      // pill (skipped because its outer GestureDetector and
-                      // an already-focusable inner InkWell did the exact
-                      // SAME action), this inner action (copy the alias) is
-                      // genuinely different from the ListTile's own action
-                      // and had no keyboard path at all before this change.
-                      // Flutter resolves overlapping tap recognizers by
-                      // depth (the innermost one wins), so this already
-                      // worked "correctly" for mouse/touch — the same
-                      // resolution applies unchanged whether the inner
-                      // widget is a GestureDetector or, as here, an InkWell.
-                      // For keyboard users, Tab traversal visits both this
-                      // inner InkWell and the outer ListTile as independent
-                      // focus nodes regardless of their overlapping hit
-                      // regions, so each is now reachable and activates only
-                      // its own onTap — verified by
-                      // room_settings_keyboard_test.dart.
-                      subtitle: (_alias != null && _alias!.isNotEmpty)
-                          ? Semantics(button: true, label: l10n.chatViewRoomAliasLabel(_alias ?? ''), child: Material(type: MaterialType.transparency, child: InkWell(
+                  ),
+                ],
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.tag),
+                  title: SelectableText(
+                    l10n.roomSettingsRoomIdLabel(widget.roomId),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  // REQ-THEME-019: converted despite living inside this
+                  // ListTile's own subtitle slot (the ListTile itself
+                  // also has an onTap below, copying the room ID, not
+                  // the alias) — unlike chat_view.dart's marked-unread
+                  // pill (skipped because its outer GestureDetector and
+                  // an already-focusable inner InkWell did the exact
+                  // SAME action), this inner action (copy the alias) is
+                  // genuinely different from the ListTile's own action
+                  // and had no keyboard path at all before this change.
+                  // Flutter resolves overlapping tap recognizers by
+                  // depth (the innermost one wins), so this already
+                  // worked "correctly" for mouse/touch — the same
+                  // resolution applies unchanged whether the inner
+                  // widget is a GestureDetector or, as here, an InkWell.
+                  // For keyboard users, Tab traversal visits both this
+                  // inner InkWell and the outer ListTile as independent
+                  // focus nodes regardless of their overlapping hit
+                  // regions, so each is now reachable and activates only
+                  // its own onTap — verified by
+                  // room_settings_keyboard_test.dart.
+                  subtitle: (_alias != null && _alias!.isNotEmpty)
+                      ? Semantics(
+                          button: true,
+                          label: l10n.chatViewRoomAliasLabel(_alias ?? ''),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
                               onTap: () {
                                 Clipboard.setData(ClipboardData(text: _alias!));
-                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsAliasCopied)));
-                              },
-                              child: ExcludeSemantics(child: Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(l10n.roomSettingsAliasLabel(_alias ?? ''), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(l10n.roomSettingsAliasCopied),
                                   ),
-                                  const SizedBox(width: 4),
-                                  Icon(Icons.copy, size: 12, color: theme.colorScheme.onSurfaceVariant),
-                                ],
-                              )),
-                            )))
-                          : null,
-                      trailing: const Icon(Icons.copy, size: 18),
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: widget.roomId));
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.chatViewRoomIdCopied)));
-                      },
-                    ),
-                    // REQ-MEDIA-029 (issue #2576): browse every image/video
-                    // shared in this room as a grid, instead of scrolling
-                    // the whole timeline looking for one.
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.perm_media_outlined),
-                      title: Text(l10n.mediaLibraryTitle),
-                      subtitle: Text(l10n.roomSettingsPhotosAndVideosShared, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push(
-                          '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/media'),
-                    ),
-                    // REQ-ROOM-004: the room-first entry point for adding a
-                    // room to a space (space_browser.dart's own page is the
-                    // reverse, space-first, direction).
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.dashboard_customize_outlined),
-                      title: Text(l10n.addToSpace),
-                      subtitle: Text(l10n.roomSettingsOrganizeIntoSpace, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: _addToSpace,
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.copy),
-                      title: SelectableText(
-                        l10n.roomSettingsRoomNameLabel(_name?.isNotEmpty == true ? _name! : widget.roomId),
-                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                      trailing: const Icon(Icons.copy, size: 18),
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: (_name?.isNotEmpty == true) ? _name! : widget.roomId));
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.chatViewRoomNameCopied)));
-                      },
-                    ),
-                    const SizedBox(height: 4),
-                    if (_membersLoadFailed)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-                        child: Text(
-                          l10n.roomSettingsMembersUnavailableMessage,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.error),
-                        ),
-                      ),
-                    if (_memberCount > 0) ...[
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-                        child: Tooltip(
-                          message: l10n.roomSettingsPeopleWithAccess,
-                          child: Text(
-                            l10n.memberListMembersCount(_memberCount),
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.primary,
+                                );
+                              },
+                              child: ExcludeSemantics(
+                                child: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        l10n.roomSettingsAliasLabel(
+                                          _alias ?? '',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.copy,
+                                      size: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        )
+                      : null,
+                  trailing: const Icon(Icons.copy, size: 18),
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: widget.roomId));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
+                    );
+                  },
+                ),
+                // REQ-MEDIA-029 (issue #2576): browse every image/video
+                // shared in this room as a grid, instead of scrolling
+                // the whole timeline looking for one.
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.perm_media_outlined),
+                  title: Text(l10n.mediaLibraryTitle),
+                  subtitle: Text(
+                    l10n.roomSettingsPhotosAndVideosShared,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(
+                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/media',
+                  ),
+                ),
+                // REQ-ROOM-004: the room-first entry point for adding a
+                // room to a space (space_browser.dart's own page is the
+                // reverse, space-first, direction).
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.dashboard_customize_outlined),
+                  title: Text(l10n.addToSpace),
+                  subtitle: Text(
+                    l10n.roomSettingsOrganizeIntoSpace,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _addToSpace,
+                ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.copy),
+                  title: SelectableText(
+                    l10n.roomSettingsRoomNameLabel(
+                      _name?.isNotEmpty == true ? _name! : widget.roomId,
+                    ),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  trailing: const Icon(Icons.copy, size: 18),
+                  onTap: () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: (_name?.isNotEmpty == true)
+                            ? _name!
+                            : widget.roomId,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          l10n.roomSettingsMembersAreThePeople,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.chatViewRoomNameCopied)),
+                    );
+                  },
+                ),
+                const SizedBox(height: 4),
+                if (_membersLoadFailed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+                    child: Text(
+                      l10n.roomSettingsMembersUnavailableMessage,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.error,
                       ),
-                      TextField(
-                        controller: _memberSearchCtrl,
-                        decoration: InputDecoration(
-                          labelText: l10n.roomSettingsSearchMembers,
-                          hintText: l10n.roomSettingsSearchMembersHint,
-                          border: const OutlineInputBorder(),
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _memberQuery.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.clear),
-                                  tooltip: l10n.clearSearch,
-                                  onPressed: () {
-                                    _memberSearchCtrl.clear();
-                                    setState(() => _memberQuery = '');
-                                    FocusScope.of(context).unfocus();
-                                  },
-                                )
-                              : null,
-                        ),
-                        onChanged: (v) => setState(() => _memberQuery = v),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsSearchFindsByNameOrId,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      // REQ-THEME-019: converted to the established
-                      // Semantics(button)/Material/InkWell pattern. This Row
-                      // nests _memberAvatar's own onLongPress-only
-                      // GestureDetectors (deliberately left unconverted —
-                      // see that method's own comment), but those coexist
-                      // fine here: a tap recognizer (this InkWell) and a
-                      // long-press recognizer (each avatar's) resolve
-                      // independently in the gesture arena regardless of
-                      // whether the outer one is a GestureDetector or an
-                      // InkWell, and Enter/Space activation of this new
-                      // focus target only ever calls this onTap, never
-                      // reaching into the nested avatars' long-press
-                      // handlers.
-                      Semantics(button: true, label: l10n.roomSettingsMembersOpenList(_memberCount), child: Material(type: MaterialType.transparency, child: InkWell(
-                        onTap: () => context.push(
-                            '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members'),
-                        child: ExcludeSemantics(child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.people_outline, size: 16),
-                            const SizedBox(width: 6),
-                            if (_memberQuery.trim().isNotEmpty)
-                              Builder(builder: (context) {
-                                final query = _memberQuery.trim().toLowerCase();
-                                final filtered = _members
-                                    .where((m) =>
-                                        (m.displayName?.toLowerCase().contains(query) ?? false) ||
-                                        m.userId.toLowerCase().contains(query))
-                                    .toList();
-                                return Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (filtered.isNotEmpty) ...[
-                                      ...filtered.take(3).map((m) => Padding(
-                                            padding: const EdgeInsets.only(right: 2),
-                                            child: _memberAvatar(m),
-                                          )),
-                                      const SizedBox(width: 4),
-                                    ],
-                                    Text(l10n.roomSettingsFilteredOfTotalMembers(filtered.length, _memberCount),
-                                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                                  ],
-                                );
-                              })
-                            else if (_members.isNotEmpty) ...[
-                              ..._members.take(3).map((m) => Padding(
-                                    padding: const EdgeInsets.only(right: 2),
-                                    child: _memberAvatar(m),
-                                  )),
-                              const SizedBox(width: 4),
-                              Tooltip(
-                                message: l10n.chatViewPeopleInRoomTooltip,
-                                child: Text(l10n.roomDirectoryMembersOnly(_memberCount.toString()), style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                              ),
-                            ],
-                            const SizedBox(width: 2),
-                            Icon(Icons.chevron_right, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                          ],
-                        )),
-                      ))),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsTipLongPressAvatar,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                      if (_pendingInviteCount > 0)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            l10n.roomSettingsPendingInvitesCount(_pendingInviteCount),
-                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                        ),
-                    ],
-                    if (_myPower != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Tooltip(
-                          message: l10n.roomSettingsYourPermissionLevel,
-                          child: Text(
-                            _myPower! >= 100
-                                ? l10n.roomSettingsYourRoleAdmin
-                                : _myPower! >= 50
-                                    ? l10n.roomSettingsYourRoleModerator
-                                    : l10n.roomSettingsYourRoleMember,
-                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
+                    ),
+                  ),
+                if (_memberCount > 0) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+                    child: Tooltip(
+                      message: l10n.roomSettingsPeopleWithAccess,
                       child: Text(
-                        l10n.roomSettingsModerationToolsInMembersList,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Tooltip(
-                        message: l10n.roomSettingsPermissionsInThisRoom,
-                        child: Text(
-                          l10n.roomSettingsRolesControlWhatMembersCanDo,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ),
-                    if (_membership != BCMembership.unknown)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Tooltip(
-                          message: l10n.roomSettingsYourMembershipStatus,
-                          child: Text(
-                            l10n.roomSettingsMembershipLabel(_membershipLabel(l10n, _membership)),
-                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    Tooltip(
-                      message: l10n.roomSettingsInviteByUserId,
-                      child: OutlinedButton.icon(
-                        onPressed: _inviteMember,
-                        icon: const Icon(Icons.person_add),
-                        label: Text(l10n.memberListInviteMember),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.roomSettingsInviteUsingMatrixId,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        l10n.roomSettingsInvitesSendNotification,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Tooltip(
-                      message: l10n.roomSettingsCopyInviteLink,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          final link = 'https://matrix.to/#/${_alias ?? widget.roomId}';
-                          Clipboard.setData(ClipboardData(text: link));
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.roomSettingsInviteLinkCopied)));
-                        },
-                        icon: const Icon(Icons.link),
-                        label: Text(l10n.roomSettingsCopyInviteLink),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: SelectableText(
-                        'https://matrix.to/#/${_alias ?? widget.roomId}',
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Text(
-                        l10n.roomSettingsShareLinkToInvite,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SwitchListTile(
-                      title: Text(l10n.chatViewDirectMessage),
-                      subtitle: Text(l10n.roomSettingsMarkAsOneToOneChat),
-                      value: _isDirect,
-                      onChanged: (v) async {
-                        try {
-                          await _backend.setIsDirect(widget.roomId, v);
-                          if (mounted) setState(() => _isDirect = v);
-                        } catch (e) {
-                          if (mounted) showError(e, label: l10n.roomSettingsFailedToUpdate);
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-                      child: Text(
-                        l10n.notifications,
+                        l10n.memberListMembersCount(_memberCount),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -1496,281 +1222,856 @@ class BCRoomSettingsState extends State<BCRoomSettings> with ErrorHandler<BCRoom
                         ),
                       ),
                     ),
-                    SwitchListTile(
-                      title: Text(l10n.chatViewMentionsOnlyItem),
-                      subtitle: Text(l10n.roomSettingsNotifyOnlyWhenMentioned),
-                      value: AppState().isMentionsOnly(widget.roomId),
-                      onChanged: (v) {
-                        AppState().setMentionsOnly(widget.roomId, v);
-                        setState(() {});
-                      },
-                    ),
-                    SwitchListTile(
-                      title: Text(l10n.roomSettingsNotificationsMuted),
-                      subtitle: Text(l10n.roomSettingsSilenceNotificationsForRoom),
-                      value: AppState().isMuted(widget.roomId),
-                      onChanged: (v) {
-                        AppState().setMuted(widget.roomId, v);
-                        setState(() {});
-                      },
-                    ),
-                    ListTile(
-                      title: Text(l10n.notificationSound),
-                      subtitle: Text(l10n.roomSettingsOverridesAppWideDefault),
-                      trailing: DropdownButton<String>(
-                        value: AppState().roomSound(widget.roomId).isEmpty
-                            ? 'inherit'
-                            : AppState().roomSound(widget.roomId),
-                        items: [
-                          DropdownMenuItem(value: 'inherit', child: Text(l10n.roomSettingsAppDefault)),
-                          DropdownMenuItem(value: 'default', child: Text(l10n.roomSettingsDefaultSound)),
-                          // REQ-PUSH-017: a real distinct tone (same asset
-                          // as the app-wide "Chime" option in Notification
-                          // settings) so a room's override is actually
-                          // audibly different from the platform default,
-                          // not just a second label for it.
-                          DropdownMenuItem(value: 'chime', child: Text(l10n.notificationSoundChime)),
-                          DropdownMenuItem(value: 'silent', child: Text(l10n.notificationSoundSilent)),
-                        ],
-                        onChanged: (v) {
-                          if (v == null) return;
-                          AppState().setRoomSound(widget.roomId, v == 'inherit' ? '' : v);
-                          setState(() {});
-                        },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      l10n.roomSettingsMembersAreThePeople,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                      child: Text(
-                        l10n.roomSettingsNotificationSettingsStoredOnDevice,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-                      child: Text(
-                        l10n.security,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Tooltip(
-                        message: l10n.roomSettingsEndToEndEncryptionTooltip,
-                        child: Text(
-                          l10n.encryption,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        l10n.roomSettingsEncryptionProtectsContent,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        l10n.roomSettingsEncryptionProtectsAllMessages,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                    if (_isEncrypted)
-                      ListTile(
-                        leading: Tooltip(
-                          message: l10n.roomSettingsEndToEndEncrypted,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(Icons.shield, color: Colors.green),
-                              SizedBox(width: 6),
-                              Icon(Icons.lock, color: Colors.green),
-                            ],
-                          ),
-                        ),
-                        title: Text(l10n.roomSettingsEndToEndEncrypted),
-                        subtitle: Text(
-                          _memberCount > 0
-                              ? l10n.roomSettingsMessagesEncryptedVerifySessions(_memberCount)
-                              : l10n.roomSettingsMessagesAreEndToEndEncrypted,
-                        ),
-                      ),
-                    if (_isEncrypted)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsThisRoomIsEncrypted,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    if (_isEncrypted)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsOnlyVerifiedDevicesCanRead,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      )
-                    else ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsNotEncryptedAnyoneCanRead,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                      Tooltip(
-                        message: l10n.roomSettingsEncryptionCannotBeTurnedOff,
-                        child: OutlinedButton.icon(
-                          onPressed: _enableEncryption,
-                          icon: const Icon(Icons.lock_outline),
-                          label: Text(l10n.enableEncryption),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8, bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsEncryptionIsPermanent,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                    if (_isEncrypted) ...[
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _resetEncryptionKeys,
-                        icon: const Icon(Icons.key_off_outlined),
-                        label: Text(l10n.roomSettingsResetEncryptionKeys),
-                      ),
-                    ],
-                    const SizedBox(height: 8),
-                    // REQ-MOD-001: "configure server ACL rules to block a
-                    // server" — previously entirely unimplemented (no UI,
-                    // no FFI function sent/read m.room.server_acl anywhere).
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.dns_outlined),
-                      title: Text(l10n.roomSettingsServerAcl),
-                      subtitle: Text(
-                        _aclDenyServers.isEmpty
-                            ? l10n.roomSettingsNoServersBlocked
-                            : l10n.roomSettingsServersBlockedCount(_aclDenyServers.length),
-                      ),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.add),
-                        tooltip: l10n.roomSettingsBlockAServer,
-                        onPressed: _aclSaving ? null : _addAclDenyServer,
-                      ),
-                    ),
-                    for (final server in _aclDenyServers)
-                      ListTile(
-                        contentPadding: const EdgeInsets.only(left: 16),
-                        dense: true,
-                        leading: const Icon(Icons.block, size: 18),
-                        title: Text(server),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.close, size: 18),
-                          tooltip: l10n.roomSettingsUnblock,
-                          onPressed: _aclSaving ? null : () => _removeAclDenyServer(server),
-                        ),
-                      ),
-                    if (_aclDenyServers.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4, bottom: 4),
-                        child: Text(
-                          l10n.roomSettingsBlockedServersExplanation,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    const SizedBox(height: 8),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.cleaning_services_outlined),
-                      title: Text(l10n.roomSettingsClearLocalTimelineCache),
-                      subtitle: Text(l10n.roomSettingsRemovesCachedMessages),
-                      onTap: _clearLocalCache,
-                    ),
-                    const SizedBox(height: 8),
-                    // REQ-MOD-003: real, server-side, room-wide redaction —
-                    // unlike the local-only cache clear above. Always
-                    // offered (like every other permission-gated action in
-                    // this app — ACL/kick/ban/single-message redact): only
-                    // messages this account actually has `redact` power
-                    // over will be removed, and the honest partial-failure
-                    // summary after the run says exactly how many and why
-                    // for the rest, rather than pre-filtering the option out
-                    // for a plain member.
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.delete_sweep_outlined, color: theme.colorScheme.error),
-                      title: Text(
-                        l10n.roomSettingsClearEntireRoomMessages,
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                      subtitle: Text(
-                        l10n.roomSettingsClearEntireRoomMessagesSubtitle,
-                      ),
-                      onTap: _bulkRedactBusy ? null : _clearAllRoomMessages,
-                      trailing: _bulkRedactBusy
-                          ? const SizedBox(
-                              width: 20, height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  TextField(
+                    controller: _memberSearchCtrl,
+                    decoration: InputDecoration(
+                      labelText: l10n.roomSettingsSearchMembers,
+                      hintText: l10n.roomSettingsSearchMembersHint,
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _memberQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear),
+                              tooltip: l10n.clearSearch,
+                              onPressed: () {
+                                _memberSearchCtrl.clear();
+                                setState(() => _memberQuery = '');
+                                FocusScope.of(context).unfocus();
+                              },
                             )
                           : null,
                     ),
-                    const SizedBox(height: 8),
-                    Tooltip(
-                      message: l10n.commandHint_leave,
-                      child: OutlinedButton.icon(
-                        onPressed: _leaveRoom,
-                        icon: const Icon(Icons.exit_to_app),
-                        label: Text(l10n.chatViewLeaveRoomTitle),
-                        style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                    onChanged: (v) => setState(() => _memberQuery = v),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsSearchFindsByNameOrId,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Tooltip(
-                        message: l10n.roomSettingsCanRejoinLaterIfPublic,
-                        child: Text(
-                          l10n.roomSettingsLeavingRemovesFromList,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 8),
+                  // REQ-THEME-019: converted to the established
+                  // Semantics(button)/Material/InkWell pattern. This Row
+                  // nests _memberAvatar's own onLongPress-only
+                  // GestureDetectors (deliberately left unconverted —
+                  // see that method's own comment), but those coexist
+                  // fine here: a tap recognizer (this InkWell) and a
+                  // long-press recognizer (each avatar's) resolve
+                  // independently in the gesture arena regardless of
+                  // whether the outer one is a GestureDetector or an
+                  // InkWell, and Enter/Space activation of this new
+                  // focus target only ever calls this onTap, never
+                  // reaching into the nested avatars' long-press
+                  // handlers.
+                  Semantics(
+                    button: true,
+                    label: l10n.roomSettingsMembersOpenList(_memberCount),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: () => context.push(
+                          '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members',
+                        ),
+                        child: ExcludeSemantics(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.people_outline, size: 16),
+                              const SizedBox(width: 6),
+                              if (_memberQuery.trim().isNotEmpty)
+                                Builder(
+                                  builder: (context) {
+                                    final query = _memberQuery
+                                        .trim()
+                                        .toLowerCase();
+                                    final filtered = _members
+                                        .where(
+                                          (m) =>
+                                              (m.displayName
+                                                      ?.toLowerCase()
+                                                      .contains(query) ??
+                                                  false) ||
+                                              m.userId.toLowerCase().contains(
+                                                query,
+                                              ),
+                                        )
+                                        .toList();
+                                    return Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (filtered.isNotEmpty) ...[
+                                          ...filtered
+                                              .take(3)
+                                              .map(
+                                                (m) => Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        right: 2,
+                                                      ),
+                                                  child: _memberAvatar(m),
+                                                ),
+                                              ),
+                                          const SizedBox(width: 4),
+                                        ],
+                                        Text(
+                                          l10n.roomSettingsFilteredOfTotalMembers(
+                                            filtered.length,
+                                            _memberCount,
+                                          ),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                )
+                              else if (_members.isNotEmpty) ...[
+                                ..._members
+                                    .take(3)
+                                    .map(
+                                      (m) => Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 2,
+                                        ),
+                                        child: _memberAvatar(m),
+                                      ),
+                                    ),
+                                const SizedBox(width: 4),
+                                Tooltip(
+                                  message: l10n.chatViewPeopleInRoomTooltip,
+                                  child: Text(
+                                    l10n.roomDirectoryMembersOnly(
+                                      _memberCount.toString(),
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(width: 2),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 16,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _forgetRoom,
-                      icon: const Icon(Icons.delete_forever_outlined),
-                      label: Text(l10n.roomSettingsForgetRoom),
-                      style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsTipLongPressAvatar,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: 8),
+                  ),
+                  if (_pendingInviteCount > 0)
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: const EdgeInsets.only(top: 4),
                       child: Text(
-                        l10n.roomSettingsForgetRoomRemovesFromList,
+                        l10n.roomSettingsPendingInvitesCount(
+                          _pendingInviteCount,
+                        ),
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
-                  ],
+                ],
+                if (_myPower != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Tooltip(
+                      message: l10n.roomSettingsYourPermissionLevel,
+                      child: Text(
+                        _myPower! >= 100
+                            ? l10n.roomSettingsYourRoleAdmin
+                            : _myPower! >= 50
+                            ? l10n.roomSettingsYourRoleModerator
+                            : l10n.roomSettingsYourRoleMember,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n.roomSettingsModerationToolsInMembersList,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Tooltip(
+                    message: l10n.roomSettingsPermissionsInThisRoom,
+                    child: Text(
+                      l10n.roomSettingsRolesControlWhatMembersCanDo,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_membership != BCMembership.unknown)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Tooltip(
+                      message: l10n.roomSettingsYourMembershipStatus,
+                      child: Text(
+                        l10n.roomSettingsMembershipLabel(
+                          _membershipLabel(l10n, _membership),
+                        ),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Tooltip(
+                  message: l10n.roomSettingsInviteByUserId,
+                  child: OutlinedButton.icon(
+                    onPressed: _inviteMember,
+                    icon: const Icon(Icons.person_add),
+                    label: Text(l10n.memberListInviteMember),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.roomSettingsInviteUsingMatrixId,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    l10n.roomSettingsInvitesSendNotification,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Tooltip(
+                  message: l10n.roomSettingsCopyInviteLink,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      final link =
+                          'https://matrix.to/#/${_alias ?? widget.roomId}';
+                      Clipboard.setData(ClipboardData(text: link));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(l10n.roomSettingsInviteLinkCopied),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.link),
+                    label: Text(l10n.roomSettingsCopyInviteLink),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: SelectableText(
+                    'https://matrix.to/#/${_alias ?? widget.roomId}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.roomSettingsShareLinkToInvite,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SwitchListTile(
+                  title: Text(l10n.chatViewDirectMessage),
+                  subtitle: Text(l10n.roomSettingsMarkAsOneToOneChat),
+                  value: _isDirect,
+                  onChanged: (v) async {
+                    try {
+                      await _backend.setIsDirect(widget.roomId, v);
+                      if (mounted) setState(() => _isDirect = v);
+                    } catch (e) {
+                      if (mounted)
+                        showError(e, label: l10n.roomSettingsFailedToUpdate);
+                    }
+                  },
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+                  child: Text(
+                    l10n.notifications,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+                SwitchListTile(
+                  title: Text(l10n.chatViewMentionsOnlyItem),
+                  subtitle: Text(l10n.roomSettingsNotifyOnlyWhenMentioned),
+                  value: AppState().isMentionsOnly(widget.roomId),
+                  onChanged: (v) {
+                    AppState().setMentionsOnly(widget.roomId, v);
+                    setState(() {});
+                  },
+                ),
+                SwitchListTile(
+                  title: Text(l10n.roomSettingsNotificationsMuted),
+                  subtitle: Text(l10n.roomSettingsSilenceNotificationsForRoom),
+                  value: AppState().isMuted(widget.roomId),
+                  onChanged: (v) {
+                    AppState().setMuted(widget.roomId, v);
+                    setState(() {});
+                  },
+                ),
+                ListTile(
+                  title: Text(l10n.notificationSound),
+                  subtitle: Text(l10n.roomSettingsOverridesAppWideDefault),
+                  trailing: DropdownButton<String>(
+                    value: AppState().roomSound(widget.roomId).isEmpty
+                        ? 'inherit'
+                        : AppState().roomSound(widget.roomId),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'inherit',
+                        child: Text(l10n.roomSettingsAppDefault),
+                      ),
+                      DropdownMenuItem(
+                        value: 'default',
+                        child: Text(l10n.roomSettingsDefaultSound),
+                      ),
+                      // REQ-PUSH-017: a real distinct tone (same asset
+                      // as the app-wide "Chime" option in Notification
+                      // settings) so a room's override is actually
+                      // audibly different from the platform default,
+                      // not just a second label for it.
+                      DropdownMenuItem(
+                        value: 'chime',
+                        child: Text(l10n.notificationSoundChime),
+                      ),
+                      DropdownMenuItem(
+                        value: 'silent',
+                        child: Text(l10n.notificationSoundSilent),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v == null) return;
+                      AppState().setRoomSound(
+                        widget.roomId,
+                        v == 'inherit' ? '' : v,
+                      );
+                      setState(() {});
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(
+                    l10n.roomSettingsNotificationSettingsStoredOnDevice,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+                  child: Text(
+                    l10n.security,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Tooltip(
+                    message: l10n.roomSettingsEndToEndEncryptionTooltip,
+                    child: Text(
+                      l10n.encryption,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    l10n.roomSettingsEncryptionProtectsContent,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(
+                    l10n.roomSettingsEncryptionProtectsAllMessages,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                if (_isEncrypted)
+                  ListTile(
+                    leading: Tooltip(
+                      message: l10n.roomSettingsEndToEndEncrypted,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(Icons.shield, color: Colors.green),
+                          SizedBox(width: 6),
+                          Icon(Icons.lock, color: Colors.green),
+                        ],
+                      ),
+                    ),
+                    title: Text(l10n.roomSettingsEndToEndEncrypted),
+                    subtitle: Text(
+                      _memberCount > 0
+                          ? l10n.roomSettingsMessagesEncryptedVerifySessions(
+                              _memberCount,
+                            )
+                          : l10n.roomSettingsMessagesAreEndToEndEncrypted,
+                    ),
+                  ),
+                if (_isEncrypted)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsThisRoomIsEncrypted,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                if (_isEncrypted)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsOnlyVerifiedDevicesCanRead,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsNotEncryptedAnyoneCanRead,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  Tooltip(
+                    message: l10n.roomSettingsEncryptionCannotBeTurnedOff,
+                    child: OutlinedButton.icon(
+                      onPressed: _enableEncryption,
+                      icon: const Icon(Icons.lock_outline),
+                      label: Text(l10n.enableEncryption),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsEncryptionIsPermanent,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+                if (_isEncrypted) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _resetEncryptionKeys,
+                    icon: const Icon(Icons.key_off_outlined),
+                    label: Text(l10n.roomSettingsResetEncryptionKeys),
+                  ),
+                ],
+                const SizedBox(height: 8),
+                // REQ-MOD-001: "configure server ACL rules to block a
+                // server" — previously entirely unimplemented (no UI,
+                // no FFI function sent/read m.room.server_acl anywhere).
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.dns_outlined),
+                  title: Text(l10n.roomSettingsServerAcl),
+                  subtitle: Text(
+                    _aclDenyServers.isEmpty
+                        ? l10n.roomSettingsNoServersBlocked
+                        : l10n.roomSettingsServersBlockedCount(
+                            _aclDenyServers.length,
+                          ),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.add),
+                    tooltip: l10n.roomSettingsBlockAServer,
+                    onPressed: _aclSaving ? null : _addAclDenyServer,
+                  ),
+                ),
+                for (final server in _aclDenyServers)
+                  ListTile(
+                    contentPadding: const EdgeInsets.only(left: 16),
+                    dense: true,
+                    leading: const Icon(Icons.block, size: 18),
+                    title: Text(server),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: l10n.roomSettingsUnblock,
+                      onPressed: _aclSaving
+                          ? null
+                          : () => _removeAclDenyServer(server),
+                    ),
+                  ),
+                if (_aclDenyServers.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsBlockedServersExplanation,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.cleaning_services_outlined),
+                  title: Text(l10n.roomSettingsClearLocalTimelineCache),
+                  subtitle: Text(l10n.roomSettingsRemovesCachedMessages),
+                  onTap: _clearLocalCache,
+                ),
+                const SizedBox(height: 8),
+                // REQ-MOD-003: real, server-side, room-wide redaction —
+                // unlike the local-only cache clear above. Always
+                // offered (like every other permission-gated action in
+                // this app — ACL/kick/ban/single-message redact): only
+                // messages this account actually has `redact` power
+                // over will be removed, and the honest partial-failure
+                // summary after the run says exactly how many and why
+                // for the rest, rather than pre-filtering the option out
+                // for a plain member.
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    Icons.delete_sweep_outlined,
+                    color: theme.colorScheme.error,
+                  ),
+                  title: Text(
+                    l10n.roomSettingsClearEntireRoomMessages,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
+                  subtitle: Text(
+                    l10n.roomSettingsClearEntireRoomMessagesSubtitle,
+                  ),
+                  onTap: _bulkRedactBusy ? null : _clearAllRoomMessages,
+                  trailing: _bulkRedactBusy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 8),
+                Tooltip(
+                  message: l10n.commandHint_leave,
+                  child: OutlinedButton.icon(
+                    onPressed: _leaveRoom,
+                    icon: const Icon(Icons.exit_to_app),
+                    label: Text(l10n.chatViewLeaveRoomTitle),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Tooltip(
+                    message: l10n.roomSettingsCanRejoinLaterIfPublic,
+                    child: Text(
+                      l10n.roomSettingsLeavingRemovesFromList,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _forgetRoom,
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: Text(l10n.roomSettingsForgetRoom),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.colorScheme.error,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    l10n.roomSettingsForgetRoomRemovesFromList,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Name + topic in one form with a single save.
+///
+/// Target state for the room-settings save-form cleanup: one save button per
+/// screen instead of one per field, each counter inside its own field, and
+/// every icon button carrying a real semantics label (not just a tooltip)
+/// so the accessibility tree names it.
+class RoomNameTopicForm extends StatefulWidget {
+  final String initialName;
+  final String initialTopic;
+  final String? alias;
+  final String roomId;
+  final Future<void> Function(String name, String topic) onSave;
+  final bool saving;
+
+  const RoomNameTopicForm({
+    super.key,
+    required this.initialName,
+    required this.initialTopic,
+    required this.alias,
+    required this.roomId,
+    required this.onSave,
+    required this.saving,
+  });
+
+  @override
+  State<RoomNameTopicForm> createState() => RoomNameTopicFormState();
+}
+
+class RoomNameTopicFormState extends State<RoomNameTopicForm> {
+  late final TextEditingController _nameCtrl;
+  late final TextEditingController _topicCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameCtrl = TextEditingController(text: widget.initialName);
+    _topicCtrl = TextEditingController(text: widget.initialTopic);
+  }
+
+  @override
+  void didUpdateWidget(covariant RoomNameTopicForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialName != oldWidget.initialName &&
+        _nameCtrl.text != widget.initialName) {
+      _nameCtrl.text = widget.initialName;
+    }
+    if (widget.initialTopic != oldWidget.initialTopic &&
+        _topicCtrl.text != widget.initialTopic) {
+      _topicCtrl.text = widget.initialTopic;
+    }
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _topicCtrl.dispose();
+    super.dispose();
+  }
+
+  bool get _dirty =>
+      _nameCtrl.text.trim() != widget.initialName.trim() ||
+      _topicCtrl.text.trim() != widget.initialTopic.trim();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Tooltip(
+          message: l10n.roomSettingsNameShownInRoomList,
+          child: TextField(
+            controller: _nameCtrl,
+            decoration: InputDecoration(
+              labelText: l10n.roomSettingsRoomName,
+              border: const OutlineInputBorder(),
+              // Counter inside the field, not a separate line below it.
+              suffixText: '${_nameCtrl.text.length}/255',
+            ),
+            textInputAction: TextInputAction.done,
+            inputFormatters: [LengthLimitingTextInputFormatter(255)],
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (!widget.saving && _dirty) {
+                widget.onSave(_nameCtrl.text, _topicCtrl.text);
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Tooltip(
+          message: l10n.roomSettingsWhatThisRoomIsAbout,
+          child: TextField(
+            controller: _topicCtrl,
+            decoration: InputDecoration(
+              labelText: l10n.roomSettingsTopicLabel,
+              hintText: l10n.roomSettingsAddATopic,
+              border: const OutlineInputBorder(),
+              // Counter inside the field, not a separate line below it.
+              suffixText: '${_topicCtrl.text.length}/255',
+            ),
+            maxLines: 3,
+            inputFormatters: [LengthLimitingTextInputFormatter(255)],
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Every icon below carries a Semantics label identical to its
+              // tooltip: a tooltip alone leaves the node "tooltip-only"
+              // (announced but not findable by label), an unlabeled icon
+              // leaves it invisible to a screen reader entirely.
+              Semantics(
+                button: true,
+                label: l10n.roomSettingsCopyTheRoomName,
+                excludeSemantics: true,
+                child: IconButton(
+                  tooltip: l10n.roomSettingsCopyTheRoomName,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: _nameCtrl.text));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.chatViewRoomNameCopied)),
+                    );
+                  },
+                  icon: const Icon(Icons.copy),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Semantics(
+                button: true,
+                label: l10n.chatViewShortcutCopyRoomId,
+                excludeSemantics: true,
+                child: IconButton(
+                  tooltip: l10n.chatViewShortcutCopyRoomId,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: widget.roomId));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
+                    );
+                  },
+                  icon: const Icon(Icons.tag),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Semantics(
+                button: true,
+                label: l10n.chatViewCopyTopic,
+                excludeSemantics: true,
+                child: IconButton(
+                  tooltip: l10n.chatViewCopyTopic,
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: _topicCtrl.text));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.chatViewTopicCopied)),
+                    );
+                  },
+                  icon: const Icon(Icons.copy),
+                ),
+              ),
+              const SizedBox(width: 4),
+              Tooltip(
+                message: l10n.save,
+                child: FilledButton.tonal(
+                  onPressed: widget.saving || !_dirty
+                      ? null
+                      : () => widget.onSave(_nameCtrl.text, _topicCtrl.text),
+                  child: widget.saving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.save),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

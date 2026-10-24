@@ -19,25 +19,36 @@ void main() {
     }
   });
 
-  test('every feature cites its provenance — an FC issue, or BareChat itself', () {
-    // The original requirement map was derived wholly from the FluffyChat
-    // issue archive, so every feature used to carry an "FC #<n>". Work
-    // BareChat originated has no upstream issue to cite, and this string is
-    // user-visible (whats_new.dart), so it says so plainly rather than
-    // borrowing a number that would point at an unrelated upstream report.
-    final issuePattern = RegExp(r'^(FC #\d+|BareChat)$');
-    for (final f in kFeatures) {
-      expect(issuePattern.hasMatch(f.issue), isTrue,
-          reason: '${f.title}: issue "${f.issue}" is neither "FC #<number>" '
-              'nor "BareChat"');
-    }
-  });
+  test(
+    'every feature cites its provenance — an FC issue, or BareChat itself',
+    () {
+      // The original requirement map was derived wholly from the FluffyChat
+      // issue archive, so every feature used to carry an "FC #<n>". Work
+      // BareChat originated has no upstream issue to cite, and this string is
+      // user-visible (whats_new.dart), so it says so plainly rather than
+      // borrowing a number that would point at an unrelated upstream report.
+      final issuePattern = RegExp(r'^(FC #\d+|BareChat)$');
+      for (final f in kFeatures) {
+        expect(
+          issuePattern.hasMatch(f.issue),
+          isTrue,
+          reason:
+              '${f.title}: issue "${f.issue}" is neither "FC #<number>" '
+              'nor "BareChat"',
+        );
+      }
+    },
+  );
 
   test('no duplicate feature titles', () {
     final titles = kFeatures.map((f) => f.title).toList();
-    expect(titles.length, titles.toSet().length,
-        reason: 'a duplicate title means two requirements collapsed into one '
-            'feature, or the same requirement got listed twice');
+    expect(
+      titles.length,
+      titles.toSet().length,
+      reason:
+          'a duplicate title means two requirements collapsed into one '
+          'feature, or the same requirement got listed twice',
+    );
   });
 
   test('feature count stays honest — regenerate from requirements/map, '
@@ -83,19 +94,29 @@ void main() {
     // in as `<issues>BareChat</issues>`, matching every other internally-
     // sourced requirement's own convention; not a content change to what
     // those requirements claim.
-    expect(kFeatures.length, lessThan(390),
-        reason: "suspiciously high — check requirements/map isn't being "
-            'padded again instead of regenerated from real audit verdicts');
+    expect(
+      kFeatures.length,
+      lessThan(390),
+      reason:
+          "suspiciously high — check requirements/map isn't being "
+          'padded again instead of regenerated from real audit verdicts',
+    );
   });
 
   test('every kSettings and kFeatures icon name is mapped in bcIcon', () {
     for (final s in kSettings) {
-      expect(bcIcon(s.icon), isNot(equals(Icons.check)),
-        reason: 'settings icon ${s.icon} falls back to Icons.check');
+      expect(
+        bcIcon(s.icon),
+        isNot(equals(Icons.check)),
+        reason: 'settings icon ${s.icon} falls back to Icons.check',
+      );
     }
     for (final f in kFeatures) {
-      expect(bcIcon(f.icon), isNot(equals(Icons.check)),
-        reason: 'feature icon ${f.icon} falls back to Icons.check');
+      expect(
+        bcIcon(f.icon),
+        isNot(equals(Icons.check)),
+        reason: 'feature icon ${f.icon} falls back to Icons.check',
+      );
     }
   });
 }

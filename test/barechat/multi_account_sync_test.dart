@@ -28,7 +28,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _FakePathProvider extends PathProviderPlatform with MockPlatformInterfaceMixin {
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
   _FakePathProvider(this.docsPath);
   final String docsPath;
 
@@ -82,7 +83,10 @@ Future<bool> _serverReachable() async {
 
 /// Polls [check] every 500ms until it returns true or [timeout] elapses.
 /// Returns whether it ever became true.
-Future<bool> _waitUntil(bool Function() check, {Duration timeout = const Duration(seconds: 20)}) async {
+Future<bool> _waitUntil(
+  bool Function() check, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
   final deadline = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(deadline)) {
     if (check()) return true;
@@ -94,7 +98,10 @@ Future<bool> _waitUntil(bool Function() check, {Duration timeout = const Duratio
 /// Same as [_waitUntil] but for an async check — needed for
 /// `BareChatBackend().getRoom`, which is itself a round trip into the Rust
 /// FFI layer (job-polled, not a synchronous local read).
-Future<bool> _waitUntilAsync(Future<bool> Function() check, {Duration timeout = const Duration(seconds: 20)}) async {
+Future<bool> _waitUntilAsync(
+  Future<bool> Function() check, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
   final deadline = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(deadline)) {
     if (await check()) return true;
@@ -116,13 +123,19 @@ Future<bool> _waitUntilAsync(Future<bool> Function() check, {Duration timeout = 
 /// guards `room.send()`'s own, separately-timed, internal check) — so this
 /// is a second, narrower retry around a proven transient race, not a
 /// duplicate of the wait above.
-Future<String?> _sendTextMessageRetrying(String roomId, String text, {Duration timeout = const Duration(seconds: 30)}) async {
+Future<String?> _sendTextMessageRetrying(
+  String roomId,
+  String text, {
+  Duration timeout = const Duration(seconds: 30),
+}) async {
   final deadline = DateTime.now().add(timeout);
   while (true) {
     try {
       return await BareChatBackend().sendTextMessage(roomId, text);
     } catch (e) {
-      if (!e.toString().contains('wrong room state') || DateTime.now().isAfter(deadline)) rethrow;
+      if (!e.toString().contains('wrong room state') ||
+          DateTime.now().isAfter(deadline))
+        rethrow;
       await Future.delayed(const Duration(milliseconds: 500));
     }
   }
@@ -150,7 +163,9 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     AccountManager.resetDocsDirCacheForTest();
-    tmpDocs = await Directory.systemTemp.createTemp('barechat_multi_acct_test_');
+    tmpDocs = await Directory.systemTemp.createTemp(
+      'barechat_multi_acct_test_',
+    );
     PathProviderPlatform.instance = _FakePathProvider(tmpDocs.path);
   });
 
@@ -168,8 +183,10 @@ void main() {
     'while account B is active — REQ-AUTH-004/REQ-PUSH-008',
     () async {
       if (!await _serverReachable()) {
-        markTestSkipped('SKIP: no live Synapse reachable at $_hs — run integration_test/synapse '
-            'or set E2E_HS to point at one');
+        markTestSkipped(
+          'SKIP: no live Synapse reachable at $_hs — run integration_test/synapse '
+          'or set E2E_HS to point at one',
+        );
         return;
       }
       final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -177,8 +194,16 @@ void main() {
       final userB = 'e2e_multi_b_$stamp';
       const pass = 'MultiAccountTest123!';
 
-      expect(await _registerFreshAccount(userA, pass), isTrue, reason: 'account A registers');
-      expect(await _registerFreshAccount(userB, pass), isTrue, reason: 'account B registers');
+      expect(
+        await _registerFreshAccount(userA, pass),
+        isTrue,
+        reason: 'account A registers',
+      );
+      expect(
+        await _registerFreshAccount(userB, pass),
+        isTrue,
+        reason: 'account B registers',
+      );
 
       // ── First-ever login: account A takes the primary/singleton slot,
       // exactly like a fresh install's first login (main.dart's own
@@ -190,7 +215,9 @@ void main() {
       await AccountManager().addAccount(userId: fullA!, homeserver: _hs);
       await BareChatBackend().startSync();
 
-      final roomId = await BareChatBackend().createRoom(name: 'Multi-account sync test room');
+      final roomId = await BareChatBackend().createRoom(
+        name: 'Multi-account sync test room',
+      );
       expect(roomId, isNotNull, reason: 'account A creates a room');
       final fullB = '@$userB:${Uri.parse(_hs).host}';
       await BareChatBackend().inviteUser(roomId!, fullB);
@@ -214,7 +241,12 @@ void main() {
         final room = await BareChatBackend().getRoom(roomId);
         return room?.membership == BCMembership.join;
       }, timeout: const Duration(seconds: 30));
-      expect(joined, isTrue, reason: 'account B\'s local room state must reach Joined before it can send');
+      expect(
+        joined,
+        isTrue,
+        reason:
+            'account B\'s local room state must reach Joined before it can send',
+      );
       await AccountManager().addAccount(userId: fullB, homeserver: _hs);
 
       // The handoff (starting A's background session) is fire-and-forget
@@ -225,12 +257,19 @@ void main() {
         () => AccountManager().backgroundSessionUserIdsForTest.contains(fullA),
         timeout: const Duration(seconds: 30),
       );
-      expect(handedOff, isTrue,
-          reason: 'account A must be handed off to a live background session once B becomes active');
+      expect(
+        handedOff,
+        isTrue,
+        reason:
+            'account A must be handed off to a live background session once B becomes active',
+      );
 
       // ── B (now the active/foreground account) sends a message into the
       // shared room. ──
-      final sent = await _sendTextMessageRetrying(roomId, 'hello from B (background sync test)');
+      final sent = await _sendTextMessageRetrying(
+        roomId,
+        'hello from B (background sync test)',
+      );
       expect(sent, isNotNull, reason: 'account B sends a message');
 
       // ── Account A's OWN independent background SyncUseCase — never
@@ -239,24 +278,33 @@ void main() {
       // REQ-PUSH-008 depends on: messagingStyleFor returns non-null
       // exactly when a room has an accumulated, not-yet-shown message
       // (see sync_usecase.dart's own doc comments).
-      final sawNotification = await _waitUntil(
-        () {
-          final session = AccountManager().backgroundSessionForTest(fullA);
-          if (session == null) return false;
-          final style = session.sync.messagingStyleFor(roomId, conversationTitle: 'test', isGroup: true);
-          return style != null;
-        },
-        timeout: const Duration(seconds: 60),
+      final sawNotification = await _waitUntil(() {
+        final session = AccountManager().backgroundSessionForTest(fullA);
+        if (session == null) return false;
+        final style = session.sync.messagingStyleFor(
+          roomId,
+          conversationTitle: 'test',
+          isGroup: true,
+        );
+        return style != null;
+      }, timeout: const Duration(seconds: 60));
+      expect(
+        sawNotification,
+        isTrue,
+        reason:
+            "account A's independent background sync loop never saw B's message — "
+            'REQ-PUSH-008\'s "notifications for all signed-in accounts" is not actually met',
       );
-      expect(sawNotification, isTrue,
-          reason: "account A's independent background sync loop never saw B's message — "
-              'REQ-PUSH-008\'s "notifications for all signed-in accounts" is not actually met');
 
       // Sanity: the room content itself is really there, not just an
       // incidentally-non-null style from stale state.
       final session = AccountManager().backgroundSessionForTest(fullA);
       final roomsSeenByA = session!.sync.rooms.where((r) => r.id == roomId);
-      expect(roomsSeenByA, isNotEmpty, reason: "account A's own sync must actually know about the room");
+      expect(
+        roomsSeenByA,
+        isNotEmpty,
+        reason: "account A's own sync must actually know about the room",
+      );
 
       // ── REQ-AUTH-004/REQ-PUSH-008 (killed-process multi-account push):
       // credentialsForPush must resolve A's REAL push credentials by reusing
@@ -268,33 +316,62 @@ void main() {
       // can't prove either of these: both require a REAL logged-in session
       // (RustSdkBackend.isLoggedIn) to have something real to reuse. ──
       final creds = await AccountManager().credentialsForPush(fullA);
-      expect(creds, isNotNull,
-          reason: 'a live, logged-in background account must resolve real push credentials');
+      expect(
+        creds,
+        isNotNull,
+        reason:
+            'a live, logged-in background account must resolve real push credentials',
+      );
       expect(creds!.homeserver, _hs);
       final expectedToken = await session.backend.getAccessToken();
-      expect(creds.token, expectedToken,
-          reason: "must reuse A's own live BackgroundAccountSession token, not open a second "
-              'competing handle onto the same on-disk store');
+      expect(
+        creds.token,
+        expectedToken,
+        reason:
+            "must reuse A's own live BackgroundAccountSession token, not open a second "
+            'competing handle onto the same on-disk store',
+      );
 
-      final sessionsBeforeWake = AccountManager().backgroundSessionUserIdsForTest.length;
+      final sessionsBeforeWake =
+          AccountManager().backgroundSessionUserIdsForTest.length;
       await AccountManager().wakeBackgroundAccountForPush(fullA);
-      expect(AccountManager().backgroundSessionUserIdsForTest.length, sessionsBeforeWake,
-          reason: 'waking an account that already has a live background session running must not spin up '
-              'a duplicate one');
+      expect(
+        AccountManager().backgroundSessionUserIdsForTest.length,
+        sessionsBeforeWake,
+        reason:
+            'waking an account that already has a live background session running must not spin up '
+            'a duplicate one',
+      );
 
       // ── Switching back to A promotes it from background to foreground,
       // and B is now the one handed off instead. ──
-      final indexOfA = AccountManager().accounts.indexWhere((a) => a.userId == fullA);
+      final indexOfA = AccountManager().accounts.indexWhere(
+        (a) => a.userId == fullA,
+      );
       await AccountManager().switchTo(indexOfA);
-      expect(BareChatBackend().userId, fullA, reason: 'switching back must restore A as the active account');
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains(fullA)),
-          reason: 'A must no longer have a separate background session once promoted back to active');
+      expect(
+        BareChatBackend().userId,
+        fullA,
+        reason: 'switching back must restore A as the active account',
+      );
+      expect(
+        AccountManager().backgroundSessionUserIdsForTest,
+        isNot(contains(fullA)),
+        reason:
+            'A must no longer have a separate background session once promoted back to active',
+      );
       final bHandedOff = await _waitUntil(
         () => AccountManager().backgroundSessionUserIdsForTest.contains(fullB),
       );
-      expect(bHandedOff, isTrue, reason: 'B must now be the one handed off to background sync');
+      expect(
+        bHandedOff,
+        isTrue,
+        reason: 'B must now be the one handed off to background sync',
+      );
     },
-    skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
     timeout: const Timeout(Duration(seconds: 300)),
   );
 }

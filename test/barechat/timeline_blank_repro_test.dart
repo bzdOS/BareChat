@@ -28,27 +28,27 @@ const _roomId = '!blankrepro:example.org';
 
 /// The eight bodies, in the order the server returned them (oldest first).
 List<String> _bodies() => [
-      'one',
-      'two words here',
-      'three: a somewhat longer sentence that should wrap onto a second line in the bubble',
-      '4',
-      'five five five five five five five five five five five',
-      '6',
-      'seven seven seven seven seven seven seven seven seven seven seven seven seven seven seven seven',
-      'eight',
-    ];
+  'one',
+  'two words here',
+  'three: a somewhat longer sentence that should wrap onto a second line in the bubble',
+  '4',
+  'five five five five five five five five five five five',
+  '6',
+  'seven seven seven seven seven seven seven seven seven seven seven seven seven seven seven seven',
+  'eight',
+];
 
 List<BCEvent> _page() => [
-      for (var i = 0; i < _bodies().length; i++)
-        BCEvent(
-          '\$page${i + 1}',
-          senderId: '@chat:example.org',
-          body: _bodies()[i],
-          messageType: 'm.text',
-          eventType: 'm.room.message',
-          originServerTs: 1759700000000 + i * 1000,
-        ),
-    ];
+  for (var i = 0; i < _bodies().length; i++)
+    BCEvent(
+      '\$page${i + 1}',
+      senderId: '@chat:example.org',
+      body: _bodies()[i],
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: 1759700000000 + i * 1000,
+    ),
+];
 
 /// Serves exactly one page, the way the live backend does, and nothing else.
 /// `noSuchMethod` keeps the rest of the interface out of this file; the drain
@@ -60,14 +60,18 @@ class _OnePageBackend implements MatrixBackend {
   String? get userId => '@me:example.org';
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async {
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async {
     calls++;
     // `end` empty means "no older page", so the timeline's itemCount is exactly
     // the page length instead of page length + 1 for the load-earlier row.
     return BCMessagesResult(_page());
   }
 
-    @override
+  @override
   Future<void> markRead(String roomId, String eventId) async {}
 
   // Room metadata the chat view asks for while it opens. Without these the view
@@ -78,8 +82,9 @@ class _OnePageBackend implements MatrixBackend {
       BCRoom(roomId, name: 'blank repro', isDirectChat: true);
 
   @override
-  Future<List<BCUser>> getMembers(String roomId) async =>
-      [BCUser('@chat:example.org', displayName: 'chat', membership: 'join')];
+  Future<List<BCUser>> getMembers(String roomId) async => [
+    BCUser('@chat:example.org', displayName: 'chat', membership: 'join'),
+  ];
 
   @override
   Future<String?> getStateEvent(String roomId, String eventType) async => null;
@@ -108,14 +113,18 @@ void main() {
   void drainOnlyFakeGaps(WidgetTester tester) {
     var e = tester.takeException();
     while (e != null) {
-      expect(e, isA<NoSuchMethodError>(),
-          reason: 'unexpected exception on the way to the timeline: $e');
+      expect(
+        e,
+        isA<NoSuchMethodError>(),
+        reason: 'unexpected exception on the way to the timeline: $e',
+      );
       e = tester.takeException();
     }
   }
 
-  testWidgets('every layer from the page to the semantics tree keeps all eight',
-      (tester) async {
+  testWidgets('every layer from the page to the semantics tree keeps all eight', (
+    tester,
+  ) async {
     // A tall surface so the reversed list builds every row: with a short
     // viewport "some rows are below the fold" would be indistinguishable from
     // "rows are missing", which is the exact confusion this file exists to
@@ -130,11 +139,13 @@ void main() {
     // as still active.
     final semantics = tester.ensureSemantics();
 
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: _roomId),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: _roomId),
+      ),
+    );
     await tester.pump(); // let L10n's deferred load resolve
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 500));
@@ -151,9 +162,11 @@ void main() {
     // The layer verdict, named in the log rather than only in a reason string,
     // so a reader of the run output can see which layer was measured.
     // ignore: avoid_print
-    print('LAYER controller: ${ctrl.filteredEvents.length}/8 events reach '
-        'ChatController.filteredEvents (loadError=${ctrl.loadError}); '
-        'carried by chat_controller.dart loadMessages -> events = result.events');
+    print(
+      'LAYER controller: ${ctrl.filteredEvents.length}/8 events reach '
+      'ChatController.filteredEvents (loadError=${ctrl.loadError}); '
+      'carried by chat_controller.dart loadMessages -> events = result.events',
+    );
     // Disposed here, not in a tearDown: the framework checks for pending timers
     // before tearDowns run, and this controller starts a one-second ticker in
     // its constructor that only dispose() cancels.
@@ -165,43 +178,71 @@ void main() {
         .map((t) => t.data ?? t.semanticsLabel ?? '')
         .where((s) => s.isNotEmpty)
         .toList();
-    expect(find.byType(ListView), findsWidgets,
-        reason: 'no list widget in the chat view; rendered text: $rendered; '
-            'bubbles=${find.byType(BCMessageBubble).evaluate().length}; '
-            'scrollables=${find.byType(Scrollable).evaluate().length}; '
-            'chatViews=${find.byType(BCChatView).evaluate().length}; '
-            'scaffolds=${find.byType(Scaffold).evaluate().length}; '
-            'getMessagesCalls=${backend.calls}');
+    expect(
+      find.byType(ListView),
+      findsWidgets,
+      reason:
+          'no list widget in the chat view; rendered text: $rendered; '
+          'bubbles=${find.byType(BCMessageBubble).evaluate().length}; '
+          'scrollables=${find.byType(Scrollable).evaluate().length}; '
+          'chatViews=${find.byType(BCChatView).evaluate().length}; '
+          'scaffolds=${find.byType(Scaffold).evaluate().length}; '
+          'getMessagesCalls=${backend.calls}',
+    );
 
     // Layer 3 - all eight rows were built and laid out.
-    expect(find.byType(BCMessageBubble), findsNWidgets(8),
-        reason: 'the timeline built ${find.byType(BCMessageBubble).evaluate().length} of 8 bubbles');
+    expect(
+      find.byType(BCMessageBubble),
+      findsNWidgets(8),
+      reason:
+          'the timeline built ${find.byType(BCMessageBubble).evaluate().length} of 8 bubbles',
+    );
     // ignore: avoid_print
-    print('LAYER rendered-messages: ${find.byType(BCMessageBubble).evaluate().length}/8 '
-        'BCMessageBubble built and laid out on a 1600px logical viewport');
+    print(
+      'LAYER rendered-messages: ${find.byType(BCMessageBubble).evaluate().length}/8 '
+      'BCMessageBubble built and laid out on a 1600px logical viewport',
+    );
     for (final body in _bodies()) {
-      expect(find.text(body), findsOneWidget, reason: 'body not rendered: $body');
+      expect(
+        find.text(body),
+        findsOneWidget,
+        reason: 'body not rendered: $body',
+      );
     }
     // ignore: avoid_print
-    print('LAYER list-widget: ListView present in the chat view; '
-        'built by chat_view.dart ListView.builder(reverse: true, itemCount: events.length)');
+    print(
+      'LAYER list-widget: ListView present in the chat view; '
+      'built by chat_view.dart ListView.builder(reverse: true, itemCount: events.length)',
+    );
 
     // Layer 4 - each bubble carries its own semantics node.
     final messageNodes = find.bySemanticsLabel(RegExp('Message options'));
-    expect(messageNodes, findsNWidgets(8),
-        reason: 'semantics tree carries ${messageNodes.evaluate().length} of 8 message nodes');
+    expect(
+      messageNodes,
+      findsNWidgets(8),
+      reason:
+          'semantics tree carries ${messageNodes.evaluate().length} of 8 message nodes',
+    );
     // ignore: avoid_print
-    print('LAYER semantics: ${messageNodes.evaluate().length}/8 message nodes in the '
-        'semantics tree (same count as rendered bubbles)');
+    print(
+      'LAYER semantics: ${messageNodes.evaluate().length}/8 message nodes in the '
+      'semantics tree (same count as rendered bubbles)',
+    );
 
     // Nothing here may have been replaced by the load-error empty state: that
     // branch also renders "no messages", and it is what a bare roomId without a
     // session always produced.
-    expect(backend.calls, greaterThan(0), reason: 'the page was never requested');
+    expect(
+      backend.calls,
+      greaterThan(0),
+      reason: 'the page was never requested',
+    );
     // ignore: avoid_print
-    print('LAYER backend: getMessages served ${backend.calls} time(s) during the run; '
-        'VERDICT: no layer loses events - backend serves the page, the controller keeps '
-        'all 8, the view renders 8, semantics exposes 8');
+    print(
+      'LAYER backend: getMessages served ${backend.calls} time(s) during the run; '
+      'VERDICT: no layer loses events - backend serves the page, the controller keeps '
+      'all 8, the view renders 8, semantics exposes 8',
+    );
     drainOnlyFakeGaps(tester);
 
     // The view starts the sync loop in initState; its poll Timer would outlive

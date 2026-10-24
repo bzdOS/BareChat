@@ -47,7 +47,8 @@ void main() {
   ChatController controllerWithLongThread(String rootId) {
     final ctrl = ChatController('!room:example.org', BareChatBackend());
     ctrl.events = [
-      for (var i = 40; i >= 1; i--) event('reply-$i', relatesToRoot: rootId, ts: i),
+      for (var i = 40; i >= 1; i--)
+        event('reply-$i', relatesToRoot: rootId, ts: i),
       event(rootId, ts: 0),
     ];
     return ctrl;
@@ -84,79 +85,96 @@ void main() {
   // independently, each with a rootId untouched by the other, is the only
   // way to prove the SharedPreferences path itself works.
 
-  testWidgets('scrolling then disposing persists the offset to SharedPreferences',
-      (tester) async {
-    const rootId = 'persist-write';
-    final root = event(rootId);
-    final ctrl = controllerWithLongThread(rootId);
+  testWidgets(
+    'scrolling then disposing persists the offset to SharedPreferences',
+    (tester) async {
+      const rootId = 'persist-write';
+      final root = event(rootId);
+      final ctrl = controllerWithLongThread(rootId);
 
-    await tester.pumpWidget(threadViewOf(ctrl, root));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(threadViewOf(ctrl, root));
+      await tester.pumpAndSettle();
 
-    final scrollable = find.byType(Scrollable).first;
-    await tester.drag(scrollable, const Offset(0, -600));
-    await tester.pumpAndSettle();
+      final scrollable = find.byType(Scrollable).first;
+      await tester.drag(scrollable, const Offset(0, -600));
+      await tester.pumpAndSettle();
 
-    final scrolledTo = tester.state<ScrollableState>(scrollable).position.pixels;
-    expect(scrolledTo, greaterThan(0));
+      final scrolledTo = tester
+          .state<ScrollableState>(scrollable)
+          .position
+          .pixels;
+      expect(scrolledTo, greaterThan(0));
 
-    // Dispose this instance (simulates navigating away) so
-    // BCThreadView.dispose()'s persistence write fires.
-    await tester.pumpWidget(const SizedBox());
-    ctrl.dispose();
-    // The SharedPreferences write in dispose() is a fire-and-forget Future
-    // (the widget is already mid-teardown, nothing to await there) — give
-    // the microtask queue a couple of turns so it actually lands before we
-    // read it back below.
-    await tester.pump();
-    await tester.pump();
+      // Dispose this instance (simulates navigating away) so
+      // BCThreadView.dispose()'s persistence write fires.
+      await tester.pumpWidget(const SizedBox());
+      ctrl.dispose();
+      // The SharedPreferences write in dispose() is a fire-and-forget Future
+      // (the widget is already mid-teardown, nothing to await there) — give
+      // the microtask queue a couple of turns so it actually lands before we
+      // read it back below.
+      await tester.pump();
+      await tester.pump();
 
-    final prefs = await SharedPreferences.getInstance();
-    // Mirrors the private `_persistedOffsetKey` format in thread_view.dart.
-    final persisted = prefs.getDouble('thread_scroll_offset_$rootId');
-    expect(persisted, isNotNull);
-    expect(persisted, closeTo(scrolledTo, 0.5));
-  });
+      final prefs = await SharedPreferences.getInstance();
+      // Mirrors the private `_persistedOffsetKey` format in thread_view.dart.
+      final persisted = prefs.getDouble('thread_scroll_offset_$rootId');
+      expect(persisted, isNotNull);
+      expect(persisted, closeTo(scrolledTo, 0.5));
+    },
+  );
 
-  testWidgets('a fresh mount with no in-memory state restores a persisted offset from disk',
-      (tester) async {
-    // A rootId that has never appeared in this test file/isolate before —
-    // `_scrollOffsets['persist-read']` is guaranteed to still be null in
-    // memory, so `initState` must actually go through
-    // `_restorePersistedOffset()`'s SharedPreferences read to end up
-    // anywhere but 0.
-    const rootId = 'persist-read';
-    const seededOffset = 37.0;
-    SharedPreferences.setMockInitialValues({'thread_scroll_offset_$rootId': seededOffset});
+  testWidgets(
+    'a fresh mount with no in-memory state restores a persisted offset from disk',
+    (tester) async {
+      // A rootId that has never appeared in this test file/isolate before —
+      // `_scrollOffsets['persist-read']` is guaranteed to still be null in
+      // memory, so `initState` must actually go through
+      // `_restorePersistedOffset()`'s SharedPreferences read to end up
+      // anywhere but 0.
+      const rootId = 'persist-read';
+      const seededOffset = 37.0;
+      SharedPreferences.setMockInitialValues({
+        'thread_scroll_offset_$rootId': seededOffset,
+      });
 
-    final root = event(rootId);
-    final ctrl = controllerWithLongThread(rootId);
-    await tester.pumpWidget(threadViewOf(ctrl, root));
-    // The restore is async (SharedPreferences read) and jumps on a
-    // post-frame callback once the list has laid out — pumpAndSettle
-    // drains both.
-    await tester.pumpAndSettle();
+      final root = event(rootId);
+      final ctrl = controllerWithLongThread(rootId);
+      await tester.pumpWidget(threadViewOf(ctrl, root));
+      // The restore is async (SharedPreferences read) and jumps on a
+      // post-frame callback once the list has laid out — pumpAndSettle
+      // drains both.
+      await tester.pumpAndSettle();
 
-    final restoredTo = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
-    expect(restoredTo, closeTo(seededOffset, 0.5));
+      final restoredTo = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels;
+      expect(restoredTo, closeTo(seededOffset, 0.5));
 
-    ctrl.dispose();
-  });
+      ctrl.dispose();
+    },
+  );
 
-  testWidgets('a thread opened for the first time starts at the top (no crash, no bogus jump)',
-      (tester) async {
-    const rootId = 'root-2';
-    final root = event(rootId);
-    final ctrl = controllerWithLongThread(rootId);
+  testWidgets(
+    'a thread opened for the first time starts at the top (no crash, no bogus jump)',
+    (tester) async {
+      const rootId = 'root-2';
+      final root = event(rootId);
+      final ctrl = controllerWithLongThread(rootId);
 
-    await tester.pumpWidget(threadViewOf(ctrl, root));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(threadViewOf(ctrl, root));
+      await tester.pumpAndSettle();
 
-    final pixels = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
-    expect(pixels, 0);
+      final pixels = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels;
+      expect(pixels, 0);
 
-    ctrl.dispose();
-  });
+      ctrl.dispose();
+    },
+  );
 
   testWidgets(
     'REQ-PLAT-025: the thread composer\'s Send button has a VoiceOver-readable '

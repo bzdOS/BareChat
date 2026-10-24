@@ -34,9 +34,12 @@ void main() {
     mockBackend = MockMatrixBackend();
     mockBackend.fakeLogin('alice', 'https://example.org');
     when(() => mockBackend.getOwnAvatarUrl()).thenAnswer((_) async => '');
-    when(() => mockBackend.listCustomProfileFields())
-        .thenAnswer((_) async => <Map<String, String>>[]);
-    when(() => mockBackend.getOwnDisplayName()).thenAnswer((_) async => 'Alice');
+    when(
+      () => mockBackend.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
+    when(
+      () => mockBackend.getOwnDisplayName(),
+    ).thenAnswer((_) async => 'Alice');
     BareChatBackend.injectTestBackend(mockBackend);
 
     accountManager = AccountManager();
@@ -44,8 +47,14 @@ void main() {
     // bob first, alice second: addAccount makes the newest account
     // active, so the session under test starts on alice (the logged-in
     // mock) and the switch targets bob — the account with no session.
-    await accountManager.addAccount(userId: 'bob', homeserver: 'https://example.org');
-    await accountManager.addAccount(userId: 'alice', homeserver: 'https://example.org');
+    await accountManager.addAccount(
+      userId: 'bob',
+      homeserver: 'https://example.org',
+    );
+    await accountManager.addAccount(
+      userId: 'alice',
+      homeserver: 'https://example.org',
+    );
     await Future.delayed(Duration.zero);
   });
 
@@ -75,43 +84,60 @@ void main() {
       ],
     );
 
-    await tester.pumpWidget(MaterialApp.router(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      routerConfig: router,
-    ));
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        routerConfig: router,
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
   // covers: account-switch fix
-  group('account-switch fix: tapping Switch account on logged-out account navigates to login', () {
-    testWidgets('taps Switch account, picks account without session, navigates to /bc/login', (tester) async {
-      await pumpSettings(tester);
+  group(
+    'account-switch fix: tapping Switch account on logged-out account navigates to login',
+    () {
+      testWidgets(
+        'taps Switch account, picks account without session, navigates to /bc/login',
+        (tester) async {
+          await pumpSettings(tester);
 
-      // Verify we start on the settings page (not login)
-      expect(find.text(L10nEn().settings), findsOneWidget);
+          // Verify we start on the settings page (not login)
+          expect(find.text(L10nEn().settings), findsOneWidget);
 
-      final bobIndex = accountManager.accounts.indexWhere((a) => a.userId == 'bob');
-      expect(bobIndex, isNot(-1));
+          final bobIndex = accountManager.accounts.indexWhere(
+            (a) => a.userId == 'bob',
+          );
+          expect(bobIndex, isNot(-1));
 
-      // The "Switch account" button sits deep in the settings ListView —
-      // scroll it into view, then tap it to open the account picker sheet.
-      final switchButton = find.text(L10nEn().userSettingsSwitchAccount);
-      await tester.scrollUntilVisible(switchButton, 200,
-          scrollable: find.byType(Scrollable).first);
-      await tester.pumpAndSettle();
-      await tester.tap(switchButton);
-      await tester.pumpAndSettle();
+          // The "Switch account" button sits deep in the settings ListView —
+          // scroll it into view, then tap it to open the account picker sheet.
+          final switchButton = find.text(L10nEn().userSettingsSwitchAccount);
+          await tester.scrollUntilVisible(
+            switchButton,
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(switchButton);
+          await tester.pumpAndSettle();
 
-      // Pick bob (no valid session) in the sheet.
-      await tester.tap(find.text('bob'));
-      // _switchAccount runs the switch asynchronously (switchTo re-inits
-      // the backend, then the handler checks the session) — let it settle.
-      await tester.pumpAndSettle();
+          // Pick bob (no valid session) in the sheet.
+          await tester.tap(find.text('bob'));
+          // _switchAccount runs the switch asynchronously (switchTo re-inits
+          // the backend, then the handler checks the session) — let it settle.
+          await tester.pumpAndSettle();
 
-      // After switching to bob (who has no valid session), should navigate to login
-      expect(find.text(L10nEn().loginAppBarTitle), findsOneWidget,
-          reason: 'should navigate to login form when switching to account without valid session');
-    });
-  });
+          // After switching to bob (who has no valid session), should navigate to login
+          expect(
+            find.text(L10nEn().loginAppBarTitle),
+            findsOneWidget,
+            reason:
+                'should navigate to login form when switching to account without valid session',
+          );
+        },
+      );
+    },
+  );
 }

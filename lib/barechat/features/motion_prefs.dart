@@ -55,8 +55,10 @@ class NoAnimationPageTransitionsBuilder extends PageTransitionsBuilder {
 /// A [PageTransitionsTheme] mapping every platform to
 /// [NoAnimationPageTransitionsBuilder] — swapped in for the app's normal
 /// theme's page-transitions theme when [reduceMotionOf] is true.
-final PageTransitionsTheme noAnimationPageTransitionsTheme = PageTransitionsTheme(
-  builders: {
-    for (final platform in TargetPlatform.values) platform: const NoAnimationPageTransitionsBuilder(),
-  },
-);
+final PageTransitionsTheme noAnimationPageTransitionsTheme =
+    PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const NoAnimationPageTransitionsBuilder(),
+      },
+    );

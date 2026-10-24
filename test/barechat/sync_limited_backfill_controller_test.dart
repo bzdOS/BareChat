@@ -26,17 +26,19 @@ const _roomId = '!capped:localhost';
 
 /// The whole history the server holds for this room: eight messages.
 final _wholeHistory = <String>[
-  for (var i = 1; i <= 8; i++) r'$t' '$i',
+  for (var i = 1; i <= 8; i++)
+    r'$t'
+        '$i',
 ];
 
 BCEvent _event(String id) => BCEvent(
-      id,
-      senderId: '@bob:localhost',
-      body: id,
-      messageType: 'm.text',
-      eventType: 'm.room.message',
-      originServerTs: 1700000000000 + int.parse(id.substring(2)),
-    );
+  id,
+  senderId: '@bob:localhost',
+  body: id,
+  messageType: 'm.text',
+  eventType: 'm.room.message',
+  originServerTs: 1700000000000 + int.parse(id.substring(2)),
+);
 
 /// A backend whose `/messages` behaves the way a capping server's does:
 /// the first page (no token) is the tail it is willing to hand over, and
@@ -70,7 +72,11 @@ class _FakeBackend implements MatrixBackend {
   Future<void> markRead(String roomId, String eventId) async {}
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async {
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async {
     getMessagesFrom.add(from);
     if (from == null) {
       // Opening the room: the capped page, and the token that points at
@@ -81,7 +87,9 @@ class _FakeBackend implements MatrixBackend {
     // before that.
     final older = _wholeHistory
         .sublist(0, 6)
-        .where((id) => int.parse(id.substring(2)) <= int.parse(from.substring(2)))
+        .where(
+          (id) => int.parse(id.substring(2)) <= int.parse(from.substring(2)),
+        )
         .toList();
     return BCMessagesResult(older.reversed.map(_event).toList(), end: '');
   }
@@ -121,43 +129,65 @@ void main() {
   });
   tearDown(BareChatBackend.resetBackend);
 
-  test('a room the server capped shows its tail first, not the whole history', () async {
-    final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
+  test(
+    'a room the server capped shows its tail first, not the whole history',
+    () async {
+      final ctrl = ChatController(_roomId, BareChatBackend());
+      addTearDown(ctrl.dispose);
 
-    await ctrl.loadMessages();
+      await ctrl.loadMessages();
 
-    expect(ctrl.events, hasLength(2),
-        reason: 'precondition: the capped page is only the newest two of the '
-            'eight messages this room actually holds.');
-  });
+      expect(
+        ctrl.events,
+        hasLength(2),
+        reason:
+            'precondition: the capped page is only the newest two of the '
+            'eight messages this room actually holds.',
+      );
+    },
+  );
 
-  test('a sync that says it is truncated makes the client page the rest in', () async {
-    final backend = _FakeBackend();
-    BareChatBackend.injectTestBackend(backend);
+  test(
+    'a sync that says it is truncated makes the client page the rest in',
+    () async {
+      final backend = _FakeBackend();
+      BareChatBackend.injectTestBackend(backend);
 
-    final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
+      final ctrl = ChatController(_roomId, BareChatBackend());
+      addTearDown(ctrl.dispose);
 
-    await ctrl.loadMessages();
-    expect(ctrl.events, hasLength(2), reason: 'precondition: tail only.');
+      await ctrl.loadMessages();
+      expect(ctrl.events, hasLength(2), reason: 'precondition: tail only.');
 
-    backend.pollResults = [_tick(limited: true)];
-    await BareChatBackend().startSync();
-    addTearDown(() => BareChatBackend().stopSync());
-    await Future<void>.delayed(const Duration(milliseconds: 1300));
+      backend.pollResults = [_tick(limited: true)];
+      await BareChatBackend().startSync();
+      addTearDown(() => BareChatBackend().stopSync());
+      await Future<void>.delayed(const Duration(milliseconds: 1300));
 
-    expect(backend.getMessagesFrom, contains(r'$t6'),
-        reason: 'the backfill must page from the prev_batch the sync carried — '
-            'that token is the only pointer to the six withheld messages.');
-    expect(ctrl.events, hasLength(_wholeHistory.length),
-        reason: 'the room shows 2 of 8 after the capped sync and all 8 once the '
-            'client has paged what the server withheld.');
-    for (final id in _wholeHistory) {
-      expect(ctrl.events.map((e) => e.id), contains(id),
-          reason: 'every message of the room must be present, not just the tail.');
-    }
-  });
+      expect(
+        backend.getMessagesFrom,
+        contains(r'$t6'),
+        reason:
+            'the backfill must page from the prev_batch the sync carried — '
+            'that token is the only pointer to the six withheld messages.',
+      );
+      expect(
+        ctrl.events,
+        hasLength(_wholeHistory.length),
+        reason:
+            'the room shows 2 of 8 after the capped sync and all 8 once the '
+            'client has paged what the server withheld.',
+      );
+      for (final id in _wholeHistory) {
+        expect(
+          ctrl.events.map((e) => e.id),
+          contains(id),
+          reason:
+              'every message of the room must be present, not just the tail.',
+        );
+      }
+    },
+  );
 
   test('a sync that claims no truncation does not re-page the room', () async {
     final backend = _FakeBackend();
@@ -174,9 +204,13 @@ void main() {
     addTearDown(() => BareChatBackend().stopSync());
     await Future<void>.delayed(const Duration(milliseconds: 1300));
 
-    expect(backend.getMessagesFrom, hasLength(callsAfterOpen),
-        reason: 'the ordinary tick repeats roughly every 35s; without a '
-            'truncation signal to act on it must not spend a fetch re-reading '
-            'history the client already holds.');
+    expect(
+      backend.getMessagesFrom,
+      hasLength(callsAfterOpen),
+      reason:
+          'the ordinary tick repeats roughly every 35s; without a '
+          'truncation signal to act on it must not spend a fetch re-reading '
+          'history the client already holds.',
+    );
   });
 }

@@ -45,14 +45,17 @@ import 'package:flutter_test/flutter_test.dart';
 /// The same path the nine guarded files compute, kept in one place here so a
 /// future move of the build output cannot leave the guard pointing at nothing
 /// while the guarded files point somewhere else.
-const String kCorePath = 'native/barechat_core/target/debug/libbarechat_core.so';
+const String kCorePath =
+    'native/barechat_core/target/debug/libbarechat_core.so';
 
 void main() {
   test('the native core is built, so the FFI-backed tests actually ran', () {
     if (Platform.environment['BARECHAT_ALLOW_NO_CORE'] == '1') {
       // Acknowledged, not hidden: say plainly what this run no longer proves.
-      printOnFailure('BARECHAT_ALLOW_NO_CORE=1 — native-backed tests were '
-          'skipped and this run does not exercise the backend.');
+      printOnFailure(
+        'BARECHAT_ALLOW_NO_CORE=1 — native-backed tests were '
+        'skipped and this run does not exercise the backend.',
+      );
       return;
     }
 
@@ -60,7 +63,8 @@ void main() {
     expect(
       file.existsSync(),
       isTrue,
-      reason: '\n'
+      reason:
+          '\n'
           '$kCorePath is missing, so every native-backed test in this suite '
           'silently skipped and the run still reports success.\n'
           '\n'
@@ -83,7 +87,8 @@ void main() {
     expect(
       file.lengthSync(),
       greaterThan(0),
-      reason: '$kCorePath exists but is empty — an interrupted or failed build. '
+      reason:
+          '$kCorePath exists but is empty — an interrupted or failed build. '
           'Rebuild it rather than trusting this run.',
     );
   });
@@ -126,12 +131,15 @@ void main() {
     // possible in principle and has not happened here; if it ever does, the
     // worst case is this check staying quiet, not a false alarm.
     final sameSize = shadow.lengthSync() == local.lengthSync();
-    final shadowNewer = shadow.lastModifiedSync().isAfter(local.lastModifiedSync());
+    final shadowNewer = shadow.lastModifiedSync().isAfter(
+      local.lastModifiedSync(),
+    );
 
     expect(
       sameSize && !shadowNewer,
       isTrue,
-      reason: '\n'
+      reason:
+          '\n'
           '$shadowPath differs from this checkout\'s $kCorePath, and the loader '
           'tries the bare library name first — so the system copy is what this '
           'run actually loaded, not the one you built.\n'

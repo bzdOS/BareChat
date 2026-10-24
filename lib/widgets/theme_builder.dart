@@ -104,14 +104,17 @@ class ThemeController extends State<ThemeBuilder> {
   @override
   void initState() {
     WidgetsBinding.instance.addPostFrameCallback(_loadData);
-    DevCtl.instance.register('theme', () => {
-          'settingsKey': widget.themeModeSettingsKey,
-          'loadRan': _loadRan,
-          'rawAtLoad': DevCtl.describe(_rawThemeModeAtLoad),
-          'explicitThemeMode': _themeMode?.name,
-          'effectiveThemeMode': themeMode.name,
-          'primaryColor': _primaryColor?.hexValue.toRadixString(16),
-        });
+    DevCtl.instance.register(
+      'theme',
+      () => {
+        'settingsKey': widget.themeModeSettingsKey,
+        'loadRan': _loadRan,
+        'rawAtLoad': DevCtl.describe(_rawThemeModeAtLoad),
+        'explicitThemeMode': _themeMode?.name,
+        'effectiveThemeMode': themeMode.name,
+        'primaryColor': _primaryColor?.hexValue.toRadixString(16),
+      },
+    );
     super.initState();
   }
 

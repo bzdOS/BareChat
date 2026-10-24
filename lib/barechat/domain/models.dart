@@ -7,14 +7,21 @@ enum BCMembership { join, invite, leave, knock, ban, unknown }
 /// Parse a Matrix membership string into [BCMembership].
 BCMembership parseMembership(String? m) {
   switch (m) {
-    case 'join': return BCMembership.join;
-    case 'invite': return BCMembership.invite;
-    case 'leave': return BCMembership.leave;
-    case 'knock': return BCMembership.knock;
-    case 'ban': return BCMembership.ban;
-    default: return BCMembership.unknown;
+    case 'join':
+      return BCMembership.join;
+    case 'invite':
+      return BCMembership.invite;
+    case 'leave':
+      return BCMembership.leave;
+    case 'knock':
+      return BCMembership.knock;
+    case 'ban':
+      return BCMembership.ban;
+    default:
+      return BCMembership.unknown;
   }
 }
+
 /// REQ-CHAT-064/065: [queued] is a message durably persisted to matrix-sdk's
 /// own send queue but not yet confirmed sent — still trying, or waiting to
 /// retry after an offline/recoverable error. Deliberately distinct from
@@ -25,6 +32,7 @@ BCMembership parseMembership(String? m) {
 /// dropped either kind of pending message with no way to tell "will retry"
 /// apart from "gave up" even while it was still visible.
 enum BCEventStatus { sending, sent, error, queued }
+
 enum BCPushRuleState { notify, mentionsOnly, mute, unknown }
 
 /// purpose: One server-side search hit (message body matched in a room).
@@ -34,7 +42,13 @@ class BCSearchResult {
   final String sender;
   final String body;
   final int ts;
-  const BCSearchResult({required this.roomId, required this.eventId, required this.sender, required this.body, required this.ts});
+  const BCSearchResult({
+    required this.roomId,
+    required this.eventId,
+    required this.sender,
+    required this.body,
+    required this.ts,
+  });
 
   factory BCSearchResult.fromJson(Map<String, dynamic> json) => BCSearchResult(
     roomId: json['room_id']?.toString() ?? '',
@@ -70,7 +84,8 @@ class BCSpaceChild {
 }
 
 /// purpose: Device info for E2EE verification.
-class BCDevice {  final String deviceId;
+class BCDevice {
+  final String deviceId;
   final String? displayName;
   final bool isVerified;
   BCDevice({required this.deviceId, this.displayName, this.isVerified = false});
@@ -93,7 +108,13 @@ class BCUser {
   final String? avatarUrl;
   final String? membership;
   final int? powerLevel;
-  BCUser(this.userId, {this.displayName, this.avatarUrl, this.membership, this.powerLevel});
+  BCUser(
+    this.userId, {
+    this.displayName,
+    this.avatarUrl,
+    this.membership,
+    this.powerLevel,
+  });
 }
 
 class BCRoom {
@@ -106,10 +127,12 @@ class BCRoom {
   final bool isSpace;
   final bool isEncrypted;
   final List<String> spaceChildren;
+
   /// Matrix join rule: 'public' | 'invite' | 'private' | 'knock' |
   /// 'restricted' | 'knock_restricted' | null (unknown). REQ-ROOM-008: lets
   /// the UI show whether a room requires space membership to join.
   final String? joinRule;
+
   /// When [joinRule] is 'restricted'/'knock_restricted': the space room ids
   /// whose membership grants access to this room.
   final List<String> restrictedAllowRoomIds;
@@ -137,6 +160,7 @@ class BCRoom {
   final int memberCount;
   final List<String> typingUserIds;
   bool isMuted = false;
+
   /// Every message-like timeline event this room's sync update carried in
   /// the poll that produced this [BCRoom] snapshot (REQ-CALL-002/003) — NOT
   /// persisted/merged like the other fields, since it's only meaningful for
@@ -189,7 +213,8 @@ class BCRoom {
   /// placeholder for a room that demonstrably is not empty.
   String get displayName => trustedName ?? canonicalAlias ?? id;
 
-  BCRoom(this.id, {
+  BCRoom(
+    this.id, {
     this.name,
     this.topic,
     this.avatarUrl,
@@ -233,7 +258,8 @@ class BCRoom {
       isEncrypted: json['is_encrypted'] == true,
       spaceChildren: (json['space_children'] as List?)?.cast<String>() ?? [],
       joinRule: json['join_rule']?.toString(),
-      restrictedAllowRoomIds: (json['restricted_allow_room_ids'] as List?)?.cast<String>() ?? [],
+      restrictedAllowRoomIds:
+          (json['restricted_allow_room_ids'] as List?)?.cast<String>() ?? [],
       membership: parseMembership(json['membership']?.toString()),
       notificationCount: (json['notification_count'] as num?)?.toInt() ?? 0,
       highlightCount: (json['highlight_count'] as num?)?.toInt() ?? 0,
@@ -243,7 +269,11 @@ class BCRoom {
       isLowPriority: json['is_low_priority'] == true,
       isArchived: json['is_archived'] == true,
       isMarkedUnread: json['is_marked_unread'] == true,
-      tags: (json['tags'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, (v as num).toInt())) ?? {},
+      tags:
+          (json['tags'] as Map<String, dynamic>?)?.map(
+            (k, v) => MapEntry(k, (v as num).toInt()),
+          ) ??
+          {},
       pinnedEventIds: (json['pinned_event_ids'] as List?)?.cast<String>() ?? [],
       fullyRead: json['fully_read']?.toString(),
       latestEvent: json['latest_event'] != null && json['latest_event'] is Map
@@ -251,8 +281,10 @@ class BCRoom {
           : null,
       latestEventTime: (json['latest_event_time'] as num?)?.toInt() ?? 0,
       memberCount: (json['member_count'] as num?)?.toInt() ?? 0,
-      typingUserIds: (json['typing_user_ids'] as List?)?.cast<String>() ?? const [],
-      newEvents: (json['new_events'] as List?)
+      typingUserIds:
+          (json['typing_user_ids'] as List?)?.cast<String>() ?? const [],
+      newEvents:
+          (json['new_events'] as List?)
               ?.whereType<Map<String, dynamic>>()
               .map(BCEvent.fromJson)
               .toList() ??
@@ -274,13 +306,25 @@ class BCRoom {
   /// dropped the parameter entirely, silently discarding every live
   /// message/call-signal event for any room already known to the store).
   BCRoom copyWith({
-    String? name, String? topic, String? avatarUrl,
-    bool? isEncrypted, BCMembership? membership,
-    int? notificationCount, int? highlightCount, int? unreadCount,
-    bool? hasNewMessages, bool? isFavourite, bool? isLowPriority, bool? isArchived,
-    BCEvent? latestEvent, int? latestEventTime, int? memberCount,
+    String? name,
+    String? topic,
+    String? avatarUrl,
+    bool? isEncrypted,
+    BCMembership? membership,
+    int? notificationCount,
+    int? highlightCount,
+    int? unreadCount,
+    bool? hasNewMessages,
+    bool? isFavourite,
+    bool? isLowPriority,
+    bool? isArchived,
+    BCEvent? latestEvent,
+    int? latestEventTime,
+    int? memberCount,
     List<String>? typingUserIds,
-    List<String>? spaceChildren, String? joinRule, List<String>? restrictedAllowRoomIds,
+    List<String>? spaceChildren,
+    String? joinRule,
+    List<String>? restrictedAllowRoomIds,
     List<BCEvent>? newEvents,
     bool? limited,
     String? prevBatch,
@@ -296,7 +340,8 @@ class BCRoom {
       isEncrypted: isEncrypted ?? this.isEncrypted,
       spaceChildren: spaceChildren ?? this.spaceChildren,
       joinRule: joinRule ?? this.joinRule,
-      restrictedAllowRoomIds: restrictedAllowRoomIds ?? this.restrictedAllowRoomIds,
+      restrictedAllowRoomIds:
+          restrictedAllowRoomIds ?? this.restrictedAllowRoomIds,
       membership: membership ?? this.membership,
       notificationCount: notificationCount ?? this.notificationCount,
       highlightCount: highlightCount ?? this.highlightCount,
@@ -339,7 +384,8 @@ class BCEvent {
   BCEventStatus status;
   final Map<String, dynamic>? content;
 
-  BCEvent(this.id, {
+  BCEvent(
+    this.id, {
     this.senderId,
     this.senderName,
     this.body,
@@ -362,8 +408,9 @@ class BCEvent {
     return c ?? ci;
   }
 
-  DateTime? get timestamp =>
-      originServerTs > 0 ? DateTime.fromMillisecondsSinceEpoch(originServerTs) : null;
+  DateTime? get timestamp => originServerTs > 0
+      ? DateTime.fromMillisecondsSinceEpoch(originServerTs)
+      : null;
 
   String? get fileName => body?.isNotEmpty == true ? body : null;
 
@@ -373,7 +420,8 @@ class BCEvent {
   /// that treats "has a quoted-reply preview" as the condition) — see
   /// [threadRelationRootId] for the actual `m.thread` relation
   /// (REQ-CHAT-058, #2874).
-  String? get threadRoot => content?['m.relates_to']?['m.in_reply_to']?['event_id']?.toString();
+  String? get threadRoot =>
+      content?['m.relates_to']?['m.in_reply_to']?['event_id']?.toString();
 
   /// REQ-CHAT-058: this event's real Matrix thread root, via the spec's
   /// `m.relates_to: {rel_type: "m.thread", event_id: ...}` relation
@@ -441,13 +489,19 @@ class BCEvent {
   factory BCEvent.fromJson(Map<String, dynamic> json) {
     BCEventStatus parseStatus(String? s) {
       switch (s) {
-        case 'sending': return BCEventStatus.sending;
-        case 'sent': return BCEventStatus.sent;
-        case 'error': return BCEventStatus.error;
-        case 'queued': return BCEventStatus.queued;
-        default: return BCEventStatus.sent;
+        case 'sending':
+          return BCEventStatus.sending;
+        case 'sent':
+          return BCEventStatus.sent;
+        case 'error':
+          return BCEventStatus.error;
+        case 'queued':
+          return BCEventStatus.queued;
+        default:
+          return BCEventStatus.sent;
       }
     }
+
     return BCEvent(
       json['id']?.toString() ?? '',
       senderId: json['sender_id']?.toString(),
@@ -459,7 +513,9 @@ class BCEvent {
       originServerTs: (json['origin_server_ts'] as num?)?.toInt() ?? 0,
       redacted: json['redacted'] == true,
       status: parseStatus(json['status']?.toString()),
-      content: json['content'] is Map ? json['content'] as Map<String, dynamic> : null,
+      content: json['content'] is Map
+          ? json['content'] as Map<String, dynamic>
+          : null,
     );
   }
 
@@ -503,11 +559,17 @@ class BCMessagesResult {
   final List<BCEvent> events;
   final String end;
   final String start;
+
   /// REQ-MISC-026: true when these events came from the local
   /// `RoomEventCache` fallback (native's `barechat_get_messages`) because
   /// the live `/messages` call failed — e.g. offline. False for an ordinary
   /// live/successful fetch. Lets the UI tell a genuinely fresh timeline
   /// apart from one it could only recover from local history.
   final bool fromCache;
-  BCMessagesResult(this.events, {this.end = '', this.start = '', this.fromCache = false});
+  BCMessagesResult(
+    this.events, {
+    this.end = '',
+    this.start = '',
+    this.fromCache = false,
+  });
 }

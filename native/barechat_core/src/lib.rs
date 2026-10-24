@@ -5,7 +5,10 @@
 use std::ffi::CString;
 use std::os::raw::c_char;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc, Mutex,
+};
 use std::time::Duration;
 
 use ffi_core::{cstr, err_json, ok_json, to_c_string};
@@ -602,6 +605,12 @@ pub struct BareChatClient {
     /// discovered via the to-device event handler (register_verification_handler)
     /// plus the flow this handle is currently driving, if any.
     pub verification: Arc<Mutex<VerificationState>>,
+    // REQ-FFI-001: guards `barechat_destroy` against double-free / use-after-free
+    // when Dart calls it twice on the same handle (e.g. dispose() racing ahead
+    // of a deferred destroy). Set true at the top of destroy before any field
+    // teardown; a second call swaps true→true, sees it was already set, and
+    // returns immediately — the Box is dropped exactly once.
+    pub destroyed: AtomicBool,
 }
 
 /// Shared state for an in-flight login/register. Dart applies the ready
@@ -2103,6 +2112,7 @@ pub extern "C" fn barechat_init(
         session_listener_task: None,
         notification_settings: Default::default(),
         verification,
+        destroyed: AtomicBool::new(false),
     }));
     // REQ-AUTH-013: if a session was just restored above (and it carries a
     // refresh token), start persisting whatever it rotates to from here on
@@ -2115,34 +2125,44 @@ pub extern "C" fn barechat_init(
 
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
-    if !handle.is_null() {
+    if handle.is_null() { return; }
+    // REQ-FFI-001: idempotency guard + catch_unwind at the FFI boundary.
+    //
+    // Two things that used to crash here (tombstone report and repro
+    // logcat from the logout crash — both 81-frame backtraces ending in
+    // barechat_destroy+1478, SIGABRT):
+    //
+    // 1. Double-free: Dart called _destroy(_handle) twice on the same
+    //    pointer (dispose() racing a deferred destroy during wipeStore).
+    //    The destroyed flag makes the second call a no-op — the Box is
+    //    freed exactly once.
+    //
+    // 2. Panic crossing the FFI boundary: dropping the matrix-sdk Client
+    //    inside block_on can panic (deadpool-sync "Task has been cancelled"
+    //    at sqlite-pool teardown — see Cargo.toml's vendored patch note).
+    //    A panic in an extern "C" fn calls abort() → SIGABRT → process death
+    //    mid-logout. catch_unwind contains it to a Rust-level error instead.
+    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let bc = unsafe { &mut *handle };
+        if bc.destroyed.swap(true, Ordering::SeqCst) { return; }
+        // Take the client out while the runtime is alive: dropping Client
+        // closes its sqlite/crypto-store connections, which needs a live
+        // reactor — if it stayed in the struct, field-drop order (rt before
+        // client) would shut the runtime down first and client's drop would
+        // panic ("no reactor running").
+        let client = bc.client.take();
         // Stop background work so nothing writes to the handle after free.
         if let Some(task) = bc.sync_task.take() { task.abort(); }
         if let Some(task) = bc.auth_task.take() { task.abort(); }
-        // REQ-AUTH-013: see spawn_session_listener's doc comment for why a
-        // plain abort (no explicit join) is enough here, unlike bc.client
-        // just below — this task owns its own Client clone, entirely
-        // separate from bc.client, so its drop is just one of several Arc
-        // refcount decrements rather than "the" final teardown; Runtime::drop
-        // (bc.rt, further down this same struct) already blocks until every
-        // task it spawned — aborted or not — has actually finished dropping,
-        // and that always happens on a live worker thread while the runtime
-        // is still shutting down, never after.
         if let Some(task) = bc.session_listener_task.take() { task.abort(); }
         if let Ok(mut jobs) = bc.jobs.lock() {
             for (_, slot) in jobs.drain() { slot.task.abort(); }
         }
-        // Drop the Client (and its sqlite/crypto store connections) while
-        // the tokio runtime is still alive: struct fields drop in
-        // declaration order (rt before client), and the sqlite store's
-        // connection teardown needs an active reactor. Without this, an
-        // authenticated, store-backed client (see make_client/barechat_init)
-        // panics on destroy ("no reactor running").
-        let client = bc.client.take();
         bc.rt.block_on(async move { drop(client); });
+        // Free the owning Box. Safe: destroyed flag guarantees this runs
+        // at most once, and handle is the sole owning pointer.
         unsafe { drop(Box::from_raw(handle)); }
-    }
+    }));
 }
 
 // ──────────────── auth ────────────────
@@ -2804,7 +2824,22 @@ pub extern "C" fn barechat_get_own_display_name(
                     *bc.last_error.borrow_mut() = String::new();
                     to_c_string(name.as_deref().unwrap_or(""))
                 }
-                Err(e) => { set_err(bc, e); to_c_string("") }
+                Err(e) => {
+                    // A missing display name is "no name set", not a fetch
+                    // failure: record it as success with an empty string and
+                    // leave last_error clear, so the client does not paint the
+                    // field as failed for an account that simply has never set
+                    // a display name.
+                    let msg = e.to_string();
+                    if msg.contains("M_NOT_FOUND")
+                        || msg.contains("NotFound")
+                        || msg.contains("404") {
+                        *bc.last_error.borrow_mut() = String::new();
+                        return to_c_string("");
+                    }
+                    set_err(bc, e);
+                    to_c_string("")
+                }
             }
         }
         Err(e) => e,
@@ -3460,7 +3495,6 @@ pub extern "C" fn barechat_sync(
                                     room_json["latest_event_time"] = serde_json::json!(last_ts);
                                 }
                             }
-
                             // The server says "this timeline is a tail, the rest
                             // starts at prev_batch" — and that pair was being
                             // dropped here, so the Dart side could never tell a
@@ -12029,5 +12063,318 @@ mod timeline_event_drop_tests {
         // The bad ones are present but empty rather than absent.
         assert!(events[1].is_object() || events[1].is_null() || events[1].is_string());
         assert!(events[2].is_object() || events[2].is_null() || events[2].is_array());
+    }
+}
+
+// ──────────────── sync truncation (b952215) ────────────────
+//
+// b952215 added `limited` + `prev_batch` to the room JSON that BOTH
+// `barechat_sync` (one-shot) and `barechat_sync_start` (background loop)
+// emit. This module tests that pair is actually present in the FFI output
+// of each function, via a mock homeserver that returns a capped timeline.
+// Removing either line that b952215 added makes the matching assertion fail.
+#[cfg(test)]
+mod sync_truncation_ffi_tests {
+    use super::*;
+    use std::ffi::CStr;
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    use matrix_sdk::{SessionMeta, SessionTokens};
+
+    /// Canned `/sync` body: one joined room whose timeline is marked
+    /// `limited` with a `prev_batch` token — the exact signal b952215
+    /// propagates from matrix-sdk's parsed `update.timeline` into the
+    /// room JSON that barechat_sync/barechat_sync_start emit.
+    fn truncation_sync_body(room_id: &str) -> Arc<str> {
+        serde_json::json!({
+            "next_batch": "s_truncated_1",
+            "rooms": {
+                "join": {
+                    room_id: {
+                        "timeline": {
+                            "events": [
+                                {
+                                    "content": {"msgtype":"m.text","body":"tail message"},
+                                    "event_id": "$evt1:localhost",
+                                    "origin_server_ts": 1_700_000_000_000i64,
+                                    "sender": "@alice:localhost",
+                                    "type": "m.room.message",
+                                }
+                            ],
+                            "limited": true,
+                            "prev_batch": "prev_batch_token_123",
+                        },
+                        "state": {
+                            "events": [
+                                {
+                                    "content": {"name":"Truncation Test Room"},
+                                    "event_id": "$state1:localhost",
+                                    "origin_server_ts": 1_700_000_000_000i64,
+                                    "sender": "@alice:localhost",
+                                    "state_key": "",
+                                    "type": "m.room.name",
+                                },
+                                {
+                                    "content": {"membership":"join"},
+                                    "event_id": "$member1:localhost",
+                                    "origin_server_ts": 1_700_000_000_000i64,
+                                    "sender": "@alice:localhost",
+                                    "state_key": "@alice:localhost",
+                                    "type": "m.room.member",
+                                }
+                            ]
+                        },
+                    }
+                }
+            }
+        })
+        .to_string()
+        .into()
+    }
+
+    /// Mock homeserver: answers `/sync` with `sync_body`, everything else
+    /// with a minimal versions document (so keys/upload, filter, whoami,
+    /// versions all succeed). Single keep-alive connection per request,
+    /// draining POST bodies so pipelined requests on the same connection
+    /// don't desynchronize — same hard-won framing as `mock_sync_server`.
+    async fn serve_mock(listener: TcpListener, sync_body: Arc<str>) {
+        loop {
+            let (mut socket, _) = match listener.accept().await {
+                Ok(x) => x,
+                Err(_) => return,
+            };
+            let sync_body = sync_body.clone();
+            tokio::spawn(async move {
+                let mut buf = vec![0u8; 8192];
+                let mut pending = String::new();
+                loop {
+                    let header_end = loop {
+                        if let Some(idx) = pending.find("\r\n\r\n") {
+                            break idx + 4;
+                        }
+                        match socket.read(&mut buf).await {
+                            Ok(0) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                            Err(_) => return,
+                        }
+                    };
+                    let headers = pending[..header_end].to_string();
+                    let content_length: usize = headers
+                        .lines()
+                        .find_map(|l| {
+                            l.to_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().to_owned())
+                        })
+                        .and_then(|v| v.parse().ok())
+                        .unwrap_or(0);
+                    while pending.len() < header_end + content_length {
+                        match socket.read(&mut buf).await {
+                            Ok(0) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                            Err(_) => return,
+                        }
+                    }
+                    let path = headers
+                        .lines()
+                        .next()
+                        .and_then(|line| line.split_whitespace().nth(1))
+                        .unwrap_or("")
+                        .to_string();
+                    pending.drain(..header_end + content_length);
+
+                    let body: String = if path.starts_with("/_matrix/client/v3/sync")
+                        || path.starts_with("/_matrix/client/r0/sync")
+                    {
+                        sync_body.to_string()
+                    } else {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+                    };
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                        body.len()
+                    );
+                    if socket.write_all(response.as_bytes()).await.is_err() { return; }
+                    if socket.write_all(body.as_bytes()).await.is_err() { return; }
+                    if socket.flush().await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    fn temp_store_dir(tag: &str) -> String {
+        let dir = std::env::temp_dir()
+            .join(format!("bc_sync_trunc_{}_{}", tag, std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir.to_str().unwrap().to_owned()
+    }
+
+    /// Builds a BareChatClient via the real FFI entry point
+    /// `barechat_init`, with a saved session pointing at the mock
+    /// homeserver. Returns the handle address (usize, as the FFI tests in
+    /// this file do) so it can be passed back into spawn_blocking.
+    async fn init_handle_at(store: &str, hs_url: &str) -> usize {
+        // sample_saved_session is private to session_export_tests; rebuild the
+        // same SavedSession inline here so the test owns its session fixture.
+        let saved = SavedSession {
+            homeserver: hs_url.to_owned(),
+            session: MatrixSession {
+                meta: SessionMeta {
+                    user_id: UserId::parse("@alice:localhost").unwrap(),
+                    device_id: "SYNCDEVICE".into(),
+                },
+                tokens: SessionTokens {
+                    access_token: "tok_trunc_ffi".to_owned(),
+                    refresh_token: None,
+                },
+            },
+        };
+        save_session(store, hs_url, &saved.session, None);
+
+        let store_owned = store.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let db_c = CString::new(store_owned.as_str()).unwrap();
+            barechat_init(db_c.as_ptr(), std::ptr::null()) as usize
+        })
+        .await
+        .unwrap()
+    }
+
+    fn parse_rooms(json: &str) -> Vec<serde_json::Value> {
+        let parsed: serde_json::Value = serde_json::from_str(json)
+            .unwrap_or_else(|e| panic!("expected valid JSON from FFI, got {json:?}: {e}"));
+        assert!(
+            parsed.get("error").is_none(),
+            "FFI sync should succeed, got error: {parsed}"
+        );
+        parsed
+            .get("rooms")
+            .and_then(|r| r.as_array())
+            .cloned()
+            .unwrap_or_default()
+    }
+
+    /// barechat_sync (one-shot path): room JSON must carry `limited` and
+    /// `prev_batch` from b952215. A temporary deletion of either line that
+    /// commit added makes this fail.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn barechat_sync_emits_limited_and_prev_batch() {
+        init_logging();
+        let room_id_str = "!truncroom:localhost";
+        let sync_body = truncation_sync_body(room_id_str);
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let addr = listener.local_addr().expect("local_addr");
+        let hs_url = format!("http://{addr}");
+        let server = tokio::spawn(serve_mock(listener, sync_body));
+
+        let store = temp_store_dir("sync-once");
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+
+        // FFI functions take *mut BareChatClient; pass the usize address and
+        // cast inside the closure (the raw pointer isn't Send, usize is).
+        let addr_for_sync = handle_addr;
+        let addr_for_destroy = handle_addr;
+        let result = tokio::task::spawn_blocking(move || {
+            let bc = addr_for_sync as *mut BareChatClient;
+            let ptr = barechat_sync(bc, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        })
+        .await
+        .unwrap();
+
+        let rooms = parse_rooms(&result);
+        assert!(!rooms.is_empty(), "at least one joined room in sync response");
+        assert_eq!(
+            rooms[0]["limited"],
+            serde_json::Value::Bool(true),
+            "barechat_sync must emit limited=true (b952215)"
+        );
+        assert_eq!(
+            rooms[0]["prev_batch"],
+            serde_json::Value::String("prev_batch_token_123".to_string()),
+            "barechat_sync must emit prev_batch token (b952215)"
+        );
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(addr_for_destroy as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+    }
+
+    /// barechat_sync_start (background loop path): room JSON must carry
+    /// `limited` and `prev_batch` too — b952215 patched both call sites.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn barechat_sync_start_emits_limited_and_prev_batch() {
+        init_logging();
+        let room_id_str = "!truncroombg:localhost";
+        let sync_body = truncation_sync_body(room_id_str);
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let addr = listener.local_addr().expect("local_addr");
+        let hs_url = format!("http://{addr}");
+        let server = tokio::spawn(serve_mock(listener, sync_body));
+
+        let store = temp_store_dir("sync-start");
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+
+        // barechat_sync_start launches a background tokio task on the
+        // handle's own runtime; it returns immediately (0 = started).
+        let addr_for_start = handle_addr;
+        let start_rc = tokio::task::spawn_blocking(move || {
+            barechat_sync_start(addr_for_start as *mut BareChatClient, std::ptr::null())
+        })
+        .await
+        .unwrap();
+        assert_eq!(start_rc, 0, "barechat_sync_start should start successfully");
+
+        // Poll barechat_sync_poll until the first sync tick lands or we time
+        // out. barechat_sync_poll does NOT use the runtime (it reads the
+        // SyncState Mutex directly), so no spawn_blocking is needed for it.
+        let handle = handle_addr as *mut BareChatClient;
+        let mut polled: Option<String> = None;
+        for _ in 0..50 {
+            let poll_result = unsafe {
+                let ptr = barechat_sync_poll(handle);
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if poll_result.as_str() != "{}" && !poll_result.is_empty() {
+                polled = Some(poll_result);
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+
+        let rooms = parse_rooms(
+            polled.as_deref().expect("barechat_sync_poll must return a sync result"),
+        );
+        assert!(!rooms.is_empty(), "at least one joined room in sync response");
+        assert_eq!(
+            rooms[0]["limited"],
+            serde_json::Value::Bool(true),
+            "barechat_sync_start must emit limited=true (b952215)"
+        );
+        assert_eq!(
+            rooms[0]["prev_batch"],
+            serde_json::Value::String("prev_batch_token_123".to_string()),
+            "barechat_sync_start must emit prev_batch token (b952215)"
+        );
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
     }
 }

@@ -17,7 +17,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// REQ-PLAT-008: a minimal fake so `getApplicationDocumentsDirectory()`
 /// resolves to a real, test-owned temp directory instead of hitting a
 /// platform channel with no native handler in `flutter test`.
-class _FakePathProvider extends PathProviderPlatform with MockPlatformInterfaceMixin {
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
   _FakePathProvider(this.docsPath);
   final String docsPath;
 
@@ -28,7 +29,8 @@ class _FakePathProvider extends PathProviderPlatform with MockPlatformInterfaceM
 /// Simulates a platform with no path_provider handler at all — the fallback
 /// path `AccountManager._resolveDocsDir` should hit if the plugin channel
 /// throws.
-class _ThrowingPathProvider extends PathProviderPlatform with MockPlatformInterfaceMixin {
+class _ThrowingPathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
   @override
   Future<String?> getApplicationDocumentsPath() async {
     throw MissingPluginException();
@@ -40,11 +42,22 @@ class _ThrowingPathProvider extends PathProviderPlatform with MockPlatformInterf
 /// store can land under `_resolveDocsDir`'s real-`/tmp` fallback rather than a
 /// test-owned fake docs dir.
 const _fallbackPathUserIds = [
-  '@fallback-test:localhost', '@switch-a:localhost', '@switch-b:localhost',
-  '@handoff-a:localhost', '@handoff-b:localhost', '@wake-active:localhost',
-  '@wake-test:localhost', '@a:localhost', '@b:localhost', '@c:localhost',
-  '@test:localhost', '@active:localhost', '@other:localhost',
-  '@never-added:localhost', '@nonexistent:localhost', '@realpath:localhost',
+  '@fallback-test:localhost',
+  '@switch-a:localhost',
+  '@switch-b:localhost',
+  '@handoff-a:localhost',
+  '@handoff-b:localhost',
+  '@wake-active:localhost',
+  '@wake-test:localhost',
+  '@a:localhost',
+  '@b:localhost',
+  '@c:localhost',
+  '@test:localhost',
+  '@active:localhost',
+  '@other:localhost',
+  '@never-added:localhost',
+  '@nonexistent:localhost',
+  '@realpath:localhost',
 ];
 
 void main() {
@@ -71,7 +84,9 @@ void main() {
   // across runs.
   setUpAll(() {
     for (final userId in _fallbackPathUserIds) {
-      final dir = Directory('${Directory.systemTemp.path}/barechat_${userId.hashCode.abs()}.db');
+      final dir = Directory(
+        '${Directory.systemTemp.path}/barechat_${userId.hashCode.abs()}.db',
+      );
       if (dir.existsSync()) dir.deleteSync(recursive: true);
     }
   });
@@ -79,124 +94,217 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AccountManager.resetDocsDirCacheForTest();
+    AccountManager.resetForTest();
     // BareChatBackend.init resolves the store's at-rest encryption key from
     // the platform secure storage (StoreKeyService); there is no such
     // platform channel in a `flutter test` sandbox, so stand in the package's
     // own in-memory fake — same pattern as app_lock_usecase_test.dart.
-    FlutterSecureStoragePlatform.instance =
-        TestFlutterSecureStoragePlatform(<String, String>{});
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      <String, String>{},
+    );
   });
 
   const soPath = 'native/barechat_core/target/debug/libbarechat_core.so';
   final soAvailable = File(soPath).existsSync();
 
   // covers: REQ-PLAT-008
-  test('addAccount places a secondary account\'s db under the app documents '
-      'directory, not the OS temp dir (REQ-PLAT-008)', () async {
-    // Deliberately NOT a subdirectory of Directory.systemTemp: in this
-    // sandbox (and on most CI runners) the OS temp dir is /tmp, so a fake
-    // "documents dir" created under systemTemp for test convenience would
-    // make a `startsWith(systemTemp)` assertion trivially true regardless
-    // of whether the fix actually works — the whole point here is to prove
-    // account_manager.dart uses the *injected* documents path, not
-    // Directory.systemTemp, so the fake path must live somewhere else.
-    // Nothing actually needs to read/write this directory on disk (no prior
-    // session db exists in this test, so addAccount's File(current).copy(db)
-    // never fires — see the sqlite_store-is-a-directory test below for why),
-    // so it doesn't need to really exist.
-    final fakeDocsPath = '${Directory.current.path}/.barechat_fake_docs_test_dir';
-    PathProviderPlatform.instance = _FakePathProvider(fakeDocsPath);
+  test(
+    'addAccount places a secondary account\'s db under the app documents '
+    'directory, not the OS temp dir (REQ-PLAT-008)',
+    () async {
+      // Deliberately NOT a subdirectory of Directory.systemTemp: in this
+      // sandbox (and on most CI runners) the OS temp dir is /tmp, so a fake
+      // "documents dir" created under systemTemp for test convenience would
+      // make a `startsWith(systemTemp)` assertion trivially true regardless
+      // of whether the fix actually works — the whole point here is to prove
+      // account_manager.dart uses the *injected* documents path, not
+      // Directory.systemTemp, so the fake path must live somewhere else.
+      // Nothing actually needs to read/write this directory on disk (no prior
+      // session db exists in this test, so addAccount's File(current).copy(db)
+      // never fires — see the sqlite_store-is-a-directory test below for why),
+      // so it doesn't need to really exist.
+      final fakeDocsPath =
+          '${Directory.current.path}/.barechat_fake_docs_test_dir';
+      PathProviderPlatform.instance = _FakePathProvider(fakeDocsPath);
 
-    await BareChatBackend().init(dbPath: null);
-    await AccountManager().addAccount(userId: '@docs-test:localhost', homeserver: 'https://localhost');
+      await BareChatBackend().init(dbPath: null);
+      await AccountManager().addAccount(
+        userId: '@docs-test:localhost',
+        homeserver: 'https://localhost',
+      );
 
-    final account = AccountManager().accounts.firstWhere((a) => a.userId == '@docs-test:localhost');
-    expect(account.dbPath, startsWith(fakeDocsPath),
-        reason: 'secondary-account db should live under the (fake) app documents directory');
-    expect(account.dbPath, isNot(startsWith(Directory.systemTemp.path)),
-        reason: 'secondary-account db should no longer be placed directly under the OS temp dir, '
-            'which some distros clear on every boot');
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+      final account = AccountManager().accounts.firstWhere(
+        (a) => a.userId == '@docs-test:localhost',
+      );
+      expect(
+        account.dbPath,
+        startsWith(fakeDocsPath),
+        reason:
+            'secondary-account db should live under the (fake) app documents directory',
+      );
+      expect(
+        account.dbPath,
+        isNot(startsWith(Directory.systemTemp.path)),
+        reason:
+            'secondary-account db should no longer be placed directly under the OS temp dir, '
+            'which some distros clear on every boot',
+      );
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
-  test('falls back to the OS temp dir if the documents-directory platform '
-      'channel is unavailable, rather than throwing', () async {
-    PathProviderPlatform.instance = _ThrowingPathProvider();
+  test(
+    'falls back to the OS temp dir if the documents-directory platform '
+    'channel is unavailable, rather than throwing',
+    () async {
+      PathProviderPlatform.instance = _ThrowingPathProvider();
 
-    await BareChatBackend().init(dbPath: null);
-    await expectLater(
-      AccountManager().addAccount(userId: '@fallback-test:localhost', homeserver: 'https://localhost'),
-      completes,
-    );
-    final account = AccountManager().accounts.firstWhere((a) => a.userId == '@fallback-test:localhost');
-    expect(account.dbPath, startsWith(Directory.systemTemp.path));
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+      await BareChatBackend().init(dbPath: null);
+      await expectLater(
+        AccountManager().addAccount(
+          userId: '@fallback-test:localhost',
+          homeserver: 'https://localhost',
+        ),
+        completes,
+      );
+      final account = AccountManager().accounts.firstWhere(
+        (a) => a.userId == '@fallback-test:localhost',
+      );
+      expect(account.dbPath, startsWith(Directory.systemTemp.path));
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
-  test('BareChatBackend.init can be called twice without throwing (#2 double-init guard)', () async {
-    await BareChatBackend().init(dbPath: null);
-    await expectLater(BareChatBackend().init(dbPath: null), completes);
-    expect(BareChatBackend().isInitialized, isTrue);
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+  test(
+    'BareChatBackend.init can be called twice without throwing (#2 double-init guard)',
+    () async {
+      await BareChatBackend().init(dbPath: null);
+      await expectLater(BareChatBackend().init(dbPath: null), completes);
+      expect(BareChatBackend().isInitialized, isTrue);
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
-  test('addAccount does not throw when there is no prior session db', () async {
-    await BareChatBackend().init(dbPath: null);
-    await expectLater(
-      AccountManager().addAccount(userId: '@test:localhost', homeserver: 'https://localhost'),
-      completes,
-    );
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+  test(
+    'addAccount does not throw when there is no prior session db',
+    () async {
+      await BareChatBackend().init(dbPath: null);
+      await expectLater(
+        AccountManager().addAccount(
+          userId: '@test:localhost',
+          homeserver: 'https://localhost',
+        ),
+        completes,
+      );
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
   // covers: REQ-AUTH-006
-  test('REQ-AUTH-006: removeAccountByUserId removes the matching account '
-      '(logout should remove the account from the app, not just end its server-side session)', () async {
-    await BareChatBackend().init(dbPath: null);
-    await AccountManager().addAccount(userId: '@a:localhost', homeserver: 'https://a.localhost');
-    await AccountManager().addAccount(userId: '@b:localhost', homeserver: 'https://b.localhost');
-    expect(AccountManager().accounts.map((a) => a.userId), contains('@a:localhost'));
+  test(
+    'REQ-AUTH-006: removeAccountByUserId removes the matching account '
+    '(logout should remove the account from the app, not just end its server-side session)',
+    () async {
+      await BareChatBackend().init(dbPath: null);
+      await AccountManager().addAccount(
+        userId: '@a:localhost',
+        homeserver: 'https://a.localhost',
+      );
+      await AccountManager().addAccount(
+        userId: '@b:localhost',
+        homeserver: 'https://b.localhost',
+      );
+      expect(
+        AccountManager().accounts.map((a) => a.userId),
+        contains('@a:localhost'),
+      );
 
-    await AccountManager().removeAccountByUserId('@a:localhost');
+      await AccountManager().removeAccountByUserId('@a:localhost');
 
-    expect(AccountManager().accounts.map((a) => a.userId), isNot(contains('@a:localhost')));
-    expect(AccountManager().accounts.map((a) => a.userId), contains('@b:localhost'));
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+      expect(
+        AccountManager().accounts.map((a) => a.userId),
+        isNot(contains('@a:localhost')),
+      );
+      expect(
+        AccountManager().accounts.map((a) => a.userId),
+        contains('@b:localhost'),
+      );
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
   // covers: REQ-AUTH-006
-  test('REQ-AUTH-006: removeAccountByUserId is a no-op for an unknown user id', () async {
-    await BareChatBackend().init(dbPath: null);
-    await AccountManager().addAccount(userId: '@c:localhost', homeserver: 'https://c.localhost');
-    final before = AccountManager().accounts.length;
+  test(
+    'REQ-AUTH-006: removeAccountByUserId is a no-op for an unknown user id',
+    () async {
+      await BareChatBackend().init(dbPath: null);
+      await AccountManager().addAccount(
+        userId: '@c:localhost',
+        homeserver: 'https://c.localhost',
+      );
+      final before = AccountManager().accounts.length;
 
-    await expectLater(
-      AccountManager().removeAccountByUserId('@nonexistent:localhost'),
-      completes,
-    );
-    expect(AccountManager().accounts.length, before);
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+      await expectLater(
+        AccountManager().removeAccountByUserId('@nonexistent:localhost'),
+        completes,
+      );
+      expect(AccountManager().accounts.length, before);
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
-  test('addAccount does not throw when the current db path is a directory (#5)', () async {
-    // matrix-rust-sdk's sqlite_store treats dbPath as a directory it creates
-    // and stores its own sqlite files inside — not a plain file. A naive
-    // File(current).copy(db) on account switch crashed on that directory.
-    final tmp = await Directory.systemTemp.createTemp('barechat_dbpath_test_');
-    final dbPath = '${tmp.path}/barechat.db';
-    await BareChatBackend().init(dbPath: dbPath);
-    expect(FileSystemEntity.isDirectorySync(dbPath), isTrue,
-        reason: 'sanity check: sqlite_store should have created $dbPath as a directory');
+  test(
+    'addAccount does not throw when the current db path is a directory (#5)',
+    () async {
+      // matrix-rust-sdk's sqlite_store treats dbPath as a directory it creates
+      // and stores its own sqlite files inside — not a plain file. A naive
+      // File(current).copy(db) on account switch crashed on that directory.
+      final tmp = await Directory.systemTemp.createTemp(
+        'barechat_dbpath_test_',
+      );
+      final dbPath = '${tmp.path}/barechat.db';
+      await BareChatBackend().init(dbPath: dbPath);
+      expect(
+        FileSystemEntity.isDirectorySync(dbPath),
+        isTrue,
+        reason:
+            'sanity check: sqlite_store should have created $dbPath as a directory',
+      );
 
-    await expectLater(
-      AccountManager().addAccount(userId: '@other:localhost', homeserver: 'https://localhost'),
-      completes,
-    );
+      await expectLater(
+        AccountManager().addAccount(
+          userId: '@other:localhost',
+          homeserver: 'https://localhost',
+        ),
+        completes,
+      );
 
-    // Best-effort cleanup, not a check: this is real /tmp on a host shared
-    // by other concurrently-running `flutter test` invocations (other
-    // worktrees, other agents) — something else has occasionally already
-    // removed this exact directory by the time we get here (observed live:
-    // `PathNotFoundException: Deletion failed ... No such file or
-    // directory`), which is the OUTCOME this cleanup wants anyway, not a
-    // defect in what this test just verified above. Don't let tidying up
-    // fail a test whose real assertions already passed.
-    if (await tmp.exists()) await tmp.delete(recursive: true);
-  }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+      // Best-effort cleanup, not a check: this is real /tmp on a host shared
+      // by other concurrently-running `flutter test` invocations (other
+      // worktrees, other agents) — something else has occasionally already
+      // removed this exact directory by the time we get here (observed live:
+      // `PathNotFoundException: Deletion failed ... No such file or
+      // directory`), which is the OUTCOME this cleanup wants anyway, not a
+      // defect in what this test just verified above. Don't let tidying up
+      // fail a test whose real assertions already passed.
+      if (await tmp.exists()) await tmp.delete(recursive: true);
+    },
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
+  );
 
   test(
     'REQ-AUTH-004/REQ-PUSH-008: addAccount registers the account at the store '
@@ -209,22 +317,35 @@ void main() {
       // shaped) sqlite_store, silently leaving the registered path empty/
       // unrestorable. The fix: just record whatever path the singleton is
       // already using.
-      final tmp = await Directory.systemTemp.createTemp('barechat_realpath_test_');
+      final tmp = await Directory.systemTemp.createTemp(
+        'barechat_realpath_test_',
+      );
       final dbPath = '${tmp.path}/real.db';
       await BareChatBackend().init(dbPath: dbPath);
 
-      await AccountManager().addAccount(userId: '@realpath:localhost', homeserver: 'https://localhost');
+      await AccountManager().addAccount(
+        userId: '@realpath:localhost',
+        homeserver: 'https://localhost',
+      );
 
-      final account = AccountManager().accounts.firstWhere((a) => a.userId == '@realpath:localhost');
-      expect(account.dbPath, dbPath,
-          reason: 'the registered dbPath must be the store the backend is actually using, not a '
-              'separately-computed (and, for a real store, never-populated) path');
+      final account = AccountManager().accounts.firstWhere(
+        (a) => a.userId == '@realpath:localhost',
+      );
+      expect(
+        account.dbPath,
+        dbPath,
+        reason:
+            'the registered dbPath must be the store the backend is actually using, not a '
+            'separately-computed (and, for a real store, never-populated) path',
+      );
 
       // See the '#5' test above's matching comment: best-effort cleanup on
       // shared /tmp, not a check on this test's own behavior.
       if (await tmp.exists()) await tmp.delete(recursive: true);
     },
-    skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
     // A fresh, never-logged-in dbPath makes barechat_init attempt (and fail)
     // a homeserver well-known lookup against "https://localhost" before
     // giving up — usually well under a second, but this project's shared
@@ -238,18 +359,31 @@ void main() {
     'REQ-AUTH-004/REQ-PUSH-008: beginAddAccount re-points the singleton at a '
     'fresh, distinct store and records the displaced account for handoff',
     () async {
-      final tmp = await Directory.systemTemp.createTemp('barechat_handoff_test_');
+      final tmp = await Directory.systemTemp.createTemp(
+        'barechat_handoff_test_',
+      );
       final dbPathA = '${tmp.path}/a.db';
       await BareChatBackend().init(dbPath: dbPathA);
-      await AccountManager().addAccount(userId: '@handoff-a:localhost', homeserver: 'https://localhost');
+      await AccountManager().addAccount(
+        userId: '@handoff-a:localhost',
+        homeserver: 'https://localhost',
+      );
 
       await AccountManager().beginAddAccount();
 
-      expect(BareChatBackend().dbPath, isNot(dbPathA),
-          reason: 'beginAddAccount must move the singleton off account A\'s own store before a new '
-              'login can run, so that new login never overwrites A\'s session');
-      expect(BareChatBackend().isLoggedIn, isFalse,
-          reason: 'the fresh store has no session yet — nothing has logged in against it');
+      expect(
+        BareChatBackend().dbPath,
+        isNot(dbPathA),
+        reason:
+            'beginAddAccount must move the singleton off account A\'s own store before a new '
+            'login can run, so that new login never overwrites A\'s session',
+      );
+      expect(
+        BareChatBackend().isLoggedIn,
+        isFalse,
+        reason:
+            'the fresh store has no session yet — nothing has logged in against it',
+      );
 
       // Register the new (still not-really-logged-in, in this hermetic
       // test) account — addAccount must not crash even though there was no
@@ -259,19 +393,28 @@ void main() {
       // exercising the real login+handoff round trip needs a live
       // homeserver, see multi_account_sync_test.dart for that).
       await expectLater(
-        AccountManager().addAccount(userId: '@handoff-b:localhost', homeserver: 'https://localhost'),
+        AccountManager().addAccount(
+          userId: '@handoff-b:localhost',
+          homeserver: 'https://localhost',
+        ),
         completes,
       );
       await Future.delayed(const Duration(milliseconds: 500));
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@handoff-a:localhost')),
-          reason: 'no real session ever existed to hand off in this hermetic test — nothing should '
-              'have been (incorrectly) started for it');
+      expect(
+        AccountManager().backgroundSessionUserIdsForTest,
+        isNot(contains('@handoff-a:localhost')),
+        reason:
+            'no real session ever existed to hand off in this hermetic test — nothing should '
+            'have been (incorrectly) started for it',
+      );
 
       // See the '#5' test above's matching comment: best-effort cleanup on
       // shared /tmp, not a check on this test's own behavior.
       if (await tmp.exists()) await tmp.delete(recursive: true);
     },
-    skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
     timeout: const Timeout(Duration(seconds: 90)),
   );
 
@@ -281,9 +424,17 @@ void main() {
     'at its store does not crash and starts no background session for it',
     () async {
       await BareChatBackend().init(dbPath: null);
-      await AccountManager().addAccount(userId: '@switch-a:localhost', homeserver: 'https://localhost');
-      await AccountManager().addAccount(userId: '@switch-b:localhost', homeserver: 'https://localhost');
-      final bIndex = AccountManager().accounts.indexWhere((a) => a.userId == '@switch-b:localhost');
+      await AccountManager().addAccount(
+        userId: '@switch-a:localhost',
+        homeserver: 'https://localhost',
+      );
+      await AccountManager().addAccount(
+        userId: '@switch-b:localhost',
+        homeserver: 'https://localhost',
+      );
+      final bIndex = AccountManager().accounts.indexWhere(
+        (a) => a.userId == '@switch-b:localhost',
+      );
       expect(bIndex, isNot(-1));
       final bDbPath = AccountManager().accounts[bIndex].dbPath;
 
@@ -295,15 +446,28 @@ void main() {
       // REQ-ROOM-033: room content/permissions come from whichever sqlite
       // store the singleton backend is pointed at — so the account switch
       // is only real if the backend now reads from B's own store, not A's.
-      expect(AccountManager().activeIndex, bIndex,
-          reason: 'switching accounts must move the active index to the target account');
-      expect(BareChatBackend().dbPath, bDbPath,
-          reason: 'switchTo must re-point the backend at the target account\'s own store, which is '
-              'what determines whose rooms/content the app now shows');
+      expect(
+        AccountManager().activeIndex,
+        bIndex,
+        reason:
+            'switching accounts must move the active index to the target account',
+      );
+      expect(
+        BareChatBackend().dbPath,
+        bDbPath,
+        reason:
+            'switchTo must re-point the backend at the target account\'s own store, which is '
+            'what determines whose rooms/content the app now shows',
+      );
       await Future.delayed(const Duration(milliseconds: 500));
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@switch-a:localhost')));
+      expect(
+        AccountManager().backgroundSessionUserIdsForTest,
+        isNot(contains('@switch-a:localhost')),
+      );
     },
-    skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
     timeout: const Timeout(Duration(seconds: 90)),
   );
 
@@ -313,14 +477,34 @@ void main() {
     'in sequence, not just a single A->B hop',
     () async {
       await BareChatBackend().init(dbPath: null);
-      await AccountManager().addAccount(userId: '@a:localhost', homeserver: 'https://localhost');
-      await AccountManager().addAccount(userId: '@b:localhost', homeserver: 'https://localhost');
-      await AccountManager().addAccount(userId: '@c:localhost', homeserver: 'https://localhost');
+      await AccountManager().addAccount(
+        userId: '@a:localhost',
+        homeserver: 'https://localhost',
+      );
+      await AccountManager().addAccount(
+        userId: '@b:localhost',
+        homeserver: 'https://localhost',
+      );
+      await AccountManager().addAccount(
+        userId: '@c:localhost',
+        homeserver: 'https://localhost',
+      );
       // AccountManager is a process-wide singleton, so earlier tests in this
       // file may have already registered other accounts — don't assume an
       // exact count, just that these three now exist among them.
       final accounts = AccountManager().accounts;
-      expect(accounts.where((a) => ['@a:localhost', '@b:localhost', '@c:localhost'].contains(a.userId)).length, 3);
+      expect(
+        accounts
+            .where(
+              (a) => [
+                '@a:localhost',
+                '@b:localhost',
+                '@c:localhost',
+              ].contains(a.userId),
+            )
+            .length,
+        3,
+      );
 
       // Round-trip through all three accounts, twice, in a different order
       // each pass — every hop must land the active index and the backend's
@@ -333,14 +517,24 @@ void main() {
           final idx = accounts.indexWhere((a) => a.userId == userId);
           expect(idx, isNot(-1));
           await AccountManager().switchTo(idx);
-          expect(AccountManager().activeIndex, idx,
-              reason: 'quick switching to $userId must select that account, not leave a stale one');
-          expect(BareChatBackend().dbPath, accounts[idx].dbPath,
-              reason: 'quick switching to $userId must re-point the backend at its own store');
+          expect(
+            AccountManager().activeIndex,
+            idx,
+            reason:
+                'quick switching to $userId must select that account, not leave a stale one',
+          );
+          expect(
+            BareChatBackend().dbPath,
+            accounts[idx].dbPath,
+            reason:
+                'quick switching to $userId must re-point the backend at its own store',
+          );
         }
       }
     },
-    skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first',
+    skip: soAvailable
+        ? false
+        : 'SKIP: $soPath not built — run native/build.sh first',
     timeout: const Timeout(Duration(seconds: 90)),
   );
 
@@ -357,94 +551,156 @@ void main() {
   // fake a result.
   // covers: REQ-AUTH-004
   // covers: REQ-PUSH-008
-  group('credentialsForPush/wakeBackgroundAccountForPush (REQ-AUTH-004/REQ-PUSH-008)', () {
-    test('credentialsForPush returns null for a userId that was never added '
-        '(no FFI touched at all)', () async {
-      final creds = await AccountManager().credentialsForPush('@never-added:localhost');
-      expect(creds, isNull);
-    });
-
-    test('credentialsForPush opens a throwaway backend for a known account with no live '
-        'background session, and returns null when there is no real session persisted at its '
-        'own (distinct) dbPath — proving it never just reuses the wrong store', () async {
-      final tmp = await Directory.systemTemp.createTemp('barechat_creds_test_');
-      // Best-effort cleanup on shared /tmp — see the "#5" test's matching
-      // comment above for why this must tolerate the directory already
-      // being gone.
-      addTearDown(() async {
-        if (await tmp.exists()) await tmp.delete(recursive: true);
+  group(
+    'credentialsForPush/wakeBackgroundAccountForPush (REQ-AUTH-004/REQ-PUSH-008)',
+    () {
+      test('credentialsForPush returns null for a userId that was never added '
+          '(no FFI touched at all)', () async {
+        final creds = await AccountManager().credentialsForPush(
+          '@never-added:localhost',
+        );
+        expect(creds, isNull);
       });
 
-      // beginAddAccount (the real "Add account" flow's own first step) is
-      // what gives the second account a store genuinely distinct from the
-      // first's — see this file's own "beginAddAccount re-points..." test
-      // above for why addAccount alone would otherwise assign both accounts
-      // the SAME dbPath in a test like this.
-      await BareChatBackend().init(dbPath: '${tmp.path}/active.db');
-      await AccountManager().addAccount(userId: '@active:localhost', homeserver: 'https://localhost');
-      await AccountManager().beginAddAccount();
-      await BareChatBackend().init(dbPath: '${tmp.path}/other.db');
-      await AccountManager().addAccount(userId: '@other:localhost', homeserver: 'https://localhost');
+      test(
+        'credentialsForPush opens a throwaway backend for a known account with no live '
+        'background session, and returns null when there is no real session persisted at its '
+        'own (distinct) dbPath — proving it never just reuses the wrong store',
+        () async {
+          final tmp = await Directory.systemTemp.createTemp(
+            'barechat_creds_test_',
+          );
+          // Best-effort cleanup on shared /tmp — see the "#5" test's matching
+          // comment above for why this must tolerate the directory already
+          // being gone.
+          addTearDown(() async {
+            if (await tmp.exists()) await tmp.delete(recursive: true);
+          });
 
-      // '@active:localhost' is no longer the active account (the singleton
-      // now points at '@other:localhost's store) and was never handed off to
-      // a real background session (that only happens via switchTo/addAccount
-      // handoff against a REAL prior login — see beginAddAccount's own
-      // _pendingHandoffUserId doc — which never occurred here since neither
-      // account ever actually logged in), so this exercises the "no live
-      // session, open a throwaway" branch specifically.
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@active:localhost')));
+          // beginAddAccount (the real "Add account" flow's own first step) is
+          // what gives the second account a store genuinely distinct from the
+          // first's — see this file's own "beginAddAccount re-points..." test
+          // above for why addAccount alone would otherwise assign both accounts
+          // the SAME dbPath in a test like this.
+          await BareChatBackend().init(dbPath: '${tmp.path}/active.db');
+          await AccountManager().addAccount(
+            userId: '@active:localhost',
+            homeserver: 'https://localhost',
+          );
+          await AccountManager().beginAddAccount();
+          await BareChatBackend().init(dbPath: '${tmp.path}/other.db');
+          await AccountManager().addAccount(
+            userId: '@other:localhost',
+            homeserver: 'https://localhost',
+          );
 
-      final creds = await AccountManager().credentialsForPush('@active:localhost');
+          // '@active:localhost' is no longer the active account (the singleton
+          // now points at '@other:localhost's store) and was never handed off to
+          // a real background session (that only happens via switchTo/addAccount
+          // handoff against a REAL prior login — see beginAddAccount's own
+          // _pendingHandoffUserId doc — which never occurred here since neither
+          // account ever actually logged in), so this exercises the "no live
+          // session, open a throwaway" branch specifically.
+          expect(
+            AccountManager().backgroundSessionUserIdsForTest,
+            isNot(contains('@active:localhost')),
+          );
 
-      expect(creds, isNull,
-          reason: 'no real session was ever persisted at this account\'s own store in this hermetic '
-              'sandbox (no reachable homeserver to log in against)');
-      // The throwaway must never linger as a fake "background session" —
-      // credentialsForPush only ever reads a token from it, it doesn't
-      // register it into AccountManager's own session map.
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@active:localhost')));
-    }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
+          final creds = await AccountManager().credentialsForPush(
+            '@active:localhost',
+          );
 
-    test('wakeBackgroundAccountForPush is a safe no-op for a userId that was never added', () async {
-      await expectLater(
-        AccountManager().wakeBackgroundAccountForPush('@never-added:localhost'),
-        completes,
+          expect(
+            creds,
+            isNull,
+            reason:
+                'no real session was ever persisted at this account\'s own store in this hermetic '
+                'sandbox (no reachable homeserver to log in against)',
+          );
+          // The throwaway must never linger as a fake "background session" —
+          // credentialsForPush only ever reads a token from it, it doesn't
+          // register it into AccountManager's own session map.
+          expect(
+            AccountManager().backgroundSessionUserIdsForTest,
+            isNot(contains('@active:localhost')),
+          );
+        },
+        skip: soAvailable
+            ? false
+            : 'SKIP: $soPath not built — run native/build.sh first',
       );
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@never-added:localhost')));
-    });
 
-    test('wakeBackgroundAccountForPush for a known non-active account (a genuinely distinct '
+      test(
+        'wakeBackgroundAccountForPush is a safe no-op for a userId that was never added',
+        () async {
+          await expectLater(
+            AccountManager().wakeBackgroundAccountForPush(
+              '@never-added:localhost',
+            ),
+            completes,
+          );
+          expect(
+            AccountManager().backgroundSessionUserIdsForTest,
+            isNot(contains('@never-added:localhost')),
+          );
+        },
+      );
+
+      test(
+        'wakeBackgroundAccountForPush for a known non-active account (a genuinely distinct '
         'store, not the currently-active one) with no real session completes without starting '
         'a fake background session (mirrors BackgroundAccountSession.start\'s own "not logged '
-        'in" null return)', () async {
-      final tmp = await Directory.systemTemp.createTemp('barechat_wake_test_');
-      // Best-effort cleanup on shared /tmp — see the "#5" test's matching
-      // comment above for why this must tolerate the directory already
-      // being gone.
-      addTearDown(() async {
-        if (await tmp.exists()) await tmp.delete(recursive: true);
-      });
-      await BareChatBackend().init(dbPath: '${tmp.path}/active.db');
-      await AccountManager().addAccount(userId: '@wake-active:localhost', homeserver: 'https://localhost');
-      await AccountManager().beginAddAccount();
-      await BareChatBackend().init(dbPath: '${tmp.path}/wake-test.db');
-      await AccountManager().addAccount(userId: '@wake-test:localhost', homeserver: 'https://localhost');
-      // '@wake-test:localhost' is now active; exercise the non-active branch
-      // against '@wake-active:localhost' instead, which has its own
-      // genuinely distinct store (so _startBackgroundSessionForUserId's
-      // same-dbPath safety net doesn't just short-circuit this test).
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@wake-active:localhost')));
+        'in" null return)',
+        () async {
+          final tmp = await Directory.systemTemp.createTemp(
+            'barechat_wake_test_',
+          );
+          // Best-effort cleanup on shared /tmp — see the "#5" test's matching
+          // comment above for why this must tolerate the directory already
+          // being gone.
+          addTearDown(() async {
+            if (await tmp.exists()) await tmp.delete(recursive: true);
+          });
+          await BareChatBackend().init(dbPath: '${tmp.path}/active.db');
+          await AccountManager().addAccount(
+            userId: '@wake-active:localhost',
+            homeserver: 'https://localhost',
+          );
+          await AccountManager().beginAddAccount();
+          await BareChatBackend().init(dbPath: '${tmp.path}/wake-test.db');
+          await AccountManager().addAccount(
+            userId: '@wake-test:localhost',
+            homeserver: 'https://localhost',
+          );
+          // '@wake-test:localhost' is now active; exercise the non-active branch
+          // against '@wake-active:localhost' instead, which has its own
+          // genuinely distinct store (so _startBackgroundSessionForUserId's
+          // same-dbPath safety net doesn't just short-circuit this test).
+          expect(
+            AccountManager().backgroundSessionUserIdsForTest,
+            isNot(contains('@wake-active:localhost')),
+          );
 
-      await expectLater(
-        AccountManager().wakeBackgroundAccountForPush('@wake-active:localhost'),
-        completes,
+          await expectLater(
+            AccountManager().wakeBackgroundAccountForPush(
+              '@wake-active:localhost',
+            ),
+            completes,
+          );
+          expect(
+            AccountManager().backgroundSessionUserIdsForTest,
+            isNot(contains('@wake-active:localhost')),
+            reason:
+                'no real session exists to restore in this hermetic sandbox — a fake/empty '
+                'session must never be left running',
+          );
+        },
+        skip: soAvailable
+            ? false
+            : 'SKIP: $soPath not built — run native/build.sh first',
       );
-      expect(AccountManager().backgroundSessionUserIdsForTest, isNot(contains('@wake-active:localhost')),
-          reason: 'no real session exists to restore in this hermetic sandbox — a fake/empty '
-              'session must never be left running');
-    }, skip: soAvailable ? false : 'SKIP: $soPath not built — run native/build.sh first');
-  });
+    },
+  );
 
   // The relaunch leak: beginAddAccount() hands out a fresh
   // `barechat_new_<micros>.db` on every login while `accounts` is non-empty,
@@ -455,13 +711,17 @@ void main() {
   test(
     're-login of an already-registered account leaves no orphan store behind',
     () async {
-      final docs = await Directory.systemTemp.createTemp('barechat_relogin_docs_');
+      final docs = await Directory.systemTemp.createTemp(
+        'barechat_relogin_docs_',
+      );
       addTearDown(() async {
         if (await docs.exists()) await docs.delete(recursive: true);
       });
       final fake = _FakePathProvider(docs.path);
       PathProviderPlatform.instance = fake;
-      addTearDown(() => PathProviderPlatform.instance = _ThrowingPathProvider());
+      addTearDown(
+        () => PathProviderPlatform.instance = _ThrowingPathProvider(),
+      );
 
       // First login: the account is new, so its fresh store is ADOPTED and
       // recorded. This is the branch that must keep working.
@@ -473,8 +733,11 @@ void main() {
       final recorded = AccountManager().accounts
           .firstWhere((a) => a.userId == '@relogin:localhost')
           .dbPath;
-      expect(recorded, '${docs.path}/barechat.db',
-          reason: 'the very first login records the store it actually used');
+      expect(
+        recorded,
+        '${docs.path}/barechat.db',
+        reason: 'the very first login records the store it actually used',
+      );
 
       // Now the relaunch case, twice: beginAddAccount() is what every login
       // path calls when accounts is non-empty, and it deliberately points the
@@ -482,34 +745,49 @@ void main() {
       for (final attempt in [1, 2]) {
         await AccountManager().beginAddAccount();
         final orphan = BareChatBackend().dbPath!;
-        expect(orphan, isNot(recorded), reason: 'beginAddAccount must hand out a fresh store');
+        expect(
+          orphan,
+          isNot(recorded),
+          reason: 'beginAddAccount must hand out a fresh store',
+        );
 
         // Rollback: make the orphan look exactly like what it is on disk -- a
         // directory holding a session file, which is how matrix-rust-sdk's
         // sqlite_store actually appears.
         final orphanDir = Directory(orphan);
         await orphanDir.create(recursive: true);
-        await File('${orphanDir.path}${Platform.pathSeparator}session.json')
-            .writeAsString('{"fresh_device_id":"relogin-$attempt"}');
+        await File(
+          '${orphanDir.path}${Platform.pathSeparator}session.json',
+        ).writeAsString('{"fresh_device_id":"relogin-$attempt"}');
 
         await AccountManager().addAccount(
           userId: '@relogin:localhost',
           homeserver: 'https://localhost',
         );
 
-        expect(await orphanDir.exists(), isFalse,
-            reason: 'a store no account record points at must not be left on disk '
-                '(relaunch $attempt) — each relaunch used to create one');
         expect(
-          AccountManager().accounts.firstWhere((a) => a.userId == '@relogin:localhost').dbPath,
+          await orphanDir.exists(),
+          isFalse,
+          reason:
+              'a store no account record points at must not be left on disk '
+              '(relaunch $attempt) — each relaunch used to create one',
+        );
+        expect(
+          AccountManager().accounts
+              .firstWhere((a) => a.userId == '@relogin:localhost')
+              .dbPath,
           recorded,
           reason: 'a re-login must not move the account onto the fresh store',
         );
         // ...and the live backend must be put back on the store the account
         // owns, not left opened on the directory we just deleted.
-        expect(BareChatBackend().dbPath, recorded,
-            reason: 'after dropping the orphan, the open handle belongs on the '
-                'account\'s own store again (relaunch $attempt)');
+        expect(
+          BareChatBackend().dbPath,
+          recorded,
+          reason:
+              'after dropping the orphan, the open handle belongs on the '
+              'account\'s own store again (relaunch $attempt)',
+        );
       }
     },
     timeout: const Timeout(Duration(seconds: 90)),
@@ -523,12 +801,16 @@ void main() {
   test(
     'addAccount never deletes the store the open backend is actually using',
     () async {
-      final docs = await Directory.systemTemp.createTemp('barechat_keepstore_docs_');
+      final docs = await Directory.systemTemp.createTemp(
+        'barechat_keepstore_docs_',
+      );
       addTearDown(() async {
         if (await docs.exists()) await docs.delete(recursive: true);
       });
       PathProviderPlatform.instance = _FakePathProvider(docs.path);
-      addTearDown(() => PathProviderPlatform.instance = _ThrowingPathProvider());
+      addTearDown(
+        () => PathProviderPlatform.instance = _ThrowingPathProvider(),
+      );
 
       final live = '${docs.path}/barechat.db';
       await BareChatBackend().init(dbPath: live);
@@ -538,8 +820,9 @@ void main() {
       );
       final liveDir = Directory(live);
       await liveDir.create(recursive: true);
-      await File('${liveDir.path}${Platform.pathSeparator}session.json')
-          .writeAsString('{"fresh_device_id":"live"}');
+      await File(
+        '${liveDir.path}${Platform.pathSeparator}session.json',
+      ).writeAsString('{"fresh_device_id":"live"}');
 
       // No beginAddAccount() here: BareChatBackend().dbPath is still `live`,
       // which is exactly what the guard has to notice and leave alone.
@@ -548,10 +831,19 @@ void main() {
         homeserver: 'https://localhost',
       );
 
-      expect(await liveDir.exists(), isTrue,
-          reason: 'the store the open backend is using must survive re-registration');
-      expect(File('${liveDir.path}${Platform.pathSeparator}session.json').existsSync(), isTrue,
-          reason: 'the account\'s own session file must not be deleted');
+      expect(
+        await liveDir.exists(),
+        isTrue,
+        reason:
+            'the store the open backend is using must survive re-registration',
+      );
+      expect(
+        File(
+          '${liveDir.path}${Platform.pathSeparator}session.json',
+        ).existsSync(),
+        isTrue,
+        reason: 'the account\'s own session file must not be deleted',
+      );
     },
     timeout: const Timeout(Duration(seconds: 90)),
   );

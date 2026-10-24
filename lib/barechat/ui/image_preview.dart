@@ -26,21 +26,25 @@ class _ImageState extends State<_Image> {
   @override
   Widget build(BuildContext context) {
     if (_errored) {
-      return Center(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.broken_image, size: 48, color: Colors.white54),
-          const SizedBox(height: 8),
-          Text(Localizations.of<L10n>(context, L10n)?.imagePreviewFailedToLoad ?? '',
-              style: const TextStyle(color: Colors.white54)),
-        ],
-      ));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.broken_image, size: 48, color: Colors.white54),
+            const SizedBox(height: 8),
+            Text(
+              Localizations.of<L10n>(context, L10n)?.imagePreviewFailedToLoad ??
+                  '',
+              style: const TextStyle(color: Colors.white54),
+            ),
+          ],
+        ),
+      );
     }
     return Stack(
       alignment: Alignment.center,
       children: [
-        if (_loading)
-          const CircularProgressIndicator(color: Colors.white),
+        if (_loading) const CircularProgressIndicator(color: Colors.white),
         BCMediaImage(
           url: widget.url,
           file: widget.file,
@@ -196,7 +200,8 @@ class _BCImagePreviewState extends State<BCImagePreview>
   /// double-tap point, from a resting (~1.0x) view; double-tapping again
   /// while zoomed in resets back to 1.0x — the common "toggle" convention.
   void _handleDoubleTap() {
-    final focalPoint = _lastDoubleTapPosition ??
+    final focalPoint =
+        _lastDoubleTapPosition ??
         Offset(_viewportSize.width / 2, _viewportSize.height / 2);
     final Matrix4 end;
     if (_scale > 1.05) {
@@ -239,7 +244,13 @@ class _BCImagePreviewState extends State<BCImagePreview>
     if (!mounted) return;
     final l10n = L10n.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(url != null ? l10n.imagePreviewUrlCopied : l10n.imagePreviewNoUrlToCopy)),
+      SnackBar(
+        content: Text(
+          url != null
+              ? l10n.imagePreviewUrlCopied
+              : l10n.imagePreviewNoUrlToCopy,
+        ),
+      ),
     );
   }
 
@@ -250,9 +261,15 @@ class _BCImagePreviewState extends State<BCImagePreview>
       final file = widget.imageFile;
       final String path;
       if (file != null) {
-        final decryptedPath = await EncryptedMediaCache.resolve(widget.heroTag ?? file['url']?.toString() ?? '', file);
+        final decryptedPath = await EncryptedMediaCache.resolve(
+          widget.heroTag ?? file['url']?.toString() ?? '',
+          file,
+        );
         if (decryptedPath == null) throw Exception('decrypt failed');
-        path = await saveLocalFileToDisk(decryptedPath, suggestedName: widget.filename);
+        path = await saveLocalFileToDisk(
+          decryptedPath,
+          suggestedName: widget.filename,
+        );
       } else {
         path = await saveImageToDisk(widget.imageUrl!);
       }
@@ -263,7 +280,9 @@ class _BCImagePreviewState extends State<BCImagePreview>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).imagePreviewFailedToSave('$e'))),
+        SnackBar(
+          content: Text(L10n.of(context).imagePreviewFailedToSave('$e')),
+        ),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -288,11 +307,14 @@ class _BCImagePreviewState extends State<BCImagePreview>
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
         title: _title != null
-            ? Semantics(header: true, child: Text(
-                _title!,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white),
-              ))
+            ? Semantics(
+                header: true,
+                child: Text(
+                  _title!,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              )
             : null,
         actions: [
           IconButton(
@@ -384,7 +406,10 @@ class _BCImagePreviewState extends State<BCImagePreview>
                   child: Transform.rotate(
                     angle: _rotation * math.pi / 180,
                     child: widget.heroTag != null
-                        ? Hero(tag: widget.heroTag!, child: _Image(widget.imageUrl, widget.imageFile))
+                        ? Hero(
+                            tag: widget.heroTag!,
+                            child: _Image(widget.imageUrl, widget.imageFile),
+                          )
                         : _Image(widget.imageUrl, widget.imageFile),
                   ),
                 ),
@@ -402,10 +427,7 @@ class _BCImagePreviewState extends State<BCImagePreview>
                     ),
                     child: Text(
                       '${(_scale * 100).round()}%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
                     ),
                   ),
                 ),

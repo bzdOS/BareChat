@@ -231,7 +231,9 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
     final confirm = await confirmDialog(
       context,
       title: l10n.removeViewer,
-      message: l10n.stopViewerFromSeeingStory(viewer.displayName ?? viewer.userId),
+      message: l10n.stopViewerFromSeeingStory(
+        viewer.displayName ?? viewer.userId,
+      ),
       confirmLabel: l10n.remove,
       destructive: true,
     );
@@ -292,7 +294,9 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     return Scaffold(
-      appBar: AppBar(title: Semantics(header: true, child: Text(l10n.whoCanViewMyStory))),
+      appBar: AppBar(
+        title: Semantics(header: true, child: Text(l10n.whoCanViewMyStory)),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addViewer,
         icon: const Icon(Icons.person_add_alt_1),
@@ -410,7 +414,9 @@ class _BCStoryVisibilitySettingsState extends State<BCStoryVisibilitySettings>
                             // above would exclude.
                             if (v.isBridged)
                               Tooltip(
-                                message: l10n.bridgeNameBridgedAccount(v.bridgeName ?? ''),
+                                message: l10n.bridgeNameBridgedAccount(
+                                  v.bridgeName ?? '',
+                                ),
                                 child: Icon(
                                   Icons.smart_toy_outlined,
                                   color: theme.colorScheme.error,

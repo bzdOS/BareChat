@@ -30,12 +30,22 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCLogin()));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCLogin(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
   Future<void> tapAfterScroll(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
@@ -47,10 +57,18 @@ void main() {
       await pumpLogin(tester);
 
       final userField = find.widgetWithText(TextField, 'Username');
-      await tester.scrollUntilVisible(userField, 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        userField,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.enterText(userField, 'john doe');
       final passField = find.widgetWithText(TextField, 'Password');
-      await tester.scrollUntilVisible(passField, 200, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        passField,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.enterText(passField, 'some-password');
       await tester.pump();
 
@@ -61,14 +79,24 @@ void main() {
     },
   );
 
-  testWidgets('tapping the tooltipped dismiss button clears the error', (tester) async {
+  testWidgets('tapping the tooltipped dismiss button clears the error', (
+    tester,
+  ) async {
     await pumpLogin(tester);
 
     final userField = find.widgetWithText(TextField, 'Username');
-    await tester.scrollUntilVisible(userField, 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      userField,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(userField, 'john doe');
     final passField = find.widgetWithText(TextField, 'Password');
-    await tester.scrollUntilVisible(passField, 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      passField,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(passField, 'some-password');
     await tester.pump();
 

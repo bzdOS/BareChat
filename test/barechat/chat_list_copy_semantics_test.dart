@@ -38,26 +38,58 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await BareChatBackend().init();
   });
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await AppState().setRoomListFilter(BCChatFilter.all.name);
     await AppState().setManualOrder(false);
   });
 
-  BCRoom room(String id, {String? name, bool hasNewMessages = false, int notificationCount = 0}) =>
-      BCRoom(id, name: name ?? id, hasNewMessages: hasNewMessages, notificationCount: notificationCount);
+  BCRoom room(
+    String id, {
+    String? name,
+    bool hasNewMessages = false,
+    int notificationCount = 0,
+  }) => BCRoom(
+    id,
+    name: name ?? id,
+    hasNewMessages: hasNewMessages,
+    notificationCount: notificationCount,
+  );
 
   Widget chatListOf(List<BCRoom> rooms) {
-    final router = GoRouter(initialLocation: '/', routes: [
-      GoRoute(path: '/', builder: (context, state) => BCChatList(rooms: rooms, isLoggedIn: true)),
-      GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('fake login screen'))),
-      GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('fake room screen'))),
-      GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('fake whatsnew screen'))),
-    ]);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) =>
+              BCChatList(rooms: rooms, isLoggedIn: true),
+        ),
+        GoRoute(
+          path: '/bc/login',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake login screen')),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake room screen')),
+        ),
+        GoRoute(
+          path: '/bc/whatsnew',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake whatsnew screen')),
+        ),
+      ],
+    );
     return MaterialApp.router(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
@@ -65,7 +97,11 @@ void main() {
     );
   }
 
-  Future<void> pumpChatList(WidgetTester tester, List<BCRoom> rooms, {Size size = const Size(400, 900)}) async {
+  Future<void> pumpChatList(
+    WidgetTester tester,
+    List<BCRoom> rooms, {
+    Size size = const Size(400, 900),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -75,75 +111,91 @@ void main() {
   }
 
   group('TASK 2: "All" filter chip no longer carries a restating tooltip', () {
-    testWidgets('the All chip has no tooltip, but another filter chip still does', (tester) async {
-      final rooms = [
-        room('!a:s.org', name: 'Alpha Room', hasNewMessages: true, notificationCount: 1),
-        room('!b:s.org', name: 'Beta Room'),
-      ];
-      // A surface wide and tall enough that the room list wraps rather than
-      // scrolling. On the narrow arrangement the chip row is a ListView, and
-      // a viewport only lays out what it shows — so a chip near the right
-      // edge is not built at all and cannot be asserted on. That is a fact
-      // about the layout, not about tooltips, and this test is about
-      // tooltips, so it measures them where the whole row exists.
-      await pumpChatList(tester, rooms, size: const Size(1200, 900));
+    testWidgets(
+      'the All chip has no tooltip, but another filter chip still does',
+      (tester) async {
+        final rooms = [
+          room(
+            '!a:s.org',
+            name: 'Alpha Room',
+            hasNewMessages: true,
+            notificationCount: 1,
+          ),
+          room('!b:s.org', name: 'Beta Room'),
+        ];
+        // A surface wide and tall enough that the room list wraps rather than
+        // scrolling. On the narrow arrangement the chip row is a ListView, and
+        // a viewport only lays out what it shows — so a chip near the right
+        // edge is not built at all and cannot be asserted on. That is a fact
+        // about the layout, not about tooltips, and this test is about
+        // tooltips, so it measures them where the whole row exists.
+        await pumpChatList(tester, rooms, size: const Size(1200, 900));
 
-      // The "All (N total · M unread)" chip label is present...
-      final allChip = find.textContaining('All (');
-      expect(allChip, findsOneWidget);
-      // ...but not wrapped in a Tooltip anymore: 'Show all chats' merely
-      // restated "All" in different words — a second, synonymous
-      // accessible name for the same chip (device accessibility-tree pass
-      // on ***REMOVED***).
-      expect(
-        find.ancestor(of: allChip, matching: find.byType(Tooltip)),
-        findsNothing,
-      );
-      expect(find.byTooltip('Show all chats'), findsNothing);
+        // The "All (N total · M unread)" chip label is present...
+        final allChip = find.textContaining('All (');
+        expect(allChip, findsOneWidget);
+        // ...but not wrapped in a Tooltip anymore: 'Show all chats' merely
+        // restated "All" in different words — a second, synonymous
+        // accessible name for the same chip (device accessibility-tree pass
+        // on ***REMOVED***).
+        expect(
+          find.ancestor(of: allChip, matching: find.byType(Tooltip)),
+          findsNothing,
+        );
+        expect(find.byTooltip('Show all chats'), findsNothing);
 
-      // A different filter chip's tooltip carries real information the
-      // label doesn't and is deliberately untouched. Which chip that is has
-      // moved on since this was written: the invites chip now spends its
-      // tooltip on its icon ("Rooms waiting for your reply") and its outer
-      // one on the chip, while unread took the plain slot this line pinned.
-      // So this asks for a tooltip that carries information the label does
-      // not, and takes whichever chip carries it — the point was never the
-      // particular chip, it was that removing the All tooltip did not take
-      // the tooltips with it.
-      // Counted, not looked up by message: the chip row is a scroll viewport
-      // (a ListView when the room list wraps), and a viewport only lays out
-      // what it shows, so a chip further along the row is not built yet. The
-      // tooltips are what is being asserted, not one chip's text, so counting
-      // the messages the row actually built answers it — and it answers it
-      // at any width, which a pinned string cannot.
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Tooltip &&
-              (w.message ?? '').startsWith('Show ') &&
-              w.message != 'Show all chats',
-        ),
-        findsAtLeastNWidgets(1),
-      );
-    });
+        // A different filter chip's tooltip carries real information the
+        // label doesn't and is deliberately untouched. Which chip that is has
+        // moved on since this was written: the invites chip now spends its
+        // tooltip on its icon ("Rooms waiting for your reply") and its outer
+        // one on the chip, while unread took the plain slot this line pinned.
+        // So this asks for a tooltip that carries information the label does
+        // not, and takes whichever chip carries it — the point was never the
+        // particular chip, it was that removing the All tooltip did not take
+        // the tooltips with it.
+        // Counted, not looked up by message: the chip row is a scroll viewport
+        // (a ListView when the room list wraps), and a viewport only lays out
+        // what it shows, so a chip further along the row is not built yet. The
+        // tooltips are what is being asserted, not one chip's text, so counting
+        // the messages the row actually built answers it — and it answers it
+        // at any width, which a pinned string cannot.
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Tooltip &&
+                (w.message ?? '').startsWith('Show ') &&
+                w.message != 'Show all chats',
+          ),
+          findsAtLeastNWidgets(1),
+        );
+      },
+    );
   });
 
   group('TASK 3: search/long-press hint consolidation preserves every fact', () {
-    testWidgets('consolidated line renders, the two separate originals are gone', (tester) async {
-      await pumpChatList(tester, const []);
+    testWidgets(
+      'consolidated line renders, the two separate originals are gone',
+      (tester) async {
+        await pumpChatList(tester, const []);
 
-      expect(
-        find.text('Search finds rooms and messages — long-press a chat to mute it or mark it unread.'),
-        findsOneWidget,
-      );
-      expect(find.text('Search finds rooms and messages.'), findsNothing);
-      expect(find.text('Long-press a chat to mute it or mark it unread.'), findsNothing);
+        expect(
+          find.text(
+            'Search finds rooms and messages — long-press a chat to mute it or mark it unread.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Search finds rooms and messages.'), findsNothing);
+        expect(
+          find.text('Long-press a chat to mute it or mark it unread.'),
+          findsNothing,
+        );
 
-      // The page-opening hint above the search bar is untouched — it isn't
-      // a redundant restatement of the search-tip block, and it's cited by
-      // requirements/audit/spaces_rooms.xml, so it was deliberately left
-      // as-is.
-      expect(find.text('Find and open your chats here.'), findsOneWidget);
-    });
+        // The page-opening hint above the search bar is untouched — it isn't
+        // a redundant restatement of the search-tip block, and it's cited by
+        // requirements/audit/spaces_rooms.xml, so it was deliberately left
+        // as-is.
+        expect(find.text('Find and open your chats here.'), findsOneWidget);
+      },
+    );
   });
 }

@@ -78,7 +78,7 @@ class VoiceUseCase {
   String _lastUploadedMimeType = 'audio/m4a';
 
   VoiceUseCase(this._backend, {bool? useOpusEncoder})
-      : useOpusEncoder = useOpusEncoder ?? (!kIsWeb && Platform.isAndroid);
+    : useOpusEncoder = useOpusEncoder ?? (!kIsWeb && Platform.isAndroid);
 
   /// purpose: Start recording a voice message.
   /// output: path to temporary audio file.
@@ -257,7 +257,10 @@ class VoiceUseCase {
   /// `ChatController._markVoiceFailed`) reads it back immediately
   /// afterward, before anything else could run.
   @visibleForTesting
-  Future<Map<String, dynamic>?> uploadPathForTesting(String roomId, String path) async {
+  Future<Map<String, dynamic>?> uploadPathForTesting(
+    String roomId,
+    String path,
+  ) async {
     final file = File(path);
     if (!await file.exists()) {
       if (_lastFailedPath == path) _lastFailedPath = null;
@@ -274,7 +277,12 @@ class VoiceUseCase {
     final filename = isOgg ? 'voice.ogg' : 'voice.m4a';
     try {
       final bytes = await file.readAsBytes();
-      final media = await _backend.uploadMediaForRoom(roomId, bytes, mimeType, filename: filename);
+      final media = await _backend.uploadMediaForRoom(
+        roomId,
+        bytes,
+        mimeType,
+        filename: filename,
+      );
       if (media == null) {
         _lastFailedPath = path;
         return null;
@@ -286,7 +294,9 @@ class VoiceUseCase {
       // itself already succeeded (media != null, above), so a failure here
       // just leaves a stray temp file behind; it never affects whether the
       // voice message actually sends.
-      try { await file.delete(); } catch (_) {}
+      try {
+        await file.delete();
+      } catch (_) {}
       return media;
     } catch (_) {
       _lastFailedPath = path;
@@ -295,7 +305,8 @@ class VoiceUseCase {
   }
 
   /// purpose: Check if recording is supported on this platform.
-  bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+  bool get isSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
 
   /// purpose: Send a voice message to a room.
   /// [media] is [stopAndUpload]'s result: `{"url":...}` or `{"file":...}`.
@@ -321,7 +332,11 @@ class VoiceUseCase {
   /// needs real PCM-level analysis of the recording, which this app has no
   /// library for — honestly left out rather than fabricated as a flat/fake
   /// waveform.
-  Future<String?> sendVoice(String roomId, Map<String, dynamic> media, {int? durationMs}) async {
+  Future<String?> sendVoice(
+    String roomId,
+    Map<String, dynamic> media, {
+    int? durationMs,
+  }) async {
     final content = buildVoiceContent(media, durationMs: durationMs);
     return _backend.sendMessage(roomId, jsonEncode(content));
   }
@@ -337,7 +352,10 @@ class VoiceUseCase {
   /// reload replaced it with the server's own content. Pure given
   /// [_lastUploadedSize]'s current value, so [sendVoice] and a caller
   /// building the same local echo always agree on the exact shape.
-  Map<String, dynamic> buildVoiceContent(Map<String, dynamic> media, {int? durationMs}) {
+  Map<String, dynamic> buildVoiceContent(
+    Map<String, dynamic> media, {
+    int? durationMs,
+  }) {
     return {
       'body': 'Voice message',
       'msgtype': 'm.audio',

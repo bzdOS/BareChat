@@ -34,7 +34,11 @@ void main() {
     test('is null when nothing is pending for the room', () {
       final useCase = SyncUseCase(_FakeBackend());
       expect(
-        useCase.messagingStyleFor('!nothing:server.org', conversationTitle: 'X', isGroup: false),
+        useCase.messagingStyleFor(
+          '!nothing:server.org',
+          conversationTitle: 'X',
+          isGroup: false,
+        ),
         isNull,
       );
     });
@@ -44,12 +48,21 @@ void main() {
         'bubble/Priority Conversation', () async {
       final useCase = SyncUseCase(_FakeBackend());
       final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
-      final ev = BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice',
-          body: 'hey, are you free tonight?', eventType: 'm.room.message');
+      final ev = BCEvent(
+        'e1',
+        senderId: '@alice:server.org',
+        senderName: 'Alice',
+        body: 'hey, are you free tonight?',
+        eventType: 'm.room.message',
+      );
 
       await useCase.debugShowRoomNotification(room, ev);
 
-      final style = useCase.messagingStyleFor(room.id, conversationTitle: 'Alice', isGroup: false);
+      final style = useCase.messagingStyleFor(
+        room.id,
+        conversationTitle: 'Alice',
+        isGroup: false,
+      );
       expect(style, isNotNull);
       expect(style!.messages, hasLength(1));
       expect(style.messages!.single.text, 'hey, are you free tonight?');
@@ -63,14 +76,32 @@ void main() {
     test('a group room sets groupConversation + conversationTitle so '
         'multiple senders are distinguishable in the bubble', () async {
       final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!group:server.org', name: 'Team Chat', isDirectChat: false);
-      final ev1 = BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hi');
-      final ev2 = BCEvent('e2', senderId: '@bob:server.org', senderName: 'Bob', body: 'hello');
+      final room = BCRoom(
+        '!group:server.org',
+        name: 'Team Chat',
+        isDirectChat: false,
+      );
+      final ev1 = BCEvent(
+        'e1',
+        senderId: '@alice:server.org',
+        senderName: 'Alice',
+        body: 'hi',
+      );
+      final ev2 = BCEvent(
+        'e2',
+        senderId: '@bob:server.org',
+        senderName: 'Bob',
+        body: 'hello',
+      );
 
       await useCase.debugShowRoomNotification(room, ev1);
       await useCase.debugShowRoomNotification(room, ev2);
 
-      final style = useCase.messagingStyleFor(room.id, conversationTitle: 'Team Chat', isGroup: true);
+      final style = useCase.messagingStyleFor(
+        room.id,
+        conversationTitle: 'Team Chat',
+        isGroup: true,
+      );
       expect(style, isNotNull);
       expect(style!.groupConversation, isTrue);
       expect(style.conversationTitle, 'Team Chat');
@@ -79,30 +110,53 @@ void main() {
       expect(style.messages!.map((m) => m.text), ['hi', 'hello']);
     });
 
-    test('falls back to a shortened Matrix ID when senderName is unset', () async {
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!dm:server.org', isDirectChat: true);
-      final ev = BCEvent('e1', senderId: '@carol:server.org', body: 'no display name set');
+    test(
+      'falls back to a shortened Matrix ID when senderName is unset',
+      () async {
+        final useCase = SyncUseCase(_FakeBackend());
+        final room = BCRoom('!dm:server.org', isDirectChat: true);
+        final ev = BCEvent(
+          'e1',
+          senderId: '@carol:server.org',
+          body: 'no display name set',
+        );
 
-      await useCase.debugShowRoomNotification(room, ev);
+        await useCase.debugShowRoomNotification(room, ev);
 
-      final style = useCase.messagingStyleFor(room.id, conversationTitle: room.id, isGroup: false);
-      expect(style!.messages!.single.person!.name, 'carol');
-    });
+        final style = useCase.messagingStyleFor(
+          room.id,
+          conversationTitle: room.id,
+          isGroup: false,
+        );
+        expect(style!.messages!.single.person!.name, 'carol');
+      },
+    );
 
-    test('respects "Show message content" off — the bubble preview must not '
-        'leak message text when that setting is disabled (#49/#1588)', () async {
-      final state = AppState();
-      await state.setBool('showContent', false);
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!dm:server.org', isDirectChat: true);
-      final ev = BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'secret plans');
+    test(
+      'respects "Show message content" off — the bubble preview must not '
+      'leak message text when that setting is disabled (#49/#1588)',
+      () async {
+        final state = AppState();
+        await state.setBool('showContent', false);
+        final useCase = SyncUseCase(_FakeBackend());
+        final room = BCRoom('!dm:server.org', isDirectChat: true);
+        final ev = BCEvent(
+          'e1',
+          senderId: '@alice:server.org',
+          senderName: 'Alice',
+          body: 'secret plans',
+        );
 
-      await useCase.debugShowRoomNotification(room, ev);
+        await useCase.debugShowRoomNotification(room, ev);
 
-      final style = useCase.messagingStyleFor(room.id, conversationTitle: room.id, isGroup: false);
-      expect(style!.messages!.single.text, 'New message');
-    });
+        final style = useCase.messagingStyleFor(
+          room.id,
+          conversationTitle: room.id,
+          isGroup: false,
+        );
+        expect(style!.messages!.single.text, 'New message');
+      },
+    );
 
     test('caps at the same inbox-line limit as before, keeping only the '
         'most recent messages', () async {
@@ -111,27 +165,60 @@ void main() {
       for (var i = 0; i < 12; i++) {
         await useCase.debugShowRoomNotification(
           room,
-          BCEvent('e$i', senderId: '@alice:server.org', senderName: 'Alice', body: 'msg $i'),
+          BCEvent(
+            'e$i',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'msg $i',
+          ),
         );
       }
 
-      final style = useCase.messagingStyleFor(room.id, conversationTitle: room.id, isGroup: false);
+      final style = useCase.messagingStyleFor(
+        room.id,
+        conversationTitle: room.id,
+        isGroup: false,
+      );
       expect(style!.messages, hasLength(8)); // _kMaxInboxLines
       expect(style.messages!.first.text, 'msg 4');
       expect(style.messages!.last.text, 'msg 11');
     });
 
-    test('cancelRoomNotification clears pending messages for that room', () async {
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!dm:server.org', isDirectChat: true);
-      await useCase.debugShowRoomNotification(
-        room, BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hi'));
-      expect(useCase.messagingStyleFor(room.id, conversationTitle: room.id, isGroup: false), isNotNull);
+    test(
+      'cancelRoomNotification clears pending messages for that room',
+      () async {
+        final useCase = SyncUseCase(_FakeBackend());
+        final room = BCRoom('!dm:server.org', isDirectChat: true);
+        await useCase.debugShowRoomNotification(
+          room,
+          BCEvent(
+            'e1',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'hi',
+          ),
+        );
+        expect(
+          useCase.messagingStyleFor(
+            room.id,
+            conversationTitle: room.id,
+            isGroup: false,
+          ),
+          isNotNull,
+        );
 
-      useCase.cancelRoomNotification(room.id);
+        useCase.cancelRoomNotification(room.id);
 
-      expect(useCase.messagingStyleFor(room.id, conversationTitle: room.id, isGroup: false), isNull);
-    });
+        expect(
+          useCase.messagingStyleFor(
+            room.id,
+            conversationTitle: room.id,
+            isGroup: false,
+          ),
+          isNull,
+        );
+      },
+    );
   });
 
   // covers: REQ-PUSH-010
@@ -143,7 +230,14 @@ void main() {
 
       final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
       await useCase.debugShowRoomNotification(
-        room, BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hi'));
+        room,
+        BCEvent(
+          'e1',
+          senderId: '@alice:server.org',
+          senderName: 'Alice',
+          body: 'hi',
+        ),
+      );
 
       // A single room's own notification is already expandable — no
       // cross-room summary is needed until a second room has news too.
@@ -154,21 +248,39 @@ void main() {
         'formatted as "<room name>: <latest message>"', () async {
       final useCase = SyncUseCase(_FakeBackend());
       final dm = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
-      final group = BCRoom('!group:server.org', name: 'Team Chat', isDirectChat: false);
+      final group = BCRoom(
+        '!group:server.org',
+        name: 'Team Chat',
+        isDirectChat: false,
+      );
       // Merge into the store so groupSummaryLines can resolve display names,
       // exactly as the real sync-poll path does before showing notifications.
       useCase.store.merge([dm, group]);
 
       await useCase.debugShowRoomNotification(
-        dm, BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hey there'));
+        dm,
+        BCEvent(
+          'e1',
+          senderId: '@alice:server.org',
+          senderName: 'Alice',
+          body: 'hey there',
+        ),
+      );
       await useCase.debugShowRoomNotification(
-        group, BCEvent('e2', senderId: '@bob:server.org', senderName: 'Bob', body: 'lunch?'));
+        group,
+        BCEvent(
+          'e2',
+          senderId: '@bob:server.org',
+          senderName: 'Bob',
+          body: 'lunch?',
+        ),
+      );
 
       expect(useCase.shouldShowGroupSummary, isTrue);
-      expect(useCase.groupSummaryLines, unorderedEquals(<String>[
-        'Alice: hey there',
-        'Team Chat: lunch?',
-      ]));
+      expect(
+        useCase.groupSummaryLines,
+        unorderedEquals(<String>['Alice: hey there', 'Team Chat: lunch?']),
+      );
     });
 
     test('a room with no store entry falls back to its room id in the '
@@ -179,31 +291,56 @@ void main() {
       // Deliberately not merged into `store` — mirrors a room whose name
       // hasn't been resolved yet.
       await useCase.debugShowRoomNotification(
-        r1, BCEvent('e1', senderId: '@a:server.org', senderName: 'A', body: 'one'));
+        r1,
+        BCEvent('e1', senderId: '@a:server.org', senderName: 'A', body: 'one'),
+      );
       await useCase.debugShowRoomNotification(
-        r2, BCEvent('e2', senderId: '@b:server.org', senderName: 'B', body: 'two'));
+        r2,
+        BCEvent('e2', senderId: '@b:server.org', senderName: 'B', body: 'two'),
+      );
 
-      expect(useCase.groupSummaryLines, unorderedEquals(<String>[
-        '!a:server.org: one',
-        '!b:server.org: two',
-      ]));
+      expect(
+        useCase.groupSummaryLines,
+        unorderedEquals(<String>['!a:server.org: one', '!b:server.org: two']),
+      );
     });
 
-    test('drops back below the summary threshold once a room is read/cancelled', () async {
-      final useCase = SyncUseCase(_FakeBackend());
-      final dm = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
-      final group = BCRoom('!group:server.org', name: 'Team', isDirectChat: false);
-      useCase.store.merge([dm, group]);
-      await useCase.debugShowRoomNotification(
-        dm, BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hi'));
-      await useCase.debugShowRoomNotification(
-        group, BCEvent('e2', senderId: '@bob:server.org', senderName: 'Bob', body: 'hey'));
-      expect(useCase.shouldShowGroupSummary, isTrue);
+    test(
+      'drops back below the summary threshold once a room is read/cancelled',
+      () async {
+        final useCase = SyncUseCase(_FakeBackend());
+        final dm = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
+        final group = BCRoom(
+          '!group:server.org',
+          name: 'Team',
+          isDirectChat: false,
+        );
+        useCase.store.merge([dm, group]);
+        await useCase.debugShowRoomNotification(
+          dm,
+          BCEvent(
+            'e1',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'hi',
+          ),
+        );
+        await useCase.debugShowRoomNotification(
+          group,
+          BCEvent(
+            'e2',
+            senderId: '@bob:server.org',
+            senderName: 'Bob',
+            body: 'hey',
+          ),
+        );
+        expect(useCase.shouldShowGroupSummary, isTrue);
 
-      useCase.cancelRoomNotification(group.id);
+        useCase.cancelRoomNotification(group.id);
 
-      expect(useCase.shouldShowGroupSummary, isFalse);
-    });
+        expect(useCase.shouldShowGroupSummary, isFalse);
+      },
+    );
   });
 
   // covers: REQ-PLAT-034
@@ -217,115 +354,167 @@ void main() {
     // notification looked fine while Android Auto had no documented way to
     // recognize either action as its hands-free interface.
     test('the reply action carries a RemoteInput and SemanticAction.reply', () {
-      final reply = SyncUseCase.messageNotificationActions
-          .firstWhere((a) => a.id == 'reply');
+      final reply = SyncUseCase.messageNotificationActions.firstWhere(
+        (a) => a.id == 'reply',
+      );
       expect(reply.semanticAction, SemanticAction.reply);
       expect(reply.inputs, isNotEmpty);
     });
 
     test('the mark-as-read action carries SemanticAction.markAsRead', () {
-      final markRead = SyncUseCase.messageNotificationActions
-          .firstWhere((a) => a.id == 'mark_read');
+      final markRead = SyncUseCase.messageNotificationActions.firstWhere(
+        (a) => a.id == 'mark_read',
+      );
       expect(markRead.semanticAction, SemanticAction.markAsRead);
     });
 
     test('exactly these two actions are offered — no unexpected extra/'
         'missing action that would confuse Auto\'s fixed reply/mark-read '
         'slots', () {
-      expect(
-        SyncUseCase.messageNotificationActions.map((a) => a.id),
-        ['reply', 'mark_read'],
-      );
+      expect(SyncUseCase.messageNotificationActions.map((a) => a.id), [
+        'reply',
+        'mark_read',
+      ]);
     });
   });
 
   // covers: REQ-PLAT-031
-  group('REQ-PLAT-031: dynamic conversation shortcut published for bubbling', () {
-    // Android additionally requires a matching dynamic shortcut — published
-    // natively via ShortcutManagerCompat.pushDynamicShortcut, see
-    // MainActivity.kt's `im.barechat/shortcuts` channel — before it will
-    // *offer* bubbling for a notification's `shortcutId`. This exercises
-    // the Dart half of that: that `_showRoomNotification` actually calls
-    // the publish channel, with the right roomId/label/person, every time
-    // it builds a room notification. The native Kotlin half isn't
-    // reachable from `flutter test` (same limitation ScreenSecurity's own
-    // test documents for MainActivity.kt's other channel).
-    const channel = MethodChannel('im.barechat/shortcuts');
-    final calls = <MethodCall>[];
+  group(
+    'REQ-PLAT-031: dynamic conversation shortcut published for bubbling',
+    () {
+      // Android additionally requires a matching dynamic shortcut — published
+      // natively via ShortcutManagerCompat.pushDynamicShortcut, see
+      // MainActivity.kt's `im.barechat/shortcuts` channel — before it will
+      // *offer* bubbling for a notification's `shortcutId`. This exercises
+      // the Dart half of that: that `_showRoomNotification` actually calls
+      // the publish channel, with the right roomId/label/person, every time
+      // it builds a room notification. The native Kotlin half isn't
+      // reachable from `flutter test` (same limitation ScreenSecurity's own
+      // test documents for MainActivity.kt's other channel).
+      const channel = MethodChannel('im.barechat/shortcuts');
+      final calls = <MethodCall>[];
 
-    setUp(() {
-      calls.clear();
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
+      setUp(() {
+        calls.clear();
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              calls.add(call);
+              return null;
+            });
       });
-    });
 
-    tearDown(() {
-      debugDefaultTargetPlatformOverride = null;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
-    });
+      tearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
 
-    test('showing a DM notification publishes that room\'s shortcut with '
-        'the room title as label and the sender as the shortcut\'s Person', () async {
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
-      final ev = BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice',
-          body: 'hey, are you free tonight?');
+      test(
+        'showing a DM notification publishes that room\'s shortcut with '
+        'the room title as label and the sender as the shortcut\'s Person',
+        () async {
+          final useCase = SyncUseCase(_FakeBackend());
+          final room = BCRoom(
+            '!dm:server.org',
+            name: 'Alice',
+            isDirectChat: true,
+          );
+          final ev = BCEvent(
+            'e1',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'hey, are you free tonight?',
+          );
 
-      await useCase.debugShowRoomNotification(room, ev);
+          await useCase.debugShowRoomNotification(room, ev);
 
-      expect(calls, hasLength(1));
-      expect(calls.single.method, 'publishConversationShortcut');
-      final args = calls.single.arguments as Map;
-      expect(args['roomId'], '!dm:server.org');
-      expect(args['shortLabel'], 'Alice');
-      expect(args['longLabel'], 'Alice');
-      expect(args['personName'], 'Alice');
-    });
+          expect(calls, hasLength(1));
+          expect(calls.single.method, 'publishConversationShortcut');
+          final args = calls.single.arguments as Map;
+          expect(args['roomId'], '!dm:server.org');
+          expect(args['shortLabel'], 'Alice');
+          expect(args['longLabel'], 'Alice');
+          expect(args['personName'], 'Alice');
+        },
+      );
 
-    test('falls back to the room id as the label/shortcut id when the room '
-        'has no name, and to the shortened Matrix ID as the Person name '
-        'when the sender has no display name — same fallbacks '
-        'messagingStyleFor already uses', () async {
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!noname:server.org', isDirectChat: true);
-      final ev = BCEvent('e1', senderId: '@carol:server.org', body: 'no display name set');
+      test('falls back to the room id as the label/shortcut id when the room '
+          'has no name, and to the shortened Matrix ID as the Person name '
+          'when the sender has no display name — same fallbacks '
+          'messagingStyleFor already uses', () async {
+        final useCase = SyncUseCase(_FakeBackend());
+        final room = BCRoom('!noname:server.org', isDirectChat: true);
+        final ev = BCEvent(
+          'e1',
+          senderId: '@carol:server.org',
+          body: 'no display name set',
+        );
 
-      await useCase.debugShowRoomNotification(room, ev);
+        await useCase.debugShowRoomNotification(room, ev);
 
-      final args = calls.single.arguments as Map;
-      expect(args['roomId'], '!noname:server.org');
-      expect(args['shortLabel'], '!noname:server.org');
-      expect(args['personName'], 'carol');
-    });
+        final args = calls.single.arguments as Map;
+        expect(args['roomId'], '!noname:server.org');
+        expect(args['shortLabel'], '!noname:server.org');
+        expect(args['personName'], 'carol');
+      });
 
-    test('publishes again (refreshing the shortcut) on every subsequent '
-        'notification for the same room, not just the first', () async {
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
+      test('publishes again (refreshing the shortcut) on every subsequent '
+          'notification for the same room, not just the first', () async {
+        final useCase = SyncUseCase(_FakeBackend());
+        final room = BCRoom(
+          '!dm:server.org',
+          name: 'Alice',
+          isDirectChat: true,
+        );
 
-      await useCase.debugShowRoomNotification(
-          room, BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hi'));
-      await useCase.debugShowRoomNotification(
-          room, BCEvent('e2', senderId: '@alice:server.org', senderName: 'Alice', body: 'you there?'));
+        await useCase.debugShowRoomNotification(
+          room,
+          BCEvent(
+            'e1',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'hi',
+          ),
+        );
+        await useCase.debugShowRoomNotification(
+          room,
+          BCEvent(
+            'e2',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'you there?',
+          ),
+        );
 
-      expect(calls, hasLength(2));
-      expect(calls.every((c) => c.method == 'publishConversationShortcut'), isTrue);
-    });
+        expect(calls, hasLength(2));
+        expect(
+          calls.every((c) => c.method == 'publishConversationShortcut'),
+          isTrue,
+        );
+      });
 
-    test('does not publish a shortcut on non-Android platforms', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      final useCase = SyncUseCase(_FakeBackend());
-      final room = BCRoom('!dm:server.org', name: 'Alice', isDirectChat: true);
+      test('does not publish a shortcut on non-Android platforms', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final useCase = SyncUseCase(_FakeBackend());
+        final room = BCRoom(
+          '!dm:server.org',
+          name: 'Alice',
+          isDirectChat: true,
+        );
 
-      await useCase.debugShowRoomNotification(
-          room, BCEvent('e1', senderId: '@alice:server.org', senderName: 'Alice', body: 'hi'));
+        await useCase.debugShowRoomNotification(
+          room,
+          BCEvent(
+            'e1',
+            senderId: '@alice:server.org',
+            senderName: 'Alice',
+            body: 'hi',
+          ),
+        );
 
-      expect(calls, isEmpty);
-    });
-  });
+        expect(calls, isEmpty);
+      });
+    },
+  );
 }

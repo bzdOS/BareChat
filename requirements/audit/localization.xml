@@ -502,16 +502,14 @@
       (`ci: wire check_l10n_review_status.py as step 22 of 32`); 91fe03d's audit pass
       recorded this as not-yet-wired, but ecfc116 landed the invocation immediately
       after and no later edit reverted it — the gate is live.</evidence>
-    <gap>Unchanged from the prior pass, and still not this task's fix (scripts/ and ci.sh remain
-      owned elsewhere this wave): re-running scripts/check_l10n_coverage.py after the 100%-coverage
-      push still prints "best coverage: ar at 100%; worst: zh_Hant at 100%", but its BASELINE dict
-      (recorded 2026-08-27) still floors most locales in the tens or low hundreds (e.g. `sq: 6`,
-      `te: 9`, `bo: 144`) — that ratchet cannot fail a regression today unless a locale falls below
-      its OLD, pre-100%-push floor, a much lower bar than "stayed at 100%". BASELINE in
-      check_l10n_coverage.py (and the analogous one in check_l10n_orphan_keys.py) needs
-      re-recording against the current 100%-coverage state, or those two ratchets are not actually
-      guarding what their own docstrings say they guard. This is orthogonal to
-      check_l10n_review_status.py, which carries no such staleness: it has no baseline to go
-      stale, only a closed set (parsed from the enum) and a yes/no per entry.</gap>
+    <gap>Closed: BASELINE dicts re-recorded 2026-10-08 against origin/main.
+      scripts/check_l10n_coverage.py now floors every locale at its current
+      translated-key count (ru: 2620, all others: 2575), so a regression below that
+      count fails under COVERAGE REGRESSION. scripts/check_l10n_orphan_keys.py BASELINE
+      was re-verified — per-locale orphan counts unchanged (167 total, same as 2026-08-27).
+      Ratchet proof: raising ru floor to 99999 fails coverage gate; lowering ar floor to 0
+      fails orphan gate. The original 2026-08-27 floors (e.g. sq: 6, te: 9, bo: 144) would
+      have let a locale regress nearly to zero without failing. This was orthogonal to
+      check_l10n_review_status.py itself, which had no stale baseline to fix.</gap>
   </locale_review_status_kept_honest_req_audit>
 </localization_audit>

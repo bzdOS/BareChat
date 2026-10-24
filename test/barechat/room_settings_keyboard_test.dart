@@ -98,43 +98,58 @@ void main() {
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: real BCRoomSettings — avatar tap-to-change', () {
-    testWidgets('reachable via Tab and activatable via Space, invokes the image picker', (tester) async {
-      final picker = _CountingCancelledImagePicker();
-      ImagePickerPlatform.instance = picker;
+    testWidgets(
+      'reachable via Tab and activatable via Space, invokes the image picker',
+      (tester) async {
+        final picker = _CountingCancelledImagePicker();
+        ImagePickerPlatform.instance = picker;
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCRoomSettings(roomId: _roomId),
-      ));
-      // L10n uses deferred loading (l10n.yaml's use-deferred-loading: true)
-      // — settle it before interacting, same reasoning as
-      // call_screen_test.dart's _pumpCallScreen.
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCRoomSettings(roomId: _roomId),
+          ),
+        );
+        // L10n uses deferred loading (l10n.yaml's use-deferred-loading: true)
+        // — settle it before interacting, same reasoning as
+        // call_screen_test.dart's _pumpCallScreen.
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
 
-      final avatarTarget = find.bySemanticsLabel('Change room avatar');
-      expect(avatarTarget, findsOneWidget);
-      final reached = await tabUntilFocusedWithin(tester, avatarTarget);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based avatar tap target would never accept focus');
+        final avatarTarget = find.bySemanticsLabel('Change room avatar');
+        expect(avatarTarget, findsOneWidget);
+        final reached = await tabUntilFocusedWithin(tester, avatarTarget);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              'a GestureDetector-based avatar tap target would never accept focus',
+        );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(picker.calls, 1,
-          reason: 'Space-activating the focused avatar must invoke the same _pickAvatar the '
-              'mouse/touch tap already did');
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(
+          picker.calls,
+          1,
+          reason:
+              'Space-activating the focused avatar must invoke the same _pickAvatar the '
+              'mouse/touch tap already did',
+        );
+      },
+    );
 
     testWidgets('activatable via Enter too', (tester) async {
       final picker = _CountingCancelledImagePicker();
       ImagePickerPlatform.instance = picker;
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCRoomSettings(roomId: _roomId),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCRoomSettings(roomId: _roomId),
+        ),
+      );
       // L10n uses deferred loading (l10n.yaml's use-deferred-loading: true)
       // — settle it before interacting, same reasoning as
       // call_screen_test.dart's _pumpCallScreen.
@@ -169,100 +184,167 @@ void main() {
       var roomIdCopied = 0;
       const alias = '#general:example.org';
 
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.tag),
-        title: const Text('Room ID: !abc:example.org'),
-        subtitle: Semantics(button: true, label: 'Room alias: $alias — tap to copy', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: () => aliasCopied++,
-          child: ExcludeSemantics(child: Row(
-            children: [
-              Flexible(child: Text('Alias: $alias')),
-              const SizedBox(width: 4),
-              const Icon(Icons.copy, size: 12),
-            ],
-          )),
-        ))),
-        trailing: const Icon(Icons.copy, size: 18),
-        onTap: () => roomIdCopied++,
-      ))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.tag),
+              title: const Text('Room ID: !abc:example.org'),
+              subtitle: Semantics(
+                button: true,
+                label: 'Room alias: $alias — tap to copy',
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => aliasCopied++,
+                    child: ExcludeSemantics(
+                      child: Row(
+                        children: [
+                          Flexible(child: Text('Alias: $alias')),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.copy, size: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              trailing: const Icon(Icons.copy, size: 18),
+              onTap: () => roomIdCopied++,
+            ),
+          ),
+        ),
+      );
 
-      final aliasTarget = find.bySemanticsLabel('Room alias: $alias — tap to copy');
+      final aliasTarget = find.bySemanticsLabel(
+        'Room alias: $alias — tap to copy',
+      );
       expect(aliasTarget, findsOneWidget);
       final reached = await tabUntilFocusedWithin(tester, aliasTarget);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based alias-copy target would never accept focus');
+      expect(
+        reached,
+        isTrue,
+        reason:
+            'a GestureDetector-based alias-copy target would never accept focus',
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
       expect(aliasCopied, 1);
-      expect(roomIdCopied, 0,
-          reason: 'activating the nested alias target must not also fire the outer '
-              "ListTile's own (different) onTap");
+      expect(
+        roomIdCopied,
+        0,
+        reason:
+            'activating the nested alias target must not also fire the outer '
+            "ListTile's own (different) onTap",
+      );
     });
 
-    testWidgets("the outer ListTile's own onTap is still separately reachable and "
-        'copies the room ID, not the alias', (tester) async {
-      var aliasCopied = 0;
-      var roomIdCopied = 0;
-      const alias = '#general:example.org';
+    testWidgets(
+      "the outer ListTile's own onTap is still separately reachable and "
+      'copies the room ID, not the alias',
+      (tester) async {
+        var aliasCopied = 0;
+        var roomIdCopied = 0;
+        const alias = '#general:example.org';
 
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.tag),
-        title: const Text('Room ID: !abc:example.org'),
-        subtitle: Semantics(button: true, label: 'Room alias: $alias — tap to copy', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: () => aliasCopied++,
-          child: ExcludeSemantics(child: Row(
-            children: [
-              Flexible(child: Text('Alias: $alias')),
-              const SizedBox(width: 4),
-              const Icon(Icons.copy, size: 12),
-            ],
-          )),
-        ))),
-        trailing: const Icon(Icons.copy, size: 18),
-        onTap: () => roomIdCopied++,
-      ))));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tag),
+                title: const Text('Room ID: !abc:example.org'),
+                subtitle: Semantics(
+                  button: true,
+                  label: 'Room alias: $alias — tap to copy',
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: () => aliasCopied++,
+                      child: ExcludeSemantics(
+                        child: Row(
+                          children: [
+                            Flexible(child: Text('Alias: $alias')),
+                            const SizedBox(width: 4),
+                            const Icon(Icons.copy, size: 12),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                trailing: const Icon(Icons.copy, size: 18),
+                onTap: () => roomIdCopied++,
+              ),
+            ),
+          ),
+        );
 
-      await tester.tap(find.text('Room ID: !abc:example.org'));
-      await tester.pump();
-      expect(roomIdCopied, 1);
-      expect(aliasCopied, 0);
-    });
+        await tester.tap(find.text('Room ID: !abc:example.org'));
+        await tester.pump();
+        expect(roomIdCopied, 1);
+        expect(aliasCopied, 0);
+      },
+    );
   });
 
   // covers: REQ-THEME-019
-  group('REQ-THEME-019: members-summary row → member list (room_settings.dart ~:1230)', () {
-    testWidgets('reachable via Tab and activatable via Enter', (tester) async {
-      var opened = 0;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
-        child: Semantics(button: true, label: 'Members (3) — open member list', child: Material(type: MaterialType.transparency, child: InkWell(
-          onTap: () => opened++,
-          child: ExcludeSemantics(child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              Icon(Icons.people_outline, size: 16),
-              SizedBox(width: 6),
-              Text('3 members'),
-              SizedBox(width: 2),
-              Icon(Icons.chevron_right, size: 16),
-            ],
-          )),
-        ))),
-      ))));
+  group(
+    'REQ-THEME-019: members-summary row → member list (room_settings.dart ~:1230)',
+    () {
+      testWidgets('reachable via Tab and activatable via Enter', (
+        tester,
+      ) async {
+        var opened = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: Semantics(
+                  button: true,
+                  label: 'Members (3) — open member list',
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: () => opened++,
+                      child: ExcludeSemantics(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.people_outline, size: 16),
+                            SizedBox(width: 6),
+                            Text('3 members'),
+                            SizedBox(width: 2),
+                            Icon(Icons.chevron_right, size: 16),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
 
-      final target = find.bySemanticsLabel('Members (3) — open member list');
-      expect(target, findsOneWidget);
-      final reached = await tabUntilFocusedWithin(tester, target);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based members row would never accept focus');
+        final target = find.bySemanticsLabel('Members (3) — open member list');
+        expect(target, findsOneWidget);
+        final reached = await tabUntilFocusedWithin(tester, target);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              'a GestureDetector-based members row would never accept focus',
+        );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(opened, 1);
-    });
-  });
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(opened, 1);
+      });
+    },
+  );
 
   // REQ-PLAT-033 (tablet layout follow-up sweep): the real BCRoomSettings
   // page (avatar/name/topic section — the only section that renders for a
@@ -272,22 +354,27 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCRoomSettings(roomId: _roomId),
-        ));
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: const BCRoomSettings(roomId: _roomId),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.byType(BCRoomSettings), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.byType(BCRoomSettings), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 }

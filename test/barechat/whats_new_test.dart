@@ -58,7 +58,9 @@ void main() {
   }
 
   group("What's New sheet does not leak upstream issue numbers", () {
-    testWidgets('no rendered text contains an issue reference like "FC #"', (tester) async {
+    testWidgets('no rendered text contains an issue reference like "FC #"', (
+      tester,
+    ) async {
       await pumpWhatsNew(tester);
 
       final issuePattern = RegExp(r'FC #\d+|#\d+');
@@ -73,7 +75,8 @@ void main() {
       expect(
         leaked,
         isEmpty,
-        reason: 'An upstream issue reference leaked into a visible Text '
+        reason:
+            'An upstream issue reference leaked into a visible Text '
             'widget: $leaked',
       );
 
@@ -83,14 +86,19 @@ void main() {
       expect(kFeatures.any((f) => issuePattern.hasMatch(f.issue)), isTrue);
     });
 
-    testWidgets('only the current-version feature group is listed, not all of kFeatures', (tester) async {
-      await pumpWhatsNew(tester);
+    testWidgets(
+      'only the current-version feature group is listed, not all of kFeatures',
+      (tester) async {
+        await pumpWhatsNew(tester);
 
-      final expectedCount = kFeatures.isEmpty
-          ? 0
-          : kFeatures.where((f) => f.version == kFeatures.first.version).length;
+        final expectedCount = kFeatures.isEmpty
+            ? 0
+            : kFeatures
+                  .where((f) => f.version == kFeatures.first.version)
+                  .length;
 
-      expect(find.byType(ListTile), findsNWidgets(expectedCount));
-    });
+        expect(find.byType(ListTile), findsNWidgets(expectedCount));
+      },
+    );
   });
 }

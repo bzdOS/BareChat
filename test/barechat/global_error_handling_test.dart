@@ -68,20 +68,19 @@ void main() {
   );
 
   // covers: REQ-MISC-008
-  testWidgets(
-    'a normal, non-throwing widget tree is completely unaffected',
-    (tester) async {
-      installGlobalErrorHandling();
+  testWidgets('a normal, non-throwing widget tree is completely unaffected', (
+    tester,
+  ) async {
+    installGlobalErrorHandling();
 
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: Text('all good'))),
-      );
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: Text('all good'))),
+    );
 
-      expect(find.text('all good'), findsOneWidget);
-      expect(find.text('Something went wrong displaying this.'), findsNothing);
-      expect(tester.takeException(), isNull);
+    expect(find.text('all good'), findsOneWidget);
+    expect(find.text('Something went wrong displaying this.'), findsNothing);
+    expect(tester.takeException(), isNull);
 
-      ErrorWidget.builder = defaultErrorWidgetBuilder;
-    },
-  );
+    ErrorWidget.builder = defaultErrorWidgetBuilder;
+  });
 }

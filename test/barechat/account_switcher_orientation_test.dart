@@ -54,7 +54,8 @@ class _AccountSwitcherHarness extends StatefulWidget {
   const _AccountSwitcherHarness();
 
   @override
-  State<_AccountSwitcherHarness> createState() => _AccountSwitcherHarnessState();
+  State<_AccountSwitcherHarness> createState() =>
+      _AccountSwitcherHarnessState();
 }
 
 class _AccountSwitcherHarnessState extends State<_AccountSwitcherHarness> {
@@ -78,21 +79,29 @@ class _AccountSwitcherHarnessState extends State<_AccountSwitcherHarness> {
               final am = AccountManager();
               if (am.accounts.length < 2) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Add accounts in Settings')));
+                  const SnackBar(content: Text('Add accounts in Settings')),
+                );
                 return;
               }
               showModalBottomSheet(
                 context: context,
                 builder: (ctx) => SafeArea(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    for (var i = 0; i < am.accounts.length; i++)
-                      ListTile(
-                        key: Key('account-tile-$i'),
-                        leading: Icon(am.activeIndex == i ? Icons.check_circle : Icons.circle_outlined),
-                        title: Text(am.accounts[i].userId),
-                        onTap: () => Navigator.pop(ctx),
-                      ),
-                  ]),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < am.accounts.length; i++)
+                        ListTile(
+                          key: Key('account-tile-$i'),
+                          leading: Icon(
+                            am.activeIndex == i
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                          ),
+                          title: Text(am.accounts[i].userId),
+                          onTap: () => Navigator.pop(ctx),
+                        ),
+                    ],
+                  ),
                 ),
               );
             },
@@ -104,7 +113,7 @@ class _AccountSwitcherHarnessState extends State<_AccountSwitcherHarness> {
   }
 }
 
-  // covers: REQ-THEME-010
+// covers: REQ-THEME-010
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -151,10 +160,16 @@ void main() {
     'is unchanged both in AccountManager state and in the switcher UI',
     (tester) async {
       await setSize(tester, const Size(400, 800)); // portrait
-      await tester.pumpWidget(const MaterialApp(home: _AccountSwitcherHarness()));
+      await tester.pumpWidget(
+        const MaterialApp(home: _AccountSwitcherHarness()),
+      );
       await tester.pump();
       expect(tester.takeException(), isNull);
-      expect(AccountManager().activeIndex, 2, reason: 'sanity: carol (index 2) is selected before any rotation');
+      expect(
+        AccountManager().activeIndex,
+        2,
+        reason: 'sanity: carol (index 2) is selected before any rotation',
+      );
 
       // Open the switcher while portrait: carol should show the checkmark.
       await tester.tap(find.byKey(const Key('switch-account-button')));
@@ -192,7 +207,12 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(ErrorWidget), findsNothing);
       expect(find.text('Chats (wide)'), findsOneWidget);
-      expect(AccountManager().activeIndex, 2, reason: 'account selection must survive a column-mode-crossing rotation too');
+      expect(
+        AccountManager().activeIndex,
+        2,
+        reason:
+            'account selection must survive a column-mode-crossing rotation too',
+      );
 
       // Re-open the switcher post-rotation: the rendered checkmark must
       // still land on carol, not silently reset to the primary account.
@@ -209,7 +229,9 @@ void main() {
     'never disturb the selected non-primary account',
     (tester) async {
       await setSize(tester, const Size(360, 640));
-      await tester.pumpWidget(const MaterialApp(home: _AccountSwitcherHarness()));
+      await tester.pumpWidget(
+        const MaterialApp(home: _AccountSwitcherHarness()),
+      );
       await tester.pump();
 
       final sizes = [
@@ -221,9 +243,21 @@ void main() {
       ];
       for (final size in sizes) {
         await setSize(tester, size);
-        expect(tester.takeException(), isNull, reason: 'rotation to $size must not throw');
-        expect(find.byType(ErrorWidget), findsNothing, reason: 'rotation to $size must not produce an error widget');
-        expect(AccountManager().activeIndex, 2, reason: 'rotation to $size must not change the selected account');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason: 'rotation to $size must not throw',
+        );
+        expect(
+          find.byType(ErrorWidget),
+          findsNothing,
+          reason: 'rotation to $size must not produce an error widget',
+        );
+        expect(
+          AccountManager().activeIndex,
+          2,
+          reason: 'rotation to $size must not change the selected account',
+        );
       }
     },
   );
@@ -240,7 +274,9 @@ void main() {
     'userId (including homeserver domain) so accounts are distinguishable',
     (tester) async {
       await setSize(tester, const Size(400, 800));
-      await tester.pumpWidget(const MaterialApp(home: _AccountSwitcherHarness()));
+      await tester.pumpWidget(
+        const MaterialApp(home: _AccountSwitcherHarness()),
+      );
       await tester.pump();
 
       await tester.tap(find.byKey(const Key('switch-account-button')));
@@ -256,13 +292,22 @@ void main() {
       // The three tiles must show distinct text — if two tiles showed the
       // same string, the user could not tell which account is which.
       final tile0 = tester.widget<Text>(
-        find.descendant(of: find.byKey(const Key('account-tile-0')), matching: find.byType(Text)),
+        find.descendant(
+          of: find.byKey(const Key('account-tile-0')),
+          matching: find.byType(Text),
+        ),
       );
       final tile1 = tester.widget<Text>(
-        find.descendant(of: find.byKey(const Key('account-tile-1')), matching: find.byType(Text)),
+        find.descendant(
+          of: find.byKey(const Key('account-tile-1')),
+          matching: find.byType(Text),
+        ),
       );
       final tile2 = tester.widget<Text>(
-        find.descendant(of: find.byKey(const Key('account-tile-2')), matching: find.byType(Text)),
+        find.descendant(
+          of: find.byKey(const Key('account-tile-2')),
+          matching: find.byType(Text),
+        ),
       );
       expect(tile0.data, isNot(equals(tile1.data)));
       expect(tile0.data, isNot(equals(tile2.data)));

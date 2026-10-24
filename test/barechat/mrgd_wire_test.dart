@@ -39,8 +39,11 @@ Future<void> registerOn(RustSdkBackend be, String user) async {
 Future<bool> _mrgdIsListening() async {
   final uri = Uri.parse(homeserver);
   try {
-    final socket = await Socket.connect(uri.host, uri.port,
-        timeout: const Duration(milliseconds: 500));
+    final socket = await Socket.connect(
+      uri.host,
+      uri.port,
+      timeout: const Duration(milliseconds: 500),
+    );
     socket.destroy();
     return true;
   } on SocketException {
@@ -58,104 +61,119 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('BareChat real backend ↔ mrgd: register, invite, join, message both ways',
-      () async {
-    // This is a live wire test: it needs mrgd actually listening (see the RUN
-    // note in the header). Without the guard it does not merely fail itself —
-    // it fails `flutter test` for the whole repository on any machine where
-    // the homeserver is not up, which is every CI runner and every fresh
-    // clone. Skipping with a reason that names the fix is the convention this
-    // repo already uses for a missing precondition (see account_manager_test's
-    // `skip: soAvailable ? ...`); the difference is that a listening port can
-    // only be probed asynchronously, so the check lives here rather than in
-    // the `skip:` argument.
-    if (!await _mrgdIsListening()) {
-      markTestSkipped(
-        'SKIP: no homeserver on $homeserver — start mrgd (/opt/mrgd) on '
-        '127.0.0.1:18490 first, then re-run this file to exercise the real wire',
+  test(
+    'BareChat real backend ↔ mrgd: register, invite, join, message both ways',
+    () async {
+      // This is a live wire test: it needs mrgd actually listening (see the RUN
+      // note in the header). Without the guard it does not merely fail itself —
+      // it fails `flutter test` for the whole repository on any machine where
+      // the homeserver is not up, which is every CI runner and every fresh
+      // clone. Skipping with a reason that names the fix is the convention this
+      // repo already uses for a missing precondition (see account_manager_test's
+      // `skip: soAvailable ? ...`); the difference is that a listening port can
+      // only be probed asynchronously, so the check lives here rather than in
+      // the `skip:` argument.
+      if (!await _mrgdIsListening()) {
+        markTestSkipped(
+          'SKIP: no homeserver on $homeserver — start the test server on '
+          '127.0.0.1:18490 first, then re-run this file to exercise the real wire',
+        );
+        return;
+      }
+      final hs = HttpServer.bind('127.0.0.1', 0);
+      await hs.then((s) => s.close()); // network is allowed in this test
+
+      final dirA = await Directory.systemTemp.createTemp('bc_mrgd_a');
+      final dirB = await Directory.systemTemp.createTemp('bc_mrgd_b');
+
+      final alice = RustSdkBackend();
+      final bob = RustSdkBackend();
+      expect(
+        alice.isAvailable,
+        isTrue,
+        reason: 'libbarechat_core.so must load',
       );
-      return;
-    }
-    final hs = HttpServer.bind('127.0.0.1', 0);
-    await hs.then((s) => s.close()); // network is allowed in this test
+      await alice.init(dbPath: dirA.path);
+      await bob.init(dbPath: dirB.path);
+      addTearDown(() async {
+        alice.dispose();
+        bob.dispose();
+        await dirA.delete(recursive: true);
+        await dirB.delete(recursive: true);
+      });
 
-    final dirA = await Directory.systemTemp.createTemp('bc_mrgd_a');
-    final dirB = await Directory.systemTemp.createTemp('bc_mrgd_b');
+      // ── 1. Two accounts, real registration (unique per run — the server
+      // persists across runs, as it should) ──────────────────────────────────
+      final run = DateTime.now().microsecondsSinceEpoch;
+      final aliceName = 'bcwire_a$run';
+      final bobName = 'bcwire_b$run';
+      await registerOn(alice, aliceName);
+      await registerOn(bob, bobName);
+      expect(alice.userId, '@$aliceName:localhost');
+      expect(bob.userId, '@$bobName:localhost');
 
-    final alice = RustSdkBackend();
-    final bob = RustSdkBackend();
-    expect(alice.isAvailable, isTrue, reason: 'libbarechat_core.so must load');
-    await alice.init(dbPath: dirA.path);
-    await bob.init(dbPath: dirB.path);
-    addTearDown(() async {
-      alice.dispose();
-      bob.dispose();
-      await dirA.delete(recursive: true);
-      await dirB.delete(recursive: true);
-    });
+      // ── 2. Alice creates a room with Bob invited ──────────────────────────
+      final roomId = await alice.createRoom(
+        name: 'barechat-mrgd-wire',
+        inviteUserIds: ['@$bobName:localhost'],
+      );
+      expect(roomId, isNotNull);
 
-    // ── 1. Two accounts, real registration (unique per run — the server
-    // persists across runs, as it should) ──────────────────────────────────
-    final run = DateTime.now().microsecondsSinceEpoch;
-    final aliceName = 'bcwire_a$run';
-    final bobName = 'bcwire_b$run';
-    await registerOn(alice, aliceName);
-    await registerOn(bob, bobName);
-    expect(alice.userId, '@$aliceName:localhost');
-    expect(bob.userId, '@$bobName:localhost');
+      // ── 3. Alice sends a message ──────────────────────────────────────────
+      final ev1 = await alice.sendMessage(
+        roomId!,
+        jsonEncode({
+          'msgtype': 'm.text',
+          'body': 'hello from barechat over mrgd',
+        }),
+      );
+      expect(ev1, isNotNull);
 
-    // ── 2. Alice creates a room with Bob invited ──────────────────────────
-    final roomId = await alice.createRoom(
-      name: 'barechat-mrgd-wire',
-      inviteUserIds: ['@$bobName:localhost'],
-    );
-    expect(roomId, isNotNull);
+      // ── 4. Bob joins and reads the history ────────────────────────────────
+      // (The SDK's background sync loop races a bare sync() for the since-token,
+      // so a bare sync's joined-rooms map can miss the room even after the wire
+      // delivered everything — address the room directly, which is what the UI
+      // does too.)
+      await bob.joinRoom(roomId);
 
-    // ── 3. Alice sends a message ──────────────────────────────────────────
-    final ev1 = await alice.sendMessage(
-      roomId!,
-      jsonEncode({'msgtype': 'm.text', 'body': 'hello from barechat over mrgd'}),
-    );
-    expect(ev1, isNotNull);
-
-    // ── 4. Bob joins and reads the history ────────────────────────────────
-    // (The SDK's background sync loop races a bare sync() for the since-token,
-    // so a bare sync's joined-rooms map can miss the room even after the wire
-    // delivered everything — address the room directly, which is what the UI
-    // does too.)
-    await bob.joinRoom(roomId);
-
-    var joined = false;
-    String? bobSees;
-    for (var i = 0; i < 25 && !joined; i++) {
-      await Future.delayed(const Duration(milliseconds: 200));
-      final room = await bob.getRoom(roomId);
-      if (room != null && room.membership.name == 'join') {
-        final msgs = await bob.getMessages(roomId, limit: 10);
-        final bodies = msgs.events.map((e) => e.body).toList();
-        if (bodies.contains('hello from barechat over mrgd')) {
-          joined = true;
-          bobSees = 'hello from barechat over mrgd';
+      var joined = false;
+      String? bobSees;
+      for (var i = 0; i < 25 && !joined; i++) {
+        await Future.delayed(const Duration(milliseconds: 200));
+        final room = await bob.getRoom(roomId);
+        if (room != null && room.membership.name == 'join') {
+          final msgs = await bob.getMessages(roomId, limit: 10);
+          final bodies = msgs.events.map((e) => e.body).toList();
+          if (bodies.contains('hello from barechat over mrgd')) {
+            joined = true;
+            bobSees = 'hello from barechat over mrgd';
+          }
         }
       }
-    }
-    expect(joined, isTrue, reason: 'bob must converge on the room');
+      expect(joined, isTrue, reason: 'bob must converge on the room');
 
-    // ── 5. Bob replies; Alice reads it ────────────────────────────────────
-    // (Same as step 4: address the room directly rather than racing the SDK's
-    // background sync loop for the since-token.)
-    await bob.sendMessage(
-      roomId,
-      jsonEncode({'msgtype': 'm.text', 'body': 'mrgd hears barechat loud and clear'}),
-    );
-    var aliceSaw = false;
-    for (var i = 0; i < 25 && !aliceSaw; i++) {
-      await Future.delayed(const Duration(milliseconds: 200));
-      final msgs = await alice.getMessages(roomId, limit: 10);
-      if (msgs.events.any((e) => e.body == 'mrgd hears barechat loud and clear')) {
-        aliceSaw = true;
+      // ── 5. Bob replies; Alice reads it ────────────────────────────────────
+      // (Same as step 4: address the room directly rather than racing the SDK's
+      // background sync loop for the since-token.)
+      await bob.sendMessage(
+        roomId,
+        jsonEncode({
+          'msgtype': 'm.text',
+          'body': 'mrgd hears barechat loud and clear',
+        }),
+      );
+      var aliceSaw = false;
+      for (var i = 0; i < 25 && !aliceSaw; i++) {
+        await Future.delayed(const Duration(milliseconds: 200));
+        final msgs = await alice.getMessages(roomId, limit: 10);
+        if (msgs.events.any(
+          (e) => e.body == 'mrgd hears barechat loud and clear',
+        )) {
+          aliceSaw = true;
+        }
       }
-    }
-    expect(aliceSaw, isTrue, reason: 'alice must read bob\'s reply');
-  }, timeout: const Timeout(Duration(minutes: 3)));
+      expect(aliceSaw, isTrue, reason: 'alice must read bob\'s reply');
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }

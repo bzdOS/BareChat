@@ -39,8 +39,12 @@ class ScheduledMessage {
     required this.sendAtMs,
   });
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'roomId': roomId, 'text': text, 'sendAtMs': sendAtMs};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'roomId': roomId,
+    'text': text,
+    'sendAtMs': sendAtMs,
+  };
 
   factory ScheduledMessage.fromJson(Map<String, dynamic> j) => ScheduledMessage(
     id: j['id']?.toString() ?? '',
@@ -76,7 +80,9 @@ class ScheduledSendUseCase extends ChangeNotifier {
     _pending.clear();
     for (final s in raw) {
       try {
-        _pending.add(ScheduledMessage.fromJson(jsonDecode(s) as Map<String, dynamic>));
+        _pending.add(
+          ScheduledMessage.fromJson(jsonDecode(s) as Map<String, dynamic>),
+        );
       } catch (_) {
         // drop corrupt entries rather than fail init
       }
@@ -88,7 +94,11 @@ class ScheduledSendUseCase extends ChangeNotifier {
   }
 
   /// Queue [text] to be sent into [roomId] at [sendAt] (local time).
-  Future<ScheduledMessage> schedule(String roomId, String text, DateTime sendAt) async {
+  Future<ScheduledMessage> schedule(
+    String roomId,
+    String text,
+    DateTime sendAt,
+  ) async {
     final msg = ScheduledMessage(
       id: 'sched-${DateTime.now().microsecondsSinceEpoch}',
       roomId: roomId,
@@ -109,7 +119,10 @@ class ScheduledSendUseCase extends ChangeNotifier {
 
   Future<void> _persist() async {
     final p = await SharedPreferences.getInstance();
-    await p.setStringList(_prefsKey, _pending.map((m) => jsonEncode(m.toJson())).toList());
+    await p.setStringList(
+      _prefsKey,
+      _pending.map((m) => jsonEncode(m.toJson())).toList(),
+    );
   }
 
   Future<void> _tick() async {

@@ -44,7 +44,7 @@ class LoadingWrapper<T extends StatefulWidget> extends StatelessWidget {
   });
 
   static Widget _defaultLoading(BuildContext context) =>
-    const Center(child: CircularProgressIndicator());
+      const Center(child: CircularProgressIndicator());
 
   @override
   Widget build(BuildContext context) {
@@ -59,13 +59,23 @@ class LoadingWrapper<T extends StatefulWidget> extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
+              Icon(
+                Icons.error_outline,
+                size: 48,
+                color: theme.colorScheme.error,
+              ),
               const SizedBox(height: 12),
-              Text(error!, textAlign: TextAlign.center,
-                style: TextStyle(color: theme.colorScheme.error)),
+              Text(
+                error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
               if (onRetry != null) ...[
                 const SizedBox(height: 16),
-                FilledButton.tonal(onPressed: onRetry, child: const Text('Retry')),
+                FilledButton.tonal(
+                  onPressed: onRetry,
+                  child: const Text('Retry'),
+                ),
               ],
             ],
           ),
@@ -74,16 +84,24 @@ class LoadingWrapper<T extends StatefulWidget> extends StatelessWidget {
     }
 
     if (isEmpty) {
-      return emptyWidget ?? Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.inbox_outlined, size: 48, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: 12),
-            Text('Nothing here', style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-          ],
-        ),
-      );
+      return emptyWidget ??
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.inbox_outlined,
+                  size: 48,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Nothing here',
+                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          );
     }
 
     return child;

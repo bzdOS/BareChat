@@ -83,6 +83,50 @@ def resolve_uri(arg: str) -> str:
 SERVER_MASK = 'http://server.invalid'
 
 
+# Screen markers — at least one must be present for the capture to be valid.
+# Key = screen name prefix (login, chat_list, chat_view, timeline, settings).
+# Value = list of label/tooltip substrings that MUST appear on that screen.
+SCREEN_MARKERS = {
+    'login': ['Имя пользователя', 'Пароль', 'Username', 'Password'],
+    'chat_list': ['Поиск чатов', 'Синхронизировано', 'Все', 'Непрочитанные'],
+    'chat_view': ['Понятно', 'Message options', 'Назад к комнатам', 'Сообщение...'],
+    'timeline': ['Понятно', 'Message options', 'Назад к комнатам', 'Сообщение...'],
+    'settings': ['Ваш публичный профиль', 'Закрыть', 'Настройки', 'Отображаемое имя', 'Сервер', 'Синхронизация'],
+}
+
+
+def _check_screen_marker(screen: str, nodes: list) -> tuple[bool, str]:
+    """Verify the captured screen matches the expected screen by checking for required markers."""
+    if not nodes:
+        return False, 'no nodes returned'
+    
+    # Find the base screen name (e.g., 'login' from 'login-android')
+    base_screen = screen.split('-')[0]
+    markers = SCREEN_MARKERS.get(base_screen)
+    if not markers:
+        return True, f'no marker requirement for {base_screen}'
+    
+    # Collect all visible text (label + tooltip + value)
+    texts = []
+    for n in nodes:
+        if n.get('label'):
+            texts.append(n['label'])
+        if n.get('tooltip'):
+            texts.append(n['tooltip'])
+        if n.get('value'):
+            texts.append(n['value'])
+    
+    # Check if at least one marker is present
+    for marker in markers:
+        for text in texts:
+            if marker in text:
+                return True, f'marker "{marker}" found'
+    
+    # Report what we actually have for debugging
+    sample_texts = [t for t in texts if t][:10]
+    return False, f'NO REQUIRED MARKER for {base_screen} (need one of {markers}); sample texts: {sample_texts}'
+
+
 def _mask(text: str) -> str:
     live = os.environ.get('SNAPSHOT_SERVER_URL', SERVER_MASK)
     # Matched without its trailing slash so the slash the app actually rendered
@@ -201,6 +245,13 @@ def main() -> int:
               'rather than writing a snapshot that would read as "this screen has '
               'no controls".', file=sys.stderr)
         return 1
+
+    # Verify we captured the correct screen
+    ok, msg = _check_screen_marker(args.screen, payload['nodes'])
+    if not ok:
+        print(f'ui_snapshot: SCREEN MISMATCH — {msg}', file=sys.stderr)
+        return 1
+    print(f'ui_snapshot: screen marker OK — {msg}')
 
     tree = to_xml(args.screen, payload)
     ET.indent(tree, space='  ')

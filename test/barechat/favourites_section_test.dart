@@ -62,21 +62,33 @@ class _FavouritesHarnessState extends State<_FavouritesHarness> {
       if (isFavouriteRun && !favouritesHeaderShown) {
         favouritesHeaderShown = true;
         final favCount = widget.rooms.where((r) => r.isFavourite).length;
-        items.add(ListTile(
-          key: const ValueKey('favourites_section_header'),
-          title: Text('Favourites ($favCount)'),
-          trailing: Icon(_app.favouritesSectionCollapsed ? Icons.expand_more : Icons.expand_less),
-          onTap: () => setState(() {
-            _app.setFavouritesSectionCollapsed(!_app.favouritesSectionCollapsed);
-          }),
-        ));
+        items.add(
+          ListTile(
+            key: const ValueKey('favourites_section_header'),
+            title: Text('Favourites ($favCount)'),
+            trailing: Icon(
+              _app.favouritesSectionCollapsed
+                  ? Icons.expand_more
+                  : Icons.expand_less,
+            ),
+            onTap: () => setState(() {
+              _app.setFavouritesSectionCollapsed(
+                !_app.favouritesSectionCollapsed,
+              );
+            }),
+          ),
+        );
       }
       if (isFavouriteRun && _app.favouritesSectionCollapsed) {
         continue;
       }
-      items.add(ListTile(key: ValueKey(room.id), title: Text(room.name ?? room.id)));
+      items.add(
+        ListTile(key: ValueKey(room.id), title: Text(room.name ?? room.id)),
+      );
     }
-    return MaterialApp(home: Scaffold(body: ListView(children: items)));
+    return MaterialApp(
+      home: Scaffold(body: ListView(children: items)),
+    );
   }
 }
 
@@ -99,7 +111,9 @@ void main() {
 
   // covers: REQ-THEME-006
   testWidgets('REQ-THEME-006: favourites header shows the right count and '
-      'all rooms (favourites + rest) render while expanded (default)', (tester) async {
+      'all rooms (favourites + rest) render while expanded (default)', (
+    tester,
+  ) async {
     await tester.pumpWidget(_FavouritesHarness(rooms: rooms));
     await tester.pump();
 
@@ -114,15 +128,20 @@ void main() {
 
   // covers: REQ-THEME-006
   testWidgets('REQ-THEME-006: tapping the header collapses the section — '
-      'favourite rooms disappear, non-favourite rooms stay visible', (tester) async {
+      'favourite rooms disappear, non-favourite rooms stay visible', (
+    tester,
+  ) async {
     await tester.pumpWidget(_FavouritesHarness(rooms: rooms));
     await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('favourites_section_header')));
     await tester.pumpAndSettle();
 
-    expect(AppState().favouritesSectionCollapsed, isTrue,
-        reason: 'tapping the header must call the real AppState setter');
+    expect(
+      AppState().favouritesSectionCollapsed,
+      isTrue,
+      reason: 'tapping the header must call the real AppState setter',
+    );
     expect(find.byIcon(Icons.expand_more), findsOneWidget);
     expect(find.text('Fav One'), findsNothing);
     expect(find.text('Fav Two'), findsNothing);
@@ -153,7 +172,10 @@ void main() {
     await tester.pumpWidget(_FavouritesHarness(rooms: noFavRooms));
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('favourites_section_header')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('favourites_section_header')),
+      findsNothing,
+    );
     expect(find.text('Plain One'), findsOneWidget);
     expect(find.text('Plain Two'), findsOneWidget);
   });

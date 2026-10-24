@@ -96,7 +96,10 @@ class BCMediaImage extends StatelessWidget {
     this.height,
     this.errorBuilder,
     this.loadingBuilder,
-  }) : assert(file == null || jobId != null, 'jobId is required alongside file');
+  }) : assert(
+         file == null || jobId != null,
+         'jobId is required alongside file',
+       );
 
   @override
   Widget build(BuildContext context) {
@@ -129,13 +132,20 @@ class BCMediaImage extends StatelessWidget {
           return loadingBuilder?.call(
                 context,
                 placeholder,
-                const ImageChunkEvent(cumulativeBytesLoaded: 0, expectedTotalBytes: null),
+                const ImageChunkEvent(
+                  cumulativeBytesLoaded: 0,
+                  expectedTotalBytes: null,
+                ),
               ) ??
               placeholder;
         }
         final path = snapshot.data;
         if (path == null) {
-          return errorBuilder?.call(context, snapshot.error ?? 'decrypt failed', snapshot.stackTrace) ??
+          return errorBuilder?.call(
+                context,
+                snapshot.error ?? 'decrypt failed',
+                snapshot.stackTrace,
+              ) ??
               const SizedBox.shrink();
         }
         final image = Image.file(

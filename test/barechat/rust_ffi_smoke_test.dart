@@ -14,8 +14,10 @@ typedef _InitN = Pointer<Void> Function(Pointer<Utf8>, Pointer<Utf8>);
 typedef _InitD = Pointer<Void> Function(Pointer<Utf8>, Pointer<Utf8>);
 typedef _DestroyN = Void Function(Pointer<Void>);
 typedef _DestroyD = void Function(Pointer<Void>);
-typedef _LoginN = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _LoginD = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _LoginN =
+    Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _LoginD =
+    int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _AuthPollN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _AuthPollD = Pointer<Utf8> Function(Pointer<Void>);
 typedef _LoggedInN = Int32 Function(Pointer<Void>);
@@ -26,8 +28,10 @@ typedef _RoomsN = Pointer<Utf8> Function(Pointer<Void>);
 typedef _RoomsD = Pointer<Utf8> Function(Pointer<Void>);
 typedef _SyncN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SyncD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _SendN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _SendD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendN =
+    Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendD =
+    Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SetNameN = Int32 Function(Pointer<Void>, Pointer<Utf8>);
 typedef _SetNameD = int Function(Pointer<Void>, Pointer<Utf8>);
 typedef _FreeStrN = Void Function(Pointer<Utf8>);
@@ -48,8 +52,20 @@ typedef _PruneMediaCacheD = int Function(Pointer<Void>, int, int);
 // exists at the target path).
 typedef _ExportSessionN = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _ExportSessionD = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
-typedef _ImportSessionN = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _ImportSessionD = Pointer<Utf8> Function(Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _ImportSessionN =
+    Pointer<Utf8> Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+    );
+typedef _ImportSessionD =
+    Pointer<Utf8> Function(
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+      Pointer<Utf8>,
+    );
 
 void main() {
   // Skip gracefully if the Rust library isn't built (e.g. non-build machines).
@@ -63,22 +79,38 @@ void main() {
   final init = lib.lookupFunction<_InitN, _InitD>('barechat_init');
   final destroy = lib.lookupFunction<_DestroyN, _DestroyD>('barechat_destroy');
   final login = lib.lookupFunction<_LoginN, _LoginD>('barechat_login');
-  final authPoll = lib.lookupFunction<_AuthPollN, _AuthPollD>('barechat_auth_poll');
-  final loggedIn = lib.lookupFunction<_LoggedInN, _LoggedInD>('barechat_is_logged_in');
+  final authPoll = lib.lookupFunction<_AuthPollN, _AuthPollD>(
+    'barechat_auth_poll',
+  );
+  final loggedIn = lib.lookupFunction<_LoggedInN, _LoggedInD>(
+    'barechat_is_logged_in',
+  );
   final userId = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_user_id');
   final rooms = lib.lookupFunction<_RoomsN, _RoomsD>('barechat_get_rooms');
   final sync_ = lib.lookupFunction<_SyncN, _SyncD>('barechat_sync');
   final sendMsg = lib.lookupFunction<_SendN, _SendD>('barechat_send_message');
-  final setName = lib.lookupFunction<_SetNameN, _SetNameD>('barechat_set_display_name');
-  final freeStr = lib.lookupFunction<_FreeStrN, _FreeStrD>('barechat_free_string');
-  final setTyping = lib.lookupFunction<_RoomStrN, _RoomStrD>('barechat_set_typing');
-  final markRead = lib.lookupFunction<_RoomStrN, _RoomStrD>('barechat_mark_read');
-  final pruneMediaCache =
-      lib.lookupFunction<_PruneMediaCacheN, _PruneMediaCacheD>('barechat_prune_media_cache');
-  final exportSession =
-      lib.lookupFunction<_ExportSessionN, _ExportSessionD>('barechat_export_session');
-  final importSession =
-      lib.lookupFunction<_ImportSessionN, _ImportSessionD>('barechat_import_session');
+  final setName = lib.lookupFunction<_SetNameN, _SetNameD>(
+    'barechat_set_display_name',
+  );
+  final freeStr = lib.lookupFunction<_FreeStrN, _FreeStrD>(
+    'barechat_free_string',
+  );
+  final setTyping = lib.lookupFunction<_RoomStrN, _RoomStrD>(
+    'barechat_set_typing',
+  );
+  final markRead = lib.lookupFunction<_RoomStrN, _RoomStrD>(
+    'barechat_mark_read',
+  );
+  final pruneMediaCache = lib
+      .lookupFunction<_PruneMediaCacheN, _PruneMediaCacheD>(
+        'barechat_prune_media_cache',
+      );
+  final exportSession = lib.lookupFunction<_ExportSessionN, _ExportSessionD>(
+    'barechat_export_session',
+  );
+  final importSession = lib.lookupFunction<_ImportSessionN, _ImportSessionD>(
+    'barechat_import_session',
+  );
 
   // db_path is a real *const c_char param on the C ABI (see barechat_init in
   // lib.rs) — calling with 0 args left that register holding whatever
@@ -123,7 +155,10 @@ void main() {
   final sendPtr = sendMsg(h, rid, body);
   final sendStr = sendPtr.toDartString();
   print('sendMessage(no room) = "$sendStr"');
-  assert(sendStr.contains('not logged in'), 'expected "not logged in", got: $sendStr');
+  assert(
+    sendStr.contains('not logged in'),
+    'expected "not logged in", got: $sendStr',
+  );
   freeStr(sendPtr);
   malloc.free(rid);
   malloc.free(body);
@@ -135,13 +170,19 @@ void main() {
   final ridForRoom = '!nonexistent:localhost'.toNativeUtf8(allocator: malloc);
   final typingFlag = '1'.toNativeUtf8(allocator: malloc);
   final typingResult = setTyping(h, ridForRoom, typingFlag);
-  assert(typingResult != 0, 'expected non-zero (error) status, got $typingResult');
+  assert(
+    typingResult != 0,
+    'expected non-zero (error) status, got $typingResult',
+  );
   malloc.free(typingFlag);
   print('setTyping(no room) = $typingResult (error) OK');
 
   final eventIdForRead = '\$nonexistent'.toNativeUtf8(allocator: malloc);
   final markReadResult = markRead(h, ridForRoom, eventIdForRead);
-  assert(markReadResult != 0, 'expected non-zero (error) status, got $markReadResult');
+  assert(
+    markReadResult != 0,
+    'expected non-zero (error) status, got $markReadResult',
+  );
   malloc.free(eventIdForRead);
   malloc.free(ridForRoom);
   print('markRead(no room) = $markReadResult (error) OK');
@@ -177,7 +218,9 @@ void main() {
   // its media_cache_dir falls back to <system temp>/barechat_media_cache
   // (see media_cache_dir in lib.rs) — write real files straight into that
   // directory and confirm pruning by age and by total size both work.
-  final cacheDir = Directory('${Directory.systemTemp.path}/barechat_media_cache');
+  final cacheDir = Directory(
+    '${Directory.systemTemp.path}/barechat_media_cache',
+  );
   // This is a fixed, shared system-temp path (mirrors media_cache_dir's own
   // real fallback for a handle with no db_path) rather than a per-test
   // isolated directory, so reset it first — don't assume it starts empty
@@ -188,9 +231,13 @@ void main() {
   // (max_total_mb is whole megabytes, so a sub-MB test file could never
   // exceed even the smallest possible positive cap).
   final twoMb = List.filled(2 * 1024 * 1024, 1);
-  final oldFile = File('${cacheDir.path}/old_attachment')..writeAsBytesSync(twoMb);
-  oldFile.setLastModifiedSync(DateTime.now().subtract(const Duration(days: 30)));
-  final newFile = File('${cacheDir.path}/new_attachment')..writeAsBytesSync(twoMb);
+  final oldFile = File('${cacheDir.path}/old_attachment')
+    ..writeAsBytesSync(twoMb);
+  oldFile.setLastModifiedSync(
+    DateTime.now().subtract(const Duration(days: 30)),
+  );
+  final newFile = File('${cacheDir.path}/new_attachment')
+    ..writeAsBytesSync(twoMb);
 
   // Age-based: a 30-day-old file must go under a 1-day cap; a fresh file
   // must survive (max_total_mb=0 means "no size limit", isolating this to
@@ -199,16 +246,25 @@ void main() {
   // execution elsewhere — the properties that actually matter (the target
   // files' survival/removal) are asserted directly below regardless.
   final removedByAge = pruneMediaCache(h, 24 * 3600, 0);
-  assert(removedByAge >= 1, 'expected at least 1 file removed by age, got $removedByAge');
+  assert(
+    removedByAge >= 1,
+    'expected at least 1 file removed by age, got $removedByAge',
+  );
   assert(!oldFile.existsSync(), 'stale cache file should have been removed');
-  assert(newFile.existsSync(), 'fresh cache file should survive an age-based prune');
+  assert(
+    newFile.existsSync(),
+    'fresh cache file should survive an age-based prune',
+  );
   print('barechat_prune_media_cache age-based eviction OK');
 
   // Size-based: the remaining 2MB file must be evicted by a 1MB cap
   // (max_age_secs=0 means "no age limit", isolating this to purely the
   // size check).
   final removedBySize = pruneMediaCache(h, 0, 1);
-  assert(removedBySize >= 1, 'expected at least 1 file removed by a 1MB cap, got $removedBySize');
+  assert(
+    removedBySize >= 1,
+    'expected at least 1 file removed by a 1MB cap, got $removedBySize',
+  );
   assert(!newFile.existsSync(), 'cache should be emptied by a 1MB size cap');
   print('barechat_prune_media_cache size-based eviction OK');
 
@@ -222,23 +278,37 @@ void main() {
   malloc.free(passphrasePtr);
   final exportText = exportPtr.toDartString();
   freeStr(exportPtr);
-  assert(exportText.contains('error'), 'export without an active session must report an error, got: $exportText');
+  assert(
+    exportText.contains('error'),
+    'export without an active session must report an error, got: $exportText',
+  );
   print('barechat_export_session(not logged in) = error OK');
 
   // Malformed/foreign input must fail closed with a clean JSON error, not
   // crash or silently write a bogus session.json — see
   // decrypt_session_export's Rust doc comment (this exercises that same
   // code path through the real C ABI, 3 string params, no handle).
-  final importDbPathPtr = '${Directory.systemTemp.path}/bc_ffi_smoke_import_test'.toNativeUtf8(allocator: malloc);
+  final importDbPathPtr =
+      '${Directory.systemTemp.path}/bc_ffi_smoke_import_test'.toNativeUtf8(
+        allocator: malloc,
+      );
   final garbageJsonPtr = 'not even json'.toNativeUtf8(allocator: malloc);
   final anyPassphrasePtr = 'whatever'.toNativeUtf8(allocator: malloc);
-  final importPtr = importSession(importDbPathPtr, garbageJsonPtr, anyPassphrasePtr, nullptr);
+  final importPtr = importSession(
+    importDbPathPtr,
+    garbageJsonPtr,
+    anyPassphrasePtr,
+    nullptr,
+  );
   malloc.free(importDbPathPtr);
   malloc.free(garbageJsonPtr);
   malloc.free(anyPassphrasePtr);
   final importText = importPtr.toDartString();
   freeStr(importPtr);
-  assert(importText.contains('error'), 'import of garbage input must report an error, got: $importText');
+  assert(
+    importText.contains('error'),
+    'import of garbage input must report an error, got: $importText',
+  );
   print('barechat_import_session(garbage input) = error OK');
 
   // Clean the shared path back up rather than asserting it's exactly

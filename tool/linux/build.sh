@@ -182,6 +182,17 @@ verify() {
   fi
   printf 'SELFCONTAINED %s (%s) sha256=%s\n' \
     "$bundle" "$out" "$(sha256sum "$bin" | cut -d' ' -f1)"
+
+  # The executable is only one of the shipped artifacts; the Rust cdylib and
+  # the Flutter engine app both live under lib/, so a verify receipt that
+  # hashes only the binary cannot tell two bundles apart when the fix lives
+  # in either of them. Print one line per shared object, same format.
+  local solib
+  for solib in "$bundle"/lib/*.so*; do
+    [ -f "$solib" ] || continue
+    printf 'BUNDLE-SO %s (%s) sha256=%s\n' \
+      "$(basename "$solib")" "$bundle" "$(sha256sum "$solib" | cut -d' ' -f1)"
+  done
 }
 
 # `flutter build` installs what the plugin's own CMake hands it, which for the

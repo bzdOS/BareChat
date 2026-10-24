@@ -1,23 +1,17 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="login" buildId="d9938ba+dirty@2026-10-07T09:27:49" capturedAt="2026-10-07T09:42:18" nodeCount="16" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+<screen name="login" buildId="423ba3c@2026-10-24T23:42:23" capturedAt="2026-10-24T23:48:34" nodeCount="11" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
   <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="49" depth="2" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button">
-      <node id="50" depth="3" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button" />
+    <node id="33" depth="2" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button">
+      <node id="34" depth="3" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button" />
     </node>
   </node>
-  <node id="51" depth="3" rect="36.0,153.0,90.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
-  <node id="52" depth="3" rect="108.0,150.0,304.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
-  <node id="53" depth="3" rect="36.0,216.0,209.8,246.0" w="173.8" h="30.0" label="Войти в BareChat" />
-  <node id="54" depth="3" rect="36.0,270.0,687.1,390.0" w="651.1" h="120.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
-    <node id="55" depth="4" rect="36.0,270.0,643.1,294.0" w="607.1" h="24.0" label="Работает с любым аккаунтом Matrix, вход выполняется безопасно." />
-    <node id="56" depth="4" rect="36.0,294.0,687.1,342.0" w="651.1" h="48.0" label="Ваш домашний сервер размещает ваш аккаунт — это ваш сервер Matrix." />
-    <node id="57" depth="4" rect="36.0,342.0,554.8,366.0" w="518.8" h="24.0" label="Адрес сервера — это обычно домен, например matrix.org." />
-    <node id="58" depth="4" rect="36.0,366.0,524.7,390.0" w="488.7" h="24.0" label="Ваши данные остаются на вашем домашнем сервере." />
-    <node id="59" depth="4" rect="36.0,390.0,436.4,390.0" w="400.4" h="0.0" label="Ваше имя пользователя — это ваш Matrix ID." />
+  <node id="9" depth="3" rect="340.0,153.0,394.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
+  <node id="10" depth="3" rect="412.0,150.0,608.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
+  <node id="11" depth="3" rect="340.0,210.0,513.8,240.0" w="173.8" h="30.0" label="Войти в BareChat" />
+  <node id="12" depth="3" rect="340.0,240.0,940.0,401.0" w="600.0" h="161.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
+    <node id="13" depth="4" rect="340.0,240.0,940.0,312.0" w="600.0" h="72.0" label="Домашний сервер" value="https://matrix-client.matrix.org" tooltip="Адрес вашего сервера Matrix" actions="tap,moveCursorBackwardByCharacter,setSelection,moveCursorBackwardByWord,setText,focus" flags="textField" />
+    <node id="14" depth="4" rect="340.0,315.0,561.0,387.0" w="221.0" h="72.0" label="Быстрые серверы" actions="tap,focus" flags="button" />
+    <node id="15" depth="4" rect="340.0,399.0,940.0,401.0" w="600.0" h="2.0" label="Имя пользователя" tooltip="Ваш Matrix ID, например @alice:server" actions="tap,focus" flags="textField" />
   </node>
-  <node id="65" depth="3" rect="723.1,270.0,1244.0,390.0" w="520.9" h="120.0" unlabeledActionable="true" actions="scrollUp,scrollDown,scrollToOffset">
-    <node id="67" depth="4" rect="723.1,282.0,1244.0,354.0" w="520.9" h="72.0" label="Домашний сервер" value="https://matrix-client.matrix.org" tooltip="Адрес вашего сервера Matrix" actions="tap,moveCursorBackwardByCharacter,setSelection,moveCursorBackwardByWord,setText,focus" flags="textField" />
-    <node id="68" depth="4" rect="723.1,366.0,944.1,390.0" w="221.0" h="24.0" label="Быстрые серверы" actions="tap,focus" flags="button" />
-  </node>
-  <node id="48" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
+  <node id="32" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
 </screen>

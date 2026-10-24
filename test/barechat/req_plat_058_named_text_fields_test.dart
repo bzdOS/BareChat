@@ -78,7 +78,8 @@ List<NafFinding> nafScan(SemanticsNode node) {
   final d = node.getSemanticsData();
   final named = (d.label.isNotEmpty) || (d.tooltip?.isNotEmpty ?? false);
   final exposed = node.rect.width > 0 && node.rect.height > 0;
-  final actionable = d.hasAction(SemanticsAction.tap) ||
+  final actionable =
+      d.hasAction(SemanticsAction.tap) ||
       d.hasAction(SemanticsAction.longPress) ||
       d.hasAction(SemanticsAction.focus);
   var hasChild = false;
@@ -94,15 +95,18 @@ List<NafFinding> nafScan(SemanticsNode node) {
   // enough to make a node a finding -- every focus scope in the tree is
   // focusable and unnamed.
   final textField = d.hasFlag(SemanticsFlag.isTextField);
-  final tappable = d.hasAction(SemanticsAction.tap) ||
+  final tappable =
+      d.hasAction(SemanticsAction.tap) ||
       d.hasAction(SemanticsAction.longPress) ||
       textField;
   if (exposed && !named && !hasChild && tappable) {
-    out.add(NafFinding(
-      node.id,
-      'exposed${textField ? " textField" : ""}, a leaf with no children, and '
-      'both its label and its tooltip are empty',
-    ));
+    out.add(
+      NafFinding(
+        node.id,
+        'exposed${textField ? " textField" : ""}, a leaf with no children, and '
+        'both its label and its tooltip are empty',
+      ),
+    );
   }
   node.visitChildren((child) {
     out.addAll(nafScan(child));
@@ -126,9 +130,12 @@ List<SemanticsNode> textFieldNodes(SemanticsNode node) {
 /// The tree as text, for a failure message. Requires an open SemanticsHandle,
 /// which each test opens once (opening one per call would leave handles
 /// unclosed and fail the test for the wrong reason).
-String treeOf(WidgetTester tester) =>
-    tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!
-        .toStringDeep();
+String treeOf(WidgetTester tester) => tester
+    .binding
+    .pipelineOwner
+    .semanticsOwner!
+    .rootSemanticsNode!
+    .toStringDeep();
 
 SemanticsNode rootOf(WidgetTester tester) =>
     tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
@@ -147,9 +154,9 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    SharedPreferences.setMockInitialValues(
-      {'whats_new_seen_version': 'test-version'},
-    );
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await BareChatBackend().init();
   });
 
@@ -190,8 +197,9 @@ void main() {
     }
 
     testWidgets('no NAF node on the room list at rest, focused, or typed '
-        'into -- and the search field keeps its own name in all three',
-        (tester) async {
+        'into -- and the search field keeps its own name in all three', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -204,24 +212,25 @@ void main() {
 
         final root = () => rootOf(tester);
 
-        expect(nafScan(root()), isEmpty,
-            reason: 'at rest:\n${treeOf(tester)}');
+        expect(nafScan(root()), isEmpty, reason: 'at rest:\n${treeOf(tester)}');
 
         final fields = textFieldNodes(root());
-        expect(fields.length, 1,
-            reason: 'one text field on this screen, and it must be one node -- '
-                'two would mean a named wrapper around an unnamed field, '
-                'which is the shape this requirement was reported against');
+        expect(
+          fields.length,
+          1,
+          reason:
+              'one text field on this screen, and it must be one node -- '
+              'two would mean a named wrapper around an unnamed field, '
+              'which is the shape this requirement was reported against',
+        );
 
         await tester.tap(find.byType(TextField).first);
         await tester.pumpAndSettle();
-        expect(nafScan(root()), isEmpty,
-            reason: 'focused:\n${treeOf(tester)}');
+        expect(nafScan(root()), isEmpty, reason: 'focused:\n${treeOf(tester)}');
 
         await tester.enterText(find.byType(TextField).first, 'alpha');
         await tester.pumpAndSettle();
-        expect(nafScan(root()), isEmpty,
-            reason: 'typed:\n${treeOf(tester)}');
+        expect(nafScan(root()), isEmpty, reason: 'typed:\n${treeOf(tester)}');
 
         final typed = textFieldNodes(root());
         expect(typed.length, 1);
@@ -229,7 +238,8 @@ void main() {
         expect(
           (data.label.isNotEmpty ? data.label : data.tooltip)!.isNotEmpty,
           isTrue,
-          reason: 'the node itself must carry a name once it has content -- '
+          reason:
+              'the node itself must carry a name once it has content -- '
               'this is the state the pre-fix hintText shape failed',
         );
       } finally {
@@ -240,23 +250,24 @@ void main() {
 
   group('REQ-PLAT-058 naf_scan: timeline composer', () {
     Widget composer() => MaterialApp(
-          home: Scaffold(
-            body: Column(children: [
-              const Text('This chat is end-to-end encrypted'),
-              const Text('Synced'),
-              BCInputBar(
-                controller: TextEditingController(),
-                focusNode: FocusNode(),
-                onSend: () {},
-                onPickMedia: () {},
-              ),
-            ]),
-          ),
-        );
+      home: Scaffold(
+        body: Column(
+          children: [
+            const Text('This chat is end-to-end encrypted'),
+            const Text('Synced'),
+            BCInputBar(
+              controller: TextEditingController(),
+              focusNode: FocusNode(),
+              onSend: () {},
+              onPickMedia: () {},
+            ),
+          ],
+        ),
+      ),
+    );
 
     testWidgets('no NAF node in the composer at rest, focused, or typed into '
-        '-- and the field keeps its own name in all three',
-        (tester) async {
+        '-- and the field keeps its own name in all three', (tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -269,31 +280,39 @@ void main() {
 
         final root = () => rootOf(tester);
 
-        expect(nafScan(root()), isEmpty,
-            reason: 'at rest:\n${treeOf(tester)}');
+        expect(nafScan(root()), isEmpty, reason: 'at rest:\n${treeOf(tester)}');
         expect(textFieldNodes(root()).length, 1);
 
         await tester.tap(find.byType(TextField).first);
         await tester.pumpAndSettle();
-        expect(nafScan(root()), isEmpty,
-            reason: 'focused:\n${treeOf(tester)}');
+        expect(nafScan(root()), isEmpty, reason: 'focused:\n${treeOf(tester)}');
 
         await tester.enterText(find.byType(TextField).first, 'hello');
         await tester.pumpAndSettle();
-        expect(nafScan(root()), isEmpty,
-            reason: 'typed:\n${treeOf(tester)}');
+        expect(nafScan(root()), isEmpty, reason: 'typed:\n${treeOf(tester)}');
 
         final fields = textFieldNodes(root());
         expect(fields.length, 1);
         final data = fields.single.getSemanticsData();
-        expect(data.label, isNotEmpty,
-            reason: 'the composer field used to carry a name only while '
-                'empty: its hint was dropped the moment anything was typed');
-        expect(data.value, 'hello',
-            reason: 'the draft must still be the node\'s value -- naming the '
-                'node must not cost it the text');
-        expect(data.hasAction(SemanticsAction.setText), isTrue,
-            reason: 'and it must stay writable');
+        expect(
+          data.label,
+          isNotEmpty,
+          reason:
+              'the composer field used to carry a name only while '
+              'empty: its hint was dropped the moment anything was typed',
+        );
+        expect(
+          data.value,
+          'hello',
+          reason:
+              'the draft must still be the node\'s value -- naming the '
+              'node must not cost it the text',
+        );
+        expect(
+          data.hasAction(SemanticsAction.setText),
+          isTrue,
+          reason: 'and it must stay writable',
+        );
       } finally {
         handle.dispose();
       }
@@ -302,46 +321,55 @@ void main() {
 
   group('the scan has teeth', () {
     testWidgets('reports the pre-fix composer shape (hintText only) and the '
-        'pre-fix "named wrapper around an unnamed field" shape',
-        (tester) async {
+        'pre-fix "named wrapper around an unnamed field" shape', (
+      tester,
+    ) async {
       // Shape 1: exactly what the composer had -- a hint and nothing else.
       // The hint is gone the moment there is content, so the node is bare.
       final ctrl = TextEditingController();
       addTearDown(ctrl.dispose);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: TextField(
-            controller: ctrl,
-            decoration: const InputDecoration(hintText: 'Message...'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TextField(
+              controller: ctrl,
+              decoration: const InputDecoration(hintText: 'Message...'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pumpAndSettle();
 
       final rootNode =
           tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
-      expect(nafScan(rootNode), isNotEmpty,
-          reason: 'a hintText-only field has no name once typed -- if this '
-              'ever passes silently, the scan above proves nothing');
+      expect(
+        nafScan(rootNode),
+        isNotEmpty,
+        reason:
+            'a hintText-only field has no name once typed -- if this '
+            'ever passes silently, the scan above proves nothing',
+      );
 
       // Shape 2: a named wrapper AROUND the field, leaving the field itself
       // unnamed -- the structure the platform pass reported for chat_list.
       final ctrl2 = TextEditingController();
       addTearDown(ctrl2.dispose);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Semantics(
-            container: true,
-            label: 'Search chats (Ctrl+F)',
-            child: TextField(
-              controller: ctrl2,
-              decoration: const InputDecoration(labelText: 'Search rooms…'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Semantics(
+              container: true,
+              label: 'Search chats (Ctrl+F)',
+              child: TextField(
+                controller: ctrl2,
+                decoration: const InputDecoration(labelText: 'Search rooms…'),
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
 
       final rootNode2 =
@@ -349,16 +377,24 @@ void main() {
       final fields = textFieldNodes(rootNode2);
       expect(fields.length, 1, reason: 'the wrapper is not itself a field');
       final inner = fields.single;
-      expect(inner.getSemanticsData().label, contains('Search rooms…'),
-          reason: 'in the framework tree the wrapper and the decoration label '
-              'MERGE onto the one field node, which is exactly why the '
-              'framework looks fine here and the device reported otherwise: '
-              'a platform pass is the only thing that can say more');
-      expect(nafScan(rootNode2), isEmpty,
-          reason: 'in the framework tree both nodes are named, so this shape '
-              'is clean HERE and was still reported NAF on the device: the '
-              'platform mapping is what turns it into a finding, and that is '
-              'what this scan cannot see');
+      expect(
+        inner.getSemanticsData().label,
+        contains('Search rooms…'),
+        reason:
+            'in the framework tree the wrapper and the decoration label '
+            'MERGE onto the one field node, which is exactly why the '
+            'framework looks fine here and the device reported otherwise: '
+            'a platform pass is the only thing that can say more',
+      );
+      expect(
+        nafScan(rootNode2),
+        isEmpty,
+        reason:
+            'in the framework tree both nodes are named, so this shape '
+            'is clean HERE and was still reported NAF on the device: the '
+            'platform mapping is what turns it into a finding, and that is '
+            'what this scan cannot see',
+      );
     });
   });
 }

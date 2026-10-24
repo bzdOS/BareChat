@@ -37,7 +37,11 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
 
   Future<void> _load() async {
     final entries = await SentFileHistory.list();
-    if (mounted) setState(() { _all = entries; _loading = false; });
+    if (mounted)
+      setState(() {
+        _all = entries;
+        _loading = false;
+      });
   }
 
   List<SentFileEntry> get _filtered {
@@ -54,14 +58,23 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
   IconData _iconFor(SentFileEntry entry) {
     final mime = entry.mimeType;
     final name = entry.filename.toLowerCase();
-    if (mime.startsWith('image/') || name.endsWith('.jpg') || name.endsWith('.jpeg') ||
-        name.endsWith('.png') || name.endsWith('.gif') || name.endsWith('.webp')) {
+    if (mime.startsWith('image/') ||
+        name.endsWith('.jpg') ||
+        name.endsWith('.jpeg') ||
+        name.endsWith('.png') ||
+        name.endsWith('.gif') ||
+        name.endsWith('.webp')) {
       return Icons.image_outlined;
     }
-    if (mime.startsWith('video/') || name.endsWith('.mp4') || name.endsWith('.webm') || name.endsWith('.mov')) {
+    if (mime.startsWith('video/') ||
+        name.endsWith('.mp4') ||
+        name.endsWith('.webm') ||
+        name.endsWith('.mov')) {
       return Icons.videocam_outlined;
     }
-    if (mime.startsWith('audio/') || name.endsWith('.mp3') || name.endsWith('.wav')) {
+    if (mime.startsWith('audio/') ||
+        name.endsWith('.mp3') ||
+        name.endsWith('.wav')) {
       return Icons.audiotrack_outlined;
     }
     if (name.endsWith('.pdf')) return Icons.picture_as_pdf_outlined;
@@ -74,22 +87,30 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
     final filtered = _filtered;
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(children: [
-                Expanded(
-                  child: Text('Send a file', style: theme.textTheme.titleMedium),
-                ),
-                TextButton.icon(
-                  icon: const Icon(Icons.folder_open_outlined),
-                  label: const Text('Browse files…'),
-                  onPressed: () => Navigator.pop(context, kBrowseFilesRequested),
-                ),
-              ]),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Send a file',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.folder_open_outlined),
+                    label: const Text('Browse files…'),
+                    onPressed: () =>
+                        Navigator.pop(context, kBrowseFilesRequested),
+                  ),
+                ],
+              ),
             ),
             if (_all.isNotEmpty)
               Padding(
@@ -101,7 +122,9 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                     hintText: 'Search recent files...',
                     isDense: true,
                     prefixIcon: const Icon(Icons.search, size: 20),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
                 ),
               ),
@@ -113,37 +136,50 @@ class _BCRecentFilesPickerState extends State<BCRecentFilesPicker> {
                       child: Center(child: CircularProgressIndicator()),
                     )
                   : _all.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                          child: Text(
-                            'Files you send from your device appear here so you can quickly find and resend them.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                      child: Text(
+                        'Files you send from your device appear here so you can quickly find and resend them.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : filtered.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'No matching files',
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: filtered.length,
+                      itemBuilder: (context, i) {
+                        final entry = filtered[i];
+                        return ListTile(
+                          leading: Icon(_iconFor(entry)),
+                          title: Text(
+                            entry.filename,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        )
-                      : filtered.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text('No matching files', style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                            )
-                          : ListView.builder(
-                              shrinkWrap: true,
-                              itemCount: filtered.length,
-                              itemBuilder: (context, i) {
-                                final entry = filtered[i];
-                                return ListTile(
-                                  leading: Icon(_iconFor(entry)),
-                                  title: Text(entry.filename, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  subtitle: Text(DateFormat.yMMMd().add_jm().format(entry.sentAt)),
-                                  onTap: () => Navigator.pop(context, entry),
-                                  trailing: IconButton(
-                                    tooltip: 'Remove from recent files',
-                                    icon: const Icon(Icons.close, size: 18),
-                                    onPressed: () => _remove(entry),
-                                  ),
-                                );
-                              },
-                            ),
+                          subtitle: Text(
+                            DateFormat.yMMMd().add_jm().format(entry.sentAt),
+                          ),
+                          onTap: () => Navigator.pop(context, entry),
+                          trailing: IconButton(
+                            tooltip: 'Remove from recent files',
+                            icon: const Icon(Icons.close, size: 18),
+                            onPressed: () => _remove(entry),
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),

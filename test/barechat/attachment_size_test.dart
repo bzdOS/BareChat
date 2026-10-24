@@ -51,13 +51,23 @@ void main() {
 
   // covers: REQ-CHAT-049
   group('REQ-CHAT-049: AttachmentTooLargeException', () {
-    test('formats a specific message naming both the file size and the limit', () {
-      final e = AttachmentTooLargeException(250 * 1024 * 1024, maxAttachmentBytes);
-      expect(e.toString(), contains('250.0 MB'));
-      expect(e.toString(), contains('200 MB'));
-      expect(e.toString(), isNot(contains('Exception')),
-          reason: 'must read as a specific, human message, not a raw exception dump');
-    });
+    test(
+      'formats a specific message naming both the file size and the limit',
+      () {
+        final e = AttachmentTooLargeException(
+          250 * 1024 * 1024,
+          maxAttachmentBytes,
+        );
+        expect(e.toString(), contains('250.0 MB'));
+        expect(e.toString(), contains('200 MB'));
+        expect(
+          e.toString(),
+          isNot(contains('Exception')),
+          reason:
+              'must read as a specific, human message, not a raw exception dump',
+        );
+      },
+    );
   });
 
   // covers: REQ-CHAT-049

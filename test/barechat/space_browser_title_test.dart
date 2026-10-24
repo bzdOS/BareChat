@@ -28,7 +28,13 @@ void main() {
 
   // Verbatim reproduction of space_browser.dart's `titleText` (the Column
   // built right before `return Scaffold(appBar: AppBar(title: titleText...`).
-  Widget titleText(BuildContext context, {required String? spaceName, required String spaceId, required int childCount, required int joinedCount}) {
+  Widget titleText(
+    BuildContext context, {
+    required String? spaceName,
+    required String spaceId,
+    required int childCount,
+    required int joinedCount,
+  }) {
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,56 +52,111 @@ void main() {
               : 'Space contents ($joinedCount/$childCount rooms)',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: theme.colorScheme.onSurfaceVariant),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
   }
 
-  Future<void> pump(WidgetTester tester, Widget title, {Size size = const Size(400, 700)}) async {
+  Future<void> pump(
+    WidgetTester tester,
+    Widget title, {
+    Size size = const Size(400, 700),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(appBar: AppBar(title: title)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(appBar: AppBar(title: title)),
+      ),
+    );
   }
 
   // covers: REQ-ROOM-011
-  testWidgets('shows the space\'s own name as the primary title line', (tester) async {
-    await pump(tester, Builder(builder: (c) => titleText(c, spaceName: 'Engineering HQ', spaceId: '!space:s.org', childCount: 3, joinedCount: 2)));
+  testWidgets('shows the space\'s own name as the primary title line', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Builder(
+        builder: (c) => titleText(
+          c,
+          spaceName: 'Engineering HQ',
+          spaceId: '!space:s.org',
+          childCount: 3,
+          joinedCount: 2,
+        ),
+      ),
+    );
     expect(find.text('Engineering HQ'), findsOneWidget);
     expect(find.text('Space contents (2/3 rooms)'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('falls back to the space id when the space has no name yet', (tester) async {
-    await pump(tester, Builder(builder: (c) => titleText(c, spaceName: null, spaceId: '!unnamed:s.org', childCount: 0, joinedCount: 0)));
+  testWidgets('falls back to the space id when the space has no name yet', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Builder(
+        builder: (c) => titleText(
+          c,
+          spaceName: null,
+          spaceId: '!unnamed:s.org',
+          childCount: 0,
+          joinedCount: 0,
+        ),
+      ),
+    );
     expect(find.text('!unnamed:s.org'), findsOneWidget);
     expect(find.text('Space contents'), findsOneWidget);
   });
 
-  testWidgets('a long space name does not overflow a narrow AppBar', (tester) async {
+  testWidgets('a long space name does not overflow a narrow AppBar', (
+    tester,
+  ) async {
     await pump(
       tester,
-      Builder(builder: (c) => titleText(
-        c,
-        spaceName: 'A Genuinely Extremely Long Space Name That Keeps Going On And On Forever',
-        spaceId: '!space:s.org',
-        childCount: 12,
-        joinedCount: 5,
-      )),
+      Builder(
+        builder: (c) => titleText(
+          c,
+          spaceName:
+              'A Genuinely Extremely Long Space Name That Keeps Going On And On Forever',
+          spaceId: '!space:s.org',
+          childCount: 12,
+          joinedCount: 5,
+        ),
+      ),
       size: const Size(320, 640),
     );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the name line has maxLines 1 with ellipsis overflow, not wrapping', (tester) async {
-    await pump(tester, Builder(builder: (c) => titleText(c, spaceName: 'Design Team', spaceId: '!s:s.org', childCount: 1, joinedCount: 1)));
-    final nameFinder = find.text('Design Team');
-    final widget = tester.widget<Text>(nameFinder);
-    expect(widget.maxLines, 1);
-    expect(widget.overflow, TextOverflow.ellipsis);
-  });
+  testWidgets(
+    'the name line has maxLines 1 with ellipsis overflow, not wrapping',
+    (tester) async {
+      await pump(
+        tester,
+        Builder(
+          builder: (c) => titleText(
+            c,
+            spaceName: 'Design Team',
+            spaceId: '!s:s.org',
+            childCount: 1,
+            joinedCount: 1,
+          ),
+        ),
+      );
+      final nameFinder = find.text('Design Team');
+      final widget = tester.widget<Text>(nameFinder);
+      expect(widget.maxLines, 1);
+      expect(widget.overflow, TextOverflow.ellipsis);
+    },
+  );
 }

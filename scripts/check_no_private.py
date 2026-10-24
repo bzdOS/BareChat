@@ -167,6 +167,16 @@ PATTERNS = [
 
 # Fixture values: present on purpose and not a disclosure.
 OBVIOUS_DUMMY = re.compile(r'(?i)test|example|dummy|changeme|placeholder|xxxx|redacted')
+# A substitution sentinel: the whole value is __NAME__. tool/sw_audit.ps1
+# carries its stand address and credentials in that form because the probe
+# that drives it (sw_render_probe.py) substitutes them from a config file
+# outside the repository BEFORE the script is written to the guest -- what is
+# committed there has always been the name of the slot, not a password.
+# Recognised by shape, not by the name of the file that tripped the rule: an
+# allowlist entry naming that path is the one fix this file's own comments
+# reject ("a gate whose rules name what it already caught catches nothing
+# new"), and it would stay silent about the next sentinel in the next script.
+SENTINEL = re.compile(r'__[A-Za-z][A-Za-z0-9_]*__')
 # A literal credential inside a test is a fixture. This narrows the credential
 # rule only -- every other rule still applies to test files, because a real host
 # address in a test is exactly as published as one in main.rs.
@@ -224,6 +234,15 @@ def scan_tree(rev=None):
             for m in rx.finditer(t):
                 hit = m.group(0)
                 if OBVIOUS_DUMMY.search(hit):
+                    continue
+                # Narrow, like OBVIOUS_DUMMY: only the credential rule and
+                # only a value that IS a sentinel end to end. A real password
+                # that merely mentions one -- "hunter2__BARECHAT__" -- keeps
+                # tripping the rule, because the sentinel has to be the whole
+                # value to be a slot waiting to be filled.
+                if why == 'literal credential' and SENTINEL.fullmatch(
+                    m.group(0).split('=', 1)[-1].split(':', 1)[-1].strip(' "\'')
+                ):
                     continue
                 # A fixture value is fake by design. Checked against the hit AND
                 # its surrounding text, because the pattern often matches only

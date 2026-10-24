@@ -577,7 +577,9 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
           // posted before this fix) recorded.
           Positioned(
             top: _overlayTextTopInset,
-            bottom: widget.onReply != null ? _overlayTextBottomInsetWithReply : _overlayTextBottomInset,
+            bottom: widget.onReply != null
+                ? _overlayTextBottomInsetWithReply
+                : _overlayTextBottomInset,
             left: 0,
             right: 0,
             child: Align(
@@ -623,8 +625,12 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
                       IconButton(
                         key: const Key('story-delete-button'),
                         tooltip: L10n.of(context).deleteStoryTooltip,
-                        icon: const Icon(Icons.delete_outline, color: Colors.white),
-                        onPressed: () => _confirmAndDeleteStory(item, author.roomId),
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.white,
+                        ),
+                        onPressed: () =>
+                            _confirmAndDeleteStory(item, author.roomId),
                       ),
                     IconButton(
                       tooltip: L10n.of(context).close,
@@ -794,27 +800,39 @@ class _StoryViewerScreenState extends State<StoryViewerScreen>
     // not inventing a new one — which is visible regardless of theme
     // brightness since it never depends on `Theme.of(context)` at all.
     final replyToStory = L10n.of(context).replyToStory;
-    return Semantics(button: true, label: replyToStory, child: Material(type: MaterialType.transparency, child: InkWell(
-      key: const Key('story-reply-affordance'),
-      borderRadius: BorderRadius.circular(24),
-      focusColor: Colors.white24,
-      onTap: widget.onReply,
-      child: ExcludeSemantics(child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: Colors.white24,
+    return Semantics(
+      button: true,
+      label: replyToStory,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const Key('story-reply-affordance'),
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white54),
+          focusColor: Colors.white24,
+          onTap: widget.onReply,
+          child: ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white54),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.reply, color: Colors.white, size: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    replyToStory,
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.reply, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Text(replyToStory, style: const TextStyle(color: Colors.white)),
-          ],
-        ),
-      )),
-    )));
+      ),
+    );
   }
 }

@@ -89,7 +89,10 @@ class LocationBeaconUseCase extends ChangeNotifier {
   /// defaults to a real 30s cadence; tests inject a much shorter one so a
   /// periodic-sampling assertion doesn't need to wait real wall-clock
   /// minutes.
-  LocationBeaconUseCase(this._backend, {this.sampleInterval = const Duration(seconds: 30)});
+  LocationBeaconUseCase(
+    this._backend, {
+    this.sampleInterval = const Duration(seconds: 30),
+  });
 
   final Map<String, _BeaconSession> _sessions = {};
 
@@ -109,11 +112,19 @@ class LocationBeaconUseCase extends ChangeNotifier {
   /// Throws [LocationPermissionDeniedException] on a permission/service
   /// refusal; any backend/FFI failure propagates as-is, same convention as
   /// every other [BareChatBackend] call.
-  Future<void> start(String roomId, {String description = '', required Duration duration}) async {
+  Future<void> start(
+    String roomId, {
+    String description = '',
+    required Duration duration,
+  }) async {
     await _ensurePermission();
     final position = await GeolocatorPlatform.instance.getCurrentPosition();
     _sessions.remove(roomId)?.cancelTimers();
-    final beaconInfoEventId = await _backend.startLocationBeacon(roomId, description, duration.inMilliseconds);
+    final beaconInfoEventId = await _backend.startLocationBeacon(
+      roomId,
+      description,
+      duration.inMilliseconds,
+    );
     if (beaconInfoEventId == null || beaconInfoEventId.isEmpty) {
       throw Exception('Failed to start live location share');
     }
@@ -161,7 +172,11 @@ class LocationBeaconUseCase extends ChangeNotifier {
     }
   }
 
-  Future<void> _sendUpdate(String roomId, String beaconInfoEventId, Position position) {
+  Future<void> _sendUpdate(
+    String roomId,
+    String beaconInfoEventId,
+    Position position,
+  ) {
     final geoUri = position.accuracy > 0
         ? 'geo:${position.latitude},${position.longitude};u=${position.accuracy.round()}'
         : 'geo:${position.latitude},${position.longitude}';
@@ -169,15 +184,19 @@ class LocationBeaconUseCase extends ChangeNotifier {
   }
 
   Future<void> _ensurePermission() async {
-    final serviceEnabled = await GeolocatorPlatform.instance.isLocationServiceEnabled();
+    final serviceEnabled = await GeolocatorPlatform.instance
+        .isLocationServiceEnabled();
     if (!serviceEnabled) {
-      throw const LocationPermissionDeniedException('Location services are turned off.');
+      throw const LocationPermissionDeniedException(
+        'Location services are turned off.',
+      );
     }
     var permission = await GeolocatorPlatform.instance.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await GeolocatorPlatform.instance.requestPermission();
     }
-    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
       throw LocationPermissionDeniedException(
         permission == LocationPermission.deniedForever
             ? 'Location permission was permanently denied. Enable it in system settings to share your live location.'

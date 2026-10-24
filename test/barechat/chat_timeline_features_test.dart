@@ -52,11 +52,15 @@ void main() {
     ];
 
     test('matches a mention by display name', () {
-      expect(mentionedUserIds('hey @Alice, check this out', members), ['@alice:example.org']);
+      expect(mentionedUserIds('hey @Alice, check this out', members), [
+        '@alice:example.org',
+      ]);
     });
 
     test('matches a mention by MXID local part when no display name', () {
-      expect(mentionedUserIds('cc @carol please', members), ['@carol:example.org']);
+      expect(mentionedUserIds('cc @carol please', members), [
+        '@carol:example.org',
+      ]);
     });
 
     test('matches multiple distinct mentions', () {
@@ -64,9 +68,12 @@ void main() {
       expect(ids.toSet(), {'@alice:example.org', '@bob:example.org'});
     });
 
-    test('does not match a mention no member has (invalid/unknown mention)', () {
-      expect(mentionedUserIds('hey @nobody are you there', members), isEmpty);
-    });
+    test(
+      'does not match a mention no member has (invalid/unknown mention)',
+      () {
+        expect(mentionedUserIds('hey @nobody are you there', members), isEmpty);
+      },
+    );
 
     test('no @ at all returns empty', () {
       expect(mentionedUserIds('just a plain message', members), isEmpty);
@@ -76,22 +83,27 @@ void main() {
   // covers: REQ-CHAT-042
   group('REQ-CHAT-042: plain-reply optimistic local echo carries threadRoot '
       'immediately (the "reply mention flickers on send" fix)', () {
-    test('the exact content shape ChatController.sendText\'s reply branch '
-        'now builds resolves threadRoot to the replied-to event id right away', () {
-      // Mirrors the `content:` map literal added to the plain-reply branch
-      // of ChatController.sendText (not itself invokable here without a
-      // live backend, since it calls the real _backend.sendReply network
-      // call) — this proves that exact shape is one BCEvent.threadRoot
-      // actually parses, so BCMessageBubble's reply-quote block renders on
-      // the very first frame instead of only after a later full reload.
-      final localEcho = msg(
-        '\$real-event-id',
-        content: {
-          'm.relates_to': {'m.in_reply_to': {'event_id': '\$original-msg'}},
-        },
-      );
-      expect(localEcho.threadRoot, '\$original-msg');
-    });
+    test(
+      'the exact content shape ChatController.sendText\'s reply branch '
+      'now builds resolves threadRoot to the replied-to event id right away',
+      () {
+        // Mirrors the `content:` map literal added to the plain-reply branch
+        // of ChatController.sendText (not itself invokable here without a
+        // live backend, since it calls the real _backend.sendReply network
+        // call) — this proves that exact shape is one BCEvent.threadRoot
+        // actually parses, so BCMessageBubble's reply-quote block renders on
+        // the very first frame instead of only after a later full reload.
+        final localEcho = msg(
+          '\$real-event-id',
+          content: {
+            'm.relates_to': {
+              'm.in_reply_to': {'event_id': '\$original-msg'},
+            },
+          },
+        );
+        expect(localEcho.threadRoot, '\$original-msg');
+      },
+    );
 
     test('the previous (buggy) shape — no content at all — left threadRoot '
         'null, which is exactly why the quote block used to not render '
@@ -110,11 +122,16 @@ void main() {
     ];
 
     test('a typo\'d mention (matches no member) is reported', () {
-      expect(unmatchedMentionTokens('hey @Blice are you there', members), ['Blice']);
+      expect(unmatchedMentionTokens('hey @Blice are you there', members), [
+        'Blice',
+      ]);
     });
 
     test('a mention matching a member by display name is not reported', () {
-      expect(unmatchedMentionTokens('hey @Alice, check this out', members), isEmpty);
+      expect(
+        unmatchedMentionTokens('hey @Alice, check this out', members),
+        isEmpty,
+      );
     });
 
     test('a mention matching a member by MXID local part is not reported', () {
@@ -126,7 +143,10 @@ void main() {
     });
 
     test('@room is never reported', () {
-      expect(unmatchedMentionTokens('@room please read this', members), isEmpty);
+      expect(
+        unmatchedMentionTokens('@room please read this', members),
+        isEmpty,
+      );
     });
 
     test('plain text with no @ at all reports nothing', () {
@@ -134,19 +154,24 @@ void main() {
     });
 
     test('several distinct unmatched tokens are all reported once each', () {
-      expect(
-        unmatchedMentionTokens('cc @nobody and also @nobody2', members),
-        ['nobody', 'nobody2'],
-      );
+      expect(unmatchedMentionTokens('cc @nobody and also @nobody2', members), [
+        'nobody',
+        'nobody2',
+      ]);
     });
 
     test('the same unmatched token repeated is only reported once', () {
-      expect(unmatchedMentionTokens('@ghost is that @ghost again', members), ['ghost']);
+      expect(unmatchedMentionTokens('@ghost is that @ghost again', members), [
+        'ghost',
+      ]);
     });
 
     test('an email address is not flagged as an unmatched mention '
         '(the @ has no preceding whitespace/start-of-string)', () {
-      expect(unmatchedMentionTokens('reach me at bob@example.org', members), isEmpty);
+      expect(
+        unmatchedMentionTokens('reach me at bob@example.org', members),
+        isEmpty,
+      );
     });
   });
 
@@ -159,11 +184,18 @@ void main() {
   // covers: REQ-CHAT-019
   // covers: REQ-CHAT-035
   group('REQ-CHAT-001/009/019/035: mergeIncomingEvents', () {
-    test('inserts a single new live event ahead of existing newest-first list', () {
-      final current = [msg('\$old2', ts: 200), msg('\$old1', ts: 100)];
-      final merged = mergeIncomingEvents(current, [msg('\$new1', ts: 300)]);
-      expect(merged.map((e) => e.id).toList(), ['\$new1', '\$old2', '\$old1']);
-    });
+    test(
+      'inserts a single new live event ahead of existing newest-first list',
+      () {
+        final current = [msg('\$old2', ts: 200), msg('\$old1', ts: 100)];
+        final merged = mergeIncomingEvents(current, [msg('\$new1', ts: 300)]);
+        expect(merged.map((e) => e.id).toList(), [
+          '\$new1',
+          '\$old2',
+          '\$old1',
+        ]);
+      },
+    );
 
     test('several events arriving in one sync tick keep chronological order '
         '(incoming is oldest-first, result stays newest-first)', () {
@@ -179,15 +211,24 @@ void main() {
         "client's own optimistically-inserted message syncing back with "
         'the same event id', () {
       final current = [msg('\$mine', body: 'hi', ts: 100)];
-      final merged = mergeIncomingEvents(current, [msg('\$mine', body: 'hi', ts: 100)]);
+      final merged = mergeIncomingEvents(current, [
+        msg('\$mine', body: 'hi', ts: 100),
+      ]);
       expect(merged.length, 1);
-      expect(identical(merged, current), isTrue,
-          reason: 'nothing new was found, so the original list should be reused unchanged');
+      expect(
+        identical(merged, current),
+        isTrue,
+        reason:
+            'nothing new was found, so the original list should be reused unchanged',
+      );
     });
 
     test('empty incoming list is a no-op (returns the same instance)', () {
       final current = [msg('\$a')];
-      expect(identical(mergeIncomingEvents(current, const []), current), isTrue);
+      expect(
+        identical(mergeIncomingEvents(current, const []), current),
+        isTrue,
+      );
     });
 
     test('does not mutate either input list', () {
@@ -204,10 +245,21 @@ void main() {
       // sync tick called loadMessages(), which only paginates BACKWARD and
       // prepends an OLDER page to the front — the exact opposite of what
       // should happen when someone else sends a message live.
-      var events = [msg('\$mine', sender: '@me:example.org', body: 'hi', ts: 100)];
-      final fromOther = msg('\$theirs', sender: '@bob:example.org', body: 'hey!', ts: 200);
+      var events = [
+        msg('\$mine', sender: '@me:example.org', body: 'hi', ts: 100),
+      ];
+      final fromOther = msg(
+        '\$theirs',
+        sender: '@bob:example.org',
+        body: 'hey!',
+        ts: 200,
+      );
       events = mergeIncomingEvents(events, [fromOther]);
-      expect(events.first.id, '\$theirs', reason: 'the newer message from bob must be newest');
+      expect(
+        events.first.id,
+        '\$theirs',
+        reason: 'the newer message from bob must be newest',
+      );
       expect(events.length, 2);
     });
   });
@@ -231,9 +283,13 @@ void main() {
       final current = [msg('\$new2', ts: 200), msg('\$new1', ts: 100)];
       final olderPage = [msg('\$old2', ts: 80), msg('\$old1', ts: 50)];
       final merged = appendOlderPage(current, olderPage);
-      expect(merged.map((e) => e.id).toList(), ['\$new2', '\$new1', '\$old2', '\$old1'],
-          reason: 'the older page must land after current, preserving newest-first order '
-              'throughout — not scramble it by landing ahead of current');
+      expect(
+        merged.map((e) => e.id).toList(),
+        ['\$new2', '\$new1', '\$old2', '\$old1'],
+        reason:
+            'the older page must land after current, preserving newest-first order '
+            'throughout — not scramble it by landing ahead of current',
+      );
     });
 
     test('an empty older page is a no-op (returns the same instance)', () {
@@ -255,11 +311,22 @@ void main() {
       // load sets `events = result.events` directly (nextToken == null),
       // then a later loadMore() page must append via appendOlderPage.
       var events = [msg('\$initial2', ts: 300), msg('\$initial1', ts: 200)];
-      events = appendOlderPage(events, [msg('\$older2', ts: 100), msg('\$older1', ts: 50)]);
-      expect(events.map((e) => e.id).toList(),
-          ['\$initial2', '\$initial1', '\$older2', '\$older1']);
-      expect(events.first.id, '\$initial2',
-          reason: 'the newest message must stay newest after paginating older history in');
+      events = appendOlderPage(events, [
+        msg('\$older2', ts: 100),
+        msg('\$older1', ts: 50),
+      ]);
+      expect(events.map((e) => e.id).toList(), [
+        '\$initial2',
+        '\$initial1',
+        '\$older2',
+        '\$older1',
+      ]);
+      expect(
+        events.first.id,
+        '\$initial2',
+        reason:
+            'the newest message must stay newest after paginating older history in',
+      );
     });
   });
 
@@ -282,20 +349,30 @@ void main() {
       // bubble ahead of the first (mirrors ChatController.addOutgoing).
       final second = msg('temp-1-200', body: 'second');
       events.insert(0, second);
-      expect(events.first, same(second), reason: 'sanity check: second is now at events.first');
+      expect(
+        events.first,
+        same(second),
+        reason: 'sanity check: second is now at events.first',
+      );
 
       // The FIRST call's network round-trip resolves now. The old,
       // buggy code (`events.first = BCEvent(realId, ...)`) would have
       // clobbered `second` here instead.
       final replaced = replaceOutgoing(
-        events, first, () => msg('\$real-event-id', body: 'first', ts: 999),
+        events,
+        first,
+        () => msg('\$real-event-id', body: 'first', ts: 999),
       );
 
       expect(replaced, isTrue);
       expect(events.length, 2);
       expect(events.firstWhere((e) => e.id == '\$real-event-id').body, 'first');
-      expect(events.firstWhere((e) => e.id == 'temp-1-200'), same(second),
-          reason: "the second message's own still-pending bubble must be untouched");
+      expect(
+        events.firstWhere((e) => e.id == 'temp-1-200'),
+        same(second),
+        reason:
+            "the second message's own still-pending bubble must be untouched",
+      );
     });
 
     test('returns false (a safe no-op) when the outgoing event is no longer '
@@ -317,7 +394,9 @@ void main() {
     test('a media event whose upload already succeeded (content has a url) '
         'is retryable', () {
       expect(
-        canRetrySend(msg('1', msgType: 'm.image', content: {'url': 'mxc://server/abc'})),
+        canRetrySend(
+          msg('1', msgType: 'm.image', content: {'url': 'mxc://server/abc'}),
+        ),
         isTrue,
       );
     });
@@ -325,7 +404,15 @@ void main() {
     test('a media event whose upload already succeeded into an encrypted '
         'room (content has a file, not a url) is retryable', () {
       expect(
-        canRetrySend(msg('1', msgType: 'm.image', content: {'file': {'url': 'mxc://server/abc'}})),
+        canRetrySend(
+          msg(
+            '1',
+            msgType: 'm.image',
+            content: {
+              'file': {'url': 'mxc://server/abc'},
+            },
+          ),
+        ),
         isTrue,
       );
     });
@@ -334,10 +421,21 @@ void main() {
         'url nor file) is NOT retryable — retrySend would resend a '
         'msgtype event with no attachment at all', () {
       expect(
-        canRetrySend(msg('1', msgType: 'm.image', content: {'info': {'mimetype': 'image/png'}})),
+        canRetrySend(
+          msg(
+            '1',
+            msgType: 'm.image',
+            content: {
+              'info': {'mimetype': 'image/png'},
+            },
+          ),
+        ),
         isFalse,
       );
-      expect(canRetrySend(msg('1', msgType: 'm.image', content: const {})), isFalse);
+      expect(
+        canRetrySend(msg('1', msgType: 'm.image', content: const {})),
+        isFalse,
+      );
     });
 
     test('sendMedia\'s own failure-marking shape: an upload-stage failure '
@@ -350,15 +448,24 @@ void main() {
       // messageType this must NOT be treated as safe to retry, since
       // there is no url/file to resend.
       final uploadFailed = msg('temp-0-1', msgType: 'm.image', content: null);
-      expect(canRetrySend(uploadFailed), isFalse,
-          reason: 'a media message with no content at all means the upload '
-              'itself never produced a url/file — retrying would resend a '
-              'msgtype event with no attachment');
+      expect(
+        canRetrySend(uploadFailed),
+        isFalse,
+        reason:
+            'a media message with no content at all means the upload '
+            'itself never produced a url/file — retrying would resend a '
+            'msgtype event with no attachment',
+      );
       // Once the upload succeeded (content carries a real url/info) and
       // only the final sendMessage call failed, retry is safe again:
-      final sendFailed = msg('temp-0-2', msgType: 'm.image', content: {
-        'url': 'mxc://server/real', 'info': {'mimetype': 'image/png', 'size': 123},
-      });
+      final sendFailed = msg(
+        'temp-0-2',
+        msgType: 'm.image',
+        content: {
+          'url': 'mxc://server/real',
+          'info': {'mimetype': 'image/png', 'size': 123},
+        },
+      );
       expect(canRetrySend(sendFailed), isTrue);
     });
   });
@@ -389,123 +496,216 @@ void main() {
     });
 
     test('a sent (non-error) voice event carries no failure state either', () {
-      final sent = msg('\$real-id', msgType: 'm.audio', content: {'url': 'mxc://server/voice'});
+      final sent = msg(
+        '\$real-id',
+        msgType: 'm.audio',
+        content: {'url': 'mxc://server/voice'},
+      );
       expect(voiceFailedPath(sent), isNull);
       expect(voiceDurationMs(sent), isNull);
     });
 
-    test('reads back the path/duration ChatController._markVoiceFailed stamps onto a failed '
-        'bubble — the upload-stage-failure shape, where VoiceUseCase still has a file on disk '
-        'to retry', () {
-      final failed = msg('temp-0-1', msgType: 'm.audio', content: {
-        'io.barechat.voiceFailedPath': '/tmp/voice_123.m4a',
-        'io.barechat.voiceDurationMs': 4200,
-      });
-      expect(voiceFailedPath(failed), '/tmp/voice_123.m4a');
-      expect(voiceDurationMs(failed), 4200);
-    });
+    test(
+      'reads back the path/duration ChatController._markVoiceFailed stamps onto a failed '
+      'bubble — the upload-stage-failure shape, where VoiceUseCase still has a file on disk '
+      'to retry',
+      () {
+        final failed = msg(
+          'temp-0-1',
+          msgType: 'm.audio',
+          content: {
+            'io.barechat.voiceFailedPath': '/tmp/voice_123.m4a',
+            'io.barechat.voiceDurationMs': 4200,
+          },
+        );
+        expect(voiceFailedPath(failed), '/tmp/voice_123.m4a');
+        expect(voiceDurationMs(failed), 4200);
+      },
+    );
 
-    test('a post-upload send-only failure has no path to retry — mirrors sendMedia\'s identical '
-        '"eventId == null"/exception shape, where the replacement bubble also carries no content '
-        'at all (see _markVoiceFailed\'s own doc comment: the file is already gone by then, the '
-        'upload having already succeeded)', () {
-      final failed = msg('temp-0-2', msgType: 'm.audio', content: null);
-      expect(voiceFailedPath(failed), isNull);
-      expect(voiceDurationMs(failed), isNull);
-    });
+    test(
+      'a post-upload send-only failure has no path to retry — mirrors sendMedia\'s identical '
+      '"eventId == null"/exception shape, where the replacement bubble also carries no content '
+      'at all (see _markVoiceFailed\'s own doc comment: the file is already gone by then, the '
+      'upload having already succeeded)',
+      () {
+        final failed = msg('temp-0-2', msgType: 'm.audio', content: null);
+        expect(voiceFailedPath(failed), isNull);
+        expect(voiceDurationMs(failed), isNull);
+      },
+    );
   });
 
   group('REQ-CHAT-024 (voice): sendVoiceMessage/_markVoiceFailed bubble lifecycle via '
       'replaceOutgoing', () {
-    test('the FIRST failed voice bubble keeps its OWN stashed path even after a SECOND voice '
-        'send fails and inserts its own bubble ahead of it — the voice counterpart of '
-        'REQ-CHAT-025\'s rapid-fire-send race: a single VoiceUseCase.lastFailedPath slot read at '
-        'retry time (instead of captured per-bubble at failure time) would have let the second '
-        'failure silently overwrite the first bubble\'s retry target', () {
-      // Mirrors ChatController.sendVoiceMessage/_markVoiceFailed's real
-      // sequence: each call inserts its own "sending" bubble, then (on
-      // failure) replaceOutgoing resolves THAT SPECIFIC bubble to
-      // `error`, stamping the path captured at ITS OWN failure moment —
-      // never a later, possibly-stale read of some shared slot.
-      final sendingA = msg('temp-0-100', msgType: 'm.audio', body: 'Voice message');
-      final events = <BCEvent>[sendingA];
-      final sendingB = msg('temp-1-200', msgType: 'm.audio', body: 'Voice message');
-      events.insert(0, sendingB);
-      expect(events.first, same(sendingB), reason: 'sanity check: B is now at events.first');
+    test(
+      'the FIRST failed voice bubble keeps its OWN stashed path even after a SECOND voice '
+      'send fails and inserts its own bubble ahead of it — the voice counterpart of '
+      'REQ-CHAT-025\'s rapid-fire-send race: a single VoiceUseCase.lastFailedPath slot read at '
+      'retry time (instead of captured per-bubble at failure time) would have let the second '
+      'failure silently overwrite the first bubble\'s retry target',
+      () {
+        // Mirrors ChatController.sendVoiceMessage/_markVoiceFailed's real
+        // sequence: each call inserts its own "sending" bubble, then (on
+        // failure) replaceOutgoing resolves THAT SPECIFIC bubble to
+        // `error`, stamping the path captured at ITS OWN failure moment —
+        // never a later, possibly-stale read of some shared slot.
+        final sendingA = msg(
+          'temp-0-100',
+          msgType: 'm.audio',
+          body: 'Voice message',
+        );
+        final events = <BCEvent>[sendingA];
+        final sendingB = msg(
+          'temp-1-200',
+          msgType: 'm.audio',
+          body: 'Voice message',
+        );
+        events.insert(0, sendingB);
+        expect(
+          events.first,
+          same(sendingB),
+          reason: 'sanity check: B is now at events.first',
+        );
 
-      // A's upload fails first; its own bubble stashes '/tmp/a.m4a'.
-      var replaced = replaceOutgoing(events, sendingA, () => msg(
-        'temp-0-100', msgType: 'm.audio', body: 'Voice message',
-        content: {'io.barechat.voiceFailedPath': '/tmp/a.m4a'},
-      ));
-      expect(replaced, isTrue);
+        // A's upload fails first; its own bubble stashes '/tmp/a.m4a'.
+        var replaced = replaceOutgoing(
+          events,
+          sendingA,
+          () => msg(
+            'temp-0-100',
+            msgType: 'm.audio',
+            body: 'Voice message',
+            content: {'io.barechat.voiceFailedPath': '/tmp/a.m4a'},
+          ),
+        );
+        expect(replaced, isTrue);
 
-      // B's upload ALSO fails, after A's — the exact clobbering
-      // opportunity a shared single-slot design would fall into.
-      replaced = replaceOutgoing(events, sendingB, () => msg(
-        'temp-1-200', msgType: 'm.audio', body: 'Voice message',
-        content: {'io.barechat.voiceFailedPath': '/tmp/b.m4a'},
-      ));
-      expect(replaced, isTrue);
+        // B's upload ALSO fails, after A's — the exact clobbering
+        // opportunity a shared single-slot design would fall into.
+        replaced = replaceOutgoing(
+          events,
+          sendingB,
+          () => msg(
+            'temp-1-200',
+            msgType: 'm.audio',
+            body: 'Voice message',
+            content: {'io.barechat.voiceFailedPath': '/tmp/b.m4a'},
+          ),
+        );
+        expect(replaced, isTrue);
 
-      final bubbleA = events.firstWhere((e) => e.id == 'temp-0-100');
-      final bubbleB = events.firstWhere((e) => e.id == 'temp-1-200');
-      expect(voiceFailedPath(bubbleA), '/tmp/a.m4a',
-          reason: "A's own bubble must still name A's file, not B's, even though B failed after A");
-      expect(voiceFailedPath(bubbleB), '/tmp/b.m4a');
-    });
+        final bubbleA = events.firstWhere((e) => e.id == 'temp-0-100');
+        final bubbleB = events.firstWhere((e) => e.id == 'temp-1-200');
+        expect(
+          voiceFailedPath(bubbleA),
+          '/tmp/a.m4a',
+          reason:
+              "A's own bubble must still name A's file, not B's, even though B failed after A",
+        );
+        expect(voiceFailedPath(bubbleB), '/tmp/b.m4a');
+      },
+    );
 
-    test('retryVoiceSend\'s reset-to-sending step keeps the SAME bubble id, so the eventual '
-        'sent/error resolution (another replaceOutgoing call) still finds it — mirroring how '
-        'retrySend/replaceOutgoing already work for text/media', () {
-      final failed = msg('temp-0-1', msgType: 'm.audio', content: {
-        'io.barechat.voiceFailedPath': '/tmp/a.m4a', 'io.barechat.voiceDurationMs': 1500,
-      });
-      final other = msg('temp-2-999', msgType: 'm.text', body: 'unrelated');
-      final events = <BCEvent>[other, failed];
+    test(
+      'retryVoiceSend\'s reset-to-sending step keeps the SAME bubble id, so the eventual '
+      'sent/error resolution (another replaceOutgoing call) still finds it — mirroring how '
+      'retrySend/replaceOutgoing already work for text/media',
+      () {
+        final failed = msg(
+          'temp-0-1',
+          msgType: 'm.audio',
+          content: {
+            'io.barechat.voiceFailedPath': '/tmp/a.m4a',
+            'io.barechat.voiceDurationMs': 1500,
+          },
+        );
+        final other = msg('temp-2-999', msgType: 'm.text', body: 'unrelated');
+        final events = <BCEvent>[other, failed];
 
-      // ChatController.retryVoiceSend: resolve back to "sending" under the
-      // SAME id (so a later replaceOutgoing call for this retry attempt
-      // still finds it by identity), dropping the stashed failure content.
-      final resending = msg('temp-0-1', msgType: 'm.audio', body: 'Voice message');
-      expect(replaceOutgoing(events, failed, () => resending), isTrue);
-      expect(voiceFailedPath(events.firstWhere((e) => e.id == 'temp-0-1')), isNull,
-          reason: 'the reset-to-sending bubble no longer carries the old failure state');
+        // ChatController.retryVoiceSend: resolve back to "sending" under the
+        // SAME id (so a later replaceOutgoing call for this retry attempt
+        // still finds it by identity), dropping the stashed failure content.
+        final resending = msg(
+          'temp-0-1',
+          msgType: 'm.audio',
+          body: 'Voice message',
+        );
+        expect(replaceOutgoing(events, failed, () => resending), isTrue);
+        expect(
+          voiceFailedPath(events.firstWhere((e) => e.id == 'temp-0-1')),
+          isNull,
+          reason:
+              'the reset-to-sending bubble no longer carries the old failure state',
+        );
 
-      // The retry then succeeds: resolves to the real server event id.
-      final sent = msg('\$real-event-id', msgType: 'm.audio', content: {'url': 'mxc://server/ok'});
-      expect(replaceOutgoing(events, resending, () => sent), isTrue);
-      expect(events.map((e) => e.id).toSet(), {'temp-2-999', '\$real-event-id'});
-      expect(events.firstWhere((e) => e.id == '\$real-event-id').content?['url'], 'mxc://server/ok');
-    });
+        // The retry then succeeds: resolves to the real server event id.
+        final sent = msg(
+          '\$real-event-id',
+          msgType: 'm.audio',
+          content: {'url': 'mxc://server/ok'},
+        );
+        expect(replaceOutgoing(events, resending, () => sent), isTrue);
+        expect(events.map((e) => e.id).toSet(), {
+          'temp-2-999',
+          '\$real-event-id',
+        });
+        expect(
+          events.firstWhere((e) => e.id == '\$real-event-id').content?['url'],
+          'mxc://server/ok',
+        );
+      },
+    );
   });
 
   // covers: REQ-CHAT-057
   group('REQ-CHAT-057: isAccountEvent', () {
     test('m.room.member is an account event', () {
-      expect(isAccountEvent(msg('1', eventType: 'm.room.member', msgType: null)), isTrue);
+      expect(
+        isAccountEvent(msg('1', eventType: 'm.room.member', msgType: null)),
+        isTrue,
+      );
     });
     test('m.room.third_party_invite is an account event', () {
-      expect(isAccountEvent(msg('1', eventType: 'm.room.third_party_invite', msgType: null)), isTrue);
+      expect(
+        isAccountEvent(
+          msg('1', eventType: 'm.room.third_party_invite', msgType: null),
+        ),
+        isTrue,
+      );
     });
     test('a plain text message is not an account event', () {
       expect(isAccountEvent(msg('1', body: 'hi')), isFalse);
     });
-    test('m.room.topic is not an account event (only member/invite are filtered)', () {
-      expect(isAccountEvent(msg('1', eventType: 'm.room.topic', msgType: null)), isFalse);
-    });
+    test(
+      'm.room.topic is not an account event (only member/invite are filtered)',
+      () {
+        expect(
+          isAccountEvent(msg('1', eventType: 'm.room.topic', msgType: null)),
+          isFalse,
+        );
+      },
+    );
   });
 
   // covers: REQ-CHAT-058
   group('REQ-CHAT-058: groupThreadReplies', () {
     test('groups replies by their m.thread root, oldest first', () {
       final events = [
-        msg('reply2', content: {
-          'm.relates_to': {'rel_type': 'm.thread', 'event_id': 'root1'},
-        }, ts: 200),
-        msg('reply1', content: {
-          'm.relates_to': {'rel_type': 'm.thread', 'event_id': 'root1'},
-        }, ts: 100),
+        msg(
+          'reply2',
+          content: {
+            'm.relates_to': {'rel_type': 'm.thread', 'event_id': 'root1'},
+          },
+          ts: 200,
+        ),
+        msg(
+          'reply1',
+          content: {
+            'm.relates_to': {'rel_type': 'm.thread', 'event_id': 'root1'},
+          },
+          ts: 100,
+        ),
         msg('unrelated', body: 'not a thread reply'),
         msg('root1', body: 'the root message'),
       ];
@@ -514,14 +714,22 @@ void main() {
       expect(grouped['root1']!.map((e) => e.id), ['reply1', 'reply2']);
     });
 
-    test('a plain reply (m.in_reply_to, not m.thread) is not counted as a thread reply', () {
-      final events = [
-        msg('reply', content: {
-          'm.relates_to': {'m.in_reply_to': {'event_id': 'root1'}},
-        }),
-      ];
-      expect(groupThreadReplies(events), isEmpty);
-    });
+    test(
+      'a plain reply (m.in_reply_to, not m.thread) is not counted as a thread reply',
+      () {
+        final events = [
+          msg(
+            'reply',
+            content: {
+              'm.relates_to': {
+                'm.in_reply_to': {'event_id': 'root1'},
+              },
+            },
+          ),
+        ];
+        expect(groupThreadReplies(events), isEmpty);
+      },
+    );
 
     test('empty input returns an empty map', () {
       expect(groupThreadReplies(const []), isEmpty);
@@ -531,15 +739,23 @@ void main() {
   // covers: REQ-CHAT-058
   group('REQ-CHAT-058: BCEvent.threadRelationRootId', () {
     test('reads a real m.thread relation', () {
-      final e = msg('1', content: {
-        'm.relates_to': {'rel_type': 'm.thread', 'event_id': 'root1'},
-      });
+      final e = msg(
+        '1',
+        content: {
+          'm.relates_to': {'rel_type': 'm.thread', 'event_id': 'root1'},
+        },
+      );
       expect(e.threadRelationRootId, 'root1');
     });
     test('null for a plain reply relation', () {
-      final e = msg('1', content: {
-        'm.relates_to': {'m.in_reply_to': {'event_id': 'root1'}},
-      });
+      final e = msg(
+        '1',
+        content: {
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': 'root1'},
+          },
+        },
+      );
       expect(e.threadRelationRootId, isNull);
     });
     test('null with no content at all', () {
@@ -550,14 +766,20 @@ void main() {
   // covers: REQ-CHAT-022
   group('REQ-CHAT-022: parseHtmlToStyled strips <tg-forward> tags', () {
     test('strips the tag but keeps the inner text', () {
-      final spans = parseHtmlToStyled('<tg-forward>Hello from Telegram</tg-forward>', const TextStyle());
+      final spans = parseHtmlToStyled(
+        '<tg-forward>Hello from Telegram</tg-forward>',
+        const TextStyle(),
+      );
       final combined = spans.map((s) => (s as TextSpan).text ?? '').join();
       expect(combined, 'Hello from Telegram');
       expect(combined.contains('tg-forward'), isFalse);
     });
 
     test('still renders bold/italic alongside a tg-forward wrapper', () {
-      final spans = parseHtmlToStyled('<tg-forward><b>bold</b> text</tg-forward>', const TextStyle());
+      final spans = parseHtmlToStyled(
+        '<tg-forward><b>bold</b> text</tg-forward>',
+        const TextStyle(),
+      );
       final combined = spans.map((s) => (s as TextSpan).text ?? '').join();
       expect(combined, 'bold text');
     });
@@ -566,39 +788,55 @@ void main() {
   // covers: REQ-CHAT-044
   group('REQ-CHAT-044: parseHtmlToStyled renders formatting tags visually '
       'instead of leaking raw markup', () {
-    String combinedOf(String html) =>
-        parseHtmlToStyled(html, const TextStyle()).map((s) => (s as TextSpan).text ?? '').join();
+    String combinedOf(String html) => parseHtmlToStyled(
+      html,
+      const TextStyle(),
+    ).map((s) => (s as TextSpan).text ?? '').join();
 
-    test('a single <br> becomes an actual line break, not literal "<br>" text', () {
-      expect(combinedOf('a<br>b'), 'a\nb');
-    });
+    test(
+      'a single <br> becomes an actual line break, not literal "<br>" text',
+      () {
+        expect(combinedOf('a<br>b'), 'a\nb');
+      },
+    );
 
     test('two consecutive <br /> tags (the requirement\'s own "link followed '
         'by two line breaks" case) become exactly two line breaks', () {
       expect(combinedOf('line1<br /><br />line2'), 'line1\n\nline2');
     });
 
-    test('<code> renders as monospace with entities decoded to literal < and >', () {
-      final spans = parseHtmlToStyled('<code>x &lt;y&gt;</code>', const TextStyle());
-      expect(spans.single, isA<TextSpan>());
-      final span = spans.single as TextSpan;
-      expect(span.text, 'x <y>');
-      expect(span.style?.fontFamily, 'monospace');
-    });
+    test(
+      '<code> renders as monospace with entities decoded to literal < and >',
+      () {
+        final spans = parseHtmlToStyled(
+          '<code>x &lt;y&gt;</code>',
+          const TextStyle(),
+        );
+        expect(spans.single, isA<TextSpan>());
+        final span = spans.single as TextSpan;
+        expect(span.text, 'x <y>');
+        expect(span.style?.fontFamily, 'monospace');
+      },
+    );
 
     test('<pre> also renders as monospace (not raw tag text)', () {
       final spans = parseHtmlToStyled('<pre>y</pre>', const TextStyle());
-      final codeSpan = spans.firstWhere((s) => (s as TextSpan).text?.trim() == 'y') as TextSpan;
+      final codeSpan =
+          spans.firstWhere((s) => (s as TextSpan).text?.trim() == 'y')
+              as TextSpan;
       expect(codeSpan.style?.fontFamily, 'monospace');
       expect(combinedOf('<pre>y</pre>'), isNot(contains('<pre>')));
     });
 
-    test('<del> renders with a strikethrough decoration, not literal tag text', () {
-      final spans = parseHtmlToStyled('<del>strike</del>', const TextStyle());
-      final span = spans.single as TextSpan;
-      expect(span.text, 'strike');
-      expect(span.style?.decoration, TextDecoration.lineThrough);
-    });
+    test(
+      '<del> renders with a strikethrough decoration, not literal tag text',
+      () {
+        final spans = parseHtmlToStyled('<del>strike</del>', const TextStyle());
+        final span = spans.single as TextSpan;
+        expect(span.text, 'strike');
+        expect(span.style?.decoration, TextDecoration.lineThrough);
+      },
+    );
 
     test('an unordered list renders each <li> as a bullet line, not flattened '
         'or left as raw <ul>/<li> tags', () {
@@ -606,7 +844,10 @@ void main() {
     });
 
     test('an ordered list numbers each <li> instead of bulleting it', () {
-      expect(combinedOf('<ol><li>first</li><li>second</li></ol>'), '1. first\n2. second');
+      expect(
+        combinedOf('<ol><li>first</li><li>second</li></ol>'),
+        '1. first\n2. second',
+      );
     });
 
     test('a <table> renders as a column-aligned grid, not raw tags or '
@@ -625,7 +866,10 @@ void main() {
     });
 
     test('a <blockquote> keeps its text (not leaked as raw tag markup)', () {
-      expect(combinedOf('<blockquote>quoted text</blockquote>').trim(), 'quoted text');
+      expect(
+        combinedOf('<blockquote>quoted text</blockquote>').trim(),
+        'quoted text',
+      );
     });
 
     test('an entirely unrecognized tag (e.g. a footnote-style <sup> marker) '
@@ -639,7 +883,10 @@ void main() {
 
     test('a plain link still renders correctly alongside the new tag-walker '
         '(no regression from the <b>/<i>/<a> rewrite)', () {
-      final spans = parseHtmlToStyled('<a href="https://example.com">a link.</a> after', const TextStyle());
+      final spans = parseHtmlToStyled(
+        '<a href="https://example.com">a link.</a> after',
+        const TextStyle(),
+      );
       final combined = spans.map((s) => (s as TextSpan).text ?? '').join();
       expect(combined, 'a link after');
       final linkSpan = spans.first as TextSpan;
@@ -666,47 +913,101 @@ void main() {
     // (message_bubble.dart) already produces the same U+202F via the same
     // `DateFormat.jm` call, so this isn't a new inconsistency, just this
     // function now matching that pre-existing convention.
-    test('today renders as "Today at h:mm AM/PM" (en, regression guard)', () async {
-      final l10n = await lookupL10n(const Locale('en'));
-      final now = DateTime.now();
-      final dt = DateTime(now.year, now.month, now.day, 15, 5);
-      expect(discordStyleTimestamp(dt, l10n, const Locale('en')), 'Today at 3:05 PM');
-    });
+    test(
+      'today renders as "Today at h:mm AM/PM" (en, regression guard)',
+      () async {
+        final l10n = await lookupL10n(const Locale('en'));
+        final now = DateTime.now();
+        final dt = DateTime(now.year, now.month, now.day, 15, 5);
+        expect(
+          discordStyleTimestamp(dt, l10n, const Locale('en')),
+          'Today at 3:05 PM',
+        );
+      },
+    );
 
-    test('yesterday renders as "Yesterday at h:mm AM/PM" (en, regression guard)', () async {
-      final l10n = await lookupL10n(const Locale('en'));
-      final yesterday = DateTime.now().subtract(const Duration(days: 1));
-      final dt = DateTime(yesterday.year, yesterday.month, yesterday.day, 9, 30);
-      expect(discordStyleTimestamp(dt, l10n, const Locale('en')), 'Yesterday at 9:30 AM');
-    });
+    test(
+      'yesterday renders as "Yesterday at h:mm AM/PM" (en, regression guard)',
+      () async {
+        final l10n = await lookupL10n(const Locale('en'));
+        final yesterday = DateTime.now().subtract(const Duration(days: 1));
+        final dt = DateTime(
+          yesterday.year,
+          yesterday.month,
+          yesterday.day,
+          9,
+          30,
+        );
+        expect(
+          discordStyleTimestamp(dt, l10n, const Locale('en')),
+          'Yesterday at 9:30 AM',
+        );
+      },
+    );
 
-    test('older dates render as MM/DD/YYYY h:mm AM/PM (en, regression guard)', () async {
-      final l10n = await lookupL10n(const Locale('en'));
-      final dt = DateTime(2020, 1, 2, 0, 0);
-      expect(discordStyleTimestamp(dt, l10n, const Locale('en')), '01/02/2020 12:00 AM');
-    });
+    test(
+      'older dates render as MM/DD/YYYY h:mm AM/PM (en, regression guard)',
+      () async {
+        final l10n = await lookupL10n(const Locale('en'));
+        final dt = DateTime(2020, 1, 2, 0, 0);
+        expect(
+          discordStyleTimestamp(dt, l10n, const Locale('en')),
+          '01/02/2020 12:00 AM',
+        );
+      },
+    );
 
-    test('German (translated this pass): "Heute um"/"Gestern um", 24h clock, no AM/PM', () async {
-      final l10n = await lookupL10n(const Locale('de'));
-      final now = DateTime.now();
-      final todayDt = DateTime(now.year, now.month, now.day, 15, 5);
-      expect(discordStyleTimestamp(todayDt, l10n, const Locale('de')), 'Heute um 15:05');
+    test(
+      'German (translated this pass): "Heute um"/"Gestern um", 24h clock, no AM/PM',
+      () async {
+        final l10n = await lookupL10n(const Locale('de'));
+        final now = DateTime.now();
+        final todayDt = DateTime(now.year, now.month, now.day, 15, 5);
+        expect(
+          discordStyleTimestamp(todayDt, l10n, const Locale('de')),
+          'Heute um 15:05',
+        );
 
-      final yesterday = now.subtract(const Duration(days: 1));
-      final yesterdayDt = DateTime(yesterday.year, yesterday.month, yesterday.day, 9, 30);
-      expect(discordStyleTimestamp(yesterdayDt, l10n, const Locale('de')), 'Gestern um 09:30');
-    });
+        final yesterday = now.subtract(const Duration(days: 1));
+        final yesterdayDt = DateTime(
+          yesterday.year,
+          yesterday.month,
+          yesterday.day,
+          9,
+          30,
+        );
+        expect(
+          discordStyleTimestamp(yesterdayDt, l10n, const Locale('de')),
+          'Gestern um 09:30',
+        );
+      },
+    );
 
-    test('French (translated this pass): "Aujourd\'hui à"/"Hier à", 24h clock like German', () async {
-      final l10n = await lookupL10n(const Locale('fr'));
-      final now = DateTime.now();
-      final todayDt = DateTime(now.year, now.month, now.day, 15, 5);
-      expect(discordStyleTimestamp(todayDt, l10n, const Locale('fr')), "Aujourd'hui à 15:05");
+    test(
+      'French (translated this pass): "Aujourd\'hui à"/"Hier à", 24h clock like German',
+      () async {
+        final l10n = await lookupL10n(const Locale('fr'));
+        final now = DateTime.now();
+        final todayDt = DateTime(now.year, now.month, now.day, 15, 5);
+        expect(
+          discordStyleTimestamp(todayDt, l10n, const Locale('fr')),
+          "Aujourd'hui à 15:05",
+        );
 
-      final yesterday = now.subtract(const Duration(days: 1));
-      final yesterdayDt = DateTime(yesterday.year, yesterday.month, yesterday.day, 9, 30);
-      expect(discordStyleTimestamp(yesterdayDt, l10n, const Locale('fr')), 'Hier à 09:30');
-    });
+        final yesterday = now.subtract(const Duration(days: 1));
+        final yesterdayDt = DateTime(
+          yesterday.year,
+          yesterday.month,
+          yesterday.day,
+          9,
+          30,
+        );
+        expect(
+          discordStyleTimestamp(yesterdayDt, l10n, const Locale('fr')),
+          'Hier à 09:30',
+        );
+      },
+    );
 
     // This proves the ARB-level fallback itself: a locale that does not
     // translate a key gets the *literal English text* compiled into its own
@@ -733,15 +1034,15 @@ void main() {
       final accessors = <String, String Function(L10n)>{
         'justNow': (l) => l.justNow,
       };
-      final en = jsonDecode(
-          File('lib/l10n/intl_en.arb').readAsStringSync()) as Map<String, dynamic>;
+      final en =
+          jsonDecode(File('lib/l10n/intl_en.arb').readAsStringSync())
+              as Map<String, dynamic>;
 
       final untranslated = <String, List<String>>{};
       final codes = <String>[];
-      for (final f in Directory('lib/l10n')
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.arb') && !f.path.endsWith('intl_en.arb'))) {
+      for (final f in Directory('lib/l10n').listSync().whereType<File>().where(
+        (f) => f.path.endsWith('.arb') && !f.path.endsWith('intl_en.arb'),
+      )) {
         final code = f.uri.pathSegments.last
             .replaceFirst('intl_', '')
             .replaceFirst('.arb', '');
@@ -756,14 +1057,22 @@ void main() {
       // below, and "no gaps found" and "nothing was read" are the same value —
       // which is precisely how an instrument comes to hide the class it exists
       // to find.
-      expect(codes.length, greaterThanOrEqualTo(50),
-          reason: 'the ARB scan read ${codes.length} locale file(s); this '
-              'project ships 57, so an empty gap list would mean the scan '
-              'failed, not that coverage is complete');
+      expect(
+        codes.length,
+        greaterThanOrEqualTo(50),
+        reason:
+            'the ARB scan read ${codes.length} locale file(s); this '
+            'project ships 57, so an empty gap list would mean the scan '
+            'failed, not that coverage is complete',
+      );
       for (final key in accessors.keys) {
-        expect(en[key], isA<String>(),
-            reason: '$key must exist in intl_en.arb for this test to have '
-                'anything to compare a fallback against');
+        expect(
+          en[key],
+          isA<String>(),
+          reason:
+              '$key must exist in intl_en.arb for this test to have '
+              'anything to compare a fallback against',
+        );
       }
 
       // The fallback this test was written to prove is now unreachable through
@@ -791,22 +1100,28 @@ void main() {
         final renderings = <String, String>{};
         for (final code in codes) {
           final parts = code.split('_');
-          final locale =
-              parts.length > 1 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
+          final locale = parts.length > 1
+              ? Locale(parts[0], parts[1])
+              : Locale(parts[0]);
           for (final entry in accessors.entries) {
-            renderings['$code:${entry.key}'] =
-                entry.value(await lookupL10n(locale));
+            renderings['$code:${entry.key}'] = entry.value(
+              await lookupL10n(locale),
+            );
           }
         }
         for (final key in accessors.keys) {
           final differing = renderings.entries
               .where((e) => e.key.endsWith(':$key') && e.value != en[key])
               .length;
-          expect(differing, greaterThan(0),
-              reason: 'no locale renders $key as anything but the English '
-                  '"${en[key]}" — the accessor is not reading per-locale ARB '
-                  'values at all, which would make every other assertion in '
-                  'this group meaningless');
+          expect(
+            differing,
+            greaterThan(0),
+            reason:
+                'no locale renders $key as anything but the English '
+                '"${en[key]}" — the accessor is not reading per-locale ARB '
+                'values at all, which would make every other assertion in '
+                'this group meaningless',
+          );
         }
       }
 
@@ -818,8 +1133,9 @@ void main() {
       // chain resolves to must be the first translation UP that chain.
       for (final entry in untranslated.entries) {
         final parts = entry.key.split('_');
-        final locale =
-            parts.length > 1 ? Locale(parts[0], parts[1]) : Locale(parts[0]);
+        final locale = parts.length > 1
+            ? Locale(parts[0], parts[1])
+            : Locale(parts[0]);
         final baseArb = File('lib/l10n/intl_${parts[0]}.arb');
         final base = parts.length > 1 && baseArb.existsSync()
             ? jsonDecode(baseArb.readAsStringSync()) as Map<String, dynamic>
@@ -827,87 +1143,130 @@ void main() {
         final l10n = await lookupL10n(locale);
         for (final key in entry.value) {
           final expected = base[key] is String ? base[key] as String : en[key];
-          final from = base[key] is String ? 'intl_${parts[0]}.arb' : 'intl_en.arb';
-          expect(accessors[key]!(l10n), expected,
-              reason: '$key is untranslated in ${entry.key}, so it must render '
-                  'the value from $from — the next link up the fallback chain');
+          final from = base[key] is String
+              ? 'intl_${parts[0]}.arb'
+              : 'intl_en.arb';
+          expect(
+            accessors[key]!(l10n),
+            expected,
+            reason:
+                '$key is untranslated in ${entry.key}, so it must render '
+                'the value from $from — the next link up the fallback chain',
+          );
         }
       }
     });
   });
 
-  group('REQ-CHAT-015 (FluffyChat #281): /lenny and /shrug kaomoji commands', () {
-    test('lennyText with no extra text sends just the face', () {
-      expect(lennyText(''), '( ͡° ͜ʖ ͡°)');
-    });
+  group(
+    'REQ-CHAT-015 (FluffyChat #281): /lenny and /shrug kaomoji commands',
+    () {
+      test('lennyText with no extra text sends just the face', () {
+        expect(lennyText(''), '( ͡° ͜ʖ ͡°)');
+      });
 
-    test('lennyText with extra text appends the face after it', () {
-      expect(lennyText('nice'), 'nice ( ͡° ͜ʖ ͡°)');
-    });
+      test('lennyText with extra text appends the face after it', () {
+        expect(lennyText('nice'), 'nice ( ͡° ͜ʖ ͡°)');
+      });
 
-    test('shrugText with no extra text sends just the face', () {
-      expect(shrugText(''), r'¯\_(ツ)_/¯');
-    });
+      test('shrugText with no extra text sends just the face', () {
+        expect(shrugText(''), r'¯\_(ツ)_/¯');
+      });
 
-    test('shrugText with extra text appends the face after it', () {
-      expect(shrugText('whatever'), r'whatever ¯\_(ツ)_/¯');
-    });
-  });
+      test('shrugText with extra text appends the face after it', () {
+        expect(shrugText('whatever'), r'whatever ¯\_(ツ)_/¯');
+      });
+    },
+  );
 
   // covers: REQ-CHAT-055
   group('REQ-CHAT-055: buildPollStartContent', () {
-    test('builds the question/answers shape BCPollView and votePoll already expect', () {
-      final content = buildPollStartContent('Best color?', ['Red', 'Blue', 'Green']);
+    test(
+      'builds the question/answers shape BCPollView and votePoll already expect',
+      () {
+        final content = buildPollStartContent('Best color?', [
+          'Red',
+          'Blue',
+          'Green',
+        ]);
 
-      expect(content['question'], {'body': 'Best color?'});
-      final answers = (content['answers'] as List).cast<Map<String, dynamic>>();
-      expect(answers.length, 3);
-      expect(answers.map((a) => a['body']), ['Red', 'Blue', 'Green']);
-      for (final a in answers) {
-        expect(a['id'], isA<String>());
-        expect((a['id'] as String).isNotEmpty, isTrue);
-      }
-    });
+        expect(content['question'], {'body': 'Best color?'});
+        final answers = (content['answers'] as List)
+            .cast<Map<String, dynamic>>();
+        expect(answers.length, 3);
+        expect(answers.map((a) => a['body']), ['Red', 'Blue', 'Green']);
+        for (final a in answers) {
+          expect(a['id'], isA<String>());
+          expect((a['id'] as String).isNotEmpty, isTrue);
+        }
+      },
+    );
 
-    test('every answer gets a distinct id, even when the answer text repeats', () {
-      final content = buildPollStartContent('Pick one', ['Yes', 'Yes', 'No']);
-      final ids = (content['answers'] as List).cast<Map<String, dynamic>>().map((a) => a['id']).toSet();
-      expect(ids.length, 3);
-    });
+    test(
+      'every answer gets a distinct id, even when the answer text repeats',
+      () {
+        final content = buildPollStartContent('Pick one', ['Yes', 'Yes', 'No']);
+        final ids = (content['answers'] as List)
+            .cast<Map<String, dynamic>>()
+            .map((a) => a['id'])
+            .toSet();
+        expect(ids.length, 3);
+      },
+    );
 
     test('preserves answer order', () {
-      final content = buildPollStartContent('Order?', ['first', 'second', 'third']);
-      final bodies = (content['answers'] as List).cast<Map<String, dynamic>>().map((a) => a['body']).toList();
+      final content = buildPollStartContent('Order?', [
+        'first',
+        'second',
+        'third',
+      ]);
+      final bodies = (content['answers'] as List)
+          .cast<Map<String, dynamic>>()
+          .map((a) => a['body'])
+          .toList();
       expect(bodies, ['first', 'second', 'third']);
     });
   });
 
   // covers: REQ-CHAT-003
-  group('REQ-CHAT-003: send failure shows distinct status and is retryable', () {
-    test('replaceOutgoing resolves a sending bubble to error status', () {
-      final sending = msg('\$temp1', body: 'hello');
-      sending.status = BCEventStatus.sending;
-      final events = <BCEvent>[sending];
+  group(
+    'REQ-CHAT-003: send failure shows distinct status and is retryable',
+    () {
+      test('replaceOutgoing resolves a sending bubble to error status', () {
+        final sending = msg('\$temp1', body: 'hello');
+        sending.status = BCEventStatus.sending;
+        final events = <BCEvent>[sending];
 
-      final replaced = replaceOutgoing(events, sending, () {
-        final failed = msg('\$temp1', body: 'hello');
-        failed.status = BCEventStatus.error;
-        return failed;
+        final replaced = replaceOutgoing(events, sending, () {
+          final failed = msg('\$temp1', body: 'hello');
+          failed.status = BCEventStatus.error;
+          return failed;
+        });
+
+        expect(replaced, isTrue);
+        expect(
+          events.first.status,
+          BCEventStatus.error,
+          reason:
+              'after a send failure the bubble must show error status, '
+              'not silently disappear or stay stuck at sending',
+        );
       });
 
-      expect(replaced, isTrue);
-      expect(events.first.status, BCEventStatus.error,
-          reason: 'after a send failure the bubble must show error status, '
-              'not silently disappear or stay stuck at sending');
-    });
-
-    test('a failed text message is retryable (canRetrySend returns true)', () {
-      final failed = msg('\$temp2', body: 'hello');
-      failed.status = BCEventStatus.error;
-      expect(canRetrySend(failed), isTrue,
-          reason: 'a plain text send failure must offer retry');
-    });
-  });
+      test(
+        'a failed text message is retryable (canRetrySend returns true)',
+        () {
+          final failed = msg('\$temp2', body: 'hello');
+          failed.status = BCEventStatus.error;
+          expect(
+            canRetrySend(failed),
+            isTrue,
+            reason: 'a plain text send failure must offer retry',
+          );
+        },
+      );
+    },
+  );
 
   // covers: REQ-CHAT-005
   group('REQ-CHAT-005: delete message removes it from the timeline', () {
@@ -920,9 +1279,16 @@ void main() {
       });
 
       expect(replaced, isTrue);
-      expect(events.length, 2, reason: 'list length unchanged — marker replaces original');
-      expect(events.first.redacted, isTrue,
-          reason: 'the original message must be replaced by a redacted marker');
+      expect(
+        events.length,
+        2,
+        reason: 'list length unchanged — marker replaces original',
+      );
+      expect(
+        events.first.redacted,
+        isTrue,
+        reason: 'the original message must be replaced by a redacted marker',
+      );
       expect(events.first.body, 'Message removed');
     });
   });
@@ -930,26 +1296,37 @@ void main() {
   // covers: REQ-CHAT-006
   group('REQ-CHAT-006: reply links to the original message', () {
     test('a reply event carries the original message id via threadRoot', () {
-      final reply = msg('\$reply1', body: 'my reply', content: {
-        'm.relates_to': {
-          'rel_type': 'm.thread',
-          'event_id': '\$original1',
-          'm.in_reply_to': {'event_id': '\$original1'},
+      final reply = msg(
+        '\$reply1',
+        body: 'my reply',
+        content: {
+          'm.relates_to': {
+            'rel_type': 'm.thread',
+            'event_id': '\$original1',
+            'm.in_reply_to': {'event_id': '\$original1'},
+          },
         },
-      });
-      expect(reply.threadRoot, '\$original1',
-          reason: 'the reply must carry the original message id so the '
-              'timeline can link them and scrolling to the original works');
+      );
+      expect(
+        reply.threadRoot,
+        '\$original1',
+        reason:
+            'the reply must carry the original message id so the '
+            'timeline can link them and scrolling to the original works',
+      );
     });
 
-    test('the reply content shape matches what ChatController.sendText builds', () {
-      final content = {
-        'm.relates_to': {
-          'm.in_reply_to': {'event_id': '\$target-msg'},
-        },
-      };
-      final reply = msg('\$echo1', content: content);
-      expect(reply.threadRoot, '\$target-msg');
-    });
+    test(
+      'the reply content shape matches what ChatController.sendText builds',
+      () {
+        final content = {
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': '\$target-msg'},
+          },
+        };
+        final reply = msg('\$echo1', content: content);
+        expect(reply.threadRoot, '\$target-msg');
+      },
+    );
   });
 }

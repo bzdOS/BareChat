@@ -78,20 +78,26 @@ void main() {
       expect(identical(result, bytes), isTrue);
     });
 
-    test('returns the same bytes untouched for a JPEG with no Exif segment', () async {
-      final bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]);
-      final result = await ImageOrientation.bake(bytes);
-      expect(identical(result, bytes), isTrue);
-    });
+    test(
+      'returns the same bytes untouched for a JPEG with no Exif segment',
+      () async {
+        final bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]);
+        final result = await ImageOrientation.bake(bytes);
+        expect(identical(result, bytes), isTrue);
+      },
+    );
 
-    test('never throws on a JPEG whose Exif orientation is already normal (1)', () async {
-      // Even a byte sequence that merely *looks* like a well-formed
-      // "orientation 1" JPEG (but isn't a real decodable image) must not
-      // attempt a decode — bake() should short-circuit on
-      // ExifStripper.readOrientation() returning 1 before ever touching
-      // dart:ui.
-      final bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]);
-      expect(await ImageOrientation.bake(bytes), same(bytes));
-    });
+    test(
+      'never throws on a JPEG whose Exif orientation is already normal (1)',
+      () async {
+        // Even a byte sequence that merely *looks* like a well-formed
+        // "orientation 1" JPEG (but isn't a real decodable image) must not
+        // attempt a decode — bake() should short-circuit on
+        // ExifStripper.readOrientation() returning 1 before ever touching
+        // dart:ui.
+        final bytes = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]);
+        expect(await ImageOrientation.bake(bytes), same(bytes));
+      },
+    );
   });
 }

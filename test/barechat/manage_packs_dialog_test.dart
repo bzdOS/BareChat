@@ -22,16 +22,23 @@ void main() {
   });
 
   Future<void> pumpDialog(WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => showDialog<void>(context: context, builder: (_) => const BCManagePacksDialog()),
-            child: const Text('open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const BCManagePacksDialog(),
+              ),
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     // Nonzero-duration pump: L10n's generated delegate uses deferred
     // (`loadLibrary()`) per-locale imports, whose completion is
     // timer-based — a bare frame never lets that timer fire, so nothing
@@ -41,20 +48,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows an empty state when there are no imported packs', (tester) async {
+  testWidgets('shows an empty state when there are no imported packs', (
+    tester,
+  ) async {
     await pumpDialog(tester);
     expect(find.text('No imported packs yet.'), findsOneWidget);
   });
 
-  testWidgets('lists every imported pack by name with its sticker count', (tester) async {
-    await AppState().addImportedPack(ImportedStickerPack(
-      name: 'Cats',
-      stickers: [{'name': 'a.png', 'url': 'mxc://example.org/a'}, {'name': 'b.png', 'url': 'mxc://example.org/b'}],
-    ));
-    await AppState().addImportedPack(ImportedStickerPack(
-      name: 'Dogs',
-      stickers: [{'name': 'c.png', 'url': 'mxc://example.org/c'}],
-    ));
+  testWidgets('lists every imported pack by name with its sticker count', (
+    tester,
+  ) async {
+    await AppState().addImportedPack(
+      ImportedStickerPack(
+        name: 'Cats',
+        stickers: [
+          {'name': 'a.png', 'url': 'mxc://example.org/a'},
+          {'name': 'b.png', 'url': 'mxc://example.org/b'},
+        ],
+      ),
+    );
+    await AppState().addImportedPack(
+      ImportedStickerPack(
+        name: 'Dogs',
+        stickers: [
+          {'name': 'c.png', 'url': 'mxc://example.org/c'},
+        ],
+      ),
+    );
 
     await pumpDialog(tester);
 
@@ -64,13 +84,31 @@ void main() {
     expect(find.text('1 stickers'), findsOneWidget);
   });
 
-  testWidgets('deleting a pack (after confirming) removes it from AppState', (tester) async {
-    await AppState().addImportedPack(ImportedStickerPack(name: 'Cats', stickers: [{'name': 'a.png', 'url': 'mxc://a'}]));
-    await AppState().addImportedPack(ImportedStickerPack(name: 'Dogs', stickers: [{'name': 'b.png', 'url': 'mxc://b'}]));
+  testWidgets('deleting a pack (after confirming) removes it from AppState', (
+    tester,
+  ) async {
+    await AppState().addImportedPack(
+      ImportedStickerPack(
+        name: 'Cats',
+        stickers: [
+          {'name': 'a.png', 'url': 'mxc://a'},
+        ],
+      ),
+    );
+    await AppState().addImportedPack(
+      ImportedStickerPack(
+        name: 'Dogs',
+        stickers: [
+          {'name': 'b.png', 'url': 'mxc://b'},
+        ],
+      ),
+    );
 
     await pumpDialog(tester);
 
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.delete_outline).first);
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.delete_outline).first,
+    );
     await tester.pumpAndSettle();
     // confirmDialog's confirmation dialog.
     expect(find.text('Delete pack?'), findsOneWidget);
@@ -81,12 +119,23 @@ void main() {
     expect(find.text('Cats'), findsNothing);
   });
 
-  testWidgets('cancelling the delete confirmation keeps the pack', (tester) async {
-    await AppState().addImportedPack(ImportedStickerPack(name: 'Cats', stickers: [{'name': 'a.png', 'url': 'mxc://a'}]));
+  testWidgets('cancelling the delete confirmation keeps the pack', (
+    tester,
+  ) async {
+    await AppState().addImportedPack(
+      ImportedStickerPack(
+        name: 'Cats',
+        stickers: [
+          {'name': 'a.png', 'url': 'mxc://a'},
+        ],
+      ),
+    );
 
     await pumpDialog(tester);
 
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.delete_outline).first);
+    await tester.tap(
+      find.widgetWithIcon(IconButton, Icons.delete_outline).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
@@ -94,26 +143,64 @@ void main() {
     expect(AppState().importedPacks.map((p) => p.name), ['Cats']);
   });
 
-  testWidgets('dragging a pack tile reorders the list and persists via AppState', (tester) async {
-    await AppState().addImportedPack(ImportedStickerPack(name: 'Dogs', stickers: [{'name': 'a.png', 'url': 'mxc://a'}]));
-    await AppState().addImportedPack(ImportedStickerPack(name: 'Cats', stickers: [{'name': 'b.png', 'url': 'mxc://b'}]));
-    await AppState().addImportedPack(ImportedStickerPack(name: 'Birds', stickers: [{'name': 'c.png', 'url': 'mxc://c'}]));
-    expect(AppState().importedPacks.map((p) => p.name), ['Dogs', 'Cats', 'Birds']);
+  testWidgets(
+    'dragging a pack tile reorders the list and persists via AppState',
+    (tester) async {
+      await AppState().addImportedPack(
+        ImportedStickerPack(
+          name: 'Dogs',
+          stickers: [
+            {'name': 'a.png', 'url': 'mxc://a'},
+          ],
+        ),
+      );
+      await AppState().addImportedPack(
+        ImportedStickerPack(
+          name: 'Cats',
+          stickers: [
+            {'name': 'b.png', 'url': 'mxc://b'},
+          ],
+        ),
+      );
+      await AppState().addImportedPack(
+        ImportedStickerPack(
+          name: 'Birds',
+          stickers: [
+            {'name': 'c.png', 'url': 'mxc://c'},
+          ],
+        ),
+      );
+      expect(AppState().importedPacks.map((p) => p.name), [
+        'Dogs',
+        'Cats',
+        'Birds',
+      ]);
 
-    await pumpDialog(tester);
+      await pumpDialog(tester);
 
-    // Drag the drag-handle of the first tile ("Dogs") down past the other
-    // two tiles, mirroring how a real long-press-drag reorder works.
-    final handle = find.byIcon(Icons.drag_handle).first;
-    await tester.drag(handle, const Offset(0, 200));
-    await tester.pumpAndSettle();
+      // Drag the drag-handle of the first tile ("Dogs") down past the other
+      // two tiles, mirroring how a real long-press-drag reorder works.
+      final handle = find.byIcon(Icons.drag_handle).first;
+      await tester.drag(handle, const Offset(0, 200));
+      await tester.pumpAndSettle();
 
-    // "Dogs" is no longer first — the exact resulting order depends on
-    // ReorderableListView's own drag mechanics, but the persisted order in
-    // AppState must match whatever the dialog now displays (the actual
-    // "changes persist" requirement), and no pack may be lost.
-    final displayedOrder = tester.widgetList<ListTile>(find.byType(ListTile)).map((t) => (t.title! as Text).data).toList();
-    expect(AppState().importedPacks.map((p) => p.name).toList(), displayedOrder);
-    expect(AppState().importedPacks.map((p) => p.name).toSet(), {'Dogs', 'Cats', 'Birds'});
-  });
+      // "Dogs" is no longer first — the exact resulting order depends on
+      // ReorderableListView's own drag mechanics, but the persisted order in
+      // AppState must match whatever the dialog now displays (the actual
+      // "changes persist" requirement), and no pack may be lost.
+      final displayedOrder = tester
+          .widgetList<ListTile>(find.byType(ListTile))
+          .map((t) => (t.title! as Text).data)
+          .toList();
+      expect(
+        AppState().importedPacks.map((p) => p.name).toList(),
+        displayedOrder,
+      );
+      expect(AppState().importedPacks.map((p) => p.name).toSet(), {
+        'Dogs',
+        'Cats',
+        'Birds',
+      });
+    },
+  );
 }

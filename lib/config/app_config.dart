@@ -43,13 +43,11 @@ abstract class AppConfig {
   // lib/barechat/ui/login.dart's `_ssoLogin`/`_handleSsoCallback`), which
   // needs no separate constant or plugin.
 
-  static const String sourceCodeUrl =
-      'https://github.com/bzdOS/BareChat';
-  static const String supportUrl =
-      'https://github.com/bzdOS/BareChat/issues';
-  static const String changelogUrl = 'https://github.com/bzdOS/BareChat/releases';
-  static const String helpUrl =
-      'https://github.com/bzdOS/BareChat/discussions';
+  static const String sourceCodeUrl = 'https://github.com/bzdOS/BareChat';
+  static const String supportUrl = 'https://github.com/bzdOS/BareChat/issues';
+  static const String changelogUrl =
+      'https://github.com/bzdOS/BareChat/releases';
+  static const String helpUrl = 'https://github.com/bzdOS/BareChat/discussions';
   static const String websiteUrl = 'https://github.com/bzdOS/BareChat';
 
   static const Set<String> defaultReactions = {'👍', '❤️', '😂', '😮', '😢'};

@@ -29,9 +29,9 @@ void main() {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
+            calls.add(call);
+            return null;
+          });
 
       await WindowTheme.apply('dark');
 
@@ -40,31 +40,34 @@ void main() {
       expect(calls.single.arguments, true);
     });
 
-    test('"light" and "system" both invoke setPreferDark(false) on Linux', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      final calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
+    test(
+      '"light" and "system" both invoke setPreferDark(false) on Linux',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        final calls = <MethodCall>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              calls.add(call);
+              return null;
+            });
 
-      await WindowTheme.apply('light');
-      await WindowTheme.apply('system');
+        await WindowTheme.apply('light');
+        await WindowTheme.apply('system');
 
-      expect(calls, hasLength(2));
-      expect(calls[0].arguments, false);
-      expect(calls[1].arguments, false);
-    });
+        expect(calls, hasLength(2));
+        expect(calls[0].arguments, false);
+        expect(calls[1].arguments, false);
+      },
+    );
 
     test('no-ops on non-Linux platforms', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        calls.add(call);
-        return null;
-      });
+            calls.add(call);
+            return null;
+          });
 
       await WindowTheme.apply('dark');
 
@@ -75,8 +78,8 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-        throw PlatformException(code: 'unavailable');
-      });
+            throw PlatformException(code: 'unavailable');
+          });
 
       await expectLater(WindowTheme.apply('dark'), completes);
     });

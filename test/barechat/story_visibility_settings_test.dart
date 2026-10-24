@@ -54,8 +54,11 @@ void main() {
     await AccountManager().load();
   });
 
-  Widget pageUnderTest(StoryViewerBackend backend) =>
-      MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCStoryVisibilitySettings(viewerBackend: backend));
+  Widget pageUnderTest(StoryViewerBackend backend) => MaterialApp(
+    localizationsDelegates: L10n.localizationsDelegates,
+    supportedLocales: L10n.supportedLocales,
+    home: BCStoryVisibilitySettings(viewerBackend: backend),
+  );
 
   // covers: REQ-MISC-018
   group('REQ-MISC-018: who can view my story', () {
@@ -243,7 +246,10 @@ void main() {
             find.textContaining('1 bridged/bot account can currently see'),
             findsOneWidget,
           );
-          expect(find.widgetWithText(TextButton, 'Exclude all'), findsOneWidget);
+          expect(
+            find.widgetWithText(TextButton, 'Exclude all'),
+            findsOneWidget,
+          );
 
           // Per-viewer badge: one smart_toy icon for the bridged viewer's
           // row, none contributed by the normal viewer's row.
@@ -258,10 +264,7 @@ void main() {
           // Both viewers are still listed — flagging is not the same as
           // removing.
           expect(find.text('@dave:example.org'), findsOneWidget);
-          expect(
-            find.text('@_telegram_12345:example.com'),
-            findsOneWidget,
-          );
+          expect(find.text('@_telegram_12345:example.com'), findsOneWidget);
         },
       );
 
@@ -407,7 +410,11 @@ void main() {
 
           // Navigate away so BCStoryVisibilitySettings is disposed.
           await tester.pumpWidget(
-            const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: Scaffold(body: Text('elsewhere'))),
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: Scaffold(body: Text('elsewhere')),
+            ),
           );
           await tester.pumpAndSettle();
 
@@ -429,32 +436,36 @@ void main() {
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('a mixed list of long-named and bridged viewers renders '
-            'with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'a mixed list of long-named and bridged viewers renders '
+          'with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          final backend = _FakeStoryViewerBackend();
-          backend.viewers.addAll([
-            {
-              'user_id': '@alice:example.org',
-              'display_name': 'A Genuinely Very Long Display Name Number 1',
-              'avatar_url': '',
-            },
-            {
-              'user_id': '@_telegram_12345:example.org',
-              'display_name': 'A Genuinely Very Long Bridged Display Name Number 2',
-              'avatar_url': '',
-            },
-          ]);
+            final backend = _FakeStoryViewerBackend();
+            backend.viewers.addAll([
+              {
+                'user_id': '@alice:example.org',
+                'display_name': 'A Genuinely Very Long Display Name Number 1',
+                'avatar_url': '',
+              },
+              {
+                'user_id': '@_telegram_12345:example.org',
+                'display_name':
+                    'A Genuinely Very Long Bridged Display Name Number 2',
+                'avatar_url': '',
+              },
+            ]);
 
-          await tester.pumpWidget(pageUnderTest(backend));
-          await tester.pumpAndSettle();
+            await tester.pumpWidget(pageUnderTest(backend));
+            await tester.pumpAndSettle();
 
-          expect(tester.takeException(), isNull);
-        });
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
   });

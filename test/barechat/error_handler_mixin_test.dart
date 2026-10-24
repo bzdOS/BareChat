@@ -38,32 +38,36 @@ class _HostState extends State<_Host> with ErrorHandler<_Host> {
   /// Same shape as chat_list.dart's account-switch onTap: a Future that
   /// may fail, routed through catchError(showError)/whenComplete(refresh).
   void runSwitch(Future<void> Function() switchTo) {
-    switchTo().catchError((Object e) {
-      showError(e, label: 'Could not switch account');
-    }).whenComplete(() {
-      if (mounted) setState(() => refreshed = true);
-    });
+    switchTo()
+        .catchError((Object e) {
+          showError(e, label: 'Could not switch account');
+        })
+        .whenComplete(() {
+          if (mounted) setState(() => refreshed = true);
+        });
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Column(
-          children: [
-            ElevatedButton(
-              onPressed: () => runSwitch(() async {}),
-              child: const Text('ok'),
-            ),
-            ElevatedButton(
-              onPressed: () => runSwitch(() async => throw Exception('boom')),
-              child: const Text('fail'),
-            ),
-          ],
+    body: Column(
+      children: [
+        ElevatedButton(
+          onPressed: () => runSwitch(() async {}),
+          child: const Text('ok'),
         ),
-      );
+        ElevatedButton(
+          onPressed: () => runSwitch(() async => throw Exception('boom')),
+          child: const Text('fail'),
+        ),
+      ],
+    ),
+  );
 }
 
 void main() {
-  testWidgets('a successful switch shows no snackbar and still refreshes', (tester) async {
+  testWidgets('a successful switch shows no snackbar and still refreshes', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: _Host()));
 
     await tester.tap(find.text('ok'));
@@ -76,7 +80,9 @@ void main() {
   });
 
   testWidgets('a failed switch shows a labeled snackbar with the error, '
-      'and still refreshes afterward (not left frozen on failure)', (tester) async {
+      'and still refreshes afterward (not left frozen on failure)', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: _Host()));
 
     await tester.tap(find.text('fail'));
@@ -85,12 +91,20 @@ void main() {
 
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.textContaining('Could not switch account'), findsOneWidget);
-    expect(find.textContaining('boom'), findsOneWidget,
-        reason: 'the underlying exception text should still be visible, not just the label');
+    expect(
+      find.textContaining('boom'),
+      findsOneWidget,
+      reason:
+          'the underlying exception text should still be visible, not just the label',
+    );
 
     final state = tester.state<_HostState>(find.byType(_Host));
-    expect(state.refreshed, isTrue,
-        reason: 'whenComplete must still run on failure — chat_list.dart\'s '
-            '_refresh() should not be skipped just because switchTo failed');
+    expect(
+      state.refreshed,
+      isTrue,
+      reason:
+          'whenComplete must still run on failure — chat_list.dart\'s '
+          '_refresh() should not be skipped just because switchTo failed',
+    );
   });
 }

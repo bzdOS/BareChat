@@ -9,4 +9,5 @@
 /// macOS/Windows and the no-op stub only on web — where AppSettings.init's
 /// existing `kIsWeb` branch already reads config.json a different way (a
 /// relative HTTP GET, since there's no local filesystem to read on web).
-export 'config_file_reader_stub.dart' if (dart.library.io) 'config_file_reader_io.dart';
+export 'config_file_reader_stub.dart'
+    if (dart.library.io) 'config_file_reader_io.dart';

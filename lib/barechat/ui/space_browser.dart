@@ -9,7 +9,8 @@
 import 'dart:convert';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/domain/room_store.dart' show aggregatedHasUnread, aggregatedNotificationCount;
+import 'package:barechat/barechat/domain/room_store.dart'
+    show aggregatedHasUnread, aggregatedNotificationCount;
 import 'package:barechat/barechat/domain/space_usecase.dart';
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
@@ -26,7 +27,8 @@ class BCSpaceBrowser extends StatefulWidget {
   State<BCSpaceBrowser> createState() => _BCSpaceBrowserState();
 }
 
-class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpaceBrowser> {
+class _BCSpaceBrowserState extends State<BCSpaceBrowser>
+    with ErrorHandler<BCSpaceBrowser> {
   final BareChatBackend _backend = BareChatBackend();
   List<BCSpaceChild> _children = [];
   final Map<String, String> _roomNames = {};
@@ -58,7 +60,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final children = await _backend.getSpaceChildren(widget.spaceId);
       final members = await _backend.getMembers(widget.spaceId);
@@ -96,19 +101,29 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
       });
     } catch (e) {
       if (!mounted) return;
-      setState(() { _loading = false; _error = e.toString(); });
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
     }
   }
 
   Future<void> _joinAll() async {
     final l10n = L10n.of(context);
     final rooms = _backend.rooms;
-    final unjoined = _children.map((c) => c.roomId).where((id) => !rooms.any((r) => r.id == id)).toList();
+    final unjoined = _children
+        .map((c) => c.roomId)
+        .where((id) => !rooms.any((r) => r.id == id))
+        .toList();
     if (unjoined.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.allRoomsAlreadyJoined)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.allRoomsAlreadyJoined)));
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.joiningRoomsProgress(unjoined.length))));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.joiningRoomsProgress(unjoined.length))),
+    );
     var failedCount = 0;
     for (final id in unjoined) {
       try {
@@ -122,11 +137,18 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
     // Previously this always said "Joined" even when some (or all) of the
     // joins above failed — the user had no way to tell a partial failure
     // from real success.
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-      failedCount == 0
-          ? l10n.joined
-          : l10n.joinedSomeRoomsFailedMessage(unjoined.length - failedCount, unjoined.length),
-    )));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failedCount == 0
+              ? l10n.joined
+              : l10n.joinedSomeRoomsFailedMessage(
+                  unjoined.length - failedCount,
+                  unjoined.length,
+                ),
+        ),
+      ),
+    );
     _load();
   }
 
@@ -137,35 +159,65 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
   Future<void> _addRoom() async {
     final l10n = L10n.of(context);
     final childIds = _children.map((c) => c.roomId).toSet();
-    final candidates = _backend.rooms.where((r) =>
-      r.id != widget.spaceId &&
-      !childIds.contains(r.id) &&
-      r.membership == BCMembership.join
-    ).toList();
+    final candidates = _backend.rooms
+        .where(
+          (r) =>
+              r.id != widget.spaceId &&
+              !childIds.contains(r.id) &&
+              r.membership == BCMembership.join,
+        )
+        .toList();
     if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.noOtherRoomsAvailableToAdd)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.noOtherRoomsAvailableToAdd)));
       return;
     }
     final picked = await showDialog<BCRoom>(
       context: context,
       builder: (ctx) => SimpleDialog(
         title: Text(l10n.addToSpace),
-        children: candidates.map((r) => SimpleDialogOption(
-          onPressed: () => Navigator.pop(ctx, r),
-          child: Row(children: [
-            BCAvatar(avatarUrl: r.avatarUrl, name: r.name, radius: 14, resolveMxc: _backend.resolveMxc),
-            const SizedBox(width: 12),
-            Expanded(child: Text(r.displayName, overflow: TextOverflow.ellipsis)),
-            if (r.isSpace) Padding(padding: const EdgeInsets.only(left: 4), child: Text(l10n.space, style: const TextStyle(fontSize: 11))),
-          ]),
-        )).toList(),
+        children: candidates
+            .map(
+              (r) => SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, r),
+                child: Row(
+                  children: [
+                    BCAvatar(
+                      avatarUrl: r.avatarUrl,
+                      name: r.name,
+                      radius: 14,
+                      resolveMxc: _backend.resolveMxc,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        r.displayName,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (r.isSpace)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          l10n.space,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            )
+            .toList(),
       ),
     );
     if (picked == null) return;
     try {
       await _backend.addSpaceChild(widget.spaceId, picked.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.addedToSpace(picked.displayName))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.addedToSpace(picked.displayName))),
+      );
       _load();
     } catch (e) {
       if (mounted) showError(e);
@@ -175,10 +227,11 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
   /// REQ-ROOM-002: create a new sub-space and immediately nest it under
   /// this one.
   Future<void> _createSubSpace() async {
-    final result = await showDialog<({String name, String topic, List<String> invites})>(
-      context: context,
-      builder: (ctx) => const BCCreateSpaceDialog(),
-    );
+    final result =
+        await showDialog<({String name, String topic, List<String> invites})>(
+          context: context,
+          builder: (ctx) => const BCCreateSpaceDialog(),
+        );
     if (result == null) return;
     try {
       final subSpaceId = await _backend.createSpace(
@@ -189,7 +242,9 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
       if (subSpaceId == null) return;
       await _backend.addSpaceChild(widget.spaceId, subSpaceId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).subSpaceCreated(result.name))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).subSpaceCreated(result.name))),
+      );
       _load();
     } catch (e) {
       if (mounted) showError(e);
@@ -202,10 +257,11 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
   /// button itself is hidden otherwise, and the Rust side will reject the
   /// state-event write with a permission error regardless).
   Future<void> _createRoomInSpace() async {
-    final result = await showDialog<({String name, String topic, List<String> invites})>(
-      context: context,
-      builder: (ctx) => const BCCreateRoomDialog(),
-    );
+    final result =
+        await showDialog<({String name, String topic, List<String> invites})>(
+          context: context,
+          builder: (ctx) => const BCCreateRoomDialog(),
+        );
     if (result == null) return;
     try {
       final roomId = await _backend.createRoom(
@@ -216,7 +272,11 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
       if (roomId == null) return;
       await _backend.addSpaceChild(widget.spaceId, roomId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).roomCreatedInSpace(result.name))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context).roomCreatedInSpace(result.name)),
+        ),
+      );
       _load();
     } catch (e) {
       if (mounted) showError(e);
@@ -238,7 +298,9 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
     try {
       await _backend.removeSpaceChild(widget.spaceId, child.roomId);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.removedFromSpace)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.removedFromSpace)));
       _load();
     } catch (e) {
       if (mounted) showError(e);
@@ -248,7 +310,12 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
   /// REQ-ROOM-013: toggle whether a room is "suggested" within the space.
   Future<void> _toggleSuggested(BCSpaceChild child) async {
     try {
-      await _backend.addSpaceChild(widget.spaceId, child.roomId, suggested: !child.suggested, order: child.order);
+      await _backend.addSpaceChild(
+        widget.spaceId,
+        child.roomId,
+        suggested: !child.suggested,
+        order: child.order,
+      );
       _load();
     } catch (e) {
       if (mounted) showError(e);
@@ -262,26 +329,23 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
     final rooms = _backend.rooms;
     final query = _query.trim().toLowerCase();
     final childById = {for (final c in _children) c.roomId: c};
-    final joinedChildren = rooms
-        .where((r) => childById.containsKey(r.id))
-        .where((r) {
+    final joinedChildren =
+        rooms.where((r) => childById.containsKey(r.id)).where((r) {
           if (query.isEmpty) return true;
           final name = r.displayName.toLowerCase();
           return name.contains(query) || r.id.toLowerCase().contains(query);
-        })
-        .toList()
-      ..sort((a, b) {
-        // Suggested rooms first, then by the m.space.child `order` field.
-        final aSug = childById[a.id]!.suggested ? 0 : 1;
-        final bSug = childById[b.id]!.suggested ? 0 : 1;
-        if (aSug != bSug) return aSug - bSug;
-        final ao = childById[a.id]!.order;
-        final bo = childById[b.id]!.order;
-        if (ao != null && bo != null) return ao.compareTo(bo);
-        if (ao != null) return -1;
-        if (bo != null) return 1;
-        return 0;
-      });
+        }).toList()..sort((a, b) {
+          // Suggested rooms first, then by the m.space.child `order` field.
+          final aSug = childById[a.id]!.suggested ? 0 : 1;
+          final bSug = childById[b.id]!.suggested ? 0 : 1;
+          if (aSug != bSug) return aSug - bSug;
+          final ao = childById[a.id]!.order;
+          final bo = childById[b.id]!.order;
+          if (ao != null && bo != null) return ao.compareTo(bo);
+          if (ao != null) return -1;
+          if (bo != null) return 1;
+          return 0;
+        });
     final unjoined = _children
         .map((c) => c.roomId)
         .where((id) => !rooms.any((r) => r.id == id))
@@ -290,11 +354,15 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
           return (_roomNames[id] ?? id).toLowerCase().contains(query);
         })
         .toList();
-    final noMatch = query.isNotEmpty && joinedChildren.isEmpty && unjoined.isEmpty;
+    final noMatch =
+        query.isNotEmpty && joinedChildren.isEmpty && unjoined.isEmpty;
 
     final spaceRoom = rooms.where((r) => r.id == widget.spaceId).firstOrNull;
-    final unreadTotal = spaceRoom != null ? aggregatedNotificationCount(spaceRoom, rooms) : 0;
-    final hasUnread = spaceRoom != null && aggregatedHasUnread(spaceRoom, rooms);
+    final unreadTotal = spaceRoom != null
+        ? aggregatedNotificationCount(spaceRoom, rooms)
+        : 0;
+    final hasUnread =
+        spaceRoom != null && aggregatedHasUnread(spaceRoom, rooms);
 
     // REQ-ROOM-011: the space's own name is the primary title line (with an
     // overflow guard, since a long space name must never distort the
@@ -318,44 +386,54 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
         Text(
           _children.isEmpty
               ? l10n.spaceContents
-              : l10n.spaceContentsCount(joinedChildren.length, _children.length),
+              : l10n.spaceContentsCount(
+                  joinedChildren.length,
+                  _children.length,
+                ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w400, color: theme.colorScheme.onSurfaceVariant),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
 
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Row(
-          children: [
-            Tooltip(
-              message: l10n.spaceAvatarTooltip,
-              child: BCAvatar(
-                avatarUrl: spaceRoom?.avatarUrl,
-                name: spaceRoom?.name,
-                radius: 14,
-                resolveMxc: _backend.resolveMxc,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(child: titleText),
-            // REQ-ROOM-007: the space's aggregated unread count, visible from
-            // inside its own browser too (not just the chat list row).
-            if (unreadTotal > 0 || hasUnread) ...[
-              const SizedBox(width: 8),
+        title: Semantics(
+          header: true,
+          child: Row(
+            children: [
               Tooltip(
-                message: l10n.unreadMessagesInSpaceTooltip,
-                child: Badge(
-                  label: unreadTotal > 0 ? Text('$unreadTotal') : null,
-                  isLabelVisible: unreadTotal > 0,
-                  child: const Icon(Icons.mark_email_unread, size: 16),
+                message: l10n.spaceAvatarTooltip,
+                child: BCAvatar(
+                  avatarUrl: spaceRoom?.avatarUrl,
+                  name: spaceRoom?.name,
+                  radius: 14,
+                  resolveMxc: _backend.resolveMxc,
                 ),
               ),
+              const SizedBox(width: 8),
+              Flexible(child: titleText),
+              // REQ-ROOM-007: the space's aggregated unread count, visible from
+              // inside its own browser too (not just the chat list row).
+              if (unreadTotal > 0 || hasUnread) ...[
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: l10n.unreadMessagesInSpaceTooltip,
+                  child: Badge(
+                    label: unreadTotal > 0 ? Text('$unreadTotal') : null,
+                    isLabelVisible: unreadTotal > 0,
+                    child: const Icon(Icons.mark_email_unread, size: 16),
+                  ),
+                ),
+              ],
             ],
-          ],
-        )),
+          ),
+        ),
         actions: [
           if (_canManage) ...[
             IconButton(
@@ -396,7 +474,10 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
                 alignment: Alignment.centerLeft,
                 child: Text(
                   l10n.onlyModsCanManageSpaceRooms,
-                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -417,57 +498,88 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(l10n.errorWithMessage(_error!), style: TextStyle(color: theme.colorScheme.error)),
-                            const SizedBox(height: 12),
-                            FilledButton.tonal(
-                              onPressed: _load,
-                              child: Text(l10n.retry),
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.errorWithMessage(_error!),
+                          style: TextStyle(color: theme.colorScheme.error),
                         ),
-                      )
-                    : _children.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.folder_open, size: 48),
-                                const SizedBox(height: 12),
-                                Text(l10n.spaceIsEmpty, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                                const SizedBox(height: 4),
-                                Text(l10n.addRoomsToSpaceToSeeThemHere),
-                                if (_canManage) ...[
-                                  const SizedBox(height: 16),
-                                  FilledButton.tonal(onPressed: _addRoom, child: Text(l10n.addARoom)),
-                                ],
-                              ],
-                            ),
-                          )
-                        : noMatch
-                            ? Center(child: Text(l10n.noRoomsMatch))
-                            : ListView(children: [
+                        const SizedBox(height: 12),
+                        FilledButton.tonal(
+                          onPressed: _load,
+                          child: Text(l10n.retry),
+                        ),
+                      ],
+                    ),
+                  )
+                : _children.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.folder_open, size: 48),
+                        const SizedBox(height: 12),
+                        Text(
+                          l10n.spaceIsEmpty,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(l10n.addRoomsToSpaceToSeeThemHere),
+                        if (_canManage) ...[
+                          const SizedBox(height: 16),
+                          FilledButton.tonal(
+                            onPressed: _addRoom,
+                            child: Text(l10n.addARoom),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : noMatch
+                ? Center(child: Text(l10n.noRoomsMatch))
+                : ListView(
+                    children: [
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: Text(l10n.roomsInThisSpace, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
+                        child: Text(
+                          l10n.roomsInThisSpace,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                       ),
                       if (joinedChildren.isNotEmpty) ...[
                         InkWell(
-                          onTap: () => setState(() => _collapsedJoined = !_collapsedJoined),
+                          onTap: () => setState(
+                            () => _collapsedJoined = !_collapsedJoined,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                             child: Row(
                               children: [
                                 Icon(
-                                  _collapsedJoined ? Icons.expand_more : Icons.expand_less,
+                                  _collapsedJoined
+                                      ? Icons.expand_more
+                                      : Icons.expand_less,
                                   size: 16,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 4),
-                                Text(l10n.joined, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
+                                Text(
+                                  l10n.joined,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -475,81 +587,149 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
                         if (!_collapsedJoined)
                           ...joinedChildren.map((r) {
                             final child = childById[r.id]!;
-                            final restricted = r.joinRule == 'restricted' || r.joinRule == 'knock_restricted';
-                            final childUnread = r.isSpace ? aggregatedNotificationCount(r, rooms) : r.notificationCount;
+                            final restricted =
+                                r.joinRule == 'restricted' ||
+                                r.joinRule == 'knock_restricted';
+                            final childUnread = r.isSpace
+                                ? aggregatedNotificationCount(r, rooms)
+                                : r.notificationCount;
                             return Tooltip(
-                              message: r.isSpace ? l10n.openThisSubSpace : l10n.openThisRoom,
+                              message: r.isSpace
+                                  ? l10n.openThisSubSpace
+                                  : l10n.openThisRoom,
                               child: ListTile(
                                 leading: BCAvatar(
                                   avatarUrl: r.avatarUrl,
                                   name: r.name,
                                   resolveMxc: _backend.resolveMxc,
                                 ),
-                                title: Row(children: [
-                                  Flexible(child: Text(r.displayName, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                                  if (child.suggested) ...[
-                                    const SizedBox(width: 6),
-                                    Tooltip(
-                                      message: l10n.suggestedByAdminTooltip,
-                                      child: const Icon(Icons.star, size: 14, color: Colors.amber),
-                                    ),
-                                  ],
-                                  if (restricted) ...[
-                                    const SizedBox(width: 6),
-                                    Tooltip(
-                                      message: l10n.requiresSpaceMembershipTooltip,
-                                      child: Icon(Icons.shield_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                                    ),
-                                  ],
-                                ]),
-                                subtitle: Row(children: [
-                                  if (r.isSpace) Text(l10n.space) else const SizedBox.shrink(),
-                                  if (childUnread > 0) Padding(
-                                    padding: const EdgeInsets.only(left: 6),
-                                    child: Text(l10n.unreadCountLabel(childUnread), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                                  ),
-                                ]),
-                                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (_canManage) ...[
-                                    Tooltip(
-                                      message: child.suggested ? l10n.unsuggestTooltip : l10n.markAsSuggestedTooltip,
-                                      child: IconButton(
-                                        icon: Icon(child.suggested ? Icons.star : Icons.star_border, size: 18),
-                                        onPressed: () => _toggleSuggested(child),
+                                title: Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        r.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    Tooltip(
-                                      message: l10n.removeFromSpace,
-                                      child: IconButton(
-                                        icon: const Icon(Icons.remove_circle_outline, size: 18),
-                                        onPressed: () => _removeChild(child, r.trustedName),
+                                    if (child.suggested) ...[
+                                      const SizedBox(width: 6),
+                                      Tooltip(
+                                        message: l10n.suggestedByAdminTooltip,
+                                        child: const Icon(
+                                          Icons.star,
+                                          size: 14,
+                                          color: Colors.amber,
+                                        ),
                                       ),
-                                    ),
+                                    ],
+                                    if (restricted) ...[
+                                      const SizedBox(width: 6),
+                                      Tooltip(
+                                        message:
+                                            l10n.requiresSpaceMembershipTooltip,
+                                        child: Icon(
+                                          Icons.shield_outlined,
+                                          size: 14,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ],
-                                  const Icon(Icons.chevron_right),
-                                ]),
+                                ),
+                                subtitle: Row(
+                                  children: [
+                                    if (r.isSpace)
+                                      Text(l10n.space)
+                                    else
+                                      const SizedBox.shrink(),
+                                    if (childUnread > 0)
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 6),
+                                        child: Text(
+                                          l10n.unreadCountLabel(childUnread),
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (_canManage) ...[
+                                      Tooltip(
+                                        message: child.suggested
+                                            ? l10n.unsuggestTooltip
+                                            : l10n.markAsSuggestedTooltip,
+                                        child: IconButton(
+                                          icon: Icon(
+                                            child.suggested
+                                                ? Icons.star
+                                                : Icons.star_border,
+                                            size: 18,
+                                          ),
+                                          onPressed: () =>
+                                              _toggleSuggested(child),
+                                        ),
+                                      ),
+                                      Tooltip(
+                                        message: l10n.removeFromSpace,
+                                        child: IconButton(
+                                          icon: const Icon(
+                                            Icons.remove_circle_outline,
+                                            size: 18,
+                                          ),
+                                          onPressed: () => _removeChild(
+                                            child,
+                                            r.trustedName,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                    const Icon(Icons.chevron_right),
+                                  ],
+                                ),
                                 onTap: () => r.isSpace
                                     ? context.push('/bc/spaces/${r.id}')
                                     : context.go(
-                                        '/bc/rooms/${Uri.encodeComponent(r.id)}'),
+                                        '/bc/rooms/${Uri.encodeComponent(r.id)}',
+                                      ),
                               ),
                             );
                           }),
                       ],
                       if (unjoined.isNotEmpty) ...[
                         InkWell(
-                          onTap: () => setState(() => _collapsedUnjoined = !_collapsedUnjoined),
+                          onTap: () => setState(
+                            () => _collapsedUnjoined = !_collapsedUnjoined,
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                             child: Row(
                               children: [
                                 Icon(
-                                  _collapsedUnjoined ? Icons.expand_more : Icons.expand_less,
+                                  _collapsedUnjoined
+                                      ? Icons.expand_more
+                                      : Icons.expand_less,
                                   size: 16,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                                 const SizedBox(width: 4),
-                                Text(l10n.notJoined, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
+                                Text(
+                                  l10n.notJoined,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -558,49 +738,96 @@ class _BCSpaceBrowserState extends State<BCSpaceBrowser> with ErrorHandler<BCSpa
                           ...unjoined.map((id) {
                             final child = childById[id]!;
                             return ListTile(
-                              leading: const CircleAvatar(child: Icon(Icons.lock_outline, size: 18)),
-                              title: Row(children: [
-                                Flexible(child: Text(_roomNames[id] ?? id, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                                if (child.suggested) ...[
-                                  const SizedBox(width: 6),
-                                  Tooltip(message: l10n.suggestedByAdminTooltip, child: const Icon(Icons.star, size: 14, color: Colors.amber)),
-                                ],
-                              ]),
-                              subtitle: Text(l10n.joinToChat, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                                if (_canManage)
-                                  Tooltip(
-                                    message: l10n.removeFromSpace,
-                                    child: IconButton(
-                                      icon: const Icon(Icons.remove_circle_outline, size: 18),
-                                      onPressed: () => _removeChild(child, _roomNames[id]),
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.lock_outline, size: 18),
+                              ),
+                              title: Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      _roomNames[id] ?? id,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                IconButton(
-                                  icon: const Icon(Icons.add_circle_outline),
-                                  tooltip: l10n.join,
-                                  onPressed: () async {
-                                    try {
-                                      await _backend.joinRoom(id);
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(l10n.joined)));
-                                        _load();
-                                      }
-                                    } catch (e) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(content: Text(l10n.joinFailedMessage(e.toString()))));
-                                      }
-                                    }
-                                  },
+                                  if (child.suggested) ...[
+                                    const SizedBox(width: 6),
+                                    Tooltip(
+                                      message: l10n.suggestedByAdminTooltip,
+                                      child: const Icon(
+                                        Icons.star,
+                                        size: 14,
+                                        color: Colors.amber,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              subtitle: Text(
+                                l10n.joinToChat,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
-                              ]),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (_canManage)
+                                    Tooltip(
+                                      message: l10n.removeFromSpace,
+                                      child: IconButton(
+                                        icon: const Icon(
+                                          Icons.remove_circle_outline,
+                                          size: 18,
+                                        ),
+                                        onPressed: () =>
+                                            _removeChild(child, _roomNames[id]),
+                                      ),
+                                    ),
+                                  IconButton(
+                                    icon: const Icon(Icons.add_circle_outline),
+                                    tooltip: l10n.join,
+                                    onPressed: () async {
+                                      try {
+                                        await _backend.joinRoom(id);
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(
+                                            this.context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(l10n.joined),
+                                            ),
+                                          );
+                                          _load();
+                                        }
+                                      } catch (e) {
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(
+                                            this.context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                l10n.joinFailedMessage(
+                                                  e.toString(),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
                             );
                           }),
                       ],
-                    ]),
-            ),
-          ],
-        ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

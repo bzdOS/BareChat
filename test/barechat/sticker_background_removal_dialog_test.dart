@@ -15,20 +15,25 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   Future<bool?> pumpAndOpen(WidgetTester tester) async {
     bool? result;
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              result = await showDialog<bool>(context: context, builder: (_) => const BCBackgroundRemovalDialog());
-            },
-            child: const Text('open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const BCBackgroundRemovalDialog(),
+                );
+              },
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     // Nonzero-duration pump: L10n's generated delegate uses deferred
     // (`loadLibrary()`) per-locale imports, whose completion is
     // timer-based — a bare frame never lets that timer fire, so nothing
@@ -55,20 +60,25 @@ void main() {
 
   testWidgets('tapping Skip resolves false, not true', (tester) async {
     late bool? resolved;
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              resolved = await showDialog<bool>(context: context, builder: (_) => const BCBackgroundRemovalDialog());
-            },
-            child: const Text('open'),
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                resolved = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const BCBackgroundRemovalDialog(),
+                );
+              },
+              child: const Text('open'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     // Nonzero-duration pump: L10n's generated delegate uses deferred
     // (`loadLibrary()`) per-locale imports, whose completion is
     // timer-based — a bare frame never lets that timer fire, so nothing
@@ -81,31 +91,39 @@ void main() {
     expect(resolved, false);
   });
 
-  testWidgets('tapping Remove backgrounds resolves exactly true (not just non-null)', (tester) async {
-    bool? resolved;
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              resolved = await showDialog<bool>(context: context, builder: (_) => const BCBackgroundRemovalDialog());
-            },
-            child: const Text('open'),
+  testWidgets(
+    'tapping Remove backgrounds resolves exactly true (not just non-null)',
+    (tester) async {
+      bool? resolved;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  resolved = await showDialog<bool>(
+                    context: context,
+                    builder: (_) => const BCBackgroundRemovalDialog(),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
           ),
         ),
-      ),
-    ));
-    // Nonzero-duration pump: L10n's generated delegate uses deferred
-    // (`loadLibrary()`) per-locale imports, whose completion is
-    // timer-based — a bare frame never lets that timer fire, so nothing
-    // under `Localizations` (including this "open" button) mounts yet.
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove backgrounds'));
-    await tester.pumpAndSettle();
-    expect(resolved, true);
-  });
+      );
+      // Nonzero-duration pump: L10n's generated delegate uses deferred
+      // (`loadLibrary()`) per-locale imports, whose completion is
+      // timer-based — a bare frame never lets that timer fire, so nothing
+      // under `Localizations` (including this "open" button) mounts yet.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove backgrounds'));
+      await tester.pumpAndSettle();
+      expect(resolved, true);
+    },
+  );
 }

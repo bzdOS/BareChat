@@ -37,14 +37,15 @@ void main() {
     (tester) async {
       final routes = <String, WidgetBuilder>{
         '/': (context) => Material(
-              child: Center(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pushNamed('/room'),
-                  child: const Text('room list'),
-                ),
-              ),
+          child: Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pushNamed('/room'),
+              child: const Text('room list'),
             ),
-        '/room': (context) => const Material(child: Center(child: Text('room detail'))),
+          ),
+        ),
+        '/room': (context) =>
+            const Material(child: Center(child: Text('room detail'))),
       };
 
       await tester.pumpWidget(
@@ -92,14 +93,15 @@ void main() {
       // popping the screen.
       final routes = <String, WidgetBuilder>{
         '/': (context) => Material(
-              child: Center(
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).pushNamed('/room'),
-                  child: const Text('room list'),
-                ),
-              ),
+          child: Center(
+            child: TextButton(
+              onPressed: () => Navigator.of(context).pushNamed('/room'),
+              child: const Text('room list'),
             ),
-        '/room': (context) => const Material(child: Center(child: Text('room detail'))),
+          ),
+        ),
+        '/room': (context) =>
+            const Material(child: Center(child: Text('room detail'))),
       };
 
       await tester.pumpWidget(

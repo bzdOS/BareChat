@@ -33,12 +33,15 @@ import 'package:gtk/gtk.dart';
     final path = uri.path;
     if (path.isNotEmpty) {
       return (
-        roomId: Uri.decodeComponent(path.startsWith('/') ? path.substring(1) : path),
+        roomId: Uri.decodeComponent(
+          path.startsWith('/') ? path.substring(1) : path,
+        ),
         eventId: null,
       );
     }
   }
-  if (uri.scheme == 'matrix' || (uri.scheme == 'https' && uri.host == 'matrix.to')) {
+  if (uri.scheme == 'matrix' ||
+      (uri.scheme == 'https' && uri.host == 'matrix.to')) {
     // matrix.to/#/<roomId> or matrix:<roomId> forms
     final frag = uri.fragment;
     if (frag.startsWith('/')) {
@@ -104,7 +107,8 @@ class DeepLinkHandler {
   final _ssoCallbackController = StreamController<Uri>.broadcast();
   Stream<Uri> get ssoCallbacks => _ssoCallbackController.stream;
 
-  bool _isSsoCallback(Uri uri) => uri.scheme == 'im.barechat' && uri.host == 'login-callback';
+  bool _isSsoCallback(Uri uri) =>
+      uri.scheme == 'im.barechat' && uri.host == 'login-callback';
 
   /// Call after the main app (App/GoRouter) is mounted. Honors a room id
   /// captured before login, then keeps listening for new links.
@@ -133,18 +137,21 @@ class DeepLinkHandler {
     // `g_application_activate()` or `g_application_open()`, never falling
     // through to GIO's default "command-line" signal machinery), so no
     // real capability is lost by superseding it.
-    _sub = _appLinks.uriLinkStream.listen((uri) {
-      // This is also where a deep link forwarded from a second
-      // `fluffychat.exe` launch (windows/runner/main.cpp's SendAppLink call,
-      // via app_links_plugin.dll's WM_COPYDATA handling) surfaces once it
-      // reaches Dart — [_forwardLiveUri]'s own BARECHAT_DEBUG_OPEN_DART print
-      // below is what proved that live during REQ-PLAT-006 Windows
-      // verification, superseding an earlier draft of that print that lived
-      // inline here before this method was extracted.
-      _forwardLiveUri(uri, navigate);
-    }, onError: (Object e) {
-      // Ignore malformed links.
-    });
+    _sub = _appLinks.uriLinkStream.listen(
+      (uri) {
+        // This is also where a deep link forwarded from a second
+        // `fluffychat.exe` launch (windows/runner/main.cpp's SendAppLink call,
+        // via app_links_plugin.dll's WM_COPYDATA handling) surfaces once it
+        // reaches Dart — [_forwardLiveUri]'s own BARECHAT_DEBUG_OPEN_DART print
+        // below is what proved that live during REQ-PLAT-006 Windows
+        // verification, superseding an earlier draft of that print that lived
+        // inline here before this method was extracted.
+        _forwardLiveUri(uri, navigate);
+      },
+      onError: (Object e) {
+        // Ignore malformed links.
+      },
+    );
 
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux) {
       _gtkNotifier = GtkApplicationNotifier()
@@ -158,27 +165,35 @@ class DeepLinkHandler {
           // listener for it fire" the same way this pass needed to.
           if (Platform.environment['BARECHAT_DEBUG_OPEN'] != null) {
             // ignore: avoid_print
-            print('BARECHAT_DEBUG_OPEN_DART: gtk open listener received ${files.first}'
-                '${uri == null ? ' (unparseable as a Uri)' : ''}');
+            print(
+              'BARECHAT_DEBUG_OPEN_DART: gtk open listener received ${files.first}'
+              '${uri == null ? ' (unparseable as a Uri)' : ''}',
+            );
           }
           if (uri != null) _forwardLiveUri(uri, navigate);
         });
     }
 
     if (!_navigating) {
-      _appLinks.getInitialLink().then((uri) {
-        if (uri != null && _isSsoCallback(uri)) { _ssoCallbackController.add(uri); return; }
-        final target = uri == null ? null : targetFromUri(uri);
-        if (target == null) return;
-        if (!_navigating && _isLoggedIn) {
-          navigate(target.roomId, target.eventId);
-        } else {
-          _pendingRoomId = target.roomId;
-          _pendingEventId = target.eventId;
-        }
-      }).catchError((Object e) {
-        debugPrint('DeepLinkHandler: getInitialLink failed: $e');
-      });
+      _appLinks
+          .getInitialLink()
+          .then((uri) {
+            if (uri != null && _isSsoCallback(uri)) {
+              _ssoCallbackController.add(uri);
+              return;
+            }
+            final target = uri == null ? null : targetFromUri(uri);
+            if (target == null) return;
+            if (!_navigating && _isLoggedIn) {
+              navigate(target.roomId, target.eventId);
+            } else {
+              _pendingRoomId = target.roomId;
+              _pendingEventId = target.eventId;
+            }
+          })
+          .catchError((Object e) {
+            debugPrint('DeepLinkHandler: getInitialLink failed: $e');
+          });
     }
   }
 
@@ -189,13 +204,21 @@ class DeepLinkHandler {
   /// "not logged in yet" pending case to handle here; navigate immediately,
   /// same as this app already did for `uriLinkStream` before the Linux path
   /// existed.
-  void _forwardLiveUri(Uri uri, void Function(String roomId, [String? eventId]) navigate) {
-    if (_isSsoCallback(uri)) { _ssoCallbackController.add(uri); return; }
+  void _forwardLiveUri(
+    Uri uri,
+    void Function(String roomId, [String? eventId]) navigate,
+  ) {
+    if (_isSsoCallback(uri)) {
+      _ssoCallbackController.add(uri);
+      return;
+    }
     final target = targetFromUri(uri);
     if (Platform.environment['BARECHAT_DEBUG_OPEN'] != null) {
       // ignore: avoid_print
-      print('BARECHAT_DEBUG_OPEN_DART: targetFromUri($uri) = '
-          '${target == null ? 'null' : 'roomId=${target.roomId} eventId=${target.eventId}'}');
+      print(
+        'BARECHAT_DEBUG_OPEN_DART: targetFromUri($uri) = '
+        '${target == null ? 'null' : 'roomId=${target.roomId} eventId=${target.eventId}'}',
+      );
     }
     if (target != null) navigate(target.roomId, target.eventId);
   }

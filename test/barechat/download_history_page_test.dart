@@ -26,8 +26,16 @@ void main() {
   });
 
   group('BCDownloadHistory', () {
-    testWidgets('shows the empty state when there is no history', (tester) async {
-      await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCDownloadHistory()));
+    testWidgets('shows the empty state when there is no history', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCDownloadHistory(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Downloads'), findsOneWidget);
@@ -35,15 +43,28 @@ void main() {
     });
 
     testWidgets('lists a saved entry', (tester) async {
-      await DownloadHistory.record('/downloads/a-genuinely-long-filename-example.jpg', 'a-genuinely-long-filename-example.jpg', 'image/jpeg');
+      await DownloadHistory.record(
+        '/downloads/a-genuinely-long-filename-example.jpg',
+        'a-genuinely-long-filename-example.jpg',
+        'image/jpeg',
+      );
 
-      await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCDownloadHistory()));
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCDownloadHistory(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // The filename legitimately appears twice — once as the ListTile's
       // own title, and again inside the subtitle's date+path line — so
       // this only checks it was rendered at all, not exactly once.
-      expect(find.textContaining('a-genuinely-long-filename-example.jpg'), findsWidgets);
+      expect(
+        find.textContaining('a-genuinely-long-filename-example.jpg'),
+        findsWidgets,
+      );
       expect(tester.takeException(), isNull);
     });
 
@@ -63,7 +84,13 @@ void main() {
             'image/jpeg',
           );
 
-          await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCDownloadHistory()));
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCDownloadHistory(),
+            ),
+          );
           await tester.pumpAndSettle();
 
           expect(find.byType(BCDownloadHistory), findsOneWidget);

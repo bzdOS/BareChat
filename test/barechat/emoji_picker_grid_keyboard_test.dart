@@ -29,11 +29,16 @@ void main() {
     'with no per-cell Tab stop needed',
     (tester) async {
       String? picked;
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: BCEmojiPicker(reactionsOnly: true, onSelected: (e) => picked = e),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BCEmojiPicker(
+              reactionsOnly: true,
+              onSelected: (e) => picked = e,
+            ),
+          ),
         ),
-      ));
+      );
       await tester.pump();
 
       // `_defaultReactionFallback` starts ['👍', '❤️', '😂', ...] and
@@ -55,32 +60,47 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
 
-      expect(picked, '😂',
-          reason: 'two arrow-right presses from index 0 should land on the third '
-              'default reaction, and Enter should pick whatever is currently '
-              'highlighted — the same keyboard path _onGridKey has always '
-              'implemented, independent of any per-cell GestureDetector');
+      expect(
+        picked,
+        '😂',
+        reason:
+            'two arrow-right presses from index 0 should land on the third '
+            'default reaction, and Enter should pick whatever is currently '
+            'highlighted — the same keyboard path _onGridKey has always '
+            'implemented, independent of any per-cell GestureDetector',
+      );
     },
   );
 
   // covers: REQ-THEME-019
-  testWidgets('REQ-THEME-019: arrow-left/up move the highlight back, still Enter-activatable', (tester) async {
-    String? picked;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: BCEmojiPicker(reactionsOnly: true, onSelected: (e) => picked = e),
-      ),
-    ));
-    await tester.pump();
+  testWidgets(
+    'REQ-THEME-019: arrow-left/up move the highlight back, still Enter-activatable',
+    (tester) async {
+      String? picked;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BCEmojiPicker(
+              reactionsOnly: true,
+              onSelected: (e) => picked = e,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
 
-    expect(picked, '❤️',
-        reason: 'right, right, left from index 0 should net to index 1 (❤️)');
-  });
+      expect(
+        picked,
+        '❤️',
+        reason: 'right, right, left from index 0 should net to index 1 (❤️)',
+      );
+    },
+  );
 }

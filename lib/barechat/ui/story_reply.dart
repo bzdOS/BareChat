@@ -42,18 +42,22 @@ Future<void> openDmAndReplyToStory(
   Future<String?> Function(String authorUserId)? createDm,
   void Function(String path, {Object? extra})? navigate,
 }) async {
-  final create = createDm ??
+  final create =
+      createDm ??
       (uid) => BareChatBackend().createRoom(isDm: true, inviteUserIds: [uid]);
   final go = navigate ?? (path, {extra}) => context.push(path, extra: extra);
   try {
     final dmId = await create(authorUserId);
     if (dmId == null || !context.mounted) return;
-    go('/bc/rooms/${Uri.encodeComponent(dmId)}', extra: {'replyTo': storyEvent});
+    go(
+      '/bc/rooms/${Uri.encodeComponent(dmId)}',
+      extra: {'replyTo': storyEvent},
+    );
   } catch (e) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 }

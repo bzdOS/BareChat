@@ -39,7 +39,9 @@ void main() {
 
     test('null when expires_at is missing or not a number', () {
       expect(
-        event({BCEvent.selfDestructContentKey: <String, dynamic>{}}).selfDestructAt,
+        event({
+          BCEvent.selfDestructContentKey: <String, dynamic>{},
+        }).selfDestructAt,
         isNull,
       );
       expect(
@@ -53,7 +55,9 @@ void main() {
     test('parses a well-formed expiry into a DateTime', () {
       final expiry = DateTime(2026, 6, 1, 12, 30);
       final e = event({
-        BCEvent.selfDestructContentKey: {'expires_at': expiry.millisecondsSinceEpoch},
+        BCEvent.selfDestructContentKey: {
+          'expires_at': expiry.millisecondsSinceEpoch,
+        },
       });
       expect(e.selfDestructAt, expiry);
     });
@@ -67,15 +71,22 @@ void main() {
     test('false before the expiry time', () {
       final expiry = DateTime(2026, 6, 1, 12, 0);
       final e = event({
-        BCEvent.selfDestructContentKey: {'expires_at': expiry.millisecondsSinceEpoch},
+        BCEvent.selfDestructContentKey: {
+          'expires_at': expiry.millisecondsSinceEpoch,
+        },
       });
-      expect(e.isSelfDestructExpiredAt(expiry.subtract(const Duration(seconds: 1))), isFalse);
+      expect(
+        e.isSelfDestructExpiredAt(expiry.subtract(const Duration(seconds: 1))),
+        isFalse,
+      );
     });
 
     test('true exactly at the expiry time (inclusive)', () {
       final expiry = DateTime(2026, 6, 1, 12, 0);
       final e = event({
-        BCEvent.selfDestructContentKey: {'expires_at': expiry.millisecondsSinceEpoch},
+        BCEvent.selfDestructContentKey: {
+          'expires_at': expiry.millisecondsSinceEpoch,
+        },
       });
       expect(e.isSelfDestructExpiredAt(expiry), isTrue);
     });
@@ -83,9 +94,14 @@ void main() {
     test('true after the expiry time', () {
       final expiry = DateTime(2026, 6, 1, 12, 0);
       final e = event({
-        BCEvent.selfDestructContentKey: {'expires_at': expiry.millisecondsSinceEpoch},
+        BCEvent.selfDestructContentKey: {
+          'expires_at': expiry.millisecondsSinceEpoch,
+        },
       });
-      expect(e.isSelfDestructExpiredAt(expiry.add(const Duration(days: 1))), isTrue);
+      expect(
+        e.isSelfDestructExpiredAt(expiry.add(const Duration(days: 1))),
+        isTrue,
+      );
     });
   });
 
@@ -97,7 +113,10 @@ void main() {
   // covers: REQ-ROOM-029
   group('BCRoom.isLowPriority (REQ-ROOM-029)', () {
     test('fromJson parses is_low_priority true', () {
-      final room = BCRoom.fromJson({'id': '!r:server.org', 'is_low_priority': true});
+      final room = BCRoom.fromJson({
+        'id': '!r:server.org',
+        'is_low_priority': true,
+      });
       expect(room.isLowPriority, isTrue);
     });
 
@@ -106,20 +125,33 @@ void main() {
       expect(room.isLowPriority, isFalse);
     });
 
-    test('is mutable in place (regression guard: must not become final again)', () {
-      final room = BCRoom.fromJson({'id': '!r:server.org', 'is_low_priority': false});
-      expect(room.isLowPriority, isFalse);
-      room.isLowPriority = true;
-      expect(room.isLowPriority, isTrue);
-    });
+    test(
+      'is mutable in place (regression guard: must not become final again)',
+      () {
+        final room = BCRoom.fromJson({
+          'id': '!r:server.org',
+          'is_low_priority': false,
+        });
+        expect(room.isLowPriority, isFalse);
+        room.isLowPriority = true;
+        expect(room.isLowPriority, isTrue);
+      },
+    );
 
-    test('RoomStore.merge carries a later sync batch\'s is_low_priority through', () {
-      final store = RoomStore();
-      store.merge([BCRoom.fromJson({'id': '!r:server.org', 'is_low_priority': false})]);
-      expect(store.byId('!r:server.org')!.isLowPriority, isFalse);
-      store.merge([BCRoom.fromJson({'id': '!r:server.org', 'is_low_priority': true})]);
-      expect(store.byId('!r:server.org')!.isLowPriority, isTrue);
-    });
+    test(
+      'RoomStore.merge carries a later sync batch\'s is_low_priority through',
+      () {
+        final store = RoomStore();
+        store.merge([
+          BCRoom.fromJson({'id': '!r:server.org', 'is_low_priority': false}),
+        ]);
+        expect(store.byId('!r:server.org')!.isLowPriority, isFalse);
+        store.merge([
+          BCRoom.fromJson({'id': '!r:server.org', 'is_low_priority': true}),
+        ]);
+        expect(store.byId('!r:server.org')!.isLowPriority, isTrue);
+      },
+    );
   });
 
   // REQ-ROOM-030/REQ-FIND-009: `isArchived` follows the exact same round
@@ -132,7 +164,10 @@ void main() {
   // model layer sits on top of.
   group('BCRoom.isArchived (REQ-ROOM-030/REQ-FIND-009)', () {
     test('fromJson parses is_archived true', () {
-      final room = BCRoom.fromJson({'id': '!r:server.org', 'is_archived': true});
+      final room = BCRoom.fromJson({
+        'id': '!r:server.org',
+        'is_archived': true,
+      });
       expect(room.isArchived, isTrue);
     });
 
@@ -141,19 +176,32 @@ void main() {
       expect(room.isArchived, isFalse);
     });
 
-    test('is mutable in place (regression guard: must not become final again)', () {
-      final room = BCRoom.fromJson({'id': '!r:server.org', 'is_archived': false});
-      expect(room.isArchived, isFalse);
-      room.isArchived = true;
-      expect(room.isArchived, isTrue);
-    });
+    test(
+      'is mutable in place (regression guard: must not become final again)',
+      () {
+        final room = BCRoom.fromJson({
+          'id': '!r:server.org',
+          'is_archived': false,
+        });
+        expect(room.isArchived, isFalse);
+        room.isArchived = true;
+        expect(room.isArchived, isTrue);
+      },
+    );
 
-    test('RoomStore.merge carries a later sync batch\'s is_archived through', () {
-      final store = RoomStore();
-      store.merge([BCRoom.fromJson({'id': '!r:server.org', 'is_archived': false})]);
-      expect(store.byId('!r:server.org')!.isArchived, isFalse);
-      store.merge([BCRoom.fromJson({'id': '!r:server.org', 'is_archived': true})]);
-      expect(store.byId('!r:server.org')!.isArchived, isTrue);
-    });
+    test(
+      'RoomStore.merge carries a later sync batch\'s is_archived through',
+      () {
+        final store = RoomStore();
+        store.merge([
+          BCRoom.fromJson({'id': '!r:server.org', 'is_archived': false}),
+        ]);
+        expect(store.byId('!r:server.org')!.isArchived, isFalse);
+        store.merge([
+          BCRoom.fromJson({'id': '!r:server.org', 'is_archived': true}),
+        ]);
+        expect(store.byId('!r:server.org')!.isArchived, isTrue);
+      },
+    );
   });
 }

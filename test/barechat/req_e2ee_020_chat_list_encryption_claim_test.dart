@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-E2EE-020 (requirements/map/e2ee_crypto.xml,
-// requirements/audit/e2ee_crypto.xml, hub REDACTED-90/91): "The app never
+// requirements/audit/e2ee_crypto.xml, hub e2ee-claims): "The app never
 // claims encryption a room does not have, and never denies encryption a
 // room does have."
 //
@@ -102,23 +102,46 @@ void main() {
         buildNumber: '1',
         buildSignature: '',
       );
-      SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+      SharedPreferences.setMockInitialValues({
+        'whats_new_seen_version': 'test-version',
+      });
       await BareChatBackend().init();
     });
 
     setUp(() async {
-      SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+      SharedPreferences.setMockInitialValues({
+        'whats_new_seen_version': 'test-version',
+      });
       await AppState().setRoomListFilter(BCChatFilter.all.name);
       await AppState().setManualOrder(false);
     });
 
     Widget chatListOf(List<BCRoom> rooms) {
-      final router = GoRouter(initialLocation: '/', routes: [
-        GoRoute(path: '/', builder: (context, state) => BCChatList(rooms: rooms, isLoggedIn: true)),
-        GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('fake login screen'))),
-        GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('fake room screen'))),
-        GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('fake whatsnew screen'))),
-      ]);
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                BCChatList(rooms: rooms, isLoggedIn: true),
+          ),
+          GoRoute(
+            path: '/bc/login',
+            builder: (context, state) =>
+                const Scaffold(body: Text('fake login screen')),
+          ),
+          GoRoute(
+            path: '/bc/rooms/:roomid',
+            builder: (context, state) =>
+                const Scaffold(body: Text('fake room screen')),
+          ),
+          GoRoute(
+            path: '/bc/whatsnew',
+            builder: (context, state) =>
+                const Scaffold(body: Text('fake whatsnew screen')),
+          ),
+        ],
+      );
       return MaterialApp.router(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
@@ -151,7 +174,8 @@ void main() {
         expect(
           find.text('Chats are encrypted end-to-end'),
           findsNothing,
-          reason: 'REQ-E2EE-020: the chat list must not claim a blanket '
+          reason:
+              'REQ-E2EE-020: the chat list must not claim a blanket '
               'encryption guarantee while an unencrypted room is present in '
               'the very list it is captioning',
         );
@@ -178,20 +202,26 @@ void main() {
         const roomId = '!enc:s.org';
         // Tick 1: server confirms the room as NOT yet encrypted (matches
         // what the initial loadRoomInfo() below also reads).
-        final tick1 = BCSyncResult('batch1', rooms: [
-          BCRoom(roomId, name: 'Team Room', isEncrypted: false),
-        ]);
+        final tick1 = BCSyncResult(
+          'batch1',
+          rooms: [BCRoom(roomId, name: 'Team Room', isEncrypted: false)],
+        );
         // Tick 2: the exact real-world event this requirement's audit
         // describes — the homeserver's own m.room.encryption state event
         // has landed, and matrix-sdk (via barechat_get_rooms /
         // barechat_sync_poll) now reports this room isEncrypted, in an
         // ordinary sync batch — no app restart, no explicit refresh action.
-        final tick2 = BCSyncResult('batch2', rooms: [
-          BCRoom(roomId, name: 'Team Room', isEncrypted: true),
-        ]);
+        final tick2 = BCSyncResult(
+          'batch2',
+          rooms: [BCRoom(roomId, name: 'Team Room', isEncrypted: true)],
+        );
 
         final backend = _FakeBackend([tick1, tick2])
-          ..roomForGetRoom = BCRoom(roomId, name: 'Team Room', isEncrypted: false);
+          ..roomForGetRoom = BCRoom(
+            roomId,
+            name: 'Team Room',
+            isEncrypted: false,
+          );
 
         BareChatBackend.injectTestBackend(backend);
         addTearDown(BareChatBackend.resetBackend);
@@ -202,7 +232,11 @@ void main() {
         // Establish the baseline the same way the real chat screen does:
         // an explicit loadRoomInfo() call (chat_view.dart's initState).
         await ctrl.loadRoomInfo();
-        expect(ctrl.isEncrypted, isFalse, reason: 'precondition: room starts unencrypted');
+        expect(
+          ctrl.isEncrypted,
+          isFalse,
+          reason: 'precondition: room starts unencrypted',
+        );
 
         // Drive two real sync ticks purely through the live `onSync`
         // stream — no further loadRoomInfo() call at all, exactly the
@@ -215,7 +249,8 @@ void main() {
         expect(
           ctrl.isEncrypted,
           isTrue,
-          reason: 'REQ-E2EE-020: once a live sync tick delivers this room '
+          reason:
+              'REQ-E2EE-020: once a live sync tick delivers this room '
               'with isEncrypted:true, the open chat screen\'s own indicator '
               'must follow that change instead of keeping the value read at '
               'the last explicit loadRoomInfo() call',

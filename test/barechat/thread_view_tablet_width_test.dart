@@ -32,7 +32,8 @@ void main() {
     id,
     senderId: '@alice:example.org',
     senderName: 'Alice',
-    body: 'reply $id — a message body long enough to wrap across several '
+    body:
+        'reply $id — a message body long enough to wrap across several '
         'lines at any reasonable screen width, so a tablet-width overflow in '
         'the reply list would have real text to clip',
     messageType: 'm.text',
@@ -50,7 +51,8 @@ void main() {
   ChatController controllerWithThread(String rootId) {
     final ctrl = ChatController('!room:example.org', BareChatBackend());
     ctrl.events = [
-      for (var i = 12; i >= 1; i--) event('reply-$i', relatesToRoot: rootId, ts: i),
+      for (var i = 12; i >= 1; i--)
+        event('reply-$i', relatesToRoot: rootId, ts: i),
       event(rootId, ts: 0),
     ];
     return ctrl;
@@ -74,27 +76,30 @@ void main() {
     // covers: REQ-PLAT-059
     group('REQ-PLAT-059: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          final root = event('root', ts: 0);
-          final ctrl = controllerWithThread('root');
-          await tester.pumpWidget(threadViewOf(ctrl, root));
-          await tester.pumpAndSettle();
+            final root = event('root', ts: 0);
+            final ctrl = controllerWithThread('root');
+            await tester.pumpWidget(threadViewOf(ctrl, root));
+            await tester.pumpAndSettle();
 
-          expect(find.byType(BCThreadView), findsOneWidget);
-          expect(tester.takeException(), isNull);
+            expect(find.byType(BCThreadView), findsOneWidget);
+            expect(tester.takeException(), isNull);
 
-          // ChatController starts a Timer.periodic self-destruct ticker in its
-          // constructor (REQ-E2EE-010). flutter_test's pending-timer invariant
-          // runs BEFORE addTearDown callbacks fire (unlike a plain test()), so
-          // addTearDown(ctrl.dispose) is too late here — dispose explicitly
-          // after the last assertion instead.
-          ctrl.dispose();
-        });
+            // ChatController starts a Timer.periodic self-destruct ticker in its
+            // constructor (REQ-E2EE-010). flutter_test's pending-timer invariant
+            // runs BEFORE addTearDown callbacks fire (unlike a plain test()), so
+            // addTearDown(ctrl.dispose) is too late here — dispose explicitly
+            // after the last assertion instead.
+            ctrl.dispose();
+          },
+        );
       }
     });
   });

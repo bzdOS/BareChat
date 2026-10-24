@@ -76,10 +76,7 @@ void bcDebug(String area, Map<String, Object?> data) {
   if (!kIntrospectionActive) return;
   String payload;
   try {
-    payload = jsonEncode(
-      {'area': area, ...data},
-      toEncodable: (o) => '$o',
-    );
+    payload = jsonEncode({'area': area, ...data}, toEncodable: (o) => '$o');
   } catch (e) {
     payload = jsonEncode({'area': area, 'encodeError': '$e'});
   }
@@ -235,9 +232,9 @@ class DevCtl {
     if (value == null) {
       return {'value': null, 'isNull': true};
     }
-    final redact = keyName != null &&
-        _redactedKeyFragments
-            .any((f) => keyName.toLowerCase().contains(f));
+    final redact =
+        keyName != null &&
+        _redactedKeyFragments.any((f) => keyName.toLowerCase().contains(f));
     if (value is String) {
       return {
         'value': redact ? '<redacted>' : value,
@@ -257,6 +254,6 @@ class DevCtl {
   /// Same as [describe], applied across a whole key/value map — used for the
   /// `prefs` section.
   static Map<String, Object?> describeAll(Map<String, Object?> values) => {
-        for (final e in values.entries) e.key: describe(e.value, keyName: e.key),
-      };
+    for (final e in values.entries) e.key: describe(e.value, keyName: e.key),
+  };
 }

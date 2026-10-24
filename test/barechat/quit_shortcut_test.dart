@@ -18,11 +18,11 @@ void main() {
     popCalls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'SystemNavigator.pop') {
-        popCalls.add(call.method);
-      }
-      return null;
-    });
+          if (call.method == 'SystemNavigator.pop') {
+            popCalls.add(call.method);
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -31,11 +31,11 @@ void main() {
   });
 
   Future<void> pumpApp(WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: QuitShortcuts(
-        child: Scaffold(body: TextField(autofocus: true)),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: QuitShortcuts(child: Scaffold(body: TextField(autofocus: true))),
       ),
-    ));
+    );
     await tester.pump();
   }
 

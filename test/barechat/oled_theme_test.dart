@@ -15,15 +15,18 @@ void main() {
       expect(OledSettings.enabled, false);
     });
 
-    test('toggling oledMode through AppState flips OledSettings.enabled', () async {
-      SharedPreferences.setMockInitialValues({});
-      final state = AppState();
-      expect(OledSettings.enabled, isFalse);
-      await state.setBool('oledMode', true);
-      expect(OledSettings.enabled, isTrue);
-      await state.setBool('oledMode', false);
-      expect(OledSettings.enabled, isFalse);
-    });
+    test(
+      'toggling oledMode through AppState flips OledSettings.enabled',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final state = AppState();
+        expect(OledSettings.enabled, isFalse);
+        await state.setBool('oledMode', true);
+        expect(OledSettings.enabled, isTrue);
+        await state.setBool('oledMode', false);
+        expect(OledSettings.enabled, isFalse);
+      },
+    );
   });
 
   group('BareChatTheme', () {

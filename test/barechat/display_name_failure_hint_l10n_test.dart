@@ -31,21 +31,27 @@ Map<String, dynamic> _arb(String locale) =>
         as Map<String, dynamic>;
 
 void main() {
-  final settings = File('lib/barechat/ui/user_settings.dart').readAsStringSync();
+  final settings = File(
+    'lib/barechat/ui/user_settings.dart',
+  ).readAsStringSync();
 
   group('the display-name failure hint is a dictionary string', () {
-    test('no locale truncates the hint, and the audited pair both carry it',
-        () {
-      final tables = Directory('lib/l10n')
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.contains('intl_') && f.path.endsWith('.arb'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
+    test('no locale truncates the hint, and the audited pair both carry it', () {
+      final tables =
+          Directory('lib/l10n')
+              .listSync()
+              .whereType<File>()
+              .where((f) => f.path.contains('intl_') && f.path.endsWith('.arb'))
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
 
-      expect(tables.length, greaterThan(50),
-          reason: 'the app ships many locales; this guard is about all of '
-              'them, not a sample');
+      expect(
+        tables.length,
+        greaterThan(50),
+        reason:
+            'the app ships many locales; this guard is about all of '
+            'them, not a sample',
+      );
 
       final truncated = <String>[];
       final empty = <String>[];
@@ -67,10 +73,18 @@ void main() {
         }
       }
 
-      expect(truncated, isEmpty,
-          reason: 'the hint must be allowed to wrap, never cut');
-      expect(empty, isEmpty, reason: 'an empty translation is worse than a '
-          'missing one: it renders as a blank error line');
+      expect(
+        truncated,
+        isEmpty,
+        reason: 'the hint must be allowed to wrap, never cut',
+      );
+      expect(
+        empty,
+        isEmpty,
+        reason:
+            'an empty translation is worse than a '
+            'missing one: it renders as a blank error line',
+      );
 
       // Measured baseline this assertion is written against: of 58 tables, the
       // key is present in 2 (en, ru). The other 56 lag by the newest ~38 keys
@@ -81,37 +95,53 @@ void main() {
       // the key, so that is what is pinned.
       expect(carrying, greaterThanOrEqualTo(2));
       for (final locale in ['en', 'ru']) {
-        expect(_arb(locale)[_key], isA<String>(),
-            reason: 'the $locale table must carry $_key');
+        expect(
+          _arb(locale)[_key],
+          isA<String>(),
+          reason: 'the $locale table must carry $_key',
+        );
       }
     });
 
-    test('the Russian table is actually translated, not a copy of English',
-        () {
+    test('the Russian table is actually translated, not a copy of English', () {
       final ru = _arb('ru')[_key] as String;
       final en = _arb('en')[_key] as String;
       expect(ru, isNotEmpty);
-      expect(ru, isNot(en),
-          reason: 'if these were equal, a Russian user would read the English '
-              'sentence — the frame in the audit finding');
-      expect(ru, contains(RegExp(r'[А-Яа-я]')),
-          reason: 'the Russian value must be Cyrillic');
+      expect(
+        ru,
+        isNot(en),
+        reason:
+            'if these were equal, a Russian user would read the English '
+            'sentence — the frame in the audit finding',
+      );
+      expect(
+        ru,
+        contains(RegExp(r'[А-Яа-я]')),
+        reason: 'the Russian value must be Cyrillic',
+      );
     });
 
-    test('the settings screen reads the key instead of writing the sentence',
-        () {
-      expect(settings, contains('l10n.$_key'),
-          reason: 'the field-level indicator must go through L10n');
-      expect(settings, isNot(contains('Could not load your current display')),
-          reason: 'no hardcoded English fallback at the call site');
-    });
+    test(
+      'the settings screen reads the key instead of writing the sentence',
+      () {
+        expect(
+          settings,
+          contains('l10n.$_key'),
+          reason: 'the field-level indicator must go through L10n',
+        );
+        expect(
+          settings,
+          isNot(contains('Could not load your current display')),
+          reason: 'no hardcoded English fallback at the call site',
+        );
+      },
+    );
 
     test('the hint has a sibling sentence for the "no name set" case', () {
       // The field shows this error and, separately, tells the user they may
       // have no name at all. Keeping the two apart is the point of
       // REQ-MISC-030; a single merged sentence would collapse it.
-      expect(_arb('en').containsKey('userSettingsDisplayNameTooLong'),
-          isTrue);
+      expect(_arb('en').containsKey('userSettingsDisplayNameTooLong'), isTrue);
       expect(_arb('ru').containsKey('userSettingsDisplayNameTooLong'), isTrue);
     });
   });

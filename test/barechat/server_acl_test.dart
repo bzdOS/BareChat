@@ -45,15 +45,21 @@ void main() {
       expect(parseAclDenyList('not json'), isEmpty);
     });
 
-    test('a deny key that is not a list returns empty rather than crashing', () {
-      expect(parseAclDenyList(jsonEncode({'deny': 'not-a-list'})), isEmpty);
-    });
+    test(
+      'a deny key that is not a list returns empty rather than crashing',
+      () {
+        expect(parseAclDenyList(jsonEncode({'deny': 'not-a-list'})), isEmpty);
+      },
+    );
   });
 
   // covers: REQ-MOD-001
   group('REQ-MOD-001: parseAclAllowIpLiterals', () {
     test('reads an explicit false', () {
-      expect(parseAclAllowIpLiterals(jsonEncode({'allow_ip_literals': false})), false);
+      expect(
+        parseAclAllowIpLiterals(jsonEncode({'allow_ip_literals': false})),
+        false,
+      );
     });
 
     test('defaults to true (the Matrix spec default) when absent', () {
@@ -68,16 +74,20 @@ void main() {
   // covers: REQ-MOD-001
   group('REQ-MOD-001: buildAclContent', () {
     test('always allows "*" and carries the given deny list/flag through', () {
-      final content = jsonDecode(buildAclContent(['bad.example.org'], false)) as Map;
+      final content =
+          jsonDecode(buildAclContent(['bad.example.org'], false)) as Map;
       expect(content['allow'], ['*']);
       expect(content['deny'], ['bad.example.org']);
       expect(content['allow_ip_literals'], false);
     });
 
-    test('an empty deny list round-trips to an empty (not null/missing) deny array', () {
-      final content = jsonDecode(buildAclContent(const [], true)) as Map;
-      expect(content['deny'], isEmpty);
-    });
+    test(
+      'an empty deny list round-trips to an empty (not null/missing) deny array',
+      () {
+        final content = jsonDecode(buildAclContent(const [], true)) as Map;
+        expect(content['deny'], isEmpty);
+      },
+    );
   });
 
   // covers: REQ-MOD-001

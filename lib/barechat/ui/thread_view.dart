@@ -30,6 +30,7 @@ class BCThreadView extends StatefulWidget {
   final ChatController controller;
   final String Function(String) resolveMxc;
   final String? currentUserId;
+
   /// REQ-CHAT-038 (issue #2116): forwarded to every [BCMessageBubble] in
   /// this thread so a bridged sender's "via `<bridge>`" tag stays suppressed
   /// here too when the underlying room is a DM — matching the main
@@ -125,7 +126,8 @@ class _BCThreadViewState extends State<BCThreadView> {
     if (offset != null) {
       unawaited(
         SharedPreferences.getInstance().then(
-          (prefs) => prefs.setDouble(_persistedOffsetKey(widget.rootEvent.id), offset),
+          (prefs) =>
+              prefs.setDouble(_persistedOffsetKey(widget.rootEvent.id), offset),
         ),
       );
     }
@@ -148,12 +150,18 @@ class _BCThreadViewState extends State<BCThreadView> {
     final replies = _replies;
     final latest = replies.isNotEmpty ? replies.last.id : widget.rootEvent.id;
     try {
-      await widget.controller.sendThreadReply(widget.rootEvent.id, latest, text);
+      await widget.controller.sendThreadReply(
+        widget.rootEvent.id,
+        latest,
+        text,
+      );
       _textController.clear();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(L10n.of(context).threadViewFailedToSend('$e'))),
+          SnackBar(
+            content: Text(L10n.of(context).threadViewFailedToSend('$e')),
+          ),
         );
       }
     } finally {
@@ -183,7 +191,10 @@ class _BCThreadViewState extends State<BCThreadView> {
     final replies = _replies;
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Text(l10n.threadViewAppBarTitle(replies.length))),
+        title: Semantics(
+          header: true,
+          child: Text(l10n.threadViewAppBarTitle(replies.length)),
+        ),
       ),
       body: Column(
         children: [
@@ -194,18 +205,28 @@ class _BCThreadViewState extends State<BCThreadView> {
               children: [
                 _bubbleFor(widget.rootEvent),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   child: Row(
                     children: [
-                      Expanded(child: Divider(color: theme.colorScheme.outlineVariant)),
+                      Expanded(
+                        child: Divider(color: theme.colorScheme.outlineVariant),
+                      ),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Text(
                           l10n.threadViewReplyCount(replies.length),
-                          style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
-                      Expanded(child: Divider(color: theme.colorScheme.outlineVariant)),
+                      Expanded(
+                        child: Divider(color: theme.colorScheme.outlineVariant),
+                      ),
                     ],
                   ),
                 ),
@@ -234,7 +255,10 @@ class _BCThreadViewState extends State<BCThreadView> {
                         ),
                         filled: true,
                         fillColor: theme.colorScheme.surfaceContainerHighest,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                       ),
                     ),
                   ),
@@ -287,7 +311,10 @@ void showThreadListSheet(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l10n.threadViewSheetTitle, style: Theme.of(ctx).textTheme.titleMedium),
+              Text(
+                l10n.threadViewSheetTitle,
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
               if (roots.isEmpty)
                 Padding(
@@ -309,7 +336,9 @@ void showThreadListSheet(
                         ListTile(
                           leading: const Icon(Icons.forum_outlined),
                           title: Text(
-                            root.body?.isNotEmpty == true ? root.body! : l10n.threadViewNoTextFallback,
+                            root.body?.isNotEmpty == true
+                                ? root.body!
+                                : l10n.threadViewNoTextFallback,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -321,16 +350,18 @@ void showThreadListSheet(
                           ),
                           onTap: () {
                             Navigator.pop(ctx);
-                            Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => BCThreadView(
-                                roomId: roomId,
-                                rootEvent: root,
-                                controller: controller,
-                                resolveMxc: resolveMxc,
-                                currentUserId: currentUserId,
-                                isDirectRoom: isDirectRoom,
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => BCThreadView(
+                                  roomId: roomId,
+                                  rootEvent: root,
+                                  controller: controller,
+                                  resolveMxc: resolveMxc,
+                                  currentUserId: currentUserId,
+                                  isDirectRoom: isDirectRoom,
+                                ),
                               ),
-                            ));
+                            );
                           },
                         ),
                     ],

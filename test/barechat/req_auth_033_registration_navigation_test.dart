@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-AUTH-033 (requirements/map/auth_login.xml,
-// requirements/audit/auth_login.xml, hub REDACTED-89): "The app reliably
+// requirements/audit/auth_login.xml, hub reg-timeout): "The app reliably
 // lands on the main chat interface after a successful registration, on the
 // first attempt — not only after killing and relaunching the app."
 //
@@ -77,7 +77,12 @@ class _FakeRegisterBackend implements MatrixBackend {
   Future<String> discoverHomeserver(String input) async => input;
 
   @override
-  Future<void> register(String hs, String user, String password, {String? displayName}) async {
+  Future<void> register(
+    String hs,
+    String user,
+    String password, {
+    String? displayName,
+  }) async {
     _userId = '@newuser:example.org';
   }
 
@@ -112,7 +117,10 @@ void main() {
     // `_resolveDocsDir` already handles via its try/catch — that path
     // throws immediately and falls back; this one never throws at all).
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(pathProviderChannel, (call) => Completer<Object?>().future);
+        .setMockMethodCallHandler(
+          pathProviderChannel,
+          (call) => Completer<Object?>().future,
+        );
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(pathProviderChannel, null);
@@ -120,10 +128,17 @@ void main() {
   });
 
   Widget harness() {
-    final router = GoRouter(initialLocation: '/', routes: [
-      GoRoute(path: '/', builder: (context, state) => const BCLogin()),
-      GoRoute(path: '/bc/rooms', builder: (context, state) => const Scaffold(body: Text('fake room list screen'))),
-    ]);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(path: '/', builder: (context, state) => const BCLogin()),
+        GoRoute(
+          path: '/bc/rooms',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake room list screen')),
+        ),
+      ],
+    );
     return MaterialApp.router(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
@@ -154,11 +169,20 @@ void main() {
       await tester.tap(find.text('No account? Register'));
       await tester.pump();
 
-      await tester.enterText(find.widgetWithText(TextField, 'Homeserver'), 'https://example.org');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Homeserver'),
+        'https://example.org',
+      );
       await tester.pump();
-      await tester.enterText(find.widgetWithText(TextField, 'Username'), '@newuser:example.org');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Username'),
+        '@newuser:example.org',
+      );
       await tester.pump();
-      await tester.enterText(find.widgetWithText(TextField, 'Password'), 'a-strong-password');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password'),
+        'a-strong-password',
+      );
       await tester.pump();
 
       final createButton = find.widgetWithText(FilledButton, 'Create account');
@@ -188,7 +212,8 @@ void main() {
       expect(
         find.text('fake room list screen'),
         findsOneWidget,
-        reason: 'REQ-AUTH-033: registration succeeded (account created, '
+        reason:
+            'REQ-AUTH-033: registration succeeded (account created, '
             'userId present) but the UI never left the registration form — '
             'nothing in _completeAuthSuccess\'s tail bounds an awaited step '
             'that can stall, so the app is stuck on the form exactly like '

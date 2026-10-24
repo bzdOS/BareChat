@@ -37,13 +37,28 @@ class Account {
   final String userId;
   final String homeserver;
   final String dbPath;
-  Account({required this.userId, required this.homeserver, required this.dbPath});
+  Account({
+    required this.userId,
+    required this.homeserver,
+    required this.dbPath,
+  });
 }
 
 class AccountManager extends ChangeNotifier {
   static final AccountManager _instance = AccountManager._();
   factory AccountManager() => _instance;
   AccountManager._();
+
+  /// Test-only reset: clears the in-memory registry so a test starts from a
+  /// clean state. The registry is also persisted in SharedPreferences, so
+  /// callers should clear those (SharedPreferences.setMockInitialValues({}))
+  /// before calling this. Marked visibleForTesting to keep production code
+  /// honest.
+  @visibleForTesting
+  static void resetForTest() {
+    _instance._accounts = [];
+    _instance._activeIndex = 0;
+  }
 
   static const _keyAccounts = kAccountRecordsPrefKey;
   static const _keyActive = 'active_account';
@@ -61,11 +76,13 @@ class AccountManager extends ChangeNotifier {
     final accounts = <Account>[];
     for (final line in raw) {
       final parts = line.split(kAccountRecordSeparator);
-      accounts.add(Account(
-        userId: parts[0],
-        homeserver: parts.length > 1 ? parts[1] : '',
-        dbPath: parts.length > 2 ? parts[2] : await _dbFor(parts[0]),
-      ));
+      accounts.add(
+        Account(
+          userId: parts[0],
+          homeserver: parts.length > 1 ? parts[1] : '',
+          dbPath: parts.length > 2 ? parts[2] : await _dbFor(parts[0]),
+        ),
+      );
     }
     _accounts = accounts;
     _activeIndex = p.getInt(_keyActive) ?? 0;
@@ -144,7 +161,8 @@ class AccountManager extends ChangeNotifier {
   /// really is independently syncing and building notifications, matching
   /// REQ-PUSH-008's own verify clause.
   @visibleForTesting
-  BackgroundAccountSession? backgroundSessionForTest(String userId) => _background[userId];
+  BackgroundAccountSession? backgroundSessionForTest(String userId) =>
+      _background[userId];
 
   /// REQ-AUTH-004/REQ-PUSH-008: call this BEFORE logging in for an
   /// ADDITIONAL account (i.e. when [accounts] is already non-empty — see
@@ -211,7 +229,10 @@ class AccountManager extends ChangeNotifier {
   /// already re-pointed the singleton at a fresh store before login ran, so
   /// it's that fresh path instead. See [beginAddAccount]'s doc comment for
   /// why this no longer copies a store into place after the fact.
-  Future<void> addAccount({required String userId, required String homeserver}) async {
+  Future<void> addAccount({
+    required String userId,
+    required String homeserver,
+  }) async {
     final handoffUserId = _pendingHandoffUserId;
     _pendingHandoffUserId = null;
     final db = BareChatBackend().dbPath ?? await _dbFor(userId);
@@ -350,7 +371,8 @@ class AccountManager extends ChangeNotifier {
     // session has ever been restored (e.g. the very first push arriving in a
     // freshly-killed process, before main()'s own AppState().init() call has
     // finished — see main.dart's startup sequence).
-    if (BareChatBackend().isInitialized && userId == BareChatBackend().userId) return;
+    if (BareChatBackend().isInitialized && userId == BareChatBackend().userId)
+      return;
     await _startBackgroundSessionForUserId(userId);
   }
 
@@ -368,7 +390,9 @@ class AccountManager extends ChangeNotifier {
   /// dbPath just long enough to read its token, and disposes it again either
   /// way. Returns null for any userId not known locally (never added, or
   /// removed since) or with no valid session left to restore.
-  Future<({String homeserver, String token})?> credentialsForPush(String userId) async {
+  Future<({String homeserver, String token})?> credentialsForPush(
+    String userId,
+  ) async {
     final account = _findByUserId(userId);
     if (account == null) return null;
     final live = _background[userId]?.backend;
@@ -381,7 +405,9 @@ class AccountManager extends ChangeNotifier {
       }
       final token = await backend.getAccessToken();
       if (token == null) return null;
-      final hs = account.homeserver.isNotEmpty ? account.homeserver : 'https://matrix.org';
+      final hs = account.homeserver.isNotEmpty
+          ? account.homeserver
+          : 'https://matrix.org';
       return (homeserver: hs, token: token);
     } finally {
       throwaway?.dispose();
@@ -441,14 +467,17 @@ class AccountManager extends ChangeNotifier {
   Future<void> _persist() async {
     final p = await SharedPreferences.getInstance();
     await p.setStringList(
-        _keyAccounts,
-        _accounts
-            .map((a) => encodeAccountRecord(
-                  userId: a.userId,
-                  homeserver: a.homeserver,
-                  dbPath: a.dbPath,
-                ))
-            .toList());
+      _keyAccounts,
+      _accounts
+          .map(
+            (a) => encodeAccountRecord(
+              userId: a.userId,
+              homeserver: a.homeserver,
+              dbPath: a.dbPath,
+            ),
+          )
+          .toList(),
+    );
     await p.setInt(_keyActive, _activeIndex);
   }
 }

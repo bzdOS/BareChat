@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// REDACTED-92 regression lock for the login screen's UI/UX debt fixes.
+// a11y-fix regression lock for the login screen's UI/UX debt fixes.
 //
 // scripts/check_ui_snapshot.py is the real gate, but it needs a live display
 // capture and therefore cannot run on this host (see the capture attempt in
@@ -13,7 +13,7 @@
 // * the show/hide-password button is findable by LABEL (was: unnamed except
 //   for a tooltip — announced but not addressable),
 // * the four TextButtons the snapshot measured at 40dp and the quick-server
-//   rows it measured at 36dp (chips before REDACTED-13) are at least Material's
+//   rows it measured at 36dp (chips before login-chips) are at least Material's
 //   48dp,
 // * the "Stay signed in" control is a single labeled actionable node (was: an
 //   unlabeled 40x40 checkbox),
@@ -52,7 +52,7 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await pumpLogin(tester);
-    // The wrapper contract (REQ-SEC-PWD-001 as narrowed by the REDACTED-92
+    // The wrapper contract (REQ-SEC-PWD-001 as narrowed by the a11y-fix
     // follow-up): the field's VALUE never appears in the semantics tree, but
     // the field itself stays findable — its own node carries the label, the
     // isTextField flag and a tap action, and is NOT hidden. (The original
@@ -61,7 +61,10 @@ void main() {
     // field was announced as NOTHING and the show/hide toggle inside it
     // vanished from the tree with it.)
     const secret = 'hunter2-secret-value';
-    await tester.enterText(find.byKey(const ValueKey('login_password_field')), secret);
+    await tester.enterText(
+      find.byKey(const ValueKey('login_password_field')),
+      secret,
+    );
     await tester.pumpAndSettle();
     final field = find.byKey(const ValueKey('login_password_field'));
     expect(field, findsOneWidget);
@@ -75,13 +78,15 @@ void main() {
     expect(
       data.actions & SemanticsAction.tap.index,
       isNonZero,
-      reason: 'with the child excluded the field loses its own tap action; '
+      reason:
+          'with the child excluded the field loses its own tap action; '
           'the wrapper forwards the semantic tap to the focus node',
     );
     expect(
       data.label,
       contains('Password'),
-      reason: 'the field is announced by its label — the value is not the '
+      reason:
+          'the field is announced by its label — the value is not the '
           'only thing a screen reader gets',
     );
     // The wrapper node (the only node the field's subtree still produces)
@@ -89,9 +94,9 @@ void main() {
     expect(data.value, isNot(contains(secret)));
     expect(data.label, isNot(contains(secret)));
     // ...and neither does the show/hide toggle node next to it.
-    final toggleData =
-        tester.getSemantics(find.bySemanticsLabel('Show/hide password'))
-            .getSemanticsData();
+    final toggleData = tester
+        .getSemantics(find.bySemanticsLabel('Show/hide password'))
+        .getSemanticsData();
     expect(toggleData.value, isNot(contains(secret)));
     expect(toggleData.label, isNot(contains(secret)));
     semantics.dispose();
@@ -107,9 +112,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-              .getSemantics(field)
-              .getSemanticsData()
-              .hasFlag(SemanticsFlag.isFocused),
+          .getSemantics(field)
+          .getSemanticsData()
+          .hasFlag(SemanticsFlag.isFocused),
       isFalse,
       reason: 'nothing has been focused yet',
     );
@@ -121,11 +126,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-              .getSemantics(field)
-              .getSemanticsData()
-              .hasFlag(SemanticsFlag.isFocused),
+          .getSemantics(field)
+          .getSemanticsData()
+          .hasFlag(SemanticsFlag.isFocused),
       isTrue,
-      reason: 'the field node is the only node the password field produces, '
+      reason:
+          'the field node is the only node the password field produces, '
           'so it is the only place focus can be reported - if it does not '
           'follow the FocusNode, neither a screen reader nor automation can '
           'tell which field is being typed into',
@@ -135,9 +141,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester
-              .getSemantics(field)
-              .getSemanticsData()
-              .hasFlag(SemanticsFlag.isFocused),
+          .getSemantics(field)
+          .getSemanticsData()
+          .hasFlag(SemanticsFlag.isFocused),
       isFalse,
       reason: 'losing focus must clear the flag too',
     );
@@ -161,7 +167,8 @@ void main() {
     expect(
       node.getSemanticsData().hasAction(SemanticsAction.setText),
       isTrue,
-      reason: 'a text field node that cannot be set is a node automation has '
+      reason:
+          'a text field node that cannot be set is a node automation has '
           'to drive blind - it looks like a field and refuses input',
     );
     // It must actually reach the field, not just advertise the action.
@@ -172,7 +179,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      tester.widget<EditableText>(find.byType(EditableText).last).controller!.text,
+      tester
+          .widget<EditableText>(find.byType(EditableText).last)
+          .controller!
+          .text,
       'written-by-settext',
       reason: 'the action has to reach the field the way typing does',
     );
@@ -182,28 +192,24 @@ void main() {
     expect(
       tester.getSemantics(field).getSemanticsData().value,
       isEmpty,
-      reason: 'a value written through semantics must not be readable back '
+      reason:
+          'a value written through semantics must not be readable back '
           'through semantics',
     );
     semantics.dispose();
   });
 
-  testWidgets('show/hide-password toggle is findable by label', (
-    tester,
-  ) async {
+  testWidgets('show/hide-password toggle is findable by label', (tester) async {
     final semantics = tester.ensureSemantics();
     await pumpLogin(tester);
-    // REDACTED-92 ledger finding, restored by moving the toggle OUT of the
+    // a11y-fix ledger finding, restored by moving the toggle OUT of the
     // value-hidden field subtree (Stack overlay): the button is reachable by
     // its Semantics label and actually toggles the obscuring.
     final toggle = find.bySemanticsLabel('Show/hide password');
     expect(toggle, findsOneWidget);
-    expect(
-      find.byIcon(Icons.visibility_outlined),
-      findsOneWidget,
-    );
+    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     // At the 1280x800 ledger geometry the password section is below the
-    // fold (REDACTED-92: the field sat at y≈956 in the old capture).
+    // fold (a11y-fix: the field sat at y≈956 in the old capture).
     await tester.ensureVisible(toggle);
     await tester.pumpAndSettle();
     await tester.tap(toggle);
@@ -226,7 +232,7 @@ void main() {
   testWidgets('quick-server rows meet the 48dp tap target', (tester) async {
     await pumpLogin(tester);
     await openQuickServers(tester);
-    // REDACTED-13: the quick servers are full-width 48dp InkWell rows now
+    // login-chips: the quick servers are full-width 48dp InkWell rows now
     // (previously ActionChips), so this locks the measured minimum on each
     // row's own InkWell rather than a particular widget type.
     const servers = [
@@ -271,8 +277,11 @@ void main() {
         matching: find.byType(TextButton),
       );
       expect(button, findsOneWidget, reason: label);
-      expect(tester.getSize(button).height, greaterThanOrEqualTo(48),
-          reason: label);
+      expect(
+        tester.getSize(button).height,
+        greaterThanOrEqualTo(48),
+        reason: label,
+      );
     }
   });
 
@@ -281,7 +290,7 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await pumpLogin(tester);
-    // The defect (REDACTED-92): CheckboxListTile's inner checkbox rendered as
+    // The defect (a11y-fix): CheckboxListTile's inner checkbox rendered as
     // an UNLABELED 40x40 actionable node. The replacement gives the checkbox
     // itself a semanticLabel — assert on the checkbox's own node, not the
     // merged row (MergeSemantics legitimately produces both).
@@ -312,7 +321,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('restating hint copy removed by the REDACTED-92 pass stays gone', (
+  testWidgets('restating hint copy removed by the a11y-fix pass stays gone', (
     tester,
   ) async {
     await pumpLogin(tester);
@@ -334,31 +343,47 @@ void main() {
     for (final line in removed) {
       expect(find.text(line), findsNothing, reason: line);
     }
-    // The kept lines still render, once each. (The SSO hint lives inside the
-    // REDACTED-51 Advanced disclosure now — asserted in the test above.)
-    const kept = [
-      'Your homeserver verifies your login.',
+    // The one line the earlier copy pass kept still renders once. The three it
+    // used to keep alongside it (the Caps Lock warning, the session-token note
+    // and the stay-signed-in note) were dropped by the later "one explanatory
+    // line per screen" trim, so they are asserted gone with the rest.
+    expect(find.text('Your homeserver verifies your login.'), findsOneWidget);
+    for (final line in const [
       'Check that Caps Lock is off before signing in.',
       'Signing in stores a session token on this device.',
       'Stay signed in keeps your session so you don\'t re-login.',
-    ];
-    for (final line in kept) {
-      expect(find.text(line), findsOneWidget, reason: line);
+    ]) {
+      expect(find.text(line), findsNothing, reason: line);
     }
   });
 
-  testWidgets('password field keeps its 48dp minimum height', (tester) async {
+  testWidgets('credential fields keep their 48dp minimum height', (
+    tester,
+  ) async {
     await pumpLogin(tester);
-    final field = find.byKey(const ValueKey('login_password_field'));
-    expect(field, findsOneWidget);
-    expect(tester.getSize(field).height, greaterThanOrEqualTo(48));
+    // a11y-tap-target: the homeserver, username and password fields all carry
+    // an explicit minHeight: 48 so the short-body branch never shrinks them
+    // below Material's 48dp tap-target floor.
+    for (final key in const [
+      ValueKey('login_homeserver_field'),
+      ValueKey('login_username_field'),
+      ValueKey('login_password_field'),
+    ]) {
+      final field = find.byKey(key);
+      expect(field, findsOneWidget, reason: key.toString());
+      expect(
+        tester.getSize(field).height,
+        greaterThanOrEqualTo(48),
+        reason: key.toString(),
+      );
+    }
   });
 
   testWidgets('rarely-needed sign-in paths collapse behind Advanced', (
     tester,
   ) async {
     await pumpLogin(tester);
-    // REDACTED-51: SSO, access token and session-file sign-in were eight of
+    // ux-login: SSO, access token and session-file sign-in were eight of
     // nine equal-weight paths down one scroll. Collapsed by default — and
     // gone from the tree entirely, not merely invisible.
     expect(find.text('Advanced sign-in options'), findsOneWidget);
@@ -373,10 +398,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sign in with an access token'), findsOneWidget);
     expect(find.text('Import session file'), findsOneWidget);
-    expect(find.text('SSO opens in your browser to authenticate.'),
-        findsOneWidget);
+    expect(
+      find.text('SSO opens in your browser to authenticate.'),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.expand_less), findsOneWidget);
     // The primary credential path never moved.
     expect(find.byKey(const ValueKey('login_sign_in_button')), findsOneWidget);
   });
+
+  testWidgets('import-session button meets the 48dp tap target', (
+    tester,
+  ) async {
+    await pumpLogin(tester);
+    await openQuickServers(tester);
+    await tester.ensureVisible(find.text('Advanced sign-in options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced sign-in options'));
+    await tester.pumpAndSettle();
+    // a11y-fix: TextButton.icon renders at 64x40 by default; the explicit
+    // minimumSize: Size(64, 48) lifts it to the 48dp floor.
+    final button = find.widgetWithText(TextButton, 'Import session file');
+    expect(button, findsOneWidget);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+  });
+
 }

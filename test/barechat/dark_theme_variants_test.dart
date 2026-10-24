@@ -30,32 +30,43 @@ void main() {
   });
 
   // covers: REQ-THEME-005
-  testWidgets('REQ-THEME-005: settings page exposes both Dark and OLED dark options', (tester) async {
-    tester.view.physicalSize = const Size(800, 4000);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'REQ-THEME-005: settings page exposes both Dark and OLED dark options',
+    (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-        home: ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => const BCThemeSettings(),
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: ThemeBuilder(
+            builder: (context, themeMode, primaryColor) =>
+                const BCThemeSettings(),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // The "Dark" theme-mode option is present.
-    expect(find.text('Dark'), findsOneWidget);
-    expect(find.text('Always dark theme'), findsOneWidget);
+      // The "Dark" theme-mode option is present.
+      expect(find.text('Dark'), findsOneWidget);
+      expect(find.text('Always dark theme'), findsOneWidget);
 
-    // The "OLED dark (pure black)" toggle is present.
-    expect(find.text('OLED dark (pure black)'), findsOneWidget);
-    expect(find.text('Uses pure black to save battery on OLED screens.'), findsOneWidget);
-  });
+      // The "OLED dark (pure black)" toggle is present.
+      expect(find.text('OLED dark (pure black)'), findsOneWidget);
+      expect(
+        find.text('Uses pure black to save battery on OLED screens.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   // covers: REQ-THEME-005
-  testWidgets('REQ-THEME-005: toggling OLED dark persists the setting', (tester) async {
+  testWidgets('REQ-THEME-005: toggling OLED dark persists the setting', (
+    tester,
+  ) async {
     // Use a tall viewport so all settings (including the OLED toggle lower
     // in the list) are rendered and reachable.
     tester.view.physicalSize = const Size(800, 4000);
@@ -64,9 +75,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         home: ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => const BCThemeSettings(),
+          builder: (context, themeMode, primaryColor) =>
+              const BCThemeSettings(),
         ),
       ),
     );
@@ -100,7 +114,9 @@ void main() {
     (tester) async {
       late ThemeMode current;
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: ThemeBuilder(
             builder: (context, themeMode, primaryColor) {
               current = themeMode;
@@ -111,16 +127,26 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final controller = ThemeController.of(tester.element(find.byType(Scaffold)));
+      final controller = ThemeController.of(
+        tester.element(find.byType(Scaffold)),
+      );
 
       for (final mode in [ThemeMode.dark, ThemeMode.light, ThemeMode.dark]) {
         await controller.setThemeMode(mode);
         await tester.pumpAndSettle();
-        expect(current, mode,
-            reason: 'the builder must rebuild with the newly selected theme mode, not a stale one');
+        expect(
+          current,
+          mode,
+          reason:
+              'the builder must rebuild with the newly selected theme mode, not a stale one',
+        );
         expect(find.text('mode: ${mode.name}'), findsOneWidget);
-        expect(tester.takeException(), isNull,
-            reason: 'switching theme mode must never throw or leave a rendering error behind');
+        expect(
+          tester.takeException(),
+          isNull,
+          reason:
+              'switching theme mode must never throw or leave a rendering error behind',
+        );
       }
     },
   );

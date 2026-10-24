@@ -21,11 +21,15 @@ class BCCallScreen extends StatefulWidget {
   final bool video;
   final CallUseCase callUseCase;
   const BCCallScreen({
-    super.key, required this.roomId, required this.callId,
-    this.incoming = false, this.video = false,
+    super.key,
+    required this.roomId,
+    required this.callId,
+    this.incoming = false,
+    this.video = false,
     required this.callUseCase,
   });
-  @override State<BCCallScreen> createState() => _BCCallScreenState();
+  @override
+  State<BCCallScreen> createState() => _BCCallScreenState();
 }
 
 class _BCCallScreenState extends State<BCCallScreen> {
@@ -33,6 +37,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
   Duration _elapsed = Duration.zero;
   bool _muted = false;
   late bool _cameraOn;
+
   /// REQ-PLAT-028: defaults to on for a video call (you're looking at the
   /// screen, not holding it to your ear) and off — earpiece — for a voice
   /// call, matching standard phone-call UX (FaceTime/WhatsApp do the same).
@@ -43,6 +48,7 @@ class _BCCallScreenState extends State<BCCallScreen> {
   /// toggled it (once, coincidentally "fixing" it, or twice, actively
   /// breaking it) themselves.
   late bool _speakerOn;
+
   /// True once this side has actually joined the call (immediately for an
   /// outgoing call; only after the user taps "Accept" for an incoming one).
   bool _answered = false;
@@ -70,7 +76,14 @@ class _BCCallScreenState extends State<BCCallScreen> {
       ..lifecycle.addListener(_onLifecycleChanged);
     if (!widget.incoming) {
       _answered = true;
-      unawaited(widget.callUseCase.startCall(widget.roomId, video: widget.video));
+      unawaited(() async {
+        try {
+          await widget.callUseCase.startCall(widget.roomId, video: widget.video);
+        } catch (e) {
+          debugPrint('Call start failed: $e');
+          if (mounted) Navigator.of(context).pop();
+        }
+      }());
     }
   }
 
@@ -97,7 +110,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
   }
 
   void _onLifecycleChanged() {
-    if (widget.callUseCase.lifecycle.value == CallLifecycle.active && _timer == null) {
+    if (widget.callUseCase.lifecycle.value == CallLifecycle.active &&
+        _timer == null) {
       if (mounted) setState(_startTimer);
     }
     _syncProximityWakeLock();
@@ -115,7 +129,8 @@ class _BCCallScreenState extends State<BCCallScreen> {
   /// [CallUseCase.setProximityWakeLockActive] no-ops when the requested
   /// state already matches what's applied.
   void _syncProximityWakeLock() {
-    final shouldBeActive = !widget.video &&
+    final shouldBeActive =
+        !widget.video &&
         !_speakerOn &&
         widget.callUseCase.lifecycle.value == CallLifecycle.active;
     unawaited(widget.callUseCase.setProximityWakeLockActive(shouldBeActive));
@@ -152,12 +167,15 @@ class _BCCallScreenState extends State<BCCallScreen> {
     });
   }
 
-  String get _formatted => '${_elapsed.inMinutes.toString().padLeft(2, '0')}:${(_elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
+  String get _formatted =>
+      '${_elapsed.inMinutes.toString().padLeft(2, '0')}:${(_elapsed.inSeconds % 60).toString().padLeft(2, '0')}';
 
   String _statusText(L10n l10n) {
     switch (widget.callUseCase.lifecycle.value) {
       case CallLifecycle.ringing:
-        return widget.incoming ? l10n.callScreenIncomingCall : l10n.callScreenRinging;
+        return widget.incoming
+            ? l10n.callScreenIncomingCall
+            : l10n.callScreenRinging;
       case CallLifecycle.connecting:
         return l10n.callScreenConnecting;
       case CallLifecycle.active:
@@ -165,7 +183,9 @@ class _BCCallScreenState extends State<BCCallScreen> {
       case CallLifecycle.ended:
         return l10n.callScreenCallEnded;
       case CallLifecycle.idle:
-        return widget.incoming ? l10n.callScreenIncomingCall : l10n.callScreenConnecting;
+        return widget.incoming
+            ? l10n.callScreenIncomingCall
+            : l10n.callScreenConnecting;
     }
   }
 
@@ -198,8 +218,15 @@ class _BCCallScreenState extends State<BCCallScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
-    final hasRemoteVideo = widget.video && _renderersReady && widget.callUseCase.remoteStream.value != null;
-    final hasLocalPreview = widget.video && _renderersReady && _cameraOn && widget.callUseCase.localStream.value != null;
+    final hasRemoteVideo =
+        widget.video &&
+        _renderersReady &&
+        widget.callUseCase.remoteStream.value != null;
+    final hasLocalPreview =
+        widget.video &&
+        _renderersReady &&
+        _cameraOn &&
+        widget.callUseCase.localStream.value != null;
     return Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
@@ -207,7 +234,10 @@ class _BCCallScreenState extends State<BCCallScreen> {
           children: [
             if (hasRemoteVideo)
               Positioned.fill(
-                child: RTCVideoView(_remoteRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
+                child: RTCVideoView(
+                  _remoteRenderer,
+                  objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                ),
               ),
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -217,17 +247,21 @@ class _BCCallScreenState extends State<BCCallScreen> {
                   CircleAvatar(
                     radius: 48,
                     backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(Icons.person, size: 48, color: theme.colorScheme.onPrimaryContainer),
+                    child: Icon(
+                      Icons.person,
+                      size: 48,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    ),
                   ),
                   const SizedBox(height: 16),
                 ],
-                Text(l10n.callScreenRoomLabel(_roomLabel),
-                  style: const TextStyle(color: Colors.white, fontSize: 18)),
+                Text(
+                  l10n.callScreenRoomLabel(_roomLabel),
+                  style: const TextStyle(color: Colors.white, fontSize: 18),
+                ),
                 const SizedBox(height: 8),
                 Text(
-                  widget.video
-                      ? l10n.videoCall
-                      : l10n.voiceCall,
+                  widget.video ? l10n.videoCall : l10n.voiceCall,
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 const SizedBox(height: 8),
@@ -239,8 +273,13 @@ class _BCCallScreenState extends State<BCCallScreen> {
                 if (_timer != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 24),
-                    child: Text(l10n.callScreenCallDuration(_formatted),
-                      style: const TextStyle(color: Colors.white70, fontSize: 24)),
+                    child: Text(
+                      l10n.callScreenCallDuration(_formatted),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 24,
+                      ),
+                    ),
                   ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -248,7 +287,10 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     Tooltip(
                       message: l10n.callScreenMuteMicrophone,
                       child: IconButton(
-                        icon: Icon(_muted ? Icons.mic_off : Icons.mic, color: Colors.white),
+                        icon: Icon(
+                          _muted ? Icons.mic_off : Icons.mic,
+                          color: Colors.white,
+                        ),
                         onPressed: () => setState(() {
                           _muted = !_muted;
                           widget.callUseCase.setMuted(_muted);
@@ -258,7 +300,10 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     Tooltip(
                       message: l10n.callScreenToggleCamera,
                       child: IconButton(
-                        icon: Icon(_cameraOn ? Icons.videocam : Icons.videocam_off, color: Colors.white),
+                        icon: Icon(
+                          _cameraOn ? Icons.videocam : Icons.videocam_off,
+                          color: Colors.white,
+                        ),
                         onPressed: () => setState(() {
                           _cameraOn = !_cameraOn;
                           widget.callUseCase.setCameraEnabled(_cameraOn);
@@ -268,10 +313,15 @@ class _BCCallScreenState extends State<BCCallScreen> {
                     Tooltip(
                       message: l10n.callScreenSpeakerMode,
                       child: IconButton(
-                        icon: Icon(_speakerOn ? Icons.volume_up : Icons.volume_off, color: Colors.white),
+                        icon: Icon(
+                          _speakerOn ? Icons.volume_up : Icons.volume_off,
+                          color: Colors.white,
+                        ),
                         onPressed: () {
                           setState(() => _speakerOn = !_speakerOn);
-                          unawaited(widget.callUseCase.setSpeakerphoneOn(_speakerOn));
+                          unawaited(
+                            widget.callUseCase.setSpeakerphoneOn(_speakerOn),
+                          );
                           // REQ-PLAT-028: switching to speaker means the
                           // phone is no longer held to the ear — release
                           // the proximity wake lock; switching back to
@@ -299,7 +349,16 @@ class _BCCallScreenState extends State<BCCallScreen> {
                           backgroundColor: Colors.green,
                           onPressed: () async {
                             setState(() => _answered = true);
-                            await widget.callUseCase.answerCall(widget.roomId, widget.callId, video: widget.video);
+                            try {
+                              await widget.callUseCase.answerCall(
+                                widget.roomId,
+                                widget.callId,
+                                video: widget.video,
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              Navigator.of(context).pop();
+                            }
                           },
                           child: const Icon(Icons.phone, color: Colors.white),
                         ),
@@ -310,7 +369,10 @@ class _BCCallScreenState extends State<BCCallScreen> {
                         heroTag: 'end',
                         backgroundColor: Colors.red,
                         onPressed: _onEndPressed,
-                        child: const Icon(Icons.phone_disabled, color: Colors.white),
+                        child: const Icon(
+                          Icons.phone_disabled,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ],

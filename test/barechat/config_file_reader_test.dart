@@ -15,37 +15,49 @@ import 'package:flutter_test/flutter_test.dart';
 /// touching this repo's own working directory.
 void main() {
   // covers: REQ-AUTH-019
-  test('readLocalConfigJson reads config.json from the current working directory', () async {
-    final tmp = await Directory.systemTemp.createTemp('barechat_config_test_');
-    try {
-      await File('${tmp.path}/config.json').writeAsString('{"homeserverListUrl":"https://example.org/servers.json"}');
-      final result = await IOOverrides.runZoned(
-        readLocalConfigJson,
-        getCurrentDirectory: () => tmp,
+  test(
+    'readLocalConfigJson reads config.json from the current working directory',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp(
+        'barechat_config_test_',
       );
-      expect(result, isNotNull);
-      expect(result, contains('homeserverListUrl'));
-    } finally {
-      await tmp.delete(recursive: true);
-    }
-  });
+      try {
+        await File('${tmp.path}/config.json').writeAsString(
+          '{"homeserverListUrl":"https://example.org/servers.json"}',
+        );
+        final result = await IOOverrides.runZoned(
+          readLocalConfigJson,
+          getCurrentDirectory: () => tmp,
+        );
+        expect(result, isNotNull);
+        expect(result, contains('homeserverListUrl'));
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    },
+  );
 
-  test('readLocalConfigJson returns null (does not throw) when no config.json is found', () async {
-    final tmp = await Directory.systemTemp.createTemp('barechat_config_test_empty_');
-    try {
-      final result = await IOOverrides.runZoned(
-        readLocalConfigJson,
-        getCurrentDirectory: () => tmp,
+  test(
+    'readLocalConfigJson returns null (does not throw) when no config.json is found',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp(
+        'barechat_config_test_empty_',
       );
-      // Only asserts the cwd candidate found nothing (no config.json was
-      // written into tmp) — readLocalConfigJson also checks the running
-      // executable's own directory as a second candidate, which this test
-      // doesn't control; that directory not containing a config.json is a
-      // safe assumption for a Dart/Flutter SDK install, not something this
-      // test fakes.
-      expect(result, isNull);
-    } finally {
-      await tmp.delete(recursive: true);
-    }
-  });
+      try {
+        final result = await IOOverrides.runZoned(
+          readLocalConfigJson,
+          getCurrentDirectory: () => tmp,
+        );
+        // Only asserts the cwd candidate found nothing (no config.json was
+        // written into tmp) — readLocalConfigJson also checks the running
+        // executable's own directory as a second candidate, which this test
+        // doesn't control; that directory not containing a config.json is a
+        // safe assumption for a Dart/Flutter SDK install, not something this
+        // test fakes.
+        expect(result, isNull);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    },
+  );
 }

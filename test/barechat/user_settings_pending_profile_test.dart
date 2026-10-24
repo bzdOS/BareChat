@@ -46,8 +46,9 @@ void main() {
     mock = MockMatrixBackend();
     mock.fakeLogin('alice', 'https://example.org');
     when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
-    when(() => mock.listCustomProfileFields())
-        .thenAnswer((_) async => <Map<String, String>>[]);
+    when(
+      () => mock.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
     BareChatBackend.injectTestBackend(mock);
   });
 
@@ -71,14 +72,15 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCUserSettings(),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCUserSettings(),
+      ),
+    );
     await _drain(tester);
   }
-
 
   // Characterization, not a wish: this pins what the screen does TODAY while
   // the display-name request is still in flight, so that whichever way it is
@@ -88,8 +90,9 @@ void main() {
   testWidgets('while the profile fetch is in flight: a spinner, and no claim '
       'of failure', (tester) async {
     // Never completes: the stand has stopped answering.
-    when(() => mock.getOwnDisplayName())
-        .thenAnswer((_) => Completer<String>().future);
+    when(
+      () => mock.getOwnDisplayName(),
+    ).thenAnswer((_) => Completer<String>().future);
 
     await pumpSettings(tester);
 
@@ -97,20 +100,31 @@ void main() {
     // it, so nothing of the profile section is built until the request comes
     // back — against a stand that never answers, the whole screen is a spinner
     // for the length of the request timeout.
-    expect(find.text(L10nEn().userSettingsYourPublicProfile), findsNothing,
-        reason: 'baseline: the profile section is gated on the name fetch. If '
-            'this starts passing, the screen stopped waiting on the request — '
-            'which is a UX decision, not an accident, and belongs in the report');
-    expect(find.byType(CircularProgressIndicator), findsWidgets,
-        reason: 'baseline: the pending fetch is shown as progress, which is the '
-            'one thing the user can read as "waiting" rather than "empty"');
+    expect(
+      find.text(L10nEn().userSettingsYourPublicProfile),
+      findsNothing,
+      reason:
+          'baseline: the profile section is gated on the name fetch. If '
+          'this starts passing, the screen stopped waiting on the request — '
+          'which is a UX decision, not an accident, and belongs in the report',
+    );
+    expect(
+      find.byType(CircularProgressIndicator),
+      findsWidgets,
+      reason:
+          'baseline: the pending fetch is shown as progress, which is the '
+          'one thing the user can read as "waiting" rather than "empty"',
+    );
 
     // And it never claims the fetch FAILED while it is merely pending:
     // REQ-MISC-030's marker means "the call errored", and the field is
     // editable, so a premature marker invites typing over a server-side name
     // nobody looked up.
-    expect(find.text(L10nEn().userSettingsDisplayNameFetchFailed), findsNothing,
-        reason: 'a request that has not come back yet has not failed');
+    expect(
+      find.text(L10nEn().userSettingsDisplayNameFetchFailed),
+      findsNothing,
+      reason: 'a request that has not come back yet has not failed',
+    );
     expect(find.byIcon(Icons.error_outline), findsNothing);
 
     // The screen's own guard is a 25-second timeout on each profile field, so
@@ -124,21 +138,32 @@ void main() {
     await tester.pump(const Duration(seconds: 26));
   });
 
-  testWidgets('the name still reaches the field when the slow fetch answers',
-      (tester) async {
+  testWidgets('the name still reaches the field when the slow fetch answers', (
+    tester,
+  ) async {
     final late_ = Completer<String>();
     when(() => mock.getOwnDisplayName()).thenAnswer((_) => late_.future);
 
     await pumpSettings(tester);
-    expect(find.widgetWithText(TextField, 'Alice A'), findsNothing,
-        reason: 'precondition: the name has not arrived yet');
+    expect(
+      find.widgetWithText(TextField, 'Alice A'),
+      findsNothing,
+      reason: 'precondition: the name has not arrived yet',
+    );
 
     late_.complete('Alice A');
     await _drain(tester);
 
-    expect(find.widgetWithText(TextField, 'Alice A'), findsOneWidget,
-        reason: 'a slow answer is still an answer: it has to be routed into '
-            'the field, not dropped because the screen moved on');
-    expect(find.text(L10nEn().userSettingsDisplayNameFetchFailed), findsNothing);
+    expect(
+      find.widgetWithText(TextField, 'Alice A'),
+      findsOneWidget,
+      reason:
+          'a slow answer is still an answer: it has to be routed into '
+          'the field, not dropped because the screen moved on',
+    );
+    expect(
+      find.text(L10nEn().userSettingsDisplayNameFetchFailed),
+      findsNothing,
+    );
   });
 }

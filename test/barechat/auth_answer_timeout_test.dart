@@ -20,8 +20,7 @@ import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('an answer that never arrives ends the wait and names the step',
-      () async {
+  test('an answer that never arrives ends the wait and names the step', () async {
     var polls = 0;
     // A core that keeps saying "not yet" — the shape of a request that never
     // completed. Every poll succeeds, none of them answers.
@@ -41,7 +40,8 @@ void main() {
         allOf(
           isA<Exception>(),
           predicate<Object>(
-            (e) => e.toString().contains('Login') &&
+            (e) =>
+                e.toString().contains('Login') &&
                 e.toString().contains('timed out'),
             'the message must name the step that gave up and say it ran out of '
             'time rather than failed',
@@ -49,9 +49,13 @@ void main() {
         ),
       ),
     );
-    expect(polls, greaterThan(1),
-        reason: 'it has to keep asking while it waits — giving up on the first '
-            'empty answer would break every answer that takes a moment');
+    expect(
+      polls,
+      greaterThan(1),
+      reason:
+          'it has to keep asking while it waits — giving up on the first '
+          'empty answer would break every answer that takes a moment',
+    );
   });
 
   test('an answer that arrives is returned, not waited out', () async {

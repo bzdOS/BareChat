@@ -225,9 +225,17 @@ async fn cmd_e2ee(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> 
 }
 
 fn usage() -> ! {
-    eprintln!("usage: bc-console <versions|register|login|create-room|invite|join|send|sync|timeline|e2ee-status> [args...]");
+    eprintln!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status> [args...]");
     eprintln!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]");
+    eprintln!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
     std::process::exit(2);
+}
+
+fn print_help() -> ! {
+    println!("usage: bc-console <versions|register|login|form-login|create-room|invite|join|send|sync|timeline|e2ee-status> [args...]");
+    println!("  env BARECHAT_HS required; auth args: <user> <pass> [--device-id ID]");
+    println!("  form-login: <user> <pass>  (replays the Dart login screen FFI path)");
+    std::process::exit(0);
 }
 
 /// Repro of the login FORM's path: the exact FFI sequence the Dart login
@@ -331,10 +339,13 @@ fn form_login_sync(hs: &str, user: &str, pass: &str) -> Result<(), String> {
 
 #[tokio::main]
 async fn main() {
+    barechat_core::init_logging();
     let args: Vec<String> = std::env::args().collect();
     if args.len() < 2 { usage(); }
-    let hs = match hs() { Ok(h) => h, Err(e) => fail(e) };
     let cmd = args[1].as_str();
+    if cmd == "--help" || cmd == "-h" { print_help(); }
+
+    let hs = match hs() { Ok(h) => h, Err(e) => fail(e) };
 
     // Разбор общих auth-аргументов: позиционные + опциональный --device-id.
     let rest = &args[2..];

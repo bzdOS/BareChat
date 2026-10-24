@@ -39,10 +39,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARB_DIR = os.path.join(ROOT, 'lib', 'l10n')
 TEMPLATE = 'intl_en.arb'
 
-# Orphan counts recorded 2026-08-27, after removing the 585 invented Russian
-# keys. Every remaining entry here is a STALE key -- the template had it once.
-# A locale may only ever go DOWN. Adding a locale means adding it here with the
-# count it starts at, which is deliberately a moment where someone has to look.
+# Orphan counts re-verified 2026-10-08 against origin/main.
+# Originally recorded 2026-08-27 after removing the 585 invented Russian keys.
+# Every entry here is a STALE key -- the template had it once. A locale may
+# only ever go DOWN. Adding a locale means adding it here with the count it
+# starts at, which is deliberately a moment where someone has to look.
 BASELINE = {
     'ar': 4, 'az': 0, 'be': 2, 'bn': 0, 'bo': 0, 'ca': 5, 'cs': 4, 'da': 0,
     'de': 5, 'el': 0, 'eo': 3, 'es': 5, 'et': 5, 'eu': 5, 'fa': 5, 'fi': 5,

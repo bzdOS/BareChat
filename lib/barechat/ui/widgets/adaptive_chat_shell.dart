@@ -110,7 +110,9 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
   /// [AdaptiveChatShell.wideBreakpoint] itself stays the ordinary,
   /// width-only threshold for every device without fold data.
   static const double foldOverrideMinWidth =
-      AdaptiveChatShell.minSidebarWidth + AdaptiveChatShell.minChatWidth + dividerWidth;
+      AdaptiveChatShell.minSidebarWidth +
+      AdaptiveChatShell.minChatWidth +
+      dividerWidth;
 
   /// Latest fold signal (REQ-PLAT-039) — seeded from [FoldState.current] so
   /// a shell mounted after Android has already reported one (the common
@@ -160,7 +162,9 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
     final base = _dragWidth ?? _persistedWidth;
     final next = (base + details.delta.dx).clamp(
       AdaptiveChatShell.minSidebarWidth,
-      maxAllowed < AdaptiveChatShell.maxSidebarWidth ? maxAllowed : AdaptiveChatShell.maxSidebarWidth,
+      maxAllowed < AdaptiveChatShell.maxSidebarWidth
+          ? maxAllowed
+          : AdaptiveChatShell.maxSidebarWidth,
     );
     setState(() => _dragWidth = next);
   }
@@ -190,16 +194,20 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
     // touching the persisted setting when that isn't what triggered it.
     final bookPosture = _foldSignal.isBookPosture && !_foldOverrideDismissed;
     final enabled = settingEnabled || bookPosture;
-    final wide = wideByWidth || (bookPosture && totalWidth >= foldOverrideMinWidth);
+    final wide =
+        wideByWidth || (bookPosture && totalWidth >= foldOverrideMinWidth);
     if (!enabled || !wide) return widget.chat;
     // Leave at least this much room for the chat pane itself — the drag
     // handle can't push the sidebar wide enough to squeeze the chat area
     // below a usable width, even on a window just barely past the
     // breakpoint.
-    final maxAllowed = totalWidth - AdaptiveChatShell.minChatWidth - dividerWidth;
+    final maxAllowed =
+        totalWidth - AdaptiveChatShell.minChatWidth - dividerWidth;
     final width = (_dragWidth ?? _persistedWidth).clamp(
       AdaptiveChatShell.minSidebarWidth,
-      maxAllowed < AdaptiveChatShell.maxSidebarWidth ? maxAllowed : AdaptiveChatShell.maxSidebarWidth,
+      maxAllowed < AdaptiveChatShell.maxSidebarWidth
+          ? maxAllowed
+          : AdaptiveChatShell.maxSidebarWidth,
     );
     return Scaffold(
       // A Stack, not a bare Row, so the in-context collapse button below can
@@ -207,60 +215,70 @@ class _AdaptiveChatShellState extends State<AdaptiveChatShell> {
       // divider's own narrow (dividerWidth-wide) hit area — the divider
       // itself is far too narrow to host a properly touch-target-sized
       // button without changing its established visual width.
-      body: Stack(children: [
-        Row(children: [
-          SizedBox(width: width, child: widget.sidebar ?? const BCChatList()),
-          MouseRegion(
-            cursor: SystemMouseCursors.resizeColumn,
-            // REQ-THEME-019: deliberately NOT converted — a raw
-            // `onHorizontalDragUpdate`-only resize handle with no `onTap`
-            // at all, the same shape as image_editor.dart's crop-handle
-            // exceptions. InkWell's Enter/Space activation only ever calls
-            // `onTap`; there's no discrete "activate" semantics to give a
-            // continuous drag surface. The sidebar is fully usable via
-            // keyboard without resizing it (it defaults to a persisted
-            // width — see `_persistedWidth`/AppState.sidebarWidth), and the
-            // "in-context collapse button" `IconButton` a few lines below
-            // already gives a Tab-reachable, Enter/Space-activatable way to
-            // remove the sidebar entirely, so no keyboard user is ever
-            // stuck unable to reach the chat pane because of this handle.
-            // See requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
-            child: GestureDetector(
-              key: const Key('sidebar-resize-handle'),
-              behavior: HitTestBehavior.translucent,
-              onHorizontalDragUpdate: (d) => _onDragUpdate(d, maxAllowed),
-              onHorizontalDragEnd: _onDragEnd,
-              // The visual divider line is 1px, but the actual drag target is
-              // widened to dividerWidth — a 1px hit-area would be unusably
-              // precise for a real pointer/touch drag.
-              child: const SizedBox(width: dividerWidth, child: Center(child: VerticalDivider(width: 1))),
+      body: Stack(
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: width,
+                child: widget.sidebar ?? const BCChatList(),
+              ),
+              MouseRegion(
+                cursor: SystemMouseCursors.resizeColumn,
+                // REQ-THEME-019: deliberately NOT converted — a raw
+                // `onHorizontalDragUpdate`-only resize handle with no `onTap`
+                // at all, the same shape as image_editor.dart's crop-handle
+                // exceptions. InkWell's Enter/Space activation only ever calls
+                // `onTap`; there's no discrete "activate" semantics to give a
+                // continuous drag surface. The sidebar is fully usable via
+                // keyboard without resizing it (it defaults to a persisted
+                // width — see `_persistedWidth`/AppState.sidebarWidth), and the
+                // "in-context collapse button" `IconButton` a few lines below
+                // already gives a Tab-reachable, Enter/Space-activatable way to
+                // remove the sidebar entirely, so no keyboard user is ever
+                // stuck unable to reach the chat pane because of this handle.
+                // See requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
+                child: GestureDetector(
+                  key: const Key('sidebar-resize-handle'),
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragUpdate: (d) => _onDragUpdate(d, maxAllowed),
+                  onHorizontalDragEnd: _onDragEnd,
+                  // The visual divider line is 1px, but the actual drag target is
+                  // widened to dividerWidth — a 1px hit-area would be unusably
+                  // precise for a real pointer/touch drag.
+                  child: const SizedBox(
+                    width: dividerWidth,
+                    child: Center(child: VerticalDivider(width: 1)),
+                  ),
+                ),
+              ),
+              Expanded(child: widget.chat),
+            ],
+          ),
+          // REQ-PLAT-039 (verify clause: "the conversation list can be
+          // collapsed"): previously satisfied only via the Settings-page
+          // toggle — this is the immediate in-context affordance, right next
+          // to the divider it collapses. Always both clears the persisted
+          // setting AND the fold-override dismissal flag on tap, regardless
+          // of which one is actually responsible for the split showing right
+          // now (either, both, or — after a future setting/signal change —
+          // neither), so a single tap reliably collapses it either way.
+          Positioned(
+            top: 8,
+            left: width - 4,
+            child: IconButton(
+              key: const Key('sidebar-collapse-button'),
+              tooltip: 'Hide room list sidebar',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.first_page, size: 18),
+              onPressed: () {
+                AppState().setBool('roomListSidebar', false);
+                setState(() => _foldOverrideDismissed = true);
+              },
             ),
           ),
-          Expanded(child: widget.chat),
-        ]),
-        // REQ-PLAT-039 (verify clause: "the conversation list can be
-        // collapsed"): previously satisfied only via the Settings-page
-        // toggle — this is the immediate in-context affordance, right next
-        // to the divider it collapses. Always both clears the persisted
-        // setting AND the fold-override dismissal flag on tap, regardless
-        // of which one is actually responsible for the split showing right
-        // now (either, both, or — after a future setting/signal change —
-        // neither), so a single tap reliably collapses it either way.
-        Positioned(
-          top: 8,
-          left: width - 4,
-          child: IconButton(
-            key: const Key('sidebar-collapse-button'),
-            tooltip: 'Hide room list sidebar',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.first_page, size: 18),
-            onPressed: () {
-              AppState().setBool('roomListSidebar', false);
-              setState(() => _foldOverrideDismissed = true);
-            },
-          ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }

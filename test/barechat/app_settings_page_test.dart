@@ -41,14 +41,16 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      // PlatformInfos.showDialog calls L10n.of(context) — needs the app's
-      // own generated localizations delegate registered, unlike most other
-      // pages in this settings hub.
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCAppSettings(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        // PlatformInfos.showDialog calls L10n.of(context) — needs the app's
+        // own generated localizations delegate registered, unlike most other
+        // pages in this settings hub.
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCAppSettings(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -56,46 +58,46 @@ void main() {
   // covers: REQ-SMALL-005
   // covers: REQ-PLAT-036
   // covers: REQ-SMALL-005
-  group('REQ-PLAT-036/REQ-SMALL-005: version row tracks the real installed version', () {
-    testWidgets(
-      'shows the PackageInfo-reported version, not a hardcoded literal',
-      (tester) async {
+  group(
+    'REQ-PLAT-036/REQ-SMALL-005: version row tracks the real installed version',
+    () {
+      testWidgets(
+        'shows the PackageInfo-reported version, not a hardcoded literal',
+        (tester) async {
+          PackageInfo.setMockInitialValues(
+            appName: 'BareChat',
+            packageName: 'chat.barechat.barechat',
+            version: '9.9.9', // deliberately not '1.0.1' — proves it's live
+            buildNumber: '42',
+            buildSignature: '',
+          );
+
+          await pump(tester);
+
+          expect(find.text('BareChat v9.9.9'), findsOneWidget);
+          expect(find.text('BareChat v1.0.1'), findsNothing);
+        },
+      );
+
+      testWidgets('tracks a different mocked version too (proves it is not '
+          'just a different hardcoded literal)', (tester) async {
         PackageInfo.setMockInitialValues(
           appName: 'BareChat',
           packageName: 'chat.barechat.barechat',
-          version: '9.9.9', // deliberately not '1.0.1' — proves it's live
-          buildNumber: '42',
+          version: '2.3.4',
+          buildNumber: '7',
           buildSignature: '',
         );
 
         await pump(tester);
 
-        expect(find.text('BareChat v9.9.9'), findsOneWidget);
+        expect(find.text('BareChat v2.3.4'), findsOneWidget);
+        expect(find.text('BareChat v9.9.9'), findsNothing);
         expect(find.text('BareChat v1.0.1'), findsNothing);
-      },
-    );
+      });
 
-    testWidgets('tracks a different mocked version too (proves it is not '
-        'just a different hardcoded literal)', (tester) async {
-      PackageInfo.setMockInitialValues(
-        appName: 'BareChat',
-        packageName: 'chat.barechat.barechat',
-        version: '2.3.4',
-        buildNumber: '7',
-        buildSignature: '',
-      );
-
-      await pump(tester);
-
-      expect(find.text('BareChat v2.3.4'), findsOneWidget);
-      expect(find.text('BareChat v9.9.9'), findsNothing);
-      expect(find.text('BareChat v1.0.1'), findsNothing);
-    });
-
-    testWidgets(
-      'tapping the version row opens the real About dialog '
-      '(PlatformInfos.showDialog, previously dead code)',
-      (tester) async {
+      testWidgets('tapping the version row opens the real About dialog '
+          '(PlatformInfos.showDialog, previously dead code)', (tester) async {
         PackageInfo.setMockInitialValues(
           appName: 'BareChat',
           packageName: 'chat.barechat.barechat',
@@ -121,9 +123,9 @@ void main() {
           ),
           findsOneWidget,
         );
-      },
-    );
-  });
+      });
+    },
+  );
 
   // REQ-PLAT-033 (tablet layout follow-up sweep): the full settings list
   // (every row in kSettings for this page, plus the version row) had no
@@ -132,28 +134,33 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-        PackageInfo.setMockInitialValues(
-          appName: 'BareChat',
-          packageName: 'chat.barechat.barechat',
-          version: '9.9.9',
-          buildNumber: '42',
-          buildSignature: '',
-        );
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCAppSettings(),
-        ));
-        await tester.pumpAndSettle();
+      testWidgets(
+        'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          PackageInfo.setMockInitialValues(
+            appName: 'BareChat',
+            packageName: 'chat.barechat.barechat',
+            version: '9.9.9',
+            buildNumber: '42',
+            buildSignature: '',
+          );
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: const BCAppSettings(),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.byType(BCAppSettings), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.byType(BCAppSettings), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 }

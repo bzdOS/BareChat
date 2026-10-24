@@ -29,40 +29,62 @@ void main() {
 
   // Verbatim reproduction of the title Row content added to chat_view.dart:
   // the room name Text, then the "Space" pill gated on `isSpace`.
-  Widget titleRow(BuildContext context, {required String roomName, required bool isSpace}) {
+  Widget titleRow(
+    BuildContext context, {
+    required String roomName,
+    required bool isSpace,
+  }) {
     final theme = Theme.of(context);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Flexible(child: Text(roomName, overflow: TextOverflow.ellipsis)),
-      if (isSpace) ...[
-        const SizedBox(width: 6),
-        Tooltip(
-          message: 'This is a space\'s own chat, not a member room',
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(8),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(roomName, overflow: TextOverflow.ellipsis)),
+        if (isSpace) ...[
+          const SizedBox(width: 6),
+          Tooltip(
+            message: 'This is a space\'s own chat, not a member room',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Space',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-            child: Text('Space',
-              style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant)),
           ),
-        ),
+        ],
       ],
-    ]);
+    );
   }
 
-  Future<void> pump(WidgetTester tester, {required String roomName, required bool isSpace, Size size = const Size(400, 700)}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required String roomName,
+    required bool isSpace,
+    Size size = const Size(400, 700),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(
-          title: Builder(builder: (context) => titleRow(context, roomName: roomName, isSpace: isSpace)),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            title: Builder(
+              builder: (context) =>
+                  titleRow(context, roomName: roomName, isSpace: isSpace),
+            ),
+          ),
         ),
       ),
-    ));
+    );
   }
 
   testWidgets('shows a "Space" pill when the room is a space', (tester) async {
@@ -79,10 +101,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the pill + a long room name do not overflow a narrow AppBar', (tester) async {
+  testWidgets('the pill + a long room name do not overflow a narrow AppBar', (
+    tester,
+  ) async {
     await pump(
       tester,
-      roomName: 'A Genuinely Extremely Long Space Name That Keeps Going On And On',
+      roomName:
+          'A Genuinely Extremely Long Space Name That Keeps Going On And On',
       isSpace: true,
       size: const Size(320, 640),
     );

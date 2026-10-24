@@ -29,12 +29,73 @@ import 'package:flutter_test/flutter_test.dart';
 // Smallest valid 1x1 transparent PNG (same fixture image_editor_test.dart
 // uses), so Image.memory decodes without erroring in the test harness.
 final Uint8List _tinyPng = Uint8List.fromList(<int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 void main() {
@@ -65,80 +126,110 @@ void main() {
     return primaryFocusIsWithin(subtreeRoot);
   }
 
-  testWidgets(
-    'REQ-THEME-019: a filter-preset chip is reachable via Tab and '
-    'activatable via Enter — not just tappable with a mouse',
-    (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+  testWidgets('REQ-THEME-019: a filter-preset chip is reachable via Tab and '
+      'activatable via Enter — not just tappable with a mouse', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
-      await tester.pump(const Duration(milliseconds: 100));
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
 
-      final sepiaChip = find.bySemanticsLabel('Sepia filter');
-      expect(sepiaChip, findsOneWidget);
+    final sepiaChip = find.bySemanticsLabel('Sepia filter');
+    expect(sepiaChip, findsOneWidget);
 
-      final reached = await tabUntilFocusedWithin(tester, sepiaChip);
-      expect(reached, isTrue,
-          reason: 'keyboard Tab traversal must be able to reach the Sepia '
-              'filter chip — a GestureDetector-based chip would never accept '
-              'focus, so this would fail before the fix');
+    final reached = await tabUntilFocusedWithin(tester, sepiaChip);
+    expect(
+      reached,
+      isTrue,
+      reason:
+          'keyboard Tab traversal must be able to reach the Sepia '
+          'filter chip — a GestureDetector-based chip would never accept '
+          'focus, so this would fail before the fix',
+    );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
 
-      // Selecting a chip re-renders it with `selected: true` in its own
-      // Semantics node — the label text itself doesn't change, so re-finding
-      // by the same label and checking the underlying Semantics data is what
-      // proves activation actually happened (a plain findsOneWidget would
-      // pass even if Enter had done nothing).
-      final data = tester.getSemantics(sepiaChip);
-      expect(data.hasFlag(SemanticsFlag.isSelected), isTrue,
-          reason: 'pressing Enter on the focused chip must select it, same '
-              'as a mouse tap would');
-    },
-  );
+    // Selecting a chip re-renders it with `selected: true` in its own
+    // Semantics node — the label text itself doesn't change, so re-finding
+    // by the same label and checking the underlying Semantics data is what
+    // proves activation actually happened (a plain findsOneWidget would
+    // pass even if Enter had done nothing).
+    final data = tester.getSemantics(sepiaChip);
+    expect(
+      data.hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+      reason:
+          'pressing Enter on the focused chip must select it, same '
+          'as a mouse tap would',
+    );
+  });
 
-  testWidgets(
-    'REQ-THEME-019: a filter-preset chip is reachable via Tab and '
-    'activatable via Space',
-    (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+  testWidgets('REQ-THEME-019: a filter-preset chip is reachable via Tab and '
+      'activatable via Space', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
-      await tester.pump(const Duration(milliseconds: 100));
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
 
-      final brightChip = find.bySemanticsLabel('Bright filter');
-      expect(brightChip, findsOneWidget);
+    final brightChip = find.bySemanticsLabel('Bright filter');
+    expect(brightChip, findsOneWidget);
 
-      final reached = await tabUntilFocusedWithin(tester, brightChip);
-      expect(reached, isTrue,
-          reason: 'keyboard Tab traversal must be able to reach the Bright '
-              'filter chip');
+    final reached = await tabUntilFocusedWithin(tester, brightChip);
+    expect(
+      reached,
+      isTrue,
+      reason:
+          'keyboard Tab traversal must be able to reach the Bright '
+          'filter chip',
+    );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
 
-      final data = tester.getSemantics(brightChip);
-      expect(data.hasFlag(SemanticsFlag.isSelected), isTrue,
-          reason: 'pressing Space on the focused chip must select it, same '
-              'as a mouse tap would');
-    },
-  );
+    final data = tester.getSemantics(brightChip);
+    expect(
+      data.hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+      reason:
+          'pressing Space on the focused chip must select it, same '
+          'as a mouse tap would',
+    );
+  });
 
-  testWidgets(
-    'REQ-THEME-019: every filter chip exposes a screen-reader '
-    'Semantics(button: true, label: ...) after switching to InkWell',
-    (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+  testWidgets('REQ-THEME-019: every filter chip exposes a screen-reader '
+      'Semantics(button: true, label: ...) after switching to InkWell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
-      await tester.pump(const Duration(milliseconds: 100));
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
 
-      for (final label in ['None filter', 'B&W filter', 'Sepia filter', 'Bright filter']) {
-        final finder = find.bySemanticsLabel(label);
-        expect(finder, findsOneWidget, reason: label);
-        expect(tester.getSemantics(finder).hasFlag(SemanticsFlag.isButton), isTrue, reason: label);
-      }
-    },
-  );
+    for (final label in [
+      'None filter',
+      'B&W filter',
+      'Sepia filter',
+      'Bright filter',
+    ]) {
+      final finder = find.bySemanticsLabel(label);
+      expect(finder, findsOneWidget, reason: label);
+      expect(
+        tester.getSemantics(finder).hasFlag(SemanticsFlag.isButton),
+        isTrue,
+        reason: label,
+      );
+    }
+  });
 }

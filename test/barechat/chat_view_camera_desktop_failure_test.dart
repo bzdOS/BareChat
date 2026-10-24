@@ -82,7 +82,8 @@ void main() {
       expect(
         ImagePickerPlatform.instance.supportsImageSource(ImageSource.camera),
         isFalse,
-        reason: 'sanity check: the real Linux backend with no cameraDelegate '
+        reason:
+            'sanity check: the real Linux backend with no cameraDelegate '
             'must report camera as unsupported — if this ever becomes true, '
             'this test needs revisiting',
       );
@@ -91,11 +92,13 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await tester.pump(); // let L10n's deferred load resolve
       await tester.pump(const Duration(milliseconds: 500));
       drainKnownUnrelatedError(tester);
@@ -125,7 +128,9 @@ void main() {
       // reasoning as chat_view_camera_test.dart's own tapCameraTile helper.
       final deadline = DateTime.now().add(const Duration(seconds: 5));
       while (DateTime.now().isBefore(deadline)) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         await tester.pump();
         if (find.byType(SnackBar).evaluate().isNotEmpty) break;
         if (tester.takeException() != null) break;
@@ -135,14 +140,16 @@ void main() {
       expect(
         unexpected,
         isNull,
-        reason: 'REQ-MEDIA-052: tapping Camera on a camera-delegate-less '
+        reason:
+            'REQ-MEDIA-052: tapping Camera on a camera-delegate-less '
             'desktop backend must not let a StateError propagate as an '
             'unhandled exception. Got: $unexpected',
       );
       expect(
         find.byType(SnackBar),
         findsOneWidget,
-        reason: 'REQ-MEDIA-052: if the Camera option is kept, a failure '
+        reason:
+            'REQ-MEDIA-052: if the Camera option is kept, a failure '
             'must produce a handled, user-visible message (e.g. via the '
             'showError/SnackBar mechanism already used elsewhere in '
             'chat_view.dart), not a silent/invisible failure.',

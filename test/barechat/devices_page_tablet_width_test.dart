@@ -46,17 +46,32 @@ void main() {
       // A few devices with varying name lengths (one deliberately long) so
       // the tablet-width assertions below exercise the real per-row layout
       // (verified icon + name + "current session" badge), not an empty list.
-      when(() => mock.getDevices(any())).thenAnswer((_) async => [
-            BCDevice(deviceId: 'DEVICEA', displayName: "Bob's Phone", isVerified: true),
-            BCDevice(
-              deviceId: 'DEVICEB',
-              displayName: 'A Genuinely Extremely Long Device Name From Some Third-Party Matrix Client',
-              isVerified: false,
-            ),
-            BCDevice(deviceId: 'DEVICEC', displayName: 'Work Laptop', isVerified: true),
-          ]);
-      when(() => mock.crossSigningStatus()).thenAnswer((_) async => {'has_master': true});
-      when(() => mock.backupState()).thenAnswer((_) async => '{"enabled": true}');
+      when(() => mock.getDevices(any())).thenAnswer(
+        (_) async => [
+          BCDevice(
+            deviceId: 'DEVICEA',
+            displayName: "Bob's Phone",
+            isVerified: true,
+          ),
+          BCDevice(
+            deviceId: 'DEVICEB',
+            displayName:
+                'A Genuinely Extremely Long Device Name From Some Third-Party Matrix Client',
+            isVerified: false,
+          ),
+          BCDevice(
+            deviceId: 'DEVICEC',
+            displayName: 'Work Laptop',
+            isVerified: true,
+          ),
+        ],
+      );
+      when(
+        () => mock.crossSigningStatus(),
+      ).thenAnswer((_) async => {'has_master': true});
+      when(
+        () => mock.backupState(),
+      ).thenAnswer((_) async => '{"enabled": true}');
       when(() => mock.verificationIncoming()).thenAnswer((_) async => []);
       BareChatBackend.injectTestBackend(mock);
     });
@@ -72,22 +87,31 @@ void main() {
     // sit outside that extent at these sizes. `scrollUntilVisible` is this
     // suite's own established remedy (composer_narrow_width_overflow_test.dart
     // uses the same call for its own off-screen composer icon).
-    Finder deviceListScrollable(WidgetTester tester) => find.byType(Scrollable).first;
+    Finder deviceListScrollable(WidgetTester tester) =>
+        find.byType(Scrollable).first;
 
-    testWidgets('mounts via the injected mock backend without crashing', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCDevicesPage(),
-      ));
+    testWidgets('mounts via the injected mock backend without crashing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCDevicesPage(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byType(BCDevicesPage), findsOneWidget);
-      await tester.scrollUntilVisible(find.text("Bob's Phone"), 300, scrollable: deviceListScrollable(tester));
+      await tester.scrollUntilVisible(
+        find.text("Bob's Phone"),
+        300,
+        scrollable: deviceListScrollable(tester),
+      );
       expect(find.text("Bob's Phone"), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // REDACTED-52-class pitfall: _incomingPoll is a State-level
+      // ux-finding-class pitfall: _incomingPoll is a State-level
       // Timer.periodic never stopped by addTearDown alone (flutter_test's
       // pending-timer check runs before addTearDown fires) — replace the
       // tree so BCDevicesPage.dispose() cancels it before this test ends.
@@ -97,28 +121,39 @@ void main() {
     // covers: REQ-PLAT-048
     group('REQ-PLAT-048: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders its device list with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders its device list with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(const MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: BCDevicesPage(),
-          ));
-          await tester.pumpAndSettle();
+            await tester.pumpWidget(
+              const MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: BCDevicesPage(),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.byType(BCDevicesPage), findsOneWidget);
-          final longName = find.text('A Genuinely Extremely Long Device Name From Some Third-Party Matrix Client');
-          await tester.scrollUntilVisible(longName, 300, scrollable: deviceListScrollable(tester));
-          expect(longName, findsOneWidget);
-          expect(tester.takeException(), isNull);
+            expect(find.byType(BCDevicesPage), findsOneWidget);
+            final longName = find.text(
+              'A Genuinely Extremely Long Device Name From Some Third-Party Matrix Client',
+            );
+            await tester.scrollUntilVisible(
+              longName,
+              300,
+              scrollable: deviceListScrollable(tester),
+            );
+            expect(longName, findsOneWidget);
+            expect(tester.takeException(), isNull);
 
-          // Same pending-timer pitfall as above.
-          await tester.pumpWidget(const SizedBox());
-        });
+            // Same pending-timer pitfall as above.
+            await tester.pumpWidget(const SizedBox());
+          },
+        );
       }
     });
   });

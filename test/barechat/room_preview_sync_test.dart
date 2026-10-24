@@ -44,8 +44,7 @@ void main() {
     );
   }
 
-  testWidgets(
-      'BCChatListItem shows latest_event body from sync timeline, '
+  testWidgets('BCChatListItem shows latest_event body from sync timeline, '
       'not the "Say hi! No messages yet" placeholder', (tester) async {
     // Simulates a room whose latest_event was populated from a real sync
     // timeline delta (e.g. "Hello from sync timeline").
@@ -73,20 +72,21 @@ void main() {
   });
 
   testWidgets(
-      'BCChatListItem shows placeholder only when latest_event is genuinely absent',
-      (tester) async {
-    // A brand-new room with no events yet: latest_event is null/missing.
-    final room = BCRoom.fromJson({
-      'id': '!empty:localhost',
-      'name': 'Empty Room',
-      'membership': 'join',
-      'member_count': 0,
-    });
+    'BCChatListItem shows placeholder only when latest_event is genuinely absent',
+    (tester) async {
+      // A brand-new room with no events yet: latest_event is null/missing.
+      final room = BCRoom.fromJson({
+        'id': '!empty:localhost',
+        'name': 'Empty Room',
+        'membership': 'join',
+        'member_count': 0,
+      });
 
-    await pumpItem(tester, room);
-    await tester.pumpAndSettle();
+      await pumpItem(tester, room);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Say hi! No messages yet'), findsOneWidget);
-    expect(room.latestEvent, isNull);
-  });
+      expect(find.text('Say hi! No messages yet'), findsOneWidget);
+      expect(room.latestEvent, isNull);
+    },
+  );
 }

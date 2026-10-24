@@ -9,6 +9,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/call_usecase.dart';
 import 'package:barechat/barechat/domain/location_beacon_usecase.dart';
+import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/translate.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
@@ -71,18 +72,24 @@ class MentionSuggestion {
   final String? sublabel;
 
   const MentionSuggestion.person(this.label)
-      : kind = MentionSuggestionKind.person,
-        roomId = null,
-        sublabel = null;
+    : kind = MentionSuggestionKind.person,
+      roomId = null,
+      sublabel = null;
   const MentionSuggestion.everyone()
-      : kind = MentionSuggestionKind.everyone,
-        label = '@room',
-        roomId = null,
-        sublabel = null;
-  const MentionSuggestion.room(this.label, {required this.roomId, this.sublabel})
-      : kind = MentionSuggestionKind.room;
-  const MentionSuggestion.space(this.label, {required this.roomId, this.sublabel})
-      : kind = MentionSuggestionKind.space;
+    : kind = MentionSuggestionKind.everyone,
+      label = '@room',
+      roomId = null,
+      sublabel = null;
+  const MentionSuggestion.room(
+    this.label, {
+    required this.roomId,
+    this.sublabel,
+  }) : kind = MentionSuggestionKind.room;
+  const MentionSuggestion.space(
+    this.label, {
+    required this.roomId,
+    this.sublabel,
+  }) : kind = MentionSuggestionKind.space;
 }
 
 /// Pure candidate-building logic behind `_loadMentions` below (REQ-ROOM-012)
@@ -105,16 +112,15 @@ List<MentionSuggestion> buildMentionSuggestions(
         .where((m) => m.userId.toLowerCase().contains(q))
         .take(5)
         .map((m) => MentionSuggestion.person(m.displayName ?? m.userId)),
-    ...rooms
-        .where((r) => r.displayName.toLowerCase().contains(q))
-        .take(5)
-        .map((r) {
-          final label = r.displayName;
-          final sublabel = r.canonicalAlias ?? r.id;
-          return r.isSpace
-              ? MentionSuggestion.space(label, roomId: r.id, sublabel: sublabel)
-              : MentionSuggestion.room(label, roomId: r.id, sublabel: sublabel);
-        }),
+    ...rooms.where((r) => r.displayName.toLowerCase().contains(q)).take(5).map((
+      r,
+    ) {
+      final label = r.displayName;
+      final sublabel = r.canonicalAlias ?? r.id;
+      return r.isSpace
+          ? MentionSuggestion.space(label, roomId: r.id, sublabel: sublabel)
+          : MentionSuggestion.room(label, roomId: r.id, sublabel: sublabel);
+    }),
   ];
 }
 
@@ -143,9 +149,13 @@ List<MentionSuggestion> buildMentionSuggestions(
   final atIdx = before.lastIndexOf('@');
   if (atIdx < 0) return null;
   final after = text.substring(cursor);
-  if (suggestion.kind == MentionSuggestionKind.room || suggestion.kind == MentionSuggestionKind.space) {
+  if (suggestion.kind == MentionSuggestionKind.room ||
+      suggestion.kind == MentionSuggestionKind.space) {
     final link = permalinkFor(suggestion.roomId!);
-    return (text: '${before.substring(0, atIdx)}$link $after', cursorOffset: atIdx + link.length + 1);
+    return (
+      text: '${before.substring(0, atIdx)}$link $after',
+      cursorOffset: atIdx + link.length + 1,
+    );
   }
   return (
     text: '${before.substring(0, atIdx)}@${suggestion.label} $after',
@@ -175,7 +185,10 @@ List<MentionSuggestion> buildMentionSuggestions(
 ///
 /// Returns `(userId, remainingArgs)` — `remainingArgs` is whatever text
 /// followed the matched name (trimmed), e.g. a kick/ban reason.
-(String, String) resolveSlashCommandTarget(String argsText, List<BCUser> members) {
+(String, String) resolveSlashCommandTarget(
+  String argsText,
+  List<BCUser> members,
+) {
   if (!argsText.startsWith('@')) return _splitFirstToken(argsText);
   final body = argsText.substring(1);
   // Longest name first, so e.g. a member literally named "Bob" can't
@@ -195,7 +208,9 @@ List<MentionSuggestion> buildMentionSuggestions(
   for (final name in candidates) {
     final matches = body == name || body.startsWith('$name ');
     if (!matches) continue;
-    final remaining = body.length > name.length ? body.substring(name.length).trim() : '';
+    final remaining = body.length > name.length
+        ? body.substring(name.length).trim()
+        : '';
     return (byName[name]!, remaining);
   }
   return _splitFirstToken(argsText);
@@ -217,13 +232,16 @@ List<MentionSuggestion> buildMentionSuggestions(
 /// StatefulWidget's State with a hard dependency on a live BareChatBackend
 /// singleton, with no existing seam to construct a fake one for a test
 /// (see chat_timeline.xml's REQ-CHAT-015 audit note).
-String lennyText(String args) => args.isEmpty ? '( ͡° ͜ʖ ͡°)' : '$args ( ͡° ͜ʖ ͡°)';
+String lennyText(String args) =>
+    args.isEmpty ? '( ͡° ͜ʖ ͡°)' : '$args ( ͡° ͜ʖ ͡°)';
 
 /// REQ-CHAT-015 (FluffyChat #281): same as [lennyText], for `/shrug`.
-String shrugText(String args) => args.isEmpty ? r'¯\_(ツ)_/¯' : '$args ¯\\_(ツ)_/¯';
+String shrugText(String args) =>
+    args.isEmpty ? r'¯\_(ツ)_/¯' : '$args ¯\\_(ツ)_/¯';
 
 class BCChatView extends StatefulWidget {
   final String roomId;
+
   /// REQ-CHAT-016/FC #276: pre-fills the composer's reply target when this
   /// room is opened specifically to reply to something from outside its own
   /// timeline — e.g. story_reply.dart opens a DM with a story's author and
@@ -231,6 +249,7 @@ class BCChatView extends StatefulWidget {
   /// actual story instead of the DM opening with no context at all. Null in
   /// every ordinary "open this room" navigation.
   final BCEvent? initialReplyTo;
+
   /// #41/#117/#210/#636 (REQ-PUSH-001/REQ-MISC-005): set when this room was
   /// opened by tapping a notification that named a specific event, or from
   /// a matrix.to permalink/im.barechat:// deep link that did the same
@@ -241,7 +260,12 @@ class BCChatView extends StatefulWidget {
   /// message regardless of which one was actually named. Null for every
   /// ordinary "open this room" navigation.
   final String? initialEventId;
-  const BCChatView({super.key, required this.roomId, this.initialReplyTo, this.initialEventId});
+  const BCChatView({
+    super.key,
+    required this.roomId,
+    this.initialReplyTo,
+    this.initialEventId,
+  });
 
   @override
   BCChatViewController createState() => BCChatViewController();
@@ -255,18 +279,25 @@ class BCChatView extends StatefulWidget {
 /// is the layout-measured replacement for a fixed "120 px per message"
 /// assumption: bubble height follows the text's line count, so no constant
 /// survives contact with a real room.
-double? revealOffsetFor(RenderBox box, ScrollPosition position, {double alignment = 0.0}) {
+double? revealOffsetFor(
+  RenderBox box,
+  ScrollPosition position, {
+  double alignment = 0.0,
+}) {
   final viewport = RenderAbstractViewport.maybeOf(box);
   if (viewport == null) return null;
   final target = viewport.getOffsetToReveal(box, alignment);
-  return target.offset.clamp(position.minScrollExtent, position.maxScrollExtent);
+  return target.offset.clamp(
+    position.minScrollExtent,
+    position.maxScrollExtent,
+  );
 }
 
 // Base state holding the private members shared by the chat view controller
 // and its behavior mixins. Lives in the same library so mixins can access the
 // private fields while keeping the controller class small.
-abstract class BCChatViewState extends State<BCChatView> with ErrorHandler<BCChatView> {
-
+abstract class BCChatViewState extends State<BCChatView>
+    with ErrorHandler<BCChatView> {
   /// The message-search toggle, shared by the app bar's button and the
   /// accessibility wrapper around it: the wrapper owns the semantics node, so
   /// it has to be able to run the action itself (see its REQ-PLAT-058 note).
@@ -310,6 +341,7 @@ abstract class BCChatViewState extends State<BCChatView> with ErrorHandler<BCCha
   final _searchCtrl = TextEditingController();
   final _searchFocusNode = FocusNode(debugLabel: 'chat_search_field');
   final _editCtrl = TextEditingController();
+
   /// REQ-CHAT-042: the composer's draft text captured the instant edit mode
   /// is entered (_startEdit overwrites `_textController` with the message
   /// being edited), so cancelling the edit can restore it instead of
@@ -353,8 +385,35 @@ abstract class BCChatViewState extends State<BCChatView> with ErrorHandler<BCCha
   // 'offline'/'' unknown), refreshed alongside avatars and on a timer.
   final Map<String, String> _memberPresence = {};
   Timer? _presenceTimer;
-  final _voice = VoiceUseCase(BareChatBackend().backend);
-  final _callUseCase = CallUseCase(BareChatBackend().backend);
+
+  // A chat view can end up with no backend underneath it. Logout drops the
+  // handle, and when the at-rest key could not be dropped (no secret service
+  // on the machine) it used to STAY dropped for the rest of the session — so
+  // the next room opened read `BareChatBackend().backend` from a field
+  // initialiser, a hard null check, and the screen came up red. Both use
+  // cases are now built on first use instead of at construction, and [build]
+  // returns a plain placeholder while there is no backend to build them from.
+  VoiceUseCase? _voiceCase;
+  CallUseCase? _callBackend;
+
+  VoiceUseCase get _voice => _voiceCase ??= VoiceUseCase(_liveBackend());
+  CallUseCase get _callUseCase =>
+      _callBackend ??= CallUseCase(_liveBackend());
+
+  /// The backend this room talks to, or a plain "the session is gone"
+  /// placeholder — never a null-check crash. Only reached once [build] has
+  /// confirmed there is a backend; kept explicit so a future call site
+  /// outside [build] fails as readable text rather than as a red screen.
+  MatrixBackend _liveBackend() {
+    final backend = BareChatBackend();
+    if (!backend.isInitialized) {
+      throw StateError(
+        'this room was used after its session ended: no backend is left',
+      );
+    }
+    return backend.backend;
+  }
+
   StreamSubscription? _syncStatusSub;
   StreamSubscription? _syncErrorSub;
   Timer? _offlineTimer;
@@ -423,8 +482,12 @@ mixin ChatSlashCommands on BCChatViewState {
     if (cmd != 'alias' && cmd != 'unalias' && depth < 5) {
       final expansion = AppState().aliasExpansion(cmd);
       if (expansion != null) {
-        final expansionCmd = expansion.startsWith('/') ? expansion.substring(1) : expansion;
-        final expandedText = args.isEmpty ? '/$expansionCmd' : '/$expansionCmd $args';
+        final expansionCmd = expansion.startsWith('/')
+            ? expansion.substring(1)
+            : expansion;
+        final expandedText = args.isEmpty
+            ? '/$expansionCmd'
+            : '/$expansionCmd $args';
         return _handleSlashCommand(expandedText, depth: depth + 1);
       }
     }
@@ -436,13 +499,20 @@ mixin ChatSlashCommands on BCChatViewState {
           if (mounted) {
             final message = aliases.isEmpty
                 ? L10n.of(context).chatViewNoAliasesDefined
-                : aliases.entries.map((e) => '/${e.key} → /${e.value}').join('\n');
+                : aliases.entries
+                      .map((e) => '/${e.key} → /${e.value}')
+                      .join('\n');
             showDialog<void>(
               context: context,
               builder: (ctx) => AlertDialog(
                 title: Text(L10n.of(ctx).chatViewCommandAliasesTitle),
                 content: Text(message),
-                actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L10n.of(ctx).close))],
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: Text(L10n.of(ctx).close),
+                  ),
+                ],
               ),
             );
           }
@@ -457,7 +527,11 @@ mixin ChatSlashCommands on BCChatViewState {
         }
         await AppState().setSlashAlias(aliasName, aliasTarget);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewAliasSaved(aliasName))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(L10n.of(context).chatViewAliasSaved(aliasName)),
+            ),
+          );
         }
         return true;
       case 'unalias':
@@ -465,14 +539,23 @@ mixin ChatSlashCommands on BCChatViewState {
         final removedName = args.trim().toLowerCase();
         await AppState().removeSlashAlias(removedName);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewAliasRemoved(removedName))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(L10n.of(context).chatViewAliasRemoved(removedName)),
+            ),
+          );
         }
         return true;
       case 'join':
         if (args.isEmpty) return false;
         try {
           await _backend.joinRoom(args);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewJoinedRoom(args))));
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(L10n.of(context).chatViewJoinedRoom(args)),
+              ),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -504,8 +587,17 @@ mixin ChatSlashCommands on BCChatViewState {
         final (kickUserId, kickReason) = await _resolveTarget(args);
         if (kickUserId.isEmpty) return false;
         try {
-          await _backend.kickUser(widget.roomId, kickUserId, reason: kickReason.isNotEmpty ? kickReason : null);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewKickedUser(kickUserId))));
+          await _backend.kickUser(
+            widget.roomId,
+            kickUserId,
+            reason: kickReason.isNotEmpty ? kickReason : null,
+          );
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(L10n.of(context).chatViewKickedUser(kickUserId)),
+              ),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -515,8 +607,17 @@ mixin ChatSlashCommands on BCChatViewState {
         final (banUserId, banReason) = await _resolveTarget(args);
         if (banUserId.isEmpty) return false;
         try {
-          await _backend.banUser(widget.roomId, banUserId, reason: banReason.isNotEmpty ? banReason : null);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewBannedUser(banUserId))));
+          await _backend.banUser(
+            widget.roomId,
+            banUserId,
+            reason: banReason.isNotEmpty ? banReason : null,
+          );
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(L10n.of(context).chatViewBannedUser(banUserId)),
+              ),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -526,7 +627,14 @@ mixin ChatSlashCommands on BCChatViewState {
         final (unbanUserId, _) = await _resolveTarget(args);
         try {
           await _backend.unbanUser(widget.roomId, unbanUserId);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewUnbannedUser(unbanUserId))));
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  L10n.of(context).chatViewUnbannedUser(unbanUserId),
+                ),
+              ),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -536,7 +644,14 @@ mixin ChatSlashCommands on BCChatViewState {
         final (inviteUserId, _) = await _resolveTarget(args);
         try {
           await _backend.inviteUser(widget.roomId, inviteUserId);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewInvitedUser(inviteUserId))));
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  L10n.of(context).chatViewInvitedUser(inviteUserId),
+                ),
+              ),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -545,7 +660,10 @@ mixin ChatSlashCommands on BCChatViewState {
         if (args.isEmpty) return false;
         try {
           await _backend.setDisplayName(args);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewNickSet(args))));
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(L10n.of(context).chatViewNickSet(args))),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -554,7 +672,10 @@ mixin ChatSlashCommands on BCChatViewState {
         if (args.isEmpty) return false;
         try {
           await _backend.setRoomTopic(widget.roomId, args);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewTopicUpdated)));
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(L10n.of(context).chatViewTopicUpdated)),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -563,7 +684,10 @@ mixin ChatSlashCommands on BCChatViewState {
         if (args.isEmpty) return false;
         try {
           await _backend.setRoomName(widget.roomId, args);
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewRoomRenamed)));
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(L10n.of(context).chatViewRoomRenamed)),
+            );
         } catch (e) {
           if (mounted) showError(e);
         }
@@ -579,7 +703,9 @@ mixin ChatSlashCommands on BCChatViewState {
             widget.roomId,
             jsonEncode({'body': args, 'msgtype': 'm.emote'}),
           );
-        } catch (e) { if (mounted) showError(e); }
+        } catch (e) {
+          if (mounted) showError(e);
+        }
         return true;
       case 'markread':
         final app = AppState();
@@ -596,14 +722,25 @@ mixin ChatSlashCommands on BCChatViewState {
           if (app.boolOf('sendReadReceipts')) {
             await _backend.markRead(widget.roomId, latestId);
           }
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewMarkedAsRead)));
-        } catch (e) { if (mounted) showError(e); }
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(L10n.of(context).chatViewMarkedAsRead)),
+            );
+        } catch (e) {
+          if (mounted) showError(e);
+        }
         return true;
       case 'react':
         if (args.isEmpty) return false;
         try {
-          await _backend.sendReaction(widget.roomId, _ctrl.events.first.id, args);
-        } catch (e) { if (mounted) showError(e); }
+          await _backend.sendReaction(
+            widget.roomId,
+            _ctrl.events.first.id,
+            args,
+          );
+        } catch (e) {
+          if (mounted) showError(e);
+        }
         return true;
       case 'help':
         if (mounted) _showSlashHelp();
@@ -615,12 +752,16 @@ mixin ChatSlashCommands on BCChatViewState {
       case 'lenny':
         try {
           await _backend.sendTextMessage(widget.roomId, lennyText(args));
-        } catch (e) { if (mounted) showError(e); }
+        } catch (e) {
+          if (mounted) showError(e);
+        }
         return true;
       case 'shrug':
         try {
           await _backend.sendTextMessage(widget.roomId, shrugText(args));
-        } catch (e) { if (mounted) showError(e); }
+        } catch (e) {
+          if (mounted) showError(e);
+        }
         return true;
       default:
         return false;
@@ -640,38 +781,69 @@ mixin ChatSlashCommands on BCChatViewState {
       builder: (ctx) {
         final l10n = L10n.of(ctx);
         return SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.chatViewSlashCommandsTitle, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                _slashHelpItem('/join', '#room:server', l10n.chatViewCmdJoinDesc),
-                _slashHelpItem('/leave', '', l10n.commandHint_leave),
-                _slashHelpItem('/forget', '', l10n.chatViewCmdForgetDesc),
-                _slashHelpItem('/markread', '', l10n.chatViewCmdMarkreadDesc),
-                _slashHelpItem('/kick', '@user reason', l10n.chatViewCmdKickDesc),
-                _slashHelpItem('/ban', '@user reason', l10n.chatViewCmdBanDesc),
-                _slashHelpItem('/unban', '@user', l10n.chatViewCmdUnbanDesc),
-                _slashHelpItem('/invite', '@user', l10n.chatViewCmdInviteDesc),
-                _slashHelpItem('/nick', 'name', l10n.chatViewCmdNickDesc),
-                _slashHelpItem('/topic', 'text', l10n.chatViewCmdTopicDesc),
-                _slashHelpItem('/roomname', 'name', l10n.chatViewCmdRoomnameDesc),
-                _slashHelpItem('/me', 'action', l10n.chatViewCmdMeDesc),
-                _slashHelpItem('/react', 'emoji', l10n.chatViewCmdReactDesc),
-                _slashHelpItem('/lenny', '', l10n.chatViewCmdLennyDesc),
-                _slashHelpItem('/shrug', '', l10n.chatViewCmdShrugDesc),
-                _slashHelpItem('/alias', 'name command', l10n.chatViewCmdAliasDesc),
-                _slashHelpItem('/unalias', 'name', l10n.chatViewCmdUnaliasDesc),
-                _slashHelpItem('/help', '', l10n.chatViewCmdHelpDesc),
-              ],
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.chatViewSlashCommandsTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  _slashHelpItem(
+                    '/join',
+                    '#room:server',
+                    l10n.chatViewCmdJoinDesc,
+                  ),
+                  _slashHelpItem('/leave', '', l10n.commandHint_leave),
+                  _slashHelpItem('/forget', '', l10n.chatViewCmdForgetDesc),
+                  _slashHelpItem('/markread', '', l10n.chatViewCmdMarkreadDesc),
+                  _slashHelpItem(
+                    '/kick',
+                    '@user reason',
+                    l10n.chatViewCmdKickDesc,
+                  ),
+                  _slashHelpItem(
+                    '/ban',
+                    '@user reason',
+                    l10n.chatViewCmdBanDesc,
+                  ),
+                  _slashHelpItem('/unban', '@user', l10n.chatViewCmdUnbanDesc),
+                  _slashHelpItem(
+                    '/invite',
+                    '@user',
+                    l10n.chatViewCmdInviteDesc,
+                  ),
+                  _slashHelpItem('/nick', 'name', l10n.chatViewCmdNickDesc),
+                  _slashHelpItem('/topic', 'text', l10n.chatViewCmdTopicDesc),
+                  _slashHelpItem(
+                    '/roomname',
+                    'name',
+                    l10n.chatViewCmdRoomnameDesc,
+                  ),
+                  _slashHelpItem('/me', 'action', l10n.chatViewCmdMeDesc),
+                  _slashHelpItem('/react', 'emoji', l10n.chatViewCmdReactDesc),
+                  _slashHelpItem('/lenny', '', l10n.chatViewCmdLennyDesc),
+                  _slashHelpItem('/shrug', '', l10n.chatViewCmdShrugDesc),
+                  _slashHelpItem(
+                    '/alias',
+                    'name command',
+                    l10n.chatViewCmdAliasDesc,
+                  ),
+                  _slashHelpItem(
+                    '/unalias',
+                    'name',
+                    l10n.chatViewCmdUnaliasDesc,
+                  ),
+                  _slashHelpItem('/help', '', l10n.chatViewCmdHelpDesc),
+                ],
+              ),
             ),
           ),
-        ),
-      );
+        );
       },
     );
   }
@@ -687,7 +859,9 @@ mixin ChatSlashCommands on BCChatViewState {
   void _insertSlashCommand(String cmd) {
     Navigator.of(context).pop();
     _textController.text = '$cmd ';
-    _textController.selection = TextSelection.collapsed(offset: _textController.text.length);
+    _textController.selection = TextSelection.collapsed(
+      offset: _textController.text.length,
+    );
     _focusNode.requestFocus();
   }
 
@@ -701,13 +875,28 @@ mixin ChatSlashCommands on BCChatViewState {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
-              Text(cmd, style: const TextStyle(fontWeight: FontWeight.w600, fontFamily: 'monospace')),
+              Text(
+                cmd,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontFamily: 'monospace',
+                ),
+              ),
               if (args.isNotEmpty) ...[
                 const SizedBox(width: 4),
-                Text(args, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+                Text(
+                  args,
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
               ],
               const Spacer(),
-              Text(desc, style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(
+                desc,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
         ),
@@ -848,12 +1037,15 @@ mixin ChatMediaSender on BCChatViewState {
     // has nothing to crop/rotate, and a real multi-item Edit UI for a mixed
     // image+video batch is out of scope here (same as before), but "review
     // and remove before Send" now applies to it either way.
-    if (files.length == 1 && msgTypeForMime(_mimeFor(files.first)) == 'm.image') {
+    if (files.length == 1 &&
+        msgTypeForMime(_mimeFor(files.first)) == 'm.image') {
       final xFile = files.first;
       final bytes = await xFile.readAsBytes();
       final mimeType = _mimeFor(xFile);
       if (mounted) {
-        setState(() => _pendingImage = ClipboardImage(bytes, mimeType, xFile.name));
+        setState(
+          () => _pendingImage = ClipboardImage(bytes, mimeType, xFile.name),
+        );
       }
       return;
     }
@@ -863,7 +1055,9 @@ mixin ChatMediaSender on BCChatViewState {
     // platforms send at full quality as before, matching the issue's own
     // Android-only scope. Decided now (not at Send time) since it's about
     // *this* picker action, not a property of whatever ends up staged.
-    final imageCount = files.where((f) => msgTypeForMime(_mimeFor(f)) == 'm.image').length;
+    final imageCount = files
+        .where((f) => msgTypeForMime(_mimeFor(f)) == 'm.image')
+        .length;
     var compress = false;
     if (Platform.isAndroid && imageCount >= 2 && mounted) {
       compress = await _confirmCompression(imageCount);
@@ -873,14 +1067,16 @@ mixin ChatMediaSender on BCChatViewState {
       final bytes = await xFile.readAsBytes();
       final mimeType = _mimeFor(xFile);
       final msgtype = msgTypeForMime(mimeType);
-      staged.add(StagedAttachment(
-        bytes: bytes,
-        filename: xFile.name,
-        mimeType: mimeType,
-        msgtype: msgtype,
-        path: xFile.path,
-        compress: compress && msgtype == 'm.image',
-      ));
+      staged.add(
+        StagedAttachment(
+          bytes: bytes,
+          filename: xFile.name,
+          mimeType: mimeType,
+          msgtype: msgtype,
+          path: xFile.path,
+          compress: compress && msgtype == 'm.image',
+        ),
+      );
     }
     if (mounted) setState(() => _pendingFiles = [..._pendingFiles, ...staged]);
   }
@@ -894,11 +1090,20 @@ mixin ChatMediaSender on BCChatViewState {
     if (pending == null) return;
     final edited = await Navigator.of(context).push<EditedImage>(
       MaterialPageRoute(
-        builder: (_) => BCImageFilterEditor(bytes: pending.bytes, filename: pending.filename),
+        builder: (_) => BCImageFilterEditor(
+          bytes: pending.bytes,
+          filename: pending.filename,
+        ),
       ),
     );
     if (edited == null || !mounted) return;
-    setState(() => _pendingImage = ClipboardImage(edited.bytes, edited.mimeType, edited.filename));
+    setState(
+      () => _pendingImage = ClipboardImage(
+        edited.bytes,
+        edited.mimeType,
+        edited.filename,
+      ),
+    );
   }
 
   /// Removes the staged file at [index] (REQ-MEDIA-030/042) — the
@@ -980,7 +1185,10 @@ mixin ChatMediaSender on BCChatViewState {
     VideoThumbnailResult? thumbnail;
     VideoMetadata? metadata;
     final path = att.path;
-    if (att.msgtype == 'm.video' && !kIsWeb && path != null && path.isNotEmpty) {
+    if (att.msgtype == 'm.video' &&
+        !kIsWeb &&
+        path != null &&
+        path.isNotEmpty) {
       thumbnail = await extractVideoThumbnail(path);
       metadata = await probeVideoMetadata(path);
     }
@@ -1001,11 +1209,15 @@ mixin ChatMediaSender on BCChatViewState {
       // Mirrors _pickFile's pre-existing behavior: only a generic file
       // attachment (never an image/video from the unified picker) is
       // recorded into the "recently sent files" search index.
-      if (att.msgtype == 'm.file' && !kIsWeb && path != null && path.isNotEmpty) {
+      if (att.msgtype == 'm.file' &&
+          !kIsWeb &&
+          path != null &&
+          path.isNotEmpty) {
         await SentFileHistory.record(path, filename, mimeType);
       }
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
     }
   }
 
@@ -1028,8 +1240,14 @@ mixin ChatMediaSender on BCChatViewState {
           title: Text(l10n.chatViewCompressImagesTitle),
           content: Text(l10n.chatViewCompressImagesBody(count)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.chatViewSendOriginal)),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.chatViewCompressAndSend)),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.chatViewSendOriginal),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.chatViewCompressAndSend),
+            ),
           ],
         );
       },
@@ -1089,7 +1307,9 @@ mixin ChatMediaSender on BCChatViewState {
     final bytes = await xFile.readAsBytes();
     final mimeType = _mimeFor(xFile);
     if (mounted) {
-      setState(() => _pendingImage = ClipboardImage(bytes, mimeType, xFile!.name));
+      setState(
+        () => _pendingImage = ClipboardImage(bytes, mimeType, xFile!.name),
+      );
     }
   }
 
@@ -1100,47 +1320,63 @@ mixin ChatMediaSender on BCChatViewState {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(L10n.of(ctx).shareLocation),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(
-            controller: latCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: L10n.of(ctx).chatViewLatitudeLabel, border: const OutlineInputBorder()),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: lngCtrl,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: L10n.of(ctx).chatViewLongitudeLabel, border: const OutlineInputBorder()),
-          ),
-          const SizedBox(height: 12),
-          // REQ-MISC-006 (FC #64/#581/#1592/#2489): this is a one-shot,
-          // manually-entered coordinate, not a continuously-updating "live
-          // location" beacon — and there was previously no explanation
-          // anywhere in the app of what happens to it once shared. Said
-          // plainly, in the exact moment it matters, rather than in a
-          // separate settings/privacy page the user would have to go find:
-          // it becomes a normal room message (visible to everyone in the
-          // room, stored on the homeserver like any other message), and
-          // opening it later hands the coordinates to OpenStreetMap (a
-          // third-party service) — REQ-CHAT-046/REQ-MISC-006: as of the
-          // in-app map view (message_bubble.dart's `_LocationContent`/
-          // lib/barechat/ui/widgets/location_map_view.dart), that now
-          // happens via this app's own bundled map viewer rather than
-          // always an external browser tab (an "Open in Maps" action still
-          // launches one explicitly) — the dialog's own wording below was
-          // already destination-agnostic ("Opening a shared location later
-          // sends the coordinates to OpenStreetMap"), so it needed no
-          // change, just this comment.
-          Text(
-            L10n.of(ctx).chatViewShareLocationDisclosure,
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: latCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: L10n.of(ctx).chatViewLatitudeLabel,
+                border: const OutlineInputBorder(),
+              ),
             ),
-          ),
-        ]),
+            const SizedBox(height: 8),
+            TextField(
+              controller: lngCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: L10n.of(ctx).chatViewLongitudeLabel,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            // REQ-MISC-006 (FC #64/#581/#1592/#2489): this is a one-shot,
+            // manually-entered coordinate, not a continuously-updating "live
+            // location" beacon — and there was previously no explanation
+            // anywhere in the app of what happens to it once shared. Said
+            // plainly, in the exact moment it matters, rather than in a
+            // separate settings/privacy page the user would have to go find:
+            // it becomes a normal room message (visible to everyone in the
+            // room, stored on the homeserver like any other message), and
+            // opening it later hands the coordinates to OpenStreetMap (a
+            // third-party service) — REQ-CHAT-046/REQ-MISC-006: as of the
+            // in-app map view (message_bubble.dart's `_LocationContent`/
+            // lib/barechat/ui/widgets/location_map_view.dart), that now
+            // happens via this app's own bundled map viewer rather than
+            // always an external browser tab (an "Open in Maps" action still
+            // launches one explicitly) — the dialog's own wording below was
+            // already destination-agnostic ("Opening a shared location later
+            // sends the coordinates to OpenStreetMap"), so it needed no
+            // change, just this comment.
+            Text(
+              L10n.of(ctx).chatViewShareLocationDisclosure,
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L10n.of(ctx).cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(L10n.of(ctx).cancel),
+          ),
           FilledButton(
             onPressed: () {
               final lat = double.tryParse(latCtrl.text.trim());
@@ -1155,16 +1391,25 @@ mixin ChatMediaSender on BCChatViewState {
       ),
     );
     if (result == null || !mounted) return;
-    final lat = result.lat; final lng = result.lng;
+    final lat = result.lat;
+    final lng = result.lng;
     final json = jsonEncode({
-      'body': 'Location', 'msgtype': 'm.location',
+      'body': 'Location',
+      'msgtype': 'm.location',
       'geo_uri': 'geo:$lat,$lng',
       ..._ctrl.replyContent(),
     });
     final eventId = await _backend.sendMessage(widget.roomId, json);
     if (eventId != null) {
-      _ctrl.addLocalEvent(BCEvent(eventId, senderId: _backend.userId, body: '📍 Location',
-        messageType: 'm.location', originServerTs: DateTime.now().millisecondsSinceEpoch));
+      _ctrl.addLocalEvent(
+        BCEvent(
+          eventId,
+          senderId: _backend.userId,
+          body: '📍 Location',
+          messageType: 'm.location',
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
     }
   }
 
@@ -1180,43 +1425,55 @@ mixin ChatMediaSender on BCChatViewState {
       builder: (ctx) {
         final l10n = L10n.of(ctx);
         return SimpleDialog(
-        title: Text(l10n.chatViewShareLiveLocationTitle),
-        children: [
-          // REQ-MISC-006: same "say it at the exact moment it matters"
-          // disclosure _sendLocation's one-shot dialog already gives —
-          // live sharing sends REPEATED coordinate updates (not just one),
-          // so it gets its own explicit note rather than relying on the
-          // one-shot dialog's wording to cover a materially different
-          // amount of data leaving the device.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text(
-              l10n.chatViewLiveLocationDisclosure,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+          title: Text(l10n.chatViewShareLiveLocationTitle),
+          children: [
+            // REQ-MISC-006: same "say it at the exact moment it matters"
+            // disclosure _sendLocation's one-shot dialog already gives —
+            // live sharing sends REPEATED coordinate updates (not just one),
+            // so it gets its own explicit note rather than relying on the
+            // one-shot dialog's wording to cover a materially different
+            // amount of data leaving the device.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text(
+                l10n.chatViewLiveLocationDisclosure,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
-          ),
-          for (final option in [
-            (label: l10n.chatViewDuration15Min, duration: const Duration(minutes: 15)),
-            (label: l10n.chatViewDuration1Hour, duration: const Duration(hours: 1)),
-            (label: l10n.chatViewDuration8Hours, duration: const Duration(hours: 8)),
-            // MSC3489 requires a numeric timeout even for an "indefinite"
-            // share — 7 days is long enough that in practice it only ever
-            // ends via the manual "Stop sharing" banner, never expiry.
-            (label: l10n.chatViewDurationUntilStop, duration: const Duration(days: 7)),
-          ])
+            for (final option in [
+              (
+                label: l10n.chatViewDuration15Min,
+                duration: const Duration(minutes: 15),
+              ),
+              (
+                label: l10n.chatViewDuration1Hour,
+                duration: const Duration(hours: 1),
+              ),
+              (
+                label: l10n.chatViewDuration8Hours,
+                duration: const Duration(hours: 8),
+              ),
+              // MSC3489 requires a numeric timeout even for an "indefinite"
+              // share — 7 days is long enough that in practice it only ever
+              // ends via the manual "Stop sharing" banner, never expiry.
+              (
+                label: l10n.chatViewDurationUntilStop,
+                duration: const Duration(days: 7),
+              ),
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, option.duration),
+                child: Text(option.label),
+              ),
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, option.duration),
-              child: Text(option.label),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(l10n.cancel),
             ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel),
-          ),
-        ],
-      );
+          ],
+        );
       },
     );
     if (duration == null || !mounted) return;
@@ -1226,17 +1483,29 @@ mixin ChatMediaSender on BCChatViewState {
       // already renders the real message either type carries.
       await AppState().locationBeacon.start(widget.roomId, duration: duration);
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelLiveLocation);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelLiveLocation);
       return;
     }
     if (!mounted) return;
-    final beaconInfoEventId = AppState().locationBeacon.activeFor(widget.roomId)?.beaconInfoEventId;
+    final beaconInfoEventId = AppState().locationBeacon
+        .activeFor(widget.roomId)
+        ?.beaconInfoEventId;
     if (beaconInfoEventId != null) {
-      _ctrl.addLocalEvent(BCEvent(beaconInfoEventId, senderId: _backend.userId,
-        body: '📍 Live location', eventType: 'org.matrix.msc3672.beacon_info',
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-        content: {'live': true, 'org.matrix.msc3488.ts': DateTime.now().millisecondsSinceEpoch,
-          'timeout': duration.inMilliseconds}));
+      _ctrl.addLocalEvent(
+        BCEvent(
+          beaconInfoEventId,
+          senderId: _backend.userId,
+          body: '📍 Live location',
+          eventType: 'org.matrix.msc3672.beacon_info',
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          content: {
+            'live': true,
+            'org.matrix.msc3488.ts': DateTime.now().millisecondsSinceEpoch,
+            'timeout': duration.inMilliseconds,
+          },
+        ),
+      );
     }
   }
 
@@ -1248,7 +1517,8 @@ mixin ChatMediaSender on BCChatViewState {
     try {
       await AppState().locationBeacon.stop(widget.roomId);
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelStopSharing);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelStopSharing);
     }
   }
 
@@ -1274,7 +1544,10 @@ mixin ChatMediaSender on BCChatViewState {
       // REQ-MEDIA-051: same failure-vs-cancel handling as the general file
       // picker (_pickFile) — see pickFilesOrShowError's doc comment.
       final result = await pickFilesOrShowError(
-        context, type: FileType.custom, allowedExtensions: ['gif'], withData: true,
+        context,
+        type: FileType.custom,
+        allowedExtensions: ['gif'],
+        withData: true,
       );
       if (result == null || result.files.isEmpty) return;
       final file = result.files.first;
@@ -1286,7 +1559,8 @@ mixin ChatMediaSender on BCChatViewState {
         // REQ-CHAT-049: surfaces sendMedia's new AttachmentTooLargeException
         // (and any other upload failure) with a specific message instead of
         // an unhandled exception, matching the sibling TenorGif branch below.
-        if (mounted) showError(e, label: L10n.of(context).chatViewLabelGifSendFailed);
+        if (mounted)
+          showError(e, label: L10n.of(context).chatViewLabelGifSendFailed);
       } finally {
         if (mounted) setState(() => _uploading = false);
       }
@@ -1297,10 +1571,13 @@ mixin ChatMediaSender on BCChatViewState {
       final service = TenorGifService();
       try {
         final bytes = await service.download(selection);
-        final name = selection.id.isNotEmpty ? '${selection.id}.gif' : 'gif.gif';
+        final name = selection.id.isNotEmpty
+            ? '${selection.id}.gif'
+            : 'gif.gif';
         await _ctrl.sendMedia(bytes, 'image/gif', name, 'm.image');
       } catch (e) {
-        if (mounted) showError(e, label: L10n.of(context).chatViewLabelGifSendFailed);
+        if (mounted)
+          showError(e, label: L10n.of(context).chatViewLabelGifSendFailed);
       } finally {
         service.dispose();
         if (mounted) setState(() => _uploading = false);
@@ -1340,15 +1617,30 @@ mixin ChatMediaSender on BCChatViewState {
       // failure this file_picker version collapses onto that same null, see
       // requirements/audit/media_files.xml) stays exactly as silent as
       // before.
-      final result = await pickFilesOrShowError(context, allowMultiple: true, withData: true);
+      final result = await pickFilesOrShowError(
+        context,
+        allowMultiple: true,
+        withData: true,
+      );
       if (result == null || result.files.isEmpty) return;
       files = result.files;
     } else if (selection is SentFileEntry) {
       try {
         final bytes = await File(selection.path).readAsBytes();
-        files = [PlatformFile(name: selection.filename, size: bytes.length, bytes: bytes, path: selection.path)];
+        files = [
+          PlatformFile(
+            name: selection.filename,
+            size: bytes.length,
+            bytes: bytes,
+            path: selection.path,
+          ),
+        ];
       } catch (e) {
-        if (mounted) showError(e, label: L10n.of(context).chatViewLabelFileNoLongerAvailable);
+        if (mounted)
+          showError(
+            e,
+            label: L10n.of(context).chatViewLabelFileNoLongerAvailable,
+          );
         return;
       }
     } else {
@@ -1360,19 +1652,18 @@ mixin ChatMediaSender on BCChatViewState {
           StagedAttachment(
             bytes: file.bytes!,
             filename: file.name,
-            mimeType: mimeTypeFromExtension(file.name) ?? 'application/octet-stream',
+            mimeType:
+                mimeTypeFromExtension(file.name) ?? 'application/octet-stream',
             msgtype: 'm.file',
             path: file.path,
           ),
     ];
     if (mounted) setState(() => _pendingFiles = [..._pendingFiles, ...staged]);
   }
-
 }
 
 class BCChatViewController extends BCChatViewState
     with ChatSlashCommands, ChatMediaSender {
-
   bool get _muted => AppState().isMuted(widget.roomId);
 
   /// REQ-MISC-003 (FC #718 "Swipe from left side of screen to exit chat"):
@@ -1393,10 +1684,14 @@ class BCChatViewController extends BCChatViewState
     if (ids.isEmpty) return '';
     if (ids.length == 1) return shortSenderId(ids.first);
     if (ids.length == 2) {
-      return L10n.of(context).chatViewTypingTwo(shortSenderId(ids[0]), shortSenderId(ids[1]));
+      return L10n.of(
+        context,
+      ).chatViewTypingTwo(shortSenderId(ids[0]), shortSenderId(ids[1]));
     }
     return L10n.of(context).chatViewTypingMany(
-      shortSenderId(ids[0]), shortSenderId(ids[1]), ids.length - 2,
+      shortSenderId(ids[0]),
+      shortSenderId(ids[1]),
+      ids.length - 2,
     );
   }
 
@@ -1520,7 +1815,9 @@ class BCChatViewController extends BCChatViewState
       // just means avatars stay on their initials fallback, not worth an
       // interruptive error for something this ambient, but worth a trace
       // for whoever is debugging a room whose avatars never show up.
-      debugPrint('ChatView: loading member avatars for room ${widget.roomId} failed: $e');
+      debugPrint(
+        'ChatView: loading member avatars for room ${widget.roomId} failed: $e',
+      );
     }
   }
 
@@ -1542,7 +1839,9 @@ class BCChatViewController extends BCChatViewState
         // Best-effort per-member presence dot; a failure just leaves that
         // one member's dot unset (same as "no presence"), but leave a trace
         // for debugging a member whose dot never appears.
-        debugPrint('ChatView: presence lookup for ${m.userId} in room ${widget.roomId} failed: $e');
+        debugPrint(
+          'ChatView: presence lookup for ${m.userId} in room ${widget.roomId} failed: $e',
+        );
       }
     }
   }
@@ -1562,8 +1861,11 @@ class BCChatViewController extends BCChatViewState
     // FC #2113: keep pinned to the newest message when already at the bottom.
     if (_scrollController.hasClients &&
         _scrollController.position.pixels < 60) {
-      _scrollController.animateTo(0,
-        duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
     }
     // REQ-CHAT-039: retries a jump armed by jumpToEvent() (e.g. tapping a
     // matrix.to permalink to an event in the room already on screen, which
@@ -1699,57 +2001,61 @@ class BCChatViewController extends BCChatViewState
       _autoJumpedUnread = true;
       return;
     }
-_autoJumpedUnread = true;
-      // The row for the read marker is usually still unbuilt — a reversed
-      // ListView only builds what is near the viewport, and the marker is by
-      // definition above the newest message. Ask after the frame instead of
-      // guessing a pixel offset, and keep asking for a few frames: one is not
-      // always enough once paging adds a page above it.
-      _revealEventWhenBuilt(fr);
-    }
+    _autoJumpedUnread = true;
+    // The row for the read marker is usually still unbuilt — a reversed
+    // ListView only builds what is near the viewport, and the marker is by
+    // definition above the newest message. Ask after the frame instead of
+    // guessing a pixel offset, and keep asking for a few frames: one is not
+    // always enough once paging adds a page above it.
+    _revealEventWhenBuilt(fr);
+  }
 
-    int _revealRetriesLeft = 5;
+  int _revealRetriesLeft = 5;
 
-    /// Calls [revealOffsetFor] on [eventId]'s row as soon as that row exists.
-    void _revealEventWhenBuilt(String eventId) {
-      if (_revealEvent(eventId)) {
-        _revealRetriesLeft = 5;
-        return;
-      }
-      if (_revealRetriesLeft <= 0 || !mounted) return;
-      _revealRetriesLeft--;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _revealEventWhenBuilt(eventId);
-      });
+  /// Calls [revealOffsetFor] on [eventId]'s row as soon as that row exists.
+  void _revealEventWhenBuilt(String eventId) {
+    if (_revealEvent(eventId)) {
+      _revealRetriesLeft = 5;
+      return;
     }
+    if (_revealRetriesLeft <= 0 || !mounted) return;
+    _revealRetriesLeft--;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealEventWhenBuilt(eventId);
+    });
+  }
 
-    /// Scrolls so [eventId]'s row sits flush with the leading edge, measured
-    /// from where that row actually is.
-    ///
-    /// This used to be `120.0 * (marker - 1)` — one fixed height per message.
-    /// Real bubble heights in the same room measured 81.5, 154.5 and 124.5 px,
-    /// so that arithmetic lands the viewport short or long of its target. The
-    /// consequence is silent and specific: the row is still built, still has a
-    /// real rect, and is still reported by the semantics tree — but it ends up
-    /// above the top edge, which flags it `hidden`, leaves it unpainted and
-    /// removes it from the platform accessibility tree, so uiautomator reports
-    /// an empty timeline while nothing anywhere reports an error. The row's own
-    /// box knows where it is; ask it rather than predicting it.
-    bool _revealEvent(String eventId, {double alignment = 0.0}) {
-      if (!_scrollController.hasClients) return false;
-      final box = _timelineRowKeys[eventId]?.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) return false;
-      final offset = revealOffsetFor(box, _scrollController.position, alignment: alignment);
-      if (offset == null) return false;
-      final position = _scrollController.position;
-      if ((position.pixels - offset).abs() < 0.5) return true;
-      _scrollController.animateTo(
-        offset,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
-      return true;
-    }
+  /// Scrolls so [eventId]'s row sits flush with the leading edge, measured
+  /// from where that row actually is.
+  ///
+  /// This used to be `120.0 * (marker - 1)` — one fixed height per message.
+  /// Real bubble heights in the same room measured 81.5, 154.5 and 124.5 px,
+  /// so that arithmetic lands the viewport short or long of its target. The
+  /// consequence is silent and specific: the row is still built, still has a
+  /// real rect, and is still reported by the semantics tree — but it ends up
+  /// above the top edge, which flags it `hidden`, leaves it unpainted and
+  /// removes it from the platform accessibility tree, so uiautomator reports
+  /// an empty timeline while nothing anywhere reports an error. The row's own
+  /// box knows where it is; ask it rather than predicting it.
+  bool _revealEvent(String eventId, {double alignment = 0.0}) {
+    if (!_scrollController.hasClients) return false;
+    final box = _timelineRowKeys[eventId]?.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return false;
+    final offset = revealOffsetFor(
+      box,
+      _scrollController.position,
+      alignment: alignment,
+    );
+    if (offset == null) return false;
+    final position = _scrollController.position;
+    if ((position.pixels - offset).abs() < 0.5) return true;
+    _scrollController.animateTo(
+      offset,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
+    return true;
+  }
 
   void _markSyncOnline() {
     _offlineTimer?.cancel();
@@ -1769,7 +2075,8 @@ _autoJumpedUnread = true;
     // BCChatView for a different room has already claimed it (e.g. via
     // didUpdateWidget on wide-screen layouts) before this old instance's
     // dispose runs.
-    if (AppState().activeRoomId == widget.roomId) AppState().activeRoomId = null;
+    if (AppState().activeRoomId == widget.roomId)
+      AppState().activeRoomId = null;
     _typingTimer?.cancel();
     _highlightTimer?.cancel();
     _recordingTimer?.cancel();
@@ -1805,8 +2112,14 @@ _autoJumpedUnread = true;
   void _checkMention() {
     final text = _textController.text;
     final cursor = _textController.selection.baseOffset;
-    if (cursor <= 0) { _mentionResults = []; return; }
-    final before = text.substring(0, cursor > text.length ? text.length : cursor);
+    if (cursor <= 0) {
+      _mentionResults = [];
+      return;
+    }
+    final before = text.substring(
+      0,
+      cursor > text.length ? text.length : cursor,
+    );
     final atIdx = before.lastIndexOf('@');
     if (atIdx >= 0 && (atIdx == 0 || before[atIdx - 1] == ' ')) {
       final query = before.substring(atIdx + 1).toLowerCase();
@@ -1818,16 +2131,25 @@ _autoJumpedUnread = true;
     final colonIdx = before.lastIndexOf(':');
     if (colonIdx >= 0 && colonIdx > atIdx) {
       final emojiQuery = before.substring(colonIdx + 1).toLowerCase();
-      if (AppState().boolOf('emojiAutocomplete') && emojiQuery.length >= 2 && !emojiQuery.contains(' ')) {
+      if (AppState().boolOf('emojiAutocomplete') &&
+          emojiQuery.length >= 2 &&
+          !emojiQuery.contains(' ')) {
         final results = searchEmojis(emojiQuery).take(8).toList();
         if (results.isNotEmpty) {
-          setState(() { _emojiSuggestions = results; _suggestionIndex = 0; });
+          setState(() {
+            _emojiSuggestions = results;
+            _suggestionIndex = 0;
+          });
           return;
         }
       }
     }
     if (_mentionResults.isNotEmpty) setState(() => _mentionResults = []);
-    if (_emojiSuggestions.isNotEmpty) setState(() { _emojiSuggestions = []; _suggestionIndex = 0; });
+    if (_emojiSuggestions.isNotEmpty)
+      setState(() {
+        _emojiSuggestions = [];
+        _suggestionIndex = 0;
+      });
   }
 
   /// purpose: Accept the currently selected mention suggestion (#943).
@@ -1843,7 +2165,9 @@ _autoJumpedUnread = true;
     );
     if (result != null) {
       _textController.text = result.text;
-      _textController.selection = TextSelection.collapsed(offset: result.cursorOffset);
+      _textController.selection = TextSelection.collapsed(
+        offset: result.cursorOffset,
+      );
     }
     setState(() => _mentionResults = []);
     _focusNode.requestFocus();
@@ -1857,14 +2181,22 @@ _autoJumpedUnread = true;
   void _acceptEmojiSuggestion(String value) {
     final cursor = _textController.selection.baseOffset;
     final text = _textController.text;
-    final before = text.substring(0, cursor > text.length ? text.length : cursor);
+    final before = text.substring(
+      0,
+      cursor > text.length ? text.length : cursor,
+    );
     final colonIdx = before.lastIndexOf(':');
     if (colonIdx >= 0) {
       final after = text.substring(cursor);
       _textController.text = '${before.substring(0, colonIdx)}$value$after';
-      _textController.selection = TextSelection.collapsed(offset: colonIdx + value.length);
+      _textController.selection = TextSelection.collapsed(
+        offset: colonIdx + value.length,
+      );
     }
-    setState(() { _emojiSuggestions = []; _suggestionIndex = 0; });
+    setState(() {
+      _emojiSuggestions = [];
+      _suggestionIndex = 0;
+    });
     _focusNode.requestFocus();
   }
 
@@ -1880,15 +2212,23 @@ _autoJumpedUnread = true;
     if (selected.length >= before.length + after.length &&
         selected.startsWith(before) &&
         selected.endsWith(after)) {
-      final inner = selected.substring(before.length, selected.length - after.length);
-      _textController.text = text.substring(0, start) + inner + text.substring(end);
+      final inner = selected.substring(
+        before.length,
+        selected.length - after.length,
+      );
+      _textController.text =
+          text.substring(0, start) + inner + text.substring(end);
       _textController.selection = TextSelection(
         baseOffset: start,
         extentOffset: start + inner.length,
       );
     } else {
       _textController.text =
-          text.substring(0, start) + before + selected + after + text.substring(end);
+          text.substring(0, start) +
+          before +
+          selected +
+          after +
+          text.substring(end);
       _textController.selection = TextSelection(
         baseOffset: start + before.length,
         extentOffset: end + before.length,
@@ -1962,7 +2302,13 @@ _autoJumpedUnread = true;
         color: theme.colorScheme.surfaceContainerHigh,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(label, style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurfaceVariant)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 10,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 
@@ -1974,7 +2320,11 @@ _autoJumpedUnread = true;
     final diff = today.difference(day).inDays;
     final l10n = L10n.of(context);
     final isToday = diff == 0;
-    final label = isToday ? l10n.today : diff == 1 ? l10n.yesterday : '${dt.day}.${dt.month}.${dt.year}';
+    final label = isToday
+        ? l10n.today
+        : diff == 1
+        ? l10n.yesterday
+        : '${dt.day}.${dt.month}.${dt.year}';
     // REQ-THEME-022: same "is this a large desktop monitor" signal
     // themes.dart already uses to grow the AppBar for wide layouts
     // (FluffyThemes.isColumnMode, lib/config/themes.dart:22-23,115) — this
@@ -1993,7 +2343,10 @@ _autoJumpedUnread = true;
                 ? l10n.chatViewJumpFirstMessageTodayTooltip
                 : l10n.chatViewJumpFirstMessageOfDayTooltip(label),
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 10, vertical: wide ? 4 : 3),
+              padding: EdgeInsets.symmetric(
+                horizontal: wide ? 12 : 10,
+                vertical: wide ? 4 : 3,
+              ),
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(12),
@@ -2002,9 +2355,19 @@ _autoJumpedUnread = true;
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(label, style: TextStyle(fontSize: wide ? 13 : 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: wide ? 13 : 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(width: 4),
-                  Icon(Icons.expand_more, size: wide ? 14 : 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  Icon(
+                    Icons.expand_more,
+                    size: wide ? 14 : 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ],
               ),
             ),
@@ -2021,10 +2384,13 @@ _autoJumpedUnread = true;
     }
     final atTop = _scrollController.position.pixels < 100;
     final max = _scrollController.position.maxScrollExtent;
-    final percent =
-        max > 0 ? ((_scrollController.position.pixels / max) * 100).round() : 0;
+    final percent = max > 0
+        ? ((_scrollController.position.pixels / max) * 100).round()
+        : 0;
     if (mounted &&
-        (_showScrollFab != !atTop || (_newBelow && atTop) || _scrollPercent != percent)) {
+        (_showScrollFab != !atTop ||
+            (_newBelow && atTop) ||
+            _scrollPercent != percent)) {
       setState(() {
         _showScrollFab = !atTop;
         _scrollPercent = percent;
@@ -2038,7 +2404,7 @@ _autoJumpedUnread = true;
     final fr = _ctrl.fullyRead;
     if (fr == null || fr.isEmpty) return false;
     return _ctrl.events.any((e) => e.id == fr);
-}
+  }
 
   /// Count of events loaded after the read marker (events[0] is newest).
   int get _newCount {
@@ -2073,30 +2439,49 @@ _autoJumpedUnread = true;
   int get _threadReplyCount =>
       _ctrl.events.where((e) => e.threadRoot != null).length;
 
+  /// Fact-based participant count. The server's member_count was measured at
+  /// 0 on a room the client is in — the stand's state is not trustworthy — so
+  /// the count is taken from the facts the client holds: the local user
+  /// (being in the room makes at least one participant) plus every distinct
+  /// sender of the loaded timeline. This is the SINGLE source for the
+  /// room's participant count everywhere it is shown: the header's '· N members'
+  /// line, the header tooltip, and the empty-timeline room shape line.
+  int get _participantCount {
+    final senders = <String>{};
+    for (final e in _ctrl.events) {
+      final s = e.senderId;
+      if (s != null && s.isNotEmpty) senders.add(s);
+    }
+    final me = _backend.userId;
+    if (me != null && me.isNotEmpty) senders.add(me);
+    return senders.length;
+  }
+
   /// Muted '· N members' segment for the app-bar subtitle. Resolves the
-  /// member count from the joined-room cache and is omitted for direct chats,
-  /// where the 'Direct message' label already conveys the room shape.
+  /// participant count from the client's own facts (see [_participantCount])
+  /// and is omitted for direct chats, where the 'Direct message' label
+  /// already conveys the room shape.
   String get _membersSuffix {
     for (final r in _backend.rooms) {
       if (r.id == widget.roomId) {
         if (r.isDirectChat) return '';
-        return ' ${L10n.of(context).chatViewMembersSuffix(r.memberCount)}';
+        return ' ${L10n.of(context).chatViewMembersSuffix(_participantCount)}';
       }
     }
     return '';
   }
 
-  /// Muted one-line room summary shown in the empty timeline: member count
-  /// plus encryption state (or a 'Direct message' label for 1:1 chats).
-  /// Uses only real room data and falls back to the room id while the room
-  /// is not yet in the joined-room cache.
+  /// Muted one-line room summary shown in the empty timeline: participant count
+  /// (by fact — see [_participantCount]) plus encryption state, or a 'Direct
+  /// message' label for 1:1 chats. Uses only real room data and falls back to
+  /// the room id while the room is not yet in the joined-room cache.
   String get _emptyRoomSummary {
     final l10n = L10n.of(context);
     for (final r in _backend.rooms) {
       if (r.id != widget.roomId) continue;
       final shape = r.isDirectChat
           ? l10n.chatViewDirectMessage
-          : l10n.chatViewEmptyRoomShapeGroup(r.memberCount);
+          : l10n.chatViewEmptyRoomShapeGroup(_participantCount);
       final crypto = _ctrl.isEncrypted
           ? l10n.roomSettingsEndToEndEncrypted
           : l10n.chatViewCryptoNotE2ee;
@@ -2107,11 +2492,21 @@ _autoJumpedUnread = true;
 
   /// Subtitle suffix: '· N msgs' plus a muted '· N replies' when any loaded
   /// event belongs to a thread.
+  ///
+  /// The '· N unread' part is THE unread counter of the chat screen — the one
+  /// place the number is allowed to appear. The timeline's read-boundary pill
+  /// and the 'jump to newest' pill both used to repeat it, so a room with 8
+  /// unread messages showed the same 8 three times at once (UX audit 02.10,
+  /// the same frame as the room-summary strip that ebd1af0 removed): a
+  /// boundary marker and a scroll position are not a count, and they say so
+  /// now.
   String get _subtitleSuffix {
     final l10n = L10n.of(context);
     final base = l10n.chatViewMsgsCount(_ctrl.events.length);
     final replies = _threadReplyCount;
-    var suffix = replies == 0 ? base : '$base ${l10n.chatViewRepliesCount(replies)}';
+    var suffix = replies == 0
+        ? base
+        : '$base ${l10n.chatViewRepliesCount(replies)}';
     suffix += _membersSuffix;
     if (_newCount > 0) suffix += l10n.chatViewUnreadCountSuffix(_newCount);
     return suffix;
@@ -2120,10 +2515,19 @@ _autoJumpedUnread = true;
   /// Loaded media counts keyed by message type (events[0] is newest). Powers
   /// the muted media summary line in the app-bar header.
   Map<String, int> get _mediaCounts {
-    final counts = <String, int>{'m.image': 0, 'm.file': 0, 'm.audio': 0, 'm.video': 0};
+    final counts = <String, int>{
+      'm.image': 0,
+      'm.file': 0,
+      'm.audio': 0,
+      'm.video': 0,
+    };
     for (final e in _ctrl.events) {
       final t = e.messageType;
-      if (t != null && (t == 'm.image' || t == 'm.file' || t == 'm.audio' || t == 'm.video')) {
+      if (t != null &&
+          (t == 'm.image' ||
+              t == 'm.file' ||
+              t == 'm.audio' ||
+              t == 'm.video')) {
         counts[t] = (counts[t] ?? 0) + 1;
       }
     }
@@ -2138,6 +2542,7 @@ _autoJumpedUnread = true;
       final n = counts[type] ?? 0;
       if (n > 0) parts.add(label(n));
     }
+
     add('m.image', l10n.chatViewPhotosCount);
     add('m.file', l10n.chatViewFilesCount);
     add('m.audio', l10n.chatViewVoicesCount);
@@ -2156,8 +2561,11 @@ _autoJumpedUnread = true;
   /// frequent senders among the loaded messages. Reactions and state events
   /// are excluded (message events only), as is the local user's own
   /// activity. Returns '' when no other sender has sent anything loaded, so
-  /// the header line simply disappears. Powers the muted sender line shown
-  /// below the media summary in the expanded app-bar header.
+  /// the item that reads it (the room-options menu's 'Jump to most active
+  /// sender') simply disappears. It is NOT shown on the chat surface: a
+  /// statistic about the room does not belong above the conversation, and it
+  /// used to be the always-visible 'Most active' line the UX audit found
+  /// there.
   String get _activeSendersSummary {
     final counts = <String, int>{};
     final me = _backend.userId;
@@ -2210,7 +2618,10 @@ _autoJumpedUnread = true;
   void _jumpToTopSender() {
     final top = _ctrl.events.where((e) {
       final t = e.messageType;
-      return t != null && t.isNotEmpty && e.eventType != 'm.reaction' && e.senderId == _topSenderId;
+      return t != null &&
+          t.isNotEmpty &&
+          e.eventType != 'm.reaction' &&
+          e.senderId == _topSenderId;
     }).firstOrNull;
     if (top != null) _scrollToEvent(top.id);
   }
@@ -2238,7 +2649,9 @@ _autoJumpedUnread = true;
     final totalLabel = l10n.chatViewReactionsCount(total);
     if (topId == null) return totalLabel;
     final top = _ctrl.events.where((e) => e.id == topId).firstOrNull;
-    final who = top?.senderId == null ? l10n.chatViewSomeone : shortSenderId(top!.senderId!);
+    final who = top?.senderId == null
+        ? l10n.chatViewSomeone
+        : shortSenderId(top!.senderId!);
     return '$totalLabel ${l10n.chatViewMostReactionsOn(who, topCount)}';
   }
 
@@ -2394,19 +2807,26 @@ _autoJumpedUnread = true;
   void _toggleFavourite() {
     final next = !_isFavourite;
     setState(() => _favouriteOverride = next);
-    AppState().setFavourite(widget.roomId, next).then((_) {
-      final current = AppState().backend.rooms.any((r) =>
-          r.id == widget.roomId && r.isFavourite == next);
-      if (mounted && !current) setState(() => _favouriteOverride = null);
-    }).catchError((e) {
-      // The heart icon was already flipped optimistically; rolling it back
-      // with no explanation would look like the tap just didn't register,
-      // so tell the user the change didn't actually stick.
-      if (mounted) {
-        setState(() => _favouriteOverride = null);
-        showError(e, label: L10n.of(context).chatViewLabelFailedToUpdateFavourite);
-      }
-    });
+    AppState()
+        .setFavourite(widget.roomId, next)
+        .then((_) {
+          final current = AppState().backend.rooms.any(
+            (r) => r.id == widget.roomId && r.isFavourite == next,
+          );
+          if (mounted && !current) setState(() => _favouriteOverride = null);
+        })
+        .catchError((e) {
+          // The heart icon was already flipped optimistically; rolling it back
+          // with no explanation would look like the tap just didn't register,
+          // so tell the user the change didn't actually stick.
+          if (mounted) {
+            setState(() => _favouriteOverride = null);
+            showError(
+              e,
+              label: L10n.of(context).chatViewLabelFailedToUpdateFavourite,
+            );
+          }
+        });
   }
 
   /// Tooltip for the app-bar subtitle: 'N members in this room' for rooms,
@@ -2417,18 +2837,21 @@ _autoJumpedUnread = true;
     for (final r in _backend.rooms) {
       if (r.id == widget.roomId) {
         if (r.isDirectChat) return l10n.chatViewDirectChat;
-        return l10n.chatViewMembersInRoomTooltip(r.memberCount);
+        return l10n.chatViewMembersInRoomTooltip(_participantCount);
       }
     }
     return l10n.chatViewMembersInRoomTooltip(0);
   }
 
-  /// Scroll-position indicator label: '● N new' when events arrived after the
-  /// read marker, otherwise how far above the newest message we are.
+  /// Scroll-position indicator label on the 'jump to newest' pill: '● new'
+  /// while messages are below, otherwise how far above the newest message we
+  /// are. It states WHERE, never HOW MANY — the unread count has exactly one
+  /// home on this screen, the app-bar subtitle's '· N unread'
+  /// (see [_subtitleSuffix]), and this pill used to restate it as '● N new'
+  /// while the same number was already in the header.
   String get _scrollLabel {
     final l10n = L10n.of(context);
-    if (_newCount > 0) return l10n.chatViewScrollNewLoaded(_newCount, _ctrl.events.length);
-    if (_newBelow) return l10n.chatViewScrollNewOnly;
+    if (_newCount > 0 || _newBelow) return l10n.chatViewScrollNewOnly;
     return l10n.chatViewScrollPercent(_scrollPercent);
   }
 
@@ -2439,7 +2862,9 @@ _autoJumpedUnread = true;
     // REQ-CHAT/l10n: locale-correct month name/order via intl's DateFormat
     // (same infrastructure utils.dart's own timestamp helpers already use)
     // instead of a hardcoded English month abbreviation array.
-    return intl.DateFormat.MMMd(Localizations.localeOf(context).toString()).format(dt);
+    return intl.DateFormat.MMMd(
+      Localizations.localeOf(context).toString(),
+    ).format(dt);
   }
 
   /// Tooltip for the 'Newest' scroll FAB: names the room and, when known, the
@@ -2459,8 +2884,11 @@ _autoJumpedUnread = true;
     if (!_scrollController.hasClients) return;
     final max = _scrollController.position.maxScrollExtent;
     if (max > 0) {
-      _scrollController.animateTo(0,
-        duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
     } else {
       _scrollController.jumpTo(0);
     }
@@ -2482,13 +2910,16 @@ _autoJumpedUnread = true;
       }
     }
     if (newest == null) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(L10n.of(context).chatViewOpenedNewestRoom(newest.displayName)),
-      duration: const Duration(seconds: 1),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          L10n.of(context).chatViewOpenedNewestRoom(newest.displayName),
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
     context.go('/bc/rooms/${Uri.encodeComponent(newest.id)}');
   }
-
 
   /// Switch to the previous/next joined room (Ctrl+Alt+ArrowLeft/Right).
   /// Mirrors the horizontal-swipe navigation in [build]'s GestureDetector:
@@ -2502,13 +2933,19 @@ _autoJumpedUnread = true;
     if (rooms.length < 2) return;
     final idx = rooms.indexWhere((r) => r.id == widget.roomId);
     if (idx < 0) return;
-    final next = forward ? (idx + 1) % rooms.length : (idx - 1 + rooms.length) % rooms.length;
+    final next = forward
+        ? (idx + 1) % rooms.length
+        : (idx - 1 + rooms.length) % rooms.length;
     final target = rooms[next];
     if (target.id == widget.roomId) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(L10n.of(context).chatViewSwitchedToRoom(target.displayName)),
-      duration: const Duration(seconds: 1),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          L10n.of(context).chatViewSwitchedToRoom(target.displayName),
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
     context.go('/bc/rooms/${Uri.encodeComponent(target.id)}');
   }
 
@@ -2526,7 +2963,9 @@ _autoJumpedUnread = true;
     var todayIndex = -1;
     for (var i = 0; i < events.length; i++) {
       final dt = DateTime.fromMillisecondsSinceEpoch(events[i].originServerTs);
-      if (dt.year == today.year && dt.month == today.month && dt.day == today.day) {
+      if (dt.year == today.year &&
+          dt.month == today.month &&
+          dt.day == today.day) {
         todayIndex = i;
       } else {
         break;
@@ -2544,8 +2983,11 @@ _autoJumpedUnread = true;
     if (!_scrollController.hasClients) return;
     final max = _scrollController.position.maxScrollExtent;
     if (max > 0) {
-      _scrollController.animateTo(max,
-        duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+      _scrollController.animateTo(
+        max,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
     } else {
       _scrollController.jumpTo(0);
     }
@@ -2562,7 +3004,9 @@ _autoJumpedUnread = true;
     int? targetIndex;
     for (var i = 0; i < events.length; i++) {
       final prev = i + 1 < events.length ? events[i + 1] : null;
-      final isDivider = prev != null && !isSameDay(prev.originServerTs, events[i].originServerTs);
+      final isDivider =
+          prev != null &&
+          !isSameDay(prev.originServerTs, events[i].originServerTs);
       if (isDivider && 120.0 * i > current + 1) {
         targetIndex = i;
         break;
@@ -2594,14 +3038,17 @@ _autoJumpedUnread = true;
     int? targetIndex;
     for (var i = 0; i < events.length; i++) {
       final prev = i + 1 < events.length ? events[i + 1] : null;
-      final isDivider = prev != null && !isSameDay(prev.originServerTs, events[i].originServerTs);
+      final isDivider =
+          prev != null &&
+          !isSameDay(prev.originServerTs, events[i].originServerTs);
       // events[0] is newest, so keep the last divider above the viewport.
       if (isDivider && 120.0 * i < current - 1) {
         targetIndex = i;
       }
     }
     if (targetIndex == null) {
-      _scrollController.animateTo(0,
+      _scrollController.animateTo(
+        0,
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
@@ -2634,8 +3081,11 @@ _autoJumpedUnread = true;
     // index 0 is the newest event; unread messages sit at indices < read marker.
     final target = (index - 1).clamp(0, _ctrl.events.length - 1);
     final offset = index == 0 ? 0.0 : 120.0 * target;
-    _scrollController.animateTo(offset,
-      duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    _scrollController.animateTo(
+      offset,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
   /// Jump to the first unread message from the app-bar 'N new' badge and
@@ -2689,8 +3139,11 @@ _autoJumpedUnread = true;
     final index = _ctrl.events.indexWhere((e) => e.id == eventId);
     if (index < 0 || !_scrollController.hasClients) return;
     final offset = 120.0 * index.clamp(0, _ctrl.events.length - 1);
-    _scrollController.animateTo(offset,
-      duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    _scrollController.animateTo(
+      offset,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
     setState(() => _highlightedId = eventId);
     _highlightTimer?.cancel();
     _highlightTimer = Timer(const Duration(milliseconds: 2000), () {
@@ -2706,7 +3159,9 @@ _autoJumpedUnread = true;
     if (matches.isEmpty || !_scrollController.hasClients) return;
     final event = matches[_searchMatchIndex % matches.length];
     _scrollToEvent(event.id);
-    setState(() => _searchMatchIndex = (_searchMatchIndex + 1) % matches.length);
+    setState(
+      () => _searchMatchIndex = (_searchMatchIndex + 1) % matches.length,
+    );
   }
 
   /// Jump to the previous in-chat search match, wrapping to the last match once
@@ -2741,7 +3196,10 @@ _autoJumpedUnread = true;
             return ListTile(
               leading: const Icon(Icons.history),
               title: Text(r.body, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(r.sender, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+              subtitle: Text(
+                r.sender,
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              ),
               onTap: () {
                 Navigator.of(sheetCtx).pop();
                 jumpToEvent(r.eventId);
@@ -2836,7 +3294,9 @@ _autoJumpedUnread = true;
     }
     if (mounted) {
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewMarkedAsRead)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).chatViewMarkedAsRead)),
+      );
     }
   }
 
@@ -2846,9 +3306,11 @@ _autoJumpedUnread = true;
     }
     if (mounted) {
       setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewMarkedUnread)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).chatViewMarkedUnread)),
+      );
     }
-}
+  }
 
   /// Mark the room as fully read from the selection toolbar: the room is
   /// considered read up to the newest loaded event.
@@ -2860,12 +3322,15 @@ _autoJumpedUnread = true;
       await _backend.markRead(widget.roomId, latest);
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewMarkedRead)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).chatViewMarkedRead)),
+      );
     }
   }
 
   Future<void> _leaveRoom() async {
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: L10n.of(context).chatViewLeaveRoomTitle,
       message: L10n.of(context).areYouSure,
       confirmLabel: L10n.of(context).leave,
@@ -2877,7 +3342,8 @@ _autoJumpedUnread = true;
       if (!mounted) return;
       context.go('/bc/rooms');
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToLeave);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelFailedToLeave);
     }
   }
 
@@ -2896,7 +3362,8 @@ _autoJumpedUnread = true;
       );
       _ctrl.loadRoomInfo();
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToRejoin);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelFailedToRejoin);
     } finally {
       if (mounted) setState(() => _joiningRoom = false);
     }
@@ -2923,17 +3390,22 @@ _autoJumpedUnread = true;
       return;
     }
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
-      title: video ? l10n.chatViewStartVideoCallTitle : l10n.chatViewStartVoiceCallTitle,
+    final confirm = await confirmDialog(
+      context,
+      title: video
+          ? l10n.chatViewStartVideoCallTitle
+          : l10n.chatViewStartVoiceCallTitle,
       message: video
           ? l10n.chatViewStartVideoCallMessage
           : l10n.chatViewStartVoiceCallTitle,
       confirmLabel: l10n.notificationRuleCall,
+      cancelLabel: l10n.cancel,
     );
     if (!confirm || !mounted) return;
-    context.push(video
-        ? '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/call?video=true'
-        : '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/call',
+    context.push(
+      video
+          ? '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/call?video=true'
+          : '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/call',
       extra: _callUseCase,
     );
   }
@@ -2952,8 +3424,10 @@ _autoJumpedUnread = true;
     // Deterministic per-room slug (not random) so every member's tap opens
     // the SAME Jitsi room for this Matrix room, without needing any
     // additional signaling to agree on a meeting name.
-    final slug = 'BareChat_${widget.roomId.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}';
-    final confirm = await confirmDialog(context,
+    final slug =
+        'BareChat_${widget.roomId.replaceAll(RegExp(r'[^A-Za-z0-9]'), '')}';
+    final confirm = await confirmDialog(
+      context,
       title: L10n.of(context).chatViewStartGroupVideoCallTitle,
       message: L10n.of(context).chatViewGroupCallDisclosure(domain),
       confirmLabel: L10n.of(context).chatViewOpenJitsi,
@@ -2961,12 +3435,19 @@ _autoJumpedUnread = true;
     if (!confirm || !mounted) return;
     final uri = Uri.parse('https://$domain/$slug');
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
       if (!launched && mounted) {
-        showError(L10n.of(context).chatViewCouldNotOpenJitsi, label: L10n.of(context).chatViewLabelGroupCall);
+        showError(
+          L10n.of(context).chatViewCouldNotOpenJitsi,
+          label: L10n.of(context).chatViewLabelGroupCall,
+        );
       }
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToOpenJitsi);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelFailedToOpenJitsi);
     }
   }
 
@@ -2991,22 +3472,28 @@ _autoJumpedUnread = true;
         );
       }
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToOpenPrivateChat);
+      if (mounted)
+        showError(
+          e,
+          label: L10n.of(context).chatViewLabelFailedToOpenPrivateChat,
+        );
     }
   }
 
   /// REQ-CHAT-058: open (or start) a thread rooted at [event].
   void _openThread(BCEvent event) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => BCThreadView(
-        roomId: widget.roomId,
-        rootEvent: event,
-        controller: _ctrl,
-        resolveMxc: _backend.resolveMxc,
-        currentUserId: _backend.userId,
-        isDirectRoom: _isDirectRoom,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BCThreadView(
+          roomId: widget.roomId,
+          rootEvent: event,
+          controller: _ctrl,
+          resolveMxc: _backend.resolveMxc,
+          currentUserId: _backend.userId,
+          isDirectRoom: _isDirectRoom,
+        ),
       ),
-    ));
+    );
   }
 
   void _startEdit(BCEvent event) {
@@ -3042,7 +3529,9 @@ _autoJumpedUnread = true;
     }
     await Clipboard.setData(ClipboardData(text: buf.toString()));
     messenger.showSnackBar(
-      SnackBar(content: Text(l10n.chatViewCopiedMessages(_ctrl.selected.length))),
+      SnackBar(
+        content: Text(l10n.chatViewCopiedMessages(_ctrl.selected.length)),
+      ),
     );
   }
 
@@ -3050,7 +3539,8 @@ _autoJumpedUnread = true;
   /// Shared by the toolbar Delete button and the Delete/Backspace shortcut.
   Future<void> _confirmDeleteSelection() async {
     final n = _ctrl.selected.length;
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: L10n.of(context).chatViewDeleteMessagesTitle(n),
       message: L10n.of(context).chatViewCannotBeUndone,
       confirmLabel: L10n.of(context).delete,
@@ -3119,7 +3609,8 @@ _autoJumpedUnread = true;
       builder: (_) => FractionallySizedBox(
         heightFactor: 0.75,
         child: BCStickerManager(
-          roomId: widget.roomId, onSend: (mxcUrl) {
+          roomId: widget.roomId,
+          onSend: (mxcUrl) {
             Navigator.pop(context);
             _ctrl.sendSticker(mxcUrl);
           },
@@ -3130,34 +3621,55 @@ _autoJumpedUnread = true;
 
   void _showProfile(String? userId) {
     if (userId == null) return;
-    showModalBottomSheet(context: context, builder: (ctx) => _ProfileSheet(backend: _backend, roomId: widget.roomId, userId: userId));
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => _ProfileSheet(
+        backend: _backend,
+        roomId: widget.roomId,
+        userId: userId,
+      ),
+    );
   }
 
   void _showRoomTopic() {
     final topic = _ctrl.roomTopic;
     if (topic == null || topic.isEmpty) return;
-    showModalBottomSheet(context: context, builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 12, bottom: 4),
-            child: Text(L10n.of(ctx).roomSettingsTopicLabel, style: Theme.of(ctx).textTheme.titleMedium),
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 12, bottom: 4),
+                child: Text(
+                  L10n.of(ctx).roomSettingsTopicLabel,
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+              ),
+              SelectableText(topic, style: Theme.of(ctx).textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: Text(L10n.of(ctx).chatViewCopyTopic),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: topic));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(L10n.of(context).chatViewTopicCopied),
+                    ),
+                  );
+                },
+              ),
+            ],
           ),
-          SelectableText(topic, style: Theme.of(ctx).textTheme.bodyLarge),
-          const SizedBox(height: 8),
-          ListTile(
-            leading: const Icon(Icons.copy),
-            title: Text(L10n.of(ctx).chatViewCopyTopic),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: topic));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewTopicCopied)));
-            },
-          ),
-        ]),
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _reportMessage(BCEvent event) async {
@@ -3168,12 +3680,21 @@ _autoJumpedUnread = true;
         title: Text(L10n.of(ctx).reportMessage),
         content: TextField(
           controller: reasonCtrl,
-          decoration: InputDecoration(hintText: L10n.of(ctx).chatViewReportReasonHint, border: const OutlineInputBorder()),
+          decoration: InputDecoration(
+            hintText: L10n.of(ctx).chatViewReportReasonHint,
+            border: const OutlineInputBorder(),
+          ),
           maxLines: 2,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L10n.of(ctx).cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L10n.of(ctx).report)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L10n.of(ctx).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(L10n.of(ctx).report),
+          ),
         ],
       ),
     );
@@ -3181,7 +3702,9 @@ _autoJumpedUnread = true;
     try {
       await _ctrl.reportMessage(event, reasonCtrl.text.trim());
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewMessageReported)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L10n.of(context).chatViewMessageReported)),
+        );
       }
     } catch (e) {
       if (mounted) showError(e);
@@ -3198,14 +3721,21 @@ _autoJumpedUnread = true;
         await _backend.pinEvent(widget.roomId, eventId);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(isPinned ? L10n.of(context).chatViewUnpinned : L10n.of(context).chatViewPinned),
-          duration: const Duration(seconds: 1),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isPinned
+                  ? L10n.of(context).chatViewUnpinned
+                  : L10n.of(context).chatViewPinned,
+            ),
+            duration: const Duration(seconds: 1),
+          ),
+        );
         _ctrl.loadRoomInfo(); // refresh pinned list
       }
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToUpdatePin);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelFailedToUpdatePin);
     }
   }
 
@@ -3225,37 +3755,60 @@ _autoJumpedUnread = true;
         // pinned list (indistinguishable here from a genuinely empty body),
         // which could read as "it got unpinned" when it didn't — leave a
         // trace since surfacing an error per pinned item would be noisy.
-        debugPrint('ChatView: fetching pinned event $id in room ${widget.roomId} failed: $e');
+        debugPrint(
+          'ChatView: fetching pinned event $id in room ${widget.roomId} failed: $e',
+        );
       }
     }
     if (!mounted) return;
-    showModalBottomSheet(context: context, builder: (ctx) => SafeArea(
-      child: items.isEmpty
-          ? Padding(padding: const EdgeInsets.all(24), child: Text(L10n.of(ctx).chatViewNoPinnedMessages))
-          : ListView(shrinkWrap: true, children: [
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(L10n.of(ctx).chatViewPinnedMessagesTitle, style: Theme.of(ctx).textTheme.titleMedium),
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: items.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(L10n.of(ctx).chatViewNoPinnedMessages),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      L10n.of(ctx).chatViewPinnedMessagesTitle,
+                      style: Theme.of(ctx).textTheme.titleMedium,
+                    ),
+                  ),
+                  ...items.map(
+                    (item) => ListTile(
+                      leading: const Icon(Icons.push_pin, size: 18),
+                      title: Text(
+                        item.data['body'].toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        item.data['sender'].toString(),
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _scrollToEvent(item.id);
+                      },
+                      trailing: IconButton(
+                        icon: const Icon(Icons.push_pin_outlined, size: 18),
+                        tooltip: L10n.of(ctx).unpin,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _togglePin(item.id);
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              ...items.map((item) => ListTile(
-                leading: const Icon(Icons.push_pin, size: 18),
-                title: Text(item.data['body'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(item.data['sender'].toString(), style: const TextStyle(fontSize: 11)),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _scrollToEvent(item.id);
-                },
-                trailing: IconButton(
-                  icon: const Icon(Icons.push_pin_outlined, size: 18),
-                  tooltip: L10n.of(ctx).unpin,
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _togglePin(item.id);
-                  },
-                ),
-              )),
-            ]),
-    ));
+      ),
+    );
   }
 
   /// Export the loaded timeline to a text file (FC #2537).
@@ -3264,18 +3817,29 @@ _autoJumpedUnread = true;
     final events = _ctrl.events.reversed;
     for (final ev in events) {
       if (ev.body == null || ev.body!.isEmpty) continue;
-      final time = ev.timestamp != null ? ev.timestamp!.toIso8601String().substring(0, 16) : '';
+      final time = ev.timestamp != null
+          ? ev.timestamp!.toIso8601String().substring(0, 16)
+          : '';
       buf.writeln('[$time] ${shortSenderId(ev.senderId ?? '?')}: ${ev.body}');
     }
     try {
-      final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/chat_${DateTime.now().millisecondsSinceEpoch}.txt');
+      final dir =
+          await getDownloadsDirectory() ??
+          await getApplicationDocumentsDirectory();
+      final file = File(
+        '${dir.path}/chat_${DateTime.now().millisecondsSinceEpoch}.txt',
+      );
       await file.writeAsString(buf.toString());
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).chatViewExportedTo(file.path))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(L10n.of(context).chatViewExportedTo(file.path)),
+          ),
+        );
       }
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).chatViewLabelExportFailed);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewLabelExportFailed);
     }
   }
 
@@ -3295,10 +3859,16 @@ _autoJumpedUnread = true;
         _isRecording = false;
         _recordElapsed = 0;
       });
-      await _ctrl.sendVoiceMessage(_voice, durationMs: _lastRecordingDurationMs);
+      await _ctrl.sendVoiceMessage(
+        _voice,
+        durationMs: _lastRecordingDurationMs,
+      );
       if (mounted) setState(() {});
     } else {
-      if (!_voice.isSupported) { showError(L10n.of(context).chatViewVoiceNotSupported); return; }
+      if (!_voice.isSupported) {
+        showError(L10n.of(context).chatViewVoiceNotSupported);
+        return;
+      }
       await _voice.startRecording();
       if (!mounted) return;
       setState(() {
@@ -3323,20 +3893,26 @@ _autoJumpedUnread = true;
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
-        child: FractionallySizedBox(heightFactor: 0.55, child: BCEmojiPicker(
-          onSelected: (emoji) {
-            Navigator.pop(ctx);
-            final pos = _textController.selection.baseOffset;
-            final text = _textController.text;
-            if (pos < 0 || pos > text.length) {
-              _textController.text = text + emoji;
-            } else {
-              _textController.text = text.substring(0, pos) + emoji + text.substring(pos);
-              _textController.selection = TextSelection.collapsed(offset: pos + emoji.length);
-            }
-            _focusNode.requestFocus();
-          },
-        )),
+        child: FractionallySizedBox(
+          heightFactor: 0.55,
+          child: BCEmojiPicker(
+            onSelected: (emoji) {
+              Navigator.pop(ctx);
+              final pos = _textController.selection.baseOffset;
+              final text = _textController.text;
+              if (pos < 0 || pos > text.length) {
+                _textController.text = text + emoji;
+              } else {
+                _textController.text =
+                    text.substring(0, pos) + emoji + text.substring(pos);
+                _textController.selection = TextSelection.collapsed(
+                  offset: pos + emoji.length,
+                );
+              }
+              _focusNode.requestFocus();
+            },
+          ),
+        ),
       ),
       // REQ-EMOJI-002: onSelected already reclaims focus, but ESC
       // (emoji_picker.dart's _onGridKey calls Navigator.maybePop, not
@@ -3360,14 +3936,23 @@ _autoJumpedUnread = true;
     // batch (unlike the single-staged-image case below), so the typed text,
     // if any, still goes out afterward as its own separate message.
     if (pendingFiles.isNotEmpty) {
-      setState(() { _pendingFiles = []; _uploading = true; _uploadTotal = pendingFiles.length; _uploadDone = 0; });
+      setState(() {
+        _pendingFiles = [];
+        _uploading = true;
+        _uploadTotal = pendingFiles.length;
+        _uploadDone = 0;
+      });
       try {
         for (final att in pendingFiles) {
           await _sendStaged(att);
           if (mounted) setState(() => _uploadDone++);
         }
       } finally {
-        if (mounted) setState(() { _uploading = false; _uploadTotal = null; });
+        if (mounted)
+          setState(() {
+            _uploading = false;
+            _uploadTotal = null;
+          });
       }
     }
     // REQ-MEDIA-014/015/033/044: a pasted/staged image is staged, not
@@ -3407,16 +3992,22 @@ _autoJumpedUnread = true;
         // other send path already protects against.
         if (mimeType == 'image/jpeg') {
           final baked = await ImageOrientation.bake(bytes);
-          if (!identical(baked, bytes)) { bytes = baked; mimeType = 'image/png'; }
+          if (!identical(baked, bytes)) {
+            bytes = baked;
+            mimeType = 'image/png';
+          }
           bytes = await ExifStripper.strip(bytes) ?? bytes;
         }
         await _ctrl.sendMedia(
-          bytes, mimeType, filename,
+          bytes,
+          mimeType,
+          filename,
           msgTypeForMime(mimeType),
           caption: text.isEmpty ? null : text,
         );
       } catch (e) {
-        if (mounted) showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
+        if (mounted)
+          showError(e, label: L10n.of(context).chatViewLabelUploadFailed);
       } finally {
         if (mounted) setState(() => _uploading = false);
       }
@@ -3436,35 +4027,44 @@ _autoJumpedUnread = true;
     // send itself has already gone out (this never blocks or delays
     // sending). Takes priority over the plain "Message sent" toast below
     // since it's actionable information, not just a confirmation.
-    final unmatched = mounted ? await _ctrl.unmatchedMentions(text) : const <String>[];
+    final unmatched = mounted
+        ? await _ctrl.unmatchedMentions(text)
+        : const <String>[];
     if (mounted && unmatched.isNotEmpty) {
       final list = unmatched.map((t) => '@$t').join(', ');
       final l10n = L10n.of(context);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(
-            unmatched.length == 1
-                ? l10n.chatViewUnmatchedMention(list)
-                : l10n.chatViewUnmatchedMentions(list),
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              unmatched.length == 1
+                  ? l10n.chatViewUnmatchedMention(list)
+                  : l10n.chatViewUnmatchedMentions(list),
+            ),
+            duration: const Duration(seconds: 4),
           ),
-          duration: const Duration(seconds: 4),
-        ));
+        );
     } else if (mounted &&
         _ctrl.events.isNotEmpty &&
         _ctrl.events.first.status == BCEventStatus.sent) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(L10n.of(context).chatViewMessageSent),
-          duration: const Duration(seconds: 1),
-        ));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(L10n.of(context).chatViewMessageSent),
+            duration: const Duration(seconds: 1),
+          ),
+        );
     }
     _editCtrl.clear();
     // Scroll to the newest message after sending.
     if (_scrollController.hasClients) {
-      _scrollController.animateTo(0,
-        duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
     }
   }
 
@@ -3490,7 +4090,13 @@ _autoJumpedUnread = true;
       helpText: L10n.of(context).chatViewSendLaterPickTime,
     );
     if (time == null || !mounted) return;
-    final sendAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final sendAt = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
     if (sendAt.isBefore(DateTime.now())) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -3505,19 +4111,28 @@ _autoJumpedUnread = true;
     setState(() {});
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(L10n.of(context).chatViewMessageWillSend(_fmtScheduleTime(context, sendAt))),
-        duration: const Duration(seconds: 3),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            L10n.of(
+              context,
+            ).chatViewMessageWillSend(_fmtScheduleTime(context, sendAt)),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
   }
 
   String _fmtScheduleTime(BuildContext context, DateTime dt) {
     final now = DateTime.now();
-    final sameDay = dt.year == now.year && dt.month == now.month && dt.day == now.day;
+    final sameDay =
+        dt.year == now.year && dt.month == now.month && dt.day == now.day;
     final h = dt.hour.toString().padLeft(2, '0');
     final m = dt.minute.toString().padLeft(2, '0');
     final l10n = L10n.of(context);
-    return sameDay ? l10n.chatViewScheduleAt('$h:$m') : l10n.chatViewScheduleOn('${dt.day}/${dt.month}', '$h:$m');
+    return sameDay
+        ? l10n.chatViewScheduleAt('$h:$m')
+        : l10n.chatViewScheduleOn('${dt.day}/${dt.month}', '$h:$m');
   }
 
   /// REQ-CHAT-047: lists every message currently scheduled for this room,
@@ -3538,7 +4153,10 @@ _autoJumpedUnread = true;
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: Text(L10n.of(context).chatViewScheduledMessagesTitle, style: Theme.of(context).textTheme.titleMedium),
+                  child: Text(
+                    L10n.of(context).chatViewScheduledMessagesTitle,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
                 if (scheduled.isEmpty)
                   Padding(
@@ -3554,12 +4172,28 @@ _autoJumpedUnread = true;
                         for (final m in scheduled)
                           ListTile(
                             leading: const Icon(Icons.schedule_send_outlined),
-                            title: Text(m.text, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(L10n.of(context).chatViewSendsAt(_fmtScheduleTime(context, DateTime.fromMillisecondsSinceEpoch(m.sendAtMs)))),
+                            title: Text(
+                              m.text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              L10n.of(context).chatViewSendsAt(
+                                _fmtScheduleTime(
+                                  context,
+                                  DateTime.fromMillisecondsSinceEpoch(
+                                    m.sendAtMs,
+                                  ),
+                                ),
+                              ),
+                            ),
                             trailing: IconButton(
                               icon: const Icon(Icons.close),
-                              tooltip: L10n.of(context).chatViewCancelScheduledTooltip,
-                              onPressed: () => AppState().scheduledSend.cancel(m.id),
+                              tooltip: L10n.of(
+                                context,
+                              ).chatViewCancelScheduledTooltip,
+                              onPressed: () =>
+                                  AppState().scheduledSend.cancel(m.id),
                             ),
                           ),
                       ],
@@ -3584,14 +4218,18 @@ _autoJumpedUnread = true;
       _textController.clear();
     } else {
       _textController.text = _history[_historyIndex];
-      _textController.selection =
-          TextSelection.collapsed(offset: _textController.text.length);
+      _textController.selection = TextSelection.collapsed(
+        offset: _textController.text.length,
+      );
     }
   }
 
   Future<void> _forwardEvent(BCEvent event) async {
     final rooms = _backend.rooms.where((r) => r.id != widget.roomId).toList();
-    if (rooms.isEmpty) { showError(L10n.of(context).chatViewNoOtherRoomsToForward); return; }
+    if (rooms.isEmpty) {
+      showError(L10n.of(context).chatViewNoOtherRoomsToForward);
+      return;
+    }
     final room = await showDialog<BCRoom>(
       context: context,
       builder: (ctx) => _ForwardRoomPicker(rooms: rooms),
@@ -3603,7 +4241,8 @@ _autoJumpedUnread = true;
     // before anything actually sends.
     if (!mounted) return;
     final l10n = L10n.of(context);
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: l10n.chatViewForwardMessageTitle,
       message: l10n.chatViewForwardMessageBody(room.displayName),
       confirmLabel: l10n.forward,
@@ -3612,7 +4251,9 @@ _autoJumpedUnread = true;
     try {
       await _ctrl.forwardMessage(event, room.id);
       if (mounted) showError(l10n.chatViewForwardedTo(room.displayName));
-    } catch (e) { showError(e); }
+    } catch (e) {
+      showError(e);
+    }
   }
 
   Future<void> _translateEvent(BCEvent event) async {
@@ -3628,15 +4269,18 @@ _autoJumpedUnread = true;
       // target language" and stayed silent — a failed translate tap looked
       // exactly like a no-op. Now it throws, so a real failure gets a real
       // message instead of quiet nothing.
-      if (mounted) showError(e, label: L10n.of(context).chatViewTranslateFailedMessage);
+      if (mounted)
+        showError(e, label: L10n.of(context).chatViewTranslateFailedMessage);
       return;
     }
     if (mounted && translated != text) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        duration: const Duration(seconds: 5),
-        content: Text(translated),
-        action: SnackBarAction(label: L10n.of(context).ok, onPressed: () {}),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          content: Text(translated),
+          action: SnackBarAction(label: L10n.of(context).ok, onPressed: () {}),
+        ),
+      );
     }
   }
 
@@ -3648,24 +4292,38 @@ _autoJumpedUnread = true;
         title: Text(L10n.of(ctx).chatViewDeleteMessageTitle),
         content: TextField(
           controller: reasonCtrl,
-          decoration: InputDecoration(hintText: L10n.of(ctx).chatViewReportReasonHint, border: const OutlineInputBorder()),
+          decoration: InputDecoration(
+            hintText: L10n.of(ctx).chatViewReportReasonHint,
+            border: const OutlineInputBorder(),
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(L10n.of(ctx).cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(L10n.of(ctx).delete)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(L10n.of(ctx).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(L10n.of(ctx).delete),
+          ),
         ],
       ),
     );
     if (confirmed != true) return;
-    final ok = await _ctrl.deleteMessage(event,
-      reason: reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim());
+    final ok = await _ctrl.deleteMessage(
+      event,
+      reason: reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim(),
+    );
     // REQ-MOD-003: deleting another member's message now reaches here too
     // (see BCMessageBubble.canRedactOthers) — the homeserver, not this
     // client, is the real permission check, and `false` means it said no
     // (most commonly: insufficient power level to redact someone else's
     // event). That must be visible, not silently swallowed.
     if (!ok && mounted) {
-      showError(L10n.of(context).chatViewNoPermissionToDelete, label: L10n.of(context).chatViewLabelDeleteFailed);
+      showError(
+        L10n.of(context).chatViewNoPermissionToDelete,
+        label: L10n.of(context).chatViewLabelDeleteFailed,
+      );
     }
   }
 
@@ -3719,79 +4377,101 @@ _autoJumpedUnread = true;
         builder: (dialogCtx, setDialogState) {
           final l10n = L10n.of(dialogCtx);
           return AlertDialog(
-          title: Text(l10n.chatViewCreatePollTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: questionCtrl,
-                  decoration: InputDecoration(labelText: l10n.chatViewQuestionLabel),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 12),
-                for (var i = 0; i < answerCtrls.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: answerCtrls[i],
-                            decoration: InputDecoration(labelText: l10n.chatViewAnswerLabel(i + 1)),
+            title: Text(l10n.chatViewCreatePollTitle),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: questionCtrl,
+                    decoration: InputDecoration(
+                      labelText: l10n.chatViewQuestionLabel,
+                    ),
+                    autofocus: true,
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < answerCtrls.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: answerCtrls[i],
+                              decoration: InputDecoration(
+                                labelText: l10n.chatViewAnswerLabel(i + 1),
+                              ),
+                            ),
                           ),
-                        ),
-                        if (answerCtrls.length > 2)
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle_outline),
-                            tooltip: l10n.chatViewRemoveAnswerTooltip,
-                            onPressed: () => setDialogState(() => answerCtrls.removeAt(i)),
-                          ),
-                      ],
+                          if (answerCtrls.length > 2)
+                            IconButton(
+                              icon: const Icon(Icons.remove_circle_outline),
+                              tooltip: l10n.chatViewRemoveAnswerTooltip,
+                              onPressed: () =>
+                                  setDialogState(() => answerCtrls.removeAt(i)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: Text(l10n.chatViewAddAnswer),
+                    onPressed: () => setDialogState(
+                      () => answerCtrls.add(TextEditingController()),
                     ),
                   ),
-                TextButton.icon(
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.chatViewAddAnswer),
-                  onPressed: () => setDialogState(() => answerCtrls.add(TextEditingController())),
-                ),
-                if (error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(error!, style: TextStyle(color: Theme.of(dialogCtx).colorScheme.error, fontSize: 12)),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(dialogCtx).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final question = questionCtrl.text.trim();
-                final answers = answerCtrls.map((c) => c.text.trim()).where((a) => a.isNotEmpty).toList();
-                if (question.isEmpty) {
-                  setDialogState(() => error = l10n.chatViewQuestionRequired);
-                  return;
-                }
-                if (answers.length < 2) {
-                  setDialogState(() => error = l10n.chatViewAddAtLeast2Answers);
-                  return;
-                }
-                Navigator.pop(dialogCtx);
-                try {
-                  await _ctrl.createPoll(question, answers);
-                  if (mounted) setState(() {});
-                } catch (e) {
-                  if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToCreatePoll);
-                }
-              },
-              child: Text(l10n.create),
-            ),
-          ],
-        );
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final question = questionCtrl.text.trim();
+                  final answers = answerCtrls
+                      .map((c) => c.text.trim())
+                      .where((a) => a.isNotEmpty)
+                      .toList();
+                  if (question.isEmpty) {
+                    setDialogState(() => error = l10n.chatViewQuestionRequired);
+                    return;
+                  }
+                  if (answers.length < 2) {
+                    setDialogState(
+                      () => error = l10n.chatViewAddAtLeast2Answers,
+                    );
+                    return;
+                  }
+                  Navigator.pop(dialogCtx);
+                  try {
+                    await _ctrl.createPoll(question, answers);
+                    if (mounted) setState(() {});
+                  } catch (e) {
+                    if (mounted)
+                      showError(
+                        e,
+                        label: L10n.of(context).chatViewLabelFailedToCreatePoll,
+                      );
+                  }
+                },
+                child: Text(l10n.create),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -3808,89 +4488,117 @@ _autoJumpedUnread = true;
         builder: (dialogCtx, setDialogState) {
           final l10n = L10n.of(dialogCtx);
           return AlertDialog(
-          title: Text(l10n.chatViewSendCustomStateEventTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.chatViewCustomStateEventDesc,
-                  style: const TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: typeCtrl,
-                  decoration: InputDecoration(
-                    labelText: l10n.chatViewEventTypeLabel,
-                    hintText: 'e.g. com.example.custom',
+            title: Text(l10n.chatViewSendCustomStateEventTitle),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.chatViewCustomStateEventDesc,
+                    style: const TextStyle(fontSize: 12),
                   ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: keyCtrl,
-                  decoration: InputDecoration(
-                    labelText: l10n.chatViewStateKeyLabel,
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: typeCtrl,
+                    decoration: InputDecoration(
+                      labelText: l10n.chatViewEventTypeLabel,
+                      hintText: 'e.g. com.example.custom',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: contentCtrl,
-                  maxLines: 5,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                  decoration: InputDecoration(
-                    labelText: l10n.chatViewContentJsonLabel,
-                  ),
-                ),
-                if (error != null) ...[
                   const SizedBox(height: 8),
-                  Text(error!, style: TextStyle(color: Theme.of(dialogCtx).colorScheme.error, fontSize: 12)),
+                  TextField(
+                    controller: keyCtrl,
+                    decoration: InputDecoration(
+                      labelText: l10n.chatViewStateKeyLabel,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: contentCtrl,
+                    maxLines: 5,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l10n.chatViewContentJsonLabel,
+                    ),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error!,
+                      style: TextStyle(
+                        color: Theme.of(dialogCtx).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () async {
-                final eventType = typeCtrl.text.trim();
-                if (eventType.isEmpty) {
-                  setDialogState(() => error = l10n.chatViewEventTypeRequired);
-                  return;
-                }
-                Map<String, dynamic> content;
-                try {
-                  final decoded = jsonDecode(contentCtrl.text);
-                  if (decoded is! Map<String, dynamic>) {
-                    setDialogState(() => error = l10n.chatViewContentMustBeJsonObject);
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  final eventType = typeCtrl.text.trim();
+                  if (eventType.isEmpty) {
+                    setDialogState(
+                      () => error = l10n.chatViewEventTypeRequired,
+                    );
                     return;
                   }
-                  content = decoded;
-                } catch (e) {
-                  setDialogState(() => error = l10n.chatViewInvalidJson('$e'));
-                  return;
-                }
-                Navigator.pop(dialogCtx);
-                try {
-                  await _backend.sendStateEvent(
-                    widget.roomId, eventType, keyCtrl.text.trim(), jsonEncode(content),
-                  );
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(L10n.of(context).chatViewCustomStateEventSent)),
+                  Map<String, dynamic> content;
+                  try {
+                    final decoded = jsonDecode(contentCtrl.text);
+                    if (decoded is! Map<String, dynamic>) {
+                      setDialogState(
+                        () => error = l10n.chatViewContentMustBeJsonObject,
+                      );
+                      return;
+                    }
+                    content = decoded;
+                  } catch (e) {
+                    setDialogState(
+                      () => error = l10n.chatViewInvalidJson('$e'),
                     );
+                    return;
                   }
-                } catch (e) {
-                  if (mounted) showError(e, label: L10n.of(context).chatViewLabelFailedToSendStateEvent);
-                }
-              },
-              child: Text(l10n.send),
-            ),
-          ],
-        );
+                  Navigator.pop(dialogCtx);
+                  try {
+                    await _backend.sendStateEvent(
+                      widget.roomId,
+                      eventType,
+                      keyCtrl.text.trim(),
+                      jsonEncode(content),
+                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            L10n.of(context).chatViewCustomStateEventSent,
+                          ),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (mounted)
+                      showError(
+                        e,
+                        label: L10n.of(
+                          context,
+                        ).chatViewLabelFailedToSendStateEvent,
+                      );
+                  }
+                },
+                child: Text(l10n.send),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -3943,6 +4651,7 @@ _autoJumpedUnread = true;
       ('Ctrl+B', l10n.chatViewShortcutBold),
       ('Ctrl+U', l10n.chatViewShortcutUnderline),
       ('Ctrl+K', l10n.chatViewShortcutSlashCommand),
+      ('Ctrl+L', l10n.chatViewShortcutFocusComposer),
       ('Ctrl+Up / Ctrl+Down', l10n.chatViewShortcutMessageHistory),
       ('Ctrl+Shift+?', l10n.chatViewShortcutThisHelp),
     ];
@@ -3958,7 +4667,10 @@ _autoJumpedUnread = true;
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(l10n.chatViewShortcutsTitle, style: Theme.of(ctx).textTheme.titleMedium),
+                Text(
+                  l10n.chatViewShortcutsTitle,
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 12),
                 Expanded(
                   child: ListView(
@@ -3971,7 +4683,8 @@ _autoJumpedUnread = true;
                             children: [
                               SizedBox(
                                 width: 190,
-                                child: Text(row.$1,
+                                child: Text(
+                                  row.$1,
                                   style: const TextStyle(
                                     fontFamily: 'monospace',
                                     fontWeight: FontWeight.w600,
@@ -3980,10 +4693,13 @@ _autoJumpedUnread = true;
                                 ),
                               ),
                               Expanded(
-                                child: Text(row.$2,
+                                child: Text(
+                                  row.$2,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                                    color: Theme.of(
+                                      ctx,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
@@ -4014,6 +4730,26 @@ _autoJumpedUnread = true;
 
   @override
   Widget build(BuildContext context) {
+    // The session can end underneath an open room: logout drops the backend
+    // handle, and a logout whose at-rest key could not be dropped (no secret
+    // service on the machine) leaves it dropped for the rest of the run. This
+    // room then has nothing left to render against, which used to be a hard
+    // null check on `BareChatBackend().backend` and a red screen. Say what
+    // happened and let the user go back to the room list instead.
+    if (!BareChatBackend().isInitialized) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.roomId)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              L10n.of(context).loginErrorSessionExpired,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final l10n = L10n.of(context);
     final reactions = _ctrl.groupedReactions();
@@ -4044,9 +4780,15 @@ _autoJumpedUnread = true;
     final wallpaperPath = AppState().wallpaperPath;
     final wallpaperFile = wallpaperPath != null ? File(wallpaperPath) : null;
     final hasWallpaper = wallpaperFile != null && wallpaperFile.existsSync();
-    final matchEvents = c.searchQuery.isNotEmpty ? filterSearchResults(c.events, c.searchQuery) : const <BCEvent>[];
+    final matchEvents = c.searchQuery.isNotEmpty
+        ? filterSearchResults(c.events, c.searchQuery)
+        : const <BCEvent>[];
     final media = _mediaCounts;
-    final mediaTotal = media['m.image']! + media['m.file']! + media['m.audio']! + media['m.video']!;
+    final mediaTotal =
+        media['m.image']! +
+        media['m.file']! +
+        media['m.audio']! +
+        media['m.video']!;
     // Read above the Scaffold below: it strips the inset it consumed from
     // its body's MediaQuery, so the composer wrapper inside the body could
     // never see the keyboard from there.
@@ -4070,7 +4812,9 @@ _autoJumpedUnread = true;
       includeSemantics: false,
       onKeyEvent: (node, event) {
         final action = searchTabAction(
-          isTabKeyDown: event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.tab,
+          isTabKeyDown:
+              event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.tab,
           hasMatches: matchEvents.isNotEmpty,
           shiftPressed: HardwareKeyboard.instance.isShiftPressed,
         );
@@ -4086,65 +4830,83 @@ _autoJumpedUnread = true;
         }
       },
       child: TextField(
-      controller: _searchCtrl,
-      focusNode: _searchFocusNode,
-      decoration: InputDecoration(
-        hintText: l10n.chatViewSearchMessagesHint,
-        prefixIcon: Tooltip(
-          message: l10n.chatViewSearchThisChatTooltip,
-          child: const Icon(Icons.search, size: 20),
-        ),
-        helperText: l10n.chatViewSearchHelperText,
-        helperStyle: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-        isDense: true,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
-        suffixIcon: c.searchQuery.isNotEmpty
-            ? Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      tooltip: l10n.clearSearch,
-                      onPressed: () {
-                        setState(() {
-                          _searchCtrl.clear();
-                          c.setSearch('');
-                        });
-                      },
-                    ),
-                    Tooltip(
-                      message: matchEvents.isEmpty
-                          ? l10n.chatViewNoMatches
-                          : l10n.chatViewSearchingMatchOf(_searchMatchIndex + 1, matchEvents.length),
-                      child: Text(
-                        matchEvents.isEmpty ? l10n.chatViewNoMatches : l10n.chatViewMatchOfCompact(_searchMatchIndex + 1, matchEvents.length),
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+        controller: _searchCtrl,
+        focusNode: _searchFocusNode,
+        decoration: InputDecoration(
+          hintText: l10n.chatViewSearchMessagesHint,
+          prefixIcon: Tooltip(
+            message: l10n.chatViewSearchThisChatTooltip,
+            child: const Icon(Icons.search, size: 20),
+          ),
+          helperText: l10n.chatViewSearchHelperText,
+          helperStyle: TextStyle(
+            fontSize: 11,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
+          suffixIcon: c.searchQuery.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.clear, size: 18),
+                        tooltip: l10n.clearSearch,
+                        onPressed: () {
+                          setState(() {
+                            _searchCtrl.clear();
+                            c.setSearch('');
+                          });
+                        },
                       ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.keyboard_arrow_up, size: 20),
-                      tooltip: l10n.chatViewPreviousMatchTooltip,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: matchEvents.isEmpty ? null : _jumpToPreviousSearchMatch,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.keyboard_arrow_down, size: 20),
-                      tooltip: l10n.chatViewNextMatchTooltip,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: matchEvents.isEmpty ? null : _jumpToNextSearchMatch,
-                    ),
-                  ],
-                ),
-              )
-            : null,
-      ),
-      onChanged: (v) {
-        _searchMatchIndex = 0;
-        c.setSearch(v);
-      },
-      onSubmitted: (_) => _jumpToNextSearchMatch(),
+                      Tooltip(
+                        message: matchEvents.isEmpty
+                            ? l10n.chatViewNoMatches
+                            : l10n.chatViewSearchingMatchOf(
+                                _searchMatchIndex + 1,
+                                matchEvents.length,
+                              ),
+                        child: Text(
+                          matchEvents.isEmpty
+                              ? l10n.chatViewNoMatches
+                              : l10n.chatViewMatchOfCompact(
+                                  _searchMatchIndex + 1,
+                                  matchEvents.length,
+                                ),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.keyboard_arrow_up, size: 20),
+                        tooltip: l10n.chatViewPreviousMatchTooltip,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: matchEvents.isEmpty
+                            ? null
+                            : _jumpToPreviousSearchMatch,
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.keyboard_arrow_down, size: 20),
+                        tooltip: l10n.chatViewNextMatchTooltip,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: matchEvents.isEmpty
+                            ? null
+                            : _jumpToNextSearchMatch,
+                      ),
+                    ],
+                  ),
+                )
+              : null,
+        ),
+        onChanged: (v) {
+          _searchMatchIndex = 0;
+          c.setSearch(v);
+        },
+        onSubmitted: (_) => _jumpToNextSearchMatch(),
       ),
     );
     // FC #2931: composer hint. BCInputBar hardcodes 'Message...'; wrap it in a
@@ -4166,261 +4928,384 @@ _autoJumpedUnread = true;
       onSelfDestructTimerChanged: c.setSelfDestructTimer,
     );
 
-    // REDACTED-52: the AppBar's custom `leading` Row carries three controls
+    // ux-finding: the AppBar's custom `leading` Row carries three controls
     // (back, spaces-jump REQ-ROOM-010, room avatar) ~132dp at the default
     // chatAvatarSize — AppBar clamps its leading slot to `leadingWidth`
     // (default 56) with TIGHT constraints, so that row overflowed ~76-84px
     // there (the "known, accepted" overflow the chat_view_* tests drained —
     // accepted no longer). Size the slot for what it actually holds; the
     // same arithmetic feeds the narrow-layout actions tray budget below.
-    final roomHeaderLeadingWidth =
-        48 + 4 + 2 * AppState().doubleOf('chatAvatarSize') + 8;
-    // REDACTED-52: below this viewport width the room-header actions move
+    const roomHeaderLeadingWidth =
+        48 + 4 + 48 + 8.0;
+    // ux-finding: below this viewport width the room-header actions move
     // into a horizontally-scrollable tray (see the actions: site below).
     final roomHeaderNarrow = MediaQuery.sizeOf(context).width < 600;
     final roomHeaderRawBudget =
         MediaQuery.sizeOf(context).width - roomHeaderLeadingWidth - 120;
-    final roomHeaderActionsBudget =
-        roomHeaderRawBudget < 96.0 ? 96.0 : roomHeaderRawBudget;
+    final roomHeaderActionsBudget = roomHeaderRawBudget < 96.0
+        ? 96.0
+        : roomHeaderRawBudget;
     // The AppBar's `actions:` widgets, extracted verbatim so the narrow
     // layout can wrap the same list in a scrollable tray (actions: site
     // below) without duplicating it.
     final roomHeaderActions = <Widget>[
-          if (_isLeftRoom)
-            IconButton(
-              icon: _joiningRoom
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.login),
-              tooltip: _joiningRoom ? l10n.chatViewJoiningEllipsis : l10n.chatViewRejoinRoomTooltip,
-              onPressed: _joiningRoom ? null : _rejoinRoom,
-            ),
-          // A2: selection mode is a TOOLBAR, not the room header with
-          // extra buttons on it. Before this, entering selection left every
-          // room action in place and stacked the selection actions on top —
-          // which is the twenty-icon header the audit measured. The room
-          // actions step aside for the duration and come back when it ends.
-          if (c.selectionMode)
-            IconButton(
-              icon: const Icon(Icons.select_all),
-              tooltip: l10n.chatViewShortcutSelectAll,
-              onPressed: _selectAll,
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.copy),
-              tooltip: l10n.chatViewCopySelectedTextTooltip,
-              onPressed: _copySelectedMessages,
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.tag),
-              tooltip: l10n.chatViewCopyIdTooltip,
-              onPressed: () async {
-                final ev = c.events.where((e) => c.selected.contains(e.id)).firstOrNull;
-                if (ev == null) return;
-                final messenger = ScaffoldMessenger.of(context);
-                await Clipboard.setData(ClipboardData(text: ev.id));
-                messenger.showSnackBar(
-                  SnackBar(content: Text(l10n.chatViewEventIdCopied)),
+      if (_isLeftRoom)
+        IconButton(
+          icon: _joiningRoom
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.login),
+          tooltip: _joiningRoom
+              ? l10n.chatViewJoiningEllipsis
+              : l10n.chatViewRejoinRoomTooltip,
+          onPressed: _joiningRoom ? null : _rejoinRoom,
+        ),
+      // A2: selection mode is a TOOLBAR, not the room header with
+      // extra buttons on it. Before this, entering selection left every
+      // room action in place and stacked the selection actions on top —
+      // which is the twenty-icon header the audit measured. The room
+      // actions step aside for the duration and come back when it ends.
+      if (c.selectionMode)
+        IconButton(
+          icon: const Icon(Icons.select_all),
+          tooltip: l10n.chatViewShortcutSelectAll,
+          onPressed: _selectAll,
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.copy),
+          tooltip: l10n.chatViewCopySelectedTextTooltip,
+          onPressed: _copySelectedMessages,
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.tag),
+          tooltip: l10n.chatViewCopyIdTooltip,
+          onPressed: () async {
+            final ev = c.events
+                .where((e) => c.selected.contains(e.id))
+                .firstOrNull;
+            if (ev == null) return;
+            final messenger = ScaffoldMessenger.of(context);
+            await Clipboard.setData(ClipboardData(text: ev.id));
+            messenger.showSnackBar(
+              SnackBar(content: Text(l10n.chatViewEventIdCopied)),
+            );
+          },
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.person),
+          tooltip: l10n.chatViewCopySenderTooltip,
+          onPressed: () async {
+            final ev = c.events
+                .where((e) => c.selected.contains(e.id))
+                .firstOrNull;
+            if (ev == null || ev.senderId == null) return;
+            final messenger = ScaffoldMessenger.of(context);
+            await Clipboard.setData(ClipboardData(text: ev.senderId!));
+            messenger.showSnackBar(
+              SnackBar(content: Text(l10n.chatViewUserCopied)),
+            );
+          },
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.alternate_email),
+          tooltip: l10n.chatViewCopySenderMentionTooltip,
+          onPressed: () async {
+            final ev = c.events
+                .where((e) => c.selected.contains(e.id))
+                .firstOrNull;
+            if (ev == null || ev.senderId == null) return;
+            final messenger = ScaffoldMessenger.of(context);
+            await Clipboard.setData(ClipboardData(text: '@${ev.senderId}'));
+            messenger.showSnackBar(
+              SnackBar(content: Text(l10n.chatViewMentionCopied)),
+            );
+          },
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.link),
+          tooltip: l10n.chatViewCopyLinkTooltip,
+          onPressed: () async {
+            final eventId = _firstSelectedEventId;
+            if (eventId == null) return;
+            final messenger = ScaffoldMessenger.of(context);
+            await Clipboard.setData(
+              ClipboardData(text: permalinkFor(widget.roomId, eventId)),
+            );
+            messenger.showSnackBar(
+              SnackBar(content: Text(l10n.chatViewPermalinkCopied)),
+            );
+          },
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          icon: const Icon(Icons.format_quote),
+          tooltip: l10n.chatViewQuoteSelectedTooltip,
+          onPressed: () {
+            final ev = c.events
+                .where((e) => c.selected.contains(e.id))
+                .firstOrNull;
+            if (ev == null) return;
+            c.startReply(ev);
+            _focusNode.requestFocus();
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(l10n.chatViewQuoteSet)));
+          },
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(Icons.forward),
+          tooltip: l10n.chatViewForwardSelectedTooltip,
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final rooms = _backend.rooms
+                .where((r) => r.id != widget.roomId)
+                .toList();
+            if (rooms.isEmpty) {
+              showError(l10n.chatViewNoOtherRoomsToForward);
+              return;
+            }
+            final room = await showDialog<BCRoom>(
+              context: context,
+              builder: (ctx) => _ForwardRoomPicker(rooms: rooms),
+            );
+            if (room == null) return;
+            // REQ-FIND-014: same "confirm the destination before
+            // sending" gap as the single-message forward path.
+            if (!context.mounted) return;
+            final selectedCount = c.selected.length;
+            final confirmed = await confirmDialog(
+              context,
+              title: l10n.chatViewForwardMessagesTitle(selectedCount),
+              message: l10n.chatViewSendMessagesTo(
+                selectedCount,
+                room.displayName,
+              ),
+              confirmLabel: l10n.forward,
+            );
+            if (!confirmed) return;
+            try {
+              var sent = 0;
+              for (final id in c.selected) {
+                final ev = c.events.where((e) => e.id == id).firstOrNull;
+                if (ev == null) continue;
+                // REQ-MEDIA-038: use the same forwardMessage the
+                // single-message "Forward" action uses — it spreads the
+                // source event's own content (url/file/info/msgtype), so
+                // a selected image/video/file message keeps its
+                // attachment instead of degrading to a text-only
+                // message with just the filename as its body.
+                await _ctrl.forwardMessage(ev, room.id);
+                sent++;
+              }
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(l10n.chatViewForwardedMessagesCount(sent)),
+                ),
+              );
+            } catch (e) {
+              if (context.mounted)
+                showError(
+                  e,
+                  label: L10n.of(context).chatViewLabelForwardFailed,
                 );
-              },
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.person),
-              tooltip: l10n.chatViewCopySenderTooltip,
-              onPressed: () async {
-                final ev = c.events.where((e) => c.selected.contains(e.id)).firstOrNull;
-                if (ev == null || ev.senderId == null) return;
-                final messenger = ScaffoldMessenger.of(context);
-                await Clipboard.setData(ClipboardData(text: ev.senderId!));
-                messenger.showSnackBar(
-                  SnackBar(content: Text(l10n.chatViewUserCopied)),
-                );
-              },
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.alternate_email),
-              tooltip: l10n.chatViewCopySenderMentionTooltip,
-              onPressed: () async {
-                final ev = c.events.where((e) => c.selected.contains(e.id)).firstOrNull;
-                if (ev == null || ev.senderId == null) return;
-                final messenger = ScaffoldMessenger.of(context);
-                await Clipboard.setData(ClipboardData(text: '@${ev.senderId}'));
-                messenger.showSnackBar(
-                  SnackBar(content: Text(l10n.chatViewMentionCopied)),
-                );
-              },
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.link),
-              tooltip: l10n.chatViewCopyLinkTooltip,
-              onPressed: () async {
-                final eventId = _firstSelectedEventId;
-                if (eventId == null) return;
-                final messenger = ScaffoldMessenger.of(context);
-                await Clipboard.setData(
-                  ClipboardData(text: permalinkFor(widget.roomId, eventId)),
-                );
-                messenger.showSnackBar(
-                  SnackBar(content: Text(l10n.chatViewPermalinkCopied)),
-                );
-              },
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.format_quote),
-              tooltip: l10n.chatViewQuoteSelectedTooltip,
-              onPressed: () {
-                final ev = c.events.where((e) => c.selected.contains(e.id)).firstOrNull;
-                if (ev == null) return;
-                c.startReply(ev);
-                _focusNode.requestFocus();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.chatViewQuoteSet)),
-                );
-              },
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), 
-              icon: const Icon(Icons.forward),
-              tooltip: l10n.chatViewForwardSelectedTooltip,
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final rooms = _backend.rooms.where((r) => r.id != widget.roomId).toList();
-                if (rooms.isEmpty) { showError(l10n.chatViewNoOtherRoomsToForward); return; }
-                final room = await showDialog<BCRoom>(
-                  context: context,
-                  builder: (ctx) => _ForwardRoomPicker(rooms: rooms),
-                );
-                if (room == null) return;
-                // REQ-FIND-014: same "confirm the destination before
-                // sending" gap as the single-message forward path.
-                if (!context.mounted) return;
-                final selectedCount = c.selected.length;
-                final confirmed = await confirmDialog(context,
-                  title: l10n.chatViewForwardMessagesTitle(selectedCount),
-                  message: l10n.chatViewSendMessagesTo(selectedCount, room.displayName),
-                  confirmLabel: l10n.forward,
-                );
-                if (!confirmed) return;
-                try {
-                  var sent = 0;
-                  for (final id in c.selected) {
-                    final ev = c.events.where((e) => e.id == id).firstOrNull;
-                    if (ev == null) continue;
-                    // REQ-MEDIA-038: use the same forwardMessage the
-                    // single-message "Forward" action uses — it spreads the
-                    // source event's own content (url/file/info/msgtype), so
-                    // a selected image/video/file message keeps its
-                    // attachment instead of degrading to a text-only
-                    // message with just the filename as its body.
-                    await _ctrl.forwardMessage(ev, room.id);
-                    sent++;
-                  }
-                  messenger.showSnackBar(SnackBar(content: Text(l10n.chatViewForwardedMessagesCount(sent))));
-                } catch (e) {
-                  if (context.mounted) showError(e, label: L10n.of(context).chatViewLabelForwardFailed);
+            }
+          },
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(Icons.delete),
+          tooltip: l10n.chatViewDeleteSelectedTooltip,
+          onPressed: _confirmDeleteSelection,
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        IconButton(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          icon: const Icon(Icons.mark_chat_read),
+          tooltip: l10n.chatViewMarkAllReadTooltip,
+          onPressed: _markSelectedRead,
+        ),
+      if (c.selectionMode && c.selected.isNotEmpty)
+        const SizedBox(height: 24, child: VerticalDivider(width: 12)),
+      if (!c.selectionMode)
+        Semantics(
+          button: true,
+          // REQ-THEME-036: the tooltip stays "Search (Ctrl+F)" in both
+          // states (pre-existing, out of this requirement's scope), but
+          // the label tracks the icon's actual current action.
+          label: c.searchMode
+              ? l10n.chatViewCloseSearchLabel
+              : l10n.chatViewSearchMessagesTooltip2,
+          tooltip: l10n.chatViewSearchCtrlFTooltip,
+          excludeSemantics: true,
+          // REQ-PLAT-058: `excludeSemantics: true` above drops the
+          // descendant's OWN tap action along with its label, so without an
+          // explicit onTap this node is named and reachable but inert --
+          // worse than unnamed, and invisible to any check that only looks
+          // for missing names. Measured live: all nine of these controls
+          // reported actions=- in the semantics tree, and activating one
+          // by name failed with "exposes no tap/longPress action". The
+          // action below is the SAME closure the child runs, so the two
+          // cannot drift apart.
+          onTap: _toggleMessageSearch,
+          child: IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(c.searchMode ? Icons.close : Icons.search),
+            tooltip: l10n.chatViewSearchCtrlFTooltip,
+            onPressed: _toggleMessageSearch,
+          ),
+        ),
+      if (!c.selectionMode)
+        Semantics(
+          button: true,
+          label: l10n.voiceCall,
+          tooltip: l10n.voiceCall,
+          excludeSemantics: true,
+          // REQ-PLAT-058: `excludeSemantics: true` above drops the
+          // descendant's OWN tap action along with its label, so without an
+          // explicit onTap this node is named and reachable but inert --
+          // worse than unnamed, and invisible to any check that only looks
+          // for missing names. Measured live: all nine of these controls
+          // reported actions=- in the semantics tree, and activating one
+          // by name failed with "exposes no tap/longPress action". The
+          // action below is the SAME closure the child runs, so the two
+          // cannot drift apart.
+          onTap: () => _confirmAndStartCall(video: false),
+          child: IconButton(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: const Icon(Icons.phone),
+            tooltip: l10n.voiceCall,
+            onPressed: () {
+              _confirmAndStartCall(video: false);
+            },
+          ),
+        ),
+
+      // A2: three controls left the bar. The refresh button: live sync
+      // already does it, so the action is gone entirely. Copying your own
+      // user ID was already an overflow item (`copy_user_id`), so the
+      // header carried a second door to the same door — for a slot the
+      // header does not have.
+      if (!c.selectionMode && _muted)
+        Semantics(
+          button: true,
+          label: l10n.chatViewMutedLabel,
+          excludeSemantics: true,
+          onTap: () {
+            AppState().setMuted(widget.roomId, false);
+            if (mounted) {
+              setState(() {});
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(l10n.chatViewRoomUnmuted)));
+            }
+          },
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () {
+                AppState().setMuted(widget.roomId, false);
+                if (mounted) {
+                  setState(() {});
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.chatViewRoomUnmuted)),
+                  );
                 }
               },
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), 
-              icon: const Icon(Icons.delete),
-              tooltip: l10n.chatViewDeleteSelectedTooltip,
-              onPressed: _confirmDeleteSelection,
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), 
-              icon: const Icon(Icons.mark_chat_read),
-              tooltip: l10n.chatViewMarkAllReadTooltip,
-              onPressed: _markSelectedRead,
-            ),
-          if (c.selectionMode && c.selected.isNotEmpty)
-            const SizedBox(
-              height: 24,
-              child: VerticalDivider(width: 12),
-            ),
-          if (!c.selectionMode)
-            Semantics(
-              button: true,
-              // REQ-THEME-036: the tooltip stays "Search (Ctrl+F)" in both
-              // states (pre-existing, out of this requirement's scope), but
-              // the label tracks the icon's actual current action.
-              label: c.searchMode ? l10n.chatViewCloseSearchLabel : l10n.chatViewSearchMessagesTooltip2,
-              tooltip: l10n.chatViewSearchCtrlFTooltip,
-              excludeSemantics: true,
-              // REQ-PLAT-058: `excludeSemantics: true` above drops the
-              // descendant's OWN tap action along with its label, so without an
-              // explicit onTap this node is named and reachable but inert --
-              // worse than unnamed, and invisible to any check that only looks
-              // for missing names. Measured live: all nine of these controls
-              // reported actions=- in the semantics tree, and activating one
-              // by name failed with "exposes no tap/longPress action". The
-              // action below is the SAME closure the child runs, so the two
-              // cannot drift apart.
-              onTap: _toggleMessageSearch,
-              child: IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), 
-                icon: Icon(c.searchMode ? Icons.close : Icons.search),
-                tooltip: l10n.chatViewSearchCtrlFTooltip,
-                onPressed: _toggleMessageSearch,
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.chatViewMutedLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
               ),
-),
-          if (!c.selectionMode)
-            Semantics(
-              button: true,
-              label: l10n.voiceCall,
-              tooltip: l10n.voiceCall,
-              excludeSemantics: true,
-              // REQ-PLAT-058: `excludeSemantics: true` above drops the
-              // descendant's OWN tap action along with its label, so without an
-              // explicit onTap this node is named and reachable but inert --
-              // worse than unnamed, and invisible to any check that only looks
-              // for missing names. Measured live: all nine of these controls
-              // reported actions=- in the semantics tree, and activating one
-              // by name failed with "exposes no tap/longPress action". The
-              // action below is the SAME closure the child runs, so the two
-              // cannot drift apart.
-              onTap: () => _confirmAndStartCall(video: false),
-              child: IconButton(constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.phone), tooltip: l10n.voiceCall, onPressed: () {
-                _confirmAndStartCall(video: false);
-              }),
             ),
-          // A2: three controls left the bar. The refresh button: live sync
-          // already does it, so the action is gone entirely. Copying your own
-          // user ID was already an overflow item (`copy_user_id`), so the
-          // header carried a second door to the same door — for a slot the
-          // header does not have.
+          ),
+        ),
 
-          if (!c.selectionMode)
-            Semantics(
-              button: true,
-              label: l10n.chatViewRoomOptionsTooltip,
-              tooltip: l10n.chatViewRoomOptionsTooltip,
-              excludeSemantics: true,
-              // REQ-PLAT-058: `excludeSemantics: true` above drops the
-              // descendant's OWN tap action along with its label, so without an
-              // explicit onTap this node is named and reachable but inert --
-              // worse than unnamed, and invisible to any check that only looks
-              // for missing names. Measured live: all nine of these controls
-              // reported actions=- in the semantics tree, and activating one
-              // by name failed with "exposes no tap/longPress action". The
-              // action below is the SAME closure the child runs, so the two
-              // cannot drift apart.
-              //
-              // `PopupMenuButton` exposes no controller in this Flutter version,
-              // so the menu is opened through its own State's documented entry
-              // point instead: `PopupMenuButtonState.showButtonMenu()`, reached
-              // by the key attached below.
-              onTap: () => _roomOptionsMenuKey.currentState?.showButtonMenu(),
-              child: PopupMenuButton<String>(
-              key: _roomOptionsMenuKey,
+      if (!c.selectionMode && AppState().unreadRooms.contains(widget.roomId))
+        Semantics(
+          button: true,
+          label: l10n.chatViewMarkedUnread,
+          excludeSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ExcludeSemantics(
+                    child: Text(
+                      l10n.chatViewMarkedUnread,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  InkWell(
+                    onTap: () {
+                      AppState().toggleUnread(widget.roomId);
+                      if (mounted) {
+                        setState(() {});
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.chatViewUnreadFlagCleared),
+                          ),
+                        );
+                      }
+                    },
+                    child: const Icon(Icons.close, size: 14),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+
+      if (!c.selectionMode)
+        Semantics(
+          button: true,
+          label: l10n.chatViewRoomOptionsTooltip,
+          tooltip: l10n.chatViewRoomOptionsTooltip,
+          excludeSemantics: true,
+          // REQ-PLAT-058: `excludeSemantics: true` above drops the
+          // descendant's OWN tap action along with its label, so without an
+          // explicit onTap this node is named and reachable but inert --
+          // worse than unnamed, and invisible to any check that only looks
+          // for missing names. Measured live: all nine of these controls
+          // reported actions=- in the semantics tree, and activating one
+          // by name failed with "exposes no tap/longPress action". The
+          // action below is the SAME closure the child runs, so the two
+          // cannot drift apart.
+          //
+          // `PopupMenuButton` exposes no controller in this Flutter version,
+          // so the menu is opened through its own State's documented entry
+          // point instead: `PopupMenuButtonState.showButtonMenu()`, reached
+          // by the key attached below.
+          onTap: () => _roomOptionsMenuKey.currentState?.showButtonMenu(),
+          child: PopupMenuButton<String>(
+            key: _roomOptionsMenuKey,
             tooltip: l10n.chatViewRoomOptionsTooltip,
             onSelected: (v) {
               switch (v) {
@@ -4437,13 +5322,19 @@ _autoJumpedUnread = true;
                   _toggleSelectionMode();
                 case 'video_call':
                   _confirmAndStartCall(video: true);
+                case 'jump_top_sender':
+                  _jumpToTopSender();
                 case 'copy_room_name':
-                  Clipboard.setData(ClipboardData(text: _ctrl.roomName ?? widget.roomId));
+                  Clipboard.setData(
+                    ClipboardData(text: _ctrl.roomName ?? widget.roomId),
+                  );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(l10n.chatViewRoomNameCopied)),
                   );
                 case 'copy_room_link':
-                  Clipboard.setData(ClipboardData(text: 'https://matrix.to/#/${widget.roomId}'));
+                  Clipboard.setData(
+                    ClipboardData(text: 'https://matrix.to/#/${widget.roomId}'),
+                  );
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(l10n.chatViewRoomLinkCopied)),
                   );
@@ -4471,21 +5362,33 @@ _autoJumpedUnread = true;
                     SnackBar(content: Text(l10n.chatViewTopicCopied)),
                   );
                 case 'members':
-                  context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members');
+                  context.push(
+                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/members',
+                  );
                 case 'show_unencrypted':
-                  AppState().setBool('dismiss_unencrypted_${widget.roomId}', false);
+                  AppState().setBool(
+                    'dismiss_unencrypted_${widget.roomId}',
+                    false,
+                  );
                   if (mounted) {
                     setState(() {});
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.chatViewUnencryptedWarningShown)),
+                      SnackBar(
+                        content: Text(l10n.chatViewUnencryptedWarningShown),
+                      ),
                     );
                   }
                 case 'room_settings':
-                  context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings');
+                  context.push(
+                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                  );
                 case 'user_settings':
                   context.push('/bc/settings');
                 case 'mute':
-                  AppState().setMuted(widget.roomId, !AppState().isMuted(widget.roomId));
+                  AppState().setMuted(
+                    widget.roomId,
+                    !AppState().isMuted(widget.roomId),
+                  );
                 case 'mentions_only':
                   final app = AppState();
                   // T0.2 seam-1 fix: was toggling a global, never-declared
@@ -4498,21 +5401,35 @@ _autoJumpedUnread = true;
                   final next = !app.isMentionsOnly(widget.roomId);
                   app.setMentionsOnly(widget.roomId, next);
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(next ? l10n.chatViewMentionsOnlyOn : l10n.chatViewMentionsOnlyOff),
-                    ));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          next
+                              ? l10n.chatViewMentionsOnlyOn
+                              : l10n.chatViewMentionsOnlyOff,
+                        ),
+                      ),
+                    );
                   }
                 case 'compact_mode':
                   final app2 = AppState();
                   final compactNext = !app2.boolOf('compactMode');
                   app2.setBool('compactMode', compactNext);
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(compactNext ? l10n.chatViewCompactModeOn : l10n.chatViewCompactModeOff),
-                    ));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          compactNext
+                              ? l10n.chatViewCompactModeOn
+                              : l10n.chatViewCompactModeOff,
+                        ),
+                      ),
+                    );
                   }
                 case 'pin':
-                  context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings');
+                  context.push(
+                    '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                  );
                 case 'markread':
                   _markRoomRead();
                 case 'markunread':
@@ -4528,18 +5445,30 @@ _autoJumpedUnread = true;
                   // already did) — no restart needed, so this no longer
                   // claims one is.
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(next ? l10n.chatViewTimestampsAlwaysShown : l10n.chatViewTimestampsHiddenUntilTapped),
-                    ));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          next
+                              ? l10n.chatViewTimestampsAlwaysShown
+                              : l10n.chatViewTimestampsHiddenUntilTapped,
+                        ),
+                      ),
+                    );
                   }
                 case 'read_receipts':
                   final app = AppState();
                   final next = !app.boolOf('sendReadReceipts');
                   app.setBool('sendReadReceipts', next);
                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(next ? l10n.chatViewReadReceiptsOn : l10n.chatViewReadReceiptsOff),
-                    ));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          next
+                              ? l10n.chatViewReadReceiptsOn
+                              : l10n.chatViewReadReceiptsOff,
+                        ),
+                      ),
+                    );
                   }
                 case 'leave':
                   _leaveRoom();
@@ -4561,43 +5490,135 @@ _autoJumpedUnread = true;
               }
             },
             itemBuilder: (ctx) => [
-              PopupMenuItem(value: 'copy_room_name', child: ListTile(leading: const Icon(Icons.copy), title: Text(l10n.chatViewShortcutCopyRoomName))),
-              PopupMenuItem(value: 'copy_room_link', child: ListTile(leading: const Icon(Icons.link), title: Text(l10n.roomDirectoryCopyLinkTooltip))),
+              PopupMenuItem(
+                value: 'copy_room_name',
+                child: ListTile(
+                  leading: const Icon(Icons.copy),
+                  title: Text(l10n.chatViewShortcutCopyRoomName),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'copy_room_link',
+                child: ListTile(
+                  leading: const Icon(Icons.link),
+                  title: Text(l10n.roomDirectoryCopyLinkTooltip),
+                ),
+              ),
               if (_roomAlias != null && _roomAlias!.isNotEmpty)
-                PopupMenuItem(value: 'copy_room_alias', child: ListTile(leading: const Icon(Icons.alternate_email), title: Text(l10n.chatViewCopyRoomAliasItem))),
-              PopupMenuItem(value: 'copy_room_mention', child: Tooltip(message: l10n.chatViewCopyRoomIdTooltip2, child: ListTile(leading: const Icon(Icons.alternate_email), title: Text(l10n.chatViewCopyRoomMentionItem)))),
-              PopupMenuItem(value: 'copy_user_id', child: ListTile(leading: const Icon(Icons.person), title: Text(l10n.chatViewCopyMyUserIdTooltip))),
+                PopupMenuItem(
+                  value: 'copy_room_alias',
+                  child: ListTile(
+                    leading: const Icon(Icons.alternate_email),
+                    title: Text(l10n.chatViewCopyRoomAliasItem),
+                  ),
+                ),
+              PopupMenuItem(
+                value: 'copy_room_mention',
+                child: Tooltip(
+                  message: l10n.chatViewCopyRoomIdTooltip2,
+                  child: ListTile(
+                    leading: const Icon(Icons.alternate_email),
+                    title: Text(l10n.chatViewCopyRoomMentionItem),
+                  ),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'copy_user_id',
+                child: ListTile(
+                  leading: const Icon(Icons.person),
+                  title: Text(l10n.chatViewCopyMyUserIdTooltip),
+                ),
+              ),
               if (_ctrl.roomTopic != null && _ctrl.roomTopic!.isNotEmpty)
-                PopupMenuItem(value: 'copy_topic', child: ListTile(leading: const Icon(Icons.topic), title: Text(l10n.chatViewCopyTopic))),
+                PopupMenuItem(
+                  value: 'copy_topic',
+                  child: ListTile(
+                    leading: const Icon(Icons.topic),
+                    title: Text(l10n.chatViewCopyTopic),
+                  ),
+                ),
               PopupMenuItem(
                 value: 'members',
                 child: Tooltip(
                   message: l10n.chatViewPeopleInRoomTooltip,
-                  child: ListTile(leading: const Icon(Icons.people), title: Text(l10n.chatViewMembersItem)),
+                  child: ListTile(
+                    leading: const Icon(Icons.people),
+                    title: Text(l10n.chatViewMembersItem),
+                  ),
                 ),
               ),
               if (!c.isEncrypted && _unencryptedBannerDismissed)
-                PopupMenuItem(value: 'show_unencrypted', child: ListTile(leading: const Icon(Icons.lock_open), title: Text(l10n.chatViewShowUnencryptedWarningItem))),
+                PopupMenuItem(
+                  value: 'show_unencrypted',
+                  child: ListTile(
+                    leading: const Icon(Icons.lock_open),
+                    title: Text(l10n.chatViewShowUnencryptedWarningItem),
+                  ),
+                ),
               PopupMenuItem(
                 value: 'room_settings',
                 child: Tooltip(
                   message: l10n.chatViewConfigureRoomTooltip,
-                  child: ListTile(leading: const Icon(Icons.settings), title: Text(l10n.roomSettingsTitle)),
+                  child: ListTile(
+                    leading: const Icon(Icons.settings),
+                    title: Text(l10n.roomSettingsTitle),
+                  ),
                 ),
               ),
-              PopupMenuItem(value: 'user_settings', child: ListTile(leading: const Icon(Icons.person), title: Text(l10n.chatViewProfileItem))),
-              PopupMenuItem(value: 'mute', child: Tooltip(message: l10n.chatViewMuteRoomTooltip, child: ListTile(leading: Icon(_muted ? Icons.notifications_off : Icons.notifications), title: Text(_muted ? l10n.chatViewUnmuteItem : l10n.chatViewMuteItem)))),
+              PopupMenuItem(
+                value: 'user_settings',
+                child: ListTile(
+                  leading: const Icon(Icons.person),
+                  title: Text(l10n.chatViewProfileItem),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'mute',
+                child: Tooltip(
+                  message: l10n.chatViewMuteRoomTooltip,
+                  child: ListTile(
+                    leading: Icon(
+                      _muted ? Icons.notifications_off : Icons.notifications,
+                    ),
+                    title: Text(
+                      _muted ? l10n.chatViewUnmuteItem : l10n.chatViewMuteItem,
+                    ),
+                  ),
+                ),
+              ),
               PopupMenuItem(
                 value: 'mentions_only',
                 child: ListTile(
-                  leading: Icon(mentionsOnly ? Icons.alternate_email : Icons.alternate_email_outlined),
+                  leading: Icon(
+                    mentionsOnly
+                        ? Icons.alternate_email
+                        : Icons.alternate_email_outlined,
+                  ),
                   title: Text(l10n.chatViewMentionsOnlyItem),
                   trailing: mentionsOnly ? const Icon(Icons.check) : null,
                 ),
               ),
-              PopupMenuItem(value: 'pin', child: ListTile(leading: const Icon(Icons.push_pin), title: Text(l10n.chatViewPinUnpinItem))),
-              PopupMenuItem(value: 'markread', child: ListTile(leading: const Icon(Icons.done_all), title: Text(l10n.markAsRead))),
-              PopupMenuItem(value: 'markunread', child: ListTile(leading: const Icon(Icons.mark_email_unread), title: Text(l10n.chatViewMarkUnreadCtrlItem))),
+              PopupMenuItem(
+                value: 'pin',
+                child: ListTile(
+                  leading: const Icon(Icons.push_pin),
+                  title: Text(l10n.chatViewPinUnpinItem),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'markread',
+                child: ListTile(
+                  leading: const Icon(Icons.done_all),
+                  title: Text(l10n.markAsRead),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'markunread',
+                child: ListTile(
+                  leading: const Icon(Icons.mark_email_unread),
+                  title: Text(l10n.chatViewMarkUnreadCtrlItem),
+                ),
+              ),
               PopupMenuItem(
                 value: 'export',
                 child: Semantics(
@@ -4608,40 +5629,87 @@ _autoJumpedUnread = true;
                   label: l10n.chatViewExportTimelineTooltip,
                   child: Tooltip(
                     message: l10n.chatViewExportTimelineTooltip,
-                    child: ListTile(leading: const Icon(Icons.file_download), title: Text(l10n.chatViewExportChatItem)),
+                    child: ListTile(
+                      leading: const Icon(Icons.file_download),
+                      title: Text(l10n.chatViewExportChatItem),
+                    ),
                   ),
                 ),
               ),
-              PopupMenuItem(value: 'timestamps', child: ListTile(
-                leading: Icon(showTs ? Icons.schedule : Icons.schedule_outlined),
-                title: Text(showTs ? l10n.chatViewHideTimestampsItem : l10n.chatViewShowTimestampsItem),
-              )),
-              PopupMenuItem(value: 'read_receipts', child: ListTile(
-                leading: Icon(readReceipts ? Icons.done_all : Icons.done_all_outlined),
-                title: Text(readReceipts ? l10n.chatViewDontSendReadReceiptsItem : l10n.sendReadReceipts),
-                trailing: readReceipts ? const Icon(Icons.check) : null,
-              )),
+              PopupMenuItem(
+                value: 'timestamps',
+                child: ListTile(
+                  leading: Icon(
+                    showTs ? Icons.schedule : Icons.schedule_outlined,
+                  ),
+                  title: Text(
+                    showTs
+                        ? l10n.chatViewHideTimestampsItem
+                        : l10n.chatViewShowTimestampsItem,
+                  ),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'read_receipts',
+                child: ListTile(
+                  leading: Icon(
+                    readReceipts ? Icons.done_all : Icons.done_all_outlined,
+                  ),
+                  title: Text(
+                    readReceipts
+                        ? l10n.chatViewDontSendReadReceiptsItem
+                        : l10n.sendReadReceipts,
+                  ),
+                  trailing: readReceipts ? const Icon(Icons.check) : null,
+                ),
+              ),
               PopupMenuItem(
                 value: 'compact_mode',
                 child: ListTile(
-                  leading: Icon(compactMode ? Icons.space_dashboard : Icons.space_dashboard_outlined),
-                  title: Text(compactMode ? l10n.chatViewNormalSpacingItem : l10n.chatViewCompactSpacingItem),
+                  leading: Icon(
+                    compactMode
+                        ? Icons.space_dashboard
+                        : Icons.space_dashboard_outlined,
+                  ),
+                  title: Text(
+                    compactMode
+                        ? l10n.chatViewNormalSpacingItem
+                        : l10n.chatViewCompactSpacingItem,
+                  ),
                   trailing: compactMode ? const Icon(Icons.check) : null,
                 ),
               ),
-              PopupMenuItem(value: 'leave', child: ListTile(leading: const Icon(Icons.exit_to_app), title: Text(l10n.chatViewLeaveRoomTitle))),
+              PopupMenuItem(
+                value: 'leave',
+                child: ListTile(
+                  leading: const Icon(Icons.exit_to_app),
+                  title: Text(l10n.chatViewLeaveRoomTitle),
+                ),
+              ),
               PopupMenuItem(
                 value: 'toggle_favourite',
                 child: ListTile(
-                  leading: Icon(_isFavourite ? Icons.favorite : Icons.favorite_border),
-                  title: Text(_isFavourite ? l10n.chatViewRemoveFromFavourites : l10n.chatViewAddToFavourites),
+                  leading: Icon(
+                    _isFavourite ? Icons.favorite : Icons.favorite_border,
+                  ),
+                  title: Text(
+                    _isFavourite
+                        ? l10n.chatViewRemoveFromFavourites
+                        : l10n.chatViewAddToFavourites,
+                  ),
                 ),
               ),
               PopupMenuItem(
                 value: 'toggle_header',
                 child: ListTile(
-                  leading: Icon(_headerExpanded ? Icons.unfold_less : Icons.unfold_more),
-                  title: Text(_headerExpanded ? l10n.chatViewCollapseHeaderTooltip : l10n.chatViewExpandHeaderTooltip),
+                  leading: Icon(
+                    _headerExpanded ? Icons.unfold_less : Icons.unfold_more,
+                  ),
+                  title: Text(
+                    _headerExpanded
+                        ? l10n.chatViewCollapseHeaderTooltip
+                        : l10n.chatViewExpandHeaderTooltip,
+                  ),
                 ),
               ),
               PopupMenuItem(
@@ -4658,6 +5726,24 @@ _autoJumpedUnread = true;
                   title: Text(l10n.videoCall),
                 ),
               ),
+              // The 'Most active' line that used to sit permanently under the
+              // room name moved here rather than being dropped: the statistic
+              // itself is the room's, not a message of the conversation, but
+              // the jump it offered is worth keeping and this is where an
+              // on-demand read of it belongs.
+              if (_activeSendersSummary.isNotEmpty)
+                PopupMenuItem(
+                  value: 'jump_top_sender',
+                  child: ListTile(
+                    leading: const Icon(Icons.trending_up),
+                    title: Text(l10n.chatViewShortcutMostActiveSender),
+                    subtitle: Text(
+                      _activeSendersSummary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
               PopupMenuDivider(),
               PopupMenuItem(
                 value: 'shortcuts',
@@ -4697,13 +5783,14 @@ _autoJumpedUnread = true;
                 ),
               ),
             ],
-            ),
           ),
+        ),
     ];
-    return Focus(
+    final room = Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
-        final hasSuggestions = _mentionResults.isNotEmpty || _emojiSuggestions.isNotEmpty;
+        final hasSuggestions =
+            _mentionResults.isNotEmpty || _emojiSuggestions.isNotEmpty;
         if (hasSuggestions && event is KeyDownEvent) {
           switch (event.logicalKey) {
             case LogicalKeyboardKey.arrowUp:
@@ -4726,16 +5813,31 @@ _autoJumpedUnread = true;
               // combined `List<String>`, so each is accepted via its own
               // function instead of a single shared `list[index]` lookup.
               if (_mentionResults.isNotEmpty) {
-                _acceptSuggestion(_mentionResults[_suggestionIndex.clamp(0, _mentionResults.length - 1)]);
+                _acceptSuggestion(
+                  _mentionResults[_suggestionIndex.clamp(
+                    0,
+                    _mentionResults.length - 1,
+                  )],
+                );
                 return KeyEventResult.handled;
               } else if (_emojiSuggestions.isNotEmpty) {
-                _acceptEmojiSuggestion(_emojiSuggestions[_suggestionIndex.clamp(0, _emojiSuggestions.length - 1)]);
+                _acceptEmojiSuggestion(
+                  _emojiSuggestions[_suggestionIndex.clamp(
+                    0,
+                    _emojiSuggestions.length - 1,
+                  )],
+                );
                 return KeyEventResult.handled;
               }
               break;
             case LogicalKeyboardKey.escape:
-              if (_mentionResults.isNotEmpty) setState(() => _mentionResults = []);
-              if (_emojiSuggestions.isNotEmpty) setState(() { _emojiSuggestions = []; _suggestionIndex = 0; });
+              if (_mentionResults.isNotEmpty)
+                setState(() => _mentionResults = []);
+              if (_emojiSuggestions.isNotEmpty)
+                setState(() {
+                  _emojiSuggestions = [];
+                  _suggestionIndex = 0;
+                });
               return KeyEventResult.handled;
             default:
           }
@@ -4757,6 +5859,11 @@ _autoJumpedUnread = true;
           if (c.searchMode) {
             _searchCtrl.clear();
             _ctrl.toggleSearch();
+            // Closing the search from the keyboard must leave the caret
+            // somewhere the user can type: the composer. Without this the
+            // focus fell out of the room's subtree entirely, which is the
+            // same dead end the selection-mode branch above avoids.
+            _focusNode.requestFocus();
             return KeyEventResult.handled;
           }
           if (_textController.text.isNotEmpty && _focusNode.hasFocus) {
@@ -4773,7 +5880,7 @@ _autoJumpedUnread = true;
         }
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.delete ||
-             event.logicalKey == LogicalKeyboardKey.backspace) &&
+                event.logicalKey == LogicalKeyboardKey.backspace) &&
             !HardwareKeyboard.instance.isControlPressed &&
             !HardwareKeyboard.instance.isShiftPressed &&
             !HardwareKeyboard.instance.isAltPressed) {
@@ -4803,22 +5910,27 @@ _autoJumpedUnread = true;
             !c.selectionMode &&
             !c.searchMode) {
           final lastOwn = c.myMessages
-              .where((e) =>
-                  e.status == BCEventStatus.sent &&
-                  !e.isRedaction &&
-                  !e.redacted)
+              .where(
+                (e) =>
+                    e.status == BCEventStatus.sent &&
+                    !e.isRedaction &&
+                    !e.redacted,
+              )
               .firstOrNull;
           if (lastOwn != null) {
             _startEdit(lastOwn);
             return KeyEventResult.handled;
           }
         }
-        if (event is KeyDownEvent && HardwareKeyboard.instance.isControlPressed) {
+        if (event is KeyDownEvent &&
+            HardwareKeyboard.instance.isControlPressed) {
           final shiftPressed = HardwareKeyboard.instance.isShiftPressed;
           switch (event.logicalKey) {
             case LogicalKeyboardKey.keyF:
               if (shiftPressed) {
-                Clipboard.setData(ClipboardData(text: 'https://matrix.to/#/${widget.roomId}'));
+                Clipboard.setData(
+                  ClipboardData(text: 'https://matrix.to/#/${widget.roomId}'),
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(l10n.chatViewPermalinkCopied)),
                 );
@@ -4827,6 +5939,9 @@ _autoJumpedUnread = true;
               if (_ctrl.searchMode) {
                 _searchCtrl.clear();
                 _ctrl.toggleSearch();
+                // Same hand-back as the Escape branch: closing the search
+                // puts the caret back in the composer.
+                _focusNode.requestFocus();
               } else {
                 _ctrl.toggleSearch();
                 // FC: focus the search field as soon as it mounts.
@@ -4903,7 +6018,9 @@ _autoJumpedUnread = true;
                   );
                   return KeyEventResult.handled;
                 }
-                Clipboard.setData(ClipboardData(text: _ctrl.roomName ?? widget.roomId));
+                Clipboard.setData(
+                  ClipboardData(text: _ctrl.roomName ?? widget.roomId),
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(l10n.chatViewRoomNameCopied)),
                 );
@@ -4924,12 +6041,16 @@ _autoJumpedUnread = true;
             case LogicalKeyboardKey.keyV:
               if (shiftPressed) {
                 if (c.selected.isEmpty) break;
-                final ev = c.events.where((e) => c.selected.contains(e.id)).firstOrNull;
+                final ev = c.events
+                    .where((e) => c.selected.contains(e.id))
+                    .firstOrNull;
                 if (ev == null) break;
                 final content = ev.content;
-                Clipboard.setData(ClipboardData(
-                  text: content != null ? jsonEncode(content) : '{}',
-                ));
+                Clipboard.setData(
+                  ClipboardData(
+                    text: content != null ? jsonEncode(content) : '{}',
+                  ),
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(l10n.chatViewEventCopied)),
                 );
@@ -4969,10 +6090,16 @@ _autoJumpedUnread = true;
                 final app = AppState();
                 final next = !app.boolOf('compactMode');
                 app.setBool('compactMode', next);
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(next ? l10n.chatViewCompactModeOn : l10n.chatViewCompactModeOff),
-                  duration: const Duration(seconds: 1),
-                ));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      next
+                          ? l10n.chatViewCompactModeOn
+                          : l10n.chatViewCompactModeOff,
+                    ),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
                 return KeyEventResult.handled;
               }
               _jumpToToday();
@@ -4995,7 +6122,10 @@ _autoJumpedUnread = true;
               break;
             case LogicalKeyboardKey.keyM:
               if (shiftPressed) {
-                AppState().setMuted(widget.roomId, !AppState().isMuted(widget.roomId));
+                AppState().setMuted(
+                  widget.roomId,
+                  !AppState().isMuted(widget.roomId),
+                );
                 return KeyEventResult.handled;
               }
               if (HardwareKeyboard.instance.isAltPressed) {
@@ -5023,8 +6153,9 @@ _autoJumpedUnread = true;
               return KeyEventResult.handled;
             case LogicalKeyboardKey.keyY:
               // Ctrl+Shift+Y: jump to the newest message from the room's most
-              // active sender, mirroring the tap on the header 'Most active'
-              // line (shares [_jumpToTopSender]).
+              // active sender — the same [_jumpToTopSender] the room-options
+              // menu item runs. The tap target that used to sit under the room
+              // name ('Most active') is gone; the action is not.
               if (shiftPressed) {
                 _jumpToTopSender();
                 return KeyEventResult.handled;
@@ -5041,8 +6172,9 @@ _autoJumpedUnread = true;
                 break;
               }
               _textController.text = '${_textController.text}/';
-              _textController.selection =
-                  TextSelection.collapsed(offset: _textController.text.length);
+              _textController.selection = TextSelection.collapsed(
+                offset: _textController.text.length,
+              );
               _focusNode.requestFocus();
               return KeyEventResult.handled;
             case LogicalKeyboardKey.keyL:
@@ -5055,6 +6187,19 @@ _autoJumpedUnread = true;
                 break;
               }
               _focusNode.requestFocus();
+              if (_focusNode.context != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted || !_focusNode.hasFocus) return;
+                  final ctx = _focusNode.context;
+                  if (ctx != null && ctx.mounted) {
+                    Scrollable.ensureVisible(
+                      ctx,
+                      alignment: 0.5,
+                      duration: const Duration(milliseconds: 150),
+                    );
+                  }
+                });
+              }
               return KeyEventResult.handled;
             case LogicalKeyboardKey.keyO:
               if (shiftPressed) {
@@ -5068,8 +6213,11 @@ _autoJumpedUnread = true;
                 final pos = _textController.selection.isValid
                     ? _textController.selection.end
                     : text.length;
-                _textController.text = '${text.substring(0, pos)}\n${text.substring(pos)}';
-                _textController.selection = TextSelection.collapsed(offset: pos + 1);
+                _textController.text =
+                    '${text.substring(0, pos)}\n${text.substring(pos)}';
+                _textController.selection = TextSelection.collapsed(
+                  offset: pos + 1,
+                );
                 _focusNode.requestFocus();
                 return KeyEventResult.handled;
               }
@@ -5085,7 +6233,9 @@ _autoJumpedUnread = true;
                 _showPinnedMessages();
                 return KeyEventResult.handled;
               }
-              context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings');
+              context.push(
+                '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+              );
               return KeyEventResult.handled;
             case LogicalKeyboardKey.keyQ:
               if (shiftPressed) {
@@ -5096,7 +6246,9 @@ _autoJumpedUnread = true;
                 break;
               }
               if (c.selectionMode && c.selected.isNotEmpty) {
-                final ev = c.events.where((e) => c.selected.contains(e.id)).firstOrNull;
+                final ev = c.events
+                    .where((e) => c.selected.contains(e.id))
+                    .firstOrNull;
                 if (ev != null) {
                   c.startReply(ev);
                   _focusNode.requestFocus();
@@ -5139,8 +6291,11 @@ _autoJumpedUnread = true;
               if (_scrollController.hasClients) {
                 final max = _scrollController.position.maxScrollExtent;
                 if (max > 0) {
-                  _scrollController.animateTo(max,
-                    duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+                  _scrollController.animateTo(
+                    max,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                  );
                 } else {
                   _scrollController.jumpTo(0);
                 }
@@ -5183,9 +6338,13 @@ _autoJumpedUnread = true;
                 var skip = 0;
                 while (skip < after.length && after[skip] == ' ') skip++;
                 var wordEnd = skip;
-                while (wordEnd < after.length && after[wordEnd] != ' ') wordEnd++;
-                _textController.text = text.substring(0, end) + after.substring(wordEnd);
-                _textController.selection = TextSelection.collapsed(offset: end);
+                while (wordEnd < after.length && after[wordEnd] != ' ')
+                  wordEnd++;
+                _textController.text =
+                    text.substring(0, end) + after.substring(wordEnd);
+                _textController.selection = TextSelection.collapsed(
+                  offset: end,
+                );
                 return KeyEventResult.handled;
               }
               final text = _textController.text;
@@ -5200,8 +6359,11 @@ _autoJumpedUnread = true;
               } else if (start <= 0) {
                 return KeyEventResult.handled;
               }
-              _textController.text = text.substring(0, start) + text.substring(end);
-              _textController.selection = TextSelection.collapsed(offset: start);
+              _textController.text =
+                  text.substring(0, start) + text.substring(end);
+              _textController.selection = TextSelection.collapsed(
+                offset: start,
+              );
               return KeyEventResult.handled;
             case LogicalKeyboardKey.slash:
               // Ctrl+? / Ctrl+Shift+?: show the keyboard shortcuts sheet.
@@ -5230,7 +6392,8 @@ _autoJumpedUnread = true;
       // other interactive widget's hit-testing/gesture-arena behavior on
       // this screen for a gesture that already has a keyboard equivalent.
       child: GestureDetector(
-        onHorizontalDragStart: (details) => _edgeSwipeStartDx = details.globalPosition.dx,
+        onHorizontalDragStart: (details) =>
+            _edgeSwipeStartDx = details.globalPosition.dx,
         onHorizontalDragEnd: (details) {
           final startDx = _edgeSwipeStartDx;
           _edgeSwipeStartDx = null;
@@ -5238,11 +6401,15 @@ _autoJumpedUnread = true;
           // FC #718: a rightward drag that started within the left-edge
           // strip exits to the room list — takes priority over the
           // room-switch swipe below, which can start anywhere on screen.
-          if (startDx != null && startDx <= _edgeSwipeZone && details.primaryVelocity! > 0) {
+          if (startDx != null &&
+              startDx <= _edgeSwipeZone &&
+              details.primaryVelocity! > 0) {
             context.go('/bc/rooms');
             return;
           }
-          final rooms = _backend.rooms.where((r) => r.membership == BCMembership.join).toList();
+          final rooms = _backend.rooms
+              .where((r) => r.membership == BCMembership.join)
+              .toList();
           if (rooms.length < 2) return;
           final idx = rooms.indexWhere((r) => r.id == widget.roomId);
           if (idx < 0) return;
@@ -5252,1609 +6419,2474 @@ _autoJumpedUnread = true;
           context.go('/bc/rooms/${Uri.encodeComponent(rooms[next].id)}');
         },
         child: Scaffold(
-      appBar: AppBar(
-        title: Semantics(header: true, child: c.selectionMode
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // REQ-ROOM-026 (#2438): guard this line the same way as
-                  // the subtitle right below it — a long room name/high
-                  // event count previously had no maxLines/overflow at all,
-                  // unlike every other AppBar title Text in this file.
-                  Text(
-                    l10n.chatViewSelectionTitle(c.selected.length, c.roomName ?? widget.roomId, c.events.length, _selectedWordCount),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(l10n.chatViewTapToSelectHint,
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                ],
-              )
-            : Tooltip(
-                message: l10n.chatViewRoomHeaderTooltip,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Room name — tap for settings, long-press to copy room ID.
-                    Semantics(
-                      button: true,
-                      label: l10n.chatViewRoomSettingsLabel(c.roomName ?? widget.roomId),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: InkWell(
-                          onTap: () => context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings'),
-                          onLongPress: () {
-                            Clipboard.setData(ClipboardData(text: widget.roomId));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.chatViewRoomIdCopied)),
-                            );
-                          },
-                          // Ensure the tap target meets 48dp minimum height.
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            child: ExcludeSemantics(
-                              child: Text(
-                                c.roomName ?? widget.roomId,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    // One subtitle line: member count, message count, unread, encryption.
-                    Text(
-                      _subtitleSuffix,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    if (_headerExpanded) ...[
-                if (_roomAlias != null && _roomAlias!.isNotEmpty && _roomAlias != c.roomName)
-                  Tooltip(
-                    message: l10n.chatViewRoomAliasTooltip,
-                    child: Semantics(button: true, label: l10n.chatViewRoomAliasLabel(_roomAlias!), child: Material(type: MaterialType.transparency, child: InkWell(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: _roomAlias!));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.roomSettingsAliasCopied)),
-                        );
-                      },
-                      child: ExcludeSemantics(child: Text(
-                        l10n.roomSettingsAliasLabel(_roomAlias!),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      )),
-                    ))),
-                  ),
-                if (c.typingUserIds.isNotEmpty)
-                  // REQ-THEME-040: who's-typing changes without the user
-                  // re-requesting it — announce it via a live region.
-                  Semantics(liveRegion: true, child: Tooltip(
-                    message: l10n.chatViewTypingTooltip(c.typingUserIds.join(', ')),
-                    // REQ-CHAT-059: an animated "..." (BCTypingDots) replaces
-                    // the old static ellipsis so the indicator visibly
-                    // animates, not just appears/disappears.
-                    child: Row(
+          appBar: AppBar(
+            title: Semantics(
+              header: true,
+              child: c.selectionMode
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Flexible(
-                          child: Text(l10n.chatViewTypingIndicator(_typingLabel(c.typingUserIds)),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
-                        ),
-                        BCTypingDots(style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
-                      ],
-                    ),
-                  ))
-                else if (c.roomTopic != null && c.roomTopic!.isNotEmpty)
-                  Tooltip(
-                    message: l10n.chatViewTapToViewFullTopic,
-                    child: Semantics(button: true, label: l10n.chatViewRoomTopicLabel(c.roomTopic ?? ''), child: Material(type: MaterialType.transparency, child: InkWell(
-                      onTap: _showRoomTopic,
-                      child: ExcludeSemantics(child: Text('$_syncingPrefix$_sendingPrefix${c.roomTopic} $_subtitleSuffix',
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant))),
-                    ))),
-                  )
-                else
-                  Tooltip(
-                    message: _memberTooltip,
-                    child: Text('$_syncingPrefix$_sendingPrefix$_subtitleSuffix',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                  ),
-                if (mediaTotal > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Semantics(button: true, label: l10n.chatViewMediaJumpLabel(_mediaBreakdown(media)), child: Material(type: MaterialType.transparency, child: InkWell(
-                      onTap: _jumpToNewestMedia,
-                      child: Tooltip(
-                        message: l10n.chatViewMediaJumpTooltip(_mediaBreakdown(media)),
-                        child: ExcludeSemantics(child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (media['m.image']! > 0)
-                              _mediaTypeChip(Icons.photo_outlined, media['m.image']!,
-                                l10n.chatViewPhotosCount(media['m.image']!)),
-                            if (media['m.file']! > 0)
-                              _mediaTypeChip(Icons.insert_drive_file_outlined, media['m.file']!,
-                                l10n.chatViewFilesCount(media['m.file']!)),
-                            if (media['m.audio']! > 0)
-                              _mediaTypeChip(Icons.mic_outlined, media['m.audio']!,
-                                l10n.chatViewVoicesCount(media['m.audio']!)),
-                            if (media['m.video']! > 0)
-                              _mediaTypeChip(Icons.videocam_outlined, media['m.video']!,
-                                l10n.chatViewVideosCount(media['m.video']!)),
-                          ],
-                        )),
-                      ),
-                    ))),
-                  ),
-                if (_activeSendersSummary.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Tooltip(
-                      message: l10n.chatViewTopSendersTooltip,
-                      child: Semantics(button: true, label: l10n.chatViewTopSendersLabel(_activeSendersSummary), child: Material(type: MaterialType.transparency, child: InkWell(
-                        onTap: _jumpToTopSender,
-                        child: ExcludeSemantics(child: Text(
-                          _activeSendersSummary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        )),
-                      ))),
-                    ),
-                  ),
-                if (_reactionsSummary.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Tooltip(
-                      message: l10n.chatViewReactionsTooltip,
-                      child: Semantics(button: true, label: l10n.chatViewReactionsLabel(_reactionsSummary), child: Material(type: MaterialType.transparency, child: InkWell(
-                        onTap: () {
-                          final topId = _topReactedEventId;
-                          if (topId != null) _scrollToEvent(topId);
-                        },
-                        child: ExcludeSemantics(child: Text(
-                          _reactionsSummary,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        )),
-                      ))),
-                    ),
-                  ),
-],
-              if (c.editing != null) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  // REQ-MEDIA-044: matches the "Edit caption" vs "Edit"
-                  // action-sheet wording (message_bubble.dart) — a media
-                  // message's edit only ever changes its caption.
-                  child: Text(
-                    kMediaEditMsgTypes.contains(c.editing!.messageType) ? l10n.chatViewEditingCaption : l10n.chatViewEditingLabel,
-                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onPrimaryContainer)),
-                ),
-              ],
-            ],
-          ),
-        ),
-        ),
-        // This AppBar's custom `leading` Row carries TWO
-        // controls (back, room avatar) ≈ 84dp at the default chatAvatarSize.
-        leadingWidth: roomHeaderLeadingWidth,
-        leading: Row(mainAxisSize: MainAxisSize.min, children: [
-          Semantics(
-            button: true,
-            // REQ-THEME-036: no shortcut text to preserve, so the label
-            // reuses the tooltip's own words.
-            label: l10n.chatViewShortcutBackToRooms,
-            tooltip: l10n.chatViewShortcutBackToRooms,
-            excludeSemantics: true,
-            // REQ-PLAT-058: `excludeSemantics: true` above drops the
-            // descendant's OWN tap action along with its label, so without an
-            // explicit onTap this node is named and reachable but inert -- worse
-            // than unnamed, and invisible to any check that only looks for
-            // missing names. Measured on a running desktop build: this control
-            // reported actions=- and `activate "Back to rooms"` failed with
-            // "exposes no tap/longPress action". The action below is the SAME
-            // call the child runs, so the two cannot drift apart.
-            onTap: () => context.go('/bc/rooms'),
-            child: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              tooltip: l10n.chatViewShortcutBackToRooms,
-              onPressed: () => context.go('/bc/rooms'),
-            ),
-          ),
-          Tooltip(
-            message: l10n.chatViewOpenRoomSettingsTooltip,
-            child: Semantics(button: true, label: l10n.chatViewRoomAvatarSettingsLabel, child: Material(type: MaterialType.transparency, shape: const CircleBorder(), child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => context.push('/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings'),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: ExcludeSemantics(child: BCAvatar(
-                  // REQ-THEME-030 (FC #3299): user-configurable chat avatar
-                  // size instead of a hardcoded radius.
-                  radius: AppState().doubleOf('chatAvatarSize'),
-                  avatarUrl: c.roomAvatar,
-                  name: c.roomName,
-                  resolveMxc: _backend.resolveMxc,
-                )),
-              ),
-            ))),
-          ),
-        ]),
-        // REDACTED-52: with every always-on action present this header held
-        // NINE fixed-48dp actions = 432dp in the AppBar-internal actions
-        // Row — 72px of overflow on a 360dp phone (the third and largest
-        // overflow in this header; the on-device report predated the
-        // title/leading fixes and showed the same striped banner). Same
-        // "scroll, not clip" remedy as the title row above and the
-        // composer in chat_input.dart: below 600dp the actions are served
-        // as ONE horizontally-scrollable tray, sized to leave the leading
-        // slot plus ~120dp of title visible; at/above 600dp the list is
-        // passed through exactly as it always was.
-        actions: roomHeaderNarrow
-            ? <Widget>[
-                SizedBox(
-                  width: roomHeaderActionsBudget,
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: roomHeaderActions),
-                  ),
-                ),
-              ]
-            : roomHeaderActions,
-      ),
-      body: Container(
-        color: hasWallpaper ? null : bgColor,
-        decoration: hasWallpaper
-            ? BoxDecoration(
-                image: DecorationImage(image: FileImage(wallpaperFile), fit: BoxFit.cover),
-              )
-            : null,
-        // REQ-PLAT-030: the wallpaper/background fill above bleeds
-        // edge-to-edge (deliberately not SafeArea'd — that's the
-        // desired look, matching Android's own edge-to-edge guidance),
-        // but the actual message content must not sit under a display
-        // cutout or a 3-button nav bar relocated to a side edge in
-        // landscape (#2375) — Scaffold's `body` is not auto-inset by
-        // system padding on its own (top is already excluded here since
-        // an AppBar is present, hence `top: false`), so SafeArea is
-        // needed on the content itself, not just the composer below it.
-        child: SafeArea(
-          top: false,
-          child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 800),
-            child: Column(
-        children: [
-          // REQ-ROOM-014: `m.room.tombstone` — a clear, easy-to-find button
-          // to follow the room upgrade to its successor, rather than a
-          // buried setting or nothing at all.
-          if (c.tombstoneReplacementRoomId != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Tooltip(
-                message: l10n.chatViewTombstoneTooltip,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.errorContainer.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.upgrade, size: 16, color: theme.colorScheme.onErrorContainer),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          c.tombstoneMessage?.isNotEmpty == true
-                              ? c.tombstoneMessage!
-                              : l10n.chatViewTombstoneFallback,
-                          style: TextStyle(fontSize: 12, color: theme.colorScheme.onErrorContainer),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.tonal(
-                        onPressed: () async {
-                          final target = await c.followRoomUpgrade();
-                          if (!context.mounted) return;
-                          if (target != null) context.go('/bc/rooms/${Uri.encodeComponent(target)}');
-                        },
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          minimumSize: Size.zero,
-                        ),
-                        child: Text(l10n.chatViewGoToNewRoom, style: const TextStyle(fontSize: 12)),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          // REQ-MISC-026: the timeline below was recovered from the local
-          // event cache because the live /messages fetch failed (e.g.
-          // offline) — say so, rather than letting it look like an
-          // ordinary, fully up-to-date load. Low-emphasis (not the error
-          // color used for the tombstone banner above): this is a
-          // successful, if stale, load, not a failure.
-          if (c.showingCachedMessages && c.events.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.cloud_off, size: 16, color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        l10n.chatViewShowingCachedMessages,
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (!c.isEncrypted && !_unencryptedBannerDismissed)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Tooltip(
-                message: l10n.chatViewUnencryptedBannerText,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    // REQ-THEME-037 (desktop audit): this banner's background
-                    // was half transparent, so the timeline scrolling
-                    // underneath showed through it and the notice read as
-                    // lying ON TOP of the first message -- the top of the
-                    // bubble looked cut in half by it. A notice about the room
-                    // is not a scrim over the conversation, so it is opaque now.
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.lock_open, size: 14,
-                        color: theme.colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.chatViewUnencryptedBannerText,
-                          style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () {
-                          AppState().setBool('dismiss_unencrypted_${widget.roomId}', true);
-                          if (mounted) {
-                            setState(() {});
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(l10n.chatViewUnencryptedWarningDismissed)),
-                            );
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          child: Text(
-                            l10n.chatViewGotIt,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          // REQ-THEME-037: the gap that makes "content starts below the
-          // banner" true regardless of where the timeline happens to be
-          // scrolled. Six pixels of nothing, no other layout effect.
-          if (!c.isEncrypted && !_unencryptedBannerDismissed)
-            const SizedBox(height: 6),
-            if (c.searchMode)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                // The field is built in ONE shape for the whole time the search
-                // panel is open. Swapping the subtree on the first typed
-                // character — Tooltip while empty, bare field afterwards —
-                // rebuilt the TextField's element, and the IME connection
-                // behind it died with the old one: measured on Android, nine
-                // characters sent with `adb input text` left four in the field
-                // (`PROB`) and then stopped accepting keys while the field
-                // still reported focus. A widget whose identity changes on the
-                // first keystroke is a widget that loses the keyboard it was
-                // already talking to, the same failure the login wizard had
-                // (dd44703). The tooltip now hangs off the empty state below
-                // instead, which changes nothing about this element's shape.
-                child: searchField,
-              ),
-          if (c.searchMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-              child: Text(
-                l10n.chatViewSearchingLoadedCount(_ctrl.events.length),
-                style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-          if (c.searchMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-              child: Text(
-                l10n.chatViewRoomPrefixed(_roomAlias ?? c.roomName ?? widget.roomId),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          if (c.searchMode)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-              child: Text(
-                l10n.chatViewMatchesInChat(matchEvents.length),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          if (c.searchMode && matchEvents.isNotEmpty && _unreadSearchMatchCount > 0)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-              child: Text(
-                l10n.chatViewUnreadMatchesHint(_unreadSearchMatchCount, matchEvents.length),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontStyle: FontStyle.italic,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          // REQ-FIND-016: the local search above only ever covers the
-          // currently-loaded page(s) of timeline. This row surfaces what
-          // the server's own full-history search additionally found —
-          // never shown for an encrypted room (ChatController.isEncrypted;
-          // see historyMatches's own doc comment for why) — and degrades to
-          // nothing at all, not an error, when the homeserver doesn't
-          // support server-side search.
-          if (c.searchMode && c.searchQuery.isNotEmpty && !c.isEncrypted)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-              child: c.historySearchLoading
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 10, height: 10,
-                          child: CircularProgressIndicator(strokeWidth: 1.5, color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(width: 6),
+                        // REQ-ROOM-026 (#2438): guard this line the same way as
+                        // the subtitle right below it — a long room name/high
+                        // event count previously had no maxLines/overflow at all,
+                        // unlike every other AppBar title Text in this file.
                         Text(
-                          l10n.chatViewSearchingHistory,
-                          style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: theme.colorScheme.onSurfaceVariant),
+                          l10n.chatViewSelectionTitle(
+                            c.selected.length,
+                            c.roomName ?? widget.roomId,
+                            c.events.length,
+                            _selectedWordCount,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          l10n.chatViewTapToSelectHint,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     )
-                  : c.historyMatches.isNotEmpty
-                      ? InkWell(
-                          onTap: () => _showHistoryMatches(c.historyMatches),
-                          child: Text(
-                            l10n.chatViewHistoryMatchesCount(c.historyMatches.length),
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, decoration: TextDecoration.underline, color: theme.colorScheme.primary),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-            ),
-          Expanded(
-            key: const ValueKey('timelineBox'),
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: c.events.isEmpty && c.loading
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 12),
-                        Text(l10n.loadingMessages),
-                      ],
-                    ),
-                  )
-                // REQ-ROOM-014: a failed load (e.g. an unsupported/unknown
-                // room version) previously rendered the exact same "No
-                // messages yet" empty state as a genuinely-empty room —
-                // this branch shows what actually went wrong instead.
-                : events.isEmpty && c.loadError != null && c.searchQuery.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
-                            const SizedBox(height: 8),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 24),
-                              child: Text(
-                                c.loadError!,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                              ),
+                  : Tooltip(
+                      message: l10n.chatViewRoomHeaderTooltip,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Room name — tap for settings, long-press to copy room ID.
+                          Semantics(
+                            button: true,
+                            label: l10n.chatViewRoomSettingsLabel(
+                              c.roomName ?? widget.roomId,
                             ),
-                            const SizedBox(height: 8),
-                            TextButton.icon(
-                              onPressed: c.loadMessages,
-                              icon: const Icon(Icons.refresh, size: 16),
-                              label: Text(l10n.retry),
-                            ),
-                          ],
-                        ),
-                      )
-                : events.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(c.searchQuery.isNotEmpty ? Icons.search_off : Icons.forum, size: 48, color: theme.colorScheme.onSurfaceVariant),
-                            const SizedBox(height: 8),
-                            Text(c.searchQuery.isNotEmpty ? l10n.chatViewNoResults : l10n.chatViewNoMessagesYetSayHi, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                            const SizedBox(height: 4),
-                            Text(c.searchQuery.isNotEmpty ? l10n.chatViewTryFewerWords : l10n.chatViewTypeMessageBelowHint, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                            if (c.searchQuery.isEmpty) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                _emptyRoomSummary,
-                                style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                              ),
-                              if (_isDirectRoom) ...[
-                                const SizedBox(height: 8),
-                                Text(
-                                  l10n.chatViewInviteSomeoneToJoin,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                onTap: () => context.push(
+                                  '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                                ),
+                                onLongPress: () {
+                                  Clipboard.setData(
+                                    ClipboardData(text: widget.roomId),
+                                  );
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(l10n.chatViewRoomIdCopied),
+                                    ),
+                                  );
+                                },
+                                // Ensure the tap target meets 48dp minimum height.
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
                                   ),
-                                ),
-                              ],
-                              const SizedBox(height: 8),
-                              // REQ-THEME-037: the link's tap target was a bare text line, so the
-                              // node measured 25.5 tall — tappable, and far under
-                              // Material's 48. The target is now a full-height row
-                              // while the text itself stays 12pt.
-                              Semantics(button: true, label: l10n.chatViewOrTryRoomDirectory, child: Material(type: MaterialType.transparency, child: ConstrainedBox(
-                                constraints: const BoxConstraints(minHeight: 48),
-                                child: Center(child: InkWell(
-                                onTap: () => context.push('/bc/directory'),
-                                child: ExcludeSemantics(child: Text(l10n.chatViewOrTryRoomDirectory,
-                                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                                )),
-                              )))),
-                            ],
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        controller: _scrollController,
-                        reverse: true,
-                        padding: compactMode
-                            ? const EdgeInsets.only(top: 2, bottom: 2)
-                            : const EdgeInsets.only(top: 8, bottom: 8),
-                        itemCount: events.length + (c.loadingMore || c.hasMore ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index == events.length) {
-                            if (c.loadingMore) {
-                              return Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Center(
-                                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                                    const SizedBox(width: 24, height: 24,
-                                      child: CircularProgressIndicator(strokeWidth: 2)),
-                                    const SizedBox(height: 8),
-                                    Text(l10n.chatViewLoadingEarlier),
-                                  ]),
-                                ),
-                              );
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Column(
-                                children: [
-                                  Tooltip(
-                                    message: l10n.chatViewLoadMoreHistoryTooltip,
-                                    child: TextButton.icon(
-                                      onPressed: c.loadMore,
-                                      icon: const Icon(Icons.history, size: 16),
-                                      label: Text(l10n.chatViewLoadEarlier),
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      c.roomName ?? widget.roomId,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    l10n.chatViewMessagesLoadAutomatically,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontStyle: FontStyle.italic,
-                                      color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                          // One subtitle line: member count, message count, unread, encryption.
+                          Text(
+                            _subtitleSuffix,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (_headerExpanded) ...[
+                            if (_roomAlias != null &&
+                                _roomAlias!.isNotEmpty &&
+                                _roomAlias != c.roomName)
+                              Tooltip(
+                                message: l10n.chatViewRoomAliasTooltip,
+                                child: Semantics(
+                                  button: true,
+                                  label: l10n.chatViewRoomAliasLabel(
+                                    _roomAlias!,
+                                  ),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: InkWell(
+                                      onTap: () {
+                                        Clipboard.setData(
+                                          ClipboardData(text: _roomAlias!),
+                                        );
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              l10n.roomSettingsAliasCopied,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: ExcludeSemantics(
+                                        child: Text(
+                                          l10n.roomSettingsAliasLabel(
+                                            _roomAlias!,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                            fontStyle: FontStyle.italic,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (c.typingUserIds.isNotEmpty)
+                              // REQ-THEME-040: who's-typing changes without the user
+                              // re-requesting it — announce it via a live region.
+                              Semantics(
+                                liveRegion: true,
+                                child: Tooltip(
+                                  message: l10n.chatViewTypingTooltip(
+                                    c.typingUserIds.join(', '),
+                                  ),
+                                  // REQ-CHAT-059: an animated "..." (BCTypingDots) replaces
+                                  // the old static ellipsis so the indicator visibly
+                                  // animates, not just appears/disappears.
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          l10n.chatViewTypingIndicator(
+                                            _typingLabel(c.typingUserIds),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                      BCTypingDots(
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            else if (c.roomTopic != null &&
+                                c.roomTopic!.isNotEmpty)
+                              Tooltip(
+                                message: l10n.chatViewTapToViewFullTopic,
+                                child: Semantics(
+                                  button: true,
+                                  label: l10n.chatViewRoomTopicLabel(
+                                    c.roomTopic ?? '',
+                                  ),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: InkWell(
+                                      onTap: _showRoomTopic,
+                                      // REQ-THEME-037: the topic line was tappable at ~20px tall
+                                      // (TAP TARGET TOO SMALL in chat_view captures) -- same shape
+                                      // as the room name above: force the 48dp minimum.
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 48,
+                                          minHeight: 48,
+                                        ),
+                                        child: ExcludeSemantics(
+                                          child: Text(
+                                            '$_syncingPrefix$_sendingPrefix${c.roomTopic}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              )
+                            else if (_syncingPrefix.isNotEmpty ||
+                                _sendingPrefix.isNotEmpty)
+                              Tooltip(
+                                message: _memberTooltip,
+                                child: Text(
+                                  '$_syncingPrefix$_sendingPrefix',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            if (mediaTotal > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Semantics(
+                                  button: true,
+                                  label: l10n.chatViewMediaJumpLabel(
+                                    _mediaBreakdown(media),
+                                  ),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    child: InkWell(
+                                      onTap: _jumpToNewestMedia,
+                                      child: Tooltip(
+                                        message: l10n.chatViewMediaJumpTooltip(
+                                          _mediaBreakdown(media),
+                                        ),
+                                        child: ExcludeSemantics(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (media['m.image']! > 0)
+                                                _mediaTypeChip(
+                                                  Icons.photo_outlined,
+                                                  media['m.image']!,
+                                                  l10n.chatViewPhotosCount(
+                                                    media['m.image']!,
+                                                  ),
+                                                ),
+                                              if (media['m.file']! > 0)
+                                                _mediaTypeChip(
+                                                  Icons
+                                                      .insert_drive_file_outlined,
+                                                  media['m.file']!,
+                                                  l10n.chatViewFilesCount(
+                                                    media['m.file']!,
+                                                  ),
+                                                ),
+                                              if (media['m.audio']! > 0)
+                                                _mediaTypeChip(
+                                                  Icons.mic_outlined,
+                                                  media['m.audio']!,
+                                                  l10n.chatViewVoicesCount(
+                                                    media['m.audio']!,
+                                                  ),
+                                                ),
+                                              if (media['m.video']! > 0)
+                                                _mediaTypeChip(
+                                                  Icons.videocam_outlined,
+                                                  media['m.video']!,
+                                                  l10n.chatViewVideosCount(
+                                                    media['m.video']!,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            // 'Most active: Alice (12) · Bob (9)' — a
+                            // statistic about the room, not a message, and it
+                            // sat permanently above the conversation it was
+                            // describing (UX audit 02.10). The ACTION it
+                            // offered — jump to the newest message from the
+                            // room's busiest sender — is untouched: it is in
+                            // the room-options menu as 'jump_top_sender' and
+                            // on Ctrl+Shift+Y, so nothing the line did became
+                            // unreachable when the line went.
+                            if (_reactionsSummary.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Tooltip(
+                                  message: l10n.chatViewReactionsTooltip,
+                                  child: Semantics(
+                                    button: true,
+                                    label: l10n.chatViewReactionsLabel(
+                                      _reactionsSummary,
+                                    ),
+                                    child: Material(
+                                      type: MaterialType.transparency,
+                                      child: InkWell(
+                                        onTap: () {
+                                          final topId = _topReactedEventId;
+                                          if (topId != null)
+                                            _scrollToEvent(topId);
+                                        },
+                                        child: ExcludeSemantics(
+                                          child: Text(
+                                            _reactionsSummary,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                          if (c.editing != null) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              // REQ-MEDIA-044: matches the "Edit caption" vs "Edit"
+                              // action-sheet wording (message_bubble.dart) — a media
+                              // message's edit only ever changes its caption.
+                              child: Text(
+                                kMediaEditMsgTypes.contains(
+                                      c.editing!.messageType,
+                                    )
+                                    ? l10n.chatViewEditingCaption
+                                    : l10n.chatViewEditingLabel,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+            ),
+            // This AppBar's custom `leading` Row carries TWO
+            // controls (back, room avatar) ≈ 84dp at the default chatAvatarSize.
+            leadingWidth: roomHeaderLeadingWidth,
+            leading: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  button: true,
+                  // REQ-THEME-036: no shortcut text to preserve, so the label
+                  // reuses the tooltip's own words.
+                  label: l10n.chatViewShortcutBackToRooms,
+                  tooltip: l10n.chatViewShortcutBackToRooms,
+                  excludeSemantics: true,
+                  // REQ-PLAT-058: `excludeSemantics: true` above drops the
+                  // descendant's OWN tap action along with its label, so without an
+                  // explicit onTap this node is named and reachable but inert -- worse
+                  // than unnamed, and invisible to any check that only looks for
+                  // missing names. Measured on a running desktop build: this control
+                  // reported actions=- and `activate "Back to rooms"` failed with
+                  // "exposes no tap/longPress action". The action below is the SAME
+                  // call the child runs, so the two cannot drift apart.
+                  onTap: () => context.go('/bc/rooms'),
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    tooltip: l10n.chatViewShortcutBackToRooms,
+                    onPressed: () => context.go('/bc/rooms'),
+                  ),
+                ),
+                Tooltip(
+                  message: l10n.chatViewOpenRoomSettingsTooltip,
+                  child: Semantics(
+                    button: true,
+                    label: l10n.chatViewRoomAvatarSettingsLabel,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => context.push(
+                              '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                            ),
+                            // The room avatar is a control (it opens room
+                            // settings) but measured 36x32dp — the visible
+                            // circle — where Material requires 48dp. The
+                            // hit-test area is forced to the minimum; the
+                            // circle itself stays at the configured size.
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              child: Center(
+                                child: ExcludeSemantics(
+                                  child: BCAvatar(
+                                    // REQ-THEME-030 (FC #3299): user-configurable chat avatar
+                                    // size instead of a hardcoded radius.
+                                    radius: AppState().doubleOf('chatAvatarSize'),
+                                    avatarUrl: c.roomAvatar,
+                                    name: c.roomName,
+                                    resolveMxc: _backend.resolveMxc,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            // ux-finding: with every always-on action present this header held
+            // NINE fixed-48dp actions = 432dp in the AppBar-internal actions
+            // Row — 72px of overflow on a 360dp phone (the third and largest
+            // overflow in this header; the on-device report predated the
+            // title/leading fixes and showed the same striped banner). Same
+            // "scroll, not clip" remedy as the title row above and the
+            // composer in chat_input.dart: below 600dp the actions are served
+            // as ONE horizontally-scrollable tray, sized to leave the leading
+            // slot plus ~120dp of title visible; at/above 600dp the list is
+            // passed through exactly as it always was.
+            actions: roomHeaderNarrow
+                ? <Widget>[
+                    SizedBox(
+                      width: roomHeaderActionsBudget,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: roomHeaderActions,
+                        ),
+                      ),
+                    ),
+                  ]
+                : roomHeaderActions,
+          ),
+          body: Container(
+            color: hasWallpaper ? null : bgColor,
+            decoration: hasWallpaper
+                ? BoxDecoration(
+                    image: DecorationImage(
+                      image: FileImage(wallpaperFile),
+                      fit: BoxFit.cover,
+                    ),
+                  )
+                : null,
+            // REQ-PLAT-030: the wallpaper/background fill above bleeds
+            // edge-to-edge (deliberately not SafeArea'd — that's the
+            // desired look, matching Android's own edge-to-edge guidance),
+            // but the actual message content must not sit under a display
+            // cutout or a 3-button nav bar relocated to a side edge in
+            // landscape (#2375) — Scaffold's `body` is not auto-inset by
+            // system padding on its own (top is already excluded here since
+            // an AppBar is present, hence `top: false`), so SafeArea is
+            // needed on the content itself, not just the composer below it.
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 800),
+                  child: Column(
+                    children: [
+                      // REQ-ROOM-014: `m.room.tombstone` — a clear, easy-to-find button
+                      // to follow the room upgrade to its successor, rather than a
+                      // buried setting or nothing at all.
+                      if (c.tombstoneReplacementRoomId != null)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          child: Tooltip(
+                            message: l10n.chatViewTombstoneTooltip,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.errorContainer
+                                    .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.upgrade,
+                                    size: 16,
+                                    color: theme.colorScheme.onErrorContainer,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      c.tombstoneMessage?.isNotEmpty == true
+                                          ? c.tombstoneMessage!
+                                          : l10n.chatViewTombstoneFallback,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color:
+                                            theme.colorScheme.onErrorContainer,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton.tonal(
+                                    onPressed: () async {
+                                      final target = await c
+                                          .followRoomUpgrade();
+                                      if (!context.mounted) return;
+                                      if (target != null)
+                                        context.go(
+                                          '/bc/rooms/${Uri.encodeComponent(target)}',
+                                        );
+                                    },
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                      minimumSize: Size.zero,
+                                    ),
+                                    child: Text(
+                                      l10n.chatViewGoToNewRoom,
+                                      style: const TextStyle(fontSize: 12),
                                     ),
                                   ),
                                 ],
                               ),
-                            );
-                          }
-                          final event = events[index];
-                          final outgoing = c.isOutgoing(event);
-                          final eventReactions = reactions[event.id] ?? [];
-                          final isImage = event.messageType == 'm.image' || event.messageType == 'm.sticker';
-                          final imageUrlRaw = event.content?['url']?.toString();
-                          final imageUrl = imageUrlRaw != null ? _backend.resolveMxc(imageUrlRaw) : null;
-                          // Encrypted attachment (content.file) instead of a
-                          // plain content.url — see BCMessageBubble.imageFile.
-                          final imageFileRaw = event.content?['file'];
-                          final imageFile = imageFileRaw is Map ? Map<String, dynamic>.from(imageFileRaw) : null;
-
-                          final prevEvent = index + 1 < events.length ? events[index + 1] : null;
-                          final showDayDivider = prevEvent != null && !isSameDay(prevEvent.originServerTs, event.originServerTs);
-                          final grouped = prevEvent != null &&
-                              prevEvent.senderId == event.senderId &&
-                              !outgoing &&
-                              event.originServerTs - prevEvent.originServerTs < 5 * 60 * 1000;
-                          final showReadMarker = c.fullyRead != null && event.id == c.fullyRead;
-                          final bubble = BCMessageBubble(
-                            event: event,
-                            roomId: widget.roomId,
-                            outgoing: outgoing,
-                            encrypted: c.isEncrypted,
-                            canRedactOthers: c.canRedactOthers,
-                            isDirectRoom: _isDirectRoom,
-                            // REQ-EMOJI-006/REQ-EMOJI-019: this room's
-                            // MSC2545 custom-emoji pack (loaded proactively
-                            // by ChatController.loadRoomInfo, not only when
-                            // the sticker picker happens to be opened), so
-                            // a `:shortcode:` in this message's body can
-                            // resolve to a real inline image.
-                            customEmoji: c.customEmoji,
-                            grouped: grouped,
-                            selected: c.selected.contains(event.id),
-                            reactions: eventReactions,
-                            onMessageTap: c.selectionMode ? () => c.toggleSelection(event.id) : null,
-                            // REQ-CHAT-033: hover checkbox — enters
-                            // selection mode and selects this message in
-                            // one action. Only offered while not already
-                            // in selection mode (onMessageTap above is
-                            // then non-null, and BCMessageBubble ignores
-                            // onHoverSelect whenever it is).
-                            onHoverSelect: c.selectionMode
-                                ? null
-                                : () {
-                                    setState(() => c.selectionMode = true);
-                                    c.toggleSelection(event.id);
-                                  },
-                            onPollVote: event.eventType == 'm.poll.start' ? (answerId) => c.votePoll(event, answerId) : null,
-                            // REQ-CHAT-024: a failed voice bubble never
-                            // has a resendable `content` (see
-                            // ChatController.sendMedia's identical
-                            // failure shape) — its Retry instead has to
-                            // go through VoiceUseCase's own on-disk
-                            // retry machinery for the SPECIFIC file this
-                            // bubble's own `voiceFailedPath` names,
-                            // gated on that rather than the generic
-                            // canRetrySend (which would always say "no"
-                            // here since content is null). Non-voice
-                            // failures keep the pre-existing generic
-                            // path: canRetrySend guards against offering
-                            // a broken "Retry" on a media send that
-                            // failed at the UPLOAD step (no url/file to
-                            // resend) — see its own doc comment.
-                            onRetry: event.status != BCEventStatus.error
-                                ? null
-                                : event.messageType == 'm.audio'
-                                    ? (voiceFailedPath(event) != null
-                                        ? () => c.retryVoiceSend(_voice, event)
-                                        : null)
-                                    : (canRetrySend(event) ? () => c.retrySend(event) : null),
-                            onReport: () => _reportMessage(event),
-                            onViewProfile: () => _showProfile(event.senderId),
-                            searchHighlight: c.searchMode ? c.searchQuery : null,
-                            isImage: isImage,
-                            imageUrl: imageUrl,
-                            imageFile: imageFile,
-                            autoLoadImage: AppState().boolOf('autoImages'),
-                            showCaptions: AppState().boolOf('showCaptions'),
-                            senderAvatarUrl: _memberAvatars[event.senderId],
-                            senderPresence: _memberPresence[event.senderId],
-                            // REQ-CHAT-056: every link in the message gets its
-                            // own preview card, not just the first.
-                            ogDataList: AppState().boolOf('linkPreviews') ? (c.ogCache[event.id] ?? const []) : const [],
-                            resolveMxc: _backend.resolveMxc,
-                            // REQ-EMOJI-005: toggleReaction adds the reaction on the
-                            // first tap and redacts the user's own matching one on the
-                            // second, instead of always sending a duplicate.
-                            onReact: (r) => c.toggleReaction(event.id, r),
-                            // REQ-CHAT-024: a failed voice bubble's temp
-                            // id was never a real server event, so the
-                            // generic _deleteMessage (which redacts by
-                            // event id) would only fail — discard it
-                            // (and its still-on-disk recording, if any)
-                            // locally instead, via VoiceUseCase.
-                            onDelete: event.messageType == 'm.audio' && event.status == BCEventStatus.error
-                                ? () => c.discardVoiceSend(_voice, event)
-                                : () => _deleteMessage(event),
-                            onReply: () => _startReply(event),
-                            onReplyPrivate: () => _replyPrivate(event),
-                            onEdit: () => _startEdit(event),
-                            onForward: () => _forwardEvent(event),
-                            onTranslate: () => _translateEvent(event),
-                            onPin: () => _togglePin(event.id),
-                            // REQ-CHAT-023: per-message pinned badge — see
-                            // BCMessageBubble.isPinned's doc comment for
-                            // why this didn't exist before.
-                            isPinned: c.pinnedEventIds.contains(event.id),
-                            threadReplyCount: threadGroups[event.id]?.length ?? 0,
-                            onOpenThread: () => _openThread(event),
-                            // Touch entry point into the selection mode that the
-                            // app bar's button already toggles: long press stays
-                            // with reactions, and selecting comes from the same
-                            // sheet. The long-pressed message is pre-selected, so
-                            // the mode opens on something rather than on an empty
-                            // header.
-                            onStartSelection: () {
-                              if (!c.selectionMode) {
-                                setState(() {
-                                  c.selectionMode = true;
-                                  c.selected.clear();
-                                });
-                              }
-                              c.toggleSelection(event.id);
-                              _focusNode.requestFocus();
-                            },
-                            lookupEvent: (id) {
-                              for (final e in c.events) {
-                                if (e.id == id) return e;
-                              }
-                              return null;
-                            },
-                            onReplyTap: _scrollToEvent,
-                            // REQ-CHAT-039: a matrix.to permalink tapped
-                            // inside a message, naming an event in this same
-                            // room, jumps (with pagination if needed)
-                            // instead of navigating — see
-                            // BCMessageBubble.onJumpToEvent's own doc
-                            // comment for why this has to be re-armable
-                            // rather than routed through context.go().
-                            onJumpToEvent: jumpToEvent,
-                          );
-                          final stickerSize = AppState().doubleOf('stickerSize');
-                          final size = stickerSize > 0 ? stickerSize : 100.0;
-                          var messageWidget = event.messageType == 'm.sticker'
-                              ? ConstrainedBox(
-                                  constraints: BoxConstraints(maxWidth: size, maxHeight: size),
-                                  child: bubble,
-                                )
-                              : bubble;
-                          if (event.id == _highlightedId) {
-                            messageWidget = Container(
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: messageWidget,
-                            );
-                          }
-                          if (outgoing) {
-                            messageWidget = Container(
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surface,
-                                borderRadius: BorderRadius.horizontal(left: Radius.circular(4)),
-                              ),
-                              child: messageWidget,
-                            );
-                          }
-                          if (showDayDivider) {
-                            messageWidget = Container(
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.05),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: messageWidget,
-                            );
-                          }
-                          if (!outgoing && c.isEncrypted) {
-                            messageWidget = Stack(
-                              clipBehavior: Clip.none,
+                            ),
+                          ),
+                        ),
+                      // REQ-MISC-026: the timeline below was recovered from the local
+                      // event cache because the live /messages fetch failed (e.g.
+                      // offline) — say so, rather than letting it look like an
+                      // ordinary, fully up-to-date load. Low-emphasis (not the error
+                      // color used for the tombstone banner above): this is a
+                      // successful, if stale, load, not a failure.
+                      if (c.showingCachedMessages && c.events.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
                               children: [
-                                messageWidget,
-                                Positioned(
-                                  top: -2,
-                                  left: 0,
-                                  child: Icon(
-                                    Icons.lock_outline,
-                                    size: 10,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                Icon(
+                                  Icons.cloud_off,
+                                  size: 16,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    l10n.chatViewShowingCachedMessages,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ],
-                            );
-                          }
-                          // Keyed by event id, not by index: indices shift
-                            // whenever a page is prepended, and a jump that
-                            // resolved to the wrong row would be worse than one
-                            // that did not resolve at all.
-                            return KeyedSubtree(
-                              key: _timelineRowKeys.putIfAbsent(event.id, GlobalKey.new),
-                              // B4: this timeline row is full width (a
-                              // ListView gives each item a tight cross-axis
-                              // constraint), so aligning the row's children by
-                              // `outgoing` lands an outgoing bubble on the
-                              // right edge and an incoming one on the left,
-                              // instead of both floating in the middle of a
-                              // centred row.
-                              child: Column(
-                            crossAxisAlignment: outgoing
-                                ? CrossAxisAlignment.end
-                                : CrossAxisAlignment.start,
-                            children: [
-                              if (showDayDivider) _dayDivider(event),
-                              if (showReadMarker)
-                                Column(
+                            ),
+                          ),
+                        ),
+                      if (!c.isEncrypted && !_unencryptedBannerDismissed)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          child: Tooltip(
+                            message: l10n.chatViewUnencryptedBannerText,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                // REQ-THEME-037 (desktop audit): this banner's background
+                                // was half transparent, so the timeline scrolling
+                                // underneath showed through it and the notice read as
+                                // lying ON TOP of the first message -- the top of the
+                                // bubble looked cut in half by it. A notice about the room
+                                // is not a scrim over the conversation, so it is opaque now.
+                                color:
+                                    theme.colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.lock_open,
+                                    size: 14,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.chatViewUnencryptedBannerText,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () {
+                                      AppState().setBool(
+                                        'dismiss_unencrypted_${widget.roomId}',
+                                        true,
+                                      );
+                                      if (mounted) {
+                                        setState(() {});
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              l10n.chatViewUnencryptedWarningDismissed,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    borderRadius: BorderRadius.circular(8),
+                                    // The dismiss button measured 32dp tall (48px at
+                                    // DPR 1.5) where Material requires 48dp — the
+                                    // banner row's own height. Same remedy as the
+                                    // room name/topic lines: force the minimum.
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minWidth: 48,
+                                        minHeight: 48,
+                                      ),
+                                      child: Center(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                          ),
+                                          child: Text(
+                                            l10n.chatViewGotIt,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: theme.colorScheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      // REQ-THEME-037: the gap that makes "content starts below the
+                      // banner" true regardless of where the timeline happens to be
+                      // scrolled. Six pixels of nothing, no other layout effect.
+                      if (!c.isEncrypted && !_unencryptedBannerDismissed)
+                        const SizedBox(height: 6),
+                      if (c.searchMode)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          // The field is built in ONE shape for the whole time the search
+                          // panel is open. Swapping the subtree on the first typed
+                          // character — Tooltip while empty, bare field afterwards —
+                          // rebuilt the TextField's element, and the IME connection
+                          // behind it died with the old one: measured on Android, nine
+                          // characters sent with `adb input text` left four in the field
+                          // (`PROB`) and then stopped accepting keys while the field
+                          // still reported focus. A widget whose identity changes on the
+                          // first keystroke is a widget that loses the keyboard it was
+                          // already talking to, the same failure the login wizard had
+                          // (dd44703). The tooltip now hangs off the empty state below
+                          // instead, which changes nothing about this element's shape.
+                          child: searchField,
+                        ),
+                      if (c.searchMode)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                          child: Text(
+                            l10n.chatViewSearchingLoadedCount(
+                              _ctrl.events.length,
+                            ),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      if (c.searchMode)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                          child: Text(
+                            l10n.chatViewRoomPrefixed(
+                              _roomAlias ?? c.roomName ?? widget.roomId,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      if (c.searchMode)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                          child: Text(
+                            l10n.chatViewMatchesInChat(matchEvents.length),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      if (c.searchMode &&
+                          matchEvents.isNotEmpty &&
+                          _unreadSearchMatchCount > 0)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                          child: Text(
+                            l10n.chatViewUnreadMatchesHint(
+                              _unreadSearchMatchCount,
+                              matchEvents.length,
+                            ),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontStyle: FontStyle.italic,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      // REQ-FIND-016: the local search above only ever covers the
+                      // currently-loaded page(s) of timeline. This row surfaces what
+                      // the server's own full-history search additionally found —
+                      // never shown for an encrypted room (ChatController.isEncrypted;
+                      // see historyMatches's own doc comment for why) — and degrades to
+                      // nothing at all, not an error, when the homeserver doesn't
+                      // support server-side search.
+                      if (c.searchMode &&
+                          c.searchQuery.isNotEmpty &&
+                          !c.isEncrypted)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                          child: c.historySearchLoading
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    // Same `_jumpToFirstUnreadFromMarker` action as the
-                                    // already-keyboard-accessible InkWell pill just below
-                                    // (a sibling, not a nested ancestor/descendant of it —
-                                    // unlike the marked-unread pill's skipped case above,
-                                    // there's no nested-focusable concern here).
-                                    Semantics(button: true, label: l10n.chatViewReadUpToHereLabel, child: Material(type: MaterialType.transparency, child: InkWell(
-                                      onTap: _jumpToFirstUnreadFromMarker,
-                                      child: ExcludeSemantics(child: Tooltip(
-                                        message: l10n.chatViewReadUpToHereTooltip,
-                                        child: BCReadMarkerDivider(),
-                                      )),
-                                    ))),
-                                    Center(
-                                      child: Tooltip(
-                                        message: l10n.chatViewJumpFirstUnreadFullTooltip,
-                                        child: Material(
-                                          color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.9),
-                                          borderRadius: BorderRadius.circular(14),
-                                          child: InkWell(
-                                            borderRadius: BorderRadius.circular(14),
-                                            onTap: _jumpToFirstUnreadFromMarker,
-                                            child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Icon(Icons.arrow_downward, size: 14, color: theme.colorScheme.primary),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    l10n.chatViewUnreadDivider(_newCount),
-                                                    style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: theme.colorScheme.primary,
-                                                      fontWeight: FontWeight.w600,
+                                    SizedBox(
+                                      width: 10,
+                                      height: 10,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.5,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      l10n.chatViewSearchingHistory,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontStyle: FontStyle.italic,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : c.historyMatches.isNotEmpty
+                              ? InkWell(
+                                  onTap: () =>
+                                      _showHistoryMatches(c.historyMatches),
+                                  child: Text(
+                                    l10n.chatViewHistoryMatchesCount(
+                                      c.historyMatches.length,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.underline,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      Expanded(
+                        key: const ValueKey('timelineBox'),
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: c.events.isEmpty && c.loading
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const CircularProgressIndicator(),
+                                          const SizedBox(height: 12),
+                                          Text(l10n.loadingMessages),
+                                        ],
+                                      ),
+                                    )
+                                  // REQ-ROOM-014: a failed load (e.g. an unsupported/unknown
+                                  // room version) previously rendered the exact same "No
+                                  // messages yet" empty state as a genuinely-empty room —
+                                  // this branch shows what actually went wrong instead.
+                                  : events.isEmpty &&
+                                        c.loadError != null &&
+                                        c.searchQuery.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.error_outline,
+                                            size: 48,
+                                            color: theme.colorScheme.error,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 24,
+                                            ),
+                                            child: Text(
+                                              c.loadError!,
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          TextButton.icon(
+                                            onPressed: c.loadMessages,
+                                            icon: const Icon(
+                                              Icons.refresh,
+                                              size: 16,
+                                            ),
+                                            label: Text(l10n.retry),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : events.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            c.searchQuery.isNotEmpty
+                                                ? Icons.search_off
+                                                : Icons.forum,
+                                            size: 48,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            c.searchQuery.isNotEmpty
+                                                ? l10n.chatViewNoResults
+                                                : l10n.chatViewNoMessagesYetSayHi,
+                                            style: TextStyle(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            c.searchQuery.isNotEmpty
+                                                ? l10n.chatViewTryFewerWords
+                                                : l10n.chatViewTypeMessageBelowHint,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                          if (c.searchQuery.isEmpty) ...[
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              _emptyRoomSummary,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                            if (_isDirectRoom) ...[
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                l10n.chatViewInviteSomeoneToJoin,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                            const SizedBox(height: 8),
+                                            // REQ-THEME-037: the link's tap target was a bare text line, so the
+                                            // node measured 25.5 tall — tappable, and far under
+                                            // Material's 48. The target is now a full-height row
+                                            // while the text itself stays 12pt.
+                                            Semantics(
+                                              button: true,
+                                              label: l10n
+                                                  .chatViewOrTryRoomDirectory,
+                                              child: Material(
+                                                type: MaterialType.transparency,
+                                                child: ConstrainedBox(
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                        minHeight: 48,
+                                                      ),
+                                                  child: Center(
+                                                    child: InkWell(
+                                                      onTap: () => context.push(
+                                                        '/bc/directory',
+                                                      ),
+                                                      child: ExcludeSemantics(
+                                                        child: Text(
+                                                          l10n.chatViewOrTryRoomDirectory,
+                                                          style: TextStyle(
+                                                            fontSize: 12,
+                                                            color: theme
+                                                                .colorScheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                        ),
+                                                      ),
                                                     ),
                                                   ),
-                                                ],
+                                                ),
                                               ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    )
+                                  : ListView.builder(
+                                      controller: _scrollController,
+                                      reverse: true,
+                                      padding: compactMode
+                                          ? const EdgeInsets.only(
+                                              top: 2,
+                                              bottom: 2,
+                                            )
+                                          : const EdgeInsets.only(
+                                              top: 8,
+                                              bottom: 8,
+                                            ),
+                                      itemCount:
+                                          events.length +
+                                          (c.loadingMore || c.hasMore ? 1 : 0),
+                                      itemBuilder: (context, index) {
+                                        if (index == events.length) {
+                                          if (c.loadingMore) {
+                                            return Padding(
+                                              padding: const EdgeInsets.all(16),
+                                              child: Center(
+                                                child: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const SizedBox(
+                                                      width: 24,
+                                                      height: 24,
+                                                      child:
+                                                          CircularProgressIndicator(
+                                                            strokeWidth: 2,
+                                                          ),
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    Text(
+                                                      l10n.chatViewLoadingEarlier,
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                          return Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 8,
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                Tooltip(
+                                                  message: l10n
+                                                      .chatViewLoadMoreHistoryTooltip,
+                                                  child: TextButton.icon(
+                                                    onPressed: c.loadMore,
+                                                    icon: const Icon(
+                                                      Icons.history,
+                                                      size: 16,
+                                                    ),
+                                                    label: Text(
+                                                      l10n.chatViewLoadEarlier,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  l10n.chatViewMessagesLoadAutomatically,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontStyle: FontStyle.italic,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }
+                                        final event = events[index];
+                                        final outgoing = c.isOutgoing(event);
+                                        final eventReactions =
+                                            reactions[event.id] ?? [];
+                                        final isImage =
+                                            event.messageType == 'm.image' ||
+                                            event.messageType == 'm.sticker';
+                                        final imageUrlRaw = event
+                                            .content?['url']
+                                            ?.toString();
+                                        final imageUrl = imageUrlRaw != null
+                                            ? _backend.resolveMxc(imageUrlRaw)
+                                            : null;
+                                        // Encrypted attachment (content.file) instead of a
+                                        // plain content.url — see BCMessageBubble.imageFile.
+                                        final imageFileRaw =
+                                            event.content?['file'];
+                                        final imageFile = imageFileRaw is Map
+                                            ? Map<String, dynamic>.from(
+                                                imageFileRaw,
+                                              )
+                                            : null;
+
+                                        final prevEvent =
+                                            index + 1 < events.length
+                                            ? events[index + 1]
+                                            : null;
+                                        final showDayDivider =
+                                            prevEvent != null &&
+                                            !isSameDay(
+                                              prevEvent.originServerTs,
+                                              event.originServerTs,
+                                            );
+                                        final grouped =
+                                            prevEvent != null &&
+                                            prevEvent.senderId ==
+                                                event.senderId &&
+                                            !outgoing &&
+                                            event.originServerTs -
+                                                    prevEvent.originServerTs <
+                                                5 * 60 * 1000;
+                                        final showReadMarker =
+                                            c.fullyRead != null &&
+                                            event.id == c.fullyRead;
+                                        final bubble = BCMessageBubble(
+                                          event: event,
+                                          roomId: widget.roomId,
+                                          outgoing: outgoing,
+                                          encrypted: c.isEncrypted,
+                                          canRedactOthers: c.canRedactOthers,
+                                          isDirectRoom: _isDirectRoom,
+                                          // REQ-EMOJI-006/REQ-EMOJI-019: this room's
+                                          // MSC2545 custom-emoji pack (loaded proactively
+                                          // by ChatController.loadRoomInfo, not only when
+                                          // the sticker picker happens to be opened), so
+                                          // a `:shortcode:` in this message's body can
+                                          // resolve to a real inline image.
+                                          customEmoji: c.customEmoji,
+                                          grouped: grouped,
+                                          selected: c.selected.contains(
+                                            event.id,
+                                          ),
+                                          reactions: eventReactions,
+                                          onMessageTap: c.selectionMode
+                                              ? () =>
+                                                    c.toggleSelection(event.id)
+                                              : null,
+                                          // REQ-CHAT-033: hover checkbox — enters
+                                          // selection mode and selects this message in
+                                          // one action. Only offered while not already
+                                          // in selection mode (onMessageTap above is
+                                          // then non-null, and BCMessageBubble ignores
+                                          // onHoverSelect whenever it is).
+                                          onHoverSelect: c.selectionMode
+                                              ? null
+                                              : () {
+                                                  setState(
+                                                    () =>
+                                                        c.selectionMode = true,
+                                                  );
+                                                  c.toggleSelection(event.id);
+                                                },
+                                          onPollVote:
+                                              event.eventType == 'm.poll.start'
+                                              ? (answerId) =>
+                                                    c.votePoll(event, answerId)
+                                              : null,
+                                          // REQ-CHAT-024: a failed voice bubble never
+                                          // has a resendable `content` (see
+                                          // ChatController.sendMedia's identical
+                                          // failure shape) — its Retry instead has to
+                                          // go through VoiceUseCase's own on-disk
+                                          // retry machinery for the SPECIFIC file this
+                                          // bubble's own `voiceFailedPath` names,
+                                          // gated on that rather than the generic
+                                          // canRetrySend (which would always say "no"
+                                          // here since content is null). Non-voice
+                                          // failures keep the pre-existing generic
+                                          // path: canRetrySend guards against offering
+                                          // a broken "Retry" on a media send that
+                                          // failed at the UPLOAD step (no url/file to
+                                          // resend) — see its own doc comment.
+                                          onRetry:
+                                              event.status !=
+                                                  BCEventStatus.error
+                                              ? null
+                                              : event.messageType == 'm.audio'
+                                              ? (voiceFailedPath(event) != null
+                                                    ? () => c.retryVoiceSend(
+                                                        _voice,
+                                                        event,
+                                                      )
+                                                    : null)
+                                              : (canRetrySend(event)
+                                                    ? () => c.retrySend(event)
+                                                    : null),
+                                          onReport: () => _reportMessage(event),
+                                          onViewProfile: () =>
+                                              _showProfile(event.senderId),
+                                          searchHighlight: c.searchMode
+                                              ? c.searchQuery
+                                              : null,
+                                          isImage: isImage,
+                                          imageUrl: imageUrl,
+                                          imageFile: imageFile,
+                                          autoLoadImage: AppState().boolOf(
+                                            'autoImages',
+                                          ),
+                                          showCaptions: AppState().boolOf(
+                                            'showCaptions',
+                                          ),
+                                          senderAvatarUrl:
+                                              _memberAvatars[event.senderId],
+                                          senderPresence:
+                                              _memberPresence[event.senderId],
+                                          // REQ-CHAT-056: every link in the message gets its
+                                          // own preview card, not just the first.
+                                          ogDataList:
+                                              AppState().boolOf('linkPreviews')
+                                              ? (c.ogCache[event.id] ??
+                                                    const [])
+                                              : const [],
+                                          resolveMxc: _backend.resolveMxc,
+                                          // REQ-EMOJI-005: toggleReaction adds the reaction on the
+                                          // first tap and redacts the user's own matching one on the
+                                          // second, instead of always sending a duplicate.
+                                          onReact: (r) =>
+                                              c.toggleReaction(event.id, r),
+                                          // REQ-CHAT-024: a failed voice bubble's temp
+                                          // id was never a real server event, so the
+                                          // generic _deleteMessage (which redacts by
+                                          // event id) would only fail — discard it
+                                          // (and its still-on-disk recording, if any)
+                                          // locally instead, via VoiceUseCase.
+                                          onDelete:
+                                              event.messageType == 'm.audio' &&
+                                                  event.status ==
+                                                      BCEventStatus.error
+                                              ? () => c.discardVoiceSend(
+                                                  _voice,
+                                                  event,
+                                                )
+                                              : () => _deleteMessage(event),
+                                          onReply: () => _startReply(event),
+                                          onReplyPrivate: () =>
+                                              _replyPrivate(event),
+                                          onEdit: () => _startEdit(event),
+                                          onForward: () => _forwardEvent(event),
+                                          onTranslate: () =>
+                                              _translateEvent(event),
+                                          onPin: () => _togglePin(event.id),
+                                          // REQ-CHAT-023: per-message pinned badge — see
+                                          // BCMessageBubble.isPinned's doc comment for
+                                          // why this didn't exist before.
+                                          isPinned: c.pinnedEventIds.contains(
+                                            event.id,
+                                          ),
+                                          threadReplyCount:
+                                              threadGroups[event.id]?.length ??
+                                              0,
+                                          onOpenThread: () =>
+                                              _openThread(event),
+                                          // Touch entry point into the selection mode that the
+                                          // app bar's button already toggles: long press stays
+                                          // with reactions, and selecting comes from the same
+                                          // sheet. The long-pressed message is pre-selected, so
+                                          // the mode opens on something rather than on an empty
+                                          // header.
+                                          onStartSelection: () {
+                                            if (!c.selectionMode) {
+                                              setState(() {
+                                                c.selectionMode = true;
+                                                c.selected.clear();
+                                              });
+                                            }
+                                            c.toggleSelection(event.id);
+                                            _focusNode.requestFocus();
+                                          },
+                                          lookupEvent: (id) {
+                                            for (final e in c.events) {
+                                              if (e.id == id) return e;
+                                            }
+                                            return null;
+                                          },
+                                          onReplyTap: _scrollToEvent,
+                                          // REQ-CHAT-039: a matrix.to permalink tapped
+                                          // inside a message, naming an event in this same
+                                          // room, jumps (with pagination if needed)
+                                          // instead of navigating — see
+                                          // BCMessageBubble.onJumpToEvent's own doc
+                                          // comment for why this has to be re-armable
+                                          // rather than routed through context.go().
+                                          onJumpToEvent: jumpToEvent,
+                                        );
+                                        final stickerSize = AppState().doubleOf(
+                                          'stickerSize',
+                                        );
+                                        final size = stickerSize > 0
+                                            ? stickerSize
+                                            : 100.0;
+                                        var messageWidget =
+                                            event.messageType == 'm.sticker'
+                                            ? ConstrainedBox(
+                                                constraints: BoxConstraints(
+                                                  maxWidth: size,
+                                                  maxHeight: size,
+                                                ),
+                                                child: bubble,
+                                              )
+                                            : bubble;
+                                        if (event.id == _highlightedId) {
+                                          messageWidget = Container(
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.primary
+                                                  .withValues(alpha: 0.15),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: messageWidget,
+                                          );
+                                        }
+                                        if (outgoing) {
+                                          messageWidget = Container(
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.surface,
+                                              borderRadius:
+                                                  BorderRadius.horizontal(
+                                                    left: Radius.circular(4),
+                                                  ),
+                                            ),
+                                            child: messageWidget,
+                                          );
+                                        }
+                                        if (showDayDivider) {
+                                          messageWidget = Container(
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme.primary
+                                                  .withValues(alpha: 0.05),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: messageWidget,
+                                          );
+                                        }
+                                        if (!outgoing && c.isEncrypted) {
+                                          messageWidget = Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              messageWidget,
+                                              Positioned(
+                                                top: -2,
+                                                left: 0,
+                                                child: Icon(
+                                                  Icons.lock_outline,
+                                                  size: 10,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                        }
+                                        // Keyed by event id, not by index: indices shift
+                                        // whenever a page is prepended, and a jump that
+                                        // resolved to the wrong row would be worse than one
+                                        // that did not resolve at all.
+                                        return KeyedSubtree(
+                                          key: _timelineRowKeys.putIfAbsent(
+                                            event.id,
+                                            GlobalKey.new,
+                                          ),
+                                          // B4: this timeline row is full width (a
+                                          // ListView gives each item a tight cross-axis
+                                          // constraint), so aligning the row's children by
+                                          // `outgoing` lands an outgoing bubble on the
+                                          // right edge and an incoming one on the left,
+                                          // instead of both floating in the middle of a
+                                          // centred row.
+                                          child: Column(
+                                            crossAxisAlignment: outgoing
+                                                ? CrossAxisAlignment.end
+                                                : CrossAxisAlignment.start,
+                                            children: [
+                                              if (showDayDivider)
+                                                _dayDivider(event),
+                                              if (showReadMarker)
+                                                Column(
+                                                  children: [
+                                                    // Same `_jumpToFirstUnreadFromMarker` action as the
+                                                    // already-keyboard-accessible InkWell pill just below
+                                                    // (a sibling, not a nested ancestor/descendant of it —
+                                                    // unlike the marked-unread pill's skipped case above,
+                                                    // there's no nested-focusable concern here).
+                                                    Semantics(
+                                                      button: true,
+                                                      label: l10n
+                                                          .chatViewReadUpToHereLabel,
+                                                      child: Material(
+                                                        type: MaterialType
+                                                            .transparency,
+                                                        child: InkWell(
+                                                          onTap:
+                                                              _jumpToFirstUnreadFromMarker,
+                                                          child: ExcludeSemantics(
+                                                            child: Tooltip(
+                                                              message: l10n
+                                                                  .chatViewReadUpToHereTooltip,
+                                                              child:
+                                                                  BCReadMarkerDivider(),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                    Center(
+                                                      child: Tooltip(
+                                                        message: l10n
+                                                            .chatViewJumpFirstUnreadFullTooltip,
+                                                        child: Material(
+                                                          color: theme
+                                                              .colorScheme
+                                                              .surfaceContainerHigh
+                                                              .withValues(
+                                                                alpha: 0.9,
+                                                              ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                14,
+                                                              ),
+                                                          child: InkWell(
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  14,
+                                                                ),
+                                                            onTap:
+                                                                _jumpToFirstUnreadFromMarker,
+                                                            child: Padding(
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        10,
+                                                                    vertical: 4,
+                                                                  ),
+                                                              child: Row(
+                                                                mainAxisSize:
+                                                                    MainAxisSize
+                                                                        .min,
+                                                                children: [
+                                                                  Icon(
+                                                                    Icons
+                                                                        .arrow_downward,
+                                                                    size: 14,
+                                                                    color: theme
+                                                                        .colorScheme
+                                                                        .primary,
+                                                                  ),
+                                                                  const SizedBox(
+                                                                    width: 4,
+                                                                  ),
+                                                                  Text(
+                                                                    // No count
+                                                                    // here: the
+                                                                    // unread
+                                                                    // number has
+                                                                    // ONE home on
+                                                                    // this screen,
+                                                                    // the app-bar
+                                                                    // subtitle's
+                                                                    // '· N unread'
+                                                                    // ([_subtitleSuffix]).
+                                                                    // This pill is a
+                                                                    // marker and a
+                                                                    // jump target,
+                                                                    // so it says
+                                                                    // where the
+                                                                    // boundary is,
+                                                                    // not how many
+                                                                    // messages sit
+                                                                    // above it.
+                                                                    l10n.chatViewNewMessageTooltip,
+                                                                    style: TextStyle(
+                                                                      fontSize:
+                                                                          11,
+                                                                      color: theme
+                                                                          .colorScheme
+                                                                          .primary,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .w600,
+                                                                    ),
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              _HoverReactionBar(
+                                                outgoing: outgoing,
+                                                reactingToBody:
+                                                    event.caption ?? event.body,
+                                                // REQ-EMOJI-005: toggleReaction adds the reaction on the
+                                                // first tap and redacts the user's own matching one on the
+                                                // second, instead of always sending a duplicate.
+                                                onReact: (r) =>
+                                                    c.toggleReaction(
+                                                      event.id,
+                                                      r,
+                                                    ),
+                                                onReply: () =>
+                                                    _startReply(event),
+                                                onReplyPrivate: () =>
+                                                    _replyPrivate(event),
+                                                onCopy: () {
+                                                  final body = event.body;
+                                                  if (body != null &&
+                                                      body.isNotEmpty) {
+                                                    Clipboard.setData(
+                                                      ClipboardData(text: body),
+                                                    );
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          l10n.chatViewMessageCopied,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  } else {
+                                                    Clipboard.setData(
+                                                      ClipboardData(
+                                                        text: permalinkFor(
+                                                          widget.roomId,
+                                                          event.id,
+                                                        ),
+                                                      ),
+                                                    );
+                                                    ScaffoldMessenger.of(
+                                                      context,
+                                                    ).showSnackBar(
+                                                      SnackBar(
+                                                        content: Text(
+                                                          l10n.chatViewPermalinkCopied,
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+                                                },
+                                                child: messageWidget,
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
+                                    ),
+                            ),
+                            // REQ-CHAT-040: the sticky-day label and the scroll-%
+                            // FAB are Positioned inside the list Stack, so without
+                            // a substrate they render directly over message bubbles
+                            // and the text merges into the bubble underneath.  The
+                            // panel below is painted first (i.e. behind the two
+                            // pills) and gives them a solid backdrop so neither the
+                            // "▲ N%" label nor the sticky day label ever overlaps
+                            // bubble content.
+                            if (_showScrollFab && _ctrl.events.isNotEmpty)
+                              Positioned(
+                                top: 6,
+                                left: 0,
+                                right: 0,
+                                child: Center(
+                                  child: Material(
+                                    color: theme
+                                        .colorScheme
+                                        .surfaceContainerLowest,
+                                    elevation: 2,
+                                    shadowColor: theme.colorScheme.shadow
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(18),
+                                    child: const SizedBox(
+                                      width: 220,
+                                      height: 52,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (_showScrollFab && _ctrl.events.isNotEmpty)
+                              Positioned(
+                                top: 8,
+                                left: 0,
+                                right: 0,
+                                child: Center(
+                                  child: Material(
+                                    color:
+                                        theme.colorScheme.surfaceContainerHigh,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Semantics(
+                                      button: true,
+                                      label: _stickyDayLabel(
+                                        _ctrl.events.first.originServerTs,
+                                      ),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(14),
+                                        onTap: () => _scrollToEvent(
+                                          _ctrl.events.first.id,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 4,
+                                          ),
+                                          child: Text(
+                                            _stickyDayLabel(
+                                              _ctrl.events.first.originServerTs,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                              fontWeight: FontWeight.w600,
+                                              letterSpacing: 0.2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (_showScrollFab)
+                              Positioned(
+                                top: 44,
+                                left: 0,
+                                right: 0,
+                                child: Center(
+                                  child: Material(
+                                    color: theme.colorScheme.inverseSurface,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: _jumpToLatest,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        child: Tooltip(
+                                          message: l10n
+                                              .chatViewUnreadMessagesBelowTooltip,
+                                          child: Text(
+                                            _scrollLabel,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onInverseSurface,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (c.typingUserIds.isNotEmpty)
+                        // REQ-THEME-040: same live-region reasoning as the app-bar
+                        // subtitle instance above — this text changes without the user
+                        // re-requesting it.
+                        Semantics(
+                          liveRegion: true,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            // REQ-CHAT-059: animated dots (BCTypingDots), same reasoning as
+                            // the app-bar subtitle instance above.
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    l10n.chatViewTypingIndicator(
+                                      _typingLabel(c.typingUserIds),
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ),
+                                BCTypingDots(
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (_mentionResults.isNotEmpty ||
+                          _emojiSuggestions.isNotEmpty)
+                        Container(
+                          height: 120,
+                          color: theme.colorScheme.surfaceContainerHigh,
+                          child: ListView(
+                            children: [
+                              if (_mentionResults.isNotEmpty)
+                                for (final m in _mentionResults)
+                                  // REQ-ROOM-012: same ListTile-per-row pattern this
+                                  // list always used, extended with a leading
+                                  // kind-specific icon and a trailing "Person"/"Room"/
+                                  // "Space"/"Everyone" pill (_mentionKindPill) — a
+                                  // room/space suggestion also shows its alias/id as a
+                                  // subtitle, since two rooms can share a display name.
+                                  ListTile(
+                                    dense: true,
+                                    leading: Icon(
+                                      _mentionKindIcon(m.kind),
+                                      size: 20,
+                                    ),
+                                    title: Text(
+                                      m.label,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    subtitle: m.sublabel != null
+                                        ? Text(
+                                            m.sublabel!,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                            ),
+                                          )
+                                        : null,
+                                    trailing: _mentionKindPill(theme, m.kind),
+                                    selected:
+                                        _mentionResults.indexOf(m) ==
+                                        _suggestionIndex,
+                                    onTap: () => _acceptSuggestion(m),
+                                  ),
+                              if (_emojiSuggestions.isNotEmpty)
+                                for (final e in _emojiSuggestions)
+                                  ListTile(
+                                    dense: true,
+                                    title: Text(
+                                      e,
+                                      style: const TextStyle(fontSize: 24),
+                                    ),
+                                    selected:
+                                        _emojiSuggestions.indexOf(e) ==
+                                        _suggestionIndex,
+                                    onTap: () => _acceptEmojiSuggestion(e),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      // REQ-CHAT-047: visible affordance for this room's pending
+                      // "send later" queue, with a way to cancel — otherwise a
+                      // scheduled send is invisible until it fires.
+                      AnimatedBuilder(
+                        animation: AppState().scheduledSend,
+                        builder: (context, _) {
+                          final scheduled = AppState().scheduledSend.forRoom(
+                            widget.roomId,
+                          );
+                          if (scheduled.isEmpty) return const SizedBox.shrink();
+                          // REQ-THEME-040: the pending count changes as messages are
+                          // scheduled/sent/cancelled without the user re-requesting it.
+                          return Semantics(
+                            liveRegion: true,
+                            child: Container(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.schedule_send_outlined,
+                                    size: 16,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.chatViewScheduledCount(
+                                        scheduled.length,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    // REQ-CHAT-047: opens a list of every scheduled message
+                                    // in this room, each individually cancellable — not
+                                    // just the most recent one.
+                                    onPressed: _showScheduledSendList,
+                                    child: Text(l10n.chatViewManage),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                      // REQ-CHAT-046/REQ-MISC-006: visible affordance (+ manual stop)
+                      // for this device's own active live-location share in this room —
+                      // same "otherwise it's invisible" rationale as the scheduled-send
+                      // banner above.
+                      AnimatedBuilder(
+                        animation: AppState().locationBeacon,
+                        builder: (context, _) {
+                          final active = AppState().locationBeacon.activeFor(
+                            widget.roomId,
+                          );
+                          if (active == null) return const SizedBox.shrink();
+                          final expires = active.expiresAt;
+                          final label = l10n.chatViewSharingLiveLocationEnds(
+                            '${expires.hour.toString().padLeft(2, '0')}:${expires.minute.toString().padLeft(2, '0')}',
+                          );
+                          return Container(
+                            color: theme.colorScheme.errorContainer,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on,
+                                  size: 16,
+                                  color: theme.colorScheme.onErrorContainer,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    label,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onErrorContainer,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _stopLiveLocationShare,
+                                  child: Text(l10n.chatViewLabelStopSharing),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                      if (c.replyTo != null)
+                        BCReplyBar(
+                          event: c.replyTo!,
+                          onCancel: _cancelReply,
+                          label: l10n.chatViewReplyingToLabel,
+                          resolveMxc: _backend.resolveMxc,
+                        ),
+                      if (c.editing != null)
+                        BCReplyBar(
+                          event: c.editing!,
+                          onCancel: _cancelEdit,
+                          label: l10n.chatViewEditingLabel,
+                          resolveMxc: _backend.resolveMxc,
+                        ),
+                      if (_textController.text.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 2,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _textController.text.startsWith('/')
+                                        ? l10n.chatViewSlashCommandsHint
+                                        : l10n.chatViewTypingEllipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    l10n.chatViewEnterToSendHint,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Tooltip(
+                                    message: l10n.chatViewDraftKeptTooltip,
+                                    child: Icon(
+                                      Icons.save_outlined,
+                                      size: 13,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: l10n.chatViewMessageLengthTooltip,
+                                    child: Text(
+                                      l10n.chatViewCharsCount(
+                                        _textController.text.length,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: _textController.text.length > 800
+                                            ? Colors.amber
+                                            : theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    l10n.backupWordCount(_composerWordCount),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                  if (_showScrollFab) ...[
+                                    const SizedBox(width: 6),
+                                    Tooltip(
+                                      message: l10n.chatViewJumpToLatestTooltip,
+                                      child: Semantics(
+                                        button: true,
+                                        label: l10n.chatViewJumpToLatestTooltip,
+                                        child: InkWell(
+                                          onTap: _jumpToLatest,
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 2,
+                                            ),
+                                            child: Icon(
+                                              Icons.keyboard_double_arrow_down,
+                                              size: 14,
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ],
-                                ),
-                              _HoverReactionBar(
-                                outgoing: outgoing,
-                                reactingToBody: event.caption ?? event.body,
-                                // REQ-EMOJI-005: toggleReaction adds the reaction on the
-                                // first tap and redacts the user's own matching one on the
-                                // second, instead of always sending a duplicate.
-                                onReact: (r) => c.toggleReaction(event.id, r),
-                                onReply: () => _startReply(event),
-                                onReplyPrivate: () => _replyPrivate(event),
-                                onCopy: () {
-                                  final body = event.body;
-                                  if (body != null && body.isNotEmpty) {
-                                    Clipboard.setData(ClipboardData(text: body));
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text(l10n.chatViewMessageCopied)),
-                                    );
-                                  } else {
-                                    Clipboard.setData(ClipboardData(
-                                      text: permalinkFor(widget.roomId, event.id),
-                                    ));
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text(l10n.chatViewPermalinkCopied)),
-                                    );
-                                  }
-                                },
-                                child: messageWidget,
+                                ],
                               ),
                             ],
                           ),
-                            );
-                        },
-                      ),
-                ),
-                if (_showScrollFab && _ctrl.events.isNotEmpty)
-                  Positioned(
-                    top: 8,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Material(
-                        color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.9),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Semantics(
-                          button: true,
-                          label: _stickyDayLabel(_ctrl.events.first.originServerTs),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () => _scrollToEvent(_ctrl.events.first.id),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                              child: Text(
-                                _stickyDayLabel(_ctrl.events.first.originServerTs),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.2,
+                        )
+                      else if (!c.selectionMode && !c.searchMode)
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (c.isEncrypted)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 18,
                                 ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.lock_outline,
+                                      size: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      l10n.encrypted,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (_isSending)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 2,
+                                ),
+                                child: Tooltip(
+                                  message: l10n.chatViewMessageBeingSentTooltip,
+                                  child: Text(
+                                    l10n.chatViewSendingEllipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (_uploading)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 2,
+                                ),
+                                child: Tooltip(
+                                  message:
+                                      l10n.chatViewAttachmentUploadingTooltip,
+                                  child: Text(
+                                    // REQ-CHAT-002/REQ-MEDIA-042: show progress through a
+                                    // multi-file batch instead of one static label.
+                                    _uploadTotal != null && _uploadTotal! > 1
+                                        ? l10n.chatViewUploadingProgress(
+                                            _uploadDone,
+                                            _uploadTotal!,
+                                          )
+                                        : l10n.chatViewUploadingEllipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            // The one line that survives in this block is the one that is
+                            // not a summary: it says why sending does nothing while the
+                            // user has left the room. Everything that stood beside it
+                            // counted messages ('N messages today', 'N in this room',
+                            // 'last activity') or repeated the keyboard shortcut, and
+                            // those belong to the room's own info sheet — in the feed
+                            // they were rows the conversation did not have.
+                            if (_isLeftRoom)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  l10n.chatViewLeftRoomRejoinToSendMessages,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ),
+
+                            // The 'another room has newer activity' row left with the rest
+                            // of the block: it was its fifth row, and the shortcut it
+                            // stands for (handled in the key handler) still works, so
+                            // nothing became unreachable.
+                          ],
+                        ),
+                      if (c.replyTo != null) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              l10n.chatViewReplyingEllipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontStyle: FontStyle.italic,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-                if (_showScrollFab)
-                  Positioned(
-                    top: 44,
-                    left: 0,
-                    right: 0,
-                    child: Center(
-                      child: Material(
-                        color: theme.colorScheme.inverseSurface,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: _jumpToLatest,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            child: Tooltip(
-                              message: l10n.chatViewUnreadMessagesBelowTooltip,
-                              child: Text(
-                                _scrollLabel,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onInverseSurface,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                      ],
+                      if (_textController.text.length > 1000)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 2,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              l10n.chatViewMessageVeryLong,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.amber,
+                                fontStyle: FontStyle.italic,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (c.typingUserIds.isNotEmpty)
-            // REQ-THEME-040: same live-region reasoning as the app-bar
-            // subtitle instance above — this text changes without the user
-            // re-requesting it.
-            Semantics(liveRegion: true, child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              // REQ-CHAT-059: animated dots (BCTypingDots), same reasoning as
-              // the app-bar subtitle instance above.
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      l10n.chatViewTypingIndicator(_typingLabel(c.typingUserIds)),
-                      style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic),
-                    ),
-                  ),
-                  BCTypingDots(style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic)),
-                ],
-              ),
-            )),
-          if (_mentionResults.isNotEmpty || _emojiSuggestions.isNotEmpty)
-            Container(
-              height: 120,
-              color: theme.colorScheme.surfaceContainerHigh,
-              child: ListView(
-                children: [
-                  if (_mentionResults.isNotEmpty)
-                    for (final m in _mentionResults)
-                      // REQ-ROOM-012: same ListTile-per-row pattern this
-                      // list always used, extended with a leading
-                      // kind-specific icon and a trailing "Person"/"Room"/
-                      // "Space"/"Everyone" pill (_mentionKindPill) — a
-                      // room/space suggestion also shows its alias/id as a
-                      // subtitle, since two rooms can share a display name.
-                      ListTile(dense: true,
-                        leading: Icon(_mentionKindIcon(m.kind), size: 20),
-                        title: Text(m.label, overflow: TextOverflow.ellipsis),
-                        subtitle: m.sublabel != null
-                            ? Text(m.sublabel!, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11))
-                            : null,
-                        trailing: _mentionKindPill(theme, m.kind),
-                        selected: _mentionResults.indexOf(m) == _suggestionIndex,
-                        onTap: () => _acceptSuggestion(m),
-                      ),
-                  if (_emojiSuggestions.isNotEmpty)
-                    for (final e in _emojiSuggestions)
-                      ListTile(dense: true, title: Text(e, style: const TextStyle(fontSize: 24)),
-                        selected: _emojiSuggestions.indexOf(e) == _suggestionIndex,
-                        onTap: () => _acceptEmojiSuggestion(e),
-                      ),
-                ],
-              ),
-            ),
-          // REQ-CHAT-047: visible affordance for this room's pending
-          // "send later" queue, with a way to cancel — otherwise a
-          // scheduled send is invisible until it fires.
-          AnimatedBuilder(
-            animation: AppState().scheduledSend,
-            builder: (context, _) {
-              final scheduled = AppState().scheduledSend.forRoom(widget.roomId);
-              if (scheduled.isEmpty) return const SizedBox.shrink();
-              // REQ-THEME-040: the pending count changes as messages are
-              // scheduled/sent/cancelled without the user re-requesting it.
-              return Semantics(liveRegion: true, child: Container(
-                color: theme.colorScheme.surfaceContainerHighest,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(children: [
-                  Icon(Icons.schedule_send_outlined, size: 16, color: theme.colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.chatViewScheduledCount(scheduled.length),
-                      style: TextStyle(fontSize: 12, color: theme.colorScheme.primary),
-                    ),
-                  ),
-                  TextButton(
-                    // REQ-CHAT-047: opens a list of every scheduled message
-                    // in this room, each individually cancellable — not
-                    // just the most recent one.
-                    onPressed: _showScheduledSendList,
-                    child: Text(l10n.chatViewManage),
-                  ),
-                ]),
-              ));
-            },
-          ),
-          // REQ-CHAT-046/REQ-MISC-006: visible affordance (+ manual stop)
-          // for this device's own active live-location share in this room —
-          // same "otherwise it's invisible" rationale as the scheduled-send
-          // banner above.
-          AnimatedBuilder(
-            animation: AppState().locationBeacon,
-            builder: (context, _) {
-              final active = AppState().locationBeacon.activeFor(widget.roomId);
-              if (active == null) return const SizedBox.shrink();
-              final expires = active.expiresAt;
-              final label = l10n.chatViewSharingLiveLocationEnds(
-                '${expires.hour.toString().padLeft(2, '0')}:${expires.minute.toString().padLeft(2, '0')}',
-              );
-              return Container(
-                color: theme.colorScheme.errorContainer,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                child: Row(children: [
-                  Icon(Icons.location_on, size: 16, color: theme.colorScheme.onErrorContainer),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(label, style: TextStyle(fontSize: 12, color: theme.colorScheme.onErrorContainer)),
-                  ),
-                  TextButton(
-                    onPressed: _stopLiveLocationShare,
-                    child: Text(l10n.chatViewLabelStopSharing),
-                  ),
-                ]),
-              );
-            },
-          ),
-          if (c.replyTo != null)
-            BCReplyBar(
-              event: c.replyTo!,
-              onCancel: _cancelReply,
-              label: l10n.chatViewReplyingToLabel,
-              resolveMxc: _backend.resolveMxc,
-            ),
-          if (c.editing != null)
-            BCReplyBar(
-              event: c.editing!,
-              onCancel: _cancelEdit,
-              label: l10n.chatViewEditingLabel,
-              resolveMxc: _backend.resolveMxc,
-            ),
-          if (_textController.text.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _textController.text.startsWith('/')
-                            ? l10n.chatViewSlashCommandsHint
-                            : l10n.chatViewTypingEllipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.chatViewEnterToSendHint,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Tooltip(
-                        message: l10n.chatViewDraftKeptTooltip,
-                        child: Icon(Icons.save_outlined, size: 13,
-                          color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: l10n.chatViewMessageLengthTooltip,
-                        child: Text(
-                          l10n.chatViewCharsCount(_textController.text.length),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: _textController.text.length > 800
-                                ? Colors.amber
-                                : theme.colorScheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
+                      if (_textController.text.length >= 4000)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 2,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              l10n.chatViewCharacterLimitReached,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.amber,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        l10n.backupWordCount(_composerWordCount),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                      if (_showScrollFab) ...[
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: l10n.chatViewJumpToLatestTooltip,
-                          child: Semantics(
-                            button: true,
-                            label: l10n.chatViewJumpToLatestTooltip,
-                            child: InkWell(
-                              onTap: _jumpToLatest,
-                              borderRadius: BorderRadius.circular(6),
+                      // The banner may only appear once this room has synced at least
+                      // once. Before the first successful sync the room simply has not
+                      // connected yet — the initial sync window — and `_syncOnline` starts
+                      // false, so an ungated check printed "Sending disabled · offline" at
+                      // ~+2s and hid it again at ~+27s when the first sync landed, with the
+                      // network never down. `_lastSyncAt` is set by the first sync, so it
+                      // is exactly the "we have been online at least once" gate.
+                      // REQ-CHAT-040: sync-status text floats in the FAB column
+                      // over the bottom of the message list, so without a
+                      // substrate it renders directly over message bubbles.
+                      // The Material below gives it a solid backdrop.
+                      if (!_syncOnline && !_ctrl.loading && _lastSyncAt != null)
+                        // REQ-THEME-040: sync status flips between this and the
+                        // "synced" line below without the user re-requesting it.
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Material(
+                            color: theme.colorScheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Semantics(
+                              liveRegion: true,
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                child: Icon(Icons.keyboard_double_arrow_down,
-                                  size: 14,
-                                  color: theme.colorScheme.onSurfaceVariant),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Tooltip(
+                                    message: l10n.chatViewNoSyncActivityTooltip,
+                                    child: Text(
+                                      l10n.chatViewSendingDisabledOffline,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                        fontStyle: FontStyle.italic,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            )
-          else if (!c.selectionMode && !c.searchMode)
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (c.isEncrypted)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.lock_outline, size: 12,
-                          color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(width: 4),
-                        Text(l10n.encrypted,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic,
+                      if (_syncOnline && _lastSyncAt != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Material(
+                            color: theme.colorScheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(12),
+                            child:
+                                // REQ-THEME-040: same live-region reasoning as the
+                                // offline line above.
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        l10n.chatViewSyncedJustNow,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                          fontStyle: FontStyle.italic,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                if (_isSending)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                    child: Tooltip(
-                      message: l10n.chatViewMessageBeingSentTooltip,
-                      child: Text(
-                        l10n.chatViewSendingEllipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
+                      if (_joiningRoom)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 2,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              l10n.chatViewRejoiningRoomEllipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_isRecording)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 2,
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Tooltip(
+                              message:
+                                  l10n.chatViewRecordingVoiceMessageTooltip,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.error,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    // REQ-CHAT-008: the mic control is now a genuine
+                                    // hold-and-release gesture (chat_input.dart's
+                                    // GestureDetector.onLongPressStart/onLongPressEnd),
+                                    // not tap-to-stop, so this status line's own wording
+                                    // has to match or it actively misleads the user
+                                    // mid-recording.
+                                    l10n.chatViewRecordingStatus(
+                                      _recordingLabel,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.colorScheme.error,
+                                      fontStyle: FontStyle.italic,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_pendingImage != null)
+                        BCPendingAttachmentBar(
+                          bytes: _pendingImage!.bytes,
+                          filename: _pendingImage!.filename,
+                          onCancel: _cancelPendingImage,
+                          onEdit: _editPendingImage,
+                        ),
+                      if (_pendingFiles.isNotEmpty)
+                        BCPendingFilesBar(
+                          files: [
+                            for (final att in _pendingFiles)
+                              BCPendingFileInfo(
+                                filename: att.filename,
+                                size: att.bytes.length,
+                                msgtype: att.msgtype,
+                              ),
+                          ],
+                          onRemove: _removePendingFile,
+                        ),
+                      if (c.selfDestructTimer != null)
+                        BCSelfDestructBar(
+                          duration: c.selfDestructTimer!,
+                          onCancel: () => c.setSelfDestructTimer(null),
+                        ),
+                      KeyboardCappedComposer(
+                        keyboardInset: keyboardInset,
+                        screenHeight: screenHeight,
+                        child: _withComposerFocusRing(
+                          _isLeftRoom
+                              ? Tooltip(
+                                  message:
+                                      l10n.chatViewLeftRoomRejoinToSendTooltip,
+                                  child: AbsorbPointer(child: composer),
+                                )
+                              : c.replyTo != null
+                              ? Tooltip(
+                                  message: l10n.chatViewReplyComposerTooltip,
+                                  child: composer,
+                                )
+                              : _textController.text.isEmpty
+                              ? Tooltip(
+                                  message: l10n.chatViewTypeMessageTooltip,
+                                  child: composer,
+                                )
+                              : Tooltip(
+                                  message: l10n.chatViewSendMessageTooltip,
+                                  child: composer,
+                                ),
                         ),
                       ),
-                    ),
-                  ),
-                if (_uploading)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                    child: Tooltip(
-                      message: l10n.chatViewAttachmentUploadingTooltip,
-                      child: Text(
-                        // REQ-CHAT-002/REQ-MEDIA-042: show progress through a
-                        // multi-file batch instead of one static label.
-                        _uploadTotal != null && _uploadTotal! > 1
-                            ? l10n.chatViewUploadingProgress(_uploadDone, _uploadTotal!)
-                            : l10n.chatViewUploadingEllipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
+                      if (_showScrollFab)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                          child: Text(
+                            l10n.chatViewScrollDownForNewer,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-                // The one line that survives in this block is the one that is
-                // not a summary: it says why sending does nothing while the
-                // user has left the room. Everything that stood beside it
-                // counted messages ('N messages today', 'N in this room',
-                // 'last activity') or repeated the keyboard shortcut, and
-                // those belong to the room's own info sheet — in the feed
-                // they were rows the conversation did not have.
-                if (_isLeftRoom)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                    child: Text(
-                      l10n.chatViewLeftRoomRejoinToSendMessages,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
-
-                // The 'another room has newer activity' row left with the rest
-                // of the block: it was its fifth row, and the shortcut it
-                // stands for (handled in the key handler) still works, so
-                // nothing became unreachable.
-
-              ],
-            ),
-          if (c.replyTo != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.chatViewReplyingEllipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (_textController.text.length > 1000)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.chatViewMessageVeryLong,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.amber,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            ),
-          if (_textController.text.length >= 4000)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.chatViewCharacterLimitReached,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.amber,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            ),
-          if (!_syncOnline && !_ctrl.loading)
-            // REQ-THEME-040: sync status flips between this and the
-            // "synced" line below without the user re-requesting it.
-            Semantics(liveRegion: true, child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Tooltip(
-                  message: l10n.chatViewNoSyncActivityTooltip,
-                  child: Text(
-                    l10n.chatViewSendingDisabledOffline,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ),
-            )),
-          if (_syncOnline && _lastSyncAt != null)
-            // REQ-THEME-040: same live-region reasoning as the offline
-            // line above.
-            Semantics(liveRegion: true, child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.chatViewSyncedJustNow,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            )),
-          if (_joiningRoom)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  l10n.chatViewRejoiningRoomEllipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-            ),
-          if (_isRecording)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Tooltip(
-                  message: l10n.chatViewRecordingVoiceMessageTooltip,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.error,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        // REQ-CHAT-008: the mic control is now a genuine
-                        // hold-and-release gesture (chat_input.dart's
-                        // GestureDetector.onLongPressStart/onLongPressEnd),
-                        // not tap-to-stop, so this status line's own wording
-                        // has to match or it actively misleads the user
-                        // mid-recording.
-                        l10n.chatViewRecordingStatus(_recordingLabel),
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: theme.colorScheme.error,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
                     ],
                   ),
                 ),
               ),
             ),
-          if (_pendingImage != null)
-            BCPendingAttachmentBar(
-              bytes: _pendingImage!.bytes,
-              filename: _pendingImage!.filename,
-              onCancel: _cancelPendingImage,
-              onEdit: _editPendingImage,
-            ),
-          if (_pendingFiles.isNotEmpty)
-            BCPendingFilesBar(
-              files: [
-                for (final att in _pendingFiles)
-                  BCPendingFileInfo(filename: att.filename, size: att.bytes.length, msgtype: att.msgtype),
-              ],
-              onRemove: _removePendingFile,
-            ),
-          if (c.selfDestructTimer != null)
-            BCSelfDestructBar(
-              duration: c.selfDestructTimer!,
-              onCancel: () => c.setSelfDestructTimer(null),
-            ),
-          KeyboardCappedComposer(
-            keyboardInset: keyboardInset,
-            screenHeight: screenHeight,
-            child: _withComposerFocusRing(
-              _isLeftRoom
-                  ? Tooltip(message: l10n.chatViewLeftRoomRejoinToSendTooltip, child: AbsorbPointer(child: composer))
-                  : c.replyTo != null
-                      ? Tooltip(message: l10n.chatViewReplyComposerTooltip, child: composer)
-                      : _textController.text.isEmpty
-                          ? Tooltip(message: l10n.chatViewTypeMessageTooltip, child: composer)
-                          : Tooltip(message: l10n.chatViewSendMessageTooltip, child: composer),
-            ),
           ),
-          if (_showScrollFab)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text(
-                l10n.chatViewScrollDownForNewer,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ),
-        ],
-          ),
+          // REQ-PLAT-030: this bar is a plain `Material`, not the real
+          // `BottomNavigationBar`/`NavigationBar` widgets — Scaffold only
+          // auto-inset those (and hands this slot's `bottomNavigationBar`
+          // child the full, un-stripped bottom `MediaQueryData.padding`
+          // deliberately, expecting the child to self-pad, exactly the
+          // pattern Scaffold's own `persistentFooterButtons` uses
+          // internally via `SafeArea(top: false, ...)`). Without this it
+          // sat flush against the very bottom edge of the screen, right
+          // where a 3-button nav bar lives (#2144).
+          bottomNavigationBar: c.pinnedEventIds.isNotEmpty
+              ? SafeArea(
+                  top: false,
+                  child: Material(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    child: Tooltip(
+                      message: l10n.chatViewViewPinnedMessagesTooltip,
+                      child: InkWell(
+                        onTap: _showPinnedMessages,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.push_pin, size: 16),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  l10n.chatViewPinnedMessagesCount(
+                                    c.pinnedEventIds.length,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right, size: 16),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
+          floatingActionButton: _showScrollFab && _textController.text.isEmpty
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_hasUnread)
+                      FloatingActionButton.small(
+                        heroTag: 'jump-unread',
+                        tooltip: l10n.chatViewShortcutFirstUnread,
+                        onPressed: _jumpToFirstUnread,
+                        child: const Icon(Icons.arrow_upward),
+                      ),
+                    if (mediaTotal > 0) ...[
+                      const SizedBox(height: 8),
+                      FloatingActionButton.small(
+                        heroTag: 'jump-media',
+                        tooltip: l10n.chatViewMediaJumpTooltipCompact(
+                          _mediaBreakdown(media),
+                        ),
+                        onPressed: _jumpToNewestMedia,
+                        child: const Icon(Icons.photo_outlined),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        FloatingActionButton.extended(
+                          heroTag: 'scroll-bottom',
+                          tooltip: _newestTooltip,
+                          onPressed: _jumpToLatest,
+                          icon: const Icon(Icons.arrow_downward),
+                          label: Text(l10n.chatViewNewestCtrlEndLabel),
+                        ),
+                        if (_newBelow)
+                          Positioned(
+                            top: -8,
+                            right: -8,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.error,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                l10n.chatViewNewBadge,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                )
+              : null,
         ),
       ),
-      ),
-      ),
-      // REQ-PLAT-030: this bar is a plain `Material`, not the real
-      // `BottomNavigationBar`/`NavigationBar` widgets — Scaffold only
-      // auto-inset those (and hands this slot's `bottomNavigationBar`
-      // child the full, un-stripped bottom `MediaQueryData.padding`
-      // deliberately, expecting the child to self-pad, exactly the
-      // pattern Scaffold's own `persistentFooterButtons` uses
-      // internally via `SafeArea(top: false, ...)`). Without this it
-      // sat flush against the very bottom edge of the screen, right
-      // where a 3-button nav bar lives (#2144).
-      bottomNavigationBar: c.pinnedEventIds.isNotEmpty
-          ? SafeArea(
-              top: false,
-              child: Material(
-              color: theme.colorScheme.surfaceContainerHighest,
-              child: Tooltip(
-                message: l10n.chatViewViewPinnedMessagesTooltip,
-                child: InkWell(
-                  onTap: _showPinnedMessages,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(children: [
-                      const Icon(Icons.push_pin, size: 16),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(l10n.chatViewPinnedMessagesCount(c.pinnedEventIds.length), overflow: TextOverflow.ellipsis)),
-                      const Icon(Icons.chevron_right, size: 16),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
-            )
-          : null,
-      floatingActionButton: _showScrollFab && _textController.text.isEmpty
-          ? Column(mainAxisSize: MainAxisSize.min, children: [
-              if (_hasUnread)
-                FloatingActionButton.small(
-                  heroTag: 'jump-unread',
-                  tooltip: l10n.chatViewShortcutFirstUnread,
-                  onPressed: _jumpToFirstUnread,
-                  child: const Icon(Icons.arrow_upward),
-                ),
-              if (mediaTotal > 0) ...[
-                const SizedBox(height: 8),
-                FloatingActionButton.small(
-                  heroTag: 'jump-media',
-                  tooltip: l10n.chatViewMediaJumpTooltipCompact(_mediaBreakdown(media)),
-                  onPressed: _jumpToNewestMedia,
-                  child: const Icon(Icons.photo_outlined),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  FloatingActionButton.extended(
-                    heroTag: 'scroll-bottom',
-                    tooltip: _newestTooltip,
-                    onPressed: _jumpToLatest,
-                    icon: const Icon(Icons.arrow_downward),
-                    label: Text(l10n.chatViewNewestCtrlEndLabel),
-                  ),
-                  if (_newBelow)
-                    Positioned(
-                      top: -8,
-                      right: -8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.error,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(l10n.chatViewNewBadge,
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                ],
-              ),
-            ])
-          : null,
-      ),
-      ),
     );
+    return _orderedTabCycle(room);
   }
+
+  /// The room is its own, ordered Tab cycle.
+  ///
+  /// The app's ambient traversal policy is
+  /// `ReadingOrderTraversalPolicy`, which sorts focusable nodes by their
+  /// geometry alone and ignores a `FocusTraversalOrder` entirely. Under it
+  /// the composer's field sat wherever the geometry put it — last on this
+  /// screen, behind every header control and every focusable timeline row —
+  /// so a Tab walk into the room never reached it. `OrderedTraversalPolicy`
+  /// is the policy that honours the order the composer's field declares in
+  /// widgets/chat_input.dart, putting it first among this room's Tab stops.
+  Widget _orderedTabCycle(Widget room) =>
+      FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: room);
 }
 
 /// Shared user profile bottom sheet — loads display name + avatar from the
@@ -6863,7 +8895,11 @@ class _ProfileSheet extends StatefulWidget {
   final BareChatBackend backend;
   final String roomId;
   final String userId;
-  const _ProfileSheet({required this.backend, required this.roomId, required this.userId});
+  const _ProfileSheet({
+    required this.backend,
+    required this.roomId,
+    required this.userId,
+  });
 
   @override
   State<_ProfileSheet> createState() => _ProfileSheetState();
@@ -6884,14 +8920,19 @@ class _ProfileSheetState extends State<_ProfileSheet> {
       if (!mounted) return;
       BCUser? found;
       for (final m in members) {
-        if (m.userId == widget.userId) { found = m; break; }
+        if (m.userId == widget.userId) {
+          found = m;
+          break;
+        }
       }
       setState(() => _member = found);
     } catch (e) {
       // Best-effort profile-sheet load; a failure just leaves the sheet
       // showing the userId fallback instead of the display name/avatar, but
       // leave a trace for debugging a profile sheet that never fills in.
-      debugPrint('ChatView: loading profile for ${widget.userId} in room ${widget.roomId} failed: $e');
+      debugPrint(
+        'ChatView: loading profile for ${widget.userId} in room ${widget.roomId} failed: $e',
+      );
     }
   }
 
@@ -6902,62 +8943,112 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          BCAvatar(radius: 32, avatarUrl: m?.avatarUrl, name: m?.displayName ?? widget.userId),
-          const SizedBox(height: 8),
-          Text(m?.displayName ?? widget.userId, style: Theme.of(context).textTheme.titleLarge),
-          Text(widget.userId, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
-          const SizedBox(height: 16),
-          ListTile(leading: const Icon(Icons.copy), title: Text(l10n.memberListCopyUserId),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: widget.userId));
-              Navigator.pop(context);
-            }),
-          ListTile(leading: const Icon(Icons.forum), title: Text(l10n.chatViewDirectMessage),
-            onTap: () async {
-              final dmId = await widget.backend.createRoom(isDm: true, inviteUserIds: [widget.userId]);
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              if (dmId != null) context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
-            }),
-          // REQ-PLAT-014 / FC #715: export this Matrix contact to the OS
-          // address book. Desktop-only — Linux (GNOME Contacts etc.) and
-          // macOS (Contacts.app) both have a standard .vcf handler; that's
-          // not something meaningfully exercised/expected on mobile here.
-          if (!kIsWeb && (Platform.isLinux || Platform.isMacOS || Platform.isWindows))
-            ListTile(leading: const Icon(Icons.contact_page_outlined), title: Text(l10n.chatViewSaveToContacts),
-              onTap: () async {
-                final navigator = Navigator.of(context);
-                final messenger = ScaffoldMessenger.of(context);
-                final ok = await exportUserToContacts(userId: widget.userId, displayName: m?.displayName);
-                if (!context.mounted) return;
-                navigator.pop();
-                messenger.showSnackBar(SnackBar(content: Text(
-                  ok ? l10n.chatViewOpeningContactCard : l10n.chatViewCouldNotExportContact,
-                )));
-              }),
-          if (m?.membership == 'join' || m?.membership == null)
-            ListTile(leading: const Icon(Icons.block), title: Text(l10n.memberListKick),
-              onTap: () async {
-                final ok = await confirmDialog(context,
-                  title: l10n.chatViewKickUserTitle,
-                  message: l10n.chatViewRemoveFromRoomMessage(m?.displayName ?? widget.userId),
-                  confirmLabel: l10n.memberListKick, destructive: true);
-                if (!ok || !context.mounted) return;
-                final messenger = ScaffoldMessenger.of(context);
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BCAvatar(
+              radius: 32,
+              avatarUrl: m?.avatarUrl,
+              name: m?.displayName ?? widget.userId,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              m?.displayName ?? widget.userId,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Text(
+              widget.userId,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(Icons.copy),
+              title: Text(l10n.memberListCopyUserId),
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: widget.userId));
                 Navigator.pop(context);
-                try {
-                  await widget.backend.kickUser(widget.roomId, widget.userId);
-                } catch (e) {
-                  // This sheet is already dismissed by the time the kick
-                  // round trip fails, so without this the user has no way to
-                  // learn the member is still in the room short of
-                  // re-checking the member list.
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.forum),
+              title: Text(l10n.chatViewDirectMessage),
+              onTap: () async {
+                final dmId = await widget.backend.createRoom(
+                  isDm: true,
+                  inviteUserIds: [widget.userId],
+                );
+                if (!context.mounted) return;
+                Navigator.pop(context);
+                if (dmId != null)
+                  context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
+              },
+            ),
+            // REQ-PLAT-014 / FC #715: export this Matrix contact to the OS
+            // address book. Desktop-only — Linux (GNOME Contacts etc.) and
+            // macOS (Contacts.app) both have a standard .vcf handler; that's
+            // not something meaningfully exercised/expected on mobile here.
+            if (!kIsWeb &&
+                (Platform.isLinux || Platform.isMacOS || Platform.isWindows))
+              ListTile(
+                leading: const Icon(Icons.contact_page_outlined),
+                title: Text(l10n.chatViewSaveToContacts),
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final ok = await exportUserToContacts(
+                    userId: widget.userId,
+                    displayName: m?.displayName,
+                  );
+                  if (!context.mounted) return;
+                  navigator.pop();
                   messenger.showSnackBar(
-                      SnackBar(content: Text('${l10n.memberListFailedToKick}: $e')));
-                }
-              }),
-        ]),
+                    SnackBar(
+                      content: Text(
+                        ok
+                            ? l10n.chatViewOpeningContactCard
+                            : l10n.chatViewCouldNotExportContact,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            if (m?.membership == 'join' || m?.membership == null)
+              ListTile(
+                leading: const Icon(Icons.block),
+                title: Text(l10n.memberListKick),
+                onTap: () async {
+                  final ok = await confirmDialog(
+                    context,
+                    title: l10n.chatViewKickUserTitle,
+                    message: l10n.chatViewRemoveFromRoomMessage(
+                      m?.displayName ?? widget.userId,
+                    ),
+                    confirmLabel: l10n.memberListKick,
+                    destructive: true,
+                  );
+                  if (!ok || !context.mounted) return;
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(context);
+                  try {
+                    await widget.backend.kickUser(widget.roomId, widget.userId);
+                  } catch (e) {
+                    // This sheet is already dismissed by the time the kick
+                    // round trip fails, so without this the user has no way to
+                    // learn the member is still in the room short of
+                    // re-checking the member list.
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text('${l10n.memberListFailedToKick}: $e'),
+                      ),
+                    );
+                  }
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -6984,7 +9075,11 @@ class _ForwardRoomPickerState extends State<_ForwardRoomPicker> {
   int _highlightedIndex = -1;
 
   @override
-  void dispose() { _ctrl.dispose(); _focusNode.dispose(); super.dispose(); }
+  void dispose() {
+    _ctrl.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   void _select(BCRoom room) => Navigator.pop(context, room);
 
@@ -6992,9 +9087,13 @@ class _ForwardRoomPickerState extends State<_ForwardRoomPicker> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final q = _query.toLowerCase();
-    final filtered = widget.rooms.where((r) =>
-        (r.name?.toLowerCase().contains(q) ?? false) ||
-        r.id.toLowerCase().contains(q)).toList();
+    final filtered = widget.rooms
+        .where(
+          (r) =>
+              (r.name?.toLowerCase().contains(q) ?? false) ||
+              r.id.toLowerCase().contains(q),
+        )
+        .toList();
     final clampedHighlight = filtered.isEmpty
         ? -1
         : _highlightedIndex.clamp(0, filtered.length - 1);
@@ -7002,66 +9101,93 @@ class _ForwardRoomPickerState extends State<_ForwardRoomPicker> {
       title: Text(l10n.chatViewForwardToTitle),
       content: SizedBox(
         width: 320,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Focus(
-            // REQ-PLAT-056: see chat_input.dart's composer
-            // `Focus(includeSemantics: false, ...)` for why — this wrapper
-            // only routes Tab/Shift+Tab to the room list below and must not
-            // add its own redundant focusable node above this dialog's
-            // search TextField.
-            includeSemantics: false,
-            onKeyEvent: (node, event) {
-              final action = searchTabAction(
-                isTabKeyDown: event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.tab,
-                hasMatches: filtered.isNotEmpty,
-                shiftPressed: HardwareKeyboard.instance.isShiftPressed,
-              );
-              switch (action) {
-                case SearchTabAction.ignore:
-                  return KeyEventResult.ignored;
-                case SearchTabAction.next:
-                  setState(() => _highlightedIndex =
-                      _highlightedIndex < 0 ? 0 : (_highlightedIndex + 1) % filtered.length);
-                  return KeyEventResult.handled;
-                case SearchTabAction.previous:
-                  setState(() => _highlightedIndex = _highlightedIndex < 0
-                      ? filtered.length - 1
-                      : (_highlightedIndex - 1 + filtered.length) % filtered.length);
-                  return KeyEventResult.handled;
-              }
-            },
-            child: TextField(
-              controller: _ctrl,
-              focusNode: _focusNode,
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.shareTargetSearchRoomsHint, prefixIcon: const Icon(Icons.search, size: 20), isDense: true),
-              onChanged: (v) => setState(() {
-                _query = v;
-                _highlightedIndex = -1;
-              }),
-              // Enter selects the currently Tab-highlighted result, so the
-              // keyboard-only path Tab just enabled has a way to commit too.
-              onSubmitted: (_) {
-                if (clampedHighlight >= 0 && clampedHighlight < filtered.length) {
-                  _select(filtered[clampedHighlight]);
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Focus(
+              // REQ-PLAT-056: see chat_input.dart's composer
+              // `Focus(includeSemantics: false, ...)` for why — this wrapper
+              // only routes Tab/Shift+Tab to the room list below and must not
+              // add its own redundant focusable node above this dialog's
+              // search TextField.
+              includeSemantics: false,
+              onKeyEvent: (node, event) {
+                final action = searchTabAction(
+                  isTabKeyDown:
+                      event is KeyDownEvent &&
+                      event.logicalKey == LogicalKeyboardKey.tab,
+                  hasMatches: filtered.isNotEmpty,
+                  shiftPressed: HardwareKeyboard.instance.isShiftPressed,
+                );
+                switch (action) {
+                  case SearchTabAction.ignore:
+                    return KeyEventResult.ignored;
+                  case SearchTabAction.next:
+                    setState(
+                      () => _highlightedIndex = _highlightedIndex < 0
+                          ? 0
+                          : (_highlightedIndex + 1) % filtered.length,
+                    );
+                    return KeyEventResult.handled;
+                  case SearchTabAction.previous:
+                    setState(
+                      () => _highlightedIndex = _highlightedIndex < 0
+                          ? filtered.length - 1
+                          : (_highlightedIndex - 1 + filtered.length) %
+                                filtered.length,
+                    );
+                    return KeyEventResult.handled;
                 }
               },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Flexible(
-            child: ListView(shrinkWrap: true, children: [
-              for (final (index, r) in filtered.indexed)
-                ListTile(
-                  dense: true,
-                  selected: index == clampedHighlight,
-                  leading: BCAvatar(radius: 16, avatarUrl: r.avatarUrl, name: r.name),
-                  title: Text(r.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => _select(r),
+              child: TextField(
+                controller: _ctrl,
+                focusNode: _focusNode,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: l10n.shareTargetSearchRoomsHint,
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
                 ),
-            ]),
-          ),
-        ]),
+                onChanged: (v) => setState(() {
+                  _query = v;
+                  _highlightedIndex = -1;
+                }),
+                // Enter selects the currently Tab-highlighted result, so the
+                // keyboard-only path Tab just enabled has a way to commit too.
+                onSubmitted: (_) {
+                  if (clampedHighlight >= 0 &&
+                      clampedHighlight < filtered.length) {
+                    _select(filtered[clampedHighlight]);
+                  }
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final (index, r) in filtered.indexed)
+                    ListTile(
+                      dense: true,
+                      selected: index == clampedHighlight,
+                      leading: BCAvatar(
+                        radius: 16,
+                        avatarUrl: r.avatarUrl,
+                        name: r.name,
+                      ),
+                      title: Text(
+                        r.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onTap: () => _select(r),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -7097,6 +9223,7 @@ class _HoverReactionBar extends StatefulWidget {
 
 class _HoverReactionBarState extends State<_HoverReactionBar> {
   bool _hover = false;
+
   /// Fallback defaults for this hover bar's row — see [_quick]
   /// (REQ-EMOJI-001).
   static const _quickFallback = ['👍', '❤️', '😂', '😮', '🙏'];
@@ -7106,7 +9233,10 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
   /// ranking as the reaction picker/quick-reactions row, so the desktop
   /// hover bar isn't a fourth independent hardcoded list.
   List<String> get _quick => withContextualReactions(
-      widget.reactingToBody, AppState().frequentReactions(_quickFallback, take: 5), take: 5);
+    widget.reactingToBody,
+    AppState().frequentReactions(_quickFallback, take: 5),
+    take: 5,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -7129,74 +9259,97 @@ class _HoverReactionBarState extends State<_HoverReactionBar> {
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(16),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6)],
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.2),
+                      blurRadius: 6,
+                    ),
+                  ],
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (final e in _quick)
-                    Semantics(
-                      button: true,
-                      label: 'React with $e',
-                      child: InkWell(
-                        onTap: () => widget.onReact(e),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                          child: Text(e, style: const TextStyle(fontSize: 18)),
-                        ),
-                      ),
-                    ),
-                  if (widget.onReply != null) ...[
-                    const SizedBox(width: 2),
-                    Tooltip(
-                      message: L10n.of(context).reply,
-                      child: Semantics(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final e in _quick)
+                      Semantics(
                         button: true,
-                        label: L10n.of(context).reply,
+                        label: L10n.of(context).chatViewReactWithLabel(e),
                         child: InkWell(
-                          onTap: widget.onReply,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                            child: Icon(Icons.reply, size: 16),
+                          onTap: () => widget.onReact(e),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 3,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              e,
+                              style: const TextStyle(fontSize: 18),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                  if (widget.onReplyPrivate != null) ...[
-                    const SizedBox(width: 2),
-                    Tooltip(
-                      message: L10n.of(context).chatViewReplyPrivatelyTooltip,
-                      child: Semantics(
-                        button: true,
-                        label: L10n.of(context).chatViewReplyPrivatelyTooltip,
-                        child: InkWell(
-                          onTap: widget.onReplyPrivate,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                            child: Icon(Icons.forum, size: 16),
+                    if (widget.onReply != null) ...[
+                      const SizedBox(width: 2),
+                      Tooltip(
+                        message: L10n.of(context).reply,
+                        child: Semantics(
+                          button: true,
+                          label: L10n.of(context).reply,
+                          child: InkWell(
+                            onTap: widget.onReply,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 2,
+                              ),
+                              child: Icon(Icons.reply, size: 16),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                  if (widget.onCopy != null) ...[
-                    const SizedBox(width: 2),
-                    Tooltip(
-                      message: L10n.of(context).chatViewCopyMessageTooltip,
-                      child: Semantics(
-                        button: true,
-                        label: L10n.of(context).chatViewCopyMessageTooltip,
-                        child: InkWell(
-                          onTap: widget.onCopy,
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-                            child: Icon(Icons.copy, size: 16),
+                    ],
+                    if (widget.onReplyPrivate != null) ...[
+                      const SizedBox(width: 2),
+                      Tooltip(
+                        message: L10n.of(context).chatViewReplyPrivatelyTooltip,
+                        child: Semantics(
+                          button: true,
+                          label: L10n.of(context).chatViewReplyPrivatelyTooltip,
+                          child: InkWell(
+                            onTap: widget.onReplyPrivate,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 2,
+                              ),
+                              child: Icon(Icons.forum, size: 16),
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
+                    if (widget.onCopy != null) ...[
+                      const SizedBox(width: 2),
+                      Tooltip(
+                        message: L10n.of(context).chatViewCopyMessageTooltip,
+                        child: Semantics(
+                          button: true,
+                          label: L10n.of(context).chatViewCopyMessageTooltip,
+                          child: InkWell(
+                            onTap: widget.onCopy,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 3,
+                                vertical: 2,
+                              ),
+                              child: Icon(Icons.copy, size: 16),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
-                ]),
+                ),
               ),
             ),
         ],
@@ -7220,7 +9373,8 @@ class BCTypingDots extends StatefulWidget {
   State<BCTypingDots> createState() => BCTypingDotsState();
 }
 
-class BCTypingDotsState extends State<BCTypingDots> with SingleTickerProviderStateMixin {
+class BCTypingDotsState extends State<BCTypingDots>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
   bool _startedRepeat = false;
@@ -7234,7 +9388,10 @@ class BCTypingDotsState extends State<BCTypingDots> with SingleTickerProviderSta
     // dispose() calling _controller.dispose() would lazily construct (and
     // immediately explode on) a brand-new AnimationController against an
     // already-deactivated element.
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    );
   }
 
   @override

@@ -49,11 +49,13 @@ Future<void> _pump(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(
-    localizationsDelegates: L10n.localizationsDelegates,
-    supportedLocales: L10n.supportedLocales,
-    home: const BCChatView(roomId: _roomId),
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCChatView(roomId: _roomId),
+    ),
+  );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }
@@ -72,14 +74,18 @@ void main() {
   });
 
   testWidgets('the in-chat search field is the same element before and after '
-      'typing, so it cannot lose the IME connection',
-      (WidgetTester tester) async {
+      'typing, so it cannot lose the IME connection', (
+    WidgetTester tester,
+  ) async {
     await _pump(tester);
 
     // Open the search panel the way the app bar's button does.
     final opened = find.bySemanticsLabel(RegExp('Search|Поиск'));
-    expect(opened, findsWidgets,
-        reason: 'the search affordance must be reachable to open the panel');
+    expect(
+      opened,
+      findsWidgets,
+      reason: 'the search affordance must be reachable to open the panel',
+    );
     await tester.tap(opened.first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -88,12 +94,18 @@ void main() {
     // and the composer. The search one is picked by its focus node's debug
     // label, which chat_view.dart names 'chat_search_field' — picking
     // "the first TextField" would silently start asserting about the composer.
-    final field = find.byWidgetPredicate((w) =>
-        w is TextField &&
-        w.focusNode != null &&
-        w.focusNode!.debugLabel == 'chat_search_field');
-    expect(field, findsOneWidget,
-        reason: 'the panel must expose the search field, tagged chat_search_field');
+    final field = find.byWidgetPredicate(
+      (w) =>
+          w is TextField &&
+          w.focusNode != null &&
+          w.focusNode!.debugLabel == 'chat_search_field',
+    );
+    expect(
+      field,
+      findsOneWidget,
+      reason:
+          'the panel must expose the search field, tagged chat_search_field',
+    );
 
     // Identity of the FIELD ELEMENT, not of a wrapper: this is the object
     // whose element gets rebuilt when the surrounding subtree is swapped.
@@ -120,27 +132,41 @@ void main() {
 
     // (1) The element must not have been replaced. This is the assertion that
     // fails when the Tooltip-while-empty branch comes back.
-    expect(identical(before, after), isTrue,
-        reason: 'the field was rebuilt on the first keystroke: its element was '
-            'replaced, which is what dropped the IME connection on device '
-            '(four of nine characters landed, then input stopped while focus '
-            'stayed true)');
+    expect(
+      identical(before, after),
+      isTrue,
+      reason:
+          'the field was rebuilt on the first keystroke: its element was '
+          'replaced, which is what dropped the IME connection on device '
+          '(four of nine characters landed, then input stopped while focus '
+          'stayed true)',
+    );
 
     // (2) The controller and focus node must be the same objects, i.e. the
     // subtree swap cannot have come with fresh state either.
-    expect(identical(controllerBefore, controllerAfter), isTrue,
-        reason: 'the controller was replaced while typing');
-    expect(identical(focusNodeBefore, focusNodeAfter), isTrue,
-        reason: 'the focus node was replaced while typing');
+    expect(
+      identical(controllerBefore, controllerAfter),
+      isTrue,
+      reason: 'the controller was replaced while typing',
+    );
+    expect(
+      identical(focusNodeBefore, focusNodeAfter),
+      isTrue,
+      reason: 'the focus node was replaced while typing',
+    );
 
     // (3) And the text must actually have arrived — the invariant above is
     // only worth anything if input still works.
-    expect(controllerAfter?.text, 'PROBE',
-        reason: 'all five characters must be in the field');
+    expect(
+      controllerAfter?.text,
+      'PROBE',
+      reason: 'all five characters must be in the field',
+    );
   });
 
-  testWidgets('the search field survives a long burst without truncating it',
-      (WidgetTester tester) async {
+  testWidgets('the search field survives a long burst without truncating it', (
+    WidgetTester tester,
+  ) async {
     await _pump(tester);
     final opened = find.bySemanticsLabel(RegExp('Search|Поиск'));
     expect(opened, findsWidgets);
@@ -148,10 +174,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    final field = find.byWidgetPredicate((w) =>
-        w is TextField &&
-        w.focusNode != null &&
-        w.focusNode!.debugLabel == 'chat_search_field');
+    final field = find.byWidgetPredicate(
+      (w) =>
+          w is TextField &&
+          w.focusNode != null &&
+          w.focusNode!.debugLabel == 'chat_search_field',
+    );
     expect(field, findsOneWidget);
     const nine = 'PROBE593XY';
     final typed = StringBuffer();
@@ -162,8 +190,12 @@ void main() {
     }
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(tester.widget<TextField>(field).controller?.text, nine,
-        reason: 'nine characters in, nine characters out — the device run that '
-            'motivated this stopped at four');
+    expect(
+      tester.widget<TextField>(field).controller?.text,
+      nine,
+      reason:
+          'nine characters in, nine characters out — the device run that '
+          'motivated this stopped at four',
+    );
   });
 }

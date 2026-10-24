@@ -30,7 +30,8 @@ class TenorGif {
 
   factory TenorGif.fromJson(Map<String, dynamic> json) {
     final media = json['media_formats'] as Map<String, dynamic>? ?? const {};
-    String urlOf(String key) => (media[key] as Map<String, dynamic>?)?['url']?.toString() ?? '';
+    String urlOf(String key) =>
+        (media[key] as Map<String, dynamic>?)?['url']?.toString() ?? '';
     final gif = urlOf('gif');
     final tiny = urlOf('tinygif');
     return TenorGif(
@@ -48,7 +49,8 @@ class TenorGif {
 class GifSearchUnavailable implements Exception {
   final String message;
   const GifSearchUnavailable([
-    this.message = 'GIF search is unavailable — no Tenor API key is configured for this build.',
+    this.message =
+        'GIF search is unavailable — no Tenor API key is configured for this build.',
   ]);
   @override
   String toString() => message;
@@ -56,8 +58,8 @@ class GifSearchUnavailable implements Exception {
 
 class TenorGifService {
   TenorGifService({http.Client? client, String? apiKey})
-      : _client = client ?? http.Client(),
-        _apiKey = apiKey ?? AppConfig.tenorApiKey;
+    : _client = client ?? http.Client(),
+      _apiKey = apiKey ?? AppConfig.tenorApiKey;
 
   final http.Client _client;
   final String _apiKey;
@@ -105,7 +107,9 @@ class TenorGifService {
   Future<Uint8List> download(TenorGif gif) async {
     final http.Response resp;
     try {
-      resp = await _client.get(Uri.parse(gif.gifUrl)).timeout(const Duration(seconds: 20));
+      resp = await _client
+          .get(Uri.parse(gif.gifUrl))
+          .timeout(const Duration(seconds: 20));
     } catch (e) {
       throw Exception('GIF download failed: $e');
     }

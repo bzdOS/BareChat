@@ -77,7 +77,41 @@ void main() {
     });
   });
 
-  group('BCLoginController._verifyHomeserver fast-fail path (widget-level)', () {
+  group('normalizeHomeserver (pure function)', () {
+    test('scheme-less host:port becomes https://', () {
+      expect(normalizeHomeserver('127.0.0.1:8449'), 'https://127.0.0.1:8449');
+    });
+    test('scheme-less localhost becomes https://', () {
+      expect(normalizeHomeserver('localhost:8008'), 'https://localhost:8008');
+    });
+    test('explicit http:// is kept verbatim', () {
+      expect(normalizeHomeserver('http://127.0.0.1:8449'), 'http://127.0.0.1:8449');
+    });
+    test('explicit https:// is kept verbatim', () {
+      expect(normalizeHomeserver('https://matrix.org'), 'https://matrix.org');
+    });
+    test('bare domain is kept unchanged', () {
+      expect(normalizeHomeserver('matrix.org'), 'matrix.org');
+    });
+    test('empty stays empty', () {
+      expect(normalizeHomeserver(''), '');
+    });
+  });
+
+  group('homeserverCandidates (pure function)', () {
+    test('scheme-less host:port yields https then http', () {
+      expect(homeserverCandidates('127.0.0.1:8449'),
+          ['https://127.0.0.1:8449', 'http://127.0.0.1:8449']);
+    });
+    test('explicit scheme yields single candidate', () {
+      expect(homeserverCandidates('http://127.0.0.1:8449'), ['http://127.0.0.1:8449']);
+      expect(homeserverCandidates('https://matrix.org'), ['https://matrix.org']);
+    });
+    test('bare domain yields single candidate', () {
+      expect(homeserverCandidates('matrix.org'), ['matrix.org']);
+    });
+  });
+  group('BCLoginController._verifyHomeserver (widget-level)', () {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       await AppSettings.init(loadWebConfigFile: false);
@@ -88,37 +122,51 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCLogin(),
-      ));
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCLogin(),
+        ),
+      );
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a scheme-less host:port homeserver shows the scheme-ambiguity error instantly, without ever entering the "Verifying server…" network step', (tester) async {
-      await pumpLogin(tester);
+    testWidgets(
+      'a scheme-less host:port homeserver no longer shows the scheme-ambiguity error; submit proceeds to the network step',
+      (tester) async {
+        await pumpLogin(tester);
 
-      Finder fieldByLabel(String label) => find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == label);
+        Finder fieldByLabel(String label) => find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == label,
+        );
 
-      final l10n = L10n.of(tester.element(find.byType(BCLogin)));
-      await tester.enterText(fieldByLabel(l10n.loginHomeserverFieldLabel), '127.0.0.1:8449');
-      await tester.enterText(fieldByLabel(l10n.loginUsernameFieldLabel), 'bc_scheme_test_user');
-      await tester.enterText(fieldByLabel(l10n.password), 'irrelevant-password-12345');
-      await tester.pump();
+        final l10n = L10n.of(tester.element(find.byType(BCLogin)));
+        await tester.enterText(
+          fieldByLabel(l10n.loginHomeserverFieldLabel),
+          '127.0.0.1:8449',
+        );
+        await tester.enterText(
+          fieldByLabel(l10n.loginUsernameFieldLabel),
+          'bc_scheme_test_user',
+        );
+        await tester.enterText(
+          fieldByLabel(l10n.password),
+          'irrelevant-password-12345',
+        );
+        await tester.pump();
 
-      final submit = find.text(l10n.signIn);
-      await tester.scrollUntilVisible(submit, 200, scrollable: find.byType(Scrollable).first);
-      await tester.tap(submit, warnIfMissed: false);
-      // A single pump (no pumpAndSettle, no real time advance) is enough:
-      // the fix rejects synchronously in _verifyHomeserver before any
-      // Future-based network call is even scheduled. If this regressed
-      // back to calling the network first, this pump would show the
-      // "Verifying server…" spinner instead, and the assertion below would
-      // fail — that is the falsifiable part of this widget test.
-      await tester.pump();
+        final submit = find.text(l10n.signIn);
+        await tester.scrollUntilVisible(
+          submit,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(submit, warnIfMissed: false);
+        await tester.pump();
 
-      expect(find.text(l10n.loginServerNeedsScheme), findsOneWidget);
-    });
+        expect(find.text(l10n.loginServerNeedsScheme), findsNothing);
+      },
+    );
   });
 }

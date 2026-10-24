@@ -35,7 +35,8 @@ class _HarnessState extends State<_Harness> {
     // Mirrors chat_view.dart._forwardEvent's post-pick sequence exactly:
     // pick already happened (roomName is the pick result); now confirm
     // before sending.
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: 'Forward message?',
       message: 'Send this message to "$roomName"?',
       confirmLabel: 'Forward',
@@ -57,42 +58,56 @@ class _HarnessState extends State<_Harness> {
 
 void main() {
   // covers: REQ-FIND-014
-  testWidgets('REQ-FIND-014: cancelling the confirmation never sends the forward', (tester) async {
-    var forwardedTo = '';
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(onForwarded: (r) => forwardedTo = r),
-    ));
+  testWidgets(
+    'REQ-FIND-014: cancelling the confirmation never sends the forward',
+    (tester) async {
+      var forwardedTo = '';
+      await tester.pumpWidget(
+        MaterialApp(home: _Harness(onForwarded: (r) => forwardedTo = r)),
+      );
 
-    await tester.tap(find.text('forward to Bob & Carol'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('forward to Bob & Carol'));
+      await tester.pumpAndSettle();
 
-    // The destination room name must be prominently shown before anything sends.
-    expect(find.text('Send this message to "Bob & Carol"?'), findsOneWidget);
+      // The destination room name must be prominently shown before anything sends.
+      expect(find.text('Send this message to "Bob & Carol"?'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
 
-    expect(forwardedTo, isEmpty, reason: 'a mis-tap that gets cancelled must never actually forward');
-  });
+      expect(
+        forwardedTo,
+        isEmpty,
+        reason: 'a mis-tap that gets cancelled must never actually forward',
+      );
+    },
+  );
 
   // covers: REQ-FIND-014
-  testWidgets('REQ-FIND-014: confirming sends the forward exactly once, to the confirmed room', (tester) async {
-    var calls = 0;
-    var forwardedTo = '';
-    await tester.pumpWidget(MaterialApp(
-      home: _Harness(onForwarded: (r) {
-        calls++;
-        forwardedTo = r;
-      }),
-    ));
+  testWidgets(
+    'REQ-FIND-014: confirming sends the forward exactly once, to the confirmed room',
+    (tester) async {
+      var calls = 0;
+      var forwardedTo = '';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: _Harness(
+            onForwarded: (r) {
+              calls++;
+              forwardedTo = r;
+            },
+          ),
+        ),
+      );
 
-    await tester.tap(find.text('forward to Bob & Carol'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('forward to Bob & Carol'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Forward'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Forward'));
+      await tester.pumpAndSettle();
 
-    expect(calls, 1);
-    expect(forwardedTo, 'Bob & Carol');
-  });
+      expect(calls, 1);
+      expect(forwardedTo, 'Bob & Carol');
+    },
+  );
 }

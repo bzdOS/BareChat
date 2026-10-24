@@ -49,7 +49,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 Widget _dayDividerPill(bool wide) {
   return Center(
     child: Container(
-      padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 10, vertical: wide ? 4 : 3),
+      padding: EdgeInsets.symmetric(
+        horizontal: wide ? 12 : 10,
+        vertical: wide ? 4 : 3,
+      ),
       decoration: BoxDecoration(
         color: Colors.grey,
         borderRadius: BorderRadius.circular(12),
@@ -58,9 +61,17 @@ Widget _dayDividerPill(bool wide) {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('Today', key: const ValueKey('day_divider_text'), style: TextStyle(fontSize: wide ? 13 : 11)),
+          Text(
+            'Today',
+            key: const ValueKey('day_divider_text'),
+            style: TextStyle(fontSize: wide ? 13 : 11),
+          ),
           const SizedBox(width: 4),
-          Icon(Icons.expand_more, key: const ValueKey('day_divider_icon'), size: wide ? 14 : 12),
+          Icon(
+            Icons.expand_more,
+            key: const ValueKey('day_divider_icon'),
+            size: wide ? 14 : 12,
+          ),
         ],
       ),
     ),
@@ -94,52 +105,85 @@ void main() {
   }
 
   // covers: REQ-THEME-022
-  group('REQ-THEME-022: unread badge scales on a wide/desktop-scale window', () {
-    setUpAll(() async {
-      SharedPreferences.setMockInitialValues({});
-      // Ephemeral init, same pattern chat_list_item_test.dart uses — enough
-      // for BCChatListItem's `_backend.userId`/`.resolveMxc` calls to be
-      // safe without a real login.
-      await BareChatBackend().init();
-    });
+  group(
+    'REQ-THEME-022: unread badge scales on a wide/desktop-scale window',
+    () {
+      setUpAll(() async {
+        SharedPreferences.setMockInitialValues({});
+        // Ephemeral init, same pattern chat_list_item_test.dart uses — enough
+        // for BCChatListItem's `_backend.userId`/`.resolveMxc` calls to be
+        // safe without a real login.
+        await BareChatBackend().init();
+      });
 
-    testWidgets('narrow/mobile window: badge keeps the original 12px size', (tester) async {
-      await setSize(tester, const Size(400, 800));
-      final room = BCRoom('!r:s.org', name: 'Room', notificationCount: 5);
-      await tester.pumpWidget(badgeHarness(room));
-      await tester.pumpAndSettle();
+      testWidgets(
+        'narrow/mobile window: badge keeps the original 12px size',
+        (tester) async {
+          await setSize(tester, const Size(400, 800));
+          final room = BCRoom('!r:s.org', name: 'Room', notificationCount: 5);
+          await tester.pumpWidget(badgeHarness(room));
+          await tester.pumpAndSettle();
 
-      final text = tester.widget<Text>(find.text('5'));
-      expect(text.style?.fontSize, 12);
-    }, skip: !File(soPath).existsSync());
+          final text = tester.widget<Text>(find.text('5'));
+          expect(text.style?.fontSize, 12);
+        },
+        skip: !File(soPath).existsSync(),
+      );
 
-    testWidgets('wide/desktop window (>840px, FluffyThemes.isColumnMode): '
-        'badge grows to 14px', (tester) async {
-      await setSize(tester, const Size(1200, 800));
-      final room = BCRoom('!r2:s.org', name: 'Room 2', notificationCount: 5);
-      await tester.pumpWidget(badgeHarness(room));
-      await tester.pumpAndSettle();
+      testWidgets('wide/desktop window (>840px, FluffyThemes.isColumnMode): '
+          'badge grows to 14px', (tester) async {
+        await setSize(tester, const Size(1200, 800));
+        final room = BCRoom('!r2:s.org', name: 'Room 2', notificationCount: 5);
+        await tester.pumpWidget(badgeHarness(room));
+        await tester.pumpAndSettle();
 
-      final text = tester.widget<Text>(find.text('5'));
-      expect(text.style?.fontSize, 14);
-    }, skip: !File(soPath).existsSync());
-  });
+        final text = tester.widget<Text>(find.text('5'));
+        expect(text.style?.fontSize, 14);
+      }, skip: !File(soPath).existsSync());
+    },
+  );
 
   // covers: REQ-THEME-022
   group('REQ-THEME-022: day-divider ("floating date mark") pill scales on a '
       'wide/desktop-scale window', () {
     testWidgets('narrow: 11px text, 12px icon', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: _dayDividerPill(false))));
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: _dayDividerPill(false))),
+      );
       await tester.pump();
-      expect(tester.widget<Text>(find.byKey(const ValueKey('day_divider_text'))).style?.fontSize, 11);
-      expect(tester.widget<Icon>(find.byKey(const ValueKey('day_divider_icon'))).size, 12);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('day_divider_text')))
+            .style
+            ?.fontSize,
+        11,
+      );
+      expect(
+        tester
+            .widget<Icon>(find.byKey(const ValueKey('day_divider_icon')))
+            .size,
+        12,
+      );
     });
 
     testWidgets('wide: 13px text, 14px icon', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: _dayDividerPill(true))));
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: _dayDividerPill(true))),
+      );
       await tester.pump();
-      expect(tester.widget<Text>(find.byKey(const ValueKey('day_divider_text'))).style?.fontSize, 13);
-      expect(tester.widget<Icon>(find.byKey(const ValueKey('day_divider_icon'))).size, 14);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('day_divider_text')))
+            .style
+            ?.fontSize,
+        13,
+      );
+      expect(
+        tester
+            .widget<Icon>(find.byKey(const ValueKey('day_divider_icon')))
+            .size,
+        14,
+      );
     });
   });
 }

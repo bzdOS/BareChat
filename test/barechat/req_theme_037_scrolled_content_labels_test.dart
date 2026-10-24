@@ -51,17 +51,22 @@ List<String> sweepForUnnamedActionableNodes(SemanticsNode root) {
   void visit(SemanticsNode node) {
     final data = node.getSemanticsData();
     final hasTapOrLongPress =
-        data.hasAction(SemanticsAction.tap) || data.hasAction(SemanticsAction.longPress);
+        data.hasAction(SemanticsAction.tap) ||
+        data.hasAction(SemanticsAction.longPress);
     final isHidden = data.hasFlag(SemanticsFlag.isHidden);
     final isTextField = data.hasFlag(SemanticsFlag.isTextField);
     if (hasTapOrLongPress && !isHidden) {
       if (data.label.isEmpty && !isTextField) {
         if (data.tooltip.isNotEmpty) {
-          problems.add('node ${node.id} is named ONLY by tooltip (${data.tooltip!}) '
-              '(rect ${node.rect}) — a tap/longPress target with an empty label.');
+          problems.add(
+            'node ${node.id} is named ONLY by tooltip (${data.tooltip!}) '
+            '(rect ${node.rect}) — a tap/longPress target with an empty label.',
+          );
         } else {
-          problems.add('node ${node.id} is actionable with NO label and NO tooltip '
-              '(rect ${node.rect}) — invisible to a screen reader and unaddressable by label.');
+          problems.add(
+            'node ${node.id} is actionable with NO label and NO tooltip '
+            '(rect ${node.rect}) — invisible to a screen reader and unaddressable by label.',
+          );
         }
       }
     }
@@ -70,6 +75,7 @@ List<String> sweepForUnnamedActionableNodes(SemanticsNode root) {
       return true;
     });
   }
+
   visit(root);
   return problems;
 }
@@ -88,33 +94,89 @@ void main() {
       'broken" direction first)', () {
     testWidgets('catches a tooltip-only node and an unlabeled-actionable node '
         'mixed among ordinary content', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Column(children: [
-        const Text('ordinary non-interactive text'),
-        Semantics(button: true, label: 'Properly labeled button', child: Material(
-            child: InkWell(onTap: () {}, child: const SizedBox(width: 48, height: 48)))),
-        IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh (Ctrl+R)', onPressed: () {}),
-        GestureDetector(onTap: () {}, child: const SizedBox(width: 48, height: 48, child: Icon(Icons.close))),
-      ]))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                const Text('ordinary non-interactive text'),
+                Semantics(
+                  button: true,
+                  label: 'Properly labeled button',
+                  child: Material(
+                    child: InkWell(
+                      onTap: () {},
+                      child: const SizedBox(width: 48, height: 48),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Refresh (Ctrl+R)',
+                  onPressed: () {},
+                ),
+                GestureDetector(
+                  onTap: () {},
+                  child: const SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Icon(Icons.close),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
       await tester.pump();
 
       final problems = sweepForUnnamedActionableNodes(
-          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
-      expect(problems.length, 2, reason: 'expected exactly the tooltip-only IconButton and the '
-          'unlabeled GestureDetector to be flagged, nothing else: $problems');
-      expect(problems.any((p) => p.contains('ONLY by tooltip') && p.contains('Refresh (Ctrl+R)')), isTrue);
-      expect(problems.any((p) => p.contains('NO label and NO tooltip')), isTrue);
+        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+      );
+      expect(
+        problems.length,
+        2,
+        reason:
+            'expected exactly the tooltip-only IconButton and the '
+            'unlabeled GestureDetector to be flagged, nothing else: $problems',
+      );
+      expect(
+        problems.any(
+          (p) =>
+              p.contains('ONLY by tooltip') && p.contains('Refresh (Ctrl+R)'),
+        ),
+        isTrue,
+      );
+      expect(
+        problems.any((p) => p.contains('NO label and NO tooltip')),
+        isTrue,
+      );
     });
 
-    testWidgets('a screen with only properly labeled controls sweeps clean', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Semantics(
-        button: true,
-        label: 'Send',
-        child: Material(child: InkWell(onTap: () {}, child: const SizedBox(width: 48, height: 48))),
-      ))));
+    testWidgets('a screen with only properly labeled controls sweeps clean', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Semantics(
+              button: true,
+              label: 'Send',
+              child: Material(
+                child: InkWell(
+                  onTap: () {},
+                  child: const SizedBox(width: 48, height: 48),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pump();
 
       final problems = sweepForUnnamedActionableNodes(
-          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
+        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+      );
       expect(problems, isEmpty);
     });
   });
@@ -122,14 +184,14 @@ void main() {
   group('REQ-THEME-037: chat_view.dart\'s message timeline, scrolled well '
       'past the initial viewport', () {
     BCEvent textEvent(int i) => BCEvent(
-          'ev$i',
-          senderId: i.isEven ? '@alice:example.org' : '@bob:example.org',
-          senderName: i.isEven ? 'Alice' : 'Bob',
-          body: 'message number $i — distinguishing marker MARKER_$i',
-          messageType: 'm.text',
-          eventType: 'm.room.message',
-          originServerTs: DateTime.now().millisecondsSinceEpoch - i * 60000,
-        );
+      'ev$i',
+      senderId: i.isEven ? '@alice:example.org' : '@bob:example.org',
+      senderName: i.isEven ? 'Alice' : 'Bob',
+      body: 'message number $i — distinguishing marker MARKER_$i',
+      messageType: 'm.text',
+      eventType: 'm.room.message',
+      originServerTs: DateTime.now().millisecondsSinceEpoch - i * 60000,
+    );
 
     /// A representative mix of message shapes REQ-THEME-019 already swept
     /// (image/sticker/link-preview/reaction/reply/outgoing/pinned), repeated
@@ -154,9 +216,16 @@ void main() {
         case 1:
           return BCMessageBubble(
             key: ValueKey('bubble$i'),
-            event: BCEvent(e.id, senderId: e.senderId, senderName: e.senderName,
-                body: e.body, messageType: 'm.sticker', eventType: 'm.room.message',
-                content: {'url': 'mxc://example.org/sticker$i'}, originServerTs: e.originServerTs),
+            event: BCEvent(
+              e.id,
+              senderId: e.senderId,
+              senderName: e.senderName,
+              body: e.body,
+              messageType: 'm.sticker',
+              eventType: 'm.room.message',
+              content: {'url': 'mxc://example.org/sticker$i'},
+              originServerTs: e.originServerTs,
+            ),
             roomId: '!room:example.org',
             outgoing: false,
             reactions: const [],
@@ -172,8 +241,18 @@ void main() {
             roomId: '!room:example.org',
             outgoing: false,
             reactions: [
-              BCEvent('r$i', senderId: '@bob:example.org', eventType: 'm.reaction',
-                  content: {'m.relates_to': {'rel_type': 'm.annotation', 'event_id': e.id, 'key': '👍'}}),
+              BCEvent(
+                'r$i',
+                senderId: '@bob:example.org',
+                eventType: 'm.reaction',
+                content: {
+                  'm.relates_to': {
+                    'rel_type': 'm.annotation',
+                    'event_id': e.id,
+                    'key': '👍',
+                  },
+                },
+              ),
             ],
             resolveMxc: (s) => s,
             onReact: (_) {},
@@ -187,7 +266,12 @@ void main() {
             outgoing: false,
             reactions: const [],
             resolveMxc: (s) => s,
-            ogDataList: [OGData(url: 'https://a.example.org/$i', title: 'Preview title $i')],
+            ogDataList: [
+              OGData(
+                url: 'https://a.example.org/$i',
+                title: 'Preview title $i',
+              ),
+            ],
             onReact: (_) {},
             onDelete: () {},
           );
@@ -241,30 +325,46 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: ListView.builder(
-        controller: controller,
-        reverse: true,
-        itemCount: itemCount,
-        itemBuilder: (context, i) => bubbleForIndex(i),
-      ))));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView.builder(
+              controller: controller,
+              reverse: true,
+              itemCount: itemCount,
+              itemBuilder: (context, i) => bubbleForIndex(i),
+            ),
+          ),
+        ),
+      );
       await tester.pump();
       return controller;
     }
 
     testWidgets('proves the sweep reaches genuinely below-fold content: a '
-        'high-index message is absent before scrolling and present after', (tester) async {
+        'high-index message is absent before scrolling and present after', (
+      tester,
+    ) async {
       final controller = await pumpTimeline(tester);
 
-      expect(find.textContaining('MARKER_55'), findsNothing,
-          reason: 'a 700px viewport of ~60-90px bubbles must not have built index 55 yet — '
-              'if it did, this test would not actually be checking below-the-fold content');
+      expect(
+        find.textContaining('MARKER_55'),
+        findsNothing,
+        reason:
+            'a 700px viewport of ~60-90px bubbles must not have built index 55 yet — '
+            'if it did, this test would not actually be checking below-the-fold content',
+      );
 
       controller.jumpTo(controller.position.maxScrollExtent);
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('MARKER_55'), findsWidgets,
-          reason: 'scrolling to the end must have built the far end of the list — '
-              'this is the below-fold content REQ-THEME-036\'s capture never examined');
+      expect(
+        find.textContaining('MARKER_55'),
+        findsWidgets,
+        reason:
+            'scrolling to the end must have built the far end of the list — '
+            'this is the below-fold content REQ-THEME-036\'s capture never examined',
+      );
     });
 
     testWidgets('no tooltipOnly or unlabeledActionable node exists in the '
@@ -281,14 +381,23 @@ void main() {
       // it never reached the defect" trap this project's evidence rules warn
       // about, not a real finding.
       expect(find.textContaining('MARKER_55'), findsWidgets);
-      expect(find.byKey(ValueKey('bubble${itemCount - 1}')), findsOneWidget,
-          reason: 'the far (highest-index, reverse:true) end of the list must be built');
+      expect(
+        find.byKey(ValueKey('bubble${itemCount - 1}')),
+        findsOneWidget,
+        reason:
+            'the far (highest-index, reverse:true) end of the list must be built',
+      );
 
       final problems = sweepForUnnamedActionableNodes(
-          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!);
-      expect(problems, isEmpty,
-          reason: 'every actionable control below the fold must carry its own label, '
-              'matching what REQ-THEME-036 already fixed for the first viewport: $problems');
+        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+      );
+      expect(
+        problems,
+        isEmpty,
+        reason:
+            'every actionable control below the fold must carry its own label, '
+            'matching what REQ-THEME-036 already fixed for the first viewport: $problems',
+      );
     });
   });
 }

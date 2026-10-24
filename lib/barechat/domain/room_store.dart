@@ -16,6 +16,7 @@ import 'package:barechat/barechat/domain/models.dart';
 class RoomStore {
   final Map<String, BCRoom> _rooms = {};
   final Map<String, int> _unreadSpike = {};
+
   /// REQ-MISC-017: room ids whose most recent merged batch tagged them
   /// `BCMembership.leave`, not yet confirmed by a following batch that
   /// still omits them. A room lands here instead of being dropped from
@@ -146,7 +147,11 @@ class RoomStore {
 /// room's own unread state only exists once you're in it). Cycle-safe: a
 /// nested-space cycle (A's child is B, B's child is A) is only ever counted
 /// once per room.
-int aggregatedNotificationCount(BCRoom space, List<BCRoom> allRooms, [Set<String>? seen]) {
+int aggregatedNotificationCount(
+  BCRoom space,
+  List<BCRoom> allRooms, [
+  Set<String>? seen,
+]) {
   final visited = seen ?? <String>{};
   if (visited.contains(space.id)) return 0;
   visited.add(space.id);
@@ -155,10 +160,15 @@ int aggregatedNotificationCount(BCRoom space, List<BCRoom> allRooms, [Set<String
     if (visited.contains(childId)) continue;
     BCRoom? child;
     for (final r in allRooms) {
-      if (r.id == childId) { child = r; break; }
+      if (r.id == childId) {
+        child = r;
+        break;
+      }
     }
     if (child == null) continue;
-    total += child.isSpace ? aggregatedNotificationCount(child, allRooms, visited) : child.notificationCount;
+    total += child.isSpace
+        ? aggregatedNotificationCount(child, allRooms, visited)
+        : child.notificationCount;
   }
   return total;
 }
@@ -166,7 +176,12 @@ int aggregatedNotificationCount(BCRoom space, List<BCRoom> allRooms, [Set<String
 /// Same aggregation as [aggregatedNotificationCount] but for the boolean
 /// "has any unread activity" flag (used where a room has unread messages
 /// that don't carry a notification count, e.g. manually marked-unread).
-bool aggregatedHasUnread(BCRoom space, List<BCRoom> allRooms, {Set<String> manuallyUnread = const {}, Set<String>? seen}) {
+bool aggregatedHasUnread(
+  BCRoom space,
+  List<BCRoom> allRooms, {
+  Set<String> manuallyUnread = const {},
+  Set<String>? seen,
+}) {
   final visited = seen ?? <String>{};
   if (visited.contains(space.id)) return false;
   visited.add(space.id);
@@ -175,11 +190,20 @@ bool aggregatedHasUnread(BCRoom space, List<BCRoom> allRooms, {Set<String> manua
     if (visited.contains(childId)) continue;
     BCRoom? child;
     for (final r in allRooms) {
-      if (r.id == childId) { child = r; break; }
+      if (r.id == childId) {
+        child = r;
+        break;
+      }
     }
     if (child == null) continue;
     if (child.isSpace) {
-      if (aggregatedHasUnread(child, allRooms, manuallyUnread: manuallyUnread, seen: visited)) return true;
+      if (aggregatedHasUnread(
+        child,
+        allRooms,
+        manuallyUnread: manuallyUnread,
+        seen: visited,
+      ))
+        return true;
     } else if (child.hasNewMessages || manuallyUnread.contains(child.id)) {
       return true;
     }
@@ -214,5 +238,7 @@ Set<String> spaceChildRoomIds(List<BCRoom> allRooms) {
 /// top of the (now real) archived-only list, without a separate
 /// auto-unarchive rule (see REQ-ROOM-030's audit evidence for the reasoning
 /// — the same "sort, don't relabel" approach `m.lowpriority` already uses).
-List<BCRoom> filterByArchived(List<BCRoom> rooms, {required bool showArchived}) =>
-    rooms.where((r) => r.isArchived == showArchived).toList();
+List<BCRoom> filterByArchived(
+  List<BCRoom> rooms, {
+  required bool showArchived,
+}) => rooms.where((r) => r.isArchived == showArchived).toList();

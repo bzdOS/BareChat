@@ -35,7 +35,8 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:image_background_remover/image_background_remover.dart';
 
 class _Rgba {
@@ -60,9 +61,14 @@ int _colorDistSq(int r1, int g1, int b1, int r2, int g2, int b2) {
 /// 8-connected neighbor offsets (includes diagonals) so a single-pixel-
 /// wide diagonal seam of background doesn't get left behind un-filled.
 const _kNeighborOffsets = [
-  (-1, -1), (0, -1), (1, -1),
-  (-1, 0), (1, 0),
-  (-1, 1), (0, 1), (1, 1),
+  (-1, -1),
+  (0, -1),
+  (1, -1),
+  (-1, 0),
+  (1, 0),
+  (-1, 1),
+  (0, 1),
+  (1, 1),
 ];
 
 /// Removes a plain/solid-colored background from [image] by flood-filling
@@ -112,11 +118,21 @@ Future<ui.Image> removeSolidBackground(
     return image;
   }
 
-  final refR = (opaqueCorners.map((c) => c.r).reduce((a, b) => a + b) / opaqueCorners.length).round();
-  final refG = (opaqueCorners.map((c) => c.g).reduce((a, b) => a + b) / opaqueCorners.length).round();
-  final refB = (opaqueCorners.map((c) => c.b).reduce((a, b) => a + b) / opaqueCorners.length).round();
+  final refR =
+      (opaqueCorners.map((c) => c.r).reduce((a, b) => a + b) /
+              opaqueCorners.length)
+          .round();
+  final refG =
+      (opaqueCorners.map((c) => c.g).reduce((a, b) => a + b) /
+              opaqueCorners.length)
+          .round();
+  final refB =
+      (opaqueCorners.map((c) => c.b).reduce((a, b) => a + b) /
+              opaqueCorners.length)
+          .round();
 
-  final agreementLimit = cornerAgreementTolerance * cornerAgreementTolerance * 3;
+  final agreementLimit =
+      cornerAgreementTolerance * cornerAgreementTolerance * 3;
   for (final c in opaqueCorners) {
     if (_colorDistSq(c.r, c.g, c.b, refR, refG, refB) > agreementLimit) {
       // The corners don't agree on one background color — could be a
@@ -127,7 +143,8 @@ Future<ui.Image> removeSolidBackground(
   }
 
   final toleranceSq = tolerance * tolerance * 3;
-  bool isBackground(_Rgba p) => p.a == 0 || _colorDistSq(p.r, p.g, p.b, refR, refG, refB) <= toleranceSq;
+  bool isBackground(_Rgba p) =>
+      p.a == 0 || _colorDistSq(p.r, p.g, p.b, refR, refG, refB) <= toleranceSq;
 
   final out = Uint8List.fromList(src);
   final visited = Uint8List(width * height);
@@ -163,7 +180,13 @@ Future<ui.Image> removeSolidBackground(
   }
 
   final completer = Completer<ui.Image>();
-  ui.decodeImageFromPixels(out, width, height, ui.PixelFormat.rgba8888, completer.complete);
+  ui.decodeImageFromPixels(
+    out,
+    width,
+    height,
+    ui.PixelFormat.rgba8888,
+    completer.complete,
+  );
   return completer.future;
 }
 
@@ -172,13 +195,21 @@ Future<ui.Image> removeSolidBackground(
 /// [removeSolidBackground] over it, and re-encode as PNG (lossless, and
 /// PNG is always able to represent the resulting alpha channel regardless
 /// of the source format).
-Future<Uint8List> removeSolidBackgroundBytes(Uint8List bytes, {int tolerance = 40}) async {
+Future<Uint8List> removeSolidBackgroundBytes(
+  Uint8List bytes, {
+  int tolerance = 40,
+}) async {
   final codec = await ui.instantiateImageCodec(bytes);
   final frame = await codec.getNextFrame();
-  final processed = await removeSolidBackground(frame.image, tolerance: tolerance);
+  final processed = await removeSolidBackground(
+    frame.image,
+    tolerance: tolerance,
+  );
   final data = await processed.toByteData(format: ui.ImageByteFormat.png);
   if (data == null) {
-    throw StateError('Failed to encode background-removed sticker image to PNG');
+    throw StateError(
+      'Failed to encode background-removed sticker image to PNG',
+    );
   }
   return data.buffer.asUint8List();
 }
@@ -200,7 +231,10 @@ Future<Uint8List> removeSolidBackgroundBytes(Uint8List bytes, {int tolerance = 4
 /// Returns `false` (not busy) for an image whose corners already agree
 /// with each other — including every corner already being fully
 /// transparent, since there is nothing left for either pass to do there.
-Future<bool> hasBusyBackground(ui.Image image, {int cornerAgreementTolerance = 24}) async {
+Future<bool> hasBusyBackground(
+  ui.Image image, {
+  int cornerAgreementTolerance = 24,
+}) async {
   final width = image.width, height = image.height;
   if (width < 2 || height < 2) return false;
 
@@ -217,13 +251,24 @@ Future<bool> hasBusyBackground(ui.Image image, {int cornerAgreementTolerance = 2
   final opaqueCorners = corners.where((c) => c.a > 0).toList();
   if (opaqueCorners.isEmpty) return false;
 
-  final refR = (opaqueCorners.map((c) => c.r).reduce((a, b) => a + b) / opaqueCorners.length).round();
-  final refG = (opaqueCorners.map((c) => c.g).reduce((a, b) => a + b) / opaqueCorners.length).round();
-  final refB = (opaqueCorners.map((c) => c.b).reduce((a, b) => a + b) / opaqueCorners.length).round();
+  final refR =
+      (opaqueCorners.map((c) => c.r).reduce((a, b) => a + b) /
+              opaqueCorners.length)
+          .round();
+  final refG =
+      (opaqueCorners.map((c) => c.g).reduce((a, b) => a + b) /
+              opaqueCorners.length)
+          .round();
+  final refB =
+      (opaqueCorners.map((c) => c.b).reduce((a, b) => a + b) /
+              opaqueCorners.length)
+          .round();
 
-  final agreementLimit = cornerAgreementTolerance * cornerAgreementTolerance * 3;
+  final agreementLimit =
+      cornerAgreementTolerance * cornerAgreementTolerance * 3;
   for (final c in opaqueCorners) {
-    if (_colorDistSq(c.r, c.g, c.b, refR, refG, refB) > agreementLimit) return true;
+    if (_colorDistSq(c.r, c.g, c.b, refR, refG, refB) > agreementLimit)
+      return true;
   }
   return false;
 }
@@ -240,7 +285,8 @@ Future<bool> hasBusyBackground(ui.Image image, {int cornerAgreementTolerance = 2
 /// tests inject a fake instead, the same DI-seam pattern this codebase
 /// already uses for other native/plugin-backed calls (e.g.
 /// story_viewer.dart's `StoryItemsLoader`).
-typedef BusyBackgroundRemover = Future<Uint8List> Function(Uint8List imageBytes);
+typedef BusyBackgroundRemover =
+    Future<Uint8List> Function(Uint8List imageBytes);
 
 /// Whether [defaultBusyBackgroundRemover] does real work on the current
 /// platform (true) or is a guarded no-op (false).

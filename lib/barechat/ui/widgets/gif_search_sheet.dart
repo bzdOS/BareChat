@@ -52,18 +52,31 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
 
   Future<void> _search(String query) async {
     if (query.trim().isEmpty) {
-      setState(() { _results = []; _error = null; _searchedOnce = false; });
+      setState(() {
+        _results = [];
+        _error = null;
+        _searchedOnce = false;
+      });
       return;
     }
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final results = await _service.search(query);
       if (!mounted) return;
-      setState(() { _results = results; _loading = false; _searchedOnce = true; });
+      setState(() {
+        _results = results;
+        _loading = false;
+        _searchedOnce = true;
+      });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e is GifSearchUnavailable ? e.message : 'GIF search failed: $e';
+        _error = e is GifSearchUnavailable
+            ? e.message
+            : 'GIF search failed: $e';
         _loading = false;
         _results = [];
         _searchedOnce = true;
@@ -76,42 +89,62 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
     final theme = Theme.of(context);
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SizedBox(
           height: MediaQuery.of(context).size.height * 0.7,
           child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Row(children: [
-                  Expanded(child: Text('GIF search', style: theme.textTheme.titleMedium)),
-                  TextButton.icon(
-                    icon: const Icon(Icons.folder_open_outlined),
-                    label: const Text('Pick a .gif file instead'),
-                    onPressed: () => Navigator.pop(context, kBrowseGifFileRequested),
-                  ),
-                ]),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'GIF search',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    TextButton.icon(
+                      icon: const Icon(Icons.folder_open_outlined),
+                      label: const Text('Pick a .gif file instead'),
+                      onPressed: () =>
+                          Navigator.pop(context, kBrowseGifFileRequested),
+                    ),
+                  ],
+                ),
               ),
               if (!_configured)
                 Expanded(
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.gif_outlined, size: 48, color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(height: 12),
-                        Text(
-                          'GIF search is unavailable — no Tenor API key is configured for this build.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.tonalIcon(
-                          icon: const Icon(Icons.folder_open_outlined),
-                          label: const Text('Pick a .gif file instead'),
-                          onPressed: () => Navigator.pop(context, kBrowseGifFileRequested),
-                        ),
-                      ]),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.gif_outlined,
+                            size: 48,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'GIF search is unavailable — no Tenor API key is configured for this build.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.tonalIcon(
+                            icon: const Icon(Icons.folder_open_outlined),
+                            label: const Text('Pick a .gif file instead'),
+                            onPressed: () =>
+                                Navigator.pop(context, kBrowseGifFileRequested),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 )
@@ -126,7 +159,9 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                       hintText: 'Search GIFs (e.g. "laugh")...',
                       isDense: true,
                       prefixIcon: const Icon(Icons.search, size: 20),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
                 ),
@@ -135,64 +170,79 @@ class _BCGifSearchSheetState extends State<BCGifSearchSheet> {
                   child: _loading
                       ? const Center(child: CircularProgressIndicator())
                       : _error != null
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(_error!, textAlign: TextAlign.center,
-                                    style: TextStyle(color: theme.colorScheme.error)),
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              _error!,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ),
+                        )
+                      : !_searchedOnce
+                      ? Center(
+                          child: Text(
+                            'Type a keyword to search for GIFs',
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : _results.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No GIFs found',
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(8),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 6,
+                                crossAxisSpacing: 6,
+                                childAspectRatio: 1.4,
                               ),
-                            )
-                          : !_searchedOnce
-                              ? Center(
-                                  child: Text('Type a keyword to search for GIFs',
-                                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                                )
-                              : _results.isEmpty
-                                  ? Center(
-                                      child: Text('No GIFs found',
-                                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                                    )
-                                  : GridView.builder(
-                                      padding: const EdgeInsets.all(8),
-                                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
-                                        mainAxisSpacing: 6,
-                                        crossAxisSpacing: 6,
-                                        childAspectRatio: 1.4,
-                                      ),
-                                      itemCount: _results.length,
-                                      itemBuilder: (context, i) {
-                                        final gif = _results[i];
-                                        // REQ-THEME-019: was a bare
-                                        // GestureDetector — mouse/touch only,
-                                        // no keyboard focus path and no
-                                        // screen-reader label for what a
-                                        // sighted user sees as an image
-                                        // preview. Material + InkWell (same
-                                        // fix as theme_settings.dart's
-                                        // swatches) is focusable and
-                                        // Enter/Space-activatable by default.
-                                        return Semantics(
-                                          button: true,
-                                          label: gif.description.isEmpty ? 'GIF result' : 'GIF: ${gif.description}',
-                                          child: Material(
-                                            color: Colors.transparent,
-                                            child: InkWell(
-                                              borderRadius: BorderRadius.circular(8),
-                                              onTap: () => Navigator.pop(context, gif),
-                                              child: ClipRRect(
-                                                borderRadius: BorderRadius.circular(8),
-                                                child: Image.network(
-                                                  gif.previewUrl,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
+                          itemCount: _results.length,
+                          itemBuilder: (context, i) {
+                            final gif = _results[i];
+                            // REQ-THEME-019: was a bare
+                            // GestureDetector — mouse/touch only,
+                            // no keyboard focus path and no
+                            // screen-reader label for what a
+                            // sighted user sees as an image
+                            // preview. Material + InkWell (same
+                            // fix as theme_settings.dart's
+                            // swatches) is focusable and
+                            // Enter/Space-activatable by default.
+                            return Semantics(
+                              button: true,
+                              label: gif.description.isEmpty
+                                  ? 'GIF result'
+                                  : 'GIF: ${gif.description}',
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => Navigator.pop(context, gif),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Image.network(
+                                      gif.previewUrl,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          const Icon(Icons.broken_image),
                                     ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ],
             ],

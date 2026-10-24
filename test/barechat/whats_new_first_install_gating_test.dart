@@ -54,12 +54,31 @@ void main() {
   /// references them elsewhere and would throw if navigated to
   /// unexpectedly; `/bc/whatsnew` is the one this test actually watches.
   Widget harness() {
-    final router = GoRouter(initialLocation: '/', routes: [
-      GoRoute(path: '/', builder: (context, state) => const BCChatList(rooms: [], isLoggedIn: true)),
-      GoRoute(path: '/bc/login', builder: (context, state) => const Scaffold(body: Text('fake login screen'))),
-      GoRoute(path: '/bc/rooms/:roomid', builder: (context, state) => const Scaffold(body: Text('fake room screen'))),
-      GoRoute(path: '/bc/whatsnew', builder: (context, state) => const Scaffold(body: Text('fake whatsnew screen'))),
-    ]);
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, state) =>
+              const BCChatList(rooms: [], isLoggedIn: true),
+        ),
+        GoRoute(
+          path: '/bc/login',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake login screen')),
+        ),
+        GoRoute(
+          path: '/bc/rooms/:roomid',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake room screen')),
+        ),
+        GoRoute(
+          path: '/bc/whatsnew',
+          builder: (context, state) =>
+              const Scaffold(body: Text('fake whatsnew screen')),
+        ),
+      ],
+    );
     return MaterialApp.router(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
@@ -91,23 +110,26 @@ void main() {
       },
     );
 
-    testWidgets(
-      'an older recorded version (real upgrade) — sheet DOES open',
-      (tester) async {
-        SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'old-version'});
+    testWidgets('an older recorded version (real upgrade) — sheet DOES open', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'whats_new_seen_version': 'old-version',
+      });
 
-        await pump(tester);
+      await pump(tester);
 
-        expect(find.text('fake whatsnew screen'), findsOneWidget);
-        final p = await SharedPreferences.getInstance();
-        expect(p.getString('whats_new_seen_version'), 'test-version');
-      },
-    );
+      expect(find.text('fake whatsnew screen'), findsOneWidget);
+      final p = await SharedPreferences.getInstance();
+      expect(p.getString('whats_new_seen_version'), 'test-version');
+    });
 
     testWidgets(
       'the current version already recorded (already seen this build) — sheet stays closed',
       (tester) async {
-        SharedPreferences.setMockInitialValues({'whats_new_seen_version': 'test-version'});
+        SharedPreferences.setMockInitialValues({
+          'whats_new_seen_version': 'test-version',
+        });
 
         await pump(tester);
 

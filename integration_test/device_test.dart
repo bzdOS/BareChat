@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-const _device = 'REDACTED122.25:5555';
+final _device = Platform.environment['BARECHAT_DEVICE'] ??
+    throw StateError('BARECHAT_DEVICE env var must be set to the adb serial');
 
 Future<String> _adb(String args) async {
   final r = await Process.run('adb', ['-s', _device] + args.split(' '));

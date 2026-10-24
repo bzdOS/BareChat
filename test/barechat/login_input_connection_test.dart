@@ -43,29 +43,39 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the input connection opened by a tap survives the screen settling',
-      (tester) async {
-    await pumpLogin(tester);
-    final username = find.byKey(const ValueKey('login_username_field'));
-    expect(username, findsOneWidget);
+  testWidgets(
+    'the input connection opened by a tap survives the screen settling',
+    (tester) async {
+      await pumpLogin(tester);
+      final username = find.byKey(const ValueKey('login_username_field'));
+      expect(username, findsOneWidget);
 
-    await tester.tap(username);
-    await tester.pump();
+      await tester.tap(username);
+      await tester.pump();
 
-    expect(tester.testTextInput.hasAnyClients, isTrue,
-        reason: 'tapping a field must ask the platform for the keyboard; no '
-            'client means no IME request at all');
+      expect(
+        tester.testTextInput.hasAnyClients,
+        isTrue,
+        reason:
+            'tapping a field must ask the platform for the keyboard; no '
+            'client means no IME request at all',
+      );
 
-    // The screen's startup work answers here: preferences, then the homeserver
-    // list fetch (which fails and is swallowed). Both answer with a rebuild.
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
+      // The screen's startup work answers here: preferences, then the homeserver
+      // list fetch (which fails and is swallowed). Both answer with a rebuild.
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
 
-    expect(tester.testTextInput.hasAnyClients, isTrue,
-        reason: 'the connection must outlive the async startup rebuilds — a '
+      expect(
+        tester.testTextInput.hasAnyClients,
+        isTrue,
+        reason:
+            'the connection must outlive the async startup rebuilds — a '
             'rebuild that recycles the field closes it, and the platform then '
-            'serves nothing while the field still looks focused');
-  });
+            'serves nothing while the field still looks focused',
+      );
+    },
+  );
 
   testWidgets('typing reaches the field after those rebuilds', (tester) async {
     await pumpLogin(tester);
@@ -77,8 +87,11 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(username, 'alice');
-    expect(find.text('alice'), findsWidgets,
-        reason: 'a closed connection means the keystrokes go nowhere');
+    expect(
+      find.text('alice'),
+      findsWidgets,
+      reason: 'a closed connection means the keystrokes go nowhere',
+    );
   });
 
   // The device's 207 ms is suspiciously close to how long a real preferences
@@ -96,8 +109,7 @@ void main() {
     }) async {
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      addTearDown(
-          () => messenger.setMockMethodCallHandler(prefsChannel, null));
+      addTearDown(() => messenger.setMockMethodCallHandler(prefsChannel, null));
       messenger.setMockMethodCallHandler(prefsChannel, (call) async {
         if (call.method == 'getAll') {
           await Future<void>.delayed(delay);
@@ -116,8 +128,11 @@ void main() {
       String? savedHomeserver,
     }) async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
-      await answerPrefsAfter(tester,
-          delay: delay, savedHomeserver: savedHomeserver);
+      await answerPrefsAfter(
+        tester,
+        delay: delay,
+        savedHomeserver: savedHomeserver,
+      );
       await AppSettings.init(loadWebConfigFile: false);
       await tester.pumpWidget(
         const MaterialApp(
@@ -129,10 +144,13 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('the form does not exist until the answer lands',
-        (tester) async {
-      await buildLoginWaitingForPrefs(tester,
-          delay: const Duration(milliseconds: 400));
+    testWidgets('the form does not exist until the answer lands', (
+      tester,
+    ) async {
+      await buildLoginWaitingForPrefs(
+        tester,
+        delay: const Duration(milliseconds: 400),
+      );
       final username = find.byKey(const ValueKey('login_username_field'));
 
       // Measured: with the preferences read still outstanding there is no
@@ -140,19 +158,28 @@ void main() {
       // prefs read delays the FORM — and a late answer can never land after a
       // tap, because until it lands there is nothing to tap. That closes the
       // timing the device's 207 ms seemed to point at.
-      expect(username, findsNothing,
-          reason: 'the fields are behind the preferences read');
+      expect(
+        username,
+        findsNothing,
+        reason: 'the fields are behind the preferences read',
+      );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(username, findsOneWidget,
-          reason: 'and appear as soon as it arrives');
+      expect(
+        username,
+        findsOneWidget,
+        reason: 'and appear as soon as it arrives',
+      );
     });
 
-    testWidgets('after the tap, a saved homeserver takes nothing away',
-        (tester) async {
-      await buildLoginWaitingForPrefs(tester,
-          delay: const Duration(milliseconds: 400),
-          savedHomeserver: 'https://example.org');
+    testWidgets('after the tap, a saved homeserver takes nothing away', (
+      tester,
+    ) async {
+      await buildLoginWaitingForPrefs(
+        tester,
+        delay: const Duration(milliseconds: 400),
+        savedHomeserver: 'https://example.org',
+      );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
@@ -170,8 +197,10 @@ void main() {
       await tester.pumpAndSettle();
       final node = tester.widget<TextField>(username).focusNode;
       // ignore: avoid_print
-      print('LATE-PREFS saved=yes focus=${node?.hasFocus} '
-          'hasAnyClients=${tester.testTextInput.hasAnyClients}');
+      print(
+        'LATE-PREFS saved=yes focus=${node?.hasFocus} '
+        'hasAnyClients=${tester.testTextInput.hasAnyClients}',
+      );
       expect(tester.testTextInput.hasAnyClients, isTrue);
       expect(node?.hasFocus, isTrue);
     });

@@ -34,7 +34,10 @@ abstract class PlatformInfos {
   static bool get usesTouchscreen => !isMobile;
 
   static bool get supportsVideoPlayer =>
-      PlatformInfos.isAndroid || PlatformInfos.isIOS || PlatformInfos.isWeb || PlatformInfos.isLinux;
+      PlatformInfos.isAndroid ||
+      PlatformInfos.isIOS ||
+      PlatformInfos.isWeb ||
+      PlatformInfos.isLinux;
 
   static bool get supportsCustomImageResizer =>
       PlatformInfos.isWeb || PlatformInfos.isMobile;

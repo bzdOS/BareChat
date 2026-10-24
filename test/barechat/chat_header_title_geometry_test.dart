@@ -40,13 +40,13 @@ const _roomId = '!header:localhost';
 final _messages = <String>[for (var i = 1; i <= 4; i++) '\$h$i'];
 
 BCEvent _event(String id) => BCEvent(
-      id,
-      senderId: '@bob:localhost',
-      body: 'message $id',
-      messageType: 'm.text',
-      eventType: 'm.room.message',
-      originServerTs: 1700000000000 + int.parse(id.substring(2)),
-    );
+  id,
+  senderId: '@bob:localhost',
+  body: 'message $id',
+  messageType: 'm.text',
+  eventType: 'm.room.message',
+  originServerTs: 1700000000000 + int.parse(id.substring(2)),
+);
 
 class _HeaderBackend implements MatrixBackend {
   @override
@@ -62,8 +62,11 @@ class _HeaderBackend implements MatrixBackend {
   Future<BCSyncResult?> syncPoll() async => null;
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      BCMessagesResult(_messages.map(_event).toList(), end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult(_messages.map(_event).toList(), end: '');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -89,11 +92,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCChatView(roomId: _roomId),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatView(roomId: _roomId),
+      ),
+    );
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
@@ -101,29 +106,38 @@ void main() {
 
   /// The AppBar's own box, so "centred in the toolbar" is measured against
   /// the thing the title is supposed to sit in rather than against the screen.
-  Rect toolbarRect(WidgetTester tester) =>
-      tester.getRect(find.byType(AppBar));
+  Rect toolbarRect(WidgetTester tester) => tester.getRect(find.byType(AppBar));
 
-  testWidgets('the title block sits inside the toolbar instead of hanging off it',
-      (tester) async {
+  testWidgets('the title block sits inside the toolbar instead of hanging off it', (
+    tester,
+  ) async {
     await openHeader(tester, const Size(1280, 800));
 
     final bar = toolbarRect(tester);
     expect(bar.height, greaterThan(0));
 
     // No overflow stripe painted over the header at the capture geometry.
-    expect(tester.takeException(), isNull,
-        reason: 'the header row overflowed at 1280x800 and painted the debug '
-            'stripe over the title — a symptom that hides the very thing this '
-            'test measures');
+    expect(
+      tester.takeException(),
+      isNull,
+      reason:
+          'the header row overflowed at 1280x800 and painted the debug '
+          'stripe over the title — a symptom that hides the very thing this '
+          'test measures',
+    );
 
     // Whatever the title block is, it must be contained by the toolbar. A block
     // that overflows the toolbar's top edge is exactly the "cut off by the top
     // edge" claim, and a block taller than the toolbar is what pushes the name
     // off the centre line.
     final texts = find.byType(Text);
-    expect(texts, findsWidgets, reason: 'the header rendered no text at all, '
-        'so the geometry below would be measuring nothing');
+    expect(
+      texts,
+      findsWidgets,
+      reason:
+          'the header rendered no text at all, '
+          'so the geometry below would be measuring nothing',
+    );
 
     var measured = 0;
     for (final element in texts.evaluate()) {
@@ -132,30 +146,46 @@ void main() {
       // Only judge widgets that live in the toolbar, not the whole screen.
       if (rect.bottom < bar.top || rect.top > bar.bottom) continue;
       measured++;
-      expect(rect.top, greaterThanOrEqualTo(bar.top - 0.5),
-          reason: 'a header line is drawn above the toolbar\'s top edge, so it '
-              'is clipped rather than shown');
-      expect(rect.bottom, lessThanOrEqualTo(bar.bottom + 0.5),
-          reason: 'a header line is drawn below the toolbar, which is what '
-              'makes the name and the line under it drift apart instead of '
-              'reading as one centred block');
+      expect(
+        rect.top,
+        greaterThanOrEqualTo(bar.top - 0.5),
+        reason:
+            'a header line is drawn above the toolbar\'s top edge, so it '
+            'is clipped rather than shown',
+      );
+      expect(
+        rect.bottom,
+        lessThanOrEqualTo(bar.bottom + 0.5),
+        reason:
+            'a header line is drawn below the toolbar, which is what '
+            'makes the name and the line under it drift apart instead of '
+            'reading as one centred block',
+      );
     }
 
     // Non-vacuity: a test that measured zero header lines would pass for the
     // wrong reason, and "all green" would mean "nothing was checked".
-    expect(measured, greaterThanOrEqualTo(2),
-        reason: 'only $measured header line(s) were inside the toolbar, so the '
-            'containment assertions above are measuring an empty set');
+    expect(
+      measured,
+      greaterThanOrEqualTo(2),
+      reason:
+          'only $measured header line(s) were inside the toolbar, so the '
+          'containment assertions above are measuring an empty set',
+    );
   });
 
-  testWidgets('a narrow header truncates the name instead of cutting it off',
-      (tester) async {
+  testWidgets('a narrow header truncates the name instead of cutting it off', (
+    tester,
+  ) async {
     // 360dp wide: the real phone geometry the earlier header overflow was
     // measured at.
     await openHeader(tester, const Size(360, 800));
 
-    expect(tester.takeException(), isNull,
-        reason: 'the header overflowed on a phone-width viewport');
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'the header overflowed on a phone-width viewport',
+    );
 
     final bar = toolbarRect(tester);
     final overflowing = <String>[];
@@ -164,13 +194,19 @@ void main() {
       if (rect == null || rect.height == 0) continue;
       if (rect.bottom < bar.top || rect.top > bar.bottom) continue;
       if (rect.left < bar.left - 0.5 || rect.right > bar.right + 0.5) {
-        overflowing.add('${(element.widget as Text).data ?? '<icon/other>'} '
-            '(${rect.left.toStringAsFixed(0)}..${rect.right.toStringAsFixed(0)}) '
-            'against bar ${bar.left.toStringAsFixed(0)}..${bar.right.toStringAsFixed(0)}');
+        overflowing.add(
+          '${(element.widget as Text).data ?? '<icon/other>'} '
+          '(${rect.left.toStringAsFixed(0)}..${rect.right.toStringAsFixed(0)}) '
+          'against bar ${bar.left.toStringAsFixed(0)}..${bar.right.toStringAsFixed(0)}',
+        );
       }
     }
-     expect(overflowing, isEmpty,
-        reason: 'on a phone-width header these draw outside the toolbar, which '
-            'means the name is cut rather than ellipsized: $overflowing');
+    expect(
+      overflowing,
+      isEmpty,
+      reason:
+          'on a phone-width header these draw outside the toolbar, which '
+          'means the name is cut rather than ellipsized: $overflowing',
+    );
   });
 }

@@ -26,7 +26,7 @@ class AppLockUseCase {
   final FlutterSecureStorage _storage;
 
   AppLockUseCase({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   Future<bool> hasPin() async => (await _storage.read(key: _pinKey)) != null;
 
@@ -47,7 +47,8 @@ class AppLockUseCase {
 class BiometricUseCase {
   final LocalAuthentication _auth;
 
-  BiometricUseCase({LocalAuthentication? auth}) : _auth = auth ?? LocalAuthentication();
+  BiometricUseCase({LocalAuthentication? auth})
+    : _auth = auth ?? LocalAuthentication();
 
   /// Whether this device can actually prompt for biometrics right now.
   Future<bool> isAvailable() async {
@@ -65,7 +66,10 @@ class BiometricUseCase {
   /// to PIN entry.
   Future<bool> authenticate({String reason = 'Unlock BareChat'}) async {
     try {
-      return await _auth.authenticate(localizedReason: reason, biometricOnly: true);
+      return await _auth.authenticate(
+        localizedReason: reason,
+        biometricOnly: true,
+      );
     } catch (_) {
       return false;
     }

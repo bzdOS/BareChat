@@ -27,22 +27,28 @@ void main() {
     // ignore: avoid_print
     print('DEEPLINK raw=#/$roomWithHash -> roomId=${target?.roomId}');
 
-    expect(target?.roomId, roomWithHash,
-        reason: 'the id must arrive whole: everything after the first # is '
-            'truncated away before the app reads the link');
+    expect(
+      target?.roomId,
+      roomWithHash,
+      reason:
+          'the id must arrive whole: everything after the first # is '
+          'truncated away before the app reads the link',
+    );
   });
 
   test('a percent-encoded id is decoded, not carried as text', () {
-    final target = targetFromUri(
-      Uri.parse('https://matrix.to/#/!a%23b:c'),
-    );
+    final target = targetFromUri(Uri.parse('https://matrix.to/#/!a%23b:c'));
 
     // ignore: avoid_print
     print('DEEPLINK encoded=#/!a%23b:c -> roomId=${target?.roomId}');
 
-    expect(target?.roomId, '!a#b:c',
-        reason: 'the link carries the id encoded, and what the app needs is '
-            'the id — sending "%23" on to the server asks about a room whose '
-            'name literally contains those three characters');
+    expect(
+      target?.roomId,
+      '!a#b:c',
+      reason:
+          'the link carries the id encoded, and what the app needs is '
+          'the id — sending "%23" on to the server asks about a room whose '
+          'name literally contains those three characters',
+    );
   });
 }

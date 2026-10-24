@@ -103,15 +103,20 @@ class DevInspectServer {
       // on kInspectMode and so cannot fire in production.
       SemanticsBinding.instance.ensureSemantics();
 
-      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, kInspectPort);
+      _server = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        kInspectPort,
+      );
       _server!.listen(_handle);
       // Print one line so the host (or the operator) sees the URI in the
       // console/logcat. Format mirrors `flutter run`'s own VM Service
       // announcement so a tester who knows one immediately knows the
       // other.
       // ignore: avoid_print
-      print('BARECHAT_DBG inspect_server_listening host=127.0.0.1 port=$kInspectPort '
-          'buildId=${DevCtl.instance.snapshot()['buildId']}');
+      print(
+        'BARECHAT_DBG inspect_server_listening host=127.0.0.1 port=$kInspectPort '
+        'buildId=${DevCtl.instance.snapshot()['buildId']}',
+      );
       bcDebug('inspectServer', {
         'event': 'listening',
         'host': '127.0.0.1',
@@ -146,7 +151,14 @@ class DevInspectServer {
         default:
           await _replyJson(req, {
             'error': 'unknown path',
-            'known': ['/state', '/semantics', '/activate', '/scroll', '/setText', '/login'],
+            'known': [
+              '/state',
+              '/semantics',
+              '/activate',
+              '/scroll',
+              '/setText',
+              '/login',
+            ],
           }, status: HttpStatus.notFound);
       }
     } catch (e, st) {
@@ -156,11 +168,17 @@ class DevInspectServer {
         'error': '$e',
         'stack': '$st',
       });
-      await _replyJson(req, {'error': '$e'}, status: HttpStatus.internalServerError);
+      await _replyJson(req, {
+        'error': '$e',
+      }, status: HttpStatus.internalServerError);
     }
   }
 
-  static Future<void> _replyJson(HttpRequest req, Object? body, {int status = 200}) async {
+  static Future<void> _replyJson(
+    HttpRequest req,
+    Object? body, {
+    int status = 200,
+  }) async {
     final resp = req.response;
     resp.statusCode = status;
     resp.headers.contentType = ContentType.json;
@@ -184,23 +202,25 @@ class DevInspectServer {
 
   static Future<void> _handleActivate(HttpRequest req) async {
     if (req.method != 'POST') {
-      await _replyJson(req, {'error': 'POST required'}, status: HttpStatus.methodNotAllowed);
+      await _replyJson(req, {
+        'error': 'POST required',
+      }, status: HttpStatus.methodNotAllowed);
       return;
     }
     final body = await _readBody(req);
     final pattern = (body['label'] ?? '').toString().toLowerCase();
     if (pattern.isEmpty) {
-      await _replyJson(req,
-          {'error': 'missing required field "label"'},
-          status: HttpStatus.badRequest);
+      await _replyJson(req, {
+        'error': 'missing required field "label"',
+      }, status: HttpStatus.badRequest);
       return;
     }
     final owner = _primarySemanticsOwner();
     final root = owner?.rootSemanticsNode;
     if (owner == null || root == null) {
-      await _replyJson(req,
-          {'error': 'no semantics tree available'},
-          status: HttpStatus.serviceUnavailable);
+      await _replyJson(req, {
+        'error': 'no semantics tree available',
+      }, status: HttpStatus.serviceUnavailable);
       return;
     }
 
@@ -215,24 +235,28 @@ class DevInspectServer {
         return true;
       });
     }
+
     visit(root);
 
     if (matches.isEmpty) {
-      await _replyJson(req,
-          {'error': 'no semantics node matches "$pattern"'},
-          status: HttpStatus.notFound);
+      await _replyJson(req, {
+        'error': 'no semantics node matches "$pattern"',
+      }, status: HttpStatus.notFound);
       return;
     }
 
     SemanticsAction? actionFor(SemanticsNode n) {
       final d = n.getSemanticsData();
       if (d.hasAction(SemanticsAction.tap)) return SemanticsAction.tap;
-      if (d.hasAction(SemanticsAction.longPress)) return SemanticsAction.longPress;
+      if (d.hasAction(SemanticsAction.longPress))
+        return SemanticsAction.longPress;
       return null;
     }
 
     double area(SemanticsNode n) {
-      final r = n.transform == null ? n.rect : MatrixUtils.transformRect(n.transform!, n.rect);
+      final r = n.transform == null
+          ? n.rect
+          : MatrixUtils.transformRect(n.transform!, n.rect);
       return r.width * r.height;
     }
 
@@ -261,15 +285,19 @@ class DevInspectServer {
 
   static Future<void> _handleScroll(HttpRequest req) async {
     if (req.method != 'POST') {
-      await _replyJson(req, {'error': 'POST required'}, status: HttpStatus.methodNotAllowed);
+      await _replyJson(req, {
+        'error': 'POST required',
+      }, status: HttpStatus.methodNotAllowed);
       return;
     }
     final body = await _readBody(req);
-    final id = (body['id'] is int) ? body['id'] as int : int.tryParse('${body['id']}');
+    final id = (body['id'] is int)
+        ? body['id'] as int
+        : int.tryParse('${body['id']}');
     if (id == null) {
-      await _replyJson(req,
-          {'error': 'missing/invalid field "id" (integer semantics node id)'},
-          status: HttpStatus.badRequest);
+      await _replyJson(req, {
+        'error': 'missing/invalid field "id" (integer semantics node id)',
+      }, status: HttpStatus.badRequest);
       return;
     }
     final actionName = (body['action'] ?? '').toString();
@@ -288,7 +316,8 @@ class DevInspectServer {
     }
     if (parsed == null) {
       await _replyJson(req, {
-        'error': 'field "action" must be one of '
+        'error':
+            'field "action" must be one of '
             '${allowed.map((a) => a.name).join(", ")}',
       }, status: HttpStatus.badRequest);
       return;
@@ -298,9 +327,9 @@ class DevInspectServer {
     final owner = _primarySemanticsOwner();
     final root = owner?.rootSemanticsNode;
     if (owner == null || root == null) {
-      await _replyJson(req,
-          {'error': 'no semantics tree available'},
-          status: HttpStatus.serviceUnavailable);
+      await _replyJson(req, {
+        'error': 'no semantics tree available',
+      }, status: HttpStatus.serviceUnavailable);
       return;
     }
 
@@ -316,14 +345,15 @@ class DevInspectServer {
 
     final target = findById(root, id);
     if (target == null) {
-      await _replyJson(req,
-          {'error': 'no semantics node with id $id in the current tree'},
-          status: HttpStatus.notFound);
+      await _replyJson(req, {
+        'error': 'no semantics node with id $id in the current tree',
+      }, status: HttpStatus.notFound);
       return;
     }
 
     final data = target.getSemanticsData();
-    final isScrollable = data.scrollPosition != null ||
+    final isScrollable =
+        data.scrollPosition != null ||
         data.scrollExtentMax != null ||
         data.scrollExtentMin != null;
 
@@ -342,7 +372,8 @@ class DevInspectServer {
         return;
       }
       await _replyJson(req, {
-        'error': 'node $id ("${data.attributedLabel.string}") offers no ${action.name}; not scrollable',
+        'error':
+            'node $id ("${data.attributedLabel.string}") offers no ${action.name}; not scrollable',
       }, status: HttpStatus.failedDependency);
       return;
     }
@@ -380,31 +411,35 @@ class DevInspectServer {
   /// Flutter framework handles focus, IME, and controller updates.
   static Future<void> _handleSetText(HttpRequest req) async {
     if (req.method != 'POST') {
-      await _replyJson(req, {'error': 'POST required'}, status: HttpStatus.methodNotAllowed);
+      await _replyJson(req, {
+        'error': 'POST required',
+      }, status: HttpStatus.methodNotAllowed);
       return;
     }
     final body = await _readBody(req);
-    final id = (body['id'] is int) ? body['id'] as int : int.tryParse('${body['id']}');
+    final id = (body['id'] is int)
+        ? body['id'] as int
+        : int.tryParse('${body['id']}');
     if (id == null) {
-      await _replyJson(req,
-          {'error': 'missing/invalid field "id" (integer semantics node id)'},
-          status: HttpStatus.badRequest);
+      await _replyJson(req, {
+        'error': 'missing/invalid field "id" (integer semantics node id)',
+      }, status: HttpStatus.badRequest);
       return;
     }
     final text = body['text']?.toString();
     if (text == null) {
-      await _replyJson(req,
-          {'error': 'missing field "text" (string to set)'},
-          status: HttpStatus.badRequest);
+      await _replyJson(req, {
+        'error': 'missing field "text" (string to set)',
+      }, status: HttpStatus.badRequest);
       return;
     }
 
     final owner = _primarySemanticsOwner();
     final root = owner?.rootSemanticsNode;
     if (owner == null || root == null) {
-      await _replyJson(req,
-          {'error': 'no semantics tree available'},
-          status: HttpStatus.serviceUnavailable);
+      await _replyJson(req, {
+        'error': 'no semantics tree available',
+      }, status: HttpStatus.serviceUnavailable);
       return;
     }
 
@@ -420,16 +455,17 @@ class DevInspectServer {
 
     final target = findById(root, id);
     if (target == null) {
-      await _replyJson(req,
-          {'error': 'no semantics node with id $id in the current tree'},
-          status: HttpStatus.notFound);
+      await _replyJson(req, {
+        'error': 'no semantics node with id $id in the current tree',
+      }, status: HttpStatus.notFound);
       return;
     }
 
     final data = target.getSemanticsData();
     if (!data.hasAction(SemanticsAction.setText)) {
       await _replyJson(req, {
-        'error': 'node $id ("${data.attributedLabel.string}") does not expose setText action',
+        'error':
+            'node $id ("${data.attributedLabel.string}") does not expose setText action',
         'actions': SemanticsAction.values
             .where(data.hasAction)
             .map((a) => a.name)
@@ -461,7 +497,9 @@ class DevInspectServer {
   /// Body: `{ "homeserver": "...", "username": "...", "password": "..." }`.
   static Future<void> _handleLogin(HttpRequest req) async {
     if (req.method != 'POST') {
-      await _replyJson(req, {'error': 'POST required'}, status: HttpStatus.methodNotAllowed);
+      await _replyJson(req, {
+        'error': 'POST required',
+      }, status: HttpStatus.methodNotAllowed);
       return;
     }
     final body = await _readBody(req);
@@ -478,7 +516,11 @@ class DevInspectServer {
     final steps = <String>[];
 
     // Fill a field by ValueKey, falling back to semantics setText.
-    Future<bool> fillField(String valueKey, String value, String stepName) async {
+    Future<bool> fillField(
+      String valueKey,
+      String value,
+      String stepName,
+    ) async {
       // First try: direct controller access via widget tree.
       // Find the controller AND its element so we can trigger a rebuild
       // of the ancestor StatefulWidget (the login page), which re-evaluates
@@ -499,6 +541,7 @@ class DevInspectServer {
             }
             element.visitChildren(visit);
           }
+
           visit(root);
         }
       }
@@ -599,7 +642,12 @@ class DevInspectServer {
           // Fallback: find the nearest RenderObject and use semantics tap.
           final renderObject = element.findRenderObject();
           if (renderObject != null) {
-            final owner = RendererBinding.instance.renderViews.first.owner?.semanticsOwner;
+            final owner = RendererBinding
+                .instance
+                .renderViews
+                .first
+                .owner
+                ?.semanticsOwner;
             final semId = renderObject.debugSemantics?.id;
             if (owner != null && semId != null) {
               owner.performAction(semId, SemanticsAction.tap);
@@ -611,6 +659,7 @@ class DevInspectServer {
         }
         element.visitChildren(visit);
       }
+
       if (root != null) visit(root);
       if (!found) {
         // Last resort: try semantics label "Sign in"
@@ -643,7 +692,11 @@ class DevInspectServer {
     SemanticsNode? result;
     void visit(SemanticsNode node) {
       if (result != null) return;
-      final label = node.getSemanticsData().attributedLabel.string.toLowerCase();
+      final label = node
+          .getSemanticsData()
+          .attributedLabel
+          .string
+          .toLowerCase();
       if (label.contains(substring.toLowerCase())) {
         result = node;
         return;
@@ -653,6 +706,7 @@ class DevInspectServer {
         return result == null;
       });
     }
+
     visit(root);
     return result?.id;
   }
@@ -670,7 +724,12 @@ class DevInspectServer {
     final owner = _primarySemanticsOwner();
     final root = owner?.rootSemanticsNode;
 
-    void visit(SemanticsNode node, Matrix4 inherited, int depth, int? parentId) {
+    void visit(
+      SemanticsNode node,
+      Matrix4 inherited,
+      int depth,
+      int? parentId,
+    ) {
       final global = node.transform == null
           ? inherited
           : (inherited.clone()..multiply(node.transform!));
@@ -708,9 +767,9 @@ class DevInspectServer {
           'actions': data.actions == 0
               ? <String>[]
               : SemanticsAction.values
-                  .where(data.hasAction)
-                  .map((a) => a.name)
-                  .toList(),
+                    .where(data.hasAction)
+                    .map((a) => a.name)
+                    .toList(),
         });
       }
       node.visitChildren((child) {

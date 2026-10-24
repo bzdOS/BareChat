@@ -31,17 +31,26 @@ void main() {
   group('REQ-SMALL-004: resolveSlashCommandTarget', () {
     test('a single-word display name (autocomplete\'s literal insertion) '
         'resolves to the real MXID', () {
-      final (userId, reason) = resolveSlashCommandTarget('@Alice spamming', members);
+      final (userId, reason) = resolveSlashCommandTarget(
+        '@Alice spamming',
+        members,
+      );
       expect(userId, '@alice:example.org');
       expect(reason, 'spamming');
     });
 
-    test('a multi-word display name resolves as ONE target, not split at '
-        'the first space (the exact "Bob Smith" bug the requirement names)', () {
-      final (userId, reason) = resolveSlashCommandTarget('@Bob Smith annoying', members);
-      expect(userId, '@bob:example.org');
-      expect(reason, 'annoying');
-    });
+    test(
+      'a multi-word display name resolves as ONE target, not split at '
+      'the first space (the exact "Bob Smith" bug the requirement names)',
+      () {
+        final (userId, reason) = resolveSlashCommandTarget(
+          '@Bob Smith annoying',
+          members,
+        );
+        expect(userId, '@bob:example.org');
+        expect(reason, 'annoying');
+      },
+    );
 
     test('a longer name is preferred over a same-prefix shorter name '
         '("Bob" must not shadow "Bob Smith")', () {
@@ -58,22 +67,30 @@ void main() {
     });
 
     test('a member with no display name matches by MXID local part', () {
-      final (userId, reason) = resolveSlashCommandTarget('@carol offline', members);
+      final (userId, reason) = resolveSlashCommandTarget(
+        '@carol offline',
+        members,
+      );
       expect(userId, '@carol:example.org');
       expect(reason, 'offline');
     });
 
     test('a manually-typed full MXID (never contains a space) still works '
         'exactly as before, matching no member name', () {
-      final (userId, reason) =
-          resolveSlashCommandTarget('@stranger:elsewhere.org reason here', members);
+      final (userId, reason) = resolveSlashCommandTarget(
+        '@stranger:elsewhere.org reason here',
+        members,
+      );
       expect(userId, '@stranger:elsewhere.org');
       expect(reason, 'reason here');
     });
 
     test('args with no leading "@" falls back to the first whitespace token '
         '(pre-existing behavior, unaffected)', () {
-      final (userId, reason) = resolveSlashCommandTarget('plainid some reason', members);
+      final (userId, reason) = resolveSlashCommandTarget(
+        'plainid some reason',
+        members,
+      );
       expect(userId, 'plainid');
       expect(reason, 'some reason');
     });
@@ -85,7 +102,10 @@ void main() {
     });
 
     test('empty members list never throws, falls back to first-token', () {
-      final (userId, reason) = resolveSlashCommandTarget('@Alice reason', const []);
+      final (userId, reason) = resolveSlashCommandTarget(
+        '@Alice reason',
+        const [],
+      );
       expect(userId, '@Alice');
       expect(reason, 'reason');
     });

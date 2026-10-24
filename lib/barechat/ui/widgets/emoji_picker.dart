@@ -19,7 +19,12 @@ class BCEmojiPicker extends StatefulWidget {
   /// leads with content-based suggestions (see [withContextualReactions])
   /// instead of usage-frequency alone.
   final String? reactingToBody;
-  const BCEmojiPicker({super.key, required this.onSelected, this.reactionsOnly = false, this.reactingToBody});
+  const BCEmojiPicker({
+    super.key,
+    required this.onSelected,
+    this.reactionsOnly = false,
+    this.reactingToBody,
+  });
 
   @override
   BCEmojiPickerState createState() => BCEmojiPickerState();
@@ -36,7 +41,18 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
   /// Fallback defaults for the reactions row, used to backfill a new
   /// user's still-empty usage history (see [_frequentReactions]) — not
   /// shown on their own once real usage exists (REQ-EMOJI-001).
-  static const _defaultReactionFallback = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏', '🎉', '💯'];
+  static const _defaultReactionFallback = [
+    '👍',
+    '❤️',
+    '😂',
+    '😮',
+    '😢',
+    '🙏',
+    '🔥',
+    '👏',
+    '🎉',
+    '💯',
+  ];
 
   /// REQ-EMOJI-001/REQ-EMOJI-019: the reactionsOnly picker's top row —
   /// content-based suggestions from [widget.reactingToBody] first (when
@@ -44,7 +60,9 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
   /// has actually reacted with each emoji, not a fixed "common reactions"
   /// list.
   List<String> get _frequentReactions => withContextualReactions(
-      widget.reactingToBody, AppState().frequentReactions(_defaultReactionFallback));
+    widget.reactingToBody,
+    AppState().frequentReactions(_defaultReactionFallback),
+  );
 
   @override
   void initState() {
@@ -84,7 +102,10 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
           if (_query.isEmpty && !widget.reactionsOnly) _categoryTabs(theme),
           const Divider(height: 1),
           Expanded(child: _emojiGrid(theme, emojis)),
-          if (previewEmoji != null && !_previewDismissed && !widget.reactionsOnly) _previewBar(theme, previewEmoji),
+          if (previewEmoji != null &&
+              !_previewDismissed &&
+              !widget.reactionsOnly)
+            _previewBar(theme, previewEmoji),
         ],
       ),
     );
@@ -96,7 +117,9 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
       child: TextField(
         controller: _searchCtrl,
         decoration: InputDecoration(
-          hintText: widget.reactionsOnly ? 'Search reactions...' : 'Search emoji...',
+          hintText: widget.reactionsOnly
+              ? 'Search reactions...'
+              : 'Search emoji...',
           prefixIcon: const Icon(Icons.search, size: 20),
           isDense: true,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(20)),
@@ -124,8 +147,10 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2),
             child: ChoiceChip(
-              label: Text('${emojiCategories[cat]!.first} ${emojiCategories[cat]!.length}',
-                  style: const TextStyle(fontSize: 16)),
+              label: Text(
+                '${emojiCategories[cat]!.first} ${emojiCategories[cat]!.length}',
+                style: const TextStyle(fontSize: 16),
+              ),
               selected: selected,
               onSelected: (_) => setState(() {
                 _selectedCategory = cat;
@@ -140,7 +165,8 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
   }
 
   Widget _emojiGrid(ThemeData theme, List<String> emojis) {
-    final showRecent = !widget.reactionsOnly && _query.isEmpty && _recent.isNotEmpty;
+    final showRecent =
+        !widget.reactionsOnly && _query.isEmpty && _recent.isNotEmpty;
     final Widget grid;
     if (showRecent) {
       grid = ListView(
@@ -167,13 +193,23 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
           ),
           _grid(theme, _recent, 24, active: false),
           if (emojis.isNotEmpty) ...[
-            _sectionLabel(theme, emojiCategories.keys.contains(_selectedCategory) ? _selectedCategory : ''),
+            _sectionLabel(
+              theme,
+              emojiCategories.keys.contains(_selectedCategory)
+                  ? _selectedCategory
+                  : '',
+            ),
             _grid(theme, emojis, 24),
           ],
         ],
       );
     } else if (emojis.isEmpty) {
-      grid = Center(child: Text('No emoji found', style: TextStyle(color: theme.colorScheme.onSurfaceVariant)));
+      grid = Center(
+        child: Text(
+          'No emoji found',
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+      );
     } else {
       grid = _grid(theme, emojis, widget.reactionsOnly ? 28 : 24);
     }
@@ -184,23 +220,40 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
     );
   }
 
-  KeyEventResult _onGridKey(FocusNode node, KeyEvent event, List<String> emojis) {
+  KeyEventResult _onGridKey(
+    FocusNode node,
+    KeyEvent event,
+    List<String> emojis,
+  ) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     switch (event.logicalKey) {
       case LogicalKeyboardKey.arrowDown:
-        if (emojis.isNotEmpty) setState(() => _gridIndex = (_gridIndex + 8).clamp(0, emojis.length - 1));
+        if (emojis.isNotEmpty)
+          setState(
+            () => _gridIndex = (_gridIndex + 8).clamp(0, emojis.length - 1),
+          );
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowUp:
-        if (emojis.isNotEmpty) setState(() => _gridIndex = (_gridIndex - 8).clamp(0, emojis.length - 1));
+        if (emojis.isNotEmpty)
+          setState(
+            () => _gridIndex = (_gridIndex - 8).clamp(0, emojis.length - 1),
+          );
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowRight:
-        if (emojis.isNotEmpty) setState(() => _gridIndex = (_gridIndex + 1).clamp(0, emojis.length - 1));
+        if (emojis.isNotEmpty)
+          setState(
+            () => _gridIndex = (_gridIndex + 1).clamp(0, emojis.length - 1),
+          );
         return KeyEventResult.handled;
       case LogicalKeyboardKey.arrowLeft:
-        if (emojis.isNotEmpty) setState(() => _gridIndex = (_gridIndex - 1).clamp(0, emojis.length - 1));
+        if (emojis.isNotEmpty)
+          setState(
+            () => _gridIndex = (_gridIndex - 1).clamp(0, emojis.length - 1),
+          );
         return KeyEventResult.handled;
       case LogicalKeyboardKey.enter:
-        if (emojis.isNotEmpty) _pick(emojis[_gridIndex.clamp(0, emojis.length - 1)]);
+        if (emojis.isNotEmpty)
+          _pick(emojis[_gridIndex.clamp(0, emojis.length - 1)]);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.escape:
         Navigator.maybePop(context);
@@ -214,12 +267,23 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
     if (title.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
-      child: Text(title,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
     );
   }
 
-  Widget _grid(ThemeData theme, List<String> emojis, double fontSize, {bool active = true}) {
+  Widget _grid(
+    ThemeData theme,
+    List<String> emojis,
+    double fontSize, {
+    bool active = true,
+  }) {
     return GridView.builder(
       padding: const EdgeInsets.all(8),
       shrinkWrap: true,
@@ -297,7 +361,10 @@ class BCEmojiPickerState extends State<BCEmojiPicker> {
           Expanded(
             child: Text(
               name ?? emoji,
-              style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 13,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ),

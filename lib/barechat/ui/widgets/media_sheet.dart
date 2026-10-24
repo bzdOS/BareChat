@@ -16,6 +16,7 @@
 /// entry (a single capture, not a browsable library) and File stays separate
 /// too (documents aren't part of the photo/video library the OS picker
 /// surfaces), but both now also support selecting more than one item.
+import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
 class BCMediaSheet extends StatelessWidget {
@@ -24,17 +25,20 @@ class BCMediaSheet extends StatelessWidget {
   final VoidCallback onFile;
   final VoidCallback onLocation;
   final VoidCallback onGif;
+
   /// REQ-CHAT-046/REQ-MISC-006: MSC3489 live/continuously-updating location
   /// share — a distinct entry from the pre-existing one-shot [onLocation]
   /// pin, gated by the same [showLocation] setting (a user who's opted out
   /// of location sharing entirely shouldn't see either).
   final VoidCallback onLiveLocation;
+
   /// REQ-MISC-006 (FC #64/#581/#1592/#2489): location sharing wasn't gated
   /// by any setting at all — always available from this sheet regardless
   /// of preference. Defaults to true (unchanged existing behavior) so this
   /// is opt-out, not opt-in; see requirements/settings.xml's
   /// `locationSharingEnabled` (Privacy section).
   final bool showLocation;
+
   /// REQ-MEDIA-052: the running `image_picker` backend has no camera
   /// delegate registered (real Linux/Windows desktop builds — see
   /// requirements/audit/media_files.xml's entry for this ID) can't
@@ -63,25 +67,62 @@ class BCMediaSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = Localizations.of<L10n>(context, L10n);
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (showCamera)
-            ListTile(leading: const Icon(Icons.camera_alt), title: const Text('Camera'),
-              onTap: () { Navigator.pop(context); onCamera(); }),
-          ListTile(leading: const Icon(Icons.perm_media), title: const Text('Photos & Videos'),
-            onTap: () { Navigator.pop(context); onMedia(); }),
-          ListTile(leading: const Icon(Icons.attach_file), title: const Text('Files'),
-            onTap: () { Navigator.pop(context); onFile(); }),
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('Camera'),
+              onTap: () {
+                Navigator.pop(context);
+                onCamera();
+              },
+            ),
+          ListTile(
+            leading: const Icon(Icons.perm_media),
+            title: Text(l10n?.photos ?? 'Photos & Videos'),
+            onTap: () {
+              Navigator.pop(context);
+              onMedia();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.attach_file),
+            title: Text(l10n?.files ?? 'Files'),
+            onTap: () {
+              Navigator.pop(context);
+              onFile();
+            },
+          ),
           if (showLocation) ...[
-            ListTile(leading: const Icon(Icons.location_on), title: const Text('Location'),
-              onTap: () { Navigator.pop(context); onLocation(); }),
-            ListTile(leading: const Icon(Icons.location_history), title: const Text('Live Location'),
-              onTap: () { Navigator.pop(context); onLiveLocation(); }),
+            ListTile(
+              leading: const Icon(Icons.location_on),
+              title: Text(l10n?.location ?? 'Location'),
+              onTap: () {
+                Navigator.pop(context);
+                onLocation();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.location_history),
+              title: Text(l10n?.chatViewLabelLiveLocation ?? 'Live Location'),
+              onTap: () {
+                Navigator.pop(context);
+                onLiveLocation();
+              },
+            ),
           ],
-          ListTile(leading: const Icon(Icons.gif_box), title: const Text('GIF'),
-            onTap: () { Navigator.pop(context); onGif(); }),
+          ListTile(
+            leading: const Icon(Icons.gif_box),
+            title: Text(l10n?.gif ?? 'GIF'),
+            onTap: () {
+              Navigator.pop(context);
+              onGif();
+            },
+          ),
         ],
       ),
     );

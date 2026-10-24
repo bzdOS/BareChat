@@ -24,7 +24,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
-export 'package:receive_sharing_intent/receive_sharing_intent.dart' show SharedMediaFile, SharedMediaType;
+export 'package:receive_sharing_intent/receive_sharing_intent.dart'
+    show SharedMediaFile, SharedMediaType;
 
 class ShareIntentHandler {
   ShareIntentHandler._();

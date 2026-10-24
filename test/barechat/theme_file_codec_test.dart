@@ -62,9 +62,11 @@ void main() {
 
   test('rejects an unknown "mode" value', () {
     expect(
-      () => BCThemeFileData.decode('{"mode": "rainbow", "oled": false, '
-          '"compact": false, "reduceAnimations": false, "fontSize": 14, '
-          '"accent": null, "chatBackground": 0}'),
+      () => BCThemeFileData.decode(
+        '{"mode": "rainbow", "oled": false, '
+        '"compact": false, "reduceAnimations": false, "fontSize": 14, '
+        '"accent": null, "chatBackground": 0}',
+      ),
       throwsA(isA<ThemeFileFormatException>()),
     );
   });
@@ -78,30 +80,38 @@ void main() {
 
   test('rejects the wrong type for a boolean field', () {
     expect(
-      () => BCThemeFileData.decode('{"mode": "dark", "oled": "yes", '
-          '"compact": false, "reduceAnimations": false, "fontSize": 14, '
-          '"accent": null, "chatBackground": 0}'),
+      () => BCThemeFileData.decode(
+        '{"mode": "dark", "oled": "yes", '
+        '"compact": false, "reduceAnimations": false, "fontSize": 14, '
+        '"accent": null, "chatBackground": 0}',
+      ),
       throwsA(isA<ThemeFileFormatException>()),
     );
   });
 
   test('clamps an out-of-range fontSize instead of throwing — future files '
       'with a wider range still load sensibly', () {
-    final decoded = BCThemeFileData.decode('{"mode": "dark", "oled": false, '
-        '"compact": false, "reduceAnimations": false, "fontSize": 999, '
-        '"accent": null, "chatBackground": 0}');
+    final decoded = BCThemeFileData.decode(
+      '{"mode": "dark", "oled": false, '
+      '"compact": false, "reduceAnimations": false, "fontSize": 999, '
+      '"accent": null, "chatBackground": 0}',
+    );
     expect(decoded.fontSize, 22.0);
 
-    final decodedLow = BCThemeFileData.decode('{"mode": "dark", "oled": false, '
-        '"compact": false, "reduceAnimations": false, "fontSize": -5, '
-        '"accent": null, "chatBackground": 0}');
+    final decodedLow = BCThemeFileData.decode(
+      '{"mode": "dark", "oled": false, '
+      '"compact": false, "reduceAnimations": false, "fontSize": -5, '
+      '"accent": null, "chatBackground": 0}',
+    );
     expect(decodedLow.fontSize, 11.0);
   });
 
   test('accepts an integer fontSize (not just a double)', () {
-    final decoded = BCThemeFileData.decode('{"mode": "light", "oled": false, '
-        '"compact": false, "reduceAnimations": false, "fontSize": 14, '
-        '"accent": null, "chatBackground": 0}');
+    final decoded = BCThemeFileData.decode(
+      '{"mode": "light", "oled": false, '
+      '"compact": false, "reduceAnimations": false, "fontSize": 14, '
+      '"accent": null, "chatBackground": 0}',
+    );
     expect(decoded.fontSize, 14.0);
   });
 

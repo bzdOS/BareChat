@@ -29,52 +29,100 @@ void main() {
   const dbB = '/data/barechat_b.db';
 
   group('persistedHomeserverFor', () {
-    test('matches the store path first, so a multi-account install is unambiguous', () {
-      final records = [
-        record(userA, standHs, dbA),
-        record(userB, otherHs, dbB),
-      ];
-      expect(persistedHomeserverFor(records, dbPath: dbA, userId: userA), standHs);
-      expect(persistedHomeserverFor(records, dbPath: dbB, userId: userB), otherHs);
-    });
+    test(
+      'matches the store path first, so a multi-account install is unambiguous',
+      () {
+        final records = [
+          record(userA, standHs, dbA),
+          record(userB, otherHs, dbB),
+        ];
+        expect(
+          persistedHomeserverFor(records, dbPath: dbA, userId: userA),
+          standHs,
+        );
+        expect(
+          persistedHomeserverFor(records, dbPath: dbB, userId: userB),
+          otherHs,
+        );
+      },
+    );
 
-    test('a store path no record claims still resolves by the session\'s own userId', () {
-      final records = [record(userA, standHs, dbA)];
-      // The store was re-created (wipe-and-relogin) or its path scheme
-      // changed between app versions: the path no longer matches, but the
-      // session's userId still identifies the same account, and a null here
-      // would mean media URLs built from `localhost` again.
-      expect(
-        persistedHomeserverFor(records, dbPath: '/data/other.db', userId: userA),
-        standHs,
-      );
-    });
+    test(
+      'a store path no record claims still resolves by the session\'s own userId',
+      () {
+        final records = [record(userA, standHs, dbA)];
+        // The store was re-created (wipe-and-relogin) or its path scheme
+        // changed between app versions: the path no longer matches, but the
+        // session's userId still identifies the same account, and a null here
+        // would mean media URLs built from `localhost` again.
+        expect(
+          persistedHomeserverFor(
+            records,
+            dbPath: '/data/other.db',
+            userId: userA,
+          ),
+          standHs,
+        );
+      },
+    );
 
-    test('neither a path nor a userId match resolves to null, not to another account', () {
-      final records = [record(userA, standHs, dbA)];
-      expect(
-        persistedHomeserverFor(records, dbPath: '/data/other.db', userId: userB),
-        isNull,
-      );
-    });
+    test(
+      'neither a path nor a userId match resolves to null, not to another account',
+      () {
+        final records = [record(userA, standHs, dbA)];
+        expect(
+          persistedHomeserverFor(
+            records,
+            dbPath: '/data/other.db',
+            userId: userB,
+          ),
+          isNull,
+        );
+      },
+    );
 
     test('falls back to userId when the record predates stored db paths', () {
       // A two-field record (the shape written before dbPath was persisted).
       final records = ['$userA$kAccountRecordSeparator$standHs'];
-      expect(persistedHomeserverFor(records, dbPath: '/data/unknown.db', userId: userA), standHs);
+      expect(
+        persistedHomeserverFor(
+          records,
+          dbPath: '/data/unknown.db',
+          userId: userA,
+        ),
+        standHs,
+      );
     });
 
     test('returns null rather than an empty homeserver', () {
       final records = [record(userA, '', dbA)];
-      expect(persistedHomeserverFor(records, dbPath: dbA, userId: userA), isNull);
+      expect(
+        persistedHomeserverFor(records, dbPath: dbA, userId: userA),
+        isNull,
+      );
     });
 
-    test('null/empty inputs and junk records resolve to null, never to a guess', () {
-      expect(persistedHomeserverFor(const [], dbPath: dbA, userId: userA), isNull);
-      expect(persistedHomeserverFor(['junk', ''], dbPath: dbA, userId: userA), isNull);
-      expect(persistedHomeserverFor([record(userA, standHs, dbA)], dbPath: '', userId: ''),
-          isNull);
-    });
+    test(
+      'null/empty inputs and junk records resolve to null, never to a guess',
+      () {
+        expect(
+          persistedHomeserverFor(const [], dbPath: dbA, userId: userA),
+          isNull,
+        );
+        expect(
+          persistedHomeserverFor(['junk', ''], dbPath: dbA, userId: userA),
+          isNull,
+        );
+        expect(
+          persistedHomeserverFor(
+            [record(userA, standHs, dbA)],
+            dbPath: '',
+            userId: '',
+          ),
+          isNull,
+        );
+      },
+    );
   });
 
   group('media URL of a restored session', () {
@@ -87,14 +135,21 @@ void main() {
         homeserver: null,
         userId: userA,
       );
-      expect(url, 'https://localhost/_matrix/client/v1/media/download/stand.example/abc123');
+      expect(
+        url,
+        'https://localhost/_matrix/client/v1/media/download/stand.example/abc123',
+      );
     });
 
     // The fix: the same restored session, with the homeserver init() restored
     // from the account record.
     test('the recorded homeserver yields the stand\'s real media URL', () {
       final records = [record(userA, standHs, dbA)];
-      final restored = persistedHomeserverFor(records, dbPath: dbA, userId: userA);
+      final restored = persistedHomeserverFor(
+        records,
+        dbPath: dbA,
+        userId: userA,
+      );
       final url = resolveMxcUrl(
         'mxc://stand.example/abc123',
         homeserver: restored,
@@ -108,7 +163,11 @@ void main() {
 
     test('a non-mxc URL is passed through untouched', () {
       expect(
-        resolveMxcUrl('https://cdn.example/x.png', homeserver: standHs, userId: userA),
+        resolveMxcUrl(
+          'https://cdn.example/x.png',
+          homeserver: standHs,
+          userId: userA,
+        ),
         'https://cdn.example/x.png',
       );
     });

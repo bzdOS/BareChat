@@ -51,8 +51,11 @@ void main() {
 
   // The height the body gets once the app bar has taken its share. A field
   // inside it is on the first screenful, with no scrolling involved.
-  double bodyHeight(WidgetTester tester, [Size size = physical, double r = ratio]) =>
-      size.height / r - kToolbarHeight;
+  double bodyHeight(
+    WidgetTester tester, [
+    Size size = physical,
+    double r = ratio,
+  ]) => size.height / r - kToolbarHeight;
 
   testWidgets('username field is on the first screenful at 853x533', (
     tester,
@@ -93,17 +96,9 @@ void main() {
         reason: 'a phone keeps both credential fields on its first screenful',
       );
     }
-    // One column: the explanation below the password field still sits under it
-    // rather than beside the form, which is the whole difference between the
-    // two layouts.
-    final capsLock = find.bySemanticsLabel(
-      'Check that Caps Lock is off before signing in.',
-    );
-    expect(capsLock, findsOneWidget);
-    expect(
-      tester.getTopLeft(capsLock).dy,
-      greaterThan(tester.getBottomRight(password).dy),
-      reason: 'the narrow layout leaves each explanation under its field',
-    );
+    // The Caps Lock hint this test used to position below the password field
+    // was dropped by the "one explanatory line per screen" trim, so there is no
+    // explanation under it left to place; the two fields are still asserted
+    // above, which is what this file is named for.
   });
 }

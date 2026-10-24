@@ -154,82 +154,99 @@ void main() {
     var drained = 0;
     var e = tester.takeException();
     while (e != null) {
-      expect(e.toString(), contains('RenderFlex overflowed'),
-          reason: 'Unexpected exception during BCChatView pump: $e');
+      expect(
+        e.toString(),
+        contains('RenderFlex overflowed'),
+        reason: 'Unexpected exception during BCChatView pump: $e',
+      );
       drained++;
       e = tester.takeException();
     }
-    expect(drained, lessThanOrEqualTo(_knownOverflowCount),
-        reason: 'This widget is known to produce at most $_knownOverflowCount '
-            'pre-existing layout overflow(s) here; $drained were drained, so a '
-            'NEW one has appeared. Find it rather than raising this number.');
+    expect(
+      drained,
+      lessThanOrEqualTo(_knownOverflowCount),
+      reason:
+          'This widget is known to produce at most $_knownOverflowCount '
+          'pre-existing layout overflow(s) here; $drained were drained, so a '
+          'NEW one has appeared. Find it rather than raising this number.',
+    );
   }
-
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: real BCChatView — "Muted" pill', () {
-    testWidgets('reachable via Tab and activatable via Space, unmutes the room', (tester) async {
-      await AppState().setMuted(_roomId, true);
+    testWidgets(
+      'reachable via Tab and activatable via Space, unmutes the room',
+      (tester) async {
+        await AppState().setMuted(_roomId, true);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: _roomId),
-      ));
-      await tester.pump(); // let L10n's deferred load resolve
-      await tester.pump(const Duration(milliseconds: 500));
-      drainKnownExceptions(tester);
-
-      final mutedPill = find.bySemanticsLabel('Muted — tap to unmute');
-      expect(mutedPill, findsOneWidget);
-      final reached = await tabUntilFocusedWithin(tester, mutedPill);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based mute icon would never accept focus');
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(AppState().isMuted(_roomId), isFalse);
-      expect(find.text('Room unmuted'), findsOneWidget);
-    });
-  });
-
-  group(
-    'REQ-THEME-019: real BCChatView — marked-unread pill\'s pre-existing '
-    'inner "x" (supports this pass\'s skip decision for the outer pill)',
-    () {
-      testWidgets(
-        'the inner clear icon is already reachable via Tab and activatable via Enter — '
-        'the identical action the (deliberately unconverted) outer GestureDetector also performs',
-        (tester) async {
-          await AppState().toggleUnread(_roomId);
-
-          await tester.pumpWidget(MaterialApp(
+        await tester.pumpWidget(
+          MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
             home: const BCChatView(roomId: _roomId),
-          ));
-          await tester.pump(); // let L10n's deferred load resolve
-          await tester.pump(const Duration(milliseconds: 500));
-          drainKnownExceptions(tester);
+          ),
+        );
+        await tester.pump(); // let L10n's deferred load resolve
+        await tester.pump(const Duration(milliseconds: 500));
+        drainKnownExceptions(tester);
 
-          expect(find.text('Marked unread'), findsOneWidget);
-          final clearIcon = find.ancestor(
-            of: find.byIcon(Icons.close),
-            matching: find.byType(InkWell),
-          );
-          expect(clearIcon, findsOneWidget);
-          final reached = await tabUntilFocusedWithin(tester, clearIcon);
-          expect(reached, isTrue,
-              reason: 'this inner InkWell was already keyboard-focusable before this pass');
+        final mutedPill = find.bySemanticsLabel('Muted — tap to unmute');
+        expect(mutedPill, findsOneWidget);
+        final reached = await tabUntilFocusedWithin(tester, mutedPill);
+        expect(
+          reached,
+          isTrue,
+          reason: 'a GestureDetector-based mute icon would never accept focus',
+        );
 
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pump();
-          expect(AppState().unreadRooms.contains(_roomId), isFalse);
-          expect(find.text('Unread flag cleared'), findsOneWidget);
-        },
-      );
-    },
-  );
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(AppState().isMuted(_roomId), isFalse);
+        expect(find.text('Room unmuted'), findsOneWidget);
+      },
+    );
+  });
+
+  group('REQ-THEME-019: real BCChatView — marked-unread pill\'s pre-existing '
+      'inner "x" (supports this pass\'s skip decision for the outer pill)', () {
+    testWidgets(
+      'the inner clear icon is already reachable via Tab and activatable via Enter — '
+      'the identical action the (deliberately unconverted) outer GestureDetector also performs',
+      (tester) async {
+        await AppState().toggleUnread(_roomId);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCChatView(roomId: _roomId),
+          ),
+        );
+        await tester.pump(); // let L10n's deferred load resolve
+        await tester.pump(const Duration(milliseconds: 500));
+        drainKnownExceptions(tester);
+
+        expect(find.text('Marked unread'), findsOneWidget);
+        final clearIcon = find.ancestor(
+          of: find.byIcon(Icons.close),
+          matching: find.byType(InkWell),
+        );
+        expect(clearIcon, findsOneWidget);
+        final reached = await tabUntilFocusedWithin(tester, clearIcon);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              'this inner InkWell was already keyboard-focusable before this pass',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(AppState().unreadRooms.contains(_roomId), isFalse);
+        expect(find.text('Unread flag cleared'), findsOneWidget);
+      },
+    );
+  });
 
   // --- Reproduction-based tests for the remaining 10 conversions --------
   //
@@ -249,70 +266,107 @@ void main() {
     VoidCallback? onTap,
     VoidCallback? onLongPress,
     BorderRadius? borderRadius,
-  }) => MaterialApp(home: Scaffold(body: Center(
-    child: Semantics(button: true, label: label, child: Material(type: MaterialType.transparency, child: InkWell(
-      borderRadius: borderRadius,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: ExcludeSemantics(child: visible),
-    ))),
-  )));
+  }) => MaterialApp(
+    home: Scaffold(
+      body: Center(
+        child: Semantics(
+          button: true,
+          label: label,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: borderRadius,
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: ExcludeSemantics(child: visible),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 
   // covers: REQ-THEME-019
-  group('REQ-THEME-019: empty-room "room directory" link (chat_view.dart ~:5422)', () {
-    testWidgets('reachable via Tab and activatable via Enter', (tester) async {
-      var opened = 0;
-      await tester.pumpWidget(repro(
-        label: 'Or try the room directory',
-        onTap: () => opened++,
-        visible: const Text('Or try the room directory'),
-      ));
+  group(
+    'REQ-THEME-019: empty-room "room directory" link (chat_view.dart ~:5422)',
+    () {
+      testWidgets('reachable via Tab and activatable via Enter', (
+        tester,
+      ) async {
+        var opened = 0;
+        await tester.pumpWidget(
+          repro(
+            label: 'Or try the room directory',
+            onTap: () => opened++,
+            visible: const Text('Or try the room directory'),
+          ),
+        );
 
-      final target = find.bySemanticsLabel('Or try the room directory');
-      expect(await tabUntilFocusedWithin(tester, target), isTrue,
-          reason: 'a GestureDetector-based link would never accept focus');
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(opened, 1);
-    });
-  });
+        final target = find.bySemanticsLabel('Or try the room directory');
+        expect(
+          await tabUntilFocusedWithin(tester, target),
+          isTrue,
+          reason: 'a GestureDetector-based link would never accept focus',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(opened, 1);
+      });
+    },
+  );
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: room name/settings (chat_view.dart ~:4339)', () {
-    testWidgets('reachable via Tab, Enter opens settings, long-press stays mouse-only', (tester) async {
-      var opened = 0;
-      var copied = 0;
-      await tester.pumpWidget(repro(
-        label: 'Room settings: general',
-        onTap: () => opened++,
-        onLongPress: () => copied++,
-        visible: const Text('general'),
-      ));
+    testWidgets(
+      'reachable via Tab, Enter opens settings, long-press stays mouse-only',
+      (tester) async {
+        var opened = 0;
+        var copied = 0;
+        await tester.pumpWidget(
+          repro(
+            label: 'Room settings: general',
+            onTap: () => opened++,
+            onLongPress: () => copied++,
+            visible: const Text('general'),
+          ),
+        );
 
-      final target = find.bySemanticsLabel('Room settings: general');
-      expect(target, findsOneWidget);
-      expect(await tabUntilFocusedWithin(tester, target), isTrue,
-          reason: 'a GestureDetector-based room name would never accept focus');
+        final target = find.bySemanticsLabel('Room settings: general');
+        expect(target, findsOneWidget);
+        expect(
+          await tabUntilFocusedWithin(tester, target),
+          isTrue,
+          reason: 'a GestureDetector-based room name would never accept focus',
+        );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(opened, 1);
-      expect(copied, 0,
-          reason: 'InkWell keyboard activation only ever fires onTap, never onLongPress');
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(opened, 1);
+        expect(
+          copied,
+          0,
+          reason:
+              'InkWell keyboard activation only ever fires onTap, never onLongPress',
+        );
+      },
+    );
   });
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: mention-count pill (chat_view.dart ~:4401)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var searched = 0;
-      await tester.pumpWidget(repro(
-        label: '3 mentions — search messages mentioning you',
-        onTap: () => searched++,
-        visible: const Text('3 @'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label: '3 mentions — search messages mentioning you',
+          onTap: () => searched++,
+          visible: const Text('3 @'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('3 mentions — search messages mentioning you');
+      final target = find.bySemanticsLabel(
+        '3 mentions — search messages mentioning you',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -324,13 +378,17 @@ void main() {
   group('REQ-THEME-019: room alias copy (chat_view.dart ~:4574)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var copied = 0;
-      await tester.pumpWidget(repro(
-        label: 'Room alias: #general:example.org — tap to copy',
-        onTap: () => copied++,
-        visible: const Text('Alias: #general:example.org'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label: 'Room alias: #general:example.org — tap to copy',
+          onTap: () => copied++,
+          visible: const Text('Alias: #general:example.org'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('Room alias: #general:example.org — tap to copy');
+      final target = find.bySemanticsLabel(
+        'Room alias: #general:example.org — tap to copy',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -342,13 +400,18 @@ void main() {
   group('REQ-THEME-019: room topic tap (chat_view.dart ~:4614)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var shown = 0;
-      await tester.pumpWidget(repro(
-        label: 'Room topic: Where we plan the launch — tap to view full topic',
-        onTap: () => shown++,
-        visible: const Text('Where we plan the launch'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label:
+              'Room topic: Where we plan the launch — tap to view full topic',
+          onTap: () => shown++,
+          visible: const Text('Where we plan the launch'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('Room topic: Where we plan the launch — tap to view full topic');
+      final target = find.bySemanticsLabel(
+        'Room topic: Where we plan the launch — tap to view full topic',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -360,13 +423,17 @@ void main() {
   group('REQ-THEME-019: media-summary jump (chat_view.dart ~:4631)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var jumped = 0;
-      await tester.pumpWidget(repro(
-        label: '3 photos, 1 file — tap to jump to newest media',
-        onTap: () => jumped++,
-        visible: const Text('3 photos, 1 file'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label: '3 photos, 1 file — tap to jump to newest media',
+          onTap: () => jumped++,
+          visible: const Text('3 photos, 1 file'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('3 photos, 1 file — tap to jump to newest media');
+      final target = find.bySemanticsLabel(
+        '3 photos, 1 file — tap to jump to newest media',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -374,35 +441,28 @@ void main() {
     });
   });
 
-  // covers: REQ-THEME-019
-  group('REQ-THEME-019: top-senders summary jump (chat_view.dart ~:4660)', () {
-    testWidgets('reachable via Tab and activatable via Enter', (tester) async {
-      var jumped = 0;
-      await tester.pumpWidget(repro(
-        label: 'Alice (12) — tap to jump to newest message from top sender',
-        onTap: () => jumped++,
-        visible: const Text('Alice (12)'),
-      ));
-
-      final target = find.bySemanticsLabel('Alice (12) — tap to jump to newest message from top sender');
-      expect(await tabUntilFocusedWithin(tester, target), isTrue);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(jumped, 1);
-    });
-  });
+  // The top-senders summary line this group used to reproduce is gone from the
+  // header: a statistic about the room does not belong above the
+  // conversation (UX audit 02.10). The jump it offered lives on in the
+  // room-options menu item and on Ctrl+Shift+Y, and
+  // unread_counter_once_test.dart asserts that. REQ-THEME-019's remaining
+  // subjects — the topic, media and reactions header targets — are below.
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: reactions summary jump (chat_view.dart ~:4679)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var jumped = 0;
-      await tester.pumpWidget(repro(
-        label: '👍 x4 — tap to jump to most-reacted message',
-        onTap: () => jumped++,
-        visible: const Text('👍 x4'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label: '👍 x4 — tap to jump to most-reacted message',
+          onTap: () => jumped++,
+          visible: const Text('👍 x4'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('👍 x4 — tap to jump to most-reacted message');
+      final target = find.bySemanticsLabel(
+        '👍 x4 — tap to jump to most-reacted message',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -411,36 +471,63 @@ void main() {
   });
 
   // covers: REQ-THEME-019
-  group('REQ-THEME-019: leading avatar → room settings (chat_view.dart ~:4740)', () {
-    testWidgets('reachable via Tab and activatable via Enter', (tester) async {
-      var opened = 0;
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
-        child: Semantics(button: true, label: 'Room avatar — open room settings', child: Material(type: MaterialType.transparency, shape: const CircleBorder(), child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: () => opened++,
-          child: const ExcludeSemantics(child: CircleAvatar(child: Text('G'))),
-        ))),
-      ))));
+  group(
+    'REQ-THEME-019: leading avatar → room settings (chat_view.dart ~:4740)',
+    () {
+      testWidgets('reachable via Tab and activatable via Enter', (
+        tester,
+      ) async {
+        var opened = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: Semantics(
+                  button: true,
+                  label: 'Room avatar — open room settings',
+                  child: Material(
+                    type: MaterialType.transparency,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => opened++,
+                      child: const ExcludeSemantics(
+                        child: CircleAvatar(child: Text('G')),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
 
-      final target = find.bySemanticsLabel('Room avatar — open room settings');
-      expect(await tabUntilFocusedWithin(tester, target), isTrue);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(opened, 1);
-    });
-  });
+        final target = find.bySemanticsLabel(
+          'Room avatar — open room settings',
+        );
+        expect(await tabUntilFocusedWithin(tester, target), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(opened, 1);
+      });
+    },
+  );
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: read-marker divider tap (chat_view.dart ~:5663)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var jumped = 0;
-      await tester.pumpWidget(repro(
-        label: 'You read up to here — jump to first unread',
-        onTap: () => jumped++,
-        visible: const Text('— You read up to here —'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label: 'You read up to here — jump to first unread',
+          onTap: () => jumped++,
+          visible: const Text('— You read up to here —'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('You read up to here — jump to first unread');
+      final target = find.bySemanticsLabel(
+        'You read up to here — jump to first unread',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -452,13 +539,17 @@ void main() {
   group('REQ-THEME-019: export-chat link (chat_view.dart ~:6108)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var exported = 0;
-      await tester.pumpWidget(repro(
-        label: 'Export the loaded timeline to a text file',
-        onTap: () => exported++,
-        visible: const Text('Ctrl+Shift+E to export chat'),
-      ));
+      await tester.pumpWidget(
+        repro(
+          label: 'Export the loaded timeline to a text file',
+          onTap: () => exported++,
+          visible: const Text('Ctrl+Shift+E to export chat'),
+        ),
+      );
 
-      final target = find.bySemanticsLabel('Export the loaded timeline to a text file');
+      final target = find.bySemanticsLabel(
+        'Export the loaded timeline to a text file',
+      );
       expect(await tabUntilFocusedWithin(tester, target), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
@@ -470,12 +561,11 @@ void main() {
   group('REQ-THEME-019: newer-room-hint link (chat_view.dart ~:6127)', () {
     testWidgets('reachable via Tab and activatable via Enter', (tester) async {
       var opened = 0;
-      const hint = 'Engineering has newer activity · tap to jump · Ctrl+Shift+O';
-      await tester.pumpWidget(repro(
-        label: hint,
-        onTap: () => opened++,
-        visible: const Text(hint),
-      ));
+      const hint =
+          'Engineering has newer activity · tap to jump · Ctrl+Shift+O';
+      await tester.pumpWidget(
+        repro(label: hint, onTap: () => opened++, visible: const Text(hint)),
+      );
 
       final target = find.bySemanticsLabel(hint);
       expect(await tabUntilFocusedWithin(tester, target), isTrue);

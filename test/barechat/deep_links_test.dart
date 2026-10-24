@@ -16,23 +16,32 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   // covers: REQ-MISC-005
   group('targetFromUri', () {
-    test('im.barechat://chat/<roomId> — no event id concept in this scheme', () {
-      final target = targetFromUri(Uri.parse('im.barechat://chat/!room:matrix.org'));
-      expect(target, isNotNull);
-      expect(target!.roomId, '!room:matrix.org');
-      expect(target.eventId, isNull);
-    });
+    test(
+      'im.barechat://chat/<roomId> — no event id concept in this scheme',
+      () {
+        final target = targetFromUri(
+          Uri.parse('im.barechat://chat/!room:matrix.org'),
+        );
+        expect(target, isNotNull);
+        expect(target!.roomId, '!room:matrix.org');
+        expect(target.eventId, isNull);
+      },
+    );
 
     test('im.barechat://chat/<roomId> decodes a percent-encoded room id', () {
       final target = targetFromUri(
-        Uri.parse('im.barechat://chat/${Uri.encodeComponent('!room:matrix.org')}'),
+        Uri.parse(
+          'im.barechat://chat/${Uri.encodeComponent('!room:matrix.org')}',
+        ),
       );
       expect(target, isNotNull);
       expect(target!.roomId, '!room:matrix.org');
     });
 
     test('matrix.to room-only permalink: eventId is null', () {
-      final target = targetFromUri(Uri.parse('https://matrix.to/#/!room:matrix.org'));
+      final target = targetFromUri(
+        Uri.parse('https://matrix.to/#/!room:matrix.org'),
+      );
       expect(target, isNotNull);
       expect(target!.roomId, '!room:matrix.org');
       expect(target.eventId, isNull);
@@ -56,7 +65,9 @@ void main() {
     });
 
     test('matrix:<roomId> scheme form is also handled', () {
-      final target = targetFromUri(Uri.parse('matrix:#/!room:matrix.org/\$ev1'));
+      final target = targetFromUri(
+        Uri.parse('matrix:#/!room:matrix.org/\$ev1'),
+      );
       expect(target, isNotNull);
       expect(target!.roomId, '!room:matrix.org');
       expect(target.eventId, r'$ev1');

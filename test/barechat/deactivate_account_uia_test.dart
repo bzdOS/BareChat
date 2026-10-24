@@ -49,28 +49,34 @@ void main() {
       expect(info.needs('m.login.sso'), isFalse);
     });
 
-    test('a genuinely SSO-only account needs m.login.sso, not m.login.password', () {
-      const info = DeactivateUiaInfo(
-        session: 'sess2',
-        flows: [
-          ['m.login.sso'],
-        ],
-      );
-      expect(info.needs('m.login.sso'), isTrue);
-      expect(info.needs('m.login.password'), isFalse);
-    });
+    test(
+      'a genuinely SSO-only account needs m.login.sso, not m.login.password',
+      () {
+        const info = DeactivateUiaInfo(
+          session: 'sess2',
+          flows: [
+            ['m.login.sso'],
+          ],
+        );
+        expect(info.needs('m.login.sso'), isTrue);
+        expect(info.needs('m.login.password'), isFalse);
+      },
+    );
 
-    test('a flow with one stage already completed reduces to the remaining stage', () {
-      const info = DeactivateUiaInfo(
-        session: 'sess3',
-        flows: [
-          ['m.login.recaptcha', 'm.login.sso'],
-        ],
-        completed: ['m.login.recaptcha'],
-      );
-      expect(info.needs('m.login.sso'), isTrue);
-      expect(info.needs('m.login.password'), isFalse);
-    });
+    test(
+      'a flow with one stage already completed reduces to the remaining stage',
+      () {
+        const info = DeactivateUiaInfo(
+          session: 'sess3',
+          flows: [
+            ['m.login.recaptcha', 'm.login.sso'],
+          ],
+          completed: ['m.login.recaptcha'],
+        );
+        expect(info.needs('m.login.sso'), isTrue);
+        expect(info.needs('m.login.password'), isFalse);
+      },
+    );
 
     test('an immediate "ok" result (no UIA required at all) needs nothing', () {
       const info = DeactivateUiaInfo(ok: true);
@@ -79,16 +85,19 @@ void main() {
       expect(info.needs('m.login.sso'), isFalse);
     });
 
-    test('an unsupported stage (e.g. m.login.recaptcha alone) is correctly not password/sso', () {
-      const info = DeactivateUiaInfo(
-        session: 'sess4',
-        flows: [
-          ['m.login.recaptcha'],
-        ],
-      );
-      expect(info.needs('m.login.password'), isFalse);
-      expect(info.needs('m.login.sso'), isFalse);
-    });
+    test(
+      'an unsupported stage (e.g. m.login.recaptcha alone) is correctly not password/sso',
+      () {
+        const info = DeactivateUiaInfo(
+          session: 'sess4',
+          flows: [
+            ['m.login.recaptcha'],
+          ],
+        );
+        expect(info.needs('m.login.password'), isFalse);
+        expect(info.needs('m.login.sso'), isFalse);
+      },
+    );
   });
 
   group('Delete-account dialog branching (REQ-AUTH-006, harness)', () {
@@ -99,21 +108,23 @@ void main() {
         Map<String, dynamic>? capturedAuthData;
         bool? result;
 
-        await tester.pumpWidget(_DeleteAccountHarness(
-          deactivateAccountUiaInfo: () async => const DeactivateUiaInfo(
-            session: 'sso-session-1',
-            flows: [
-              ['m.login.sso'],
-            ],
+        await tester.pumpWidget(
+          _DeleteAccountHarness(
+            deactivateAccountUiaInfo: () async => const DeactivateUiaInfo(
+              session: 'sso-session-1',
+              flows: [
+                ['m.login.sso'],
+              ],
+            ),
+            deactivateAccount: (password) async {
+              capturedPassword = password;
+            },
+            deactivateAccountWithAuth: (authData) async {
+              capturedAuthData = authData;
+            },
+            onResult: (r) => result = r,
           ),
-          deactivateAccount: (password) async {
-            capturedPassword = password;
-          },
-          deactivateAccountWithAuth: (authData) async {
-            capturedAuthData = authData;
-          },
-          onResult: (r) => result = r,
-        ));
+        );
         await tester.pump();
 
         await tester.tap(find.text('Start delete account flow'));
@@ -141,21 +152,23 @@ void main() {
         Map<String, dynamic>? capturedAuthData;
         bool? result;
 
-        await tester.pumpWidget(_DeleteAccountHarness(
-          deactivateAccountUiaInfo: () async => const DeactivateUiaInfo(
-            session: 'pw-session-1',
-            flows: [
-              ['m.login.password'],
-            ],
+        await tester.pumpWidget(
+          _DeleteAccountHarness(
+            deactivateAccountUiaInfo: () async => const DeactivateUiaInfo(
+              session: 'pw-session-1',
+              flows: [
+                ['m.login.password'],
+              ],
+            ),
+            deactivateAccount: (password) async {
+              capturedPassword = password;
+            },
+            deactivateAccountWithAuth: (authData) async {
+              capturedAuthData = authData;
+            },
+            onResult: (r) => result = r,
           ),
-          deactivateAccount: (password) async {
-            capturedPassword = password;
-          },
-          deactivateAccountWithAuth: (authData) async {
-            capturedAuthData = authData;
-          },
-          onResult: (r) => result = r,
-        ));
+        );
         await tester.pump();
 
         await tester.tap(find.text('Start delete account flow'));
@@ -181,17 +194,19 @@ void main() {
       (tester) async {
         bool? result;
 
-        await tester.pumpWidget(_DeleteAccountHarness(
-          deactivateAccountUiaInfo: () async => const DeactivateUiaInfo(
-            session: 'unknown-session-1',
-            flows: [
-              ['m.login.recaptcha'],
-            ],
+        await tester.pumpWidget(
+          _DeleteAccountHarness(
+            deactivateAccountUiaInfo: () async => const DeactivateUiaInfo(
+              session: 'unknown-session-1',
+              flows: [
+                ['m.login.recaptcha'],
+              ],
+            ),
+            deactivateAccount: (password) async {},
+            deactivateAccountWithAuth: (authData) async {},
+            onResult: (r) => result = r,
           ),
-          deactivateAccount: (password) async {},
-          deactivateAccountWithAuth: (authData) async {},
-          onResult: (r) => result = r,
-        ));
+        );
         await tester.pump();
 
         await tester.tap(find.text('Start delete account flow'));
@@ -220,7 +235,8 @@ void main() {
 class _DeleteAccountHarness extends StatelessWidget {
   final Future<DeactivateUiaInfo> Function() deactivateAccountUiaInfo;
   final Future<void> Function(String password) deactivateAccount;
-  final Future<void> Function(Map<String, dynamic> authData) deactivateAccountWithAuth;
+  final Future<void> Function(Map<String, dynamic> authData)
+  deactivateAccountWithAuth;
   final void Function(bool deleted)? onResult;
 
   const _DeleteAccountHarness({
@@ -259,7 +275,8 @@ class _DeleteAccountHarness extends StatelessWidget {
 class _DeleteAccountButton extends StatefulWidget {
   final Future<DeactivateUiaInfo> Function() deactivateAccountUiaInfo;
   final Future<void> Function(String password) deactivateAccount;
-  final Future<void> Function(Map<String, dynamic> authData) deactivateAccountWithAuth;
+  final Future<void> Function(Map<String, dynamic> authData)
+  deactivateAccountWithAuth;
   final void Function(bool deleted)? onResult;
 
   const _DeleteAccountButton({
@@ -293,9 +310,13 @@ class _DeleteAccountButtonState extends State<_DeleteAccountButton> {
       deleted = await _deleteAccountWithSsoFallback(info.session);
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text("This homeserver requires an authentication method BareChat doesn't support for account deletion."),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "This homeserver requires an authentication method BareChat doesn't support for account deletion.",
+            ),
+          ),
+        );
       }
       return;
     }
@@ -328,20 +349,29 @@ class _DeleteAccountButtonState extends State<_DeleteAccountButton> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (error != null) ...[
-                Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    color: Theme.of(dialogContext).colorScheme.error,
+                  ),
+                ),
                 const SizedBox(height: 8),
               ],
               TextField(
                 controller: passwordCtrl,
                 obscureText: obscure,
                 enabled: !deleting,
-                decoration: const InputDecoration(labelText: 'Current password'),
+                decoration: const InputDecoration(
+                  labelText: 'Current password',
+                ),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: deleting ? null : () => Navigator.of(dialogContext).pop(false),
+              onPressed: deleting
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(false),
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -377,12 +407,16 @@ class _DeleteAccountButtonState extends State<_DeleteAccountButton> {
   }
 
   Future<bool> _deleteAccountWithSsoFallback(String session) async {
-    final root = _testHomeserver.endsWith('/') ? _testHomeserver.substring(0, _testHomeserver.length - 1) : _testHomeserver;
+    final root = _testHomeserver.endsWith('/')
+        ? _testHomeserver.substring(0, _testHomeserver.length - 1)
+        : _testHomeserver;
     // Mirrors production's fallback URL construction — not launched for
     // real here (url_launcher has no plugin implementation in a plain
     // widget test), only used to prove the dialog and completion call wire
     // up correctly.
-    final fallbackUrl = Uri.parse('$root/_matrix/client/v3/auth/m.login.sso/fallback/web?session=$session');
+    final fallbackUrl = Uri.parse(
+      '$root/_matrix/client/v3/auth/m.login.sso/fallback/web?session=$session',
+    );
     expect(fallbackUrl.queryParameters['session'], session);
 
     if (!mounted) return false;
@@ -396,7 +430,10 @@ class _DeleteAccountButtonState extends State<_DeleteAccountButton> {
           'then come back and tap Continue.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Continue'),

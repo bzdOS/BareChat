@@ -39,7 +39,8 @@ class _FakeBackend implements MatrixBackend {
   Future<BCSyncResult?> syncPoll() async => null;
 
   @override
-  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async => const [];
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async =>
+      const [];
 
   // loadMessages() marks the room read when events.isNotEmpty (default
   // "sendReadReceipts" setting is on) — a plain no-op here, since read
@@ -48,21 +49,24 @@ class _FakeBackend implements MatrixBackend {
   Future<void> markRead(String roomId, String eventId) async {}
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      onGetMessages!();
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => onGetMessages!();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 BCEvent fakeEvent(String id) => BCEvent(
-      id,
-      eventType: 'm.room.message',
-      senderId: '@someone:localhost',
-      originServerTs: 1000,
-      body: 'hello from before offline',
-      content: {'body': 'hello from before offline'},
-    );
+  id,
+  eventType: 'm.room.message',
+  senderId: '@someone:localhost',
+  originServerTs: 1000,
+  body: 'hello from before offline',
+  content: {'body': 'hello from before offline'},
+);
 
 void main() {
   const roomId = '!cached:s.org';
@@ -72,40 +76,55 @@ void main() {
   });
   tearDown(BareChatBackend.resetBackend);
 
-  test('a cache-fallback load (fromCache: true) sets showingCachedMessages and keeps the events', () async {
-    final backend = _FakeBackend()
-      ..onGetMessages = () => BCMessagesResult([fakeEvent('m1')], end: '', fromCache: true);
-    BareChatBackend.injectTestBackend(backend);
+  test(
+    'a cache-fallback load (fromCache: true) sets showingCachedMessages and keeps the events',
+    () async {
+      final backend = _FakeBackend()
+        ..onGetMessages = () =>
+            BCMessagesResult([fakeEvent('m1')], end: '', fromCache: true);
+      BareChatBackend.injectTestBackend(backend);
 
-    final ctrl = ChatController(roomId, BareChatBackend());
-    await ctrl.loadMessages();
+      final ctrl = ChatController(roomId, BareChatBackend());
+      await ctrl.loadMessages();
 
-    expect(ctrl.showingCachedMessages, isTrue);
-    expect(ctrl.loadError, isNull, reason: 'a cache hit is a success, not a load failure');
-    expect(ctrl.events.map((e) => e.id), contains('m1'));
-  });
+      expect(ctrl.showingCachedMessages, isTrue);
+      expect(
+        ctrl.loadError,
+        isNull,
+        reason: 'a cache hit is a success, not a load failure',
+      );
+      expect(ctrl.events.map((e) => e.id), contains('m1'));
+    },
+  );
 
-  test('an ordinary live load (no fromCache) leaves showingCachedMessages false', () async {
-    final backend = _FakeBackend()
-      ..onGetMessages = () => BCMessagesResult([fakeEvent('m2')], end: 'tok');
-    BareChatBackend.injectTestBackend(backend);
+  test(
+    'an ordinary live load (no fromCache) leaves showingCachedMessages false',
+    () async {
+      final backend = _FakeBackend()
+        ..onGetMessages = () => BCMessagesResult([fakeEvent('m2')], end: 'tok');
+      BareChatBackend.injectTestBackend(backend);
 
-    final ctrl = ChatController(roomId, BareChatBackend());
-    await ctrl.loadMessages();
+      final ctrl = ChatController(roomId, BareChatBackend());
+      await ctrl.loadMessages();
 
-    expect(ctrl.showingCachedMessages, isFalse);
-    expect(ctrl.loadError, isNull);
-  });
+      expect(ctrl.showingCachedMessages, isFalse);
+      expect(ctrl.loadError, isNull);
+    },
+  );
 
-  test('a live failure with nothing cached still surfaces loadError, not a fabricated empty success', () async {
-    final backend = _FakeBackend()..onGetMessages = () => throw Exception('GetMessages failed: offline');
-    BareChatBackend.injectTestBackend(backend);
+  test(
+    'a live failure with nothing cached still surfaces loadError, not a fabricated empty success',
+    () async {
+      final backend = _FakeBackend()
+        ..onGetMessages = () => throw Exception('GetMessages failed: offline');
+      BareChatBackend.injectTestBackend(backend);
 
-    final ctrl = ChatController(roomId, BareChatBackend());
-    await ctrl.loadMessages();
+      final ctrl = ChatController(roomId, BareChatBackend());
+      await ctrl.loadMessages();
 
-    expect(ctrl.loadError, isNotNull);
-    expect(ctrl.showingCachedMessages, isFalse);
-    expect(ctrl.events, isEmpty);
-  });
+      expect(ctrl.loadError, isNotNull);
+      expect(ctrl.showingCachedMessages, isFalse);
+      expect(ctrl.events, isEmpty);
+    },
+  );
 }

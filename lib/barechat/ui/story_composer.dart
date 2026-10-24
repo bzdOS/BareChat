@@ -302,7 +302,9 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   Widget build(BuildContext context) {
     final enabled = AppState().boolOf('storiesEnabled');
     return Scaffold(
-      appBar: AppBar(title: Semantics(header: true, child: Text(L10n.of(context).newStory))),
+      appBar: AppBar(
+        title: Semantics(header: true, child: Text(L10n.of(context).newStory)),
+      ),
       body: !enabled
           ? _buildDisabled(context)
           : (_hasMedia ? _buildPreview(context) : _buildPicker(context)),
@@ -352,10 +354,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 16),
-            Text(
-              l10n.sharePhotoOrVideoToStory,
-              textAlign: TextAlign.center,
-            ),
+            Text(l10n.sharePhotoOrVideoToStory, textAlign: TextAlign.center),
             const SizedBox(height: 24),
             if (_cameraSupported) ...[
               FilledButton.icon(
@@ -399,7 +398,10 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
         children: [
           const Icon(Icons.videocam, color: Colors.white70, size: 64),
           const SizedBox(height: 8),
-          Text(L10n.of(context).videoReadyToPost, style: const TextStyle(color: Colors.white70)),
+          Text(
+            L10n.of(context).videoReadyToPost,
+            style: const TextStyle(color: Colors.white70),
+          ),
         ],
       ),
     );

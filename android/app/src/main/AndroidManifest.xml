@@ -36,6 +36,7 @@
         android:fullBackupContent="false"
         android:localeConfig="@xml/locale_config"
         android:enableOnBackInvokedCallback="true"
+        android:usesCleartextTraffic="true"
     >
         <activity
             android:name=".MainActivity"

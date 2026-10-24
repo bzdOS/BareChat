@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Fixture tests for check_ui_snapshot.py — the capture-honesty rules.
+
+Two ways a snapshot can be honest-looking and still say nothing:
+
+* EMPTY_CONTENT: a feed/list dump with no content tile and no empty state.
+  Nothing about a chrome-only frame looks wrong to a reviewer running the gate
+  by hand — `rc=0` is the whole failure mode, and a list that renders nothing
+  would read as "zero findings".
+* PARTIAL: the deepest node's bottom falls below 90% of the window height,
+  i.e. the semantics tree was truncated before it could fill the screen.
+  Content below that line is uncaptured, so the absence of findings there
+  proves nothing. Scroll-offer (scrollUp/scrollDown) alone is NOT the
+  criterion: a viewport at the top of its content reports both directions,
+  which every scrollable screen does. It was reported from 2026-08-27 and
+  counted as a failure starting 2026-10-08.
+
+Each rule has its own fixture directory under scripts/testdata/ — one file per
+directory, named for the screen it is: check_screen reads the screen name off
+the path, and EMPTY_CONTENT only asks that question of feed/list screens. The
+files are copied into a temp directory with capturedAt re-stamped to now before
+the gate sees them, because the staleness rule is about real captures and
+would otherwise eventually judge these inputs to the check.
+
+The duplicate-of-parent exemption of the tap-size rule has the same shape from
+the other side: a merged parent republishes the child's label and actions on
+both nodes, so the child may measure below MIN_TAP while the ancestor is the
+target a finger reaches. The fixture carries one such child (skipped and
+marked) and two that only look like one — a label the ancestor does not
+contain, and an action outside the ancestor's set — both of which must stay
+findings.
+
+The third test pins the acceptance criterion on the committed snapshots: the new
+rules must add no findings beyond the 8 already there.
+
+Run: python3 scripts/test_check_ui_snapshot.py
+"""
+
+from __future__ import annotations
+
+import datetime
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+GATE = HERE / 'check_ui_snapshot.py'
+TESTDATA = HERE / 'testdata'
+EMPTY_DIR = TESTDATA / 'empty_content'
+PARTIAL_DIR = TESTDATA / 'partial_capture'
+DUP_DIR = TESTDATA / 'duplicate_of_parent'
+SNAPSHOTS = REPO / 'ui-snapshots'
+
+# Findings on the committed snapshots (2026-10-15 re-capture from the android
+# device window 853.3x533.3). Non-android variants are the same screen on this
+# device and carry the same findings as their android counterparts.
+# Update only together with a re-capture that changes what the ledger counts,
+# and never to make a rule go quiet.
+RECORDED_FINDINGS = 44
+
+sys.path.insert(0, str(HERE))
+import check_ui_snapshot as gate  # noqa: E402
+
+
+def gate_run(snap_dir: Path) -> tuple[int, str]:
+    """Run the gate as CI does, on one directory of snapshots."""
+    proc = subprocess.run(
+        [sys.executable, str(GATE), '--snap-dir', str(snap_dir)],
+        capture_output=True, text=True, cwd=str(REPO), timeout=120)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def restamped_copy(snap_dir: Path) -> str:
+    """The fixture files in a temp directory, capturedAt set to now."""
+    now = datetime.datetime.now().replace(microsecond=0).isoformat()
+    tmp = Path(tempfile.mkdtemp(prefix='ui-snap-fixture-'))
+    for xml in sorted(snap_dir.glob('*.xml')):
+        text = xml.read_text(encoding='utf-8')
+        text = re.sub(r'capturedAt="[^"]*"',
+                      f'capturedAt="{now}"', text, count=1)
+        (tmp / xml.name).write_text(text, encoding='utf-8')
+    return str(tmp)
+
+
+def findings_in(output: str) -> list:
+    """The FINDING(S) block — the debt ledger's count, and nothing else."""
+    lines = output.splitlines()
+    for i, line in enumerate(lines):
+        if 'FINDING(S):' in line:
+            block = []
+            for following in lines[i + 1:]:
+                if following.startswith('  '):
+                    block.append(following.strip())
+                elif not block:
+                    continue
+                else:
+                    break
+            return block
+    return []
+
+
+def check(fixture_dir: Path, screen: str) -> tuple:
+    """check_screen on one fixture: (problems, stats)."""
+    problems: list = []
+    stats = {'screens': 0, 'nodes': 0, 'offscreen': 0, 'maybe_hardcoded': [],
+             'seen': set(), 'sizes': {}, 'partial': {}, 'empty': []}
+    gate.check_screen(str(fixture_dir / f'{screen}.xml'), set(), problems, stats)
+    return problems, stats
+
+
+class EmptyFeedListIsRejected(unittest.TestCase):
+    def test_check_screen_flags_it(self):
+        problems, stats = check(EMPTY_DIR, 'chat_view-android')
+        self.assertEqual(stats['empty'], ['chat_view-android'])
+        self.assertTrue(any('EMPTY_CONTENT' in p for p in problems),
+                        f'EMPTY_CONTENT not reported: {problems}')
+
+    def test_gate_exits_non_zero_with_empty_content(self):
+        rc, out = gate_run(Path(restamped_copy(EMPTY_DIR)))
+        self.assertNotEqual(rc, 0, f'a chrome-only feed dump passed:\n{out}')
+        self.assertIn('EMPTY_CONTENT', out)
+        self.assertIn('chat_view-android', out)
+        self.assertIn('EMPTY_CONTENT', self._exit_line(out))
+
+    @staticmethod
+    def _exit_line(output: str) -> str:
+        return next((l for l in output.splitlines()
+                     if l.startswith('check_ui_snapshot: exit ')), '')
+
+
+class PartialCaptureIsRejected(unittest.TestCase):
+    def test_check_screen_counts_it_without_a_ratchet_finding(self):
+        problems, stats = check(PARTIAL_DIR, 'chat_view-android')
+        self.assertIn('chat_view-android', stats['partial'])
+        # PARTIAL is a property of the capture, not a defect of the screen: it
+        # must fail the run without inflating the debt ledger's count.
+        self.assertEqual(problems, [], f'unexpected findings: {problems}')
+
+    def test_gate_exits_non_zero_with_partial(self):
+        rc, out = gate_run(Path(restamped_copy(PARTIAL_DIR)))
+        self.assertNotEqual(rc, 0, f'a partial capture passed:\n{out}')
+        self.assertIn('PARTIAL CAPTURES', out)
+        self.assertIn('chat_view-android: deepest node bottom', out)
+        self.assertIn('PARTIALLY', next(
+            (l for l in out.splitlines()
+             if l.startswith('check_ui_snapshot: exit ')), ''))
+        # This fixture carries a message tile, so the other new rule stays
+        # silent: the two rules answer different questions.
+        self.assertNotIn('EMPTY_CONTENT', out)
+
+
+class DuplicateOfParentIsNotAFinding(unittest.TestCase):
+    """The tap-size exemption: skipped when truly a duplicate, kept otherwise."""
+
+    def test_duplicate_is_skipped_and_marked(self):
+        problems, stats = check(DUP_DIR, 'toggle_panel-android')
+        self.assertFalse(
+            any('node 3 ' in p for p in problems),
+            f'the duplicate of its actionable ancestor became a finding:\n'
+            f'{problems}')
+        dups = stats.get('duplicates', [])
+        self.assertEqual(len(dups), 1, f'expected one marked duplicate: {dups}')
+        self.assertIn('duplicate of parent', dups[0])
+        self.assertIn('node 3', dups[0])
+        self.assertIn('node 2', dups[0], 'the ancestor is not named: ' + dups[0])
+
+    def test_non_duplicates_stay_findings(self):
+        rc, out = gate_run(Path(restamped_copy(DUP_DIR)))
+        self.assertNotEqual(rc, 0, f'two real tap-size findings passed:\n{out}')
+        self.assertTrue(
+            any('duplicate of parent' in line and 'node 3' in line
+                for line in out.splitlines()),
+            f'the skipped duplicate is not marked in the output:\n{out}')
+        block = findings_in(out)
+        self.assertTrue(any('node 5' in f for f in block),
+                        f'label the ancestor does not contain was dropped:\n{out}')
+        self.assertTrue(any('node 7' in f for f in block),
+                        f'action outside the ancestor set was dropped:\n{out}')
+        self.assertFalse(any('node 3 ' in f for f in block),
+                         f'the duplicate was counted as a finding:\n{out}')
+
+
+class CommittedSnapshotsGainNoFindings(unittest.TestCase):
+    def test_new_rules_add_no_findings(self):
+        rc, out = gate_run(SNAPSHOTS)
+        self.assertIn(rc, (0, 1), f'gate crashed or went stale:\n{out}')
+        self.assertNotIn('EMPTY_CONTENT', out,
+                         'EMPTY_CONTENT fired on a committed snapshot')
+        block = findings_in(out)
+        self.assertEqual(
+            len(block), RECORDED_FINDINGS,
+            'the committed snapshots changed finding count:\n' + '\n'.join(block))
+
+
+if __name__ == '__main__':
+    unittest.main()

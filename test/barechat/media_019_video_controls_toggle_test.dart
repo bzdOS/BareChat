@@ -32,11 +32,13 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
     final stream = StreamController<VideoEvent>();
     _streams[id] = stream;
     scheduleMicrotask(() {
-      stream.add(VideoEvent(
-        eventType: VideoEventType.initialized,
-        size: const Size(320, 240),
-        duration: const Duration(seconds: 30),
-      ));
+      stream.add(
+        VideoEvent(
+          eventType: VideoEventType.initialized,
+          size: const Size(320, 240),
+          duration: const Duration(seconds: 30),
+        ),
+      );
     });
     return id;
   }
@@ -45,7 +47,10 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Stream<VideoEvent> videoEventsFor(int playerId) => _streams[playerId]!.stream;
 
   @override
-  Future<void> setPreventsDisplaySleepDuringVideoPlayback(int playerId, bool _) async {}
+  Future<void> setPreventsDisplaySleepDuringVideoPlayback(
+    int playerId,
+    bool _,
+  ) async {}
 
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
@@ -86,19 +91,30 @@ void main() {
   });
 
   // covers: REQ-MEDIA-019 C1
-  testWidgets('controls are not tappable before the user taps the video area', (tester) async {
+  testWidgets('controls are not tappable before the user taps the video area', (
+    tester,
+  ) async {
     await tester.pumpWidget(
-      const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+      ),
     );
     await tester.pumpAndSettle();
 
     // The bottom-bar IgnorePointer should be ignoring (controls hidden).
-    final ignorePointers = tester.widgetList<IgnorePointer>(find.byType(IgnorePointer)).toList();
+    final ignorePointers = tester
+        .widgetList<IgnorePointer>(find.byType(IgnorePointer))
+        .toList();
     // There are two IgnorePointer widgets: top bar (back) and bottom bar (controls).
     // The bottom bar's IgnorePointer should have ignoring: true initially.
     final bottomBarIgnore = ignorePointers.last; // bottom bar is last in tree
-    expect(bottomBarIgnore.ignoring, isTrue,
-        reason: 'play/pause/seek controls must be IgnorePointer-hidden initially');
+    expect(
+      bottomBarIgnore.ignoring,
+      isTrue,
+      reason: 'play/pause/seek controls must be IgnorePointer-hidden initially',
+    );
 
     // Unmount to avoid pending timer leak.
     await tester.pumpWidget(const SizedBox());
@@ -107,7 +123,11 @@ void main() {
   // covers: REQ-MEDIA-019 C2
   testWidgets('tapping the video area reveals controls', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -116,17 +136,28 @@ void main() {
     await tester.pump(); // let AnimatedOpacity start
 
     // Now the bottom-bar IgnorePointer should have ignoring: false.
-    final ignorePointers = tester.widgetList<IgnorePointer>(find.byType(IgnorePointer)).toList();
+    final ignorePointers = tester
+        .widgetList<IgnorePointer>(find.byType(IgnorePointer))
+        .toList();
     final bottomBarIgnore = ignorePointers.last;
-    expect(bottomBarIgnore.ignoring, isFalse,
-        reason: 'controls must become tappable after tapping the video');
+    expect(
+      bottomBarIgnore.ignoring,
+      isFalse,
+      reason: 'controls must become tappable after tapping the video',
+    );
 
     // A second tap should hide them again.
     await tester.tap(find.byType(BCVideoPreview));
     await tester.pump();
-    final bottomBarIgnore2 = tester.widgetList<IgnorePointer>(find.byType(IgnorePointer)).toList().last;
-    expect(bottomBarIgnore2.ignoring, isTrue,
-        reason: 'second tap must re-hide controls');
+    final bottomBarIgnore2 = tester
+        .widgetList<IgnorePointer>(find.byType(IgnorePointer))
+        .toList()
+        .last;
+    expect(
+      bottomBarIgnore2.ignoring,
+      isTrue,
+      reason: 'second tap must re-hide controls',
+    );
 
     // Unmount to avoid pending timer leak.
     await tester.pumpWidget(const SizedBox());

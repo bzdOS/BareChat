@@ -16,9 +16,15 @@ class _FakeBackend implements MatrixBackend {
   final Map<String, Map<String, dynamic>> _state = {};
   final List<String> sendCalls = [];
 
-  String _key(String roomId, String eventType, String stateKey) => '$roomId|$eventType|$stateKey';
+  String _key(String roomId, String eventType, String stateKey) =>
+      '$roomId|$eventType|$stateKey';
 
-  void seed(String roomId, String eventType, Map<String, dynamic> content, {String stateKey = ''}) {
+  void seed(
+    String roomId,
+    String eventType,
+    Map<String, dynamic> content, {
+    String stateKey = '',
+  }) {
     _state[_key(roomId, eventType, stateKey)] = content;
   }
 
@@ -38,9 +44,15 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<String?> sendStateEvent(String roomId, String eventType, String stateKey, String contentJson) async {
+  Future<String?> sendStateEvent(
+    String roomId,
+    String eventType,
+    String stateKey,
+    String contentJson,
+  ) async {
     sendCalls.add('$roomId|$eventType|$stateKey|$contentJson');
-    _state[_key(roomId, eventType, stateKey)] = jsonDecode(contentJson) as Map<String, dynamic>;
+    _state[_key(roomId, eventType, stateKey)] =
+        jsonDecode(contentJson) as Map<String, dynamic>;
     return '\$event:localhost';
   }
 
@@ -71,65 +83,84 @@ void main() {
 
     // A per-room read/parse failure must not take down the whole load —
     // the other, healthy rooms' packs still need to show up.
-    test('one room failing to load does not stop the others from loading', () async {
-      final backend = _ThrowingGetStateBackend(failingRoomId: '!broken:x');
-      backend.seed('!room:x', StickerService.packEventType, {
-        'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
-      });
-      final service = StickerService(backend);
-      await service.loadPacks(['!broken:x', '!room:x']);
-      expect(service.packs, hasLength(1));
-      expect(service.packs.single.id, '!room:x');
-    });
+    test(
+      'one room failing to load does not stop the others from loading',
+      () async {
+        final backend = _ThrowingGetStateBackend(failingRoomId: '!broken:x');
+        backend.seed('!room:x', StickerService.packEventType, {
+          'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
+        });
+        final service = StickerService(backend);
+        await service.loadPacks(['!broken:x', '!room:x']);
+        expect(service.packs, hasLength(1));
+        expect(service.packs.single.id, '!room:x');
+      },
+    );
   });
 
   // covers: REQ-EMOJI-016
   group('StickerService.deleteSticker (REQ-EMOJI-016)', () {
-    test('removes just the target emoji, re-sending the pack without it', () async {
-      final backend = _FakeBackend();
-      backend.seed('!room:x', StickerService.packEventType, {
-        'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
-        'thumbsup': {'url': 'mxc://x/thumbsup', 'mimetype': 'image/png'},
-      });
-      final service = StickerService(backend);
-      await service.loadPacks(['!room:x']);
+    test(
+      'removes just the target emoji, re-sending the pack without it',
+      () async {
+        final backend = _FakeBackend();
+        backend.seed('!room:x', StickerService.packEventType, {
+          'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
+          'thumbsup': {'url': 'mxc://x/thumbsup', 'mimetype': 'image/png'},
+        });
+        final service = StickerService(backend);
+        await service.loadPacks(['!room:x']);
 
-      await service.deleteSticker('!room:x', 'partyparrot');
+        await service.deleteSticker('!room:x', 'partyparrot');
 
-      expect(backend.sendCalls, hasLength(1));
-      // Re-read via the same path a fresh sync/reload would use — proves
-      // the deletion is a real, full state-event replace, not just an
-      // in-memory filter (see the fake's replace-not-merge semantics).
-      final after = jsonDecode((await backend.getStateEvent('!room:x', StickerService.packEventType))!);
-      expect(after, {'thumbsup': {'url': 'mxc://x/thumbsup', 'mimetype': 'image/png'}});
-    });
+        expect(backend.sendCalls, hasLength(1));
+        // Re-read via the same path a fresh sync/reload would use — proves
+        // the deletion is a real, full state-event replace, not just an
+        // in-memory filter (see the fake's replace-not-merge semantics).
+        final after = jsonDecode(
+          (await backend.getStateEvent(
+            '!room:x',
+            StickerService.packEventType,
+          ))!,
+        );
+        expect(after, {
+          'thumbsup': {'url': 'mxc://x/thumbsup', 'mimetype': 'image/png'},
+        });
+      },
+    );
 
-    test('updates the in-memory pack cache too, dropping an emptied pack entirely', () async {
-      final backend = _FakeBackend();
-      backend.seed('!room:x', StickerService.packEventType, {
-        'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
-      });
-      final service = StickerService(backend);
-      await service.loadPacks(['!room:x']);
-      expect(service.packs, hasLength(1));
+    test(
+      'updates the in-memory pack cache too, dropping an emptied pack entirely',
+      () async {
+        final backend = _FakeBackend();
+        backend.seed('!room:x', StickerService.packEventType, {
+          'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
+        });
+        final service = StickerService(backend);
+        await service.loadPacks(['!room:x']);
+        expect(service.packs, hasLength(1));
 
-      await service.deleteSticker('!room:x', 'partyparrot');
+        await service.deleteSticker('!room:x', 'partyparrot');
 
-      expect(service.packs, isEmpty);
-    });
+        expect(service.packs, isEmpty);
+      },
+    );
 
-    test('deleting an emoji that is already gone is a no-op, not an error', () async {
-      final backend = _FakeBackend();
-      backend.seed('!room:x', StickerService.packEventType, {
-        'thumbsup': {'url': 'mxc://x/thumbsup', 'mimetype': 'image/png'},
-      });
-      final service = StickerService(backend);
-      await service.loadPacks(['!room:x']);
+    test(
+      'deleting an emoji that is already gone is a no-op, not an error',
+      () async {
+        final backend = _FakeBackend();
+        backend.seed('!room:x', StickerService.packEventType, {
+          'thumbsup': {'url': 'mxc://x/thumbsup', 'mimetype': 'image/png'},
+        });
+        final service = StickerService(backend);
+        await service.loadPacks(['!room:x']);
 
-      await service.deleteSticker('!room:x', 'partyparrot');
+        await service.deleteSticker('!room:x', 'partyparrot');
 
-      expect(backend.sendCalls, isEmpty); // never re-sent — nothing changed
-    });
+        expect(backend.sendCalls, isEmpty); // never re-sent — nothing changed
+      },
+    );
 
     test('throws when the room has no pack at all', () async {
       final backend = _FakeBackend();
@@ -140,23 +171,31 @@ void main() {
       );
     });
 
-    test('propagates a send failure (e.g. insufficient power level) as a real error', () async {
-      final backend = _ThrowingSendBackend();
-      backend.seed('!room:x', StickerService.packEventType, {
-        'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
-      });
-      final service = StickerService(backend);
-      await expectLater(
-        service.deleteSticker('!room:x', 'partyparrot'),
-        throwsA(anything),
-      );
-    });
+    test(
+      'propagates a send failure (e.g. insufficient power level) as a real error',
+      () async {
+        final backend = _ThrowingSendBackend();
+        backend.seed('!room:x', StickerService.packEventType, {
+          'partyparrot': {'url': 'mxc://x/parrot', 'mimetype': 'image/gif'},
+        });
+        final service = StickerService(backend);
+        await expectLater(
+          service.deleteSticker('!room:x', 'partyparrot'),
+          throwsA(anything),
+        );
+      },
+    );
   });
 }
 
 class _ThrowingSendBackend extends _FakeBackend {
   @override
-  Future<String?> sendStateEvent(String roomId, String eventType, String stateKey, String contentJson) async {
+  Future<String?> sendStateEvent(
+    String roomId,
+    String eventType,
+    String stateKey,
+    String contentJson,
+  ) async {
     throw Exception('M_FORBIDDEN: insufficient power level');
   }
 }

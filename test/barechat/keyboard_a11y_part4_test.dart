@@ -130,7 +130,10 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Stream<VideoEvent> videoEventsFor(int playerId) => _streams[playerId]!.stream;
 
   @override
-  Future<void> setPreventsDisplaySleepDuringVideoPlayback(int playerId, bool _) async {}
+  Future<void> setPreventsDisplaySleepDuringVideoPlayback(
+    int playerId,
+    bool _,
+  ) async {}
 
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
@@ -165,12 +168,22 @@ void main() {
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: real StoryViewerScreen — reply affordance', () {
-    testWidgets('reachable via Tab and activatable via Space, calls onReply', (tester) async {
+    testWidgets('reachable via Tab and activatable via Space, calls onReply', (
+      tester,
+    ) async {
       var replied = false;
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
-            authors: const [StoryAuthor(roomId: '!r1:x', userId: '@a:x', displayName: 'Alice')],
+            authors: const [
+              StoryAuthor(
+                roomId: '!r1:x',
+                userId: '@a:x',
+                displayName: 'Alice',
+              ),
+            ],
             initialIndex: 0,
             imageDuration: const Duration(seconds: 30),
             itemsLoader: (roomId) async => [_fakeImageItem('e1')],
@@ -184,8 +197,12 @@ void main() {
       final target = find.bySemanticsLabel('Reply to story');
       expect(target, findsOneWidget);
       final reached = await _tabUntilFocusedWithin(tester, target);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based reply affordance would never accept focus');
+      expect(
+        reached,
+        isTrue,
+        reason:
+            'a GestureDetector-based reply affordance would never accept focus',
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
@@ -195,9 +212,17 @@ void main() {
     testWidgets('activatable via Enter too', (tester) async {
       var replied = false;
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
-            authors: const [StoryAuthor(roomId: '!r1:x', userId: '@a:x', displayName: 'Alice')],
+            authors: const [
+              StoryAuthor(
+                roomId: '!r1:x',
+                userId: '@a:x',
+                displayName: 'Alice',
+              ),
+            ],
             initialIndex: 0,
             imageDuration: const Duration(seconds: 30),
             itemsLoader: (roomId) async => [_fakeImageItem('e1')],
@@ -219,81 +244,99 @@ void main() {
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: real StoriesBar — avatar tap-to-open', () {
-    testWidgets('reachable via Tab and activatable via Enter, calls onOpenAuthor', (tester) async {
-      List<StoryAuthor>? gotAuthors;
-      int? gotIndex;
-      await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-          home: Scaffold(
-            body: StoriesBar(
-              onOpenAuthor: (context, authors, index) {
-                gotAuthors = authors;
-                gotIndex = index;
-              },
-              feedLoader: () async => [
-                {
-                  'room_id': '!r1:x',
-                  'user_id': '@a:x',
-                  'display_name': 'Alice',
-                  'avatar_url': null,
-                  'latest_ts': 1000,
-                  'has_unseen': true,
+    testWidgets(
+      'reachable via Tab and activatable via Enter, calls onOpenAuthor',
+      (tester) async {
+        List<StoryAuthor>? gotAuthors;
+        int? gotIndex;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: StoriesBar(
+                onOpenAuthor: (context, authors, index) {
+                  gotAuthors = authors;
+                  gotIndex = index;
                 },
-              ],
+                feedLoader: () async => [
+                  {
+                    'room_id': '!r1:x',
+                    'user_id': '@a:x',
+                    'display_name': 'Alice',
+                    'avatar_url': null,
+                    'latest_ts': 1000,
+                    'has_unseen': true,
+                  },
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final target = find.bySemanticsLabel('Alice, new story');
-      expect(target, findsOneWidget);
-      final reached = await _tabUntilFocusedWithin(tester, target);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based avatar slot would never accept focus');
+        final target = find.bySemanticsLabel('Alice, new story');
+        expect(target, findsOneWidget);
+        final reached = await _tabUntilFocusedWithin(tester, target);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              'a GestureDetector-based avatar slot would never accept focus',
+        );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      expect(gotAuthors?.length, 1);
-      expect(gotIndex, 0);
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(gotAuthors?.length, 1);
+        expect(gotIndex, 0);
+      },
+    );
   });
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019: real StoriesBar — add-your-story slot', () {
-    testWidgets('reachable via Tab and activatable via Space, calls onAddStory', (tester) async {
-      var addTapped = false;
-      await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-          home: Scaffold(
-            body: StoriesBar(
-              onAddStory: () => addTapped = true,
-              feedLoader: () async => [
-                {
-                  'room_id': '!r1:x',
-                  'user_id': '@a:x',
-                  'display_name': 'Alice',
-                  'avatar_url': null,
-                  'latest_ts': 1000,
-                  'has_unseen': true,
-                },
-              ],
+    testWidgets(
+      'reachable via Tab and activatable via Space, calls onAddStory',
+      (tester) async {
+        var addTapped = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: StoriesBar(
+                onAddStory: () => addTapped = true,
+                feedLoader: () async => [
+                  {
+                    'room_id': '!r1:x',
+                    'user_id': '@a:x',
+                    'display_name': 'Alice',
+                    'avatar_url': null,
+                    'latest_ts': 1000,
+                    'has_unseen': true,
+                  },
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      final target = find.bySemanticsLabel('Add your story');
-      expect(target, findsOneWidget);
-      final reached = await _tabUntilFocusedWithin(tester, target);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based add-story slot would never accept focus');
+        final target = find.bySemanticsLabel('Add your story');
+        expect(target, findsOneWidget);
+        final reached = await _tabUntilFocusedWithin(tester, target);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              'a GestureDetector-based add-story slot would never accept focus',
+        );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
-      expect(addTapped, isTrue);
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
+        expect(addTapped, isTrue);
+      },
+    );
   });
 
   // covers: REQ-THEME-019
@@ -305,62 +348,104 @@ void main() {
       VideoPlayerPlatform.instance = fake;
     });
 
-    testWidgets('reachable via Tab and activatable via Space, toggles the chrome', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'reachable via Tab and activatable via Space, toggles the chrome',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // After the fake player finishes "initializing", the chrome should be
-      // hidden (showChrome == _controlsVisible || _initializing || _errored,
-      // and none of those are true yet).
-      var opacities = tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)).toList();
-      expect(opacities, isNotEmpty);
-      for (final o in opacities) {
-        expect(o.opacity, 0, reason: 'chrome should start hidden once the video is ready');
-      }
+        // After the fake player finishes "initializing", the chrome should be
+        // hidden (showChrome == _controlsVisible || _initializing || _errored,
+        // and none of those are true yet).
+        var opacities = tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .toList();
+        expect(opacities, isNotEmpty);
+        for (final o in opacities) {
+          expect(
+            o.opacity,
+            0,
+            reason: 'chrome should start hidden once the video is ready',
+          );
+        }
 
-      final target = find.bySemanticsLabel('Show or hide video playback controls');
-      expect(target, findsOneWidget);
-      final reached = await _tabUntilFocusedWithin(tester, target);
-      expect(reached, isTrue,
-          reason: 'a GestureDetector-based full-screen tap target would never accept focus');
+        final target = find.bySemanticsLabel(
+          'Show or hide video playback controls',
+        );
+        expect(target, findsOneWidget);
+        final reached = await _tabUntilFocusedWithin(tester, target);
+        expect(
+          reached,
+          isTrue,
+          reason:
+              'a GestureDetector-based full-screen tap target would never accept focus',
+        );
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.space);
-      await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pump();
 
-      opacities = tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)).toList();
-      for (final o in opacities) {
-        expect(o.opacity, 1,
-            reason: 'Space-activating the focused video area must toggle the same '
-                '_toggleControls the mouse/touch tap already did');
-      }
-    });
+        opacities = tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .toList();
+        for (final o in opacities) {
+          expect(
+            o.opacity,
+            1,
+            reason:
+                'Space-activating the focused video area must toggle the same '
+                '_toggleControls the mouse/touch tap already did',
+          );
+        }
+      },
+    );
 
-    testWidgets('activatable via Enter too, and toggles back off on a second activation', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'activatable via Enter too, and toggles back off on a second activation',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      final target = find.bySemanticsLabel('Show or hide video playback controls');
-      expect(await _tabUntilFocusedWithin(tester, target), isTrue);
+        final target = find.bySemanticsLabel(
+          'Show or hide video playback controls',
+        );
+        expect(await _tabUntilFocusedWithin(tester, target), isTrue);
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      var opacities = tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)).toList();
-      for (final o in opacities) {
-        expect(o.opacity, 1);
-      }
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        var opacities = tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .toList();
+        for (final o in opacities) {
+          expect(o.opacity, 1);
+        }
 
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      opacities = tester.widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity)).toList();
-      for (final o in opacities) {
-        expect(o.opacity, 0,
-            reason: 'a second Enter activation must toggle the chrome back off, proving this '
-                'is the real _toggleControls boolean flip, not a one-shot reveal');
-      }
-    });
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        opacities = tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .toList();
+        for (final o in opacities) {
+          expect(
+            o.opacity,
+            0,
+            reason:
+                'a second Enter activation must toggle the chrome back off, proving this '
+                'is the real _toggleControls boolean flip, not a one-shot reveal',
+          );
+        }
+      },
+    );
   });
 }

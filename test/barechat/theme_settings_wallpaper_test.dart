@@ -33,38 +33,46 @@ void main() {
   });
 
   Widget harness() => ThemeBuilder(
-    builder: (context, mode, color) => MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+    builder: (context, mode, color) => MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
       home: Scaffold(body: BCThemeSettings()),
     ),
   );
 
-  testWidgets('picking a non-image file for the wallpaper shows a specific error, '
-      'not a silent success or a generic failure', (tester) async {
-    // The wallpaper section sits well below the fold of the default 800x600
-    // test surface — a taller surface avoids an off-screen tap on "Choose
-    // wallpaper image".
-    await tester.binding.setSurfaceSize(const Size(900, 3000));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'picking a non-image file for the wallpaper shows a specific error, '
+    'not a silent success or a generic failure',
+    (tester) async {
+      // The wallpaper section sits well below the fold of the default 800x600
+      // test surface — a taller surface avoids an off-screen tap on "Choose
+      // wallpaper image".
+      await tester.binding.setSurfaceSize(const Size(900, 3000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    ImagePickerPlatform.instance = _FakeImagePicker('/tmp/document.pdf');
-    await tester.pumpWidget(harness());
-    await tester.pumpAndSettle();
-    // Pre-existing, unrelated RenderFlex overflow in the "Message font
-    // size" row's Slider column at this width — nothing to do with the
-    // wallpaper picker under test; absorbed rather than left to fail this
-    // test, the same way message_bubble_test.dart's own openBubbleMenu
-    // helper absorbs a similar pre-existing overflow elsewhere.
-    tester.takeException();
+      ImagePickerPlatform.instance = _FakeImagePicker('/tmp/document.pdf');
+      await tester.pumpWidget(harness());
+      await tester.pumpAndSettle();
+      // Pre-existing, unrelated RenderFlex overflow in the "Message font
+      // size" row's Slider column at this width — nothing to do with the
+      // wallpaper picker under test; absorbed rather than left to fail this
+      // test, the same way message_bubble_test.dart's own openBubbleMenu
+      // helper absorbs a similar pre-existing overflow elsewhere.
+      tester.takeException();
 
-    await tester.tap(find.text('Choose wallpaper image'));
-    await tester.pumpAndSettle();
-    tester.takeException();
+      await tester.tap(find.text('Choose wallpaper image'));
+      await tester.pumpAndSettle();
+      tester.takeException();
 
-    expect(find.text('Please choose an image file for the wallpaper'), findsOneWidget);
-    // Nothing should have been persisted as the wallpaper — the picked
-    // non-image file must never even reach the write-to-disk step.
-    expect(AppState().wallpaperPath, isNull);
-  });
+      expect(
+        find.text('Please choose an image file for the wallpaper'),
+        findsOneWidget,
+      );
+      // Nothing should have been persisted as the wallpaper — the picked
+      // non-image file must never even reach the write-to-disk step.
+      expect(AppState().wallpaperPath, isNull);
+    },
+  );
 
   // REQ-PLAT-033 (tablet layout follow-up sweep): the "Message font size"
   // row's own RenderFlex overflow (see the comment above, absorbed rather

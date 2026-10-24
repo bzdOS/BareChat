@@ -15,28 +15,39 @@ void main() {
   // covers: REQ-PLAT-016
   test('dragDevices includes touch, trackpad, stylus and invertedStylus', () {
     final devices = CustomScrollBehavior().dragDevices;
-    expect(devices, containsAll(<PointerDeviceKind>[
-      PointerDeviceKind.touch,
-      PointerDeviceKind.trackpad,
-      PointerDeviceKind.stylus,
-      PointerDeviceKind.invertedStylus,
-    ]));
+    expect(
+      devices,
+      containsAll(<PointerDeviceKind>[
+        PointerDeviceKind.touch,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+      ]),
+    );
   });
 
   // covers: REQ-PLAT-016
-  testWidgets('a list scrolls when dragged with only a stylus pointer', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      scrollBehavior: CustomScrollBehavior(),
-      home: Scaffold(
-        body: ListView.builder(
-          itemCount: 50,
-          itemBuilder: (context, i) => SizedBox(height: 60, child: Text('Item $i')),
+  testWidgets('a list scrolls when dragged with only a stylus pointer', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: CustomScrollBehavior(),
+        home: Scaffold(
+          body: ListView.builder(
+            itemCount: 50,
+            itemBuilder: (context, i) =>
+                SizedBox(height: 60, child: Text('Item $i')),
+          ),
         ),
       ),
-    ));
+    );
 
     final scrollableFinder = find.byType(Scrollable);
-    final before = tester.state<ScrollableState>(scrollableFinder).position.pixels;
+    final before = tester
+        .state<ScrollableState>(scrollableFinder)
+        .position
+        .pixels;
 
     final gesture = await tester.startGesture(
       const Offset(200, 300),
@@ -47,8 +58,14 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    final after = tester.state<ScrollableState>(scrollableFinder).position.pixels;
-    expect(after, greaterThan(before),
-        reason: 'a pure-stylus drag should scroll the list, not be ignored');
+    final after = tester
+        .state<ScrollableState>(scrollableFinder)
+        .position
+        .pixels;
+    expect(
+      after,
+      greaterThan(before),
+      reason: 'a pure-stylus drag should scroll the list, not be ignored',
+    );
   });
 }

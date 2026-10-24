@@ -25,6 +25,7 @@
 library;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
+
 ///
 /// Deliberately a `const` from `String.fromEnvironment` rather than a runtime
 /// lookup: it is baked into the binary, so it cannot drift from the code it

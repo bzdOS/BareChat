@@ -9,18 +9,22 @@ void main() {
   // covers: REQ-MEDIA-029
   group('BCMediaLibrary (REQ-MEDIA-029)', () {
     testWidgets('never crashes when the backend is unavailable/not '
-        'initialized — shows a graceful empty/error state instead', (tester) async {
+        'initialized — shows a graceful empty/error state instead', (
+      tester,
+    ) async {
       // BareChatBackend() here is the real app-wide singleton, which no
       // other test in this run has necessarily initialized — this
       // deliberately exercises the screen against whatever state that
       // singleton happens to be in (uninitialized in a fresh test
       // process), the same way the screen behaves on a device before
       // login/sync has completed.
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
+        ),
+      );
 
       // Let the async _loadInitial() pagination attempts resolve.
       await tester.pumpAndSettle(const Duration(seconds: 2));
@@ -34,11 +38,13 @@ void main() {
     });
 
     testWidgets('shows an AppBar titled Media', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.text('Media'), findsOneWidget);
     });
@@ -49,22 +55,27 @@ void main() {
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
-          ));
-          await tester.pumpAndSettle(const Duration(seconds: 2));
+            await tester.pumpWidget(
+              MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
+              ),
+            );
+            await tester.pumpAndSettle(const Duration(seconds: 2));
 
-          expect(find.byType(BCMediaLibrary), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+            expect(find.byType(BCMediaLibrary), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
   });

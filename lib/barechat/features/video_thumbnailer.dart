@@ -75,7 +75,11 @@ Future<VideoThumbnailResult?> extractVideoThumbnail(
   // all (throws MissingPluginException there, or on some hosts just returns
   // null) — try a system `ffmpeg` binary as a fallback so desktop installs
   // that already have one on PATH still get a real poster frame.
-  return _extractViaSystemFfmpeg(videoPath, maxWidth: maxWidth, quality: quality);
+  return _extractViaSystemFfmpeg(
+    videoPath,
+    maxWidth: maxWidth,
+    quality: quality,
+  );
 }
 
 /// Decode raw image bytes (from either extraction path) and read back the
@@ -123,16 +127,26 @@ Future<VideoThumbnailResult?> _extractViaSystemFfmpeg(
   try {
     // ffmpeg's mjpeg quality scale is inverted (2=best, 31=worst) versus
     // the 0-100 "higher is better" `quality` this function takes.
-    final qv = (2 + (100 - quality.clamp(0, 100)) * 29 / 100).round().clamp(2, 31);
+    final qv = (2 + (100 - quality.clamp(0, 100)) * 29 / 100).round().clamp(
+      2,
+      31,
+    );
     process = await Process.start('ffmpeg', [
-      '-v', 'error',
+      '-v',
+      'error',
       '-y',
-      '-i', videoPath,
-      '-frames:v', '1',
-      '-vf', "scale='min(iw,$maxWidth)':-2",
-      '-q:v', '$qv',
-      '-f', 'image2pipe',
-      '-vcodec', 'mjpeg',
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      '-vf',
+      "scale='min(iw,$maxWidth)':-2",
+      '-q:v',
+      '$qv',
+      '-f',
+      'image2pipe',
+      '-vcodec',
+      'mjpeg',
       'pipe:1',
     ]);
     await process.stdin.close();

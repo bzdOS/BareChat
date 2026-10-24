@@ -162,7 +162,10 @@ void main() {
         'holds for a genuine, non-trivial HEIF file and not just a handful '
         'of arbitrary bytes', () async {
       FlutterImageCompressPlatform.instance = UnsupportedFlutterImageCompress();
-      final result = await HeicTranscoder.transcode(_realHeifBytes, 'image/heic');
+      final result = await HeicTranscoder.transcode(
+        _realHeifBytes,
+        'image/heic',
+      );
       expect(result, same(_realHeifBytes));
     });
 
@@ -172,7 +175,10 @@ void main() {
       final fake = _FakeSuccessfulCompressor(fakeJpeg);
       FlutterImageCompressPlatform.instance = fake;
 
-      final result = await HeicTranscoder.transcode(_realHeifBytes, 'image/heif');
+      final result = await HeicTranscoder.transcode(
+        _realHeifBytes,
+        'image/heif',
+      );
 
       expect(result, same(fakeJpeg));
       expect(fake.lastInput, same(_realHeifBytes));

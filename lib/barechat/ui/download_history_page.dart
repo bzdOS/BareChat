@@ -29,14 +29,20 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
 
   Future<void> _load() async {
     final entries = await DownloadHistory.list();
-    if (mounted) setState(() { _entries = entries; _loading = false; });
+    if (mounted)
+      setState(() {
+        _entries = entries;
+        _loading = false;
+      });
   }
 
   Future<void> _open(DownloadEntry entry) async {
     if (!File(entry.path).existsSync()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(L10n.of(context).fileNoLongerExistsAtSavedLocation)),
+          SnackBar(
+            content: Text(L10n.of(context).fileNoLongerExistsAtSavedLocation),
+          ),
         );
       }
       return;
@@ -51,7 +57,12 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
 
   Future<void> _remove(DownloadEntry entry) async {
     await DownloadHistory.removeAt(entry.path, entry.savedAtMs);
-    if (mounted) setState(() => _entries.removeWhere((e) => e.path == entry.path && e.savedAtMs == entry.savedAtMs));
+    if (mounted)
+      setState(
+        () => _entries.removeWhere(
+          (e) => e.path == entry.path && e.savedAtMs == entry.savedAtMs,
+        ),
+      );
   }
 
   Future<void> _clearAll() async {
@@ -62,11 +73,18 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
   IconData _iconFor(DownloadEntry entry) {
     final mime = entry.mimeType;
     final name = entry.filename.toLowerCase();
-    if (mime.startsWith('image/') || name.endsWith('.jpg') || name.endsWith('.jpeg') ||
-        name.endsWith('.png') || name.endsWith('.gif') || name.endsWith('.webp')) {
+    if (mime.startsWith('image/') ||
+        name.endsWith('.jpg') ||
+        name.endsWith('.jpeg') ||
+        name.endsWith('.png') ||
+        name.endsWith('.gif') ||
+        name.endsWith('.webp')) {
       return Icons.image_outlined;
     }
-    if (mime.startsWith('video/') || name.endsWith('.mp4') || name.endsWith('.webm') || name.endsWith('.mov')) {
+    if (mime.startsWith('video/') ||
+        name.endsWith('.mp4') ||
+        name.endsWith('.webm') ||
+        name.endsWith('.mov')) {
       return Icons.videocam_outlined;
     }
     if (name.endsWith('.pdf')) return Icons.picture_as_pdf_outlined;
@@ -91,48 +109,54 @@ class _BCDownloadHistoryState extends State<BCDownloadHistory> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _entries.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      l10n.downloadHistoryEmptyExplanation,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  l10n.downloadHistoryEmptyExplanation,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                )
-              : ListView.builder(
-                  itemCount: _entries.length,
-                  itemBuilder: (context, i) {
-                    final entry = _entries[i];
-                    return ListTile(
-                      leading: Icon(_iconFor(entry)),
-                      title: Text(entry.filename, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                        '${DateFormat.yMMMd().add_jm().format(entry.savedAt)}\n${entry.path}',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      isThreeLine: true,
-                      onTap: () => _open(entry),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: l10n.openFile,
-                            icon: const Icon(Icons.open_in_new),
-                            onPressed: () => _open(entry),
-                          ),
-                          IconButton(
-                            tooltip: l10n.removeFromHistory,
-                            icon: const Icon(Icons.close),
-                            onPressed: () => _remove(entry),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
                 ),
+              ),
+            )
+          : ListView.builder(
+              itemCount: _entries.length,
+              itemBuilder: (context, i) {
+                final entry = _entries[i];
+                return ListTile(
+                  leading: Icon(_iconFor(entry)),
+                  title: Text(
+                    entry.filename,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    '${DateFormat.yMMMd().add_jm().format(entry.savedAt)}\n${entry.path}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  isThreeLine: true,
+                  onTap: () => _open(entry),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: l10n.openFile,
+                        icon: const Icon(Icons.open_in_new),
+                        onPressed: () => _open(entry),
+                      ),
+                      IconButton(
+                        tooltip: l10n.removeFromHistory,
+                        icon: const Icon(Icons.close),
+                        onPressed: () => _remove(entry),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
     );
   }
 }

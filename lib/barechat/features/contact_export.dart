@@ -28,7 +28,9 @@ import 'package:url_launcher/url_launcher.dart';
 /// apps that DO recognize the `matrix:` scheme treat it as a real
 /// instant-messaging identity rather than plain text.
 String buildVCard({required String userId, String? displayName}) {
-  final name = (displayName != null && displayName.trim().isNotEmpty) ? displayName.trim() : userId;
+  final name = (displayName != null && displayName.trim().isNotEmpty)
+      ? displayName.trim()
+      : userId;
   return 'BEGIN:VCARD\r\n'
       'VERSION:3.0\r\n'
       'FN:${_escape(name)}\r\n'
@@ -40,7 +42,9 @@ String buildVCard({required String userId, String? displayName}) {
 /// A filesystem-safe file name (no extension) for [displayName]/[userId] —
 /// pure/no I/O, exposed for the same testability reason as [buildVCard].
 String contactFileBaseName({required String userId, String? displayName}) {
-  final name = (displayName != null && displayName.trim().isNotEmpty) ? displayName.trim() : userId;
+  final name = (displayName != null && displayName.trim().isNotEmpty)
+      ? displayName.trim()
+      : userId;
   final safeName = name.replaceAll(RegExp(r'[^A-Za-z0-9._ -]'), '_').trim();
   return safeName.isEmpty ? 'contact' : safeName;
 }
@@ -57,7 +61,8 @@ Future<bool> exportUserToContacts({
   try {
     final vcard = buildVCard(userId: userId, displayName: displayName);
     final dir = await getTemporaryDirectory();
-    final fileName = '${contactFileBaseName(userId: userId, displayName: displayName)}.vcf';
+    final fileName =
+        '${contactFileBaseName(userId: userId, displayName: displayName)}.vcf';
     final file = File('${dir.path}/$fileName');
     await file.writeAsString(vcard, flush: true);
     return await launchUrl(Uri.file(file.path));

@@ -16,7 +16,8 @@ import 'dart:convert';
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
-import 'package:barechat/barechat/domain/matrix_backend.dart' show MessageQueuedException;
+import 'package:barechat/barechat/domain/matrix_backend.dart'
+    show MessageQueuedException;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/voice_usecase.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -168,7 +169,9 @@ class ChatController extends ChangeNotifier {
     _syncSub = _backend.onSync.listen((result) {
       final room = result.rooms.where((r) => r.id == roomId).firstOrNull;
       if (room == null) return;
-      final newTyping = room.typingUserIds.where((u) => u != _backend.userId).toList();
+      final newTyping = room.typingUserIds
+          .where((u) => u != _backend.userId)
+          .toList();
       final typingChanged = !listEquals(typingUserIds, newTyping);
       typingUserIds = newTyping;
       final before = events.length;
@@ -205,7 +208,8 @@ class ChatController extends ChangeNotifier {
       // `m.room.encryption` state event lands on both as an ordinary sync
       // update with no app restart or manual refresh).
       final encryptionChanged = _applyEncryptionState(room);
-      if (typingChanged || eventsChanged || encryptionChanged) notifyListeners();
+      if (typingChanged || eventsChanged || encryptionChanged)
+        notifyListeners();
     });
     // REQ-E2EE-010: local expiry check for self-destruct messages — see
     // BCEvent.selfDestructContentKey for why this has to be a client-side
@@ -213,7 +217,10 @@ class ChatController extends ChangeNotifier {
     // Ticks every second but only does any work (including notifyListeners,
     // to refresh the visible countdown) when at least one currently-loaded
     // event actually carries a timer, so normal chats pay nothing for this.
-    _selfDestructTicker = Timer.periodic(const Duration(seconds: 1), (_) => _sweepSelfDestructed());
+    _selfDestructTicker = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _sweepSelfDestructed(),
+    );
   }
 
   StreamSubscription? _syncSub;
@@ -378,7 +385,10 @@ class ChatController extends ChangeNotifier {
     try {
       final roomRaw = await _backend.getRoomImagePack(roomId);
       final userRaw = await _backend.getUserImagePack();
-      customEmoji = mergeCustomEmojiPacks(roomPackRaw: roomRaw, userPackRaw: userRaw);
+      customEmoji = mergeCustomEmojiPacks(
+        roomPackRaw: roomRaw,
+        userPackRaw: userRaw,
+      );
     } catch (e) {
       debugPrint('Failed to load custom emoji: $e');
       customEmoji = const {};
@@ -455,14 +465,19 @@ class ChatController extends ChangeNotifier {
   /// Only reflects threads with at least one reply *currently loaded* in
   /// [events] (see [BCThreadView]'s own gap note about older, not-yet-loaded
   /// replies).
-  Map<String, List<BCEvent>> groupedThreadReplies() => groupThreadReplies(events);
+  Map<String, List<BCEvent>> groupedThreadReplies() =>
+      groupThreadReplies(events);
 
   /// REQ-CHAT-058: send [text] as a reply within the thread rooted at
   /// [rootEventId]. [latestInThread] should be the most recent event
   /// already in the thread (or the root itself, if it has no replies yet)
   /// — carried as `m.in_reply_to` per the spec's "fallback" mechanism, so
   /// clients with no thread support still show a sane linear reply chain.
-  Future<String?> sendThreadReply(String rootEventId, String latestInThread, String text) async {
+  Future<String?> sendThreadReply(
+    String rootEventId,
+    String latestInThread,
+    String text,
+  ) async {
     // REQ-CHAT-045: a thread reply can mention someone too. This path goes
     // through the generic sendMessage(json) call below (not the sendReply
     // FFI helper), so `m.mentions` is just another inline content field —
@@ -482,11 +497,17 @@ class ChatController extends ChangeNotifier {
     };
     final eventId = await _backend.sendMessage(roomId, jsonEncode(content));
     if (eventId != null) {
-      events.insert(0, BCEvent(
-        eventId, senderId: _backend.userId,
-        body: text, messageType: 'm.text', content: content,
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-      ));
+      events.insert(
+        0,
+        BCEvent(
+          eventId,
+          senderId: _backend.userId,
+          body: text,
+          messageType: 'm.text',
+          content: content,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       notifyListeners();
     }
     return eventId;
@@ -597,7 +618,11 @@ class ChatController extends ChangeNotifier {
   Future<void> loadMessages() async {
     try {
       final isInitialLoad = nextToken == null;
-      final result = await _backend.getMessages(roomId, from: nextToken, limit: 30);
+      final result = await _backend.getMessages(
+        roomId,
+        from: nextToken,
+        limit: 30,
+      );
       if (isInitialLoad) {
         events = result.events;
       } else {
@@ -695,7 +720,11 @@ class ChatController extends ChangeNotifier {
   // ── composer operations ──────────────────────────────────────────
   Map<String, dynamic> replyContent() {
     if (replyTo == null) return {};
-    return {'m.relates_to': {'m.in_reply_to': {'event_id': replyTo!.id}}};
+    return {
+      'm.relates_to': {
+        'm.in_reply_to': {'event_id': replyTo!.id},
+      },
+    };
   }
 
   /// REQ-CHAT-025: a monotonic counter folded into every optimistic
@@ -715,7 +744,8 @@ class ChatController extends ChangeNotifier {
     final event = BCEvent(
       'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
       senderId: _backend.userId,
-      body: text, messageType: 'm.text',
+      body: text,
+      messageType: 'm.text',
       originServerTs: DateTime.now().millisecondsSinceEpoch,
       status: status,
     );
@@ -773,28 +803,36 @@ class ChatController extends ChangeNotifier {
         // silently convert it into a text-only replacement server-side,
         // losing the attachment. Only sent (and only required) for a media
         // msgtype; null for a plain text/emote/notice edit.
-        final originalContentJson = kMediaEditMsgTypes.contains(editMsgtype) && editing!.content != null
+        final originalContentJson =
+            kMediaEditMsgTypes.contains(editMsgtype) && editing!.content != null
             ? jsonEncode(editing!.content)
             : null;
         await _backend.sendEdit(
-          roomId, editing!.id, editBody,
+          roomId,
+          editing!.id,
+          editBody,
           msgtype: editMsgtype,
           mentionsJson: editMentions != null ? jsonEncode(editMentions) : null,
           originalContentJson: originalContentJson,
         );
         events.remove(editing);
-        events.insert(0, BCEvent(
-          editing!.id, senderId: _backend.userId,
-          body: editBody, messageType: editMsgtype,
-          originServerTs: DateTime.now().millisecondsSinceEpoch,
-          // REQ-MEDIA-044: keep the attachment's url/file/info in the local
-          // optimistic echo too — without this, editing a media message's
-          // caption made THIS device's own timeline immediately drop the
-          // image/video/file locally (falling back to a bare-text bubble)
-          // even before the fix above, since content: was never carried
-          // through here regardless of what the server actually stored.
-          content: editing!.content,
-        ));
+        events.insert(
+          0,
+          BCEvent(
+            editing!.id,
+            senderId: _backend.userId,
+            body: editBody,
+            messageType: editMsgtype,
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            // REQ-MEDIA-044: keep the attachment's url/file/info in the local
+            // optimistic echo too — without this, editing a media message's
+            // caption made THIS device's own timeline immediately drop the
+            // image/video/file locally (falling back to a bare-text bubble)
+            // even before the fix above, since content: was never carried
+            // through here regardless of what the server actually stored.
+            content: editing!.content,
+          ),
+        );
         editing = null;
         notifyListeners();
       } catch (e) {
@@ -822,13 +860,23 @@ class ChatController extends ChangeNotifier {
         Map<String, dynamic>? localContent;
         if (expiresAtMs != null) {
           localContent = selfDestructReplyContent(
-            text: text, replyToEventId: replyToId, expiresAtMs: expiresAtMs, mentions: replyMentions,
+            text: text,
+            replyToEventId: replyToId,
+            expiresAtMs: expiresAtMs,
+            mentions: replyMentions,
           );
-          eventId = await _backend.sendMessage(roomId, jsonEncode(localContent));
+          eventId = await _backend.sendMessage(
+            roomId,
+            jsonEncode(localContent),
+          );
         } else {
           eventId = await _backend.sendReply(
-            roomId, replyToId, text,
-            mentionsJson: replyMentions != null ? jsonEncode(replyMentions) : null,
+            roomId,
+            replyToId,
+            text,
+            mentionsJson: replyMentions != null
+                ? jsonEncode(replyMentions)
+                : null,
           );
           // REQ-CHAT-042 fix ("the reply mention does not flicker on
           // send"): without `m.relates_to.m.in_reply_to` here, this
@@ -845,16 +893,23 @@ class ChatController extends ChangeNotifier {
           // this plain (non-thread) reply path was the one missing it.
           localContent = {
             'm.mentions': ?replyMentions,
-            'm.relates_to': {'m.in_reply_to': {'event_id': replyToId}},
+            'm.relates_to': {
+              'm.in_reply_to': {'event_id': replyToId},
+            },
           };
         }
         if (eventId != null) {
-          events.insert(0, BCEvent(
-            eventId, senderId: _backend.userId,
-            body: text, messageType: 'm.text',
-            originServerTs: DateTime.now().millisecondsSinceEpoch,
-            content: localContent,
-          ));
+          events.insert(
+            0,
+            BCEvent(
+              eventId,
+              senderId: _backend.userId,
+              body: text,
+              messageType: 'm.text',
+              originServerTs: DateTime.now().millisecondsSinceEpoch,
+              content: localContent,
+            ),
+          );
           replyTo = null;
           notifyListeners();
         }
@@ -886,32 +941,45 @@ class ChatController extends ChangeNotifier {
         ? DateTime.now().add(selfDestructAfter).millisecondsSinceEpoch
         : null;
     final selfDestructField = expiresAtMs != null
-        ? {BCEvent.selfDestructContentKey: {'expires_at': expiresAtMs}}
+        ? {
+            BCEvent.selfDestructContentKey: {'expires_at': expiresAtMs},
+          }
         : null;
     try {
       String? eventId;
       final html = markdownToHtml(text);
       final mentions = await _buildMentions(text);
       if (html != null || mentions != null || selfDestructField != null) {
-        eventId = await _backend.sendMessage(roomId, jsonEncode({
-          'body': text, 'msgtype': 'm.text',
-          if (html != null) ...{
-            'format': 'org.matrix.custom.html', 'formatted_body': html,
-          },
-          'm.mentions': ?mentions,
-          ...?selfDestructField,
-        }));
+        eventId = await _backend.sendMessage(
+          roomId,
+          jsonEncode({
+            'body': text,
+            'msgtype': 'm.text',
+            if (html != null) ...{
+              'format': 'org.matrix.custom.html',
+              'formatted_body': html,
+            },
+            'm.mentions': ?mentions,
+            ...?selfDestructField,
+          }),
+        );
       } else {
         eventId = await _backend.sendTextMessage(roomId, text);
       }
       if (eventId != null) {
-        final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-          eventId!, senderId: _backend.userId,
-          body: text, messageType: 'm.text',
-          originServerTs: DateTime.now().millisecondsSinceEpoch,
-          status: BCEventStatus.sent,
-          content: selfDestructField,
-        ));
+        final replaced = replaceOutgoing(
+          events,
+          outgoing,
+          () => BCEvent(
+            eventId!,
+            senderId: _backend.userId,
+            body: text,
+            messageType: 'm.text',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            status: BCEventStatus.sent,
+            content: selfDestructField,
+          ),
+        );
         if (replaced) notifyListeners();
       }
     } catch (e) {
@@ -926,13 +994,21 @@ class ChatController extends ChangeNotifier {
       // next `loadMessages()`/sync-tick reconciliation (see
       // _reconcilePendingSends) via the backend's own durable queue, not
       // from this in-memory list surviving.
-      final status = e is MessageQueuedException ? BCEventStatus.queued : BCEventStatus.error;
-      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-        outgoing.id, senderId: _backend.userId,
-        body: text, messageType: 'm.text',
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-        status: status,
-      ));
+      final status = e is MessageQueuedException
+          ? BCEventStatus.queued
+          : BCEventStatus.error;
+      final replaced = replaceOutgoing(
+        events,
+        outgoing,
+        () => BCEvent(
+          outgoing.id,
+          senderId: _backend.userId,
+          body: text,
+          messageType: 'm.text',
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          status: status,
+        ),
+      );
       if (replaced) notifyListeners();
       debugPrint('Send failed: $e');
     }
@@ -986,11 +1062,25 @@ class ChatController extends ChangeNotifier {
   Future<void> sendSticker(String mxcUrl) async {
     final media = await _backend.prepareStickerMedia(roomId, mxcUrl);
     if (media == null) return;
-    final json = jsonEncode({'body': 'Sticker', 'msgtype': 'm.sticker', ...media, ...replyContent()});
+    final json = jsonEncode({
+      'body': 'Sticker',
+      'msgtype': 'm.sticker',
+      ...media,
+      ...replyContent(),
+    });
     final eventId = await _backend.sendMessage(roomId, json);
     if (eventId != null) {
-      events.insert(0, BCEvent(eventId, senderId: _backend.userId, body: 'Sticker',
-        messageType: 'm.sticker', content: media, originServerTs: DateTime.now().millisecondsSinceEpoch));
+      events.insert(
+        0,
+        BCEvent(
+          eventId,
+          senderId: _backend.userId,
+          body: 'Sticker',
+          messageType: 'm.sticker',
+          content: media,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       replyTo = null;
       notifyListeners();
     }
@@ -1073,21 +1163,29 @@ class ChatController extends ChangeNotifier {
     final outgoing = BCEvent(
       'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
       senderId: _backend.userId,
-      body: body, messageType: msgtype,
+      body: body,
+      messageType: msgtype,
       originServerTs: DateTime.now().millisecondsSinceEpoch,
       status: BCEventStatus.sending,
     );
     events.insert(0, outgoing);
     notifyListeners();
     void markFailed() {
-      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-        outgoing.id, senderId: _backend.userId,
-        body: body, messageType: msgtype,
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-        status: BCEventStatus.error,
-      ));
+      final replaced = replaceOutgoing(
+        events,
+        outgoing,
+        () => BCEvent(
+          outgoing.id,
+          senderId: _backend.userId,
+          body: body,
+          messageType: msgtype,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          status: BCEventStatus.error,
+        ),
+      );
       if (replaced) notifyListeners();
     }
+
     // REQ-CHAT-064/065's own recorded gap ("media/voice sends still go
     // through their own upload+send path, unchanged by this fix"): this used
     // to be two separate network steps — uploadMediaForRoom (one-shot,
@@ -1101,7 +1199,10 @@ class ChatController extends ChangeNotifier {
     final replyId = replyTo?.id;
     try {
       final result = await _backend.sendMedia(
-        roomId, bytes, mimeType, filename,
+        roomId,
+        bytes,
+        mimeType,
+        filename,
         caption: caption,
         replyEventId: replyId,
         width: width,
@@ -1127,11 +1228,18 @@ class ChatController extends ChangeNotifier {
       // wait for the next sync tick: mergeIncomingEvents never replaces an
       // event id already present in [events].
       final content = result?['content'] as Map<String, dynamic>?;
-      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-        eventId, senderId: _backend.userId, body: body,
-        messageType: msgtype, content: content,
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-      ));
+      final replaced = replaceOutgoing(
+        events,
+        outgoing,
+        () => BCEvent(
+          eventId,
+          senderId: _backend.userId,
+          body: body,
+          messageType: msgtype,
+          content: content,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       if (replaced) {
         replyTo = null;
         notifyListeners();
@@ -1140,13 +1248,21 @@ class ChatController extends ChangeNotifier {
     } catch (e) {
       // Same "durably queued is not the same fact as given up" distinction
       // sendText's catch block already makes — see its own comment.
-      final status = e is MessageQueuedException ? BCEventStatus.queued : BCEventStatus.error;
-      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-        outgoing.id, senderId: _backend.userId,
-        body: body, messageType: msgtype,
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-        status: status,
-      ));
+      final status = e is MessageQueuedException
+          ? BCEventStatus.queued
+          : BCEventStatus.error;
+      final replaced = replaceOutgoing(
+        events,
+        outgoing,
+        () => BCEvent(
+          outgoing.id,
+          senderId: _backend.userId,
+          body: body,
+          messageType: msgtype,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          status: status,
+        ),
+      );
       if (replaced) notifyListeners();
       debugPrint('Send media failed: $e');
       return null;
@@ -1174,13 +1290,19 @@ class ChatController extends ChangeNotifier {
     final outgoing = BCEvent(
       'temp-${_outgoingSeq++}-${DateTime.now().microsecondsSinceEpoch}',
       senderId: _backend.userId,
-      body: 'Voice message', messageType: 'm.audio',
+      body: 'Voice message',
+      messageType: 'm.audio',
       originServerTs: DateTime.now().millisecondsSinceEpoch,
       status: BCEventStatus.sending,
     );
     events.insert(0, outgoing);
     notifyListeners();
-    await _uploadAndSendVoice(voice, outgoing, () => voice.stopAndUpload(roomId), durationMs);
+    await _uploadAndSendVoice(
+      voice,
+      outgoing,
+      () => voice.stopAndUpload(roomId),
+      durationMs,
+    );
   }
 
   /// REQ-CHAT-024: re-attempts a SPECIFIC failed voice bubble's upload —
@@ -1201,13 +1323,21 @@ class ChatController extends ChangeNotifier {
     if (path == null) return;
     final durationMs = voiceDurationMs(event);
     final resending = BCEvent(
-      event.id, senderId: _backend.userId, body: 'Voice message',
-      messageType: 'm.audio', originServerTs: DateTime.now().millisecondsSinceEpoch,
+      event.id,
+      senderId: _backend.userId,
+      body: 'Voice message',
+      messageType: 'm.audio',
+      originServerTs: DateTime.now().millisecondsSinceEpoch,
       status: BCEventStatus.sending,
     );
     if (!replaceOutgoing(events, event, () => resending)) return;
     notifyListeners();
-    await _uploadAndSendVoice(voice, resending, () => voice.retryUploadAt(roomId, path), durationMs);
+    await _uploadAndSendVoice(
+      voice,
+      resending,
+      () => voice.retryUploadAt(roomId, path),
+      durationMs,
+    );
   }
 
   /// REQ-CHAT-024: gives up on a failed voice bubble — deletes the
@@ -1243,16 +1373,27 @@ class ChatController extends ChangeNotifier {
         return;
       }
       final content = voice.buildVoiceContent(media, durationMs: durationMs);
-      final eventId = await voice.sendVoice(roomId, media, durationMs: durationMs);
+      final eventId = await voice.sendVoice(
+        roomId,
+        media,
+        durationMs: durationMs,
+      );
       if (eventId == null) {
         _markVoiceFailed(voice, outgoing, durationMs);
         return;
       }
-      final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-        eventId, senderId: _backend.userId, body: 'Voice message',
-        messageType: 'm.audio', content: content,
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-      ));
+      final replaced = replaceOutgoing(
+        events,
+        outgoing,
+        () => BCEvent(
+          eventId,
+          senderId: _backend.userId,
+          body: 'Voice message',
+          messageType: 'm.audio',
+          content: content,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       if (replaced) notifyListeners();
     } catch (e) {
       _markVoiceFailed(voice, outgoing, durationMs);
@@ -1280,12 +1421,19 @@ class ChatController extends ChangeNotifier {
       _voiceDurationMsKey: ?durationMs,
     };
     final content = failureInfo.isEmpty ? null : failureInfo;
-    final replaced = replaceOutgoing(events, outgoing, () => BCEvent(
-      outgoing.id, senderId: _backend.userId, body: 'Voice message',
-      messageType: 'm.audio', content: content,
-      originServerTs: DateTime.now().millisecondsSinceEpoch,
-      status: BCEventStatus.error,
-    ));
+    final replaced = replaceOutgoing(
+      events,
+      outgoing,
+      () => BCEvent(
+        outgoing.id,
+        senderId: _backend.userId,
+        body: 'Voice message',
+        messageType: 'm.audio',
+        content: content,
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+        status: BCEventStatus.error,
+      ),
+    );
     if (replaced) notifyListeners();
   }
 
@@ -1298,7 +1446,8 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
     try {
       final json = jsonEncode({
-        'body': event.body ?? '', 'msgtype': event.messageType ?? 'm.text',
+        'body': event.body ?? '',
+        'msgtype': event.messageType ?? 'm.text',
         if (event.content != null) ...event.content!,
         ...replyContent(),
       });
@@ -1333,14 +1482,20 @@ class ChatController extends ChangeNotifier {
     final now = DateTime.now();
     final active = events.where((e) => e.selfDestructAt != null).toList();
     if (active.isEmpty) return;
-    final expired = active.where((e) => e.isSelfDestructExpiredAt(now)).toList();
+    final expired = active
+        .where((e) => e.isSelfDestructExpiredAt(now))
+        .toList();
     for (final e in expired) {
       events.remove(e);
       if (e.senderId != null && e.senderId == _backend.userId) {
         unawaited(
-          _backend.redact(roomId, e.id, reason: 'self-destruct-expired').catchError((error) {
-            debugPrint('ChatController: self-destruct redact($roomId, ${e.id}) failed: $error');
-          }),
+          _backend
+              .redact(roomId, e.id, reason: 'self-destruct-expired')
+              .catchError((error) {
+                debugPrint(
+                  'ChatController: self-destruct redact($roomId, ${e.id}) failed: $error',
+                );
+              }),
         );
       }
     }
@@ -1373,27 +1528,39 @@ class ChatController extends ChangeNotifier {
     } catch (_) {
       return;
     }
-    final pendingIds = pending.map((p) => 'queued-${p['transaction_id']}').toSet();
+    final pendingIds = pending
+        .map((p) => 'queued-${p['transaction_id']}')
+        .toSet();
     final before = events.length;
-    events.removeWhere((e) =>
-        (e.status == BCEventStatus.queued || (e.status == BCEventStatus.error && e.id.startsWith('queued-'))) &&
-        !pendingIds.contains(e.id));
+    events.removeWhere(
+      (e) =>
+          (e.status == BCEventStatus.queued ||
+              (e.status == BCEventStatus.error &&
+                  e.id.startsWith('queued-'))) &&
+          !pendingIds.contains(e.id),
+    );
     var inserted = false;
     for (final p in pending) {
       final id = 'queued-${p['transaction_id']}';
       if (events.any((e) => e.id == id)) continue;
       final wedged = p['wedged'] == true;
-      events.insert(0, BCEvent(
-        id, senderId: _backend.userId,
-        body: p['body']?.toString() ?? '',
-        messageType: p['msgtype']?.toString() ?? 'm.text',
-        originServerTs: (p['created_at_ms'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
-        // A wedged (non-recoverable) request will NOT be auto-retried by
-        // the backend — that's the one queued case that genuinely IS
-        // "given up", so it renders (and offers retry) like any other
-        // BCEventStatus.error bubble.
-        status: wedged ? BCEventStatus.error : BCEventStatus.queued,
-      ));
+      events.insert(
+        0,
+        BCEvent(
+          id,
+          senderId: _backend.userId,
+          body: p['body']?.toString() ?? '',
+          messageType: p['msgtype']?.toString() ?? 'm.text',
+          originServerTs:
+              (p['created_at_ms'] as num?)?.toInt() ??
+              DateTime.now().millisecondsSinceEpoch,
+          // A wedged (non-recoverable) request will NOT be auto-retried by
+          // the backend — that's the one queued case that genuinely IS
+          // "given up", so it renders (and offers retry) like any other
+          // BCEventStatus.error bubble.
+          status: wedged ? BCEventStatus.error : BCEventStatus.queued,
+        ),
+      );
       inserted = true;
     }
     if (events.length != before || inserted) notifyListeners();
@@ -1421,9 +1588,13 @@ class ChatController extends ChangeNotifier {
       // leaves the message itself deleted, which is the primary action.
       if (pinnedEventIds.contains(event.id)) {
         pinnedEventIds = List.of(pinnedEventIds)..remove(event.id);
-        unawaited(_backend.unpinEvent(roomId, event.id).catchError((error) {
-          debugPrint('ChatController: unpinEvent($roomId, ${event.id}) after delete failed: $error');
-        }));
+        unawaited(
+          _backend.unpinEvent(roomId, event.id).catchError((error) {
+            debugPrint(
+              'ChatController: unpinEvent($roomId, ${event.id}) after delete failed: $error',
+            );
+          }),
+        );
       }
       notifyListeners();
       return true;
@@ -1472,7 +1643,11 @@ class ChatController extends ChangeNotifier {
     final myId = _backend.userId;
     final mine = myId == null
         ? null
-        : findOwnReaction(groupedReactions()[eventId] ?? const <BCEvent>[], myId, reaction);
+        : findOwnReaction(
+            groupedReactions()[eventId] ?? const <BCEvent>[],
+            myId,
+            reaction,
+          );
     if (mine != null) {
       await deleteMessage(mine);
       return false;
@@ -1509,24 +1684,40 @@ class ChatController extends ChangeNotifier {
   /// MSC3381 fully.
   Future<String?> createPoll(String question, List<String> answers) async {
     final content = buildPollStartContent(question, answers);
-    final eventId = await _backend.sendCallEvent(roomId, 'm.poll.start', jsonEncode(content));
+    final eventId = await _backend.sendCallEvent(
+      roomId,
+      'm.poll.start',
+      jsonEncode(content),
+    );
     if (eventId != null) {
-      events.insert(0, BCEvent(
-        eventId, senderId: _backend.userId,
-        eventType: 'm.poll.start', content: content,
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-      ));
+      events.insert(
+        0,
+        BCEvent(
+          eventId,
+          senderId: _backend.userId,
+          eventType: 'm.poll.start',
+          content: content,
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
       notifyListeners();
     }
     return eventId;
   }
 
   Future<void> reportMessage(BCEvent event, String reason) async {
-    await _backend.reportContent(roomId, event.id, reason: reason.isNotEmpty ? reason : null);
+    await _backend.reportContent(
+      roomId,
+      event.id,
+      reason: reason.isNotEmpty ? reason : null,
+    );
   }
 
   Future<String?> forwardMessage(BCEvent event, String targetRoomId) async {
-    return _backend.sendMessage(targetRoomId, jsonEncode(forwardedContentFor(event)));
+    return _backend.sendMessage(
+      targetRoomId,
+      jsonEncode(forwardedContentFor(event)),
+    );
   }
 
   void toggleSelection(String id) {
@@ -1588,7 +1779,10 @@ class ChatController extends ChangeNotifier {
       return;
     }
     historySearchLoading = true;
-    _historySearchDebounce = Timer(const Duration(milliseconds: 400), () => _runHistorySearch(query));
+    _historySearchDebounce = Timer(
+      const Duration(milliseconds: 400),
+      () => _runHistorySearch(query),
+    );
   }
 
   Future<void> _runHistorySearch(String query) async {
@@ -1688,11 +1882,15 @@ List<String> unmatchedMentionTokens(String text, List<BCUser> members) {
     final token = match.group(1)!;
     if (token.toLowerCase() == 'room') continue;
     final recognized = members.any((m) {
-      final local = m.userId.startsWith('@') ? m.userId.substring(1).split(':').first : m.userId;
-      if (local.isNotEmpty && local.toLowerCase() == token.toLowerCase()) return true;
+      final local = m.userId.startsWith('@')
+          ? m.userId.substring(1).split(':').first
+          : m.userId;
+      if (local.isNotEmpty && local.toLowerCase() == token.toLowerCase())
+        return true;
       final name = m.displayName;
       if (name == null || name.isEmpty) return false;
-      if (!name.contains(' ') && name.toLowerCase() == token.toLowerCase()) return true;
+      if (!name.contains(' ') && name.toLowerCase() == token.toLowerCase())
+        return true;
       // A single-word token that's just the leading word of a multi-word
       // display name mentioned in full elsewhere isn't a typo — it's this
       // same mention, matched via the fuller phrase.
@@ -1723,7 +1921,8 @@ const int maxAttachmentBytes = 200 * 1024 * 1024;
 /// it. Throws [AttachmentTooLargeException] when [sizeBytes] exceeds
 /// [limitBytes]; a no-op otherwise, including exactly at the limit.
 void checkAttachmentSize(int sizeBytes, {int limitBytes = maxAttachmentBytes}) {
-  if (sizeBytes > limitBytes) throw AttachmentTooLargeException(sizeBytes, limitBytes);
+  if (sizeBytes > limitBytes)
+    throw AttachmentTooLargeException(sizeBytes, limitBytes);
 }
 
 /// REQ-CHAT-049 (#2533/#2835/#3114): thrown by [ChatController.sendMedia]
@@ -1757,7 +1956,10 @@ class AttachmentTooLargeException implements Exception {
 /// below. Returns [current] unchanged (same instance) when nothing new was
 /// found, so a cheap `events.length` comparison at the call site can tell
 /// whether anything actually changed.
-List<BCEvent> mergeIncomingEvents(List<BCEvent> current, List<BCEvent> incoming) {
+List<BCEvent> mergeIncomingEvents(
+  List<BCEvent> current,
+  List<BCEvent> incoming,
+) {
   if (incoming.isEmpty) return current;
   final knownIds = current.map((e) => e.id).toSet();
   final fresh = <BCEvent>[];
@@ -1827,7 +2029,11 @@ List<BCEvent> appendOlderPage(List<BCEvent> current, List<BCEvent> olderPage) {
 /// `events.isNotEmpty` guard) when [outgoing] is no longer present at
 /// all — e.g. the room's [ChatController.events] was wholesale replaced by
 /// [ChatController.loadMessages] while this send was still in flight.
-bool replaceOutgoing(List<BCEvent> events, BCEvent outgoing, BCEvent Function() update) {
+bool replaceOutgoing(
+  List<BCEvent> events,
+  BCEvent outgoing,
+  BCEvent Function() update,
+) {
   final idx = events.indexOf(outgoing);
   if (idx == -1) return false;
   events[idx] = update();
@@ -1838,7 +2044,13 @@ bool replaceOutgoing(List<BCEvent> events, BCEvent outgoing, BCEvent Function() 
 /// `content` MUST carry a real `url`/`file` attachment reference for
 /// [ChatController.retrySend]'s generic resend to produce a valid event at
 /// all. See [canRetrySend].
-const Set<String> _kMediaMessageTypes = {'m.image', 'm.video', 'm.audio', 'm.file', 'm.sticker'};
+const Set<String> _kMediaMessageTypes = {
+  'm.image',
+  'm.video',
+  'm.audio',
+  'm.file',
+  'm.sticker',
+};
 
 /// REQ-CHAT-024: whether an `error`-status [event] can be safely resent via
 /// [ChatController.retrySend]'s generic "rebuild JSON from body/messageType/
@@ -1893,7 +2105,8 @@ const String _voiceDurationMsKey = 'io.barechat.voiceDurationMs';
 /// a second failed voice send could have since overwritten — see
 /// [VoiceUseCase.retryUploadAt]'s doc comment for the full race this
 /// avoids (the voice counterpart of REQ-CHAT-025's rapid-fire-send fix).
-String? voiceFailedPath(BCEvent event) => event.content?[_voiceFailedPathKey]?.toString();
+String? voiceFailedPath(BCEvent event) =>
+    event.content?[_voiceFailedPathKey]?.toString();
 
 /// REQ-CHAT-024: the original recording duration (in ms) stashed on a
 /// failed voice [event]'s bubble by [ChatController._markVoiceFailed], or
@@ -1913,7 +2126,8 @@ int? voiceDurationMs(BCEvent event) {
 /// pure predicate so [ChatController.filteredEvents]'s 'hideAccountEvents'
 /// filtering is testable without a live backend.
 bool isAccountEvent(BCEvent e) =>
-    e.eventType == 'm.room.member' || e.eventType == 'm.room.third_party_invite';
+    e.eventType == 'm.room.member' ||
+    e.eventType == 'm.room.third_party_invite';
 
 /// REQ-EMOJI-005: the current user's own `m.reaction` event with exactly
 /// [key] among [reactions] (an event's reaction list), if any — the target
@@ -1939,12 +2153,16 @@ BCEvent? findOwnReaction(List<BCEvent> reactions, String myId, String key) {
 /// see [ChatController.createPoll]'s own doc comment for why. Each answer
 /// gets a unique id derived from its position and the current time, so two
 /// answers with identical text still get distinct, votable ids.
-Map<String, dynamic> buildPollStartContent(String question, List<String> answers) {
+Map<String, dynamic> buildPollStartContent(
+  String question,
+  List<String> answers,
+) {
   final now = DateTime.now().microsecondsSinceEpoch;
   return {
     'question': {'body': question},
     'answers': [
-      for (var i = 0; i < answers.length; i++) {'id': 'ans-${i + 1}-$now', 'body': answers[i]},
+      for (var i = 0; i < answers.length; i++)
+        {'id': 'ans-${i + 1}-$now', 'body': answers[i]},
     ],
   };
 }
@@ -2125,18 +2343,12 @@ Map<String, String> mergeCustomEmojiPacks({
 // tool/e2e_server_check.dart against a real, disposable test room.
 
 /// Function shape of [BareChatBackend.getMessages] — see [BulkRedactRunner].
-typedef BulkRedactGetMessages = Future<BCMessagesResult> Function(
-  String roomId, {
-  String? from,
-  int limit,
-});
+typedef BulkRedactGetMessages =
+    Future<BCMessagesResult> Function(String roomId, {String? from, int limit});
 
 /// Function shape of [BareChatBackend.redact] — see [BulkRedactRunner].
-typedef BulkRedactRedactFn = Future<void> Function(
-  String roomId,
-  String eventId, {
-  String? reason,
-});
+typedef BulkRedactRedactFn =
+    Future<void> Function(String roomId, String eventId, {String? reason});
 
 /// Default [BulkRedactRunner.sleep] — a real, unfaked delay. Pulled out as a
 /// plain top-level function (rather than a tear-off of `Future.delayed`
@@ -2214,12 +2426,15 @@ enum BulkRedactPhase { scanning, redacting }
 /// A snapshot of a [BulkRedactRunner] run in progress.
 class BulkRedactProgress {
   final BulkRedactPhase phase;
+
   /// Raw events looked at so far (scanning phase only; includes non-
   /// candidates, so this can be larger than the eventual candidate total).
   final int scanned;
+
   /// Total candidates found — only meaningful once scanning has finished
   /// and the redacting phase has started.
   final int total;
+
   /// Candidates attempted so far (redacting phase only).
   final int processed;
   final int succeeded;
@@ -2257,7 +2472,8 @@ class BulkRedactResult {
           ? 'Cancelled — no messages had been redacted yet.'
           : 'No messages found to redact.';
     }
-    final base = 'Redacted $succeeded of $attempted message${attempted == 1 ? '' : 's'}';
+    final base =
+        'Redacted $succeeded of $attempted message${attempted == 1 ? '' : 's'}';
     final tail = failedCount > 0 ? '; $failedCount could not be redacted' : '';
     final cancelledNote = cancelled ? ' (cancelled before finishing)' : '';
     return '$base$tail$cancelledNote.';
@@ -2283,7 +2499,8 @@ String bulkRedactStatusText(BulkRedactProgress? p) {
 /// `value` — `null` (indeterminate) while still scanning, since the total
 /// isn't known yet; a real fraction once redacting starts. Pure.
 double? bulkRedactProgressFraction(BulkRedactProgress? p) {
-  if (p == null || p.phase == BulkRedactPhase.scanning || p.total == 0) return null;
+  if (p == null || p.phase == BulkRedactPhase.scanning || p.total == 0)
+    return null;
   return p.processed / p.total;
 }
 
@@ -2292,6 +2509,7 @@ class BulkRedactRunner {
   final String roomId;
   final BulkRedactGetMessages getMessages;
   final BulkRedactRedactFn redact;
+
   /// Injectable so tests can skip real waiting; defaults to a real delay.
   final Future<void> Function(Duration) sleep;
 
@@ -2340,13 +2558,23 @@ class BulkRedactRunner {
     var scanned = 0;
     while (true) {
       if (isCancelled()) {
-        return const BulkRedactResult(attempted: 0, succeeded: 0, failures: [], cancelled: true);
+        return const BulkRedactResult(
+          attempted: 0,
+          succeeded: 0,
+          failures: [],
+          cancelled: true,
+        );
       }
       final page = await getMessages(roomId, from: from, limit: 100);
       scanned += page.events.length;
-      candidates.addAll(page.events.where(isBulkRedactCandidate).map((e) => e.id));
-      onProgress?.call(BulkRedactProgress(phase: BulkRedactPhase.scanning, scanned: scanned));
-      final reachedCap = candidates.length >= maxCandidates || scanned >= maxScanned;
+      candidates.addAll(
+        page.events.where(isBulkRedactCandidate).map((e) => e.id),
+      );
+      onProgress?.call(
+        BulkRedactProgress(phase: BulkRedactPhase.scanning, scanned: scanned),
+      );
+      final reachedCap =
+          candidates.length >= maxCandidates || scanned >= maxScanned;
       if (page.end.isEmpty || page.events.isEmpty || reachedCap) break;
       from = page.end;
     }
@@ -2356,7 +2584,12 @@ class BulkRedactRunner {
     final failures = <BulkRedactFailure>[];
     for (var i = 0; i < candidates.length; i++) {
       if (isCancelled()) {
-        return BulkRedactResult(attempted: i, succeeded: succeeded, failures: failures, cancelled: true);
+        return BulkRedactResult(
+          attempted: i,
+          succeeded: succeeded,
+          failures: failures,
+          cancelled: true,
+        );
       }
       final eventId = candidates[i];
       var attempt = 0;
@@ -2375,13 +2608,15 @@ class BulkRedactRunner {
           break;
         }
       }
-      onProgress?.call(BulkRedactProgress(
-        phase: BulkRedactPhase.redacting,
-        total: candidates.length,
-        processed: i + 1,
-        succeeded: succeeded,
-        failed: failures.length,
-      ));
+      onProgress?.call(
+        BulkRedactProgress(
+          phase: BulkRedactPhase.redacting,
+          total: candidates.length,
+          processed: i + 1,
+          succeeded: succeeded,
+          failed: failures.length,
+        ),
+      );
       if (i < candidates.length - 1) {
         await sleep(pacingDelay);
       }
@@ -2467,7 +2702,9 @@ List<BCEvent> filterSearchResults(List<BCEvent> events, String query) {
   final q = query.toLowerCase();
   final superseded = supersededByEdit(events);
   bool isMessage(BCEvent e) =>
-      e.messageType != null && e.messageType!.isNotEmpty && e.eventType != 'm.reaction';
+      e.messageType != null &&
+      e.messageType!.isNotEmpty &&
+      e.eventType != 'm.reaction';
   return events.where((e) {
     final isState = (e.eventType ?? '').startsWith('m.room.') && e.body == null;
     if (e.eventType == 'm.reaction' || isState) return false;

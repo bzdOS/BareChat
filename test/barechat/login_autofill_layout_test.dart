@@ -34,8 +34,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
 
-  testWidgets('a keyboard arriving does not close the field it opened',
-      (tester) async {
+  testWidgets('a keyboard arriving does not close the field it opened', (
+    tester,
+  ) async {
     await AppSettings.init(loadWebConfigFile: false);
     // The default test surface is 800x600 logical: a body with room, so the
     // layout starts in its roomy arrangement.
@@ -53,8 +54,11 @@ void main() {
     expect(username, findsOneWidget);
     await tester.tap(username);
     await tester.pump();
-    expect(tester.testTextInput.hasAnyClients, isTrue,
-        reason: 'the tap opens the keyboard, which is the starting point');
+    expect(
+      tester.testTextInput.hasAnyClients,
+      isTrue,
+      reason: 'the tap opens the keyboard, which is the starting point',
+    );
 
     // Which AutofillGroup the field belongs to BEFORE anything moves.
     final groupBefore = tester.element(find.byType(AutofillGroup));
@@ -71,18 +75,27 @@ void main() {
     final groups = find.byType(AutofillGroup);
     final afterCrossing = tester.element(groups.first);
     // ignore: avoid_print
-    print('CROSSING groups=${groups.evaluate().length} '
-        'sameGroupElement=${identical(afterCrossing, groupBefore)} '
-        'hasAnyClients=${tester.testTextInput.hasAnyClients}');
+    print(
+      'CROSSING groups=${groups.evaluate().length} '
+      'sameGroupElement=${identical(afterCrossing, groupBefore)} '
+      'hasAnyClients=${tester.testTextInput.hasAnyClients}',
+    );
 
-    expect(groups, findsOneWidget,
-        reason: 'one group for the screen, not one per arrangement');
-    expect(identical(afterCrossing, groupBefore), isTrue,
-        reason: 'crossing a layout threshold must not swap the group the '
-            'focused field belongs to: disposing a topmost group tells the '
-            'platform to finish the autofill context, and the platform answers '
-            'by dropping the client and putting the keyboard away again — on a '
-            'field that never lost focus');
+    expect(
+      groups,
+      findsOneWidget,
+      reason: 'one group for the screen, not one per arrangement',
+    );
+    expect(
+      identical(afterCrossing, groupBefore),
+      isTrue,
+      reason:
+          'crossing a layout threshold must not swap the group the '
+          'focused field belongs to: disposing a topmost group tells the '
+          'platform to finish the autofill context, and the platform answers '
+          'by dropping the client and putting the keyboard away again — on a '
+          'field that never lost focus',
+    );
     // The connection itself is NOT asserted here. Crossing into another
     // arrangement also re-parents the field, and a field that is destroyed and
     // rebuilt under a focus node that survives is a separate mechanism, already
@@ -91,8 +104,9 @@ void main() {
     // to is the group: it must not be disposed out from under a focused field.
   });
 
-  testWidgets('the keyboard arriving does not close the field it opened',
-      (tester) async {
+  testWidgets('the keyboard arriving does not close the field it opened', (
+    tester,
+  ) async {
     // This is the shape the device reports: one field is created, one
     // connection is opened, the keyboard appears, and about 200 ms later the
     // keyboard is dismissed by the field's own disposal — with the field still
@@ -122,8 +136,11 @@ void main() {
     expect(username, findsOneWidget);
     await tester.tap(username);
     await tester.pump();
-    expect(tester.testTextInput.hasAnyClients, isTrue,
-        reason: 'the tap must open a connection to begin with');
+    expect(
+      tester.testTextInput.hasAnyClients,
+      isTrue,
+      reason: 'the tap must open a connection to begin with',
+    );
 
     final elementBefore = tester.element(username);
     // What a keyboard actually does: it takes body height away. The screen
@@ -140,20 +157,28 @@ void main() {
     addTearDown(tester.view.reset);
 
     // ignore: avoid_print
-    print('KEYBOARD-UP connection=${tester.testTextInput.hasAnyClients} '
-        'fieldPresent=${username.evaluate().length} '
-        'sameElement='
-        '${identical(tester.element(username), elementBefore)} '
-        'body=${tester.getSize(find.byType(Scaffold)).height} '
-        'scrollsAroundField='
-        '${find.ancestor(of: username, matching: find.byType(SingleChildScrollView)).evaluate().length}');
+    print(
+      'KEYBOARD-UP connection=${tester.testTextInput.hasAnyClients} '
+      'fieldPresent=${username.evaluate().length} '
+      'sameElement='
+      '${identical(tester.element(username), elementBefore)} '
+      'body=${tester.getSize(find.byType(Scaffold)).height} '
+      'scrollsAroundField='
+      '${find.ancestor(of: username, matching: find.byType(SingleChildScrollView)).evaluate().length}',
+    );
 
-    expect(tester.testTextInput.hasAnyClients, isTrue,
-        reason: 'the keyboard arriving must not take away the ability to type: '
-            'the field keeps its focus and its text must still arrive');
+    expect(
+      tester.testTextInput.hasAnyClients,
+      isTrue,
+      reason:
+          'the keyboard arriving must not take away the ability to type: '
+          'the field keeps its focus and its text must still arrive',
+    );
     tester.testTextInput.enterText('typed after the keyboard');
     await tester.pump();
-    expect(tester.widget<TextField>(username).controller?.text,
-        'typed after the keyboard');
+    expect(
+      tester.widget<TextField>(username).controller?.text,
+      'typed after the keyboard',
+    );
   });
 }

@@ -109,14 +109,13 @@
   /// Poll the background login/register task until it lands a ready Client on
   /// the handle. UI never blocks — the network call runs on the Rust tokio pool.
   Future<void> _awaitAuth(String action) async {
-    while (true) {
-      final ptr = _authPoll(_handle);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception('$action failed: ${data['error']}');
-      if (data.isNotEmpty) return;
-      await Future.delayed(const Duration(milliseconds: 100));
-    }
+    await pollUntilSettled(
+      () async {
+        final ptr = _authPoll(_handle);
+        return jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+      },
+      action,
+    );
   }
 
   /// Recognizes the `REGISTER_UIA_REQUIRED:<json>` sentinel a failed
@@ -150,9 +149,9 @@
   @override
   Future<String> getOwnDisplayName() async {
     _check();
-    final ptr = _getOwnDisplayName(_handle);
-    final name = _fromUtf8(ptr);
-    final err = _lastFfiError('getOwnDisplayName');
+    final raw = await _ownProfileFieldOffIsolate(_kOwnProfileDisplayName, _handle);
+    final name = raw[0];
+    final err = _ownProfileError('getOwnDisplayName', raw[1]);
     // An empty result only means "no name set" — throw only if Rust recorded a real error.
     if (name.isEmpty && err != 'getOwnDisplayName failed') throw Exception(err);
     return name;
@@ -160,12 +159,106 @@
   @override
   Future<String> getOwnAvatarUrl() async {
     _check();
-    final ptr = _getOwnAvatarUrl(_handle);
-    final url = _fromUtf8(ptr);
-    final err = _lastFfiError('getOwnAvatarUrl');
+    final raw = await _ownProfileFieldOffIsolate(_kOwnProfileAvatarUrl, _handle);
+    final url = raw[0];
+    final err = _ownProfileError('getOwnAvatarUrl', raw[1]);
     if (url.isEmpty && err != 'getOwnAvatarUrl failed') throw Exception(err);
     return url;
   }
+  /// Which own-profile field a background read should ask the core for.
+  static const int _kOwnProfileDisplayName = 0;
+  static const int _kOwnProfileAvatarUrl = 1;
+  /// Reads one own-profile field on a BACKGROUND isolate and answers
+  /// `[value, rawRustError]`.
+  ///
+  /// Both of these used to run their FFI on whichever isolate asked — in
+  /// practice the UI isolate. The FFI is synchronous over a network-backed
+  /// client, so a server that stalls holds the caller for as long as the
+  /// core's own request timeout (30 s, `DEFAULT_REQUEST_TIMEOUT` in the
+  /// vendored SDK), and not one frame renders in between: no input, no
+  /// scroll, no spinner. Declaring the wrapper `async` never changed that —
+  /// `async` shapes the Dart side only, the call itself still ran inline on
+  /// the calling isolate. Two such reads in a row are what made a slow or
+  /// dead homeserver look like a frozen app. Off the isolate the UI keeps
+  /// its frames and the answer arrives whenever the server produces it.
+  Future<List<String>> _ownProfileFieldOffIsolate(
+          int which, Pointer<Void> handle) async {
+    _ownProfileReadsInFlight++;
+    try {
+      return await Isolate.run(
+          () => _ownProfileFieldInIsolate(which, handle.address));
+    } finally {
+      if (--_ownProfileReadsInFlight == 0 && _disposeDeferred) {
+        _disposeDeferred = false;
+        if (!_destroyed) {
+          _destroyed = true;
+          _destroy(_handle);
+          _handle = nullptr;
+        }
+      }
+    }
+  }
+  /// How many background reads are inside the core right now, and whether a
+  /// [dispose] arrived while they were.
+  ///
+  /// Before these reads moved off this isolate, [dispose] could not race
+  /// them: the call ran inline, so nothing else on this isolate — [dispose]
+  /// included — could run until it returned. Off the isolate it can, and
+  /// destroying the client underneath a call that is inside it is a
+  /// use-after-free in Rust, not a caught Dart error. So a [dispose] that
+  /// arrives first is held back until the last read lands, and the destroy
+  /// happens then instead. [dispose] cannot await (the interface returns
+  /// void), so this defers rather than reports.
+  int _ownProfileReadsInFlight = 0;
+  bool _disposeDeferred = false;
+  /// REQ-FFI-001: guards against double _destroy(_handle) — the logout flow
+  /// (wipeStore→dispose) and the deferred profile-read path can both race
+  /// toward the same call. Once destroyed, _handle is nulled so no subsequent
+  /// FFI call touches freed memory.
+  ///
+  /// It lives HERE, in the template, because this file is the source the
+  /// generator splices: a guard added straight to the generated
+  /// rust_sdk_backend.dart is silently dropped by the next
+  /// `gen_ffi.py` run, which is exactly how the drift gate went red — and
+  /// what the documented "fix" command would have done is revert the fix.
+  bool _destroyed = false;
+  /// The body of that read. It runs on a fresh isolate, so it re-resolves the
+  /// library there rather than sending a [DynamicLibrary] across the
+  /// boundary; the handle crosses as a plain address, which is all the core's
+  /// opaque pointer needs to be usable from any isolate of this process.
+  static List<String> _ownProfileFieldInIsolate(int which, int handleAddress) {
+    final lib = _tryLoadLibrary();
+    if (lib == null) throw UnsupportedError('libbarechat_core.so not available');
+    final freeString =
+        lib.lookupFunction<_FreeStringC, _FreeStringDart>('barechat_free_string');
+    final lastError =
+        lib.lookupFunction<_LastErrorC, _LastErrorDart>('barechat_last_error');
+    final handle = Pointer<Void>.fromAddress(handleAddress);
+    final Pointer<Utf8> Function(Pointer<Void>) call =
+        which == _kOwnProfileAvatarUrl
+            ? lib.lookupFunction<_GetOwnAvatarUrlC, _GetOwnAvatarUrlDart>(
+                'barechat_get_own_avatar_url')
+            : lib.lookupFunction<_GetOwnDisplayNameC, _GetOwnDisplayNameDart>(
+                'barechat_get_own_display_name');
+    String take(Pointer<Utf8> ptr) {
+      if (ptr == nullptr) return '';
+      final s = ptr.toDartString();
+      freeString(ptr);
+      return s;
+    }
+    final value = take(call(handle));
+    String error = '';
+    try {
+      // Same best-effort contract as _lastFfiError: a failure here costs the
+      // detail of the message, never the answer itself.
+      error = take(lastError(handle));
+    } catch (_) {}
+    return [value, error];
+  }
+  /// [_lastFfiError] for an error string the background isolate has already
+  /// read: same wording, without the FFI call this class no longer makes here.
+  String _ownProfileError(String action, String raw) =>
+      raw.isEmpty ? '$action failed' : '$action failed: $raw';
   @override Future<List<BCDevice>> getDevices(String userId) async {
     _check(); final u = _toUtf8(userId);
     try { final ptr = _getDevices(_handle, u); final json = _fromUtf8(ptr); final data = jsonDecode(json);
@@ -1485,3 +1578,41 @@
     }
   }
 // END_FFI_OVERRIDES_TPL
+/// How long an authentication answer may stay empty before the wait is called
+/// off, and how often it is asked in the meantime.
+///
+/// This loop used to have no bound at all: it asked the core every 100 ms and
+/// waited forever for a payload that had not arrived. The screen that owns it
+/// keeps a spinner up for exactly as long, so a core that never answers — a
+/// request that never completed, a poll that kept returning an empty answer —
+/// looked identical to a login that was merely slow: no error, nothing in any
+/// log, and no way back. The sibling job wait a few lines up has always had a
+/// bound and a timeout message; this one now has the same shape.
+const authAnswerTimeout = Duration(seconds: 30);
+const authPollInterval = Duration(milliseconds: 100);
+
+/// Waits for a poll to produce an answer, and refuses to wait forever.
+///
+/// Throws with [action] named in the message when the answer stays empty past
+/// [timeout], so the failure says which step gave up rather than leaving the
+/// caller to hang.
+Future<void> pollUntilSettled(
+  Future<Map<String, dynamic>> Function() poll,
+  String action, {
+  Duration timeout = authAnswerTimeout,
+  Duration interval = authPollInterval,
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (true) {
+    final data = await poll();
+    if (data.containsKey('error')) {
+      throw Exception('$action failed: ${data['error']}');
+    }
+    if (data.isNotEmpty) return;
+    if (DateTime.now().isAfter(deadline)) {
+      throw Exception('$action timed out after '
+          '${timeout.inSeconds}s with no answer');
+    }
+    await Future<void>.delayed(interval);
+  }
+}

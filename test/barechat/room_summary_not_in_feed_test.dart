@@ -37,27 +37,27 @@ const _roomId = '!summary:localhost';
 final _history = <String>[for (var i = 1; i <= 8; i++) '\$t$i'];
 
 BCEvent _event(String id) => BCEvent(
-      id,
-      senderId: '@bob:localhost',
-      body: 'message $id',
-      messageType: 'm.text',
-      eventType: 'm.room.message',
-      originServerTs: 1700000000000 + int.parse(id.substring(2)),
-    );
+  id,
+  senderId: '@bob:localhost',
+  body: 'message $id',
+  messageType: 'm.text',
+  eventType: 'm.room.message',
+  originServerTs: 1700000000000 + int.parse(id.substring(2)),
+);
 
 /// Every message string the removed summary block used to print. Each is a
 /// fragment of a localized string, so they hold whatever the active locale is:
 /// a Russian run asserted against English would pass while the block was still
 /// on screen.
 const _removedBlockStrings = <String>[
-  'messages today',      // chatViewMessagesTodayHint
+  'messages today', // chatViewMessagesTodayHint
   'message today',
   'messages yesterday',
-  'in this room',        // chatViewMessagesInRoom
-  'Last activity',       // chatViewLastActivity{JustNow,Minutes,Hours,Days}
+  'in this room', // chatViewMessagesInRoom
+  'Last activity', // chatViewLastActivity{JustNow,Minutes,Hours,Days}
   'Type a message, or /', // chatViewTypeMessageOrCommandHint
   'Time since the newest message', // chatViewTimeSinceNewestTooltip
-  'most recently active room',      // chatViewJumpMostActiveRoomTooltip
+  'most recently active room', // chatViewJumpMostActiveRoomTooltip
 ];
 
 class _PlainBackend implements MatrixBackend {
@@ -74,8 +74,11 @@ class _PlainBackend implements MatrixBackend {
   Future<BCSyncResult?> syncPoll() async => null;
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      BCMessagesResult(_history.map(_event).toList(), end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult(_history.map(_event).toList(), end: '');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -101,18 +104,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCChatView(roomId: _roomId),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatView(roomId: _roomId),
+      ),
+    );
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
   }
 
-  testWidgets('the feed opens on the conversation, not on a summary of it',
-      (tester) async {
+  testWidgets('the feed opens on the conversation, not on a summary of it', (
+    tester,
+  ) async {
     await openRoom(tester);
 
     // The room's messages are there — this asserts the view rendered at all,
@@ -126,27 +132,37 @@ void main() {
     expect(find.textContaining(r'message $t'), findsWidgets);
 
     for (final fragment in _removedBlockStrings) {
-      expect(find.textContaining(fragment), findsNothing,
-          reason: 'the feed used to open with "$fragment" — a row counting the '
-              'conversation the user was looking at, which is the room\'s own '
-              'information, not a message. On a 1280x800 screen those rows took '
-              'the timeline down to ~150px. It belongs in the room\'s details, '
-              'and if that destination does not exist yet, the honest state is '
-              '"not shown", not "printed over the conversation".');
+      expect(
+        find.textContaining(fragment),
+        findsNothing,
+        reason:
+            'the feed used to open with "$fragment" — a row counting the '
+            'conversation the user was looking at, which is the room\'s own '
+            'information, not a message. On a 1280x800 screen those rows took '
+            'the timeline down to ~150px. It belongs in the room\'s details, '
+            'and if that destination does not exist yet, the honest state is '
+            '"not shown", not "printed over the conversation".',
+      );
     }
   });
 
-  testWidgets('the muted "you left this room" line is not caught by that removal',
-      (tester) async {
-    // The ban above is on summary rows, not on muted text: this line explains
-    // why sending does nothing, so a blanket ban would have deleted real
-    // information. It shows only for a room the user has left, so on this
-    // joined room its absence is the correct result — asserted explicitly so
-    // that a later "make it show again" change has to say which one it meant.
-    await openRoom(tester);
+  testWidgets(
+    'the muted "you left this room" line is not caught by that removal',
+    (tester) async {
+      // The ban above is on summary rows, not on muted text: this line explains
+      // why sending does nothing, so a blanket ban would have deleted real
+      // information. It shows only for a room the user has left, so on this
+      // joined room its absence is the correct result — asserted explicitly so
+      // that a later "make it show again" change has to say which one it meant.
+      await openRoom(tester);
 
-    expect(find.textContaining('You left this room'), findsNothing,
-        reason: 'this room is joined, so the left-room line must not appear — '
-            'and must not appear by being dropped globally either.');
-  });
+      expect(
+        find.textContaining('You left this room'),
+        findsNothing,
+        reason:
+            'this room is joined, so the left-room line must not appear — '
+            'and must not appear by being dropped globally either.',
+      );
+    },
+  );
 }

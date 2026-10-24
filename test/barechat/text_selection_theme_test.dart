@@ -26,16 +26,21 @@ void main() {
     await AppSettings.init(loadWebConfigFile: false);
   });
 
-  Future<ThemeData> buildThemeIn(WidgetTester tester, Brightness brightness) async {
+  Future<ThemeData> buildThemeIn(
+    WidgetTester tester,
+    Brightness brightness,
+  ) async {
     ThemeData? result;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) {
-          result = FluffyThemes.buildTheme(context, brightness);
-          return const SizedBox();
-        },
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            result = FluffyThemes.buildTheme(context, brightness);
+            return const SizedBox();
+          },
+        ),
       ),
-    ));
+    );
     await tester.pump();
     return result!;
   }
@@ -61,7 +66,8 @@ void main() {
       expect(
         light.textSelectionTheme.selectionHandleColor,
         isNot(dark.textSelectionTheme.selectionHandleColor),
-        reason: 'a selection handle that looks the same in light and dark would mean it '
+        reason:
+            'a selection handle that looks the same in light and dark would mean it '
             'fell back to a hardcoded default instead of the active theme',
       );
     },

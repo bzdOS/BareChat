@@ -62,9 +62,9 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
 
   Future<void> _pickDistributor() async {
     if (_distributors.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(L10n.of(context).noUnifiedPushProviderFound),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).noUnifiedPushProviderFound)),
+      );
       return;
     }
     final choice = await showModalBottomSheet<String>(
@@ -76,7 +76,9 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
             for (final d in _distributors)
               ListTile(
                 title: Text(d),
-                trailing: d == _currentDistributor ? const Icon(Icons.check_circle) : null,
+                trailing: d == _currentDistributor
+                    ? const Icon(Icons.check_circle)
+                    : null,
                 onTap: () => Navigator.pop(ctx, d),
               ),
           ],
@@ -97,36 +99,44 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
     final l10n = L10n.of(context);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
-      appBar: AppBar(title: Semantics(header: true, child: Text(l10n.notifications))),
+      appBar: AppBar(
+        title: Semantics(header: true, child: Text(l10n.notifications)),
+      ),
       body: ListView(
         children: [
           for (final row in kSettings)
             if (row.page == 'notifications')
               switch (row.type) {
                 'bool' => SwitchListTile(
-                    title: Text(row.label),
-                    value: _app.boolOf(row.key),
-                    onChanged: (v) => _app.setBool(row.key, v),
-                    secondary: Icon(bcIcon(row.icon)),
-                  ),
+                  title: Text(row.label),
+                  value: _app.boolOf(row.key),
+                  onChanged: (v) => _app.setBool(row.key, v),
+                  secondary: Icon(bcIcon(row.icon)),
+                ),
                 _ => ListTile(
-                    leading: Icon(bcIcon(row.icon)),
-                    title: Text(row.label),
-                    subtitle: Slider(
-                      value: _app.doubleOf(row.key),
-                      min: row.min,
-                      max: row.max,
-                      divisions: row.divisions > 0 ? row.divisions : null,
-                      label: '${_app.doubleOf(row.key).round()}s',
-                      onChanged: (v) => _app.setDouble(row.key, v),
-                    ),
+                  leading: Icon(bcIcon(row.icon)),
+                  title: Text(row.label),
+                  subtitle: Slider(
+                    value: _app.doubleOf(row.key),
+                    min: row.min,
+                    max: row.max,
+                    divisions: row.divisions > 0 ? row.divisions : null,
+                    label: '${_app.doubleOf(row.key).round()}s',
+                    onChanged: (v) => _app.setDouble(row.key, v),
                   ),
+                ),
               },
           const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Text(l10n.sound,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+            child: Text(
+              l10n.sound,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
           ),
           ListTile(
             leading: const Icon(Icons.volume_up),
@@ -135,14 +145,23 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
             trailing: DropdownButton<String>(
               value: _app.notificationSound,
               items: [
-                DropdownMenuItem(value: 'default', child: Text(l10n.notificationSoundDefault)),
+                DropdownMenuItem(
+                  value: 'default',
+                  child: Text(l10n.notificationSoundDefault),
+                ),
                 // REQ-PUSH-003: a real, bundled tone distinct from the
                 // platform default (assets/sounds/notification.ogg /
                 // android res/raw/notification_chime.ogg /
                 // ios/Runner/notification.caf) — not just a second name for
                 // the same system sound.
-                DropdownMenuItem(value: 'chime', child: Text(l10n.notificationSoundChime)),
-                DropdownMenuItem(value: 'silent', child: Text(l10n.notificationSoundSilent)),
+                DropdownMenuItem(
+                  value: 'chime',
+                  child: Text(l10n.notificationSoundChime),
+                ),
+                DropdownMenuItem(
+                  value: 'silent',
+                  child: Text(l10n.notificationSoundSilent),
+                ),
               ],
               onChanged: (v) {
                 if (v != null) _app.setNotificationSound(v);
@@ -153,15 +172,28 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(l10n.pushProvider,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+              child: Text(
+                l10n.pushProvider,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             ),
             ListTile(
               leading: const Icon(Icons.sync),
               title: Text(l10n.unifiedPushProvider),
-              subtitle: Text(_currentDistributor ??
-                  (_loadingDistributors ? l10n.checkingEllipsis : l10n.noProviderSelectedAutoPicked)),
-              trailing: TextButton(onPressed: _pickDistributor, child: Text(l10n.change)),
+              subtitle: Text(
+                _currentDistributor ??
+                    (_loadingDistributors
+                        ? l10n.checkingEllipsis
+                        : l10n.noProviderSelectedAutoPicked),
+              ),
+              trailing: TextButton(
+                onPressed: _pickDistributor,
+                child: Text(l10n.change),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

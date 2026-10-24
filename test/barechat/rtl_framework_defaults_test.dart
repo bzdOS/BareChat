@@ -103,13 +103,19 @@ void main() {
     // Flutter's own automatic back button — the same mechanism every real
     // BareChat screen with an AppBar relies on (grepped lib/ for any
     // `AppBar(...leading:...)` supplying a custom back control: none found).
-    Future<GlobalKey> pumpPushedScreen(WidgetTester tester, TextDirection direction) async {
+    Future<GlobalKey> pumpPushedScreen(
+      WidgetTester tester,
+      TextDirection direction,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(200, 120));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final boundaryKey = GlobalKey();
       final navKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        MaterialApp(navigatorKey: navKey, home: const Scaffold(body: SizedBox.shrink())),
+        MaterialApp(
+          navigatorKey: navKey,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
       );
       navKey.currentState!.push(
         MaterialPageRoute<void>(
@@ -132,9 +138,12 @@ void main() {
         // Same known-hard toImage()/toByteData() + widget-test frame
         // scheduler interaction documented in emoji_color_rendering_test.dart
         // — runAsync() sidesteps it.
-        final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final boundary =
+            key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final image = await boundary.toImage(pixelRatio: 1.0);
-        final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final byteData = await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
         bytes = byteData!.buffer.asUint8List();
       });
       return bytes;
@@ -181,7 +190,9 @@ void main() {
         final bg = ltrBytes.sublist(0, 3);
         var nonBackgroundPixels = 0;
         for (var i = 0; i < ltrBytes.length; i += bpp) {
-          if (ltrBytes[i] != bg[0] || ltrBytes[i + 1] != bg[1] || ltrBytes[i + 2] != bg[2]) {
+          if (ltrBytes[i] != bg[0] ||
+              ltrBytes[i + 1] != bg[1] ||
+              ltrBytes[i + 2] != bg[2]) {
             nonBackgroundPixels++;
           }
         }
@@ -189,15 +200,22 @@ void main() {
       },
     );
 
-    testWidgets('matches checked-in golden references (regression guard for both directions)', (
-      tester,
-    ) async {
-      final ltrKey = await pumpPushedScreen(tester, TextDirection.ltr);
-      await expectLater(find.byKey(ltrKey), matchesGoldenFile('goldens/appbar_back_button_ltr.png'));
+    testWidgets(
+      'matches checked-in golden references (regression guard for both directions)',
+      (tester) async {
+        final ltrKey = await pumpPushedScreen(tester, TextDirection.ltr);
+        await expectLater(
+          find.byKey(ltrKey),
+          matchesGoldenFile('goldens/appbar_back_button_ltr.png'),
+        );
 
-      final rtlKey = await pumpPushedScreen(tester, TextDirection.rtl);
-      await expectLater(find.byKey(rtlKey), matchesGoldenFile('goldens/appbar_back_button_rtl.png'));
-    });
+        final rtlKey = await pumpPushedScreen(tester, TextDirection.rtl);
+        await expectLater(
+          find.byKey(rtlKey),
+          matchesGoldenFile('goldens/appbar_back_button_rtl.png'),
+        );
+      },
+    );
 
     testWidgets(
       'structural check: Icon.build only inserts its horizontal-flip Transform under RTL',
@@ -207,16 +225,32 @@ void main() {
         // a wrapper around its internal RichText glyph — i.e. a descendant
         // of the Icon widget, not an ancestor of it.
         final ltrFlipTransforms = tester.widgetList<Transform>(
-          find.descendant(of: find.byIcon(Icons.arrow_back), matching: find.byType(Transform)),
+          find.descendant(
+            of: find.byIcon(Icons.arrow_back),
+            matching: find.byType(Transform),
+          ),
         );
-        expect(ltrFlipTransforms, isEmpty, reason: 'LTR: Icon.build adds no flip Transform at all');
+        expect(
+          ltrFlipTransforms,
+          isEmpty,
+          reason: 'LTR: Icon.build adds no flip Transform at all',
+        );
 
         await pumpPushedScreen(tester, TextDirection.rtl);
         final rtlFlipTransform = tester.widget<Transform>(
-          find.descendant(of: find.byIcon(Icons.arrow_back), matching: find.byType(Transform)).first,
+          find
+              .descendant(
+                of: find.byIcon(Icons.arrow_back),
+                matching: find.byType(Transform),
+              )
+              .first,
         );
         final m = rtlFlipTransform.transform.storage;
-        expect(m[0], -1.0, reason: 'horizontal scale must be flipped under RTL');
+        expect(
+          m[0],
+          -1.0,
+          reason: 'horizontal scale must be flipped under RTL',
+        );
         expect(m[5], 1.0, reason: 'vertical scale must be unchanged');
       },
     );
@@ -266,7 +300,11 @@ void main() {
 
       navKey.currentState!.push(
         MaterialPageRoute<void>(
-          builder: (_) => ColoredBox(key: markerKey, color: Colors.blue, child: const SizedBox.expand()),
+          builder: (_) => ColoredBox(
+            key: markerKey,
+            color: Colors.blue,
+            child: const SizedBox.expand(),
+          ),
         ),
       );
       await tester.pump(); // start the transition
@@ -277,10 +315,22 @@ void main() {
     testWidgets(
       'iOS (CupertinoPageTransitionsBuilder): the entering page under RTL sits at the true mirror-image position of LTR',
       (tester) async {
-        final ltrDx = await pushAndMeasureDx(tester, TextDirection.ltr, TargetPlatform.iOS);
-        final rtlDx = await pushAndMeasureDx(tester, TextDirection.rtl, TargetPlatform.iOS);
+        final ltrDx = await pushAndMeasureDx(
+          tester,
+          TextDirection.ltr,
+          TargetPlatform.iOS,
+        );
+        final rtlDx = await pushAndMeasureDx(
+          tester,
+          TextDirection.rtl,
+          TargetPlatform.iOS,
+        );
 
-        expect(ltrDx, isNot(closeTo(0, 0.5)), reason: 'sanity: transition must actually be mid-flight');
+        expect(
+          ltrDx,
+          isNot(closeTo(0, 0.5)),
+          reason: 'sanity: transition must actually be mid-flight',
+        );
         // CupertinoPageTransitionsBuilder reads Directionality.of(context)
         // and negates its offset for rtl (flutter/src/cupertino/route.dart)
         // — proven here as a real measured mirror image, matching this
@@ -292,10 +342,22 @@ void main() {
     testWidgets(
       'Android (the raw, un-overridden Flutter SDK default): the entering page sits at the IDENTICAL position under LTR and RTL — proven, not merely unverified',
       (tester) async {
-        final ltrDx = await pushAndMeasureDx(tester, TextDirection.ltr, TargetPlatform.android);
-        final rtlDx = await pushAndMeasureDx(tester, TextDirection.rtl, TargetPlatform.android);
+        final ltrDx = await pushAndMeasureDx(
+          tester,
+          TextDirection.ltr,
+          TargetPlatform.android,
+        );
+        final rtlDx = await pushAndMeasureDx(
+          tester,
+          TextDirection.rtl,
+          TargetPlatform.android,
+        );
 
-        expect(ltrDx, isNot(closeTo(0, 0.5)), reason: 'sanity: transition must actually be mid-flight');
+        expect(
+          ltrDx,
+          isNot(closeTo(0, 0.5)),
+          reason: 'sanity: transition must actually be mid-flight',
+        );
         // This is the header comment's claim (2) counter-finding: Android's
         // raw SDK default push transition
         // (PredictiveBackPageTransitionsBuilder's non-gesture fallback,

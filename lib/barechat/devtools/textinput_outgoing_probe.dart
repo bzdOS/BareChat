@@ -86,12 +86,14 @@ class _ProbeMessenger implements BinaryMessenger {
     // the first few are kept so the call site is visible even if the stack
     // comes back short.
     final named = frames
-        .where((l) =>
-            l.contains('text_input') ||
-            l.contains('editable_text') ||
-            l.contains('focus_manager') ||
-            l.contains('editable') ||
-            l.contains('textfield'))
+        .where(
+          (l) =>
+              l.contains('text_input') ||
+              l.contains('editable_text') ||
+              l.contains('focus_manager') ||
+              l.contains('editable') ||
+              l.contains('textfield'),
+        )
         .take(6)
         .toList();
     final head = frames.take(4).toList();

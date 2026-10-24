@@ -38,29 +38,35 @@ void main() {
   final ru = L10nRu();
 
   group('the banner never shows the raw backend text', () {
-    test('an unreachable address — a port with no listener — reads as a sentence', () async {
-      // No stand needed: loopback port 1 has no listener, so the OS refuses
-      // the connection immediately and hands back the same SocketException
-      // the app sees when a homeserver address is wrong. This is the real
-      // error object, not a transcription of it.
-      final Object real = await _refused();
-      final text = loginErrorText(en, real);
-      expect(text, en.loginErrorUnreachable);
-      expect(text, isNot(contains('Exception')));
-      expect(text, isNot(contains('SocketException')));
-    });
-
-    test('a discover timeout — the frame that started this — reads as a sentence', () {
-      for (final wrapped in [
-        'Exception: Discover homeserver failed: $nativeTimeoutText',
-        'Exception: Discover homeserver timed out',
-      ]) {
-        final text = loginErrorText(en, Exception(wrapped));
-        expect(text, en.loginErrorTimeout, reason: 'for $wrapped');
+    test(
+      'an unreachable address — a port with no listener — reads as a sentence',
+      () async {
+        // No stand needed: loopback port 1 has no listener, so the OS refuses
+        // the connection immediately and hands back the same SocketException
+        // the app sees when a homeserver address is wrong. This is the real
+        // error object, not a transcription of it.
+        final Object real = await _refused();
+        final text = loginErrorText(en, real);
+        expect(text, en.loginErrorUnreachable);
         expect(text, isNot(contains('Exception')));
-        expect(text, isNot(contains('Discover homeserver')));
-      }
-    });
+        expect(text, isNot(contains('SocketException')));
+      },
+    );
+
+    test(
+      'a discover timeout — the frame that started this — reads as a sentence',
+      () {
+        for (final wrapped in [
+          'Exception: Discover homeserver failed: $nativeTimeoutText',
+          'Exception: Discover homeserver timed out',
+        ]) {
+          final text = loginErrorText(en, Exception(wrapped));
+          expect(text, en.loginErrorTimeout, reason: 'for $wrapped');
+          expect(text, isNot(contains('Exception')));
+          expect(text, isNot(contains('Discover homeserver')));
+        }
+      },
+    );
 
     test('the wording is localized, not English in a Russian UI', () {
       final error = Exception('Discover homeserver failed: $nativeTimeoutText');
@@ -69,19 +75,36 @@ void main() {
       expect(loginErrorText(ru, error), isNot(contains('Exception')));
     });
 
-    test('an error nobody anticipated still gets a sentence, not a stack trace', () {
-      final text = loginErrorText(
-        en,
-        Exception('M_WEIRD: quorum loss on node-7.internal.example:REDACTED'),
-      );
-      expect(text, en.loginErrorUnknown);
-      expect(text, isNot(contains('Exception')));
-      expect(text, isNot(contains('internal.example')));
+    test('a real refusal reaches a Russian user as Russian', () async {
+      // The timeout half of this requirement is proved above from a copied
+      // string; this one is the OS's own refusal, so the ru verdict rests on a
+      // real error object and not on a transcription of it. No stand: the port
+      // has nothing behind it.
+      final real = await _refused();
+      expect(loginErrorText(ru, real), ru.loginErrorUnreachable);
+      expect(loginErrorText(ru, real), isNot(contains('Exception')));
+      expect(loginErrorText(ru, real), isNot(contains('SocketException')));
     });
+
+    test(
+      'an error nobody anticipated still gets a sentence, not a stack trace',
+      () {
+        final text = loginErrorText(
+          en,
+          Exception('M_WEIRD: quorum loss on node-7.internal.example:REDACTED'),
+        );
+        expect(text, en.loginErrorUnknown);
+        expect(text, isNot(contains('Exception')));
+        expect(text, isNot(contains('internal.example')));
+      },
+    );
 
     test('a wrong password keeps its own advice', () {
       expect(
-        loginErrorText(en, Exception('403 Forbidden: M_FORBIDDEN wrong password')),
+        loginErrorText(
+          en,
+          Exception('403 Forbidden: M_FORBIDDEN wrong password'),
+        ),
         en.loginErrorWrongPassword,
       );
       // M_FORBIDDEN outside a login-shaped call is not a password problem, and
@@ -116,7 +139,8 @@ void main() {
       expect(
         logged.any((l) => l.contains(nativeTimeoutText)),
         isTrue,
-        reason: 'a maintainer reading a bug report is the one who needs the '
+        reason:
+            'a maintainer reading a bug report is the one who needs the '
             'backend wording — it must not be lost with the banner rewrite',
       );
     });
@@ -130,14 +154,21 @@ void main() {
     });
 
     test('no catch puts a raw exception into the banner', () {
-      expect(login, isNot(contains('_error = e.toString()')),
-          reason: 'the frame happened because exactly this line existed');
+      expect(
+        login,
+        isNot(contains('_error = e.toString()')),
+        reason: 'the frame happened because exactly this line existed',
+      );
     });
 
     test('no catch on this screen uses the English formatter any more', () {
-      expect(login, isNot(contains('friendlyError')),
-          reason: 'friendlyError returns hardcoded English and falls through '
-              'to the raw text — the two properties this defect was made of');
+      expect(
+        login,
+        isNot(contains('friendlyError')),
+        reason:
+            'friendlyError returns hardcoded English and falls through '
+            'to the raw text — the two properties this defect was made of',
+      );
     });
 
     test('every catch on this screen goes through the table', () {
@@ -153,34 +184,50 @@ void main() {
       // the screen mention the formatter" cannot see that; only asking
       // whether each dialog catch assigns can.
       final assignments = RegExp(
-        r'setDialogState\(\(\) => (\w+) = loginErrorText',
+        r'setDialogState\([\s\n]*\(\) => (\w+) = loginErrorText',
       ).allMatches(login).length;
       final unassigned = RegExp(
-        r'setDialogState\(\(\) => loginErrorText',
+        r'setDialogState\([\s\n]*\(\) => loginErrorText',
       ).allMatches(login).length;
-      expect(unassigned, 0,
-          reason: 'a catch that computes a sentence without assigning it '
-              'leaves the dialog showing its previous state');
-      expect(assignments, greaterThan(0),
-          reason: 'the dialog catches must still be there — this screen has '
-              'dialogs that report password-reset failures');
+      expect(
+        unassigned,
+        0,
+        reason:
+            'a catch that computes a sentence without assigning it '
+            'leaves the dialog showing its previous state',
+      );
+      expect(
+        assignments,
+        greaterThan(0),
+        reason:
+            'the dialog catches must still be there — this screen has '
+            'dialogs that report password-reset failures',
+      );
       // And the general shape, which catches a site nobody has looked at yet:
       // every call must be the right-hand side of an assignment.
       final calls = RegExp(r'loginErrorText\(').allMatches(login).length;
       final assigned = RegExp(r'=\s*loginErrorText\(').allMatches(login).length;
       expect(calls, greaterThan(10), reason: 'the whole screen is converted');
-      expect(assigned, calls,
-          reason: 'every loginErrorText call must assign its result — a bare '
-              'call computes a sentence nobody reads');
+      expect(
+        assigned,
+        calls,
+        reason:
+            'every loginErrorText call must assign its result — a bare '
+            'call computes a sentence nobody reads',
+      );
     });
   });
 
   group('the native wording this maps is still the wording that ships', () {
     test('lib.rs still fails discovery with the phrase mapped above', () {
       final rust = File('native/barechat_core/src/lib.rs').readAsStringSync();
-      expect(rust, contains(nativeTimeoutText),
-          reason: 'if the Rust side rewords the failure, this mapping is stale '
-              'and the banner goes back to English or raw — re-check it');
+      expect(
+        rust,
+        contains(nativeTimeoutText),
+        reason:
+            'if the Rust side rewords the failure, this mapping is stale '
+            'and the banner goes back to English or raw — re-check it',
+      );
     });
   });
 }
@@ -190,10 +237,15 @@ void main() {
 /// timeout keeps the test from hanging.
 Future<Object> _refused() async {
   try {
-    final socket = await Socket.connect('localhost', 1,
-        timeout: const Duration(seconds: 5));
+    final socket = await Socket.connect(
+      'localhost',
+      1,
+      timeout: const Duration(seconds: 5),
+    );
     socket.destroy();
-    fail('port 1 on loopback answered — this test needs a port with no listener');
+    fail(
+      'port 1 on loopback answered — this test needs a port with no listener',
+    );
   } catch (e) {
     return e;
   }

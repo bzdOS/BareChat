@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
-// Regression test for REDACTED-52's composer overflow: on a real TECNO BG6
+// Regression test for ux-finding's composer overflow: on a real TECNO BG6
 // (360 logical dp wide) the composer's main row held EIGHT fixed-48dp
 // buttons — chat_view.dart enables every optional callback (voice,
 // stickers, paste-image, send-later, self-destruct) — ≈ 416dp of fixed
@@ -51,9 +51,9 @@ void main() {
     addTearDown(controller.dispose);
     addTearDown(focusNode.dispose);
 
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: bar(controller, focusNode)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: bar(controller, focusNode))),
+    );
     await tester.pump();
 
     final exceptions = <Object>[];
@@ -66,17 +66,17 @@ void main() {
   }
 
   testWidgets(
-     REDACTED-52: composer row does not overflow at a 360dp phone width, '
+    'ux-finding: composer row does not overflow at a 360dp phone width, '
     'and every control stays in the tree (scrollable, not clipped)',
     (tester) async {
-      final exceptions = await pumpAndDrain(
-        tester,
-        const Size(360, 800),
-      );
+      final exceptions = await pumpAndDrain(tester, const Size(360, 800));
       expect(
-        exceptions.where((ex) => ex.toString().contains('RenderFlex overflowed')),
+        exceptions.where(
+          (ex) => ex.toString().contains('RenderFlex overflowed'),
+        ),
         isEmpty,
-        reason: 'the composer main row still overflows at a narrow phone '
+        reason:
+            'the composer main row still overflows at a narrow phone '
             'width — see this file\'s header comment for the 8x48dp '
             'arithmetic',
       );
@@ -106,9 +106,13 @@ void main() {
       // The text field must keep a usable share (the 2:1 flex split), not
       // the pre-fix squeeze-to-nothing.
       final fieldSize = tester.getSize(find.byType(TextField));
-      expect(fieldSize.width, greaterThan(100),
-          reason: 'the composer text field is narrower than 100 logical px '
-              'at a 360dp viewport — the 2:1 field/cluster split regressed');
+      expect(
+        fieldSize.width,
+        greaterThan(100),
+        reason:
+            'the composer text field is narrower than 100 logical px '
+            'at a 360dp viewport — the 2:1 field/cluster split regressed',
+      );
     },
   );
 
@@ -118,7 +122,9 @@ void main() {
     (tester) async {
       final exceptions = await pumpAndDrain(tester, const Size(900, 800));
       expect(
-        exceptions.where((ex) => ex.toString().contains('RenderFlex overflowed')),
+        exceptions.where(
+          (ex) => ex.toString().contains('RenderFlex overflowed'),
+        ),
         isEmpty,
       );
       // Wide layout keeps every button fixed and on-screen: nothing may sit

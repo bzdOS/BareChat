@@ -47,10 +47,12 @@ class _HarnessState extends State<_Harness> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Column(children: [
-        TextField(focusNode: _focusNode, autofocus: false),
-        ElevatedButton(onPressed: _open, child: const Text('open picker')),
-      ]),
+      body: Column(
+        children: [
+          TextField(focusNode: _focusNode, autofocus: false),
+          ElevatedButton(onPressed: _open, child: const Text('open picker')),
+        ],
+      ),
     );
   }
 }
@@ -61,62 +63,79 @@ void main() {
   });
 
   // covers: REQ-EMOJI-002
-  testWidgets('REQ-EMOJI-002: ESC closes the picker and returns focus to the composer', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: _Harness()));
+  testWidgets(
+    'REQ-EMOJI-002: ESC closes the picker and returns focus to the composer',
+    (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: _Harness()));
 
-    final composerFocus = tester.state<_HarnessState>(find.byType(_Harness))._focusNode;
-    composerFocus.requestFocus();
-    await tester.pump();
-    expect(composerFocus.hasFocus, isTrue);
+      final composerFocus = tester
+          .state<_HarnessState>(find.byType(_Harness))
+          ._focusNode;
+      composerFocus.requestFocus();
+      await tester.pump();
+      expect(composerFocus.hasFocus, isTrue);
 
-    await tester.tap(find.text('open picker'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('open picker'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BCEmojiPicker), findsOneWidget);
-    expect(composerFocus.hasFocus, isFalse);
+      expect(find.byType(BCEmojiPicker), findsOneWidget);
+      expect(composerFocus.hasFocus, isFalse);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BCEmojiPicker), findsNothing);
-    expect(composerFocus.hasFocus, isTrue,
-        reason: 'ESC must return focus to the message input, same as Enter-to-select does');
-  });
+      expect(find.byType(BCEmojiPicker), findsNothing);
+      expect(
+        composerFocus.hasFocus,
+        isTrue,
+        reason:
+            'ESC must return focus to the message input, same as Enter-to-select does',
+      );
+    },
+  );
 
   // covers: REQ-EMOJI-002
   // covers: REQ-EMOJI-018 C2
-  testWidgets('REQ-EMOJI-002: selecting an emoji still closes the picker and refocuses (regression check)', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: _Harness()));
-    final state = tester.state<_HarnessState>(find.byType(_Harness));
-    final composerFocus = state._focusNode;
+  testWidgets(
+    'REQ-EMOJI-002: selecting an emoji still closes the picker and refocuses (regression check)',
+    (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: _Harness()));
+      final state = tester.state<_HarnessState>(find.byType(_Harness));
+      final composerFocus = state._focusNode;
 
-    await tester.tap(find.text('open picker'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('open picker'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).last, 'fire');
-    await tester.pump();
-    await tester.tap(find.text('🔥').first);
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'fire');
+      await tester.pump();
+      await tester.tap(find.text('🔥').first);
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BCEmojiPicker), findsNothing);
-    expect(state.lastSelected, '🔥');
-    expect(composerFocus.hasFocus, isTrue);
-  });
+      expect(find.byType(BCEmojiPicker), findsNothing);
+      expect(state.lastSelected, '🔥');
+      expect(composerFocus.hasFocus, isTrue);
+    },
+  );
 
   // covers: REQ-EMOJI-002
-  testWidgets('REQ-EMOJI-002: tapping outside the sheet to dismiss also returns focus', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: _Harness()));
-    final composerFocus = tester.state<_HarnessState>(find.byType(_Harness))._focusNode;
+  testWidgets(
+    'REQ-EMOJI-002: tapping outside the sheet to dismiss also returns focus',
+    (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: _Harness()));
+      final composerFocus = tester
+          .state<_HarnessState>(find.byType(_Harness))
+          ._focusNode;
 
-    await tester.tap(find.text('open picker'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BCEmojiPicker), findsOneWidget);
+      await tester.tap(find.text('open picker'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BCEmojiPicker), findsOneWidget);
 
-    // Tap the scrim above the sheet to dismiss it without selecting.
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
+      // Tap the scrim above the sheet to dismiss it without selecting.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(BCEmojiPicker), findsNothing);
-    expect(composerFocus.hasFocus, isTrue);
-  });
+      expect(find.byType(BCEmojiPicker), findsNothing);
+      expect(composerFocus.hasFocus, isTrue);
+    },
+  );
 }

@@ -74,7 +74,11 @@ class ExifStripper {
         return output.toBytes();
       }
       if (marker == 0xE1 && segLen >= 8) {
-        final exifIdent = ByteData.view(data.buffer, data.offsetInBytes + i + 4, 4);
+        final exifIdent = ByteData.view(
+          data.buffer,
+          data.offsetInBytes + i + 4,
+          4,
+        );
         if (exifIdent.getUint32(0) == _exifHeader) {
           i += segLen;
           continue;
@@ -119,13 +123,18 @@ class ExifStripper {
         continue;
       }
       if (marker == 0xD9) return 1; // EOI — no APP1/Exif found
-      if (marker == 0xDA) return 1; // SOS — entropy data follows; Exif only ever precedes it
+      if (marker == 0xDA)
+        return 1; // SOS — entropy data follows; Exif only ever precedes it
       final segLen = (data[i + 2] << 8) | data[i + 3];
       if (segLen < 2 || i + 2 + segLen > data.length) return 1;
       if (marker == 0xE1 && segLen >= 8) {
         final s = i + 4;
-        if (data[s] == 0x45 && data[s + 1] == 0x78 && data[s + 2] == 0x69 &&
-            data[s + 3] == 0x66 && data[s + 4] == 0x00 && data[s + 5] == 0x00) {
+        if (data[s] == 0x45 &&
+            data[s + 1] == 0x78 &&
+            data[s + 2] == 0x69 &&
+            data[s + 3] == 0x66 &&
+            data[s + 4] == 0x00 &&
+            data[s + 5] == 0x00) {
           final orientation = _readTiffOrientation(data, s + 6);
           if (orientation != null) return orientation;
         }
