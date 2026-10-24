@@ -24,8 +24,11 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Minimal BCRoom factory for test purposes.
-BCRoom _room(String id,
-    {BCMembership membership = BCMembership.join, int time = 1735689600000}) {
+BCRoom _room(
+  String id, {
+  BCMembership membership = BCMembership.join,
+  int time = 1735689600000,
+}) {
   return BCRoom(
     id,
     name: 'Room $id',
@@ -45,8 +48,10 @@ void main() {
 
       expect(store.isEmpty, isFalse);
       expect(store.length, 3);
-      expect(store.rooms.map((r) => r.id).toSet(),
-          containsAll(['!a:hs', '!b:hs', '!c:hs']));
+      expect(
+        store.rooms.map((r) => r.id).toSet(),
+        containsAll(['!a:hs', '!b:hs', '!c:hs']),
+      );
     });
 
     test('sync result arriving after seed overwrites seed data', () {
@@ -60,8 +65,12 @@ void main() {
       // absent (the batch only lists rooms that changed). merge keeps
       // !b:hs from the seed and refreshes !a:hs from the sync.
       final syncBatch = [
-        BCRoom('!a:hs', name: 'Updated A', membership: BCMembership.join,
-            latestEventTime: 1735776000000),
+        BCRoom(
+          '!a:hs',
+          name: 'Updated A',
+          membership: BCMembership.join,
+          latestEventTime: 1735776000000,
+        ),
       ];
       store.merge(syncBatch);
 
@@ -92,26 +101,28 @@ void main() {
       expect(existing, isNotNull);
     });
 
-    test('seed rooms with leave membership are tracked for deferred removal',
-        () {
-      final store = RoomStore();
-      final batch = [
-        _room('!joined:hs'),
-        _room('!left:hs', membership: BCMembership.leave),
-      ];
-      store.merge(batch);
+    test(
+      'seed rooms with leave membership are tracked for deferred removal',
+      () {
+        final store = RoomStore();
+        final batch = [
+          _room('!joined:hs'),
+          _room('!left:hs', membership: BCMembership.leave),
+        ];
+        store.merge(batch);
 
-      expect(store.length, 2);
-      final left = store.byId('!left:hs');
-      expect(left?.membership, BCMembership.leave);
+        expect(store.length, 2);
+        final left = store.byId('!left:hs');
+        expect(left?.membership, BCMembership.leave);
 
-      // A second batch that does NOT mention !left:hs confirms the leave
-      // (REQ-MISC-017 reconciliation).
-      store.merge([_room('!joined:hs')]);
+        // A second batch that does NOT mention !left:hs confirms the leave
+        // (REQ-MISC-017 reconciliation).
+        store.merge([_room('!joined:hs')]);
 
-      // !left:hs should now be removed.
-      expect(store.length, 1);
-      expect(store.byId('!left:hs'), isNull);
-    });
+        // !left:hs should now be removed.
+        expect(store.length, 1);
+        expect(store.byId('!left:hs'), isNull);
+      },
+    );
   });
 }

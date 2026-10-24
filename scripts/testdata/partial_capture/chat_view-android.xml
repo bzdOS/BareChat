@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Fixture for the PARTIAL rule, NOT a capture of this tree.
+
+     The screen shows a message tile (labeling "Message options", so
+     EMPTY_CONTENT stays silent here — this fixture is also the control for that
+     rule), but the semantics tree was truncated before it could fill the
+     screen: the deepest node's bottom (591.5px = 394.3dp) reaches only 74% of
+     the 533.3dp window. Content below the fold is uncaptured, so the absence
+     of findings there proves nothing. Reported since 2026-08-27 and now
+     counted as a failure.
+
+     Reproduce: python3 scripts/test_check_ui_snapshot.py, or point the gate at
+     this directory (check_ui_snapshot.py, option snap-dir
+     "scripts/testdata/partial_capture"). The test re-stamps capturedAt first,
+     because the staleness rule is about real captures and would otherwise
+     eventually judge this one. The file name IS the screen name: check_screen
+     reads it from the path, and EMPTY_CONTENT only asks that question of
+     feed/list screens. -->
+<screen name="chat_view-android" buildId="fixture" capturedAt="2026-10-08T03:15:00" nodeCount="1" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="485" depth="1" rect="40.0,419.0,1240.0,591.5" w="1200.0" h="172.5" label="Вы&#10;Message options&#10;Test message for snapshot&#10;Доставлено" actions="tap,longPress,focus" flags="button" />
+</screen>

@@ -39,8 +39,9 @@ void main() {
     mock.fakeLogin('alice', 'https://example.org');
     when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Alice A');
     when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
-    when(() => mock.listCustomProfileFields())
-        .thenAnswer((_) async => <Map<String, String>>[]);
+    when(
+      () => mock.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
     BareChatBackend.injectTestBackend(mock);
   });
 
@@ -52,11 +53,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCUserSettings(),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCUserSettings(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -77,7 +80,8 @@ void main() {
     expect(
       contentRect.left,
       closeTo(labelRect.left, 0.5),
-      reason: '"$label" sits at x=${labelRect.left} and the content under it at '
+      reason:
+          '"$label" sits at x=${labelRect.left} and the content under it at '
           'x=${contentRect.left}: one grid means one axis, not a label pinned '
           'left and a row floating in the middle of the page',
     );
@@ -88,46 +92,50 @@ void main() {
     );
   }
 
-  testWidgets('every settings section keeps one left edge, label over content',
-      (tester) async {
-    await pumpSettings(tester);
+  testWidgets(
+    'every settings section keeps one left edge, label over content',
+    (tester) async {
+      await pumpSettings(tester);
 
-    // The avatar's own circle draws a 2px border and carries 2px of padding,
-    // so its content starts a few pixels inside the control; the control's
-    // left edge is the row's left edge, not the bitmap's.
-    final avatarRow = find.ancestor(
-      of: find.byType(BCAvatar).first,
-      matching: find.byType(Material),
-    );
-    expect(
-      tester.getRect(avatarRow.first).left,
-      closeTo(axis(tester), 0.5),
-      reason: 'the avatar control must start on the section axis, like every '
-          'other row: the caption and the note under it do',
-    );
-    expect(
-      tester.getRect(find.byType(BCAvatar).first).top,
-      greaterThanOrEqualTo(
-        tester.getRect(find.text(L10nEn().userSettingsAvatarLabel)).bottom,
-      ),
-      reason: 'the label sits above the control it labels',
-    );
-    expectSameAxis(
-      tester,
-      'session label',
-      find.text(L10nEn().userSettingsSessionLabel),
-      find.text(L10nEn().userSettingsSyncAutomaticExplanation),
-    );
-    expectSameAxis(
-      tester,
-      'avatar caption',
-      find.text(L10nEn().userSettingsAvatarLabel),
-      find.text(L10nEn().userSettingsTapAvatarToChange),
-    );
-  });
+      // The avatar's own circle draws a 2px border and carries 2px of padding,
+      // so its content starts a few pixels inside the control; the control's
+      // left edge is the row's left edge, not the bitmap's.
+      final avatarRow = find.ancestor(
+        of: find.byType(BCAvatar).first,
+        matching: find.byType(Material),
+      );
+      expect(
+        tester.getRect(avatarRow.first).left,
+        closeTo(axis(tester), 0.5),
+        reason:
+            'the avatar control must start on the section axis, like every '
+            'other row: the caption and the note under it do',
+      );
+      expect(
+        tester.getRect(find.byType(BCAvatar).first).top,
+        greaterThanOrEqualTo(
+          tester.getRect(find.text(L10nEn().userSettingsAvatarLabel)).bottom,
+        ),
+        reason: 'the label sits above the control it labels',
+      );
+      expectSameAxis(
+        tester,
+        'session label',
+        find.text(L10nEn().userSettingsSessionLabel),
+        find.text(L10nEn().userSettingsSyncAutomaticExplanation),
+      );
+      expectSameAxis(
+        tester,
+        'avatar caption',
+        find.text(L10nEn().userSettingsAvatarLabel),
+        find.text(L10nEn().userSettingsTapAvatarToChange),
+      );
+    },
+  );
 
-  testWidgets('nothing in the profile section is centred while its label is left',
-      (tester) async {
+  testWidgets('nothing in the profile section is centred while its label is left', (
+    tester,
+  ) async {
     await pumpSettings(tester);
 
     final left = axis(tester);
@@ -140,7 +148,9 @@ void main() {
       // the loop below.
       'avatar control': find.byType(BCAvatar).first,
       'avatar caption': find.text(L10nEn().userSettingsTapAvatarToChange),
-      'profile visibility note': find.text(L10nEn().userSettingsProfileInfoVisible),
+      'profile visibility note': find.text(
+        L10nEn().userSettingsProfileInfoVisible,
+      ),
       'server line': find.textContaining('example.org').first,
       'sync note': find.text(L10nEn().userSettingsSyncAutomaticExplanation),
     };
@@ -151,7 +161,8 @@ void main() {
       expect(
         rect.left,
         closeTo(left, tolerance),
-        reason: '${entry.key} starts at x=${rect.left} while the section axis is '
+        reason:
+            '${entry.key} starts at x=${rect.left} while the section axis is '
             'x=$left — the section it belongs to is left-aligned, so its rows '
             'are too',
       );

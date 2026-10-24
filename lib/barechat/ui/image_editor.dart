@@ -140,12 +140,12 @@ class _BCImageEditorState extends State<BCImageEditor> {
         child: img == null
             ? const CircularProgressIndicator()
             : _cropping && _cropRect != null
-                ? _CropView(
-                    image: img,
-                    rect: _cropRect!,
-                    onRectChanged: (r) => setState(() => _cropRect = r),
-                  )
-                : Image.memory(_bytes, fit: BoxFit.contain),
+            ? _CropView(
+                image: img,
+                rect: _cropRect!,
+                onRectChanged: (r) => setState(() => _cropRect = r),
+              )
+            : Image.memory(_bytes, fit: BoxFit.contain),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -155,14 +155,18 @@ class _BCImageEditorState extends State<BCImageEditor> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: _busy ? null : () => Navigator.pop(context, null),
-                  child: Text(_edited ? l10n.discardEditsAndSendOriginal : l10n.sendAsIs),
+                  child: Text(
+                    _edited ? l10n.discardEditsAndSendOriginal : l10n.sendAsIs,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
                   onPressed: (_busy || img == null) ? null : _confirm,
-                  child: Text(_cropping ? l10n.applyCropAndSend : l10n.sendEdited),
+                  child: Text(
+                    _cropping ? l10n.applyCropAndSend : l10n.sendEdited,
+                  ),
                 ),
               ),
             ],
@@ -186,7 +190,11 @@ class _CropView extends StatelessWidget {
   final ui.Image image;
   final ui.Rect rect;
   final ValueChanged<ui.Rect> onRectChanged;
-  const _CropView({required this.image, required this.rect, required this.onRectChanged});
+  const _CropView({
+    required this.image,
+    required this.rect,
+    required this.onRectChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -236,11 +244,17 @@ class _CropView extends StatelessWidget {
                     onPanUpdate: (d) {
                       final maxLeft = image.width - rect.width;
                       final maxTop = image.height - rect.height;
-                      final nl = (rect.left + d.delta.dx / scale)
-                          .clamp(0.0, maxLeft < 0 ? 0.0 : maxLeft);
-                      final nt = (rect.top + d.delta.dy / scale)
-                          .clamp(0.0, maxTop < 0 ? 0.0 : maxTop);
-                      onRectChanged(ui.Rect.fromLTWH(nl, nt, rect.width, rect.height));
+                      final nl = (rect.left + d.delta.dx / scale).clamp(
+                        0.0,
+                        maxLeft < 0 ? 0.0 : maxLeft,
+                      );
+                      final nt = (rect.top + d.delta.dy / scale).clamp(
+                        0.0,
+                        maxTop < 0 ? 0.0 : maxTop,
+                      );
+                      onRectChanged(
+                        ui.Rect.fromLTWH(nl, nt, rect.width, rect.height),
+                      );
                     },
                     child: Container(
                       decoration: BoxDecoration(
@@ -348,7 +362,10 @@ class _CropOverlayPainter extends CustomPainter {
     final full = ui.Path()..addRect(ui.Offset.zero & size);
     final hole = ui.Path()..addRect(cropRect);
     final dimmed = ui.Path.combine(ui.PathOperation.difference, full, hole);
-    canvas.drawPath(dimmed, ui.Paint()..color = Colors.black.withValues(alpha: 0.55));
+    canvas.drawPath(
+      dimmed,
+      ui.Paint()..color = Colors.black.withValues(alpha: 0.55),
+    );
     canvas.drawRect(
       cropRect,
       ui.Paint()

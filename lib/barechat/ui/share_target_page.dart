@@ -40,7 +40,8 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
 
   bool get _isTextShare =>
       widget.files.length == 1 &&
-      (widget.files.first.type == SharedMediaType.text || widget.files.first.type == SharedMediaType.url);
+      (widget.files.first.type == SharedMediaType.text ||
+          widget.files.first.type == SharedMediaType.url);
 
   String _summary(BuildContext context) {
     if (widget.files.isEmpty) return L10n.of(context).shareTargetNothingToShare;
@@ -48,12 +49,22 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
       final text = widget.files.first.path;
       return text.length > 120 ? '${text.substring(0, 120)}…' : text;
     }
-    final names = widget.files.map((f) => f.path.split(Platform.pathSeparator).last).toList();
-    return names.length == 1 ? names.first : L10n.of(context).shareTargetFilesSummary(names.length, names.join(', '));
+    final names = widget.files
+        .map((f) => f.path.split(Platform.pathSeparator).last)
+        .toList();
+    return names.length == 1
+        ? names.first
+        : L10n.of(
+            context,
+          ).shareTargetFilesSummary(names.length, names.join(', '));
   }
 
   Future<void> _sendTo(BCRoom room) async {
-    setState(() { _sending = room; _sentCount = 0; _error = null; });
+    setState(() {
+      _sending = room;
+      _sentCount = 0;
+      _error = null;
+    });
     try {
       for (final file in widget.files) {
         await _sendOne(room.id, file);
@@ -66,7 +77,10 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
         context.go('/bc/rooms/${Uri.encodeComponent(room.id)}');
       }
     } catch (e) {
-      if (mounted) setState(() => _error = L10n.of(context).shareTargetFailedToShare('$e'));
+      if (mounted)
+        setState(
+          () => _error = L10n.of(context).shareTargetFailedToShare('$e'),
+        );
     } finally {
       if (mounted) setState(() => _sending = null);
     }
@@ -80,11 +94,20 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
     }
     final bytes = await File(file.path).readAsBytes();
     final filename = file.path.split(Platform.pathSeparator).last;
-    final mimeType = file.mimeType ?? mimeTypeFromExtension(filename) ?? 'application/octet-stream';
-    final msgtype = file.type == SharedMediaType.image || file.type == SharedMediaType.video
+    final mimeType =
+        file.mimeType ??
+        mimeTypeFromExtension(filename) ??
+        'application/octet-stream';
+    final msgtype =
+        file.type == SharedMediaType.image || file.type == SharedMediaType.video
         ? msgTypeForMime(mimeType)
         : 'm.file';
-    final media = await _backend.uploadMediaForRoom(roomId, bytes, mimeType, filename: filename);
+    final media = await _backend.uploadMediaForRoom(
+      roomId,
+      bytes,
+      mimeType,
+      filename: filename,
+    );
     if (media == null) throw Exception('upload failed');
     final json = jsonEncode({
       'body': filename,
@@ -114,8 +137,13 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final q = _query.toLowerCase();
-    final rooms = _allRooms.where((r) =>
-        (r.name?.toLowerCase().contains(q) ?? false) || r.id.toLowerCase().contains(q)).toList();
+    final rooms = _allRooms
+        .where(
+          (r) =>
+              (r.name?.toLowerCase().contains(q) ?? false) ||
+              r.id.toLowerCase().contains(q),
+        )
+        .toList();
     final sending = _sending != null;
     return Scaffold(
       appBar: AppBar(
@@ -130,33 +158,50 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
         children: [
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Text(_summary(context), maxLines: 3, overflow: TextOverflow.ellipsis),
+            child: Text(
+              _summary(context),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           if (sending)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(children: [
-                const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                const SizedBox(width: 12),
-                // REQ-PLAT-033: a long room name previously had no
-                // Flexible/overflow guard here, so this Row could overflow
-                // horizontally — matching the Flexible(Text(...,
-                // overflow: TextOverflow.ellipsis)) idiom already used
-                // elsewhere in this file (the room-list ListTile titles
-                // below) instead of leaving it unbounded.
-                Flexible(
-                  child: Text(
-                    l10n.shareTargetSendingProgress(_sending!.displayName, _sentCount, widget.files.length),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                ),
-              ]),
+                  const SizedBox(width: 12),
+                  // REQ-PLAT-033: a long room name previously had no
+                  // Flexible/overflow guard here, so this Row could overflow
+                  // horizontally — matching the Flexible(Text(...,
+                  // overflow: TextOverflow.ellipsis)) idiom already used
+                  // elsewhere in this file (the room-list ListTile titles
+                  // below) instead of leaving it unbounded.
+                  Flexible(
+                    child: Text(
+                      l10n.shareTargetSendingProgress(
+                        _sending!.displayName,
+                        _sentCount,
+                        widget.files.length,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
             ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -164,7 +209,10 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
               controller: _searchCtrl,
               enabled: !sending,
               autofocus: true,
-              decoration: InputDecoration(hintText: l10n.shareTargetSearchRoomsHint, prefixIcon: const Icon(Icons.search)),
+              decoration: InputDecoration(
+                hintText: l10n.shareTargetSearchRoomsHint,
+                prefixIcon: const Icon(Icons.search),
+              ),
               onChanged: (v) => setState(() => _query = v),
             ),
           ),
@@ -176,8 +224,17 @@ class _BCShareTargetPageState extends State<BCShareTargetPage> {
                     itemBuilder: (context, i) {
                       final r = rooms[i];
                       return ListTile(
-                        leading: BCAvatar(radius: 20, avatarUrl: r.avatarUrl, name: r.name, resolveMxc: _backend.resolveMxc),
-                        title: Text(r.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        leading: BCAvatar(
+                          radius: 20,
+                          avatarUrl: r.avatarUrl,
+                          name: r.name,
+                          resolveMxc: _backend.resolveMxc,
+                        ),
+                        title: Text(
+                          r.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         enabled: !sending,
                         onTap: () => _sendTo(r),
                       );

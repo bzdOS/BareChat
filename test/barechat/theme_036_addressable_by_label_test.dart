@@ -41,7 +41,7 @@
 // The audit's own THIRD control (a 40x40 button beside the login password
 // field) turned out, on inspection, to already be fixed: git blame on
 // lib/barechat/ui/login.dart's show/hide-password IconButton shows commit
-// 78e9c4707 ("#92: login screen a11y and copy fixes from the
+// 78e9c4707 ("a11y-fix: login screen a11y and copy fixes from the
 // snapshot ledger", 2026-09-04) already added a `Semantics(label: ...)`
 // around its icon — AFTER the 2026-08-27 measurement this requirement's
 // gap text is based on. That control had no real-semantics test of its own
@@ -61,7 +61,9 @@
 // citation REQ-THEME-019's own audit entry warns about ("Audit citations
 // drift across passes as line numbers shift and code gets refactored").
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/whats_new.dart';
+import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -92,14 +94,42 @@ void _drainKnownExceptions(WidgetTester tester) {
   var drained = 0;
   var e = tester.takeException();
   while (e != null) {
-    expect(e.toString(), contains('RenderFlex overflowed'),
-        reason: 'Unexpected exception during BCChatView pump: $e');
+    expect(
+      e.toString(),
+      contains('RenderFlex overflowed'),
+      reason: 'Unexpected exception during BCChatView pump: $e',
+    );
     drained++;
     e = tester.takeException();
   }
-  expect(drained, lessThanOrEqualTo(1),
-      reason: 'This widget is known to produce at most one pre-existing '
-          'layout overflow here; a NEW one has appeared.');
+  expect(
+    drained,
+    lessThanOrEqualTo(1),
+    reason:
+        'This widget is known to produce at most one pre-existing '
+        'layout overflow here; a NEW one has appeared.',
+  );
+}
+
+/// Opens the room-options overflow menu through the control's own semantics
+/// node rather than its tooltip. REQ-THEME-036's point is that these controls
+/// are activatable by label (the project's devctl `activate` drives
+/// `SemanticsAction.tap`), so the tooltip-only tap path must not be the one
+/// under test here.
+Future<void> _openRoomOptionsMenu(WidgetTester tester) async {
+  final node = tester.getSemantics(find.bySemanticsLabel('Room options'));
+  expect(
+    node.getSemanticsData().hasAction(SemanticsAction.tap),
+    isTrue,
+    reason:
+        'the relabelled room-options control must carry a real tap '
+        'action, not just a label',
+  );
+  tester.binding.pipelineOwner.semanticsOwner!.performAction(
+    node.id,
+    SemanticsAction.tap,
+  );
+  await tester.pumpAndSettle();
 }
 
 /// The header and the overflow menu both stop being fully built on the
@@ -130,57 +160,90 @@ void main() {
   group('sanity check: the two broken shapes really are unreachable by label '
       '(gives the fix below teeth — falsified in the "still broken" '
       'direction first)', () {
-    testWidgets('tooltip-only shape (IconButton\'s own tooltip: set, no wrapper) '
-        'is NOT findable by its tooltip text via bySemanticsLabel', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
-        child: IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Refresh messages (Ctrl+R)',
-          onPressed: () {},
-        ),
-      ))));
-      await tester.pump();
+    testWidgets(
+      'tooltip-only shape (IconButton\'s own tooltip: set, no wrapper) '
+      'is NOT findable by its tooltip text via bySemanticsLabel',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Refresh messages (Ctrl+R)',
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      expect(find.bySemanticsLabel('Refresh messages (Ctrl+R)'), findsNothing,
-          reason: 'IconButton.tooltip sets the SemanticsNode.tooltip field, '
+        expect(
+          find.bySemanticsLabel('Refresh messages (Ctrl+R)'),
+          findsNothing,
+          reason:
+              'IconButton.tooltip sets the SemanticsNode.tooltip field, '
               'not .label — this is the exact "tooltipOnly" shape the audit '
-              'measured for all 11 room-header icons before this fix.');
-      // The screen-reader-facing field IS there, though — this is not an
-      // unlabeledActionable node, matching REQ-THEME-019's own finding that
-      // a screen reader already announces these fine.
-      final node = tester.getSemantics(find.byType(IconButton));
-      expect(node.getSemanticsData().tooltip, 'Refresh messages (Ctrl+R)');
-      expect(node.getSemanticsData().label, isEmpty);
-    });
+              'measured for all 11 room-header icons before this fix.',
+        );
+        // The screen-reader-facing field IS there, though — this is not an
+        // unlabeledActionable node, matching REQ-THEME-019's own finding that
+        // a screen reader already announces these fine.
+        final node = tester.getSemantics(find.byType(IconButton));
+        expect(node.getSemanticsData().tooltip, 'Refresh messages (Ctrl+R)');
+        expect(node.getSemanticsData().label, isEmpty);
+      },
+    );
 
-    testWidgets('unlabeled shape (outer Tooltip wrapping a plain IconButton) is '
-        'NOT findable by that tooltip text either, and carries no tooltip '
-        'field on its own actionable node', (tester) async {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
-        child: Tooltip(
-          message: 'Attach a file',
-          child: IconButton(icon: const Icon(Icons.attach_file_outlined), onPressed: () {}),
-        ),
-      ))));
-      await tester.pump();
+    testWidgets(
+      'unlabeled shape (outer Tooltip wrapping a plain IconButton) is '
+      'NOT findable by that tooltip text either, and carries no tooltip '
+      'field on its own actionable node',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: Tooltip(
+                  message: 'Attach a file',
+                  child: IconButton(
+                    icon: const Icon(Icons.attach_file_outlined),
+                    onPressed: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      expect(find.bySemanticsLabel('Attach a file'), findsNothing,
-          reason: 'this is chat_input.dart\'s pre-fix shape: the tooltip '
-              'and the actionable button end up on different nodes.');
-    });
+        expect(
+          find.bySemanticsLabel('Attach a file'),
+          findsNothing,
+          reason:
+              'this is chat_input.dart\'s pre-fix shape: the tooltip '
+              'and the actionable button end up on different nodes.',
+        );
+      },
+    );
   });
 
   group('REQ-THEME-036: chat_view.dart — the slimmed header\'s labels '
       'are findable, and the controls that left it are not pretending '
       'to still be there', () {
     testWidgets('find.bySemanticsLabel finds every fixed header control, and '
-        'shortcut-carrying ones keep their original tooltip text too', (tester) async {
+        'shortcut-carrying ones keep their original tooltip text too', (
+      tester,
+    ) async {
       _useFullSurface(tester);
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: _roomId),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: _roomId),
+        ),
+      );
       await tester.pump(); // let L10n's deferred load resolve
       await tester.pump(const Duration(milliseconds: 500));
       _drainKnownExceptions(tester);
@@ -188,11 +251,13 @@ void main() {
       // Default state (see chat_view.dart: _headerExpanded=true,
       // _isFavourite=false absent a real room, selectionMode/searchMode
       // both false on a fresh ChatController) for the toggle-dependent ones.
-      // What the header holds after the slimming pass: four labelled
-      // controls — back, search, voice call, room options. The spaces-jump
-      // button and the refresh button are gone from the bar (live sync
-      // covers refresh; the spaces filter is reached from the room list),
-      // and the rest of the former header lives in the overflow menu,
+      // What the bar holds, measured against chat_view.dart at the current
+      // canon head: THREE action buttons — search, voice call, room options
+      // (plus the leading back button and the room-avatar settings target,
+      // which are leading slots, not actions). The refresh button is gone
+      // from the bar entirely (live sync covers it) and the spaces-jump
+      // button left with it (the spaces filter is reached from the room
+      // list); every other former header control lives in the overflow menu,
       // checked below through the menu — because a menu row is not a header
       // button, and asking for a header semantics label on something the
       // header no longer has is how this test ended up asserting an
@@ -204,21 +269,30 @@ void main() {
         'Room options',
       ];
       for (final label in headerLabels) {
-        expect(find.bySemanticsLabel(label), findsOneWidget,
-            reason: '"$label" must be reachable by find.bySemanticsLabel now');
+        expect(
+          find.bySemanticsLabel(label),
+          findsOneWidget,
+          reason: '"$label" must be reachable by find.bySemanticsLabel now',
+        );
       }
       // The two controls that left the bar must not still be findable there.
-      expect(find.bySemanticsLabel('Spaces'), findsNothing,
-          reason: 'the spaces-jump button left the header');
-      expect(find.bySemanticsLabel('Refresh messages'), findsNothing,
-          reason: 'the refresh button left the header entirely');
+      expect(
+        find.bySemanticsLabel('Spaces'),
+        findsNothing,
+        reason: 'the spaces-jump button left the header',
+      );
+      expect(
+        find.bySemanticsLabel('Refresh messages'),
+        findsNothing,
+        reason: 'the refresh button left the header entirely',
+      );
 
       // The ones that moved are still reachable and still labelled — as menu
       // rows, which is where they live now. Opening the menu through the
-      // relabelled PopupMenuButton is also what proves that control still
-      // opens its menu, which is what the rest of this file cares about.
-      await tester.tap(find.byTooltip('Room options'));
-      await tester.pumpAndSettle();
+      // relabelled control's semantics action is also what proves that
+      // control still opens its menu, which is what the rest of this file
+      // cares about.
+      await _openRoomOptionsMenu(tester);
       for (final item in const <String>[
         'Add to favourites',
         'Collapse header (Ctrl+H)', // _headerExpanded starts true
@@ -226,61 +300,137 @@ void main() {
         'Video call',
         'Copy my user ID',
       ]) {
-        expect(find.text(item), findsOneWidget,
-            reason: '"$item" lives in the overflow menu now and must be there');
+        expect(
+          find.text(item),
+          findsOneWidget,
+          reason: '"$item" lives in the overflow menu now and must be there',
+        );
       }
       // Refresh is gone from the menu too — live sync covers it.
-      expect(find.text('Refresh messages'), findsNothing,
-          reason: 'the refresh action was removed, not moved into the menu');
+      expect(
+        find.text('Refresh messages'),
+        findsNothing,
+        reason: 'the refresh action was removed, not moved into the menu',
+      );
 
       // The shortcut suffix must survive the move into the menu. The menu is
-      // already open from the tap above, so these read its rows — tapping the
-      // button again would close it, not reopen it.
-      expect(find.text('Room Settings'), findsOneWidget,
-          reason: 'tapping the relabelled PopupMenuButton must still open its '
-              'menu, and its rows are what show it opened');
+      // already open from the semantics tap above, so these read its rows —
+      // tapping the button again would close it, not reopen it.
+      expect(
+        find.text('Room Settings'),
+        findsOneWidget,
+        reason:
+            'activating the relabelled control by semantics action '
+            'must still open its menu, and its rows are what show it '
+            'opened',
+      );
     });
 
-    testWidgets('toggling collapse/expand and select-messages flips the label too',
-        (tester) async {
+    testWidgets(
+      'toggling collapse/expand and select-messages flips the label too',
+      (tester) async {
+        _useFullSurface(tester);
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCChatView(roomId: _roomId),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        _drainKnownExceptions(tester);
+
+        // Both toggles are menu rows now, so this drives them where they are and
+        // checks the row's own title flips.
+        await _openRoomOptionsMenu(tester);
+        expect(
+          find.text('Collapse header (Ctrl+H)'),
+          findsOneWidget,
+          reason: '_headerExpanded starts true, so the row offers to collapse',
+        );
+        await tester.tap(find.text('Collapse header (Ctrl+H)'));
+        await tester.pumpAndSettle();
+
+        await _openRoomOptionsMenu(tester);
+        expect(
+          find.text('Expand header (Ctrl+H)'),
+          findsOneWidget,
+          reason: 'after the toggle the row must offer the other direction',
+        );
+        expect(find.text('Collapse header (Ctrl+H)'), findsNothing);
+
+        // Selecting from the menu puts the header into selection mode. There is
+        // no "Exit selection" label anywhere in this file any more — the way out
+        // is Escape — so this asserts the mechanism, which still catches the
+        // thing that would matter: a selection mode with no way out of it.
+        await tester.tap(find.text('Select messages'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byTooltip('Select all messages'),
+          findsOneWidget,
+          reason: 'selection mode shows the selection actions',
+        );
+
+        // The way out is the Escape key, not a label: no 'Exit selection'
+        // semantics label exists anywhere in the tree (the l10n key is unused
+        // by the selection toolbar), so a label-based exit check would be
+        // checking for something that is not there.
+        expect(
+          find.bySemanticsLabel('Exit selection'),
+          findsNothing,
+          reason:
+              'selection mode intentionally offers no exit label — the '
+              'Escape key is the only mechanism under test',
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(
+          find.byTooltip('Select all messages'),
+          findsNothing,
+          reason: 'Escape leaves selection mode',
+        );
+        expect(
+          find.byTooltip('Room options'),
+          findsOneWidget,
+          reason:
+              'Escape returns the ordinary room header, not just hides '
+              'one selection tooltip',
+        );
+      },
+    );
+  });
+
+  group('REQ-THEME-036: chat_list.dart — the refresh button is gone entirely', () {
+    testWidgets('the chat list carries no refresh control (live sync covers it)', (
+      tester,
+    ) async {
       _useFullSurface(tester);
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: _roomId),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const Scaffold(
+            body: BCChatList(rooms: <BCRoom>[], isLoggedIn: true),
+          ),
+        ),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      _drainKnownExceptions(tester);
 
-      // Both toggles are menu rows now, so this drives them where they are and
-      // checks the row's own title flips.
-      await tester.tap(find.byTooltip('Room options'));
-      await tester.pumpAndSettle();
-      expect(find.text('Collapse header (Ctrl+H)'), findsOneWidget,
-          reason: '_headerExpanded starts true, so the row offers to collapse');
-      await tester.tap(find.text('Collapse header (Ctrl+H)'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byTooltip('Room options'));
-      await tester.pumpAndSettle();
-      expect(find.text('Expand header (Ctrl+H)'), findsOneWidget,
-          reason: 'after the toggle the row must offer the other direction');
-      expect(find.text('Collapse header (Ctrl+H)'), findsNothing);
-
-      // Selecting from the menu puts the header into selection mode. There is
-      // no "Exit selection" label anywhere in this file any more — the way out
-      // is Escape — so this asserts the mechanism, which still catches the
-      // thing that would matter: a selection mode with no way out of it.
-      await tester.tap(find.text('Select messages'));
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Select all messages'), findsOneWidget,
-          reason: 'selection mode shows the selection actions');
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.byTooltip('Select all messages'), findsNothing,
-          reason: 'Escape leaves selection mode');
+      // The refresh button (former capture node 202) is removed entirely: live
+      // sync covers it, so no replacement row or menu item should exist either.
+      expect(
+        find.bySemanticsLabel('Refresh'),
+        findsNothing,
+        reason: 'the refresh button left the chat list entirely',
+      );
+      expect(
+        find.byTooltip('Refresh messages'),
+        findsNothing,
+        reason: 'no tooltip-only refresh action remains',
+      );
     });
   });
 
@@ -329,16 +479,23 @@ void main() {
         'Formatting',
       ];
       for (final label in expectedLabels) {
-        expect(find.bySemanticsLabel(label), findsOneWidget,
-            reason: '"$label" must be reachable by find.bySemanticsLabel now');
+        expect(
+          find.bySemanticsLabel(label),
+          findsOneWidget,
+          reason: '"$label" must be reachable by find.bySemanticsLabel now',
+        );
       }
 
-      final menuNode =
-          tester.getSemantics(find.bySemanticsLabel('Formatting'));
-      expect(menuNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
-          reason: 'the formatting button must be actionable, not just named');
-      tester.binding.pipelineOwner.semanticsOwner!
-          .performAction(menuNode.id, SemanticsAction.tap);
+      final menuNode = tester.getSemantics(find.bySemanticsLabel('Formatting'));
+      expect(
+        menuNode.getSemanticsData().hasAction(SemanticsAction.tap),
+        isTrue,
+        reason: 'the formatting button must be actionable, not just named',
+      );
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        menuNode.id,
+        SemanticsAction.tap,
+      );
       await tester.pumpAndSettle();
 
       for (final label in const [
@@ -349,8 +506,11 @@ void main() {
         'Quote',
         'Link',
       ]) {
-        expect(find.text(label), findsOneWidget,
-            reason: '"$label" must remain reachable by name, from the menu');
+        expect(
+          find.text(label),
+          findsOneWidget,
+          reason: '"$label" must remain reachable by name, from the menu',
+        );
       }
 
       // Record-voice was already correctly labeled before this pass
@@ -360,51 +520,73 @@ void main() {
       expect(find.bySemanticsLabel('Record voice message'), findsOneWidget);
     });
 
-    testWidgets('the send button label tracks isRecording, matching its own tooltip',
-        (tester) async {
-      await tester.pumpWidget(composer(isRecording: true));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
+    testWidgets(
+      'the send button label tracks isRecording, matching its own tooltip',
+      (tester) async {
+        await tester.pumpWidget(composer(isRecording: true));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.bySemanticsLabel('Stop recording'), findsOneWidget);
-      expect(find.bySemanticsLabel('Send'), findsNothing);
-    });
+        expect(find.bySemanticsLabel('Stop recording'), findsOneWidget);
+        expect(find.bySemanticsLabel('Send'), findsNothing);
+      },
+    );
   });
 
-  group('REQ-THEME-036: whats_new.dart — the dismiss "X" is now findable by label', () {
-    testWidgets('find.bySemanticsLabel finds it and tapping still pops the sheet',
+  group(
+    'REQ-THEME-036: whats_new.dart — the dismiss "X" is now findable by label',
+    () {
+      testWidgets(
+        'find.bySemanticsLabel finds it and tapping still pops the sheet',
         (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        navigatorObservers: [],
-        home: Builder(builder: (context) => Scaffold(
-          body: Center(child: ElevatedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const WhatsNewSheet()),
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              navigatorObservers: [],
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: Center(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const WhatsNewSheet(),
+                        ),
+                      ),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            child: const Text('open'),
-          )),
-        )),
-      ));
-      await tester.pump(); // let L10n's deferred load resolve
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+          );
+          await tester.pump(); // let L10n's deferred load resolve
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
 
-      final dismiss = find.bySemanticsLabel('Dismiss What\'s New');
-      expect(dismiss, findsOneWidget,
-          reason: '"Dismiss What\'s New" must be reachable by find.bySemanticsLabel now');
+          final dismiss = find.bySemanticsLabel('Dismiss What\'s New');
+          expect(
+            dismiss,
+            findsOneWidget,
+            reason:
+                '"Dismiss What\'s New" must be reachable by find.bySemanticsLabel now',
+          );
 
-      await tester.tap(dismiss);
-      await tester.pumpAndSettle();
-      expect(find.byType(WhatsNewSheet), findsNothing,
-          reason: 'the relabeled close button must still pop the sheet');
-    });
-  });
+          await tester.tap(dismiss);
+          await tester.pumpAndSettle();
+          expect(
+            find.byType(WhatsNewSheet),
+            findsNothing,
+            reason: 'the relabeled close button must still pop the sheet',
+          );
+        },
+      );
+    },
+  );
 
   group('REQ-THEME-036: login.dart show/hide-password button — already fixed '
-      'by an earlier pass (#92, commit 78e9c4707, 2026-09-04, after '
+      'by an earlier pass (a11y-fix, commit 78e9c4707, 2026-09-04, after '
       'this requirement\'s 2026-08-27 measurement); this adds the real-'
       'semantics coverage that fix never got', () {
     // Faithful reproduction of login.dart's current Stack shape (the
@@ -416,20 +598,39 @@ void main() {
     // _header_keyboard_test.dart already documents for its own 10
     // reproduction-based groups.
     Widget repro({required bool obscure, required VoidCallback onToggle}) {
-      return MaterialApp(home: Scaffold(body: Stack(children: [
-        TextField(obscureText: obscure),
-        Positioned(right: 4, top: 0, bottom: 0, child: Center(child: IconButton(
-          tooltip: 'Show/hide password',
-          icon: Semantics(
-            label: 'Show/hide password',
-            child: Icon(obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+      return MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              TextField(obscureText: obscure),
+              Positioned(
+                right: 4,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: IconButton(
+                    tooltip: 'Show/hide password',
+                    icon: Semantics(
+                      label: 'Show/hide password',
+                      child: Icon(
+                        obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                    onPressed: onToggle,
+                  ),
+                ),
+              ),
+            ],
           ),
-          onPressed: onToggle,
-        ))),
-      ])));
+        ),
+      );
     }
 
-    testWidgets('findable by label and toggles the obscured icon on tap', (tester) async {
+    testWidgets('findable by label and toggles the obscured icon on tap', (
+      tester,
+    ) async {
       var obscure = true;
       await tester.pumpWidget(repro(obscure: obscure, onToggle: () {}));
       await tester.pump();
@@ -441,8 +642,11 @@ void main() {
       await tester.pumpWidget(repro(obscure: obscure, onToggle: () {}));
       await tester.pump();
       expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
-      expect(find.bySemanticsLabel('Show/hide password'), findsOneWidget,
-          reason: 'label must survive the icon swap, not just the initial state');
+      expect(
+        find.bySemanticsLabel('Show/hide password'),
+        findsOneWidget,
+        reason: 'label must survive the icon swap, not just the initial state',
+      );
     });
   });
 }

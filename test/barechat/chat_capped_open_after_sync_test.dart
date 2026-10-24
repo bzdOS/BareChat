@@ -27,12 +27,12 @@ const _roomId = '!capped:localhost';
 final _wholeHistory = <String>[for (var i = 1; i <= 8; i++) '\$t$i'];
 
 BCEvent _event(String id) => BCEvent(
-      id,
-      senderId: '@bob:localhost',
-      body: id,
-      messageType: 'm.text',
-      eventType: 'm.room.message',
-    );
+  id,
+  senderId: '@bob:localhost',
+  body: id,
+  messageType: 'm.text',
+  eventType: 'm.room.message',
+);
 
 /// A backend whose `/messages` caps like the homeserver in the device repro:
 /// the first page is the newest tail of [tailSize] messages, and the token it
@@ -61,14 +61,20 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async {
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async {
     getMessagesFrom.add(from);
     if (from == null) {
       final tail = _wholeHistory.sublist(_wholeHistory.length - tailSize);
       return BCMessagesResult(tail.map(_event).toList(), end: endToken);
     }
     final older = _wholeHistory
-        .where((id) => int.parse(id.substring(2)) <= int.parse(from.substring(2)))
+        .where(
+          (id) => int.parse(id.substring(2)) <= int.parse(from.substring(2)),
+        )
         .toList();
     return BCMessagesResult(older.reversed.map(_event).toList(), end: '');
   }
@@ -117,8 +123,11 @@ void main() {
     addTearDown(ctrl.dispose);
 
     await ctrl.loadMessages();
-    expect(ctrl.events, hasLength(4),
-        reason: 'precondition: the capped page is the tail of four.');
+    expect(
+      ctrl.events,
+      hasLength(4),
+      reason: 'precondition: the capped page is the tail of four.',
+    );
 
     // What the user does next: scroll towards the older end, which is what
     // chat_view's own scroll handler turns into loadMore().
@@ -128,34 +137,42 @@ void main() {
     expect(
       ctrl.events,
       hasLength(_wholeHistory.length),
-      reason: 'the four messages the server withheld have to be reachable '
+      reason:
+          'the four messages the server withheld have to be reachable '
           'without waiting for another sync tick — otherwise the room shows a '
           'tail for as long as the room stays quiet, which is what the device '
           'repro shows (three swipes up, no older message built)',
     );
   });
 
-  test('a capped page with no token leaves the withheld history unreachable', () async {
-    // The other shape a capped page can take: the tail arrives and the token
-    // to page the rest does not. Nothing in the room can then ask for the
-    // withheld messages, so this records what the client does with it.
-    final backend = _FakeBackend()
-      ..tailSize = 4
-      ..endToken = '';
-    BareChatBackend.injectTestBackend(backend);
+  test(
+    'a capped page with no token leaves the withheld history unreachable',
+    () async {
+      // The other shape a capped page can take: the tail arrives and the token
+      // to page the rest does not. Nothing in the room can then ask for the
+      // withheld messages, so this records what the client does with it.
+      final backend = _FakeBackend()
+        ..tailSize = 4
+        ..endToken = '';
+      BareChatBackend.injectTestBackend(backend);
 
-    final ctrl = ChatController(_roomId, BareChatBackend());
-    addTearDown(ctrl.dispose);
+      final ctrl = ChatController(_roomId, BareChatBackend());
+      addTearDown(ctrl.dispose);
 
-    await ctrl.loadMessages();
-    await ctrl.loadMore();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+      await ctrl.loadMessages();
+      await ctrl.loadMore();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    expect(ctrl.events, hasLength(4),
-        reason: 'measured: with no token from the capped page there is no '
+      expect(
+        ctrl.events,
+        hasLength(4),
+        reason:
+            'measured: with no token from the capped page there is no '
             'route to the withheld history — scroll-up does nothing because '
             'hasMore is false. Whether that needs fixing is the head’s call; '
-            'the test exists so the number is on record instead of a guess.');
-    expect(ctrl.hasMore, isFalse);
-  });
+            'the test exists so the number is on record instead of a guess.',
+      );
+      expect(ctrl.hasMore, isFalse);
+    },
+  );
 }

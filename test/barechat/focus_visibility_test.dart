@@ -104,7 +104,10 @@ Future<bool> _tabUntilFocusedWithin(
 /// Must run inside `runAsync()` — see emoji_color_rendering_test.dart's own
 /// comment for why a plain `await` on `toImage()`/`toByteData()` reliably
 /// hangs this suite's widget-test binding during VM-service teardown.
-Future<Uint8List> _captureRgba(WidgetTester tester, GlobalKey boundaryKey) async {
+Future<Uint8List> _captureRgba(
+  WidgetTester tester,
+  GlobalKey boundaryKey,
+) async {
   late Uint8List bytes;
   await tester.runAsync(() async {
     final boundary =
@@ -154,24 +157,29 @@ int _differingPixelsInRect(
 /// reflect this app's actual shipped theme, not Flutter's stock
 /// `ThemeData()` defaults (which happen to compute the same focusColor
 /// formula, but a different colorScheme/background behind it).
-Future<ThemeData> _buildThemeIn(WidgetTester tester, Brightness brightness) async {
+Future<ThemeData> _buildThemeIn(
+  WidgetTester tester,
+  Brightness brightness,
+) async {
   ThemeData? result;
-  await tester.pumpWidget(MaterialApp(
-    // L10n's generated delegate uses deferred (`loadLibrary()`) per-locale
-    // imports, memoized process-wide once loaded — warming it up here,
-    // ahead of every test in this file that goes on to mount a widget
-    // calling `L10n.of(context)` (BCVideoPreview, StoryViewerScreen), is
-    // what makes that later mount resolve on its very first frame instead
-    // of racing the deferred load.
-    localizationsDelegates: L10n.localizationsDelegates,
-    supportedLocales: L10n.supportedLocales,
-    home: Builder(
-      builder: (context) {
-        result = FluffyThemes.buildTheme(context, brightness);
-        return const SizedBox();
-      },
+  await tester.pumpWidget(
+    MaterialApp(
+      // L10n's generated delegate uses deferred (`loadLibrary()`) per-locale
+      // imports, memoized process-wide once loaded — warming it up here,
+      // ahead of every test in this file that goes on to mount a widget
+      // calling `L10n.of(context)` (BCVideoPreview, StoryViewerScreen), is
+      // what makes that later mount resolve on its very first frame instead
+      // of racing the deferred load.
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Builder(
+        builder: (context) {
+          result = FluffyThemes.buildTheme(context, brightness);
+          return const SizedBox();
+        },
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
   return result!;
 }
@@ -221,7 +229,10 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Stream<VideoEvent> videoEventsFor(int playerId) => _streams[playerId]!.stream;
 
   @override
-  Future<void> setPreventsDisplaySleepDuringVideoPlayback(int playerId, bool _) async {}
+  Future<void> setPreventsDisplaySleepDuringVideoPlayback(
+    int playerId,
+    bool _,
+  ) async {}
 
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
@@ -338,12 +349,17 @@ void main() {
     final before = await _captureRgba(tester, boundaryKey);
 
     final boundaryBox =
-        boundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        boundaryKey.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
     final imageWidth = boundaryBox.size.width.round();
     final imageHeight = boundaryBox.size.height.round();
 
     final reached = await _tabUntilFocusedWithin(tester, target);
-    expect(reached, isTrue, reason: 'target must be Tab-reachable to test focus visibility at all');
+    expect(
+      reached,
+      isTrue,
+      reason: 'target must be Tab-reachable to test focus visibility at all',
+    );
     // Let InkWell's focus-highlight fade-in animation finish before capturing.
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -360,43 +376,61 @@ void main() {
     expect(
       changed,
       greaterThan(0),
-      reason: reasonIfInvisible ??
+      reason:
+          reasonIfInvisible ??
           'focusing this element must repaint at least one pixel within its '
-          'own bounds — otherwise a keyboard-only sighted user has no way to '
-          'see that it is focused',
+              'own bounds — otherwise a keyboard-only sighted user has no way to '
+              'see that it is focused',
     );
   }
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019/focus-visible: message bubble sender avatar', () {
-    testWidgets('Tab-focusing the avatar changes real pixels (CircleBorder InkWell)', (tester) async {
-      final theme = await _buildThemeIn(tester, Brightness.light);
-      final boundaryKey = GlobalKey();
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'hi'),
-        theme: theme,
-        boundaryKey: boundaryKey,
-        onViewProfile: () {},
-      ));
-      await expectFocusIsVisible(
-        tester,
-        boundaryKey: boundaryKey,
-        target: find.bySemanticsLabel('Alice — tap to view profile'),
-      );
-    });
+    testWidgets(
+      'Tab-focusing the avatar changes real pixels (CircleBorder InkWell)',
+      (tester) async {
+        final theme = await _buildThemeIn(tester, Brightness.light);
+        final boundaryKey = GlobalKey();
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi'),
+            theme: theme,
+            boundaryKey: boundaryKey,
+            onViewProfile: () {},
+          ),
+        );
+        await expectFocusIsVisible(
+          tester,
+          boundaryKey: boundaryKey,
+          target: find.bySemanticsLabel('Alice — tap to view profile'),
+        );
+      },
+    );
   });
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019/focus-visible: message bubble footer timestamp', () {
-    testWidgets('Tab-focusing the timestamp area changes real pixels', (tester) async {
+    testWidgets('Tab-focusing the timestamp area changes real pixels', (
+      tester,
+    ) async {
       final theme = await _buildThemeIn(tester, Brightness.light);
       final boundaryKey = GlobalKey();
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), theme: theme, boundaryKey: boundaryKey));
+      await tester.pumpWidget(
+        bubbleOf(
+          event('1', body: 'hi'),
+          theme: theme,
+          boundaryKey: boundaryKey,
+        ),
+      );
       final target = find.ancestor(
         of: find.byKey(const ValueKey('bc-timestamp-text')),
         matching: find.byType(InkWell),
       );
-      await expectFocusIsVisible(tester, boundaryKey: boundaryKey, target: target);
+      await expectFocusIsVisible(
+        tester,
+        boundaryKey: boundaryKey,
+        target: target,
+      );
     });
   });
 
@@ -406,18 +440,22 @@ void main() {
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019/focus-visible: message bubble retry-on-error icon', () {
-    testWidgets('Tab-focusing the retry icon changes real pixels', (tester) async {
+    testWidgets('Tab-focusing the retry icon changes real pixels', (
+      tester,
+    ) async {
       final theme = await _buildThemeIn(tester, Brightness.light);
       final boundaryKey = GlobalKey();
       final e = event('1', body: 'failed');
       e.status = BCEventStatus.error;
-      await tester.pumpWidget(bubbleOf(
-        e,
-        outgoing: true,
-        theme: theme,
-        boundaryKey: boundaryKey,
-        onRetry: () {},
-      ));
+      await tester.pumpWidget(
+        bubbleOf(
+          e,
+          outgoing: true,
+          theme: theme,
+          boundaryKey: boundaryKey,
+          onRetry: () {},
+        ),
+      );
       await expectFocusIsVisible(
         tester,
         boundaryKey: boundaryKey,
@@ -427,72 +465,99 @@ void main() {
   });
 
   // covers: REQ-THEME-019
-  group('REQ-THEME-019/focus-visible: message bubble spoiler-reveal toggle', () {
-    testWidgets('Tab-focusing the (still-hidden) spoiler changes real pixels', (tester) async {
-      final theme = await _buildThemeIn(tester, Brightness.light);
-      final boundaryKey = GlobalKey();
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'look: ||secret content|| ok?'),
-        theme: theme,
-        boundaryKey: boundaryKey,
-      ));
-      final target = find.ancestor(
-        of: find.text('secret content'),
-        matching: find.byType(InkWell),
+  group(
+    'REQ-THEME-019/focus-visible: message bubble spoiler-reveal toggle',
+    () {
+      testWidgets(
+        'Tab-focusing the (still-hidden) spoiler changes real pixels',
+        (tester) async {
+          final theme = await _buildThemeIn(tester, Brightness.light);
+          final boundaryKey = GlobalKey();
+          await tester.pumpWidget(
+            bubbleOf(
+              event('1', body: 'look: ||secret content|| ok?'),
+              theme: theme,
+              boundaryKey: boundaryKey,
+            ),
+          );
+          final target = find.ancestor(
+            of: find.text('secret content'),
+            matching: find.byType(InkWell),
+          );
+          await expectFocusIsVisible(
+            tester,
+            boundaryKey: boundaryKey,
+            target: target,
+          );
+        },
       );
-      await expectFocusIsVisible(tester, boundaryKey: boundaryKey, target: target);
-    });
-  });
+    },
+  );
 
   // covers: REQ-THEME-019
-  group('REQ-THEME-019/focus-visible: message bubble "+N more" reactions chip', () {
-    testWidgets('Tab-focusing the chip changes real pixels', (tester) async {
-      final theme = await _buildThemeIn(tester, Brightness.light);
-      final boundaryKey = GlobalKey();
-      final reactions = [
-        for (final emoji in ['👍', '❤️', '😂', '😮', '😢', '🔥', '🎉'])
-          reactionEvent(emoji, senderId: '@user-$emoji:example.org'),
-      ];
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'hi'),
-        theme: theme,
-        boundaryKey: boundaryKey,
-        reactions: reactions,
-      ));
-      await expectFocusIsVisible(
-        tester,
-        boundaryKey: boundaryKey,
-        target: find.bySemanticsLabel('Show all reactions (1 more)'),
-      );
-    });
-  });
+  group(
+    'REQ-THEME-019/focus-visible: message bubble "+N more" reactions chip',
+    () {
+      testWidgets('Tab-focusing the chip changes real pixels', (tester) async {
+        final theme = await _buildThemeIn(tester, Brightness.light);
+        final boundaryKey = GlobalKey();
+        final reactions = [
+          for (final emoji in ['👍', '❤️', '😂', '😮', '😢', '🔥', '🎉'])
+            reactionEvent(emoji, senderId: '@user-$emoji:example.org'),
+        ];
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi'),
+            theme: theme,
+            boundaryKey: boundaryKey,
+            reactions: reactions,
+          ),
+        );
+        await expectFocusIsVisible(
+          tester,
+          boundaryKey: boundaryKey,
+          target: find.bySemanticsLabel('Show all reactions (1 more)'),
+        );
+      });
+    },
+  );
 
   // covers: REQ-THEME-019
   group('REQ-THEME-019/focus-visible: stories bar "add your story" slot', () {
-    testWidgets('Tab-focusing the add-story slot changes real pixels', (tester) async {
+    testWidgets('Tab-focusing the add-story slot changes real pixels', (
+      tester,
+    ) async {
       final theme = await _buildThemeIn(tester, Brightness.light);
       final boundaryKey = GlobalKey();
-      await tester.pumpWidget(MaterialApp(
-        theme: theme,
-        home: Scaffold(
-          body: RepaintBoundary(
-            key: boundaryKey,
-            child: StoriesBar(
-              onAddStory: () {},
-              feedLoader: () async => [
-                {
-                  'room_id': '!r1:x',
-                  'user_id': '@a:x',
-                  'display_name': 'Alice',
-                  'avatar_url': null,
-                  'latest_ts': 1000,
-                  'has_unseen': true,
-                },
-              ],
+      await tester.pumpWidget(
+        MaterialApp(
+          // StoriesBar.build calls L10n.of(context) — needs the app's
+          // generated localizations delegate registered, same precedent as the
+          // StoryViewerScreen test below and every other L10n-dependent widget
+          // in this file.
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          theme: theme,
+          home: Scaffold(
+            body: RepaintBoundary(
+              key: boundaryKey,
+              child: StoriesBar(
+                onAddStory: () {},
+                feedLoader: () async => [
+                  {
+                    'room_id': '!r1:x',
+                    'user_id': '@a:x',
+                    'display_name': 'Alice',
+                    'avatar_url': null,
+                    'latest_ts': 1000,
+                    'has_unseen': true,
+                  },
+                ],
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       await expectFocusIsVisible(
         tester,
@@ -518,34 +583,44 @@ void main() {
       'v': 'v2',
     };
 
-    testWidgets('Tab-focusing "Reply to story" changes real pixels', (tester) async {
+    testWidgets('Tab-focusing "Reply to story" changes real pixels', (
+      tester,
+    ) async {
       final theme = await _buildThemeIn(tester, Brightness.light);
       final boundaryKey = GlobalKey();
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        theme: theme,
-        home: RepaintBoundary(
-          key: boundaryKey,
-          child: StoryViewerScreen(
-            authors: const [StoryAuthor(roomId: '!r1:x', userId: '@a:x', displayName: 'Alice')],
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            itemsLoader: (roomId) async => [
-              {
-                'event_id': 'e1',
-                'sender': '@a:x',
-                'ts': 1000,
-                'story_media_msgtype': 'm.image',
-                'file': fakeFile(),
-                'info': {'mimetype': 'image/png', 'w': 1080, 'h': 1920},
-              },
-            ],
-            onMarkSeen: (roomId, eventId) async {},
-            onReply: () {},
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          theme: theme,
+          home: RepaintBoundary(
+            key: boundaryKey,
+            child: StoryViewerScreen(
+              authors: const [
+                StoryAuthor(
+                  roomId: '!r1:x',
+                  userId: '@a:x',
+                  displayName: 'Alice',
+                ),
+              ],
+              initialIndex: 0,
+              imageDuration: const Duration(seconds: 30),
+              itemsLoader: (roomId) async => [
+                {
+                  'event_id': 'e1',
+                  'sender': '@a:x',
+                  'ts': 1000,
+                  'story_media_msgtype': 'm.image',
+                  'file': fakeFile(),
+                  'info': {'mimetype': 'image/png', 'w': 1080, 'h': 1920},
+                },
+              ],
+              onMarkSeen: (roomId, eventId) async {},
+              onReply: () {},
+            ),
           ),
         ),
-      ));
+      );
       // Nonzero-duration pump up front: L10n's generated delegate uses
       // deferred (`loadLibrary()`) per-locale imports, whose completion is
       // timer-based — a bare `pump()` (zero elapsed fake time) can leave
@@ -579,47 +654,59 @@ void main() {
   group('REQ-THEME-019/focus-visible: room settings avatar-tap-to-change', () {
     const roomId = '!doesnotexist:localhost';
 
-    testWidgets('Tab-focusing the real BCRoomSettings avatar changes real pixels', (tester) async {
-      final picker = _CountingCancelledImagePicker();
-      ImagePickerPlatform.instance = picker;
-      final theme = await _buildThemeIn(tester, Brightness.light);
-      final boundaryKey = GlobalKey();
+    testWidgets(
+      'Tab-focusing the real BCRoomSettings avatar changes real pixels',
+      (tester) async {
+        final picker = _CountingCancelledImagePicker();
+        ImagePickerPlatform.instance = picker;
+        final theme = await _buildThemeIn(tester, Brightness.light);
+        final boundaryKey = GlobalKey();
 
-      // L10n uses deferred loading (l10n.yaml's use-deferred-loading: true).
-      // Its `loadLibrary()` genuinely awaits I/O the FIRST time it runs in
-      // this process, but is already-resolved (effectively synchronous) on
-      // every call after that. BCRoomSettings.build() calls L10n.of(context)
-      // unconditionally, so if this is the very first widget in the test to
-      // touch L10n, its first frame can build before the delegate resolves
-      // and throw a null-check from Localizations.of() — a real,
-      // self-healing one-frame race in this codebase's existing deferred-
-      // loading setup (not something introduced by wiring this screen to
-      // L10n), not reproducible once some earlier pump has already resolved
-      // the delegate once in this process. Warm it up here with a throwaway
-      // widget so the real widget under test never races it.
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Builder(builder: (context) => Text(L10n.of(context).roomSettingsTitle)),
-      ));
-      await tester.pumpAndSettle();
-      tester.takeException(); // discard: only warming up the deferred load
+        // L10n uses deferred loading (l10n.yaml's use-deferred-loading: true).
+        // Its `loadLibrary()` genuinely awaits I/O the FIRST time it runs in
+        // this process, but is already-resolved (effectively synchronous) on
+        // every call after that. BCRoomSettings.build() calls L10n.of(context)
+        // unconditionally, so if this is the very first widget in the test to
+        // touch L10n, its first frame can build before the delegate resolves
+        // and throw a null-check from Localizations.of() — a real,
+        // self-healing one-frame race in this codebase's existing deferred-
+        // loading setup (not something introduced by wiring this screen to
+        // L10n), not reproducible once some earlier pump has already resolved
+        // the delegate once in this process. Warm it up here with a throwaway
+        // widget so the real widget under test never races it.
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Builder(
+              builder: (context) => Text(L10n.of(context).roomSettingsTitle),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        tester.takeException(); // discard: only warming up the deferred load
 
-      await tester.pumpWidget(MaterialApp(
-        theme: theme,
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: RepaintBoundary(key: boundaryKey, child: const BCRoomSettings(roomId: roomId)),
-      ));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.takeException(), isNull);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: RepaintBoundary(
+              key: boundaryKey,
+              child: const BCRoomSettings(roomId: roomId),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(tester.takeException(), isNull);
 
-      await expectFocusIsVisible(
-        tester,
-        boundaryKey: boundaryKey,
-        target: find.bySemanticsLabel('Change room avatar'),
-      );
-    });
+        await expectFocusIsVisible(
+          tester,
+          boundaryKey: boundaryKey,
+          target: find.bySemanticsLabel('Change room avatar'),
+        );
+      },
+    );
   });
 
   // covers: REQ-THEME-019
@@ -637,15 +724,19 @@ void main() {
       (tester) async {
         final theme = await _buildThemeIn(tester, Brightness.dark);
         final boundaryKey = GlobalKey();
-        await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-          theme: theme,
-          home: RepaintBoundary(
-            key: boundaryKey,
-            child: const BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            theme: theme,
+            home: RepaintBoundary(
+              key: boundaryKey,
+              child: const BCVideoPreview(
+                videoUrl: 'https://example.com/v.mp4',
+              ),
+            ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         await expectFocusIsVisible(
@@ -664,15 +755,19 @@ void main() {
       (tester) async {
         final theme = await _buildThemeIn(tester, Brightness.light);
         final boundaryKey = GlobalKey();
-        await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-          theme: theme,
-          home: RepaintBoundary(
-            key: boundaryKey,
-            child: const BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            theme: theme,
+            home: RepaintBoundary(
+              key: boundaryKey,
+              child: const BCVideoPreview(
+                videoUrl: 'https://example.com/v.mp4',
+              ),
+            ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         await expectFocusIsVisible(

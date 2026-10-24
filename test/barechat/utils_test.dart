@@ -44,7 +44,10 @@ void main() {
       expect(markdownToHtml('~~gone~~'), contains('<del>gone</del>'));
     });
     test('converts blockquote', () {
-      expect(markdownToHtml('> quoted\nline'), contains('<blockquote>quoted</blockquote>'));
+      expect(
+        markdownToHtml('> quoted\nline'),
+        contains('<blockquote>quoted</blockquote>'),
+      );
     });
     test('escapes HTML entities', () {
       expect(markdownToHtml('a < b **x**'), contains('a &lt; b'));
@@ -64,23 +67,31 @@ void main() {
     });
 
     test('a table can appear alongside ordinary text on other lines', () {
-      final html = markdownToHtml('Results:\n| a | b |\n|---|---|\n| 1 | 2 |\nThanks!');
+      final html = markdownToHtml(
+        'Results:\n| a | b |\n|---|---|\n| 1 | 2 |\nThanks!',
+      );
       expect(html, isNotNull);
       expect(html, startsWith('Results:\n'));
       expect(html, contains('<table>'));
       expect(html, endsWith('\nThanks!'));
     });
 
-    test('plain text with a stray "|" but no separator row is not treated as a table', () {
-      expect(markdownToHtml('a | b'), isNull);
-    });
+    test(
+      'plain text with a stray "|" but no separator row is not treated as a table',
+      () {
+        expect(markdownToHtml('a | b'), isNull);
+      },
+    );
   });
 
   group('convertMarkdownTables', () {
-    test('returns the input unchanged (same instance) when there is no table', () {
-      const text = 'just a | pipe, no separator row';
-      expect(identical(convertMarkdownTables(text), text), isTrue);
-    });
+    test(
+      'returns the input unchanged (same instance) when there is no table',
+      () {
+        const text = 'just a | pipe, no separator row';
+        expect(identical(convertMarkdownTables(text), text), isTrue);
+      },
+    );
 
     test('a header + separator with no data rows still converts to a table '
         '(just no <tr> for data)', () {
@@ -89,15 +100,25 @@ void main() {
     });
 
     test('multiple data rows all convert, in order', () {
-      final result = convertMarkdownTables('| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |');
-      expect(result, '<table><tr><th>a</th><th>b</th></tr>'
-          '<tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>');
+      final result = convertMarkdownTables(
+        '| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |',
+      );
+      expect(
+        result,
+        '<table><tr><th>a</th><th>b</th></tr>'
+        '<tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>',
+      );
     });
 
-    test('a colon-aligned separator row (":---:|:---:") is still recognized', () {
-      final result = convertMarkdownTables('| a | b |\n|:---:|:---:|\n| 1 | 2 |');
-      expect(result, contains('<table>'));
-    });
+    test(
+      'a colon-aligned separator row (":---:|:---:") is still recognized',
+      () {
+        final result = convertMarkdownTables(
+          '| a | b |\n|:---:|:---:|\n| 1 | 2 |',
+        );
+        expect(result, contains('<table>'));
+      },
+    );
   });
 
   group('isRtlText', () {
@@ -131,9 +152,13 @@ void main() {
 
   group('BCEvent helpers', () {
     test('isEdited detects m.replace relation', () {
-      final ev = BCEvent('id', eventType: 'm.room.message', content: {
-        'm.relates_to': {'rel_type': 'm.replace'},
-      });
+      final ev = BCEvent(
+        'id',
+        eventType: 'm.room.message',
+        content: {
+          'm.relates_to': {'rel_type': 'm.replace'},
+        },
+      );
       expect(ev.isEdited, isTrue);
     });
     test('isRedaction detects redaction type', () {
@@ -141,7 +166,11 @@ void main() {
       expect(ev.isRedaction, isTrue);
     });
     test('plain message is not edited', () {
-      final ev = BCEvent('id', eventType: 'm.room.message', content: {'body': 'hi'});
+      final ev = BCEvent(
+        'id',
+        eventType: 'm.room.message',
+        content: {'body': 'hi'},
+      );
       expect(ev.isEdited, isFalse);
     });
   });
@@ -164,8 +193,12 @@ void main() {
   });
 
   group('RoomStore merge (incremental sync)', () {
-    BCRoom room(String id, {String? name, BCMembership m = BCMembership.join, int ts = 0}) =>
-        BCRoom(id, name: name, membership: m, latestEventTime: ts);
+    BCRoom room(
+      String id, {
+      String? name,
+      BCMembership m = BCMembership.join,
+      int ts = 0,
+    }) => BCRoom(id, name: name, membership: m, latestEventTime: ts);
 
     test('full batch populates store', () {
       final store = RoomStore();
@@ -236,8 +269,13 @@ void main() {
       store.merge([room('!a', name: 'A')]);
       expect(store.byId('!a')!.newEvents, isEmpty);
 
-      final liveEvent = BCEvent('\$evt1', senderId: '@bob:localhost', body: 'hi',
-          messageType: 'm.text', originServerTs: 100);
+      final liveEvent = BCEvent(
+        '\$evt1',
+        senderId: '@bob:localhost',
+        body: 'hi',
+        messageType: 'm.text',
+        originServerTs: 100,
+      );
       store.merge([
         BCRoom('!a', name: 'A', latestEventTime: 100, newEvents: [liveEvent]),
       ]);
@@ -319,22 +357,39 @@ void main() {
   group('formatTimestamp', () {
     test('today shows HH:MM (legacy default when no locale is given)', () {
       final now = DateTime.now();
-      final ts = DateTime(now.year, now.month, now.day, 9, 5).millisecondsSinceEpoch;
+      final ts = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        9,
+        5,
+      ).millisecondsSinceEpoch;
       expect(formatTimestamp(ts), '09:05');
     });
 
     // REQ-L10N-003/REQ-SMALL-003: with a locale, today's timestamp goes
     // through intl's DateFormat.jm — 12h+AM/PM for en_US, 24h for de_DE —
     // instead of always being the hardcoded 24h string above.
-    test('with a locale, today shows a locale-appropriate clock convention', () {
-      final now = DateTime.now();
-      final ts = DateTime(now.year, now.month, now.day, 14, 30).millisecondsSinceEpoch;
-      expect(formatTimestamp(ts, const Locale('en', 'US')), contains('PM'));
-      expect(formatTimestamp(ts, const Locale('de', 'DE')), '14:30');
-    });
+    test(
+      'with a locale, today shows a locale-appropriate clock convention',
+      () {
+        final now = DateTime.now();
+        final ts = DateTime(
+          now.year,
+          now.month,
+          now.day,
+          14,
+          30,
+        ).millisecondsSinceEpoch;
+        expect(formatTimestamp(ts, const Locale('en', 'US')), contains('PM'));
+        expect(formatTimestamp(ts, const Locale('de', 'DE')), '14:30');
+      },
+    );
 
     test('with a locale, an older timestamp varies by locale (D/M order)', () {
-      final ts = DateTime.now().subtract(const Duration(days: 20)).millisecondsSinceEpoch;
+      final ts = DateTime.now()
+          .subtract(const Duration(days: 20))
+          .millisecondsSinceEpoch;
       final en = formatTimestamp(ts, const Locale('en', 'US'));
       final de = formatTimestamp(ts, const Locale('de', 'DE'));
       expect(en, isNot(equals(de)));
@@ -347,19 +402,33 @@ void main() {
   // not a blank screen or raw exception text.
   group('verificationCancelMessage', () {
     test('a plain user cancel reads "Verification cancelled"', () {
-      expect(verificationCancelMessage('The user cancelled the verification.'), 'Verification cancelled');
+      expect(
+        verificationCancelMessage('The user cancelled the verification.'),
+        'Verification cancelled',
+      );
     });
-    test('null/empty reason still reads "Verification cancelled" (falls back to a cancel-flavored default)', () {
-      expect(verificationCancelMessage(null), 'Verification cancelled');
-      expect(verificationCancelMessage(''), 'Verification cancelled');
-    });
+    test(
+      'null/empty reason still reads "Verification cancelled" (falls back to a cancel-flavored default)',
+      () {
+        expect(verificationCancelMessage(null), 'Verification cancelled');
+        expect(verificationCancelMessage(''), 'Verification cancelled');
+      },
+    );
     test('a mismatch reads "Verification failed: <reason>"', () {
-      expect(verificationCancelMessage('The SAS did not match.'), 'Verification failed: The SAS did not match.');
+      expect(
+        verificationCancelMessage('The SAS did not match.'),
+        'Verification failed: The SAS did not match.',
+      );
     });
-    test('a timeout reads "Verification failed: <reason>" (not silently cancelled)', () {
-      expect(verificationCancelMessage('The verification process timed out.'),
-          'Verification failed: The verification process timed out.');
-    });
+    test(
+      'a timeout reads "Verification failed: <reason>" (not silently cancelled)',
+      () {
+        expect(
+          verificationCancelMessage('The verification process timed out.'),
+          'Verification failed: The verification process timed out.',
+        );
+      },
+    );
   });
 
   // REQ-ROOM-026 (#1969): member lists must be sorted by power level
@@ -374,37 +443,59 @@ void main() {
         user('@admin:s.org', power: 100),
         user('@mod:s.org', power: 50),
       ]);
-      expect(sorted.map((u) => u.userId).toList(), ['@admin:s.org', '@mod:s.org', '@bob:s.org']);
+      expect(sorted.map((u) => u.userId).toList(), [
+        '@admin:s.org',
+        '@mod:s.org',
+        '@bob:s.org',
+      ]);
     });
 
-    test('a null power level is treated as 0, sorting below any positive power level', () {
-      final sorted = sortMembersByPowerLevel([
-        user('@none:s.org', power: null),
-        user('@mod:s.org', power: 50),
-      ]);
-      expect(sorted.map((u) => u.userId).toList(), ['@mod:s.org', '@none:s.org']);
-    });
+    test(
+      'a null power level is treated as 0, sorting below any positive power level',
+      () {
+        final sorted = sortMembersByPowerLevel([
+          user('@none:s.org', power: null),
+          user('@mod:s.org', power: 50),
+        ]);
+        expect(sorted.map((u) => u.userId).toList(), [
+          '@mod:s.org',
+          '@none:s.org',
+        ]);
+      },
+    );
 
-    test('ties at the same power level break alphabetically by display name', () {
-      final sorted = sortMembersByPowerLevel([
-        user('@z:s.org', power: 50, name: 'Zed'),
-        user('@a:s.org', power: 50, name: 'Alice'),
-      ]);
-      expect(sorted.map((u) => u.userId).toList(), ['@a:s.org', '@z:s.org']);
-    });
+    test(
+      'ties at the same power level break alphabetically by display name',
+      () {
+        final sorted = sortMembersByPowerLevel([
+          user('@z:s.org', power: 50, name: 'Zed'),
+          user('@a:s.org', power: 50, name: 'Alice'),
+        ]);
+        expect(sorted.map((u) => u.userId).toList(), ['@a:s.org', '@z:s.org']);
+      },
+    );
 
-    test('falls back to user id for the alphabetical tiebreak when displayName is null', () {
-      final sorted = sortMembersByPowerLevel([
-        user('@zzz:s.org', power: 0),
-        user('@aaa:s.org', power: 0),
-      ]);
-      expect(sorted.map((u) => u.userId).toList(), ['@aaa:s.org', '@zzz:s.org']);
-    });
+    test(
+      'falls back to user id for the alphabetical tiebreak when displayName is null',
+      () {
+        final sorted = sortMembersByPowerLevel([
+          user('@zzz:s.org', power: 0),
+          user('@aaa:s.org', power: 0),
+        ]);
+        expect(sorted.map((u) => u.userId).toList(), [
+          '@aaa:s.org',
+          '@zzz:s.org',
+        ]);
+      },
+    );
 
     test('does not mutate the input list (returns a new sorted list)', () {
       final input = [user('@b:s.org', power: 0), user('@a:s.org', power: 100)];
       final sorted = sortMembersByPowerLevel(input);
-      expect(input.map((u) => u.userId).toList(), ['@b:s.org', '@a:s.org'], reason: 'input unchanged');
+      expect(input.map((u) => u.userId).toList(), [
+        '@b:s.org',
+        '@a:s.org',
+      ], reason: 'input unchanged');
       expect(sorted.map((u) => u.userId).toList(), ['@a:s.org', '@b:s.org']);
     });
 
@@ -417,8 +508,11 @@ void main() {
   // eligibility filter (which joined spaces are valid targets).
   // covers: REQ-ROOM-004
   group('spacesEligibleFor', () {
-    BCRoom room(String id, {bool isSpace = false, List<String> children = const []}) =>
-        BCRoom(id, isSpace: isSpace, spaceChildren: children);
+    BCRoom room(
+      String id, {
+      bool isSpace = false,
+      List<String> children = const [],
+    }) => BCRoom(id, isSpace: isSpace, spaceChildren: children);
 
     test('lists joined spaces, excluding non-spaces', () {
       final rooms = [room('!s1:s.org', isSpace: true), room('!room:s.org')];

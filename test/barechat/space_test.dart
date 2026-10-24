@@ -10,7 +10,8 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:barechat/barechat/domain/space_usecase.dart';
-import 'package:barechat/barechat/ui/chat_controller.dart' show describeLoadError, parseTombstone;
+import 'package:barechat/barechat/ui/chat_controller.dart'
+    show describeLoadError, parseTombstone;
 import 'package:flutter_test/flutter_test.dart';
 
 /// Records every call so a test can assert the backend was never touched
@@ -19,8 +20,15 @@ class _FakeBackend implements MatrixBackend {
   final List<String> calls = [];
 
   @override
-  Future<void> addSpaceChild(String spaceId, String childRoomId, {bool suggested = false, String? order}) async {
-    calls.add('addSpaceChild($spaceId, $childRoomId, suggested=$suggested, order=$order)');
+  Future<void> addSpaceChild(
+    String spaceId,
+    String childRoomId, {
+    bool suggested = false,
+    String? order,
+  }) async {
+    calls.add(
+      'addSpaceChild($spaceId, $childRoomId, suggested=$suggested, order=$order)',
+    );
   }
 
   @override
@@ -29,7 +37,11 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<String?> createSpace({String? name, String? topic, List<String>? inviteUserIds}) async {
+  Future<String?> createSpace({
+    String? name,
+    String? topic,
+    List<String>? inviteUserIds,
+  }) async {
     calls.add('createSpace($name)');
     return '!newspace:localhost';
   }
@@ -94,18 +106,27 @@ void main() {
   // covers: REQ-ROOM-008
   group('RoomStore merge propagates space fields (regression: these used to '
       'be frozen at first-sight, never updated by later incremental syncs)', () {
-    BCRoom spaceRoom(String id, {List<String> children = const [], String? joinRule}) =>
+    BCRoom spaceRoom(
+      String id, {
+      List<String> children = const [],
+      String? joinRule,
+    }) =>
         BCRoom(id, isSpace: true, spaceChildren: children, joinRule: joinRule);
 
-    test('spaceChildren updates on a later merge, not just the first sighting', () {
-      final store = RoomStore();
-      store.merge([spaceRoom('!s', children: const [])]);
-      expect(store.byId('!s')!.spaceChildren, isEmpty);
+    test(
+      'spaceChildren updates on a later merge, not just the first sighting',
+      () {
+        final store = RoomStore();
+        store.merge([spaceRoom('!s', children: const [])]);
+        expect(store.byId('!s')!.spaceChildren, isEmpty);
 
-      // A room was added to the space server-side; the next sync reports it.
-      store.merge([spaceRoom('!s', children: const ['!child:server.org'])]);
-      expect(store.byId('!s')!.spaceChildren, ['!child:server.org']);
-    });
+        // A room was added to the space server-side; the next sync reports it.
+        store.merge([
+          spaceRoom('!s', children: const ['!child:server.org']),
+        ]);
+        expect(store.byId('!s')!.spaceChildren, ['!child:server.org']);
+      },
+    );
 
     test('joinRule updates on a later merge', () {
       final store = RoomStore();
@@ -119,7 +140,12 @@ void main() {
   // covers: REQ-ROOM-007
   group('aggregatedNotificationCount (REQ-ROOM-007)', () {
     test("a space's own count plus its children's", () {
-      final space = BCRoom('!s', isSpace: true, spaceChildren: ['!a', '!b'], notificationCount: 1);
+      final space = BCRoom(
+        '!s',
+        isSpace: true,
+        spaceChildren: ['!a', '!b'],
+        notificationCount: 1,
+      );
       final rooms = [
         space,
         BCRoom('!a', notificationCount: 2),
@@ -129,23 +155,51 @@ void main() {
     });
 
     test('recurses into nested sub-spaces', () {
-      final inner = BCRoom('!inner', isSpace: true, spaceChildren: ['!leaf'], notificationCount: 1);
-      final outer = BCRoom('!outer', isSpace: true, spaceChildren: ['!inner'], notificationCount: 1);
+      final inner = BCRoom(
+        '!inner',
+        isSpace: true,
+        spaceChildren: ['!leaf'],
+        notificationCount: 1,
+      );
+      final outer = BCRoom(
+        '!outer',
+        isSpace: true,
+        spaceChildren: ['!inner'],
+        notificationCount: 1,
+      );
       final rooms = [outer, inner, BCRoom('!leaf', notificationCount: 5)];
       expect(aggregatedNotificationCount(outer, rooms), 1 + 1 + 5);
     });
 
     test('a child room not locally known contributes nothing (not joined)', () {
-      final space = BCRoom('!s', isSpace: true, spaceChildren: ['!unknown'], notificationCount: 2);
+      final space = BCRoom(
+        '!s',
+        isSpace: true,
+        spaceChildren: ['!unknown'],
+        notificationCount: 2,
+      );
       expect(aggregatedNotificationCount(space, [space]), 2);
     });
 
-    test('cycle-safe: a space child cycle never infinite-loops or double-counts', () {
-      // A's only child is B, B's only child is A.
-      final a = BCRoom('!a', isSpace: true, spaceChildren: ['!b'], notificationCount: 1);
-      final b = BCRoom('!b', isSpace: true, spaceChildren: ['!a'], notificationCount: 2);
-      expect(aggregatedNotificationCount(a, [a, b]), 3);
-    });
+    test(
+      'cycle-safe: a space child cycle never infinite-loops or double-counts',
+      () {
+        // A's only child is B, B's only child is A.
+        final a = BCRoom(
+          '!a',
+          isSpace: true,
+          spaceChildren: ['!b'],
+          notificationCount: 1,
+        );
+        final b = BCRoom(
+          '!b',
+          isSpace: true,
+          spaceChildren: ['!a'],
+          notificationCount: 2,
+        );
+        expect(aggregatedNotificationCount(a, [a, b]), 3);
+      },
+    );
   });
 
   // covers: REQ-ROOM-007
@@ -166,7 +220,10 @@ void main() {
     test('true for a manually-marked-unread child', () {
       final space = BCRoom('!s', isSpace: true, spaceChildren: ['!a']);
       final child = BCRoom('!a');
-      expect(aggregatedHasUnread(space, [space, child], manuallyUnread: {'!a'}), isTrue);
+      expect(
+        aggregatedHasUnread(space, [space, child], manuallyUnread: {'!a'}),
+        isTrue,
+      );
     });
   });
 
@@ -174,70 +231,106 @@ void main() {
     test('collects every child id from every space room', () {
       final space1 = BCRoom('!s1', isSpace: true, spaceChildren: ['!a', '!b']);
       final space2 = BCRoom('!s2', isSpace: true, spaceChildren: ['!c']);
-      final rooms = [space1, space2, BCRoom('!a'), BCRoom('!b'), BCRoom('!c'), BCRoom('!standalone')];
+      final rooms = [
+        space1,
+        space2,
+        BCRoom('!a'),
+        BCRoom('!b'),
+        BCRoom('!c'),
+        BCRoom('!standalone'),
+      ];
       expect(spaceChildRoomIds(rooms), {'!a', '!b', '!c'});
     });
 
-    test('a plain room (not a space) contributes nothing even if it has spaceChildren set', () {
-      // Defensive: spaceChildren should only be populated for real spaces,
-      // but the predicate must not trust a non-space room's field anyway.
-      final notActuallyASpace = BCRoom('!weird', isSpace: false, spaceChildren: ['!a']);
-      expect(spaceChildRoomIds([notActuallyASpace, BCRoom('!a')]), isEmpty);
-    });
+    test(
+      'a plain room (not a space) contributes nothing even if it has spaceChildren set',
+      () {
+        // Defensive: spaceChildren should only be populated for real spaces,
+        // but the predicate must not trust a non-space room's field anyway.
+        final notActuallyASpace = BCRoom(
+          '!weird',
+          isSpace: false,
+          spaceChildren: ['!a'],
+        );
+        expect(spaceChildRoomIds([notActuallyASpace, BCRoom('!a')]), isEmpty);
+      },
+    );
 
     test('no spaces at all yields an empty set', () {
       expect(spaceChildRoomIds([BCRoom('!a'), BCRoom('!b')]), isEmpty);
     });
 
-    test('a room that is itself a space and also a child of another space is still just an id', () {
-      final outer = BCRoom('!outer', isSpace: true, spaceChildren: ['!inner']);
-      final inner = BCRoom('!inner', isSpace: true, spaceChildren: ['!leaf']);
-      final rooms = [outer, inner, BCRoom('!leaf')];
-      expect(spaceChildRoomIds(rooms), {'!inner', '!leaf'});
-    });
+    test(
+      'a room that is itself a space and also a child of another space is still just an id',
+      () {
+        final outer = BCRoom(
+          '!outer',
+          isSpace: true,
+          spaceChildren: ['!inner'],
+        );
+        final inner = BCRoom('!inner', isSpace: true, spaceChildren: ['!leaf']);
+        final rooms = [outer, inner, BCRoom('!leaf')];
+        expect(spaceChildRoomIds(rooms), {'!inner', '!leaf'});
+      },
+    );
   });
 
   // covers: REQ-ROOM-009
-  group('SpaceUseCase.canManage (REQ-ROOM-009 — power-level gate, mirrors the '
-      'existing Admin>=100/Moderator>=50 convention from member_list.dart)', () {
-    test('admin (PL100) can manage', () {
-      final members = [BCUser('@admin:s', powerLevel: 100)];
-      expect(SpaceUseCase.canManage(members, '@admin:s'), isTrue);
-    });
-    test('moderator (PL50) can manage', () {
-      final members = [BCUser('@mod:s', powerLevel: 50)];
-      expect(SpaceUseCase.canManage(members, '@mod:s'), isTrue);
-    });
-    test('plain member (PL0) cannot manage', () {
-      final members = [BCUser('@user:s', powerLevel: 0)];
-      expect(SpaceUseCase.canManage(members, '@user:s'), isFalse);
-    });
-    test('unknown user id cannot manage', () {
-      final members = [BCUser('@user:s', powerLevel: 100)];
-      expect(SpaceUseCase.canManage(members, '@someone-else:s'), isFalse);
-    });
-    test('null user id cannot manage', () {
-      expect(SpaceUseCase.canManage([BCUser('@user:s', powerLevel: 100)], null), isFalse);
-    });
-  });
+  group(
+    'SpaceUseCase.canManage (REQ-ROOM-009 — power-level gate, mirrors the '
+    'existing Admin>=100/Moderator>=50 convention from member_list.dart)',
+    () {
+      test('admin (PL100) can manage', () {
+        final members = [BCUser('@admin:s', powerLevel: 100)];
+        expect(SpaceUseCase.canManage(members, '@admin:s'), isTrue);
+      });
+      test('moderator (PL50) can manage', () {
+        final members = [BCUser('@mod:s', powerLevel: 50)];
+        expect(SpaceUseCase.canManage(members, '@mod:s'), isTrue);
+      });
+      test('plain member (PL0) cannot manage', () {
+        final members = [BCUser('@user:s', powerLevel: 0)];
+        expect(SpaceUseCase.canManage(members, '@user:s'), isFalse);
+      });
+      test('unknown user id cannot manage', () {
+        final members = [BCUser('@user:s', powerLevel: 100)];
+        expect(SpaceUseCase.canManage(members, '@someone-else:s'), isFalse);
+      });
+      test('null user id cannot manage', () {
+        expect(
+          SpaceUseCase.canManage([BCUser('@user:s', powerLevel: 100)], null),
+          isFalse,
+        );
+      });
+    },
+  );
 
   // covers: REQ-ROOM-001
   group('SpaceUseCase.addChild self-reference guard (REQ-ROOM-001)', () {
-    test('rejects adding a space as a child of itself, before touching the backend', () async {
-      final backend = _FakeBackend();
-      final useCase = SpaceUseCase(backend);
-      await expectLater(
-        useCase.addChild('!space:server.org', '!space:server.org'),
-        throwsA(isA<ArgumentError>()),
-      );
-      expect(backend.calls, isEmpty);
-    });
+    test(
+      'rejects adding a space as a child of itself, before touching the backend',
+      () async {
+        final backend = _FakeBackend();
+        final useCase = SpaceUseCase(backend);
+        await expectLater(
+          useCase.addChild('!space:server.org', '!space:server.org'),
+          throwsA(isA<ArgumentError>()),
+        );
+        expect(backend.calls, isEmpty);
+      },
+    );
 
     test('a different room id is allowed through to the backend', () async {
       final backend = _FakeBackend();
       final useCase = SpaceUseCase(backend);
-      await useCase.addChild('!space:server.org', '!room:server.org', suggested: true);
-      expect(backend.calls, ['addSpaceChild(!space:server.org, !room:server.org, suggested=true, order=null)']);
+      await useCase.addChild(
+        '!space:server.org',
+        '!room:server.org',
+        suggested: true,
+      );
+      expect(backend.calls, [
+        'addSpaceChild(!space:server.org, !room:server.org, suggested=true, order=null)',
+      ]);
     });
   });
 
@@ -253,7 +346,9 @@ void main() {
       expect(t.hasTombstone, isFalse);
     });
     test('tombstone present: extracts replacement_room and body', () {
-      final t = parseTombstone('{"replacement_room":"!new:server.org","body":"This room has been replaced"}');
+      final t = parseTombstone(
+        '{"replacement_room":"!new:server.org","body":"This room has been replaced"}',
+      );
       expect(t.hasTombstone, isTrue);
       expect(t.replacementRoomId, '!new:server.org');
       expect(t.message, 'This room has been replaced');
@@ -275,21 +370,38 @@ void main() {
   // for this specific failure mode at all.
   // covers: REQ-ROOM-014
   group('describeLoadError (REQ-ROOM-014)', () {
-    test('an unsupported room version error gets a specific, clear explanation', () {
-      final msg = describeLoadError(Exception('unsupported room version 12'));
-      expect(msg, contains('protocol'));
-      expect(msg, isNot(contains('unsupported room version 12')), reason: 'should be a clean user-facing message, not the raw exception text');
-    });
+    test(
+      'an unsupported room version error gets a specific, clear explanation',
+      () {
+        final msg = describeLoadError(Exception('unsupported room version 12'));
+        expect(msg, contains('protocol'));
+        expect(
+          msg,
+          isNot(contains('unsupported room version 12')),
+          reason:
+              'should be a clean user-facing message, not the raw exception text',
+        );
+      },
+    );
 
-    test('matches case-insensitively and for "unknown room version" phrasing too', () {
-      expect(describeLoadError(Exception('Unknown Room Version')), contains('protocol'));
-    });
+    test(
+      'matches case-insensitively and for "unknown room version" phrasing too',
+      () {
+        expect(
+          describeLoadError(Exception('Unknown Room Version')),
+          contains('protocol'),
+        );
+      },
+    );
 
-    test('a plain unrelated failure gets a generic "couldn\'t load" message with the reason', () {
-      final msg = describeLoadError(Exception('connection reset by peer'));
-      expect(msg, contains("Couldn't load messages"));
-      expect(msg, contains('connection reset by peer'));
-    });
+    test(
+      'a plain unrelated failure gets a generic "couldn\'t load" message with the reason',
+      () {
+        final msg = describeLoadError(Exception('connection reset by peer'));
+        expect(msg, contains("Couldn't load messages"));
+        expect(msg, contains('connection reset by peer'));
+      },
+    );
   });
 
   group('SpaceUseCase forwards create/remove/read to the backend', () {

@@ -19,16 +19,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Finder timeInRow(String roomId) => find.descendant(
-      of: find.byKey(ValueKey(roomId)),
-      matching: find.byWidgetPredicate(
-        (w) =>
-            w is Text &&
-            w.style?.fontSize == 12 &&
-            w.data != null &&
-            RegExp(r'^\d{1,2}:\d{2}').hasMatch(w.data!),
-        description: 'the timestamp label',
-      ),
-    );
+  of: find.byKey(ValueKey(roomId)),
+  matching: find.byWidgetPredicate(
+    (w) =>
+        w is Text &&
+        w.style?.fontSize == 12 &&
+        w.data != null &&
+        RegExp(r'^\d{1,2}:\d{2}').hasMatch(w.data!),
+    description: 'the timestamp label',
+  ),
+);
 
 void main() {
   setUpAll(() async {
@@ -36,45 +36,60 @@ void main() {
     await BareChatBackend().init();
   });
 
-  testWidgets('row widths and timestamp right edges, side by side',
-      (tester) async {
+  testWidgets('row widths and timestamp right edges, side by side', (
+    tester,
+  ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    BCRoom room(String id, String name,
-            {bool fav = false,
-            int notifications = 0,
-            BCMembership membership = BCMembership.join,
-            bool withEvent = true}) =>
-        BCRoom(
-          id,
-          name: name,
-          isFavourite: fav,
-          notificationCount: notifications,
-          membership: membership,
-          latestEvent: withEvent
-              ? BCEvent('\$$id',
-                  senderId: '@a:localhost',
-                  messageType: 'm.text',
-                  originServerTs: now)
-              : null,
-        );
+    BCRoom room(
+      String id,
+      String name, {
+      bool fav = false,
+      int notifications = 0,
+      BCMembership membership = BCMembership.join,
+      bool withEvent = true,
+    }) => BCRoom(
+      id,
+      name: name,
+      isFavourite: fav,
+      notificationCount: notifications,
+      membership: membership,
+      latestEvent: withEvent
+          ? BCEvent(
+              '\$$id',
+              senderId: '@a:localhost',
+              messageType: 'm.text',
+              originServerTs: now,
+            )
+          : null,
+    );
 
     // A short name and a much longer one: whatever the neighbour's width does
     // to the row is what this is looking for.
     final short = room('!short:localhost', 'Short');
     final long = room(
-        '!long:localhost', 'A room with a considerably longer name than the other');
+      '!long:localhost',
+      'A room with a considerably longer name than the other',
+    );
     // The row shapes the device measurement actually showed misaligned: one
     // carrying badges (favourite + unread mention) and one plain short name.
     // Badges are inserted between the name and the timestamp, so they are the
     // only thing in that row that can push the timestamp off the right edge.
-    final badged = room('!badged:localhost', 'Short', fav: true, notifications: 3);
+    final badged = room(
+      '!badged:localhost',
+      'Short',
+      fav: true,
+      notifications: 3,
+    );
     // The two shapes the device list still has that these did not cover: a row
     // that is an invite (a different branch of the same title row) and a row
     // with no last event, which renders NO timestamp at all — if the device
     // measurement walked rows by finding time labels, a row like that is the
     // one that makes two neighbours look misaligned.
-    final invited =
-        room('!invited:localhost', 'Short', membership: BCMembership.invite);
+    final invited = room(
+      '!invited:localhost',
+      'Short',
+      membership: BCMembership.invite,
+    );
     final silent = room('!silent:localhost', 'Short', withEvent: false);
 
     await tester.pumpWidget(
@@ -84,17 +99,31 @@ void main() {
         home: Scaffold(
           body: ListView(
             children: [
-              BCChatListItem(key: const ValueKey('!short:localhost'), room: short, onTap: () {}),
-              BCChatListItem(key: const ValueKey('!long:localhost'), room: long, onTap: () {}),
-              BCChatListItem(key: const ValueKey('!badged:localhost'), room: badged, onTap: () {}),
               BCChatListItem(
-                  key: const ValueKey('!invited:localhost'),
-                  room: invited,
-                  onTap: () {}),
+                key: const ValueKey('!short:localhost'),
+                room: short,
+                onTap: () {},
+              ),
               BCChatListItem(
-                  key: const ValueKey('!silent:localhost'),
-                  room: silent,
-                  onTap: () {}),
+                key: const ValueKey('!long:localhost'),
+                room: long,
+                onTap: () {},
+              ),
+              BCChatListItem(
+                key: const ValueKey('!badged:localhost'),
+                room: badged,
+                onTap: () {},
+              ),
+              BCChatListItem(
+                key: const ValueKey('!invited:localhost'),
+                room: invited,
+                onTap: () {},
+              ),
+              BCChatListItem(
+                key: const ValueKey('!silent:localhost'),
+                room: silent,
+                onTap: () {},
+              ),
             ],
           ),
         ),
@@ -102,28 +131,38 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final shortRow = tester.getRect(find.byKey(const ValueKey('!short:localhost')));
-    final longRow = tester.getRect(find.byKey(const ValueKey('!long:localhost')));
+    final shortRow = tester.getRect(
+      find.byKey(const ValueKey('!short:localhost')),
+    );
+    final longRow = tester.getRect(
+      find.byKey(const ValueKey('!long:localhost')),
+    );
     final shortTime = tester.getRect(timeInRow('!short:localhost'));
     final longTime = tester.getRect(timeInRow('!long:localhost'));
 
     // ignore: avoid_print
-    print('WIDTHS shortRow=${shortRow.width.toStringAsFixed(1)} '
-        'longRow=${longRow.width.toStringAsFixed(1)} '
-        'viewport=${tester.getSize(find.byType(ListView)).width.toStringAsFixed(1)}');
+    print(
+      'WIDTHS shortRow=${shortRow.width.toStringAsFixed(1)} '
+      'longRow=${longRow.width.toStringAsFixed(1)} '
+      'viewport=${tester.getSize(find.byType(ListView)).width.toStringAsFixed(1)}',
+    );
     // ignore: avoid_print
-    print('EDGES shortTimeRight=${shortTime.right.toStringAsFixed(1)} '
-        'longTimeRight=${longTime.right.toStringAsFixed(1)}');
+    print(
+      'EDGES shortTimeRight=${shortTime.right.toStringAsFixed(1)} '
+      'longTimeRight=${longTime.right.toStringAsFixed(1)}',
+    );
 
     // The row the timestamp actually sits in: if it is narrower than the row it
     // lives in, the gap is inside the row and the flexible neighbour is what
     // moved the label.
     Rect rowOf(Finder time) => tester.getRect(
-          find.ancestor(of: time, matching: find.byType(Row)).first,
-        );
+      find.ancestor(of: time, matching: find.byType(Row)).first,
+    );
     // ignore: avoid_print
-    print('ROWS containing shortW=${rowOf(timeInRow('!short:localhost')).width.toStringAsFixed(1)} '
-        'longW=${rowOf(timeInRow('!long:localhost')).width.toStringAsFixed(1)}');
+    print(
+      'ROWS containing shortW=${rowOf(timeInRow('!short:localhost')).width.toStringAsFixed(1)} '
+      'longW=${rowOf(timeInRow('!long:localhost')).width.toStringAsFixed(1)}',
+    );
 
     // Every Row between the row and its timestamp, widest scope last. The
     // first one is the outermost, so the one that owns the Spacer is only
@@ -204,10 +243,12 @@ void main() {
     String textOf(String roomId) =>
         tester.widget<Text>(timeInRow(roomId)).data ?? '';
     // ignore: avoid_print
-    print('MATCHED short="${textOf('!short:localhost')}" '
-        'long="${textOf('!long:localhost')}" '
-        'shortCount=${timeInRow('!short:localhost').evaluate().length} '
-        'longCount=${timeInRow('!long:localhost').evaluate().length}');
+    print(
+      'MATCHED short="${textOf('!short:localhost')}" '
+      'long="${textOf('!long:localhost')}" '
+      'shortCount=${timeInRow('!short:localhost').evaluate().length} '
+      'longCount=${timeInRow('!long:localhost').evaluate().length}',
+    );
 
     // The measurement decides which half is wrong, and it is printed before
     // anything is asserted: a failing assert would hide the numbers that say
@@ -222,26 +263,43 @@ void main() {
     // vertical line — their widths may differ by locale, their neighbours may
     // differ by anything, but the column of times is a column.
     final badgedTime = tester.getRect(timeInRow('!badged:localhost'));
-    print('EDGES badgedTimeRight=${badgedTime.right.toStringAsFixed(1)} '
-        'short=${shortTime.right.toStringAsFixed(1)} '
-        'long=${longTime.right.toStringAsFixed(1)}');
+    print(
+      'EDGES badgedTimeRight=${badgedTime.right.toStringAsFixed(1)} '
+      'short=${shortTime.right.toStringAsFixed(1)} '
+      'long=${longTime.right.toStringAsFixed(1)}',
+    );
 
-    expect(tester.getRect(timeInRow('!invited:localhost')).right,
-        closeTo(shortTime.right, 0.5),
-        reason: 'an invite row is the same title row on a different branch and '
-            'must land on the same timestamp edge');
-    expect(timeInRow('!silent:localhost'), findsNothing,
-        reason: 'a row with no last event has no timestamp — this is why a '
-            'measurement that walks rows looking for time labels sees fewer '
-            'labels than rows, and must not read the gap as misalignment');
+    expect(
+      tester.getRect(timeInRow('!invited:localhost')).right,
+      closeTo(shortTime.right, 0.5),
+      reason:
+          'an invite row is the same title row on a different branch and '
+          'must land on the same timestamp edge',
+    );
+    expect(
+      timeInRow('!silent:localhost'),
+      findsNothing,
+      reason:
+          'a row with no last event has no timestamp — this is why a '
+          'measurement that walks rows looking for time labels sees fewer '
+          'labels than rows, and must not read the gap as misalignment',
+    );
 
-    expect(badgedTime.right, closeTo(shortTime.right, 0.5),
-        reason: 'a row carrying badges must keep the same timestamp right '
-            'edge as a plain one — the badges sit between the name and the '
-            'time, which is the only thing that could push it left');
+    expect(
+      badgedTime.right,
+      closeTo(shortTime.right, 0.5),
+      reason:
+          'a row carrying badges must keep the same timestamp right '
+          'edge as a plain one — the badges sit between the name and the '
+          'time, which is the only thing that could push it left',
+    );
 
-    expect(shortTime.right, closeTo(longTime.right, 0.5),
-        reason: 'timestamps must share one right edge: '
-            'short=${shortTime.right} long=${longTime.right}');
+    expect(
+      shortTime.right,
+      closeTo(longTime.right, 0.5),
+      reason:
+          'timestamps must share one right edge: '
+          'short=${shortTime.right} long=${longTime.right}',
+    );
   });
 }

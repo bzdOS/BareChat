@@ -142,215 +142,219 @@ class DevVmService {
       );
     });
 
-    developer.registerExtension(
-      'ext.barechat.semantics',
-      (method, params) async {
-        final nodes = <Map<String, Object?>>[];
-        // `inherited` accumulates the transforms of every ancestor. It has to
-        // be threaded through the walk because SemanticsNode.transform is
-        // PARENT-relative and SemanticsNode has no getTransformTo() -- there is
-        // no way to ask a node for its global position after the fact.
-        // depth + parentId make the flat list reconstructable into a tree.
-        // Without them a snapshot cannot answer any question about STRUCTURE --
-        // sibling grouping, nesting, or "five hint lines in a row" -- only
-        // questions about individual nodes.
-        void visit(SemanticsNode node, Matrix4 inherited, int depth, int? parentId) {
-          final global = node.transform == null
-              ? inherited
-              : (inherited.clone()..multiply(node.transform!));
-          final data = node.getSemanticsData();
-          final label = data.attributedLabel.string;
-          final value = data.attributedValue.string;
-          // SemanticsData.tooltip is a separate accessible name from label and
-          // screen readers announce it, so omitting it makes every tooltip-only
-          // control look unlabeled.
-          final tooltip = data.tooltip;
-          // `node.transform` is the transform relative to this node's PARENT,
-          // not to the root, so applying it alone gives a rect in the parent's
-          // coordinate space -- which is why an earlier version reported many
-          // nodes anchored at [0,0] with correct width/height and wrong
-          // position. `getTransformTo(null)` accumulates the whole ancestor
-          // chain, which is what a global rect actually requires.
-          final rect = MatrixUtils.transformRect(global, node.rect);
-          // Deliberately NOT filtered on having a label. An earlier version
-          // required `label.isNotEmpty || value.isNotEmpty`, which silently
-          // dropped every unlabeled node from the dump -- so a screen whose
-          // controls have no labels looked like a screen with no controls, and
-          // the instrument built to FIND missing labels was hiding exactly
-          // them. A UX pass on 2026-08-27 reported ~20 toolbar buttons as
-          // "absent from the semantics tree" because of this. An actionable
-          // node with no label is the single most useful thing this dump can
-          // report, so it is now included and flagged.
-          final actionable = data.actions != 0;
-          // Three distinct states, and collapsing them loses the useful
-          // distinction: a label is findable AND announced; a tooltip alone is
-          // announced but NOT findable by label (so automation fails while a
-          // screen-reader user is fine); neither is a real accessibility defect.
-          final named = label.isNotEmpty || tooltip.isNotEmpty;
-          if (!rect.isEmpty && (named || value.isNotEmpty || actionable)) {
-            nodes.add({
-              'id': node.id,
-              'depth': depth,
-              'parent': ?parentId,
-              // Only the flags the static checks actually need, named
-              // explicitly rather than dumped wholesale: `hasFlag` is
-              // deprecated in favour of `flagsCollection`, whose fields are
-              // named rather than enumerable. These are what keep a check from
-              // crying wolf -- an empty label on a TEXT FIELD is legitimate, on
-              // a BUTTON it is a defect, and a HIDDEN node should not be judged
-              // at all.
-              'flags': <String>[
-                if (data.flagsCollection.isButton) 'button',
-                if (data.flagsCollection.isTextField) 'textField',
-                if (data.flagsCollection.isHeader) 'header',
-                if (data.flagsCollection.isImage) 'image',
-                if (data.flagsCollection.isLink) 'link',
-                if (data.flagsCollection.isHidden) 'hidden',
-                if (data.flagsCollection.isObscured) 'obscured',
-                if (data.flagsCollection.isReadOnly) 'readOnly',
-                if (data.flagsCollection.isMultiline) 'multiline',
-                if (data.flagsCollection.isSlider) 'slider',
-              ],
-              'label': label,
-              if (tooltip.isNotEmpty) 'tooltip': tooltip,
-              if (label.isEmpty && tooltip.isNotEmpty && actionable)
-                'TOOLTIP_ONLY_NOT_FINDABLE_BY_LABEL': true,
-              if (!named && actionable) 'UNLABELED_ACTIONABLE': true,
-              if (value.isNotEmpty) 'value': value,
-              'rect': [rect.left, rect.top, rect.right, rect.bottom],
-              'actions': data.actions == 0
-                  ? <String>[]
-                  : SemanticsAction.values
+    developer.registerExtension('ext.barechat.semantics', (
+      method,
+      params,
+    ) async {
+      final nodes = <Map<String, Object?>>[];
+      // `inherited` accumulates the transforms of every ancestor. It has to
+      // be threaded through the walk because SemanticsNode.transform is
+      // PARENT-relative and SemanticsNode has no getTransformTo() -- there is
+      // no way to ask a node for its global position after the fact.
+      // depth + parentId make the flat list reconstructable into a tree.
+      // Without them a snapshot cannot answer any question about STRUCTURE --
+      // sibling grouping, nesting, or "five hint lines in a row" -- only
+      // questions about individual nodes.
+      void visit(
+        SemanticsNode node,
+        Matrix4 inherited,
+        int depth,
+        int? parentId,
+      ) {
+        final global = node.transform == null
+            ? inherited
+            : (inherited.clone()..multiply(node.transform!));
+        final data = node.getSemanticsData();
+        final label = data.attributedLabel.string;
+        final value = data.attributedValue.string;
+        // SemanticsData.tooltip is a separate accessible name from label and
+        // screen readers announce it, so omitting it makes every tooltip-only
+        // control look unlabeled.
+        final tooltip = data.tooltip;
+        // `node.transform` is the transform relative to this node's PARENT,
+        // not to the root, so applying it alone gives a rect in the parent's
+        // coordinate space -- which is why an earlier version reported many
+        // nodes anchored at [0,0] with correct width/height and wrong
+        // position. `getTransformTo(null)` accumulates the whole ancestor
+        // chain, which is what a global rect actually requires.
+        final rect = MatrixUtils.transformRect(global, node.rect);
+        // Deliberately NOT filtered on having a label. An earlier version
+        // required `label.isNotEmpty || value.isNotEmpty`, which silently
+        // dropped every unlabeled node from the dump -- so a screen whose
+        // controls have no labels looked like a screen with no controls, and
+        // the instrument built to FIND missing labels was hiding exactly
+        // them. A UX pass on 2026-08-27 reported ~20 toolbar buttons as
+        // "absent from the semantics tree" because of this. An actionable
+        // node with no label is the single most useful thing this dump can
+        // report, so it is now included and flagged.
+        final actionable = data.actions != 0;
+        // Three distinct states, and collapsing them loses the useful
+        // distinction: a label is findable AND announced; a tooltip alone is
+        // announced but NOT findable by label (so automation fails while a
+        // screen-reader user is fine); neither is a real accessibility defect.
+        final named = label.isNotEmpty || tooltip.isNotEmpty;
+        if (!rect.isEmpty && (named || value.isNotEmpty || actionable)) {
+          nodes.add({
+            'id': node.id,
+            'depth': depth,
+            'parent': ?parentId,
+            // Only the flags the static checks actually need, named
+            // explicitly rather than dumped wholesale: `hasFlag` is
+            // deprecated in favour of `flagsCollection`, whose fields are
+            // named rather than enumerable. These are what keep a check from
+            // crying wolf -- an empty label on a TEXT FIELD is legitimate, on
+            // a BUTTON it is a defect, and a HIDDEN node should not be judged
+            // at all.
+            'flags': <String>[
+              if (data.flagsCollection.isButton) 'button',
+              if (data.flagsCollection.isTextField) 'textField',
+              if (data.flagsCollection.isHeader) 'header',
+              if (data.flagsCollection.isImage) 'image',
+              if (data.flagsCollection.isLink) 'link',
+              if (data.flagsCollection.isHidden) 'hidden',
+              if (data.flagsCollection.isObscured) 'obscured',
+              if (data.flagsCollection.isReadOnly) 'readOnly',
+              if (data.flagsCollection.isMultiline) 'multiline',
+              if (data.flagsCollection.isSlider) 'slider',
+            ],
+            'label': label,
+            if (tooltip.isNotEmpty) 'tooltip': tooltip,
+            if (label.isEmpty && tooltip.isNotEmpty && actionable)
+              'TOOLTIP_ONLY_NOT_FINDABLE_BY_LABEL': true,
+            if (!named && actionable) 'UNLABELED_ACTIONABLE': true,
+            if (value.isNotEmpty) 'value': value,
+            'rect': [rect.left, rect.top, rect.right, rect.bottom],
+            'actions': data.actions == 0
+                ? <String>[]
+                : SemanticsAction.values
                       .where(data.hasAction)
                       .map((a) => a.name)
                       .toList(),
-            });
-          }
-          node.visitChildren((child) {
-            visit(child, global, depth + 1, node.id);
-            return true;
           });
         }
+        node.visitChildren((child) {
+          visit(child, global, depth + 1, node.id);
+          return true;
+        });
+      }
 
-        final root =
-            _primarySemanticsOwner()?.rootSemanticsNode;
-        if (root != null) visit(root, Matrix4.identity(), 0, null);
-        // Window size is part of the measurement: every geometric finding a
-        // snapshot yields (tap target under 48dp, off-screen text, overlapping
-        // rects) is a function of it, so snapshots taken at different sizes are
-        // not comparable.
-        //
-        // Read off the same view whose semantics tree was just walked, so size
-        // and rects cannot come from different windows. From flutterView rather
-        // than RenderView.size, which is only valid after layout.
-        final views = RendererBinding.instance.renderViews;
-        final fv = views.isEmpty ? null : views.first.flutterView;
-        final dpr = fv?.devicePixelRatio;
-        final logical = fv == null || dpr == null || dpr == 0
-            ? null
-            : fv.physicalSize / dpr;
-        return developer.ServiceExtensionResponse.result(
-          jsonEncode({
-            'buildId': DevCtl.instance.snapshot()['buildId'],
-            'windowW': ?logical?.width,
-            'windowH': ?logical?.height,
-            'devicePixelRatio': ?dpr,
-            'nodes': nodes,
-          }),
+      final root = _primarySemanticsOwner()?.rootSemanticsNode;
+      if (root != null) visit(root, Matrix4.identity(), 0, null);
+      // Window size is part of the measurement: every geometric finding a
+      // snapshot yields (tap target under 48dp, off-screen text, overlapping
+      // rects) is a function of it, so snapshots taken at different sizes are
+      // not comparable.
+      //
+      // Read off the same view whose semantics tree was just walked, so size
+      // and rects cannot come from different windows. From flutterView rather
+      // than RenderView.size, which is only valid after layout.
+      final views = RendererBinding.instance.renderViews;
+      final fv = views.isEmpty ? null : views.first.flutterView;
+      final dpr = fv?.devicePixelRatio;
+      final logical = fv == null || dpr == null || dpr == 0
+          ? null
+          : fv.physicalSize / dpr;
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
+          'buildId': DevCtl.instance.snapshot()['buildId'],
+          'windowW': ?logical?.width,
+          'windowH': ?logical?.height,
+          'devicePixelRatio': ?dpr,
+          'nodes': nodes,
+        }),
+      );
+    });
+
+    developer.registerExtension('ext.barechat.activate', (
+      method,
+      params,
+    ) async {
+      final pattern = (params['label'] ?? '').toLowerCase();
+      if (pattern.isEmpty) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({'error': 'missing required param "label"'}),
         );
-      },
-    );
-
-    developer.registerExtension(
-      'ext.barechat.activate',
-      (method, params) async {
-        final pattern = (params['label'] ?? '').toLowerCase();
-        if (pattern.isEmpty) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.invalidParams,
-            jsonEncode({'error': 'missing required param "label"'}),
-          );
-        }
-        final owner = _primarySemanticsOwner();
-        final root = owner?.rootSemanticsNode;
-        if (owner == null || root == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({'error': 'no semantics tree available'}),
-          );
-        }
-        final matches = <SemanticsNode>[];
-        void visit(SemanticsNode node) {
-          final data = node.getSemanticsData();
-          if (data.attributedLabel.string.toLowerCase().contains(pattern)) {
-            matches.add(node);
-          }
-          node.visitChildren((child) {
-            visit(child);
-            return true;
-          });
-        }
-
-        visit(root);
-        if (matches.isEmpty) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({'error': 'no semantics node matches "$pattern"'}),
-          );
-        }
-        // Prefer a node that can actually be activated over one that merely
-        // contains the matching text (e.g. a caption like "Try matrix.org to
-        // explore." also matches the pattern "matrix.org" and, being a
-        // one-line label, can even be *smaller* than the button it is
-        // captioning -- discovered while building this against BareChat's
-        // own login screen). Among nodes with an action, smallest area wins,
-        // same rule devctl.py's Android `tap` already uses: a substring also
-        // matches an ancestor spanning the whole screen, and acting on that
-        // hits the wrong control.
-        SemanticsAction? actionFor(SemanticsNode n) {
-          final d = n.getSemanticsData();
-          if (d.hasAction(SemanticsAction.tap)) return SemanticsAction.tap;
-          if (d.hasAction(SemanticsAction.longPress)) {
-            return SemanticsAction.longPress;
-          }
-          return null;
-        }
-
-        double area(SemanticsNode n) {
-          final r = n.transform == null
-              ? n.rect
-              : MatrixUtils.transformRect(n.transform!, n.rect);
-          return r.width * r.height;
-        }
-
-        final actionable = matches.where((n) => actionFor(n) != null).toList()
-          ..sort((a, b) => area(a).compareTo(area(b)));
-        final node = actionable.isNotEmpty
-            ? actionable.first
-            : (matches.toList()..sort((a, b) => area(a).compareTo(area(b))))
-                .first;
+      }
+      final owner = _primarySemanticsOwner();
+      final root = owner?.rootSemanticsNode;
+      if (owner == null || root == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({'error': 'no semantics tree available'}),
+        );
+      }
+      final matches = <SemanticsNode>[];
+      void visit(SemanticsNode node) {
         final data = node.getSemanticsData();
-        final action = actionFor(node);
-        if (action == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({
-              'error':
-                  'matched "${data.attributedLabel.string}" but it exposes '
-                      'no tap/longPress action',
-            }),
-          );
+        if (data.attributedLabel.string.toLowerCase().contains(pattern)) {
+          matches.add(node);
         }
-        owner.performAction(node.id, action);
-        return developer.ServiceExtensionResponse.result(
+        node.visitChildren((child) {
+          visit(child);
+          return true;
+        });
+      }
+
+      visit(root);
+      if (matches.isEmpty) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({'error': 'no semantics node matches "$pattern"'}),
+        );
+      }
+      // Prefer a node that can actually be activated over one that merely
+      // contains the matching text (e.g. a caption like "Try matrix.org to
+      // explore." also matches the pattern "matrix.org" and, being a
+      // one-line label, can even be *smaller* than the button it is
+      // captioning -- discovered while building this against BareChat's
+      // own login screen). Among nodes with an action, smallest area wins,
+      // same rule devctl.py's Android `tap` already uses: a substring also
+      // matches an ancestor spanning the whole screen, and acting on that
+      // hits the wrong control.
+      SemanticsAction? actionFor(SemanticsNode n) {
+        final d = n.getSemanticsData();
+        if (d.hasAction(SemanticsAction.tap)) return SemanticsAction.tap;
+        if (d.hasAction(SemanticsAction.longPress)) {
+          return SemanticsAction.longPress;
+        }
+        return null;
+      }
+
+      double area(SemanticsNode n) {
+        final r = n.transform == null
+            ? n.rect
+            : MatrixUtils.transformRect(n.transform!, n.rect);
+        return r.width * r.height;
+      }
+
+      final actionable = matches.where((n) => actionFor(n) != null).toList()
+        ..sort((a, b) => area(a).compareTo(area(b)));
+      final node = actionable.isNotEmpty
+          ? actionable.first
+          : (matches.toList()..sort((a, b) => area(a).compareTo(area(b))))
+                .first;
+      final data = node.getSemanticsData();
+      final action = actionFor(node);
+      if (action == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
           jsonEncode({
-            'activated': data.attributedLabel.string,
-            'action': action.name,
-            'buildId': DevCtl.instance.snapshot()['buildId'],
+            'error':
+                'matched "${data.attributedLabel.string}" but it exposes '
+                'no tap/longPress action',
           }),
         );
-      },
-    );
+      }
+      owner.performAction(node.id, action);
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
+          'activated': data.attributedLabel.string,
+          'action': action.name,
+          'buildId': DevCtl.instance.snapshot()['buildId'],
+        }),
+      );
+    });
 
     developer.registerExtension('ext.barechat.scroll', (method, params) async {
       final rawId = params['id'] ?? '';
@@ -358,9 +362,12 @@ class DevVmService {
       if (id == null) {
         return developer.ServiceExtensionResponse.error(
           developer.ServiceExtensionResponse.invalidParams,
-          jsonEncode({'error': 'missing/invalid required param "id" (integer '
-              'semantics node id, from ext.barechat.semantics or a captured '
-              'snapshot)'}),
+          jsonEncode({
+            'error':
+                'missing/invalid required param "id" (integer '
+                'semantics node id, from ext.barechat.semantics or a captured '
+                'snapshot)',
+          }),
         );
       }
       // Deliberately the RAW SemanticsAction name ("scrollUp"/"scrollDown"),
@@ -395,10 +402,13 @@ class DevVmService {
       if (parsed == null) {
         return developer.ServiceExtensionResponse.error(
           developer.ServiceExtensionResponse.invalidParams,
-          jsonEncode({'error': 'param "action" must be one of scrollUp, '
-              'scrollDown, scrollLeft, scrollRight (the exact SemanticsAction '
-              'name, as shown in a snapshot\'s "actions" list) -- got '
-              '"$actionName"'}),
+          jsonEncode({
+            'error':
+                'param "action" must be one of scrollUp, '
+                'scrollDown, scrollLeft, scrollRight (the exact SemanticsAction '
+                'name, as shown in a snapshot\'s "actions" list) -- got '
+                '"$actionName"',
+          }),
         );
       }
       final action = parsed;
@@ -419,14 +429,18 @@ class DevVmService {
         // scrollable -- those need different fixes.
         return developer.ServiceExtensionResponse.error(
           developer.ServiceExtensionResponse.extensionError,
-          jsonEncode({'error': 'no semantics node with id $id in the current '
-              'tree (stale id from a previous capture, or it never existed)'}),
+          jsonEncode({
+            'error':
+                'no semantics node with id $id in the current '
+                'tree (stale id from a previous capture, or it never existed)',
+          }),
         );
       }
 
       final data = target.getSemanticsData();
       final label = data.attributedLabel.string;
-      final isScrollable = data.scrollPosition != null ||
+      final isScrollable =
+          data.scrollPosition != null ||
           data.scrollExtentMax != null ||
           data.scrollExtentMin != null;
 
@@ -441,26 +455,30 @@ class DevVmService {
         // results with a `scrolled: false` and a `reason`, never as a bare
         // "ok".
         if (isScrollable) {
-          return developer.ServiceExtensionResponse.result(jsonEncode({
-            'scrolled': false,
-            'reason': 'atExtent',
-            'id': id,
-            'label': label,
-            'action': action.name,
-            'scrollPosition': data.scrollPosition,
-            'scrollExtentMin': data.scrollExtentMin,
-            'scrollExtentMax': data.scrollExtentMax,
-            'message': 'node $id ("$label") does not currently offer '
-                '${action.name} (position=${data.scrollPosition}, '
-                'min=${data.scrollExtentMin}, max=${data.scrollExtentMax}); '
-                'it is scrollable but already at that extent, or the other '
-                'direction is the one that has content',
-          }));
+          return developer.ServiceExtensionResponse.result(
+            jsonEncode({
+              'scrolled': false,
+              'reason': 'atExtent',
+              'id': id,
+              'label': label,
+              'action': action.name,
+              'scrollPosition': data.scrollPosition,
+              'scrollExtentMin': data.scrollExtentMin,
+              'scrollExtentMax': data.scrollExtentMax,
+              'message':
+                  'node $id ("$label") does not currently offer '
+                  '${action.name} (position=${data.scrollPosition}, '
+                  'min=${data.scrollExtentMin}, max=${data.scrollExtentMax}); '
+                  'it is scrollable but already at that extent, or the other '
+                  'direction is the one that has content',
+            }),
+          );
         }
         return developer.ServiceExtensionResponse.error(
           developer.ServiceExtensionResponse.extensionError,
           jsonEncode({
-            'error': 'node $id ("$label") offers no ${action.name} action; '
+            'error':
+                'node $id ("$label") offers no ${action.name} action; '
                 'it is not a scrollable node (actions: '
                 '${data.actions == 0 ? 'none' : SemanticsAction.values.where(data.hasAction).map((a) => a.name).join(',')})',
           }),
@@ -484,16 +502,18 @@ class DevVmService {
       final afterPos = afterData?.scrollPosition;
       final moved = before != null && afterPos != null && afterPos != before;
 
-      return developer.ServiceExtensionResponse.result(jsonEncode({
-        'scrolled': moved,
-        'reason': moved ? 'moved' : 'noMovement',
-        'id': id,
-        'label': label,
-        'action': action.name,
-        'scrollPositionBefore': before,
-        'scrollPositionAfter': afterPos,
-        'buildId': DevCtl.instance.snapshot()['buildId'],
-      }));
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
+          'scrolled': moved,
+          'reason': moved ? 'moved' : 'noMovement',
+          'id': id,
+          'label': label,
+          'action': action.name,
+          'scrollPositionBefore': before,
+          'scrollPositionAfter': afterPos,
+          'buildId': DevCtl.instance.snapshot()['buildId'],
+        }),
+      );
     });
 
     // REQ-E2EE-026 is unrelated; this pair exists because a login field whose
@@ -504,164 +524,179 @@ class DevVmService {
     // (600x84). Both extensions below therefore address a node ONLY by the
     // exact id `ext.barechat.semantics` already reported, and take the exact
     // `SemanticsAction` name from that node's own `actions` list.
-    developer.registerExtension(
-      'ext.barechat.setText',
-      (method, params) async {
-        final id = int.tryParse(params['id'] ?? '');
-        if (id == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.invalidParams,
-            jsonEncode({'error': 'missing/invalid required param "id" '
+    developer.registerExtension('ext.barechat.setText', (method, params) async {
+      final id = int.tryParse(params['id'] ?? '');
+      if (id == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({
+            'error':
+                'missing/invalid required param "id" '
                 '(integer semantics node id, from ext.barechat.semantics or '
-                'a captured snapshot)'}),
-          );
-        }
-        final text = params['text'];
-        if (text is! String) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.invalidParams,
-            jsonEncode({'error': 'missing required param "text" (string)'}),
-          );
-        }
-        final owner = _primarySemanticsOwner();
-        final root = owner?.rootSemanticsNode;
-        if (owner == null || root == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({'error': 'no semantics tree available'}),
-          );
-        }
-        final target = _findById(root, id);
-        if (target == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({'error': 'no semantics node with id $id in the current '
+                'a captured snapshot)',
+          }),
+        );
+      }
+      final text = params['text'];
+      if (text is! String) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({'error': 'missing required param "text" (string)'}),
+        );
+      }
+      final owner = _primarySemanticsOwner();
+      final root = owner?.rootSemanticsNode;
+      if (owner == null || root == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({'error': 'no semantics tree available'}),
+        );
+      }
+      final target = _findById(root, id);
+      if (target == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({
+            'error':
+                'no semantics node with id $id in the current '
                 'tree (stale id from a previous capture, or it never '
-                'existed)'}),
-          );
-        }
-        final data = target.getSemanticsData();
-        final label = data.attributedLabel.string;
-        // A node that does not offer setText is a DIFFERENT failure from a
-        // node that does not exist, and they need different fixes -- so this
-        // is reported as an error carrying the node's actual action list,
-        // never as a silent no-op.
-        if (!data.hasAction(SemanticsAction.setText)) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({
-              'error': 'node $id ("$label") does not expose the setText '
-                  'action; it is not a text field',
-              'actions': SemanticsAction.values
-                  .where(data.hasAction)
-                  .map((a) => a.name)
-                  .toList(),
-            }),
-          );
-        }
-        owner.performAction(id, SemanticsAction.setText, text);
-        // performAction only ENQUEUES the insertion; the field's controller
-        // and its semantics value update once the framework processes it.
-        for (var i = 0; i < 3; i++) {
-          await WidgetsBinding.instance.endOfFrame;
-        }
-        return developer.ServiceExtensionResponse.result(jsonEncode({
+                'existed)',
+          }),
+        );
+      }
+      final data = target.getSemanticsData();
+      final label = data.attributedLabel.string;
+      // A node that does not offer setText is a DIFFERENT failure from a
+      // node that does not exist, and they need different fixes -- so this
+      // is reported as an error carrying the node's actual action list,
+      // never as a silent no-op.
+      if (!data.hasAction(SemanticsAction.setText)) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({
+            'error':
+                'node $id ("$label") does not expose the setText '
+                'action; it is not a text field',
+            'actions': SemanticsAction.values
+                .where(data.hasAction)
+                .map((a) => a.name)
+                .toList(),
+          }),
+        );
+      }
+      owner.performAction(id, SemanticsAction.setText, text);
+      // performAction only ENQUEUES the insertion; the field's controller
+      // and its semantics value update once the framework processes it.
+      for (var i = 0; i < 3; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
           'setText': text,
           'id': id,
           'label': label,
           'buildId': DevCtl.instance.snapshot()['buildId'],
-        }));
-      },
-    );
+        }),
+      );
+    });
 
-    developer.registerExtension(
-      'ext.barechat.tap',
-      (method, params) async {
-        final id = int.tryParse(params['id'] ?? '');
-        if (id == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.invalidParams,
-            jsonEncode({'error': 'missing/invalid required param "id" '
+    developer.registerExtension('ext.barechat.tap', (method, params) async {
+      final id = int.tryParse(params['id'] ?? '');
+      if (id == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({
+            'error':
+                'missing/invalid required param "id" '
                 '(integer semantics node id, from ext.barechat.semantics or '
-                'a captured snapshot)'}),
-          );
-        }
-        // Deliberately NOT defaulted. ext.barechat.scroll requires the exact
-        // action name for the same reason: silently substituting a default
-        // here would let a caller believe it performed the action it asked
-        // for when it performed something else.
-        final actionName = params['action'];
-        if (actionName is! String || actionName.isEmpty) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.invalidParams,
-            jsonEncode({'error': 'missing required param "action" -- the '
+                'a captured snapshot)',
+          }),
+        );
+      }
+      // Deliberately NOT defaulted. ext.barechat.scroll requires the exact
+      // action name for the same reason: silently substituting a default
+      // here would let a caller believe it performed the action it asked
+      // for when it performed something else.
+      final actionName = params['action'];
+      if (actionName is! String || actionName.isEmpty) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({
+            'error':
+                'missing required param "action" -- the '
                 'exact SemanticsAction name from that node\'s "actions" list '
-                '(e.g. "tap"); never guessed'}),
-          );
-        }
-        final owner = _primarySemanticsOwner();
-        final root = owner?.rootSemanticsNode;
-        if (owner == null || root == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({'error': 'no semantics tree available'}),
-          );
-        }
-        final target = _findById(root, id);
-        if (target == null) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({'error': 'no semantics node with id $id in the current '
+                '(e.g. "tap"); never guessed',
+          }),
+        );
+      }
+      final owner = _primarySemanticsOwner();
+      final root = owner?.rootSemanticsNode;
+      if (owner == null || root == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({'error': 'no semantics tree available'}),
+        );
+      }
+      final target = _findById(root, id);
+      if (target == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({
+            'error':
+                'no semantics node with id $id in the current '
                 'tree (stale id from a previous capture, or it never '
-                'existed)'}),
-          );
-        }
-        final data = target.getSemanticsData();
-        final label = data.attributedLabel.string;
-        final available = SemanticsAction.values
-            .where(data.hasAction)
-            .map((a) => a.name)
-            .toList();
-        final parsed = SemanticsAction.values
-            .where((a) => a.name == actionName)
-            .toList();
-        if (parsed.isEmpty) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.invalidParams,
-            jsonEncode({
-              'error': '"$actionName" is not a SemanticsAction name',
-              'validNames': SemanticsAction.values.map((a) => a.name).toList(),
-            }),
-          );
-        }
-        final action = parsed.first;
-        // Same distinctness as setText: "the node does not offer this action"
-        // is reported with the actions it DOES offer, so the caller can see
-        // the typo or the wrong node instead of getting silence.
-        if (!data.hasAction(action)) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            jsonEncode({
-              'error': 'node $id ("$label") does not offer the $actionName '
-                  'action; it offers: '
-                  '${available.isEmpty ? 'none' : available.join(',')}',
-              'actions': available,
-            }),
-          );
-        }
-        owner.performAction(id, action);
-        for (var i = 0; i < 3; i++) {
-          await WidgetsBinding.instance.endOfFrame;
-        }
-        return developer.ServiceExtensionResponse.result(jsonEncode({
+                'existed)',
+          }),
+        );
+      }
+      final data = target.getSemanticsData();
+      final label = data.attributedLabel.string;
+      final available = SemanticsAction.values
+          .where(data.hasAction)
+          .map((a) => a.name)
+          .toList();
+      final parsed = SemanticsAction.values
+          .where((a) => a.name == actionName)
+          .toList();
+      if (parsed.isEmpty) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({
+            'error': '"$actionName" is not a SemanticsAction name',
+            'validNames': SemanticsAction.values.map((a) => a.name).toList(),
+          }),
+        );
+      }
+      final action = parsed.first;
+      // Same distinctness as setText: "the node does not offer this action"
+      // is reported with the actions it DOES offer, so the caller can see
+      // the typo or the wrong node instead of getting silence.
+      if (!data.hasAction(action)) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({
+            'error':
+                'node $id ("$label") does not offer the $actionName '
+                'action; it offers: '
+                '${available.isEmpty ? 'none' : available.join(',')}',
+            'actions': available,
+          }),
+        );
+      }
+      owner.performAction(id, action);
+      for (var i = 0; i < 3; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
           'tapped': true,
           'id': id,
           'label': label,
           'action': action.name,
           'buildId': DevCtl.instance.snapshot()['buildId'],
-        }));
-      },
-    );
+        }),
+      );
+    });
 
     bcDebug('devctl', {
       'event': 'vmServiceExtensionsRegistered',

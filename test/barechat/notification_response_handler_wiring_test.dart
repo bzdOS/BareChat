@@ -83,9 +83,9 @@ class _FakeBackend implements MatrixBackend {
 }
 
 NotificationResponse _tapResponse(String roomId) => NotificationResponse(
-      notificationResponseType: NotificationResponseType.selectedNotification,
-      payload: roomId,
-    );
+  notificationResponseType: NotificationResponseType.selectedNotification,
+  payload: roomId,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -102,44 +102,57 @@ void main() {
       BareChatBackend().notificationResponseHandler = null;
     });
 
-    test('SyncUseCase stores exactly the callback it was constructed with '
-        '(the value BareChatBackend.init() passes as onNotificationResponse)', () {
-      String? seen;
-      void handler(NotificationResponse r) => seen = r.payload;
+    test(
+      'SyncUseCase stores exactly the callback it was constructed with '
+      '(the value BareChatBackend.init() passes as onNotificationResponse)',
+      () {
+        String? seen;
+        void handler(NotificationResponse r) => seen = r.payload;
 
-      final withHandler = SyncUseCase(_FakeBackend(), onNotificationResponse: handler);
-      expect(withHandler.debugOnNotificationResponse, same(handler));
-      withHandler.debugOnNotificationResponse!(_tapResponse('!x:localhost'));
-      expect(seen, '!x:localhost');
+        final withHandler = SyncUseCase(
+          _FakeBackend(),
+          onNotificationResponse: handler,
+        );
+        expect(withHandler.debugOnNotificationResponse, same(handler));
+        withHandler.debugOnNotificationResponse!(_tapResponse('!x:localhost'));
+        expect(seen, '!x:localhost');
 
-      // The default (no callback passed) — this is what every
-      // initNotifications() call used to do unconditionally, and still
-      // does in a genuinely-not-yet-registered state (e.g. the very first
-      // cold-start call, before any PushUseCase has ever run).
-      final withoutHandler = SyncUseCase(_FakeBackend());
-      expect(withoutHandler.debugOnNotificationResponse, isNull);
-    });
+        // The default (no callback passed) — this is what every
+        // initNotifications() call used to do unconditionally, and still
+        // does in a genuinely-not-yet-registered state (e.g. the very first
+        // cold-start call, before any PushUseCase has ever run).
+        final withoutHandler = SyncUseCase(_FakeBackend());
+        expect(withoutHandler.debugOnNotificationResponse, isNull);
+      },
+    );
 
-    test('PushUseCase.init() publishes its real handleNotificationResponse onto '
-        'BareChatBackend.notificationResponseHandler, not just its own local plugin '
-        'instance — this is what lets a *later* SyncUseCase construction see it', () async {
-      final backend = BareChatBackend();
-      final push = PushUseCase(backend);
-      String? tappedRoom;
-      push.onNotificationTap = (id, eventId) => tappedRoom = id;
+    test(
+      'PushUseCase.init() publishes its real handleNotificationResponse onto '
+      'BareChatBackend.notificationResponseHandler, not just its own local plugin '
+      'instance — this is what lets a *later* SyncUseCase construction see it',
+      () async {
+        final backend = BareChatBackend();
+        final push = PushUseCase(backend);
+        String? tappedRoom;
+        push.onNotificationTap = (id, eventId) => tappedRoom = id;
 
-      await push.init();
+        await push.init();
 
-      expect(backend.notificationResponseHandler, isNotNull,
-          reason: 'push.init() must publish the real handler for future '
-              'SyncUseCase(...) constructions (e.g. from an account switch) to pick up');
+        expect(
+          backend.notificationResponseHandler,
+          isNotNull,
+          reason:
+              'push.init() must publish the real handler for future '
+              'SyncUseCase(...) constructions (e.g. from an account switch) to pick up',
+        );
 
-      // Prove it is genuinely push's own dispatch (not a dummy/no-op) by
-      // invoking the published handler directly and observing the real
-      // effect, the same way a live plugin callback invocation would.
-      backend.notificationResponseHandler!(_tapResponse('!room:localhost'));
-      expect(tappedRoom, '!room:localhost');
-    });
+        // Prove it is genuinely push's own dispatch (not a dummy/no-op) by
+        // invoking the published handler directly and observing the real
+        // effect, the same way a live plugin callback invocation would.
+        backend.notificationResponseHandler!(_tapResponse('!room:localhost'));
+        expect(tappedRoom, '!room:localhost');
+      },
+    );
 
     test('REGRESSION: reproduces the exact reachable bug sequence end to end — '
         'cold-start initNotifications() with no callback, then push.init() registers '
@@ -155,11 +168,17 @@ void main() {
       // SyncUseCase with whatever notificationResponseHandler currently is.
       // Nothing has registered a real one yet at this point in a fresh
       // process.
-      final coldStartSync =
-          SyncUseCase(_FakeBackend(), onNotificationResponse: backend.notificationResponseHandler);
-      expect(coldStartSync.debugOnNotificationResponse, isNull,
-          reason: 'nothing has registered a real handler yet at cold start — matches '
-              'production behavior before any login/push.init() has happened');
+      final coldStartSync = SyncUseCase(
+        _FakeBackend(),
+        onNotificationResponse: backend.notificationResponseHandler,
+      );
+      expect(
+        coldStartSync.debugOnNotificationResponse,
+        isNull,
+        reason:
+            'nothing has registered a real handler yet at cold start — matches '
+            'production behavior before any login/push.init() has happened',
+      );
 
       // Step 2 — user logs in, chat_list mounts, push.init() runs. This is
       // the only place the real callback is ever known.
@@ -174,17 +193,25 @@ void main() {
       // (rather than via a real BareChatBackend().init(), which needs the
       // native library) using the exact same construction call
       // BareChatBackend.init() makes.
-      final postSwitchSync =
-          SyncUseCase(_FakeBackend(), onNotificationResponse: backend.notificationResponseHandler);
+      final postSwitchSync = SyncUseCase(
+        _FakeBackend(),
+        onNotificationResponse: backend.notificationResponseHandler,
+      );
 
-      expect(postSwitchSync.debugOnNotificationResponse, isNotNull,
-          reason: 'REQ-PLAT-034: an account switch must not silently null out the '
-              'already-registered reply/mark-read notification callback');
+      expect(
+        postSwitchSync.debugOnNotificationResponse,
+        isNotNull,
+        reason:
+            'REQ-PLAT-034: an account switch must not silently null out the '
+            'already-registered reply/mark-read notification callback',
+      );
 
       // And it must be the same real, working callback — not merely
       // non-null — proven by actually invoking it and observing the same
       // dispatch push.init() wired up in step 2.
-      postSwitchSync.debugOnNotificationResponse!(_tapResponse('!room2:localhost'));
+      postSwitchSync.debugOnNotificationResponse!(
+        _tapResponse('!room2:localhost'),
+      );
       expect(tappedRoom, '!room2:localhost');
     });
   });

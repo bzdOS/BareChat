@@ -103,10 +103,16 @@ void main() {
       expect(saved.endsWith('holiday_clip.mp4'), isTrue);
     });
 
-    test('falls back to the extensionHint when no suggested name is known', () async {
-      final saved = await saveLocalFileToDisk(source.path, extensionHint: '.mp4');
-      expect(File(saved).existsSync(), isTrue);
-      expect(saved.endsWith('.mp4'), isTrue);
-    });
+    test(
+      'falls back to the extensionHint when no suggested name is known',
+      () async {
+        final saved = await saveLocalFileToDisk(
+          source.path,
+          extensionHint: '.mp4',
+        );
+        expect(File(saved).existsSync(), isTrue);
+        expect(saved.endsWith('.mp4'), isTrue);
+      },
+    );
   });
 }

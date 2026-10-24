@@ -68,220 +68,268 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCSpacesRailShell(rail: rail, child: child),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCSpacesRailShell(rail: rail, child: child),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
   group('REQ-ROOM-043: /bc/directory carries the rail (BCRoomDirectory)', () {
-    testWidgets('rail shows alongside the real directory screen on a wide screen with the setting on', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCRoomDirectory(),
-        enabled: true,
-        size: const Size(1600, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail shows alongside the real directory screen on a wide screen with the setting on',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCRoomDirectory(),
+          enabled: true,
+          size: const Size(1600, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCRoomDirectory), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+        expect(find.byType(BCRoomDirectory), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('rail is absent on a narrow screen; the directory screen is unaffected', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCRoomDirectory(),
-        enabled: true,
-        size: const Size(900, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail is absent on a narrow screen; the directory screen is unaffected',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCRoomDirectory(),
+          enabled: true,
+          size: const Size(900, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsNothing);
-      expect(find.byType(BCRoomDirectory), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsNothing);
+        expect(find.byType(BCRoomDirectory), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('rail is absent when the setting is off, even on a wide screen', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCRoomDirectory(),
-        enabled: false,
-        size: const Size(1600, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail is absent when the setting is off, even on a wide screen',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCRoomDirectory(),
+          enabled: false,
+          size: const Size(1600, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsNothing);
-      expect(find.byType(BCRoomDirectory), findsOneWidget);
-    });
+        expect(find.byKey(const Key('rail-content')), findsNothing);
+        expect(find.byType(BCRoomDirectory), findsOneWidget);
+      },
+    );
 
-    testWidgets('the REAL rail (BCSpacesSidebar, no backend needed via its own rooms: seam) composes cleanly alongside the directory screen', (tester) async {
-      await AppState().setBool('spacesSidebar', true);
-      await AppState().setDouble('spacesSidebarWidth', BCSpacesRailShell.defaultRailWidth);
-      tester.view.physicalSize = const Size(1600, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'the REAL rail (BCSpacesSidebar, no backend needed via its own rooms: seam) composes cleanly alongside the directory screen',
+      (tester) async {
+        await AppState().setBool('spacesSidebar', true);
+        await AppState().setDouble(
+          'spacesSidebarWidth',
+          BCSpacesRailShell.defaultRailWidth,
+        );
+        tester.view.physicalSize = const Size(1600, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: BCSpacesRailShell(
-          // Real production BCSpacesSidebar, given an explicit empty room
-          // list via its own DI seam so it needs no live backend — proves
-          // the actual rail widget class (not a placeholder) mounts fine
-          // next to this screen, not just that the shell's own gate logic
-          // is sound.
-          rail: BCSpacesSidebar(rooms: []),
-          child: BCRoomDirectory(),
-        ),
-      ));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCSpacesRailShell(
+              // Real production BCSpacesSidebar, given an explicit empty room
+              // list via its own DI seam so it needs no live backend — proves
+              // the actual rail widget class (not a placeholder) mounts fine
+              // next to this screen, not just that the shell's own gate logic
+              // is sound.
+              rail: BCSpacesSidebar(rooms: []),
+              child: BCRoomDirectory(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(BCSpacesSidebar), findsOneWidget);
-      expect(find.text('No spaces yet'), findsOneWidget);
-      expect(find.byType(BCRoomDirectory), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byType(BCSpacesSidebar), findsOneWidget);
+        expect(find.text('No spaces yet'), findsOneWidget);
+        expect(find.byType(BCRoomDirectory), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCRoomDirectory(),
-        enabled: true,
-        size: Size(BCSpacesRailShell.wideBreakpoint, 900),
-        railWidth: BCSpacesRailShell.maxRailWidth,
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCRoomDirectory(),
+          enabled: true,
+          size: Size(BCSpacesRailShell.wideBreakpoint, 900),
+          railWidth: BCSpacesRailShell.maxRailWidth,
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(
-        tester.getSize(find.byKey(const Key('rail-content'))).width,
-        BCSpacesRailShell.maxRailWidth,
-      );
-      expect(find.byType(BCRoomDirectory), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+        expect(
+          tester.getSize(find.byKey(const Key('rail-content'))).width,
+          BCSpacesRailShell.maxRailWidth,
+        );
+        expect(find.byType(BCRoomDirectory), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group("REQ-ROOM-043: a room's /media route carries the rail (BCMediaLibrary)", () {
-    testWidgets('rail shows alongside the real media-library screen on a wide screen with the setting on', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
-        enabled: true,
-        size: const Size(1600, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail shows alongside the real media-library screen on a wide screen with the setting on',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
+          enabled: true,
+          size: const Size(1600, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCMediaLibrary), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+        expect(find.byType(BCMediaLibrary), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('rail is absent on a narrow screen; the media-library screen is unaffected', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
-        enabled: true,
-        size: const Size(900, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail is absent on a narrow screen; the media-library screen is unaffected',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
+          enabled: true,
+          size: const Size(900, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsNothing);
-      expect(find.byType(BCMediaLibrary), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsNothing);
+        expect(find.byType(BCMediaLibrary), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
-        enabled: true,
-        size: Size(BCSpacesRailShell.wideBreakpoint, 900),
-        railWidth: BCSpacesRailShell.maxRailWidth,
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCMediaLibrary(roomId: '!doesnotexist:localhost'),
+          enabled: true,
+          size: Size(BCSpacesRailShell.wideBreakpoint, 900),
+          railWidth: BCSpacesRailShell.maxRailWidth,
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCMediaLibrary), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+        expect(find.byType(BCMediaLibrary), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
-  group('REQ-ROOM-043: /bc/settings carries the rail (BCUserSettings, representative of the settings sub-tree)', () {
-    late MockMatrixBackend mock;
+  group(
+    'REQ-ROOM-043: /bc/settings carries the rail (BCUserSettings, representative of the settings sub-tree)',
+    () {
+      late MockMatrixBackend mock;
 
-    tearDown(BareChatBackend.resetBackend);
+      tearDown(BareChatBackend.resetBackend);
 
-    setUp(() {
-      mock = MockMatrixBackend();
-      mock.fakeLogin('alice', 'https://example.org');
-      when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Alice');
-      when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
-      when(() => mock.listCustomProfileFields()).thenAnswer((_) async => <Map<String, String>>[]);
-      BareChatBackend.injectTestBackend(mock);
-    });
+      setUp(() {
+        mock = MockMatrixBackend();
+        mock.fakeLogin('alice', 'https://example.org');
+        when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Alice');
+        when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
+        when(
+          () => mock.listCustomProfileFields(),
+        ).thenAnswer((_) async => <Map<String, String>>[]);
+        BareChatBackend.injectTestBackend(mock);
+      });
 
-    testWidgets('rail shows alongside the real settings screen on a wide screen with the setting on', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCUserSettings(),
-        enabled: true,
-        size: const Size(1600, 900),
-        rail: Container(key: const Key('rail-content')),
+      testWidgets(
+        'rail shows alongside the real settings screen on a wide screen with the setting on',
+        (tester) async {
+          await pumpRouted(
+            tester,
+            child: const BCUserSettings(),
+            enabled: true,
+            size: const Size(1600, 900),
+            rail: Container(key: const Key('rail-content')),
+          );
+
+          expect(find.byKey(const Key('rail-content')), findsOneWidget);
+          expect(find.byType(BCUserSettings), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
       );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCUserSettings), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+      testWidgets(
+        'rail is absent on a narrow screen; the settings screen is unaffected',
+        (tester) async {
+          await pumpRouted(
+            tester,
+            child: const BCUserSettings(),
+            enabled: true,
+            size: const Size(900, 900),
+            rail: Container(key: const Key('rail-content')),
+          );
 
-    testWidgets('rail is absent on a narrow screen; the settings screen is unaffected', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCUserSettings(),
-        enabled: true,
-        size: const Size(900, 900),
-        rail: Container(key: const Key('rail-content')),
+          expect(find.byKey(const Key('rail-content')), findsNothing);
+          expect(find.byType(BCUserSettings), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
       );
 
-      expect(find.byKey(const Key('rail-content')), findsNothing);
-      expect(find.byType(BCUserSettings), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+      testWidgets(
+        'rail is absent when the setting is off, even on a wide screen',
+        (tester) async {
+          await pumpRouted(
+            tester,
+            child: const BCUserSettings(),
+            enabled: false,
+            size: const Size(1600, 900),
+            rail: Container(key: const Key('rail-content')),
+          );
 
-    testWidgets('rail is absent when the setting is off, even on a wide screen', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCUserSettings(),
-        enabled: false,
-        size: const Size(1600, 900),
-        rail: Container(key: const Key('rail-content')),
+          expect(find.byKey(const Key('rail-content')), findsNothing);
+          expect(find.byType(BCUserSettings), findsOneWidget);
+        },
       );
 
-      expect(find.byKey(const Key('rail-content')), findsNothing);
-      expect(find.byType(BCUserSettings), findsOneWidget);
-    });
+      testWidgets(
+        'no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)',
+        (tester) async {
+          await pumpRouted(
+            tester,
+            child: const BCUserSettings(),
+            enabled: true,
+            size: Size(BCSpacesRailShell.wideBreakpoint, 900),
+            railWidth: BCSpacesRailShell.maxRailWidth,
+            rail: Container(key: const Key('rail-content')),
+          );
 
-    testWidgets('no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCUserSettings(),
-        enabled: true,
-        size: Size(BCSpacesRailShell.wideBreakpoint, 900),
-        railWidth: BCSpacesRailShell.maxRailWidth,
-        rail: Container(key: const Key('rail-content')),
+          expect(find.byKey(const Key('rail-content')), findsOneWidget);
+          expect(find.byType(BCUserSettings), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
       );
-
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCUserSettings), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  });
+    },
+  );
 
   // BCMediaSettings (/bc/settings/media) had NO widget-test coverage at all
   // before this pass — pumping it bare throws (its `_refreshCacheSize()`
@@ -304,47 +352,56 @@ void main() {
       BareChatBackend.injectTestBackend(mock);
     });
 
-    testWidgets('rail shows alongside the real media-settings screen on a wide screen with the setting on', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCMediaSettings(),
-        enabled: true,
-        size: const Size(1600, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail shows alongside the real media-settings screen on a wide screen with the setting on',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCMediaSettings(),
+          enabled: true,
+          size: const Size(1600, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCMediaSettings), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+        expect(find.byType(BCMediaSettings), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('rail is absent on a narrow screen; the media-settings screen is unaffected', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCMediaSettings(),
-        enabled: true,
-        size: const Size(900, 900),
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'rail is absent on a narrow screen; the media-settings screen is unaffected',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCMediaSettings(),
+          enabled: true,
+          size: const Size(900, 900),
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsNothing);
-      expect(find.byType(BCMediaSettings), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsNothing);
+        expect(find.byType(BCMediaSettings), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
-    testWidgets('no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)', (tester) async {
-      await pumpRouted(
-        tester,
-        child: const BCMediaSettings(),
-        enabled: true,
-        size: Size(BCSpacesRailShell.wideBreakpoint, 900),
-        railWidth: BCSpacesRailShell.maxRailWidth,
-        rail: Container(key: const Key('rail-content')),
-      );
+    testWidgets(
+      'no overflow at the worst-case leftover width (rail dragged to maxRailWidth, window at exactly wideBreakpoint)',
+      (tester) async {
+        await pumpRouted(
+          tester,
+          child: const BCMediaSettings(),
+          enabled: true,
+          size: Size(BCSpacesRailShell.wideBreakpoint, 900),
+          railWidth: BCSpacesRailShell.maxRailWidth,
+          rail: Container(key: const Key('rail-content')),
+        );
 
-      expect(find.byKey(const Key('rail-content')), findsOneWidget);
-      expect(find.byType(BCMediaSettings), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byKey(const Key('rail-content')), findsOneWidget);
+        expect(find.byType(BCMediaSettings), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -11,18 +11,20 @@ void main() {
   // covers: REQ-FIND-008
   testWidgets('offers one unified Photos & Videos entry, not separate '
       'Image/Video entries', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: BCMediaSheet(
-          onCamera: () {},
-          onMedia: () {},
-          onFile: () {},
-          onLocation: () {},
-          onLiveLocation: () {},
-          onGif: () {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BCMediaSheet(
+            onCamera: () {},
+            onMedia: () {},
+            onFile: () {},
+            onLocation: () {},
+            onLiveLocation: () {},
+            onGif: () {},
+          ),
         ),
       ),
-    ));
+    );
 
     expect(find.text('Photos & Videos'), findsOneWidget);
     expect(find.text('Image from Gallery'), findsNothing);
@@ -35,28 +37,34 @@ void main() {
     expect(find.text('GIF'), findsOneWidget);
   });
 
-  testWidgets('tapping Photos & Videos closes the sheet and calls onMedia', (tester) async {
+  testWidgets('tapping Photos & Videos closes the sheet and calls onMedia', (
+    tester,
+  ) async {
     var called = false;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(builder: (context) {
-          return ElevatedButton(
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (ctx) => BCMediaSheet(
-                onCamera: () {},
-                onMedia: () => called = true,
-                onFile: () {},
-                onLocation: () {},
-                onLiveLocation: () {},
-                onGif: () {},
-              ),
-            ),
-            child: const Text('open'),
-          );
-        }),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              return ElevatedButton(
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (ctx) => BCMediaSheet(
+                    onCamera: () {},
+                    onMedia: () => called = true,
+                    onFile: () {},
+                    onLocation: () {},
+                    onLiveLocation: () {},
+                    onGif: () {},
+                  ),
+                ),
+                child: const Text('open'),
+              );
+            },
+          ),
+        ),
       ),
-    ));
+    );
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
@@ -75,20 +83,24 @@ void main() {
   // real call site (chat_view.dart's _pickAndSendMedia).
   // covers: REQ-MISC-006
   group('REQ-MISC-006: location entry gated by showLocation', () {
-    testWidgets('Location entry is present when showLocation is true', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: BCMediaSheet(
-            onCamera: () {},
-            onMedia: () {},
-            onFile: () {},
-            onLocation: () {},
-            onLiveLocation: () {},
-            onGif: () {},
-            showLocation: true,
+    testWidgets('Location entry is present when showLocation is true', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BCMediaSheet(
+              onCamera: () {},
+              onMedia: () {},
+              onFile: () {},
+              onLocation: () {},
+              onLiveLocation: () {},
+              onGif: () {},
+              showLocation: true,
+            ),
           ),
         ),
-      ));
+      );
 
       expect(find.text('Location'), findsOneWidget);
       // REQ-CHAT-046: the live-share entry is gated by the exact same
@@ -97,20 +109,24 @@ void main() {
       expect(find.text('Live Location'), findsOneWidget);
     });
 
-    testWidgets('Location entry is absent when showLocation is false', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: BCMediaSheet(
-            onCamera: () {},
-            onMedia: () {},
-            onFile: () {},
-            onLocation: () {},
-            onLiveLocation: () {},
-            onGif: () {},
-            showLocation: false,
+    testWidgets('Location entry is absent when showLocation is false', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BCMediaSheet(
+              onCamera: () {},
+              onMedia: () {},
+              onFile: () {},
+              onLocation: () {},
+              onLiveLocation: () {},
+              onGif: () {},
+              showLocation: false,
+            ),
           ),
         ),
-      ));
+      );
 
       expect(find.text('Location'), findsNothing);
       expect(find.text('Live Location'), findsNothing);
@@ -121,27 +137,32 @@ void main() {
       expect(find.text('GIF'), findsOneWidget);
     });
 
-    testWidgets('tapping Live Location closes the sheet and calls onLiveLocation, not onLocation', (tester) async {
-      var liveCalled = false;
-      var oneShotCalled = false;
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: BCMediaSheet(
-            onCamera: () {},
-            onMedia: () {},
-            onFile: () {},
-            onLocation: () => oneShotCalled = true,
-            onLiveLocation: () => liveCalled = true,
-            onGif: () {},
+    testWidgets(
+      'tapping Live Location closes the sheet and calls onLiveLocation, not onLocation',
+      (tester) async {
+        var liveCalled = false;
+        var oneShotCalled = false;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: BCMediaSheet(
+                onCamera: () {},
+                onMedia: () {},
+                onFile: () {},
+                onLocation: () => oneShotCalled = true,
+                onLiveLocation: () => liveCalled = true,
+                onGif: () {},
+              ),
+            ),
           ),
-        ),
-      ));
+        );
 
-      await tester.tap(find.text('Live Location'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Live Location'));
+        await tester.pumpAndSettle();
 
-      expect(liveCalled, isTrue);
-      expect(oneShotCalled, isFalse);
-    });
+        expect(liveCalled, isTrue);
+        expect(oneShotCalled, isFalse);
+      },
+    );
   });
 }

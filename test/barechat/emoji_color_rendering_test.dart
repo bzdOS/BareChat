@@ -117,9 +117,7 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         final fontBytes = base64Decode(_notoColorEmojiRainbowSubset);
-        final byteData = ByteData.view(
-          Uint8List.fromList(fontBytes).buffer,
-        );
+        final byteData = ByteData.view(Uint8List.fromList(fontBytes).buffer);
         final loader = FontLoader('TestNotoColorEmojiRainbow')
           ..addFont(Future<ByteData>.value(byteData));
         await loader.load();

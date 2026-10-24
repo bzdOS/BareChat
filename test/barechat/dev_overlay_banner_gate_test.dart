@@ -51,59 +51,83 @@ void main() {
     // No dart-define in a test run, so the default is whatever a debug build
     // gets. Whatever it is, the listenable must agree with the bool — that is
     // what the first frame renders from.
-    expect(DevOverlay.listenable.value, DevOverlay.allowed,
-        reason: 'the two must not disagree before any platform answer');
+    expect(
+      DevOverlay.listenable.value,
+      DevOverlay.allowed,
+      reason: 'the two must not disagree before any platform answer',
+    );
   });
 
-  test('a platform answer of false reaches the gate AND notifies a listener',
-      () async {
-    answerPlatform(devOverlayAllowed: false);
-    final seen = <bool>[];
-    DevOverlay.listenable
-        .addListener(() => seen.add(DevOverlay.listenable.value));
+  test(
+    'a platform answer of false reaches the gate AND notifies a listener',
+    () async {
+      answerPlatform(devOverlayAllowed: false);
+      final seen = <bool>[];
+      DevOverlay.listenable.addListener(
+        () => seen.add(DevOverlay.listenable.value),
+      );
 
-    await DevOverlay.load();
+      await DevOverlay.load();
 
-    expect(DevOverlay.allowed, isFalse,
-        reason: 'the platform said so; the bool must say so too');
-    expect(seen, contains(false),
-        reason: 'a gate that only stores the answer cannot take the ribbon off '
+      expect(
+        DevOverlay.allowed,
+        isFalse,
+        reason: 'the platform said so; the bool must say so too',
+      );
+      expect(
+        seen,
+        contains(false),
+        reason:
+            'a gate that only stores the answer cannot take the ribbon off '
             'the screen — the widget that rendered it is already built. This '
-            'is the assertion the bug needed: $seen');
-  });
+            'is the assertion the bug needed: $seen',
+      );
+    },
+  );
 
-  test('a later answer of true turns the overlay back on, and says so',
-      () async {
-    // Starting from the default (on) this would be a no-op: a ValueNotifier
-    // notifies on CHANGE, and `true` is already the value. So the interesting
-    // direction is off-then-on, which is also the one a developer hits: they
-    // turned the overlay off, then need it back without a restart.
-    answerPlatform(devOverlayAllowed: false);
-    await DevOverlay.load();
-    expect(DevOverlay.allowed, isFalse);
+  test(
+    'a later answer of true turns the overlay back on, and says so',
+    () async {
+      // Starting from the default (on) this would be a no-op: a ValueNotifier
+      // notifies on CHANGE, and `true` is already the value. So the interesting
+      // direction is off-then-on, which is also the one a developer hits: they
+      // turned the overlay off, then need it back without a restart.
+      answerPlatform(devOverlayAllowed: false);
+      await DevOverlay.load();
+      expect(DevOverlay.allowed, isFalse);
 
-    answerPlatform(devOverlayAllowed: true);
-    final seen = <bool>[];
-    DevOverlay.listenable.addListener(() => seen.add(DevOverlay.listenable.value));
+      answerPlatform(devOverlayAllowed: true);
+      final seen = <bool>[];
+      DevOverlay.listenable.addListener(
+        () => seen.add(DevOverlay.listenable.value),
+      );
 
-    DevOverlay.resetForTest();
-    await DevOverlay.load();
+      DevOverlay.resetForTest();
+      await DevOverlay.load();
 
-    expect(DevOverlay.allowed, isTrue);
-    expect(seen, contains(true),
-        reason: 'turning the overlay back on must reach the tree too, or the '
-            'flag is a one-way door: $seen');
-  });
+      expect(DevOverlay.allowed, isTrue);
+      expect(
+        seen,
+        contains(true),
+        reason:
+            'turning the overlay back on must reach the tree too, or the '
+            'flag is a one-way door: $seen',
+      );
+    },
+  );
 
-  test('an unloadable platform falls back to the compile-time default', () async {
-    // No handler: the gate must land on [allowedByDefault] rather than keeping
-    // whatever a previous test left behind.
-    messenger.setMockMethodCallHandler(channel, null);
+  test(
+    'an unloadable platform falls back to the compile-time default',
+    () async {
+      // No handler: the gate must land on [allowedByDefault] rather than keeping
+      // whatever a previous test left behind.
+      messenger.setMockMethodCallHandler(channel, null);
 
-    await DevOverlay.load();
+      await DevOverlay.load();
 
-    expect(DevOverlay.allowed, DevOverlay.allowedByDefault);
-  });
+      expect(DevOverlay.allowed, DevOverlay.allowedByDefault);
+    },
+  );
 
   test('a channel that throws is reported, not swallowed', () async {
     // Falling back to the compile-time default is the right answer when the
@@ -123,12 +147,16 @@ void main() {
     await DevOverlay.load();
 
     debugPrint = realPrint;
-    expect(DevOverlay.allowed, DevOverlay.allowedByDefault,
-        reason: 'the fallback still has to happen');
+    expect(
+      DevOverlay.allowed,
+      DevOverlay.allowedByDefault,
+      reason: 'the fallback still has to happen',
+    );
     expect(
       logged.where((line) => line.contains('DevOverlay')).join('\n'),
       contains('CHANNEL_DEAD'),
-      reason: 'the swallowed exception has to name itself in the log, or the '
+      reason:
+          'the swallowed exception has to name itself in the log, or the '
           'next capture cannot say where the chain broke: $logged',
     );
   });
@@ -144,14 +172,16 @@ void main() {
     await DevOverlay.load();
 
     debugPrint = realPrint;
-    expect(logged.where((line) => line.contains('DevOverlay')).join('\n'),
-        contains('no platform implementation'),
-        reason: 'a build with no implementation at all is the common case on '
-            'the desktop test runs, and it used to be silent: $logged');
+    expect(
+      logged.where((line) => line.contains('DevOverlay')).join('\n'),
+      contains('no platform implementation'),
+      reason:
+          'a build with no implementation at all is the common case on '
+          'the desktop test runs, and it used to be silent: $logged',
+    );
   });
 
-  test('a silent channel is asked once more, and the flag arrives',
-      () async {
+  test('a silent channel is asked once more, and the flag arrives', () async {
     // The shape that loses a switch without a sound: the handler is not
     // registered yet, the call comes back with nothing, and nothing but code
     // reading the flag can tell that from the platform having said "off".
@@ -168,9 +198,13 @@ void main() {
     await DevOverlay.load();
 
     expect(calls, 2, reason: 'a silent answer is asked once more');
-    expect(DevOverlay.allowed, isFalse,
-        reason: 'and the flag that arrives on the second ask has to win over '
-            'the compile-time default');
+    expect(
+      DevOverlay.allowed,
+      isFalse,
+      reason:
+          'and the flag that arrives on the second ask has to win over '
+          'the compile-time default',
+    );
   });
 
   test('a flag that arrives as a string is still a flag', () async {
@@ -204,43 +238,62 @@ void main() {
     await DevOverlay.load();
 
     debugPrint = realPrint;
-    expect(DevOverlay.allowed, DevOverlay.allowedByDefault,
-        reason: 'the fallback still happens');
-    expect(logged.join('\n'), contains('int:7'),
-        reason: 'the value and its type have to be in the log: an unreadable '
-            'answer is otherwise indistinguishable from no answer');
+    expect(
+      DevOverlay.allowed,
+      DevOverlay.allowedByDefault,
+      reason: 'the fallback still happens',
+    );
+    expect(
+      logged.join('\n'),
+      contains('int:7'),
+      reason:
+          'the value and its type have to be in the log: an unreadable '
+          'answer is otherwise indistinguishable from no answer',
+    );
   });
 
-  test('a platform that never answers does not hold the app forever', () async {
-    // The other silence. Bounded, and it says it happened.
-    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
-      return Completer<dynamic>().future; // never completes
-    });
-    final logged = <String>[];
-    final realPrint = debugPrint;
-    debugPrint = (String? message, {int? wrapWidth}) =>
-        logged.add(message ?? '');
-    addTearDown(() => debugPrint = realPrint);
+  test(
+    'a platform that never answers does not hold the app forever',
+    () async {
+      // The other silence. Bounded, and it says it happened.
+      messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+        return Completer<dynamic>().future; // never completes
+      });
+      final logged = <String>[];
+      final realPrint = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) =>
+          logged.add(message ?? '');
+      addTearDown(() => debugPrint = realPrint);
 
-    await DevOverlay.load();
+      await DevOverlay.load();
 
-    debugPrint = realPrint;
-    expect(DevOverlay.allowed, DevOverlay.allowedByDefault);
-    expect(logged.join('\n'), contains('did not answer within'),
-        reason: 'a frame rendered while this await hangs looks exactly like a '
-            'frame rendered from "off": $logged');
-  }, timeout: const Timeout(Duration(seconds: 20)));
+      debugPrint = realPrint;
+      expect(DevOverlay.allowed, DevOverlay.allowedByDefault);
+      expect(
+        logged.join('\n'),
+        contains('did not answer within'),
+        reason:
+            'a frame rendered while this await hangs looks exactly like a '
+            'frame rendered from "off": $logged',
+      );
+    },
+    timeout: const Timeout(Duration(seconds: 20)),
+  );
 
-  test('the release build keeps the gate off whatever the platform answers',
-      () async {
-    // The pinning that matters most: a shipped build cannot be talked into
-    // showing a developer ribbon. This test can only state the intent on the
-    // Dart side, so it asserts the constant that governs non-Android builds.
-    expect(
+  test(
+    'the release build keeps the gate off whatever the platform answers',
+    () async {
+      // The pinning that matters most: a shipped build cannot be talked into
+      // showing a developer ribbon. This test can only state the intent on the
+      // Dart side, so it asserts the constant that governs non-Android builds.
+      expect(
         const String.fromEnvironment(kDevOverlayDefine, defaultValue: 'unset'),
         'unset',
-        reason: 'with no dart-define the constant is unset, which '
+        reason:
+            'with no dart-define the constant is unset, which '
             'allowedByDefault resolves against the build type — a release '
-            'build must never see the ribbon');
-  });
+            'build must never see the ribbon',
+      );
+    },
+  );
 }

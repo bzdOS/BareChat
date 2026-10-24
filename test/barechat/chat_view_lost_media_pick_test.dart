@@ -29,15 +29,73 @@ import 'package:record_platform_interface/record_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final _tinyPng = Uint8List.fromList([
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
-  0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-  0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
-  0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-  0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-  0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
-  0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 /// Stands in for image_picker_android's own on-disk cache: `getLostData()`
@@ -46,7 +104,10 @@ final _tinyPng = Uint8List.fromList([
 /// [mediaFiles] (a stand-in for a normal, in-process pick) so the same fake
 /// covers both the recovery path and an ordinary "Photos & Videos" pick.
 class _FakeLostDataImagePickerPlatform extends ImagePickerPlatform {
-  _FakeLostDataImagePickerPlatform({required this.response, this.mediaFiles = const []});
+  _FakeLostDataImagePickerPlatform({
+    required this.response,
+    this.mediaFiles = const [],
+  });
   final LostDataResponse response;
   final List<XFile> mediaFiles;
 
@@ -54,7 +115,8 @@ class _FakeLostDataImagePickerPlatform extends ImagePickerPlatform {
   Future<LostDataResponse> getLostData() async => response;
 
   @override
-  Future<List<XFile>> getMedia({required MediaOptions options}) async => mediaFiles;
+  Future<List<XFile>> getMedia({required MediaOptions options}) async =>
+      mediaFiles;
 }
 
 /// Same reasoning as chat_view_camera_test.dart's own copy of this class:
@@ -99,7 +161,9 @@ void main() {
   Future<void> pumpUntilStaged(WidgetTester tester) async {
     final deadline = DateTime.now().add(const Duration(seconds: 5));
     while (DateTime.now().isBefore(deadline)) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
       await tester.pump();
       if (find.byType(BCPendingAttachmentBar).evaluate().isNotEmpty) break;
     }
@@ -121,7 +185,8 @@ void main() {
     testWidgets(
       'a pick reported lost by getLostData() is staged automatically, with no tap',
       (tester) async {
-        final file = File('${tmpDir.path}/recovered.png')..writeAsBytesSync(_tinyPng);
+        final file = File('${tmpDir.path}/recovered.png')
+          ..writeAsBytesSync(_tinyPng);
         ImagePickerPlatform.instance = _FakeLostDataImagePickerPlatform(
           response: LostDataResponse(
             files: [XFile(file.path, mimeType: 'image/png')],
@@ -133,11 +198,13 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCChatView(roomId: '!doesnotexist:localhost'),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCChatView(roomId: '!doesnotexist:localhost'),
+          ),
+        );
         await tester.pump(); // let L10n's deferred load resolve
         await tester.pump(const Duration(milliseconds: 500));
         drainKnownUnrelatedError(tester);
@@ -163,11 +230,13 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCChatView(roomId: '!doesnotexist:localhost'),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCChatView(roomId: '!doesnotexist:localhost'),
+          ),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         drainKnownUnrelatedError(tester);
@@ -180,7 +249,8 @@ void main() {
       'a normal (not lost) pickMultipleMedia() pick still stages correctly '
       '(_stagePickedMedia refactor did not change ordinary behavior)',
       (tester) async {
-        final file = File('${tmpDir.path}/recovered.png')..writeAsBytesSync(_tinyPng);
+        final file = File('${tmpDir.path}/recovered.png')
+          ..writeAsBytesSync(_tinyPng);
         ImagePickerPlatform.instance = _FakeLostDataImagePickerPlatform(
           response: LostDataResponse.empty(),
           mediaFiles: [XFile(file.path, mimeType: 'image/png')],
@@ -190,11 +260,13 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
-        await tester.pumpWidget(MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const BCChatView(roomId: '!doesnotexist:localhost'),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCChatView(roomId: '!doesnotexist:localhost'),
+          ),
+        );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         drainKnownUnrelatedError(tester);
@@ -208,7 +280,10 @@ void main() {
         await tester.tap(attach);
         await tester.pump(const Duration(milliseconds: 300));
         final photosTile = tester.widget<ListTile>(
-          find.ancestor(of: find.text('Photos & Videos'), matching: find.byType(ListTile)),
+          find.ancestor(
+            of: find.text('Photos & Videos'),
+            matching: find.byType(ListTile),
+          ),
         );
         photosTile.onTap!();
         await pumpUntilStaged(tester);

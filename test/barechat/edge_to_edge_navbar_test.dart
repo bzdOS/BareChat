@@ -33,39 +33,45 @@ void main() {
   });
 
   group('EdgeToEdgeNavBar', () {
-    test('setting off: never touches the platform channel at all, on any '
-        'platform (purely additive — regression guard for the off state)',
-        () async {
-      for (final platform in [
-        TargetPlatform.android,
-        TargetPlatform.iOS,
-        TargetPlatform.linux,
-        TargetPlatform.macOS,
-        TargetPlatform.windows,
-      ]) {
-        debugDefaultTargetPlatformOverride = platform;
-        final calls = <MethodCall>[];
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          calls.add(call);
-          return null;
-        });
+    test(
+      'setting off: never touches the platform channel at all, on any '
+      'platform (purely additive — regression guard for the off state)',
+      () async {
+        for (final platform in [
+          TargetPlatform.android,
+          TargetPlatform.iOS,
+          TargetPlatform.linux,
+          TargetPlatform.macOS,
+          TargetPlatform.windows,
+        ]) {
+          debugDefaultTargetPlatformOverride = platform;
+          final calls = <MethodCall>[];
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+                calls.add(call);
+                return null;
+              });
 
-        await EdgeToEdgeNavBar.apply(false);
+          await EdgeToEdgeNavBar.apply(false);
 
-        expect(calls, isEmpty, reason: '$platform: off must be a total no-op');
-        EdgeToEdgeNavBar.resetForTest();
-      }
-    });
+          expect(
+            calls,
+            isEmpty,
+            reason: '$platform: off must be a total no-op',
+          );
+          EdgeToEdgeNavBar.resetForTest();
+        }
+      },
+    );
 
     test('setting on, Android: requests SystemUiMode.edgeToEdge', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        calls.add(call);
-        return null;
-      });
+            calls.add(call);
+            return null;
+          });
 
       await EdgeToEdgeNavBar.apply(true);
 
@@ -74,46 +80,54 @@ void main() {
       expect(calls.single.arguments, SystemUiMode.edgeToEdge.toString());
     });
 
-    test('setting on, Android, applied repeatedly: only requests the mode '
-        'once per process (cheap to call on every AppState notification)',
-        () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      final calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        calls.add(call);
-        return null;
-      });
-
-      await EdgeToEdgeNavBar.apply(true);
-      await EdgeToEdgeNavBar.apply(true);
-      await EdgeToEdgeNavBar.apply(true);
-
-      expect(calls, hasLength(1));
-    });
-
-    test('setting on, non-Android: no-ops (SystemUiMode is an Android-only '
-        'concept, matching this setting\'s own "(Android)"-scoped label)',
-        () async {
-      for (final platform in [
-        TargetPlatform.iOS,
-        TargetPlatform.linux,
-        TargetPlatform.macOS,
-        TargetPlatform.windows,
-      ]) {
-        debugDefaultTargetPlatformOverride = platform;
+    test(
+      'setting on, Android, applied repeatedly: only requests the mode '
+      'once per process (cheap to call on every AppState notification)',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
         final calls = <MethodCall>[];
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          calls.add(call);
-          return null;
-        });
+              calls.add(call);
+              return null;
+            });
 
         await EdgeToEdgeNavBar.apply(true);
+        await EdgeToEdgeNavBar.apply(true);
+        await EdgeToEdgeNavBar.apply(true);
 
-        expect(calls, isEmpty, reason: '$platform must not request edge-to-edge');
-        EdgeToEdgeNavBar.resetForTest();
-      }
-    });
+        expect(calls, hasLength(1));
+      },
+    );
+
+    test(
+      'setting on, non-Android: no-ops (SystemUiMode is an Android-only '
+      'concept, matching this setting\'s own "(Android)"-scoped label)',
+      () async {
+        for (final platform in [
+          TargetPlatform.iOS,
+          TargetPlatform.linux,
+          TargetPlatform.macOS,
+          TargetPlatform.windows,
+        ]) {
+          debugDefaultTargetPlatformOverride = platform;
+          final calls = <MethodCall>[];
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+                calls.add(call);
+                return null;
+              });
+
+          await EdgeToEdgeNavBar.apply(true);
+
+          expect(
+            calls,
+            isEmpty,
+            reason: '$platform must not request edge-to-edge',
+          );
+          EdgeToEdgeNavBar.resetForTest();
+        }
+      },
+    );
   });
 }

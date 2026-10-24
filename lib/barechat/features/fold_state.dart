@@ -78,7 +78,9 @@ class FoldSignal {
 
   @override
   bool operator ==(Object other) =>
-      other is FoldSignal && other.posture == posture && other.orientation == orientation;
+      other is FoldSignal &&
+      other.posture == posture &&
+      other.orientation == orientation;
 
   @override
   int get hashCode => Object.hash(posture, orientation);
@@ -97,7 +99,8 @@ class FoldState {
   static const EventChannel _channel = EventChannel('im.barechat/fold_state');
   static StreamSubscription<dynamic>? _sub;
   static FoldSignal _last = FoldSignal.none;
-  static final StreamController<FoldSignal> _controller = StreamController<FoldSignal>.broadcast();
+  static final StreamController<FoldSignal> _controller =
+      StreamController<FoldSignal>.broadcast();
 
   /// The most recently observed signal — [FoldSignal.none] before Android
   /// has reported anything yet, and permanently on any other platform.

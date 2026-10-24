@@ -25,17 +25,23 @@ void main() {
   });
 
   // covers: REQ-PLAT-013
-  test('no arguments: returns null (continue into the normal GUI launch)', () async {
-    expect(await cliArgsResult(const []), isNull);
-  });
+  test(
+    'no arguments: returns null (continue into the normal GUI launch)',
+    () async {
+      expect(await cliArgsResult(const []), isNull);
+    },
+  );
 
   // covers: REQ-PLAT-013
-  test('--version: exit code 0, prints the real (non-hardcoded) app version', () async {
-    final result = await cliArgsResult(const ['--version']);
-    expect(result, isNotNull);
-    expect(result!.$1, 0);
-    expect(result.$2, 'BareChat v1.0.1');
-  });
+  test(
+    '--version: exit code 0, prints the real (non-hardcoded) app version',
+    () async {
+      final result = await cliArgsResult(const ['--version']);
+      expect(result, isNotNull);
+      expect(result!.$1, 0);
+      expect(result.$2, 'BareChat v1.0.1');
+    },
+  );
 
   // covers: REQ-PLAT-013
   test('an unrecognized flag: exit code 64 (EX_USAGE), prints usage, does not '
@@ -54,8 +60,7 @@ void main() {
     expect(result!.$1, 64);
   });
 
-  test(
-      'REQ-PUSH-015: --unifiedpush-bg (the flag unifiedpush_android\'s own '
+  test('REQ-PUSH-015: --unifiedpush-bg (the flag unifiedpush_android\'s own '
       'headless FlutterEngine passes to main() on a background push wake) '
       'is treated as normal startup, not a CLI usage error', () async {
     // Before this fix, this returned (64, kCliUsage) like any other

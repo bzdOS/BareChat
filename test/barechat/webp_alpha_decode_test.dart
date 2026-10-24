@@ -66,59 +66,66 @@ void main() {
   });
 
   // covers: REQ-EMOJI-006
-  group('REQ-EMOJI-006: dart:ui.instantiateImageCodec preserves WebP alpha', () {
-    testWidgets(
-      'decoding a real transparent-border/opaque-red-center WebP through '
-      "Flutter's actual decode path yields zero alpha in the transparent "
-      'region and full-alpha pure red in the opaque region — not silently '
-      'composited onto black or any other opaque background',
-      (tester) async {
-        // Real ui.Image decode does not resolve under the default fake-async
-        // test zone testWidgets() runs in; runAsync() escapes to the real
-        // event loop for it (same pattern image_editor_test.dart uses).
-        await tester.runAsync(() async {
-          final codec = await ui.instantiateImageCodec(_realWebpWithAlpha);
-          final frame = await codec.getNextFrame();
-          final image = frame.image;
-          addTearDown(image.dispose);
+  group(
+    'REQ-EMOJI-006: dart:ui.instantiateImageCodec preserves WebP alpha',
+    () {
+      testWidgets(
+        'decoding a real transparent-border/opaque-red-center WebP through '
+        "Flutter's actual decode path yields zero alpha in the transparent "
+        'region and full-alpha pure red in the opaque region — not silently '
+        'composited onto black or any other opaque background',
+        (tester) async {
+          // Real ui.Image decode does not resolve under the default fake-async
+          // test zone testWidgets() runs in; runAsync() escapes to the real
+          // event loop for it (same pattern image_editor_test.dart uses).
+          await tester.runAsync(() async {
+            final codec = await ui.instantiateImageCodec(_realWebpWithAlpha);
+            final frame = await codec.getNextFrame();
+            final image = frame.image;
+            addTearDown(image.dispose);
 
-          expect(image.width, _size);
-          expect(image.height, _size);
+            expect(image.width, _size);
+            expect(image.height, _size);
 
-          final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-          expect(byteData, isNotNull);
-          final rgba = byteData!.buffer.asUint8List();
-          expect(rgba.length, _size * _size * 4);
+            final byteData = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            expect(byteData, isNotNull);
+            final rgba = byteData!.buffer.asUint8List();
+            expect(rgba.length, _size * _size * 4);
 
-          for (var y = 0; y < _size; y++) {
-            for (var x = 0; x < _size; x++) {
-              final pixel = _pixelAt(rgba, x, y);
-              if (_isCenter(x, y)) {
-                expect(
-                  pixel,
-                  [255, 0, 0, 255],
-                  reason: 'center pixel ($x,$y) must decode as fully-opaque '
-                      'pure red',
-                );
-              } else {
-                // The specific regression this requirement is worried
-                // about: alpha silently forced to 255 (opaque) with black
-                // (or any other) RGB underneath, instead of staying
-                // transparent. Checking alpha is exactly 0 rules that out
-                // directly — an alpha of 255 here would be exactly that
-                // historical bug reproducing on this SDK.
-                expect(
-                  pixel[3],
-                  0,
-                  reason: 'border pixel ($x,$y) must decode as fully '
-                      'transparent (alpha=0), not composited onto an opaque '
-                      'background',
-                );
+            for (var y = 0; y < _size; y++) {
+              for (var x = 0; x < _size; x++) {
+                final pixel = _pixelAt(rgba, x, y);
+                if (_isCenter(x, y)) {
+                  expect(
+                    pixel,
+                    [255, 0, 0, 255],
+                    reason:
+                        'center pixel ($x,$y) must decode as fully-opaque '
+                        'pure red',
+                  );
+                } else {
+                  // The specific regression this requirement is worried
+                  // about: alpha silently forced to 255 (opaque) with black
+                  // (or any other) RGB underneath, instead of staying
+                  // transparent. Checking alpha is exactly 0 rules that out
+                  // directly — an alpha of 255 here would be exactly that
+                  // historical bug reproducing on this SDK.
+                  expect(
+                    pixel[3],
+                    0,
+                    reason:
+                        'border pixel ($x,$y) must decode as fully '
+                        'transparent (alpha=0), not composited onto an opaque '
+                        'background',
+                  );
+                }
               }
             }
-          }
-        });
-      },
-    );
-  });
+          });
+        },
+      );
+    },
+  );
 }

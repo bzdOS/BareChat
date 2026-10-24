@@ -18,15 +18,19 @@ Future<String> saveImageToDisk(String url) async {
   if (response.statusCode != 200) {
     throw HttpException('HTTP ${response.statusCode}');
   }
-  final dir = await getDownloadsDirectory() ??
-      await getApplicationDocumentsDirectory();
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
   final contentType = response.headers['content-type'];
   final filename = _resolvedFilename(url, contentType);
   final file = uniqueFileFor(dir.path, filename);
   await file.writeAsBytes(response.bodyBytes, flush: true);
   // REQ-MEDIA-037 (issues #3214/#3331): record every successful save so it
   // can be revisited and re-opened from a download-history screen later.
-  await DownloadHistory.record(file.path, file.uri.pathSegments.last, contentType?.split(';').first.trim() ?? '');
+  await DownloadHistory.record(
+    file.path,
+    file.uri.pathSegments.last,
+    contentType?.split(';').first.trim() ?? '',
+  );
   // REQ-MEDIA-039 (issue #174): also hand it to the system gallery, so it
   // shows up alongside other device photos instead of only in this app's
   // own Downloads folder.
@@ -44,7 +48,9 @@ File uniqueFileFor(String dirPath, String filename) {
   var candidate = File('$dirPath/$filename');
   if (!candidate.existsSync()) return candidate;
   final ext = _extensionOf(filename) ?? '';
-  final stem = ext.isEmpty ? filename : filename.substring(0, filename.length - ext.length);
+  final stem = ext.isEmpty
+      ? filename
+      : filename.substring(0, filename.length - ext.length);
   var n = 1;
   do {
     candidate = File('$dirPath/${stem}_$n$ext');
@@ -78,8 +84,13 @@ String _resolvedFilename(String url, String? contentType) {
 /// filename (e.g. the event's body) when known — used verbatim (FC #1717's
 /// stem-incrementing applied via [uniqueFileFor] if it collides) instead of
 /// the generic timestamp name [extensionHint] falls back to.
-Future<String> saveLocalFileToDisk(String path, {String extensionHint = '.jpg', String? suggestedName}) async {
-  final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+Future<String> saveLocalFileToDisk(
+  String path, {
+  String extensionHint = '.jpg',
+  String? suggestedName,
+}) async {
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
   final name = (suggestedName != null && suggestedName.isNotEmpty)
       ? _sanitizeFilename(suggestedName)
       : 'image_${DateTime.now().millisecondsSinceEpoch}$extensionHint';
@@ -103,7 +114,9 @@ String _sanitizeFilename(String name) {
   final cleaned = name
       .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
       .replaceAll(RegExp(r'\.+$'), '');
-  return cleaned.isEmpty ? 'file_${DateTime.now().millisecondsSinceEpoch}' : cleaned;
+  return cleaned.isEmpty
+      ? 'file_${DateTime.now().millisecondsSinceEpoch}'
+      : cleaned;
 }
 
 String? _extensionOf(String name) {

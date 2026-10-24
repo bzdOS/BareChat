@@ -15,7 +15,9 @@ void main() {
 
   setUp(() {
     store = <String, String>{};
-    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(store);
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      store,
+    );
   });
 
   group('AppLockUseCase', () {
@@ -26,43 +28,58 @@ void main() {
       expect(await lock.hasPin(), isTrue);
     });
 
-    test('verifyPin accepts leading/trailing zeros exactly (FC #2388)', () async {
-      final lock = AppLockUseCase(storage: const FlutterSecureStorage());
-      await lock.setPin('00123');
-      expect(await lock.verifyPin('00123'), isTrue);
-      // No numeric coercion anywhere in the PIN path — "123" must not match
-      // a PIN stored as "00123".
-      expect(await lock.verifyPin('123'), isFalse);
-      expect(await lock.verifyPin('00124'), isFalse);
-    });
+    test(
+      'verifyPin accepts leading/trailing zeros exactly (FC #2388)',
+      () async {
+        final lock = AppLockUseCase(storage: const FlutterSecureStorage());
+        await lock.setPin('00123');
+        expect(await lock.verifyPin('00123'), isTrue);
+        // No numeric coercion anywhere in the PIN path — "123" must not match
+        // a PIN stored as "00123".
+        expect(await lock.verifyPin('123'), isFalse);
+        expect(await lock.verifyPin('00124'), isFalse);
+      },
+    );
 
-    test('clearPin removes the stored PIN so hasPin/verifyPin fail closed', () async {
-      final lock = AppLockUseCase(storage: const FlutterSecureStorage());
-      await lock.setPin('4242');
-      expect(await lock.hasPin(), isTrue);
+    test(
+      'clearPin removes the stored PIN so hasPin/verifyPin fail closed',
+      () async {
+        final lock = AppLockUseCase(storage: const FlutterSecureStorage());
+        await lock.setPin('4242');
+        expect(await lock.hasPin(), isTrue);
 
-      await lock.clearPin();
-      expect(await lock.hasPin(), isFalse);
-      expect(await lock.verifyPin('4242'), isFalse);
-    });
+        await lock.clearPin();
+        expect(await lock.hasPin(), isFalse);
+        expect(await lock.verifyPin('4242'), isFalse);
+      },
+    );
 
-    test('the PIN only ever lives in secure storage, never a plain map key like SharedPreferences', () async {
-      final lock = AppLockUseCase(storage: const FlutterSecureStorage());
-      await lock.setPin('9999');
-      expect(store.containsKey('barechat_app_lock_pin'), isTrue);
-      expect(store['barechat_app_lock_pin'], '9999');
-    });
+    test(
+      'the PIN only ever lives in secure storage, never a plain map key like SharedPreferences',
+      () async {
+        final lock = AppLockUseCase(storage: const FlutterSecureStorage());
+        await lock.setPin('9999');
+        expect(store.containsKey('barechat_app_lock_pin'), isTrue);
+        expect(store['barechat_app_lock_pin'], '9999');
+      },
+    );
   });
 
   group('BiometricUseCase', () {
-    test('isAvailable never throws when no biometric platform channel exists', () async {
-      final biometric = BiometricUseCase();
-      expect(await biometric.isAvailable(), isFalse);
-    });
+    test(
+      'isAvailable never throws when no biometric platform channel exists',
+      () async {
+        final biometric = BiometricUseCase();
+        expect(await biometric.isAvailable(), isFalse);
+      },
+    );
 
-    test('authenticate never throws and fails closed when unavailable', () async {
-      final biometric = BiometricUseCase();
-      expect(await biometric.authenticate(), isFalse);
-    });
+    test(
+      'authenticate never throws and fails closed when unavailable',
+      () async {
+        final biometric = BiometricUseCase();
+        expect(await biometric.authenticate(), isFalse);
+      },
+    );
   });
 }

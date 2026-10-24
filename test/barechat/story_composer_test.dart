@@ -231,7 +231,11 @@ void main() {
       (tester) async {
         await AppState().setBool('storiesEnabled', false);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: StoryComposerPage(poster: _FakeStoryPoster())),
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: StoryComposerPage(poster: _FakeStoryPoster()),
+          ),
         );
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pump();
@@ -247,7 +251,11 @@ void main() {
     testWidgets('shows the picker once storiesEnabled is on', (tester) async {
       await AppState().setBool('storiesEnabled', true);
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: StoryComposerPage(poster: _FakeStoryPoster())),
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: StoryComposerPage(poster: _FakeStoryPoster()),
+        ),
       );
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
@@ -265,7 +273,9 @@ void main() {
       (tester) async {
         await AppState().setBool('storiesEnabled', true);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: _FakeStoryPoster(),
               pickImageOverride: _fakePhotoPicker(),
@@ -291,7 +301,9 @@ void main() {
     ) async {
       await AppState().setBool('storiesEnabled', true);
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryComposerPage(
             poster: _FakeStoryPoster(),
             pickImageOverride: _fakePhotoPicker(),
@@ -325,7 +337,9 @@ void main() {
         await AppState().setBool('storiesEnabled', true);
         final poster = _FakeStoryPoster();
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: poster,
               pickImageOverride: _fakePhotoPicker(),
@@ -370,7 +384,9 @@ void main() {
         await AppState().setBool('storiesEnabled', true);
         final poster = _FakeStoryPoster();
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: poster,
               pickImageOverride: _fakePhotoPicker(),
@@ -397,7 +413,9 @@ void main() {
         await AppState().setBool('storiesEnabled', true);
         final poster = _FakeStoryPoster();
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: Builder(
               builder: (context) {
                 return Scaffold(
@@ -445,7 +463,9 @@ void main() {
         final poster = _FakeStoryPoster()
           ..postError = Exception('network unreachable');
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: poster,
               pickImageOverride: _fakePhotoPicker(),
@@ -472,7 +492,9 @@ void main() {
         await AppState().setBool('storiesEnabled', true);
         final poster = _FakeStoryPoster()..roomId = null;
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: poster,
               pickImageOverride: _fakePhotoPicker(),
@@ -501,7 +523,9 @@ void main() {
         final completer = Completer<String?>();
         final poster = _SlowFakeStoryPoster(completer.future);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: poster,
               pickImageOverride: _fakePhotoPicker(),
@@ -533,7 +557,9 @@ void main() {
       (tester) async {
         await AppState().setBool('storiesEnabled', true);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: _FakeStoryPoster(),
               pickVideoOverride: (source) async => XFile.fromData(
@@ -564,7 +590,9 @@ void main() {
       await AppState().setBool('storiesEnabled', true);
       final poster = _FakeStoryPoster();
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryComposerPage(
             poster: poster,
             pickVideoOverride: (source) async => XFile.fromData(
@@ -599,26 +627,34 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('the picker buttons render with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
-          (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        'the picker buttons render with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        await AppState().setBool('storiesEnabled', true);
-        await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: StoryComposerPage(poster: _FakeStoryPoster())),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pump();
+          await AppState().setBool('storiesEnabled', true);
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: StoryComposerPage(poster: _FakeStoryPoster()),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pump();
 
-        expect(find.byKey(const Key('story_pick_photo')), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.byKey(const Key('story_pick_photo')), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
 
       testWidgets('the picked-photo preview + caption + post row render with '
-          'no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+          'no overflow at ${size.width.toInt()}x${size.height.toInt()}', (
+        tester,
+      ) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -626,7 +662,9 @@ void main() {
 
         await AppState().setBool('storiesEnabled', true);
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryComposerPage(
               poster: _FakeStoryPoster(),
               pickImageOverride: _fakePhotoPicker(),

@@ -41,22 +41,32 @@ ARB_DIR = os.path.join(ROOT, 'lib', 'l10n')
 TEMPLATE = 'intl_en.arb'
 GENERATED = os.path.join(ARB_DIR, 'l10n.dart')
 
-# Recorded 2026-08-27. Percentages of the template, floored to the integer
-# below the measured value so a rounding wobble is not a failure. This is a
-# ratchet, not approval: the best locale in the project covers a third of the
-# strings, and 1555 template keys have no translation in any locale at all.
+# Re-recorded 2026-10-08 against origin/main, post-100% coverage push.
+# Each floor is the locale's current translated-key count — the ratchet catches
+# any drop below it. Template: 2644 keys; 24 have no translation in ANY locale.
+# Lowered by 2 per locale on 2026-10-15, WITH A REASON, because the count
+# cannot go back up on its own: commit 3031006 dropped the two dead sync-status
+# keys (chatListRealtimeSyncTooltip, chatListSyncedLiveLabel) from the template
+# AND from all 57 locale files — 58 files, 116 deletions — while the floors
+# still counted them. Every locale then read 2 below its floor and the gate
+# reported "a translation was removed" for 57 locales, describing a removal
+# that was in fact a deletion of two strings nothing referenced any more. A
+# floor for a key the template no longer has can only ever be a false alarm,
+# so it moves down to the true count rather than standing as a wall.
 # Raising a number here after a translation lands is the intended workflow;
 # lowering one is a decision that needs a reason.
 BASELINE = {
-    'ar': 536, 'az': 14, 'be': 685, 'bn': 34, 'bo': 144, 'ca': 681, 'cs': 606,
-    'da': 35, 'de': 739, 'el': 82, 'eo': 285, 'es': 701, 'et': 749, 'eu': 707,
-    'fa': 680, 'fi': 634, 'fil': 171, 'fr': 749, 'ga': 749, 'gl': 749, 'he': 207,
-    'hi': 23, 'hr': 657, 'hu': 607, 'ia': 20, 'id': 730, 'ie': 172, 'it': 617,
-    'ja': 502, 'ka': 136, 'kab': 525, 'ko': 576, 'lt': 379, 'lv': 734, 'nb': 685,
-    'nl': 749, 'pl': 749, 'pt': 28, 'pt_BR': 642, 'pt_PT': 361, 'ro': 371, 'ru': 2305,
-    'sk': 200, 'sl': 96, 'sq': 6, 'sr': 270, 'sv': 587, 'ta': 676, 'te': 9,
-    'th': 53, 'tr': 538, 'uk': 700, 'uz': 657, 'vi': 138, 'yue_Hant': 62, 'zh': 749,
-    'zh_Hant': 605,
+    'ar': 2573, 'az': 2573, 'be': 2573, 'bn': 2573, 'bo': 2573, 'ca': 2573, 'cs': 2573,
+    'da': 2573, 'de': 2573, 'el': 2573, 'eo': 2573, 'es': 2573, 'et': 2573, 'eu': 2573,
+    'fa': 2573, 'fi': 2573, 'fil': 2573, 'fr': 2573, 'ga': 2573, 'gl': 2573, 'he': 2573,
+    'hi': 2573, 'hr': 2573, 'hu': 2573, 'ia': 2573, 'id': 2573, 'ie': 2573, 'it': 2573,
+    'ja': 2573, 'ka': 2573, 'kab': 2573, 'ko': 2573, 'lt': 2573, 'lv': 2573, 'nb': 2573,
+    'nl': 2573, 'pl': 2573, 'pt': 2573, 'pt_BR': 2573, 'pt_PT': 2573, 'ro': 2573,
+    'ru': 2630,
+    'sk': 2573, 'sl': 2573, 'sq': 2573, 'sr': 2573, 'sv': 2573, 'ta': 2573, 'te': 2573,
+    'th': 2573, 'tr': 2573, 'uk': 2573, 'uz': 2573, 'vi': 2573, 'yue_Hant': 2573,
+    'zh': 2573,
+    'zh_Hant': 2573,
 }
 
 

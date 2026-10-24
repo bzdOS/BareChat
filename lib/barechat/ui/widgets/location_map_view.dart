@@ -65,7 +65,11 @@ class BCGeoPosition {
   final double lat;
   final double lon;
   final double? accuracyMeters;
-  const BCGeoPosition({required this.lat, required this.lon, this.accuracyMeters});
+  const BCGeoPosition({
+    required this.lat,
+    required this.lon,
+    this.accuracyMeters,
+  });
 
   LatLng get latLng => LatLng(lat, lon);
 
@@ -289,10 +293,12 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
     Clipboard.setData(ClipboardData(text: '${position.lat}, ${position.lon}'));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(
-        content: Text('Coordinates copied'),
-        duration: Duration(seconds: 2),
-      ));
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Coordinates copied'),
+          duration: Duration(seconds: 2),
+        ),
+      );
   }
 
   @override
@@ -300,7 +306,10 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
     final position = _position;
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Text(widget.live ? 'Live Location' : 'Location')),
+        title: Semantics(
+          header: true,
+          child: Text(widget.live ? 'Live Location' : 'Location'),
+        ),
         actions: [
           if (position != null)
             IconButton(
@@ -318,7 +327,9 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
           ),
         ],
       ),
-      body: position == null ? _noCoordinatesFallback(context) : _mapBody(context, position),
+      body: position == null
+          ? _noCoordinatesFallback(context)
+          : _mapBody(context, position),
     );
   }
 
@@ -335,12 +346,18 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.location_off_outlined, size: 48, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.location_off_outlined,
+              size: 48,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(height: 12),
             Text('No coordinates', style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
-              widget.geoUri.isEmpty ? 'This message has no location data.' : widget.geoUri,
+              widget.geoUri.isEmpty
+                  ? 'This message has no location data.'
+                  : widget.geoUri,
               style: theme.textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -375,31 +392,37 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
               tileProvider: widget.tileProvider,
               errorTileCallback: _onTileError,
             ),
-            MarkerLayer(markers: [
-              Marker(
-                point: position.latLng,
-                width: 40,
-                height: 40,
-                // A pin icon's visual "point" sits at the bottom-center of
-                // its bounding box, not its geometric center — anchoring
-                // with topCenter (per flutter_map's own doc: "the entire
-                // marker widget is located above the point") keeps that
-                // visual tip on the real coordinate instead of floating
-                // above it.
-                alignment: Alignment.topCenter,
-                child: Icon(
-                  Icons.location_on,
-                  size: 40,
-                  color: widget.live ? Colors.redAccent : Theme.of(context).colorScheme.primary,
+            MarkerLayer(
+              markers: [
+                Marker(
+                  point: position.latLng,
+                  width: 40,
+                  height: 40,
+                  // A pin icon's visual "point" sits at the bottom-center of
+                  // its bounding box, not its geometric center — anchoring
+                  // with topCenter (per flutter_map's own doc: "the entire
+                  // marker widget is located above the point") keeps that
+                  // visual tip on the real coordinate instead of floating
+                  // above it.
+                  alignment: Alignment.topCenter,
+                  child: Icon(
+                    Icons.location_on,
+                    size: 40,
+                    color: widget.live
+                        ? Colors.redAccent
+                        : Theme.of(context).colorScheme.primary,
+                  ),
                 ),
-              ),
-            ]),
+              ],
+            ),
             RichAttributionWidget(
               attributions: [
                 TextSourceAttribution(
                   'OpenStreetMap contributors',
                   onTap: () async {
-                    final uri = Uri.parse('https://openstreetmap.org/copyright');
+                    final uri = Uri.parse(
+                      'https://openstreetmap.org/copyright',
+                    );
                     if (await canLaunchUrl(uri)) await launchUrl(uri);
                   },
                 ),
@@ -491,7 +514,11 @@ class _BCLocationMapViewState extends State<BCLocationMapView> {
                 ),
                 child: const Text(
                   'LIVE',
-                  style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),

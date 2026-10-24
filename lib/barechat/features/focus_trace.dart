@@ -22,22 +22,17 @@
 //   focusTrace t=<ms since install> node=<label> focus=<true|false>
 //              primary=<true|false>
 //
-// How many lines a tap prints depends on whether the tree already holds focus,
-// and both numbers are measured — a widget test and a running app agree once
-// they are compared like for like:
-//
-//   * the FIRST focus in a fresh tree prints THREE: the framework's own scope
-//     chain (root focus scope, then the enclosing scope), then the field last.
-//     A widget test sees this on its first tap because nothing holds focus yet.
-//   * a tap into an unfocused field while something already holds focus prints
-//     ONE — the field alone. A running app shows this, and it is the common
-//     case.
-//   * a tap into the field that ALREADY holds focus prints NONE: the focus
-//     manager's state did not change. Silence here is an answer, not a dead
-//     tracer.
-//
-// The listener reports the manager's view of the primary focus rather than the
-// node that moved, which is why the scope lines appear at all.
+// A focus change prints one line per notification the manager emits, and how
+// many lines a tap produces depends on whether the tree already holds focus —
+// all of it measured, not assumed, and pinned by the widget test, which is the
+// arbiter of what the tracer really prints: the FIRST focus in a fresh tree
+// prints THREE — the framework's own scope chain (the root focus scope, then the
+// enclosing scope) and the tapped field LAST; a tap into a DIFFERENT field once
+// the tree already holds focus prints ONE — the field alone, as a running app
+// shows; a tap into the field that ALREADY holds focus prints NONE, because the
+// manager's state did not change, and that silence is a reading, not a dead
+// tracer. The listener reports the manager's view of the primary focus rather
+// than the node that moved, which is why the scope lines appear at all.
 //
 // Nodes are named by [FocusNode.debugLabel]. A node without one prints as
 // `unlabelled`, and that is the honest reading — not a bug in the tracer.
@@ -74,7 +69,8 @@ class FocusTrace {
     // focus leaves A for B, the notification fires while the manager already
     // reports B. Printing the node that changed is the whole point, so the
     // manager's own view is only used for the primary flag.
-    final line = 'focusTrace t=${clock.elapsedMilliseconds}ms '
+    final line =
+        'focusTrace t=${clock.elapsedMilliseconds}ms '
         'node=${_label(node)} '
         'focus=${node?.hasFocus} '
         'primary=${node?.hasPrimaryFocus}';

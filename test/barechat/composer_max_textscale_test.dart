@@ -55,32 +55,36 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
-        child: child!,
-      ),
-      home: Scaffold(
-        // Mirrors the real placement in chat_view.dart: the message list
-        // takes an Expanded, and BCInputBar sits below it as a plain,
-        // non-flex Column child sized to its own intrinsic height — see
-        // chat_view.dart's `Column(children: [..., Expanded(child: Stack(
-        // ...message list...)), ..., _withComposerFocusRing(composer), ...])`.
-        body: Column(
-          children: [
-            const Expanded(child: SizedBox.shrink()),
-            BCInputBar(
-              controller: controller,
-              focusNode: focusNode,
-              onSend: () {},
-              onPickMedia: () {},
-              onEmoji: () {},
-              onVoice: () {},
-            ),
-          ],
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          // Mirrors the real placement in chat_view.dart: the message list
+          // takes an Expanded, and BCInputBar sits below it as a plain,
+          // non-flex Column child sized to its own intrinsic height — see
+          // chat_view.dart's `Column(children: [..., Expanded(child: Stack(
+          // ...message list...)), ..., _withComposerFocusRing(composer), ...])`.
+          body: Column(
+            children: [
+              const Expanded(child: SizedBox.shrink()),
+              BCInputBar(
+                controller: controller,
+                focusNode: focusNode,
+                onSend: () {},
+                onPickMedia: () {},
+                onEmoji: () {},
+                onVoice: () {},
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -118,13 +122,25 @@ void main() {
         await tester.pump();
         expect(tester.takeException(), isNull);
         final fieldSize = tester.getSize(fieldFinder);
-        expect(fieldSize.height, greaterThan(20),
-            reason: 'the message TextField must not be squashed to near-zero height');
-        expect(fieldSize.height, lessThan(640),
-            reason: 'the message TextField must not balloon past the whole screen');
+        expect(
+          fieldSize.height,
+          greaterThan(20),
+          reason:
+              'the message TextField must not be squashed to near-zero height',
+        );
+        expect(
+          fieldSize.height,
+          lessThan(640),
+          reason:
+              'the message TextField must not balloon past the whole screen',
+        );
         final fieldRect = tester.getRect(fieldFinder);
-        expect(fieldRect.bottom, lessThanOrEqualTo(640.5),
-            reason: 'once scrolled into view, the field must actually be on-screen');
+        expect(
+          fieldRect.bottom,
+          lessThanOrEqualTo(640.5),
+          reason:
+              'once scrolled into view, the field must actually be on-screen',
+        );
         expect(fieldRect.top, greaterThanOrEqualTo(-0.5));
 
         // The Send button remains present, sized, and reachable (scrollable
@@ -141,8 +157,11 @@ void main() {
         expect(sendSize.width, greaterThan(0));
         expect(sendSize.height, greaterThan(0));
         final sendRect = tester.getRect(sendFinder);
-        expect(sendRect.bottom, lessThanOrEqualTo(640.5),
-            reason: 'once scrolled into view, Send must actually be on-screen');
+        expect(
+          sendRect.bottom,
+          lessThanOrEqualTo(640.5),
+          reason: 'once scrolled into view, Send must actually be on-screen',
+        );
 
         // (c) Typing enables Send (proves the button + field are both live,
         // not inert behind an invisible overlay).
@@ -152,7 +171,11 @@ void main() {
         final sendButton = tester.widget<IconButton>(
           find.ancestor(of: sendFinder, matching: find.byType(IconButton)),
         );
-        expect(sendButton.onPressed, isNotNull, reason: 'Send must become tappable once text is entered');
+        expect(
+          sendButton.onPressed,
+          isNotNull,
+          reason: 'Send must become tappable once text is entered',
+        );
       },
     );
   }
@@ -188,7 +211,8 @@ void main() {
       expect(
         fourLineHeight,
         greaterThan(oneLineHeight * 1.5),
-        reason: 'the field must grow to show more of a multi-line draft at '
+        reason:
+            'the field must grow to show more of a multi-line draft at '
             '3x text scale, not stay pinned at its 1-line height (which '
             'would silently hide typed text)',
       );
@@ -205,13 +229,18 @@ void main() {
       expect(tester.takeException(), isNull);
       final rect = tester.getRect(fieldFinder);
       expect(rect.top, greaterThanOrEqualTo(-0.5));
-      expect(rect.top, lessThan(640),
-          reason: 'the top of the field (where typing happens) must be reachable on-screen');
+      expect(
+        rect.top,
+        lessThan(640),
+        reason:
+            'the top of the field (where typing happens) must be reachable on-screen',
+      );
 
       // Beyond maxLines: 5 the field caps its OWN height and becomes
       // internally scrollable rather than growing forever — confirm going
       // further still doesn't throw and the field is still reachable.
-      controller.text = 'line one\nline two\nline three\nline four\nline five\nline six\nline seven';
+      controller.text =
+          'line one\nline two\nline three\nline four\nline five\nline six\nline seven';
       await tester.pump();
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(fieldFinder);

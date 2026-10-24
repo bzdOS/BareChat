@@ -25,14 +25,30 @@ class _FakeLocationBackend implements MatrixBackend {
   int _n = 0;
 
   @override
-  Future<String?> startLocationBeacon(String roomId, String description, int timeoutMs) async {
-    startCalls.add({'roomId': roomId, 'description': description, 'timeoutMs': timeoutMs});
+  Future<String?> startLocationBeacon(
+    String roomId,
+    String description,
+    int timeoutMs,
+  ) async {
+    startCalls.add({
+      'roomId': roomId,
+      'description': description,
+      'timeoutMs': timeoutMs,
+    });
     return 'beacon_info_${++_n}';
   }
 
   @override
-  Future<String?> sendBeaconUpdate(String roomId, String beaconInfoEventId, String geoUri) async {
-    updateCalls.add({'roomId': roomId, 'beaconInfoEventId': beaconInfoEventId, 'geoUri': geoUri});
+  Future<String?> sendBeaconUpdate(
+    String roomId,
+    String beaconInfoEventId,
+    String geoUri,
+  ) async {
+    updateCalls.add({
+      'roomId': roomId,
+      'beaconInfoEventId': beaconInfoEventId,
+      'geoUri': geoUri,
+    });
     return 'beacon_${++_n}';
   }
 
@@ -73,7 +89,9 @@ class _FakeGeolocator extends GeolocatorPlatform {
   }
 
   @override
-  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) async {
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async {
     positionCalls++;
     // Nudge the position each call so distinct samples are distinguishable.
     return Position(
@@ -102,125 +120,222 @@ void main() {
   });
 
   group('permission handling', () {
-    test('throws LocationPermissionDeniedException when location services are off, '
-        'and never touches the backend', () async {
-      geo.serviceEnabled = false;
-      final usecase = LocationBeaconUseCase(backend);
+    test(
+      'throws LocationPermissionDeniedException when location services are off, '
+      'and never touches the backend',
+      () async {
+        geo.serviceEnabled = false;
+        final usecase = LocationBeaconUseCase(backend);
 
-      await expectLater(
-        () => usecase.start('!room:localhost', duration: const Duration(minutes: 15)),
-        throwsA(isA<LocationPermissionDeniedException>()),
-      );
-      expect(backend.startCalls, isEmpty);
-      expect(usecase.activeFor('!room:localhost'), isNull);
-    });
+        await expectLater(
+          () => usecase.start(
+            '!room:localhost',
+            duration: const Duration(minutes: 15),
+          ),
+          throwsA(isA<LocationPermissionDeniedException>()),
+        );
+        expect(backend.startCalls, isEmpty);
+        expect(usecase.activeFor('!room:localhost'), isNull);
+      },
+    );
 
-    test('throws when permission is denied and stays denied after requesting', () async {
-      geo.checkResult = LocationPermission.denied;
-      geo.requestResult = LocationPermission.denied;
-      final usecase = LocationBeaconUseCase(backend);
+    test(
+      'throws when permission is denied and stays denied after requesting',
+      () async {
+        geo.checkResult = LocationPermission.denied;
+        geo.requestResult = LocationPermission.denied;
+        final usecase = LocationBeaconUseCase(backend);
 
-      await expectLater(
-        () => usecase.start('!room:localhost', duration: const Duration(minutes: 15)),
-        throwsA(isA<LocationPermissionDeniedException>()),
-      );
-      expect(geo.requestPermissionCalls, 1); // did try to upgrade, not just give up
-      expect(backend.startCalls, isEmpty);
-    });
+        await expectLater(
+          () => usecase.start(
+            '!room:localhost',
+            duration: const Duration(minutes: 15),
+          ),
+          throwsA(isA<LocationPermissionDeniedException>()),
+        );
+        expect(
+          geo.requestPermissionCalls,
+          1,
+        ); // did try to upgrade, not just give up
+        expect(backend.startCalls, isEmpty);
+      },
+    );
 
     test('throws a distinct message when permanently denied', () async {
       geo.checkResult = LocationPermission.deniedForever;
       final usecase = LocationBeaconUseCase(backend);
 
       await expectLater(
-        () => usecase.start('!room:localhost', duration: const Duration(minutes: 15)),
-        throwsA(isA<LocationPermissionDeniedException>().having(
-          (e) => e.message, 'message', contains('permanently denied'),
-        )),
+        () => usecase.start(
+          '!room:localhost',
+          duration: const Duration(minutes: 15),
+        ),
+        throwsA(
+          isA<LocationPermissionDeniedException>().having(
+            (e) => e.message,
+            'message',
+            contains('permanently denied'),
+          ),
+        ),
       );
       // Already permanently denied — no point re-requesting.
       expect(geo.requestPermissionCalls, 0);
     });
 
-    test('requests permission and proceeds once granted, when initially denied', () async {
-      geo.checkResult = LocationPermission.denied;
-      geo.requestResult = LocationPermission.whileInUse;
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(hours: 1));
+    test(
+      'requests permission and proceeds once granted, when initially denied',
+      () async {
+        geo.checkResult = LocationPermission.denied;
+        geo.requestResult = LocationPermission.whileInUse;
+        final usecase = LocationBeaconUseCase(
+          backend,
+          sampleInterval: const Duration(hours: 1),
+        );
 
-      await usecase.start('!room:localhost', duration: const Duration(minutes: 15));
+        await usecase.start(
+          '!room:localhost',
+          duration: const Duration(minutes: 15),
+        );
 
-      expect(geo.requestPermissionCalls, 1);
-      expect(backend.startCalls, hasLength(1));
-    });
+        expect(geo.requestPermissionCalls, 1);
+        expect(backend.startCalls, hasLength(1));
+      },
+    );
   });
 
   group('starting a share', () {
-    test('sends m.beacon_info then an immediate m.beacon update, and tracks it as active', () async {
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(hours: 1));
+    test(
+      'sends m.beacon_info then an immediate m.beacon update, and tracks it as active',
+      () async {
+        final usecase = LocationBeaconUseCase(
+          backend,
+          sampleInterval: const Duration(hours: 1),
+        );
 
-      await usecase.start('!room:localhost', description: 'On my way', duration: const Duration(minutes: 15));
+        await usecase.start(
+          '!room:localhost',
+          description: 'On my way',
+          duration: const Duration(minutes: 15),
+        );
 
-      expect(backend.startCalls, [
-        {'roomId': '!room:localhost', 'description': 'On my way', 'timeoutMs': const Duration(minutes: 15).inMilliseconds},
-      ]);
-      expect(backend.updateCalls, hasLength(1));
-      expect(backend.updateCalls.single['beaconInfoEventId'], 'beacon_info_1');
-      expect(backend.updateCalls.single['geoUri'], startsWith('geo:51.501,-0.1'));
-      expect(backend.updateCalls.single['geoUri'], contains(';u=5'));
+        expect(backend.startCalls, [
+          {
+            'roomId': '!room:localhost',
+            'description': 'On my way',
+            'timeoutMs': const Duration(minutes: 15).inMilliseconds,
+          },
+        ]);
+        expect(backend.updateCalls, hasLength(1));
+        expect(
+          backend.updateCalls.single['beaconInfoEventId'],
+          'beacon_info_1',
+        );
+        expect(
+          backend.updateCalls.single['geoUri'],
+          startsWith('geo:51.501,-0.1'),
+        );
+        expect(backend.updateCalls.single['geoUri'], contains(';u=5'));
 
-      final active = usecase.activeFor('!room:localhost');
-      expect(active, isNotNull);
-      expect(active!.beaconInfoEventId, 'beacon_info_1');
-      expect(active.duration, const Duration(minutes: 15));
-    });
+        final active = usecase.activeFor('!room:localhost');
+        expect(active, isNotNull);
+        expect(active!.beaconInfoEventId, 'beacon_info_1');
+        expect(active.duration, const Duration(minutes: 15));
+      },
+    );
 
-    test('starting again in the same room replaces the local session without an extra stop event', () async {
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(hours: 1));
+    test(
+      'starting again in the same room replaces the local session without an extra stop event',
+      () async {
+        final usecase = LocationBeaconUseCase(
+          backend,
+          sampleInterval: const Duration(hours: 1),
+        );
 
-      await usecase.start('!room:localhost', duration: const Duration(minutes: 15));
-      await usecase.start('!room:localhost', duration: const Duration(hours: 1));
+        await usecase.start(
+          '!room:localhost',
+          duration: const Duration(minutes: 15),
+        );
+        await usecase.start(
+          '!room:localhost',
+          duration: const Duration(hours: 1),
+        );
 
-      expect(backend.startCalls, hasLength(2));
-      // A fresh m.beacon_info with the same state key just overwrites the
-      // old one server-side — restarting locally shouldn't also fire an
-      // explicit "stop" for the beacon it's replacing.
-      expect(backend.stopCalls, isEmpty);
-      expect(usecase.activeFor('!room:localhost')!.beaconInfoEventId, 'beacon_info_3');
-    });
+        expect(backend.startCalls, hasLength(2));
+        // A fresh m.beacon_info with the same state key just overwrites the
+        // old one server-side — restarting locally shouldn't also fire an
+        // explicit "stop" for the beacon it's replacing.
+        expect(backend.stopCalls, isEmpty);
+        expect(
+          usecase.activeFor('!room:localhost')!.beaconInfoEventId,
+          'beacon_info_3',
+        );
+      },
+    );
   });
 
   group('periodic sampling', () {
     test('samples and sends a fresh m.beacon update on each tick', () async {
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(milliseconds: 20));
+      final usecase = LocationBeaconUseCase(
+        backend,
+        sampleInterval: const Duration(milliseconds: 20),
+      );
 
-      await usecase.start('!room:localhost', duration: const Duration(minutes: 15));
-      expect(backend.updateCalls, hasLength(1)); // the immediate one from start()
+      await usecase.start(
+        '!room:localhost',
+        duration: const Duration(minutes: 15),
+      );
+      expect(
+        backend.updateCalls,
+        hasLength(1),
+      ); // the immediate one from start()
 
       await Future<void>.delayed(const Duration(milliseconds: 90));
-      await usecase.stop('!room:localhost'); // stop before asserting so the timer can't fire again mid-assert
+      await usecase.stop(
+        '!room:localhost',
+      ); // stop before asserting so the timer can't fire again mid-assert
 
       // At >= 20ms per tick over 90ms, at least a couple more updates should
       // have landed beyond the initial one.
       expect(backend.updateCalls.length, greaterThanOrEqualTo(3));
-      expect(backend.updateCalls.every((c) => c['beaconInfoEventId'] == 'beacon_info_1'), isTrue);
+      expect(
+        backend.updateCalls.every(
+          (c) => c['beaconInfoEventId'] == 'beacon_info_1',
+        ),
+        isTrue,
+      );
     });
 
-    test('stopping cancels the periodic timer — no further updates after stop', () async {
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(milliseconds: 15));
-      await usecase.start('!room:localhost', duration: const Duration(minutes: 15));
-      await usecase.stop('!room:localhost');
-      final countAtStop = backend.updateCalls.length;
+    test(
+      'stopping cancels the periodic timer — no further updates after stop',
+      () async {
+        final usecase = LocationBeaconUseCase(
+          backend,
+          sampleInterval: const Duration(milliseconds: 15),
+        );
+        await usecase.start(
+          '!room:localhost',
+          duration: const Duration(minutes: 15),
+        );
+        await usecase.stop('!room:localhost');
+        final countAtStop = backend.updateCalls.length;
 
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+        await Future<void>.delayed(const Duration(milliseconds: 80));
 
-      expect(backend.updateCalls.length, countAtStop);
-    });
+        expect(backend.updateCalls.length, countAtStop);
+      },
+    );
   });
 
   group('stopping a share', () {
     test('manual stop sends live:false and clears active state', () async {
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(hours: 1));
-      await usecase.start('!room:localhost', duration: const Duration(minutes: 15));
+      final usecase = LocationBeaconUseCase(
+        backend,
+        sampleInterval: const Duration(hours: 1),
+      );
+      await usecase.start(
+        '!room:localhost',
+        duration: const Duration(minutes: 15),
+      );
 
       await usecase.stop('!room:localhost');
 
@@ -234,28 +349,49 @@ void main() {
       expect(backend.stopCalls, isEmpty);
     });
 
-    test('automatic expiry stops the share on its own once the chosen duration elapses', () async {
-      final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(hours: 1));
+    test(
+      'automatic expiry stops the share on its own once the chosen duration elapses',
+      () async {
+        final usecase = LocationBeaconUseCase(
+          backend,
+          sampleInterval: const Duration(hours: 1),
+        );
 
-      await usecase.start('!room:localhost', duration: const Duration(milliseconds: 30));
-      expect(usecase.activeFor('!room:localhost'), isNotNull);
+        await usecase.start(
+          '!room:localhost',
+          duration: const Duration(milliseconds: 30),
+        );
+        expect(usecase.activeFor('!room:localhost'), isNotNull);
 
-      await Future<void>.delayed(const Duration(milliseconds: 90));
+        await Future<void>.delayed(const Duration(milliseconds: 90));
 
-      expect(usecase.activeFor('!room:localhost'), isNull);
-      expect(backend.stopCalls, ['!room:localhost']);
-    });
+        expect(usecase.activeFor('!room:localhost'), isNull);
+        expect(backend.stopCalls, ['!room:localhost']);
+      },
+    );
   });
 
-  test('dispose cancels every room\'s timers so nothing fires after the app tears it down', () async {
-    final usecase = LocationBeaconUseCase(backend, sampleInterval: const Duration(milliseconds: 15));
-    await usecase.start('!roomA:localhost', duration: const Duration(minutes: 15));
-    await usecase.start('!roomB:localhost', duration: const Duration(minutes: 15));
-    final countAtDispose = backend.updateCalls.length;
+  test(
+    'dispose cancels every room\'s timers so nothing fires after the app tears it down',
+    () async {
+      final usecase = LocationBeaconUseCase(
+        backend,
+        sampleInterval: const Duration(milliseconds: 15),
+      );
+      await usecase.start(
+        '!roomA:localhost',
+        duration: const Duration(minutes: 15),
+      );
+      await usecase.start(
+        '!roomB:localhost',
+        duration: const Duration(minutes: 15),
+      );
+      final countAtDispose = backend.updateCalls.length;
 
-    usecase.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 80));
+      usecase.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 80));
 
-    expect(backend.updateCalls.length, countAtDispose);
-  });
+      expect(backend.updateCalls.length, countAtDispose);
+    },
+  );
 }

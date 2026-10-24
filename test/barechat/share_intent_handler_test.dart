@@ -12,9 +12,16 @@ void main() {
   group('ShareIntentHandler (REQ-MEDIA-020/041)', () {
     test('consumeInitialShare returns the mocked initial media', () async {
       final files = [
-        SharedMediaFile(path: '/tmp/photo.jpg', type: SharedMediaType.image, mimeType: 'image/jpeg'),
+        SharedMediaFile(
+          path: '/tmp/photo.jpg',
+          type: SharedMediaType.image,
+          mimeType: 'image/jpeg',
+        ),
       ];
-      ReceiveSharingIntent.setMockValues(initialMedia: files, mediaStream: const Stream.empty());
+      ReceiveSharingIntent.setMockValues(
+        initialMedia: files,
+        mediaStream: const Stream.empty(),
+      );
 
       final result = await ShareIntentHandler.consumeInitialShare();
       expect(result.length, 1);
@@ -23,7 +30,10 @@ void main() {
     });
 
     test('consumeInitialShare with no initial share returns empty', () async {
-      ReceiveSharingIntent.setMockValues(initialMedia: [], mediaStream: const Stream.empty());
+      ReceiveSharingIntent.setMockValues(
+        initialMedia: [],
+        mediaStream: const Stream.empty(),
+      );
       final result = await ShareIntentHandler.consumeInitialShare();
       expect(result, isEmpty);
     });
@@ -32,7 +42,10 @@ void main() {
       final controller = Stream<List<SharedMediaFile>>.fromIterable([
         [SharedMediaFile(path: 'hello world', type: SharedMediaType.text)],
       ]);
-      ReceiveSharingIntent.setMockValues(initialMedia: [], mediaStream: controller);
+      ReceiveSharingIntent.setMockValues(
+        initialMedia: [],
+        mediaStream: controller,
+      );
 
       final event = await ShareIntentHandler.onShare.first;
       expect(event.length, 1);

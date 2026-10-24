@@ -72,20 +72,39 @@ void main() {
 
   // covers: REQ-CHAT-039
   group('REQ-CHAT-039: permalinkTargetsCurrentRoomEvent', () {
-    test('a permalink to an event in the currently-open room is an in-place jump', () {
-      final parsed = matrixToTarget('https://matrix.to/#/!room:matrix.org/\$ev42')!;
-      expect(permalinkTargetsCurrentRoomEvent(parsed, '!room:matrix.org'), isTrue);
-    });
+    test(
+      'a permalink to an event in the currently-open room is an in-place jump',
+      () {
+        final parsed = matrixToTarget(
+          'https://matrix.to/#/!room:matrix.org/\$ev42',
+        )!;
+        expect(
+          permalinkTargetsCurrentRoomEvent(parsed, '!room:matrix.org'),
+          isTrue,
+        );
+      },
+    );
 
-    test('a permalink to a DIFFERENT room is not an in-place jump, even with an event id', () {
-      final parsed = matrixToTarget('https://matrix.to/#/!other:matrix.org/\$ev42')!;
-      expect(permalinkTargetsCurrentRoomEvent(parsed, '!room:matrix.org'), isFalse);
-    });
+    test(
+      'a permalink to a DIFFERENT room is not an in-place jump, even with an event id',
+      () {
+        final parsed = matrixToTarget(
+          'https://matrix.to/#/!other:matrix.org/\$ev42',
+        )!;
+        expect(
+          permalinkTargetsCurrentRoomEvent(parsed, '!room:matrix.org'),
+          isFalse,
+        );
+      },
+    );
 
     test('a room-only permalink (no event id) to the same room is not an '
         'in-place jump — nothing to scroll to', () {
       final parsed = matrixToTarget('https://matrix.to/#/!room:matrix.org')!;
-      expect(permalinkTargetsCurrentRoomEvent(parsed, '!room:matrix.org'), isFalse);
+      expect(
+        permalinkTargetsCurrentRoomEvent(parsed, '!room:matrix.org'),
+        isFalse,
+      );
     });
   });
 }

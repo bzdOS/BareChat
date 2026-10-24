@@ -21,7 +21,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class AutoHideTitlebar {
-  static const MethodChannel _channel = MethodChannel('im.barechat/auto_hide_titlebar');
+  static const MethodChannel _channel = MethodChannel(
+    'im.barechat/auto_hide_titlebar',
+  );
 
   /// Applies [enabled] to the native GTK window chrome, hiding (or
   /// restoring) the title bar. No-op on every platform other than Linux (no

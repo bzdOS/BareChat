@@ -69,11 +69,11 @@ void main() {
     clipboardWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        clipboardWrites.add((call.arguments as Map)['text'] as String);
-      }
-      return null;
-    });
+          if (call.method == 'Clipboard.setData') {
+            clipboardWrites.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -82,11 +82,13 @@ void main() {
   });
 
   Future<void> pumpPage(WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCBugReportPage(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCBugReportPage(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -95,107 +97,144 @@ void main() {
 
   // covers: REQ-MISC-007
   group('BCBugReportPage', () {
-    testWidgets('description field has no maxLength and never truncates long text', (tester) async {
-      await pumpPage(tester);
+    testWidgets(
+      'description field has no maxLength and never truncates long text',
+      (tester) async {
+        await pumpPage(tester);
 
-      final field = _descriptionField(tester);
-      // The one Flutter API that actually enforces truncation is
-      // `maxLength` — asserting it's unset is the real guarantee "no
-      // arbitrary length cap" is honored, not just an empirical string test.
-      expect(field.maxLength, isNull);
-      expect(field.maxLines, isNull); // null => unlimited lines, not capped to one.
+        final field = _descriptionField(tester);
+        // The one Flutter API that actually enforces truncation is
+        // `maxLength` — asserting it's unset is the real guarantee "no
+        // arbitrary length cap" is honored, not just an empirical string test.
+        expect(field.maxLength, isNull);
+        expect(
+          field.maxLines,
+          isNull,
+        ); // null => unlimited lines, not capped to one.
 
-      final longText = 'Error: ${'x' * 5000}\nhttps://example.com/${'y' * 500}';
-      await tester.enterText(find.byType(TextField).at(1), longText);
-      await tester.pump();
+        final longText =
+            'Error: ${'x' * 5000}\nhttps://example.com/${'y' * 500}';
+        await tester.enterText(find.byType(TextField).at(1), longText);
+        await tester.pump();
 
-      final controller = _descriptionField(tester).controller!;
-      expect(controller.text.length, longText.length);
-      expect(controller.text, longText);
-    });
+        final controller = _descriptionField(tester).controller!;
+        expect(controller.text.length, longText.length);
+        expect(controller.text, longText);
+      },
+    );
 
-    testWidgets('Copy report puts the full title+description on the clipboard', (tester) async {
-      await pumpPage(tester);
+    testWidgets(
+      'Copy report puts the full title+description on the clipboard',
+      (tester) async {
+        await pumpPage(tester);
 
-      await tester.enterText(find.byType(TextField).at(0), 'Crash on login');
-      await tester.enterText(find.byType(TextField).at(1), 'It crashes every time I tap login.');
-      await tester.pump();
+        await tester.enterText(find.byType(TextField).at(0), 'Crash on login');
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'It crashes every time I tap login.',
+        );
+        await tester.pump();
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Copy report'));
-      await tester.pump();
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Copy report'));
+        await tester.pump();
 
-      expect(clipboardWrites, hasLength(1));
-      final clip = clipboardWrites.single;
-      expect(clip, contains('Crash on login'));
-      expect(clip, contains('It crashes every time I tap login.'));
-      expect(clip, contains('App version'));
-      expect(clip, contains('Platform:'));
-    });
+        expect(clipboardWrites, hasLength(1));
+        final clip = clipboardWrites.single;
+        expect(clip, contains('Crash on login'));
+        expect(clip, contains('It crashes every time I tap login.'));
+        expect(clip, contains('App version'));
+        expect(clip, contains('Platform:'));
+      },
+    );
 
-    testWidgets('Open GitHub issue with empty description does not launch anything', (tester) async {
-      await pumpPage(tester);
+    testWidgets(
+      'Open GitHub issue with empty description does not launch anything',
+      (tester) async {
+        await pumpPage(tester);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Open GitHub issue'));
-      await tester.pump();
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Open GitHub issue'),
+        );
+        await tester.pump();
 
-      expect(fakeLauncher.launchCalls, isEmpty);
-      expect(find.text('Please describe the issue first'), findsOneWidget);
-    });
+        expect(fakeLauncher.launchCalls, isEmpty);
+        expect(find.text('Please describe the issue first'), findsOneWidget);
+      },
+    );
 
-    testWidgets('a short report opens a pre-filled GitHub issue URL with the text embedded', (tester) async {
-      await pumpPage(tester);
+    testWidgets(
+      'a short report opens a pre-filled GitHub issue URL with the text embedded',
+      (tester) async {
+        await pumpPage(tester);
 
-      await tester.enterText(find.byType(TextField).at(0), 'Small bug');
-      await tester.enterText(find.byType(TextField).at(1), 'Short description of the problem.');
-      await tester.pump();
+        await tester.enterText(find.byType(TextField).at(0), 'Small bug');
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'Short description of the problem.',
+        );
+        await tester.pump();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Open GitHub issue'));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Open GitHub issue'),
+        );
+        await tester.pumpAndSettle();
 
-      expect(fakeLauncher.launchCalls, hasLength(1));
-      final uri = Uri.parse(fakeLauncher.launchCalls.single);
-      expect(uri.path, '/bzdOS/BareChat/issues/new');
-      expect(uri.queryParameters['title'], 'Small bug');
-      expect(uri.queryParameters['body'], contains('Short description of the problem.'));
-    });
+        expect(fakeLauncher.launchCalls, hasLength(1));
+        final uri = Uri.parse(fakeLauncher.launchCalls.single);
+        expect(uri.path, '/bzdOS/BareChat/issues/new');
+        expect(uri.queryParameters['title'], 'Small bug');
+        expect(
+          uri.queryParameters['body'],
+          contains('Short description of the problem.'),
+        );
+      },
+    );
 
-    testWidgets('a very long report does not get truncated into the URL — it goes via clipboard instead', (tester) async {
-      // A tall viewport so the long description below can't push the
-      // "Open GitHub issue" button out of the range a scrollable actually
-      // builds/lays out — that would be a test-harness artifact, not
-      // anything about the app itself.
-      tester.view.physicalSize = const Size(800, 4000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await pumpPage(tester);
+    testWidgets(
+      'a very long report does not get truncated into the URL — it goes via clipboard instead',
+      (tester) async {
+        // A tall viewport so the long description below can't push the
+        // "Open GitHub issue" button out of the range a scrollable actually
+        // builds/lays out — that would be a test-harness artifact, not
+        // anything about the app itself.
+        tester.view.physicalSize = const Size(800, 4000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await pumpPage(tester);
 
-      // Long enough that the pre-filled issue URL would exceed the page's
-      // safe-URL-length threshold (the exact FC #772 complaint) — one long
-      // wrapped line rather than many explicit newlines, so the field grows
-      // wide-wrapped rather than absurdly tall.
-      final longDescription = 'Stack trace: ${'frame at line X, ' * 200}';
-      await tester.enterText(find.byType(TextField).at(0), 'Long crash report');
-      await tester.enterText(find.byType(TextField).at(1), longDescription);
-      await tester.pump();
+        // Long enough that the pre-filled issue URL would exceed the page's
+        // safe-URL-length threshold (the exact FC #772 complaint) — one long
+        // wrapped line rather than many explicit newlines, so the field grows
+        // wide-wrapped rather than absurdly tall.
+        final longDescription = 'Stack trace: ${'frame at line X, ' * 200}';
+        await tester.enterText(
+          find.byType(TextField).at(0),
+          'Long crash report',
+        );
+        await tester.enterText(find.byType(TextField).at(1), longDescription);
+        await tester.pump();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Open GitHub issue'));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Open GitHub issue'),
+        );
+        await tester.pumpAndSettle();
 
-      // Falls back to opening a *blank* issue (no giant query string)...
-      expect(fakeLauncher.launchCalls, hasLength(1));
-      final uri = Uri.parse(fakeLauncher.launchCalls.single);
-      expect(uri.queryParameters, isEmpty);
+        // Falls back to opening a *blank* issue (no giant query string)...
+        expect(fakeLauncher.launchCalls, hasLength(1));
+        final uri = Uri.parse(fakeLauncher.launchCalls.single);
+        expect(uri.queryParameters, isEmpty);
 
-      // ...but the full, untruncated text is on the clipboard for pasting.
-      // (The page itself trims the description, so the trailing whitespace
-      // this repeated-phrase generator leaves is expected to be gone too —
-      // that's the app's own .trim(), not truncation.)
-      expect(clipboardWrites, hasLength(1));
-      final clip = clipboardWrites.single;
-      expect(clip, contains(longDescription.trim()));
-      expect(clip, isNot(contains('…')));
-    });
+        // ...but the full, untruncated text is on the clipboard for pasting.
+        // (The page itself trims the description, so the trailing whitespace
+        // this repeated-phrase generator leaves is expected to be gone too —
+        // that's the app's own .trim(), not truncation.)
+        expect(clipboardWrites, hasLength(1));
+        final clip = clipboardWrites.single;
+        expect(clip, contains(longDescription.trim()));
+        expect(clip, isNot(contains('…')));
+      },
+    );
   });
 
   // REQ-PLAT-033 (tablet layout follow-up sweep): this full page (title
@@ -205,17 +244,20 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        await pumpPage(tester);
+          await pumpPage(tester);
 
-        expect(find.byType(BCBugReportPage), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
+          expect(find.byType(BCBugReportPage), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 }

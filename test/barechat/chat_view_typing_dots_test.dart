@@ -14,8 +14,12 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   // covers: REQ-CHAT-059
   group('BCTypingDots (REQ-CHAT-059)', () {
-    testWidgets('the dot count cycles between 1 and 3 over time, not static', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: BCTypingDots())));
+    testWidgets('the dot count cycles between 1 and 3 over time, not static', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: BCTypingDots())),
+      );
 
       final seen = <int>{};
       // Sample across more than one full 1200ms loop.
@@ -33,35 +37,52 @@ void main() {
       }
     });
 
-    testWidgets('every sampled frame is only dots, never empty or extra text', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: BCTypingDots())));
+    testWidgets('every sampled frame is only dots, never empty or extra text', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: BCTypingDots())),
+      );
 
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 250));
         final text = tester.widget<Text>(find.byType(Text));
-        expect(RegExp(r'^\.{1,3}$').hasMatch(text.data!), isTrue, reason: 'got "${text.data}"');
+        expect(
+          RegExp(r'^\.{1,3}$').hasMatch(text.data!),
+          isTrue,
+          reason: 'got "${text.data}"',
+        );
       }
     });
 
-    testWidgets('reduce-motion preference shows a static "..." with no animation', (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: MediaQuery(
-          data: MediaQueryData(disableAnimations: true),
-          child: Scaffold(body: BCTypingDots()),
-        ),
-      ));
+    testWidgets(
+      'reduce-motion preference shows a static "..." with no animation',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(disableAnimations: true),
+              child: Scaffold(body: BCTypingDots()),
+            ),
+          ),
+        );
 
-      final before = tester.widget<Text>(find.byType(Text)).data;
-      expect(before, '...');
+        final before = tester.widget<Text>(find.byType(Text)).data;
+        expect(before, '...');
 
-      await tester.pump(const Duration(milliseconds: 800));
-      final after = tester.widget<Text>(find.byType(Text)).data;
-      expect(after, '...');
-    });
+        await tester.pump(const Duration(milliseconds: 800));
+        final after = tester.widget<Text>(find.byType(Text)).data;
+        expect(after, '...');
+      },
+    );
 
     testWidgets('applies the given text style', (tester) async {
       const style = TextStyle(fontSize: 42, color: Colors.red);
-      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: BCTypingDots(style: style))));
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: BCTypingDots(style: style)),
+        ),
+      );
 
       final text = tester.widget<Text>(find.byType(Text));
       expect(text.style, style);

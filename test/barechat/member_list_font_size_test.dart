@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// display name) as it exists after the REQ-PLAT-037 fix.
 class _MemberTitleHarness extends StatelessWidget {
   final String displayName;
+
   /// When non-null, reproduces the "Admin"/"Mod" role-pill Container that
   /// sits next to the name (member_list.dart's `title: Row(...)`, the
   /// `if (role != null) ...` block) — omitted by default since the original
@@ -43,33 +44,39 @@ class _MemberTitleHarness extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        home: Scaffold(
-          body: ListTile(
-            title: Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    displayName,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: AppState().doubleOf('fontSize')),
+    home: Scaffold(
+      body: ListTile(
+        title: Row(
+          children: [
+            Flexible(
+              child: Text(
+                displayName,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: AppState().doubleOf('fontSize')),
+              ),
+            ),
+            if (role != null) ...[
+              const SizedBox(width: 4),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: Colors.blueGrey,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  role!,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (role != null) ...[
-                  const SizedBox(width: 4),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: Colors.blueGrey,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(role!, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                  ),
-                ],
-              ],
-            ),
-          ),
+              ),
+            ],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 void main() {
@@ -90,8 +97,9 @@ void main() {
     });
 
     testWidgets('bumping the setting to the max (22) changes the rendered '
-        'size — proves this is a live read, not a frozen default',
-        (tester) async {
+        'size — proves this is a live read, not a frozen default', (
+      tester,
+    ) async {
       await AppState().setDouble('fontSize', 22);
 
       await tester.pumpWidget(const _MemberTitleHarness(displayName: 'Bob'));
@@ -102,8 +110,9 @@ void main() {
     });
 
     testWidgets('dropping the setting to the min (11) changes the rendered '
-        'size too — not just clamped/ignored below the old default',
-        (tester) async {
+        'size too — not just clamped/ignored below the old default', (
+      tester,
+    ) async {
       await AppState().setDouble('fontSize', 11);
 
       await tester.pumpWidget(const _MemberTitleHarness(displayName: 'Cara'));
@@ -125,17 +134,22 @@ void main() {
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
       testWidgets('a long name + max font size + role pill render with no '
-          'overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+          'overflow at ${size.width.toInt()}x${size.height.toInt()}', (
+        tester,
+      ) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
         await AppState().setDouble('fontSize', 22);
-        await tester.pumpWidget(const _MemberTitleHarness(
-          displayName: 'A Genuinely Very Long Display Name That Keeps Going On And On',
-          role: 'Admin',
-        ));
+        await tester.pumpWidget(
+          const _MemberTitleHarness(
+            displayName:
+                'A Genuinely Very Long Display Name That Keeps Going On And On',
+            role: 'Admin',
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('Admin'), findsOneWidget);

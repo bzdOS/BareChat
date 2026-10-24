@@ -16,7 +16,10 @@ void main() {
     test('false for animated gif and any video', () {
       expect(MediaCompressor.isCompressible('image/gif'), isFalse);
       expect(MediaCompressor.isCompressible('video/mp4'), isFalse);
-      expect(MediaCompressor.isCompressible('application/octet-stream'), isFalse);
+      expect(
+        MediaCompressor.isCompressible('application/octet-stream'),
+        isFalse,
+      );
     });
   });
 
@@ -28,11 +31,17 @@ void main() {
       expect(MediaCompressor.pickSmaller(small, big), same(small));
     });
 
-    test('a same-size recompression keeps the original (not treated as smaller)', () {
-      final original = Uint8List(50);
-      final recompressed = Uint8List(50);
-      expect(MediaCompressor.pickSmaller(original, recompressed), same(original));
-    });
+    test(
+      'a same-size recompression keeps the original (not treated as smaller)',
+      () {
+        final original = Uint8List(50);
+        final recompressed = Uint8List(50);
+        expect(
+          MediaCompressor.pickSmaller(original, recompressed),
+          same(original),
+        );
+      },
+    );
   });
 
   group('MediaCompressor.compress', () {
@@ -49,10 +58,13 @@ void main() {
       expect(result, same(bytes));
     });
 
-    test('skips non-compressible mime types without attempting to compress', () async {
-      final bytes = Uint8List.fromList([1, 2, 3]);
-      expect(await MediaCompressor.compress(bytes, 'video/mp4'), same(bytes));
-      expect(await MediaCompressor.compress(bytes, 'image/gif'), same(bytes));
-    });
+    test(
+      'skips non-compressible mime types without attempting to compress',
+      () async {
+        final bytes = Uint8List.fromList([1, 2, 3]);
+        expect(await MediaCompressor.compress(bytes, 'video/mp4'), same(bytes));
+        expect(await MediaCompressor.compress(bytes, 'image/gif'), same(bytes));
+      },
+    );
   });
 }

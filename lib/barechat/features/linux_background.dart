@@ -4,7 +4,8 @@
 import 'package:flutter/material.dart';
 
 class LinuxBackgroundController {
-  static final LinuxBackgroundController _instance = LinuxBackgroundController._();
+  static final LinuxBackgroundController _instance =
+      LinuxBackgroundController._();
   factory LinuxBackgroundController() => _instance;
   LinuxBackgroundController._();
 
@@ -17,15 +18,14 @@ class LinuxBackgroundController {
     if (_listener != null) return;
     _enabled = true;
 
-    _listener = AppLifecycleListener(
-      onPause: _onPause,
-      onDetach: _onDetach,
-    );
+    _listener = AppLifecycleListener(onPause: _onPause, onDetach: _onDetach);
   }
 
   void _onPause() {
     if (!_enabled) return;
-    debugPrint('[BareChat] Linux background: app paused, keeping isolate alive');
+    debugPrint(
+      '[BareChat] Linux background: app paused, keeping isolate alive',
+    );
   }
 
   void _onDetach() {

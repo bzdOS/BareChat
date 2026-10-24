@@ -52,7 +52,7 @@ producing the archive.
   # exists only to carry a static library into the link, which is what the
   # user_target_xcconfig below does.
   s.dependency 'Flutter'
-  s.platform = :ios, '16.0'
+  s.platform = :ios, '15.0'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386'

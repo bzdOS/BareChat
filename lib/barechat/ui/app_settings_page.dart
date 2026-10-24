@@ -17,7 +17,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 class BCAppSettings extends StatefulWidget {
   const BCAppSettings({super.key});
-  @override State<BCAppSettings> createState() => _BCAppSettingsState();
+  @override
+  State<BCAppSettings> createState() => _BCAppSettingsState();
 }
 
 class _BCAppSettingsState extends State<BCAppSettings> {
@@ -52,81 +53,127 @@ class _BCAppSettingsState extends State<BCAppSettings> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     return Scaffold(
-    appBar: AppBar(title: Semantics(header: true, child: Text(l10n.appSettingsTitle))),
-    body: ListView(children: [
-      for (final row in kSettings)
-        if (row.page == 'settings')
-          switch (row.type) {
-            'bool' => SwitchListTile(
-              title: Text(row.label),
-              value: _app.boolOf(row.key),
-              onChanged: (v) => _app.setBool(row.key, v),
-              secondary: Icon(bcIcon(row.icon)),
-            ),
-            'string' => ListTile(
-              title: Text(row.label),
-              subtitle: Text(
-                _app.stringOf(row.key).isEmpty ? l10n.settingNotSet : _app.stringOf(row.key),
-              ),
-              leading: Icon(bcIcon(row.icon)),
-              trailing: const Icon(Icons.edit),
-              onTap: () => _editStringSetting(row.key, row.label),
-            ),
-            _ => ListTile(
-              title: Text(row.label),
-              leading: Icon(bcIcon(row.icon)),
-              trailing: SizedBox(
-                width: 150,
-                child: Slider(
-                  value: _app.doubleOf(row.key),
-                  min: row.min, max: row.max, divisions: row.divisions > 0 ? row.divisions : null,
-                  label: _app.doubleOf(row.key).round().toString(),
-                  onChanged: (v) => _app.setDouble(row.key, v),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        leading: Semantics(
+          button: true,
+          label: l10n.back,
+          tooltip: l10n.back,
+          onTap: () => Navigator.of(context).maybePop(),
+          excludeSemantics: true,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: l10n.back,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+        ),
+        title: Semantics(header: true, child: Text(l10n.appSettingsTitle)),
+      ),
+      body: ListView(
+        children: [
+          for (final row in kSettings)
+            if (row.page == 'settings')
+              switch (row.type) {
+                'bool' => SwitchListTile(
+                  title: Text(row.label),
+                  value: _app.boolOf(row.key),
+                  onChanged: (v) => _app.setBool(row.key, v),
+                  secondary: Icon(bcIcon(row.icon)),
                 ),
-              ),
+                'string' => ListTile(
+                  title: Text(row.label),
+                  subtitle: Text(
+                    _app.stringOf(row.key).isEmpty
+                        ? l10n.settingNotSet
+                        : _app.stringOf(row.key),
+                  ),
+                  leading: Icon(bcIcon(row.icon)),
+                  trailing: const Icon(Icons.edit),
+                  onTap: () => _editStringSetting(row.key, row.label),
+                ),
+                _ => ListTile(
+                  title: Text(row.label),
+                  leading: Icon(bcIcon(row.icon)),
+                  trailing: SizedBox(
+                    width: 150,
+                    child: Slider(
+                      value: _app.doubleOf(row.key),
+                      min: row.min,
+                      max: row.max,
+                      divisions: row.divisions > 0 ? row.divisions : null,
+                      label: _app.doubleOf(row.key).round().toString(),
+                      onChanged: (v) => _app.setDouble(row.key, v),
+                    ),
+                  ),
+                ),
+              },
+          _section(l10n.about),
+          ListTile(
+            leading: const Icon(Icons.delete_sweep),
+            title: Text(l10n.clearRecentEmoji),
+            onTap: () async {
+              await _app.clearRecentEmoji();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(l10n.recentEmojiCleared)));
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: Text(l10n.clearRecentStickers),
+            onTap: () async {
+              await _app.clearRecentStickers();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(l10n.recentStickersCleared)),
+              );
+            },
+          ),
+          ListTile(
+            title: Text(l10n.appVersionLabel(_version ?? '…')),
+            subtitle: Text(l10n.basedOnFluffyChat),
+            leading: const Icon(Icons.info),
+            // REQ-SMALL-005: wires up PlatformInfos.showDialog — a correct,
+            // already-existing dynamic-version About dialog that no settings
+            // screen had ever actually called.
+            onTap: () => PlatformInfos.showDialog(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.source),
+            title: Text(l10n.sourceCode),
+            onTap: () => _openUrl(AppConfig.sourceCodeUrl),
+          ),
+          ListTile(
+            leading: const Icon(Icons.bug_report),
+            title: Text(l10n.bugReportPageTitle),
+            subtitle: Text(l10n.reportIssueDescription),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const BCBugReportPage())),
+          ),
+          if (AppConfig.websiteUrl.isNotEmpty)
+            ListTile(
+              leading: const Icon(Icons.public),
+              title: Text(l10n.website),
+              onTap: () => _openUrl(AppConfig.websiteUrl),
             ),
-          },
-      _section(l10n.about),
-      ListTile(
-        leading: const Icon(Icons.delete_sweep),
-        title: Text(l10n.clearRecentEmoji),
-        onTap: () async {
-          await _app.clearRecentEmoji();
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.recentEmojiCleared)));
-        },
+        ],
       ),
-      ListTile(
-        leading: const Icon(Icons.auto_awesome),
-        title: Text(l10n.clearRecentStickers),
-        onTap: () async {
-          await _app.clearRecentStickers();
-          if (!context.mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.recentStickersCleared)));
-        },
-      ),
-      ListTile(
-        title: Text(l10n.appVersionLabel(_version ?? '…')),
-        subtitle: Text(l10n.basedOnFluffyChat),
-        leading: const Icon(Icons.info),
-        // REQ-SMALL-005: wires up PlatformInfos.showDialog — a correct,
-        // already-existing dynamic-version About dialog that no settings
-        // screen had ever actually called.
-        onTap: () => PlatformInfos.showDialog(context),
-      ),
-      ListTile(leading: const Icon(Icons.source), title: Text(l10n.sourceCode), onTap: () => _openUrl(AppConfig.sourceCodeUrl)),
-      ListTile(
-        leading: const Icon(Icons.bug_report),
-        title: Text(l10n.bugReportPageTitle),
-        subtitle: Text(l10n.reportIssueDescription),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BCBugReportPage())),
-      ),
-      if (AppConfig.websiteUrl.isNotEmpty)
-        ListTile(leading: const Icon(Icons.public), title: Text(l10n.website), onTap: () => _openUrl(AppConfig.websiteUrl)),
-    ]),
-  );
+    );
   }
-  Widget _section(String t) => Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)));
+
+  Widget _section(String t) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(
+      t,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    ),
+  );
 
   /// REQ-CALL-003: edit a generated `type="string"` setting (e.g. Jitsi
   /// domain, TURN server URL/credentials) — mirrors the "custom homeserver
@@ -145,7 +192,10 @@ class _BCAppSettingsState extends State<BCAppSettings> {
           autofocus: true,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(l10n.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.cancel),
+          ),
           FilledButton(
             onPressed: () async {
               await _app.setString(key, ctrl.text.trim());
@@ -157,6 +207,7 @@ class _BCAppSettingsState extends State<BCAppSettings> {
       ),
     );
   }
+
   Future<void> _openUrl(String url) async {
     final uri = Uri.parse(url);
     if (await canLaunchUrl(uri)) {

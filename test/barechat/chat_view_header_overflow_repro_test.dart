@@ -69,79 +69,83 @@ void main() {
   // covers: REQ-CHAT (chat_view.dart AppBar title Row) — UX pass 2026-08-26,
   // 12_timeline_with_message.png
   //
-  // FIXED 2026-09-02  #52): the title Row is now wrapped in a
+  // FIXED 2026-09-02 (ux-finding): the title Row is now wrapped in a
   // horizontal SingleChildScrollView (chat_view.dart, "scroll not clip" —
   // same remedy as chat_input.dart's REQ-THEME-018 quick-reactions row), and
   // the AppBar's custom leading Row is sized honestly via leadingWidth
   // instead of being clamped into the default 56dp slot. Un-skipped: this
   // was the falsifiable regression test the harness report asked for. Runs
   // at BOTH the original desktop repro geometry and the real TECNO BG6
-  // phone geometry (720px @ dpr 2.0 = 360dp logical) that #52
+  // phone geometry (720px @ dpr 2.0 = 360dp logical) that ux-finding
   // reported the ~7px header overflow on.
-  testWidgets(
-    'BCChatView\'s AppBar header does not overflow at a realistic '
-    'desktop viewport (1280x800, matching the UX pass\'s Xvfb capture)',
-    (tester) async {
-      tester.view.physicalSize = const Size(1280, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('BCChatView\'s AppBar header does not overflow at a realistic '
+      'desktop viewport (1280x800, matching the UX pass\'s Xvfb capture)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         home: const BCChatView(roomId: _roomId),
-      ));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-      final exceptions = <Object>[];
-      var e = tester.takeException();
-      while (e != null) {
-        exceptions.add(e);
-        e = tester.takeException();
-      }
-      expect(
-        exceptions.where((ex) => ex.toString().contains('RenderFlex overflowed')),
-        isEmpty,
-        reason: 'chat_view.dart\'s AppBar header (title Row or leading Row) '
-            'overflows again — see the #52 fix comment above the test '
-            'and the file header for the original defect\'s call sites.',
-      );
-    },
-  );
+    final exceptions = <Object>[];
+    var e = tester.takeException();
+    while (e != null) {
+      exceptions.add(e);
+      e = tester.takeException();
+    }
+    expect(
+      exceptions.where((ex) => ex.toString().contains('RenderFlex overflowed')),
+      isEmpty,
+      reason:
+          'chat_view.dart\'s AppBar header (title Row or leading Row) '
+          'overflows again — see the ux-finding fix comment above the test '
+          'and the file header for the original defect\'s call sites.',
+    );
+  });
 
-  testWidgets(
-    'BCChatView\'s AppBar header does not overflow at a real phone '
-    'viewport (720px @ dpr 2.0 = 360dp logical, TECNO BG6 — #52)',
-    (tester) async {
-      tester.view.physicalSize = const Size(720, 1612);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets('BCChatView\'s AppBar header does not overflow at a real phone '
+      'viewport (720px @ dpr 2.0 = 360dp logical, TECNO BG6 — ux-finding)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 1612);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(
+      MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         home: const BCChatView(roomId: _roomId),
-      ));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
-      final exceptions = <Object>[];
-      var e = tester.takeException();
-      while (e != null) {
-        exceptions.add(e);
-        e = tester.takeException();
-      }
-      expect(
-        exceptions.where((ex) => ex.toString().contains('RenderFlex overflowed')),
-        isEmpty,
-        reason:  #52 reported the header overflow visible on this '
-            'exact device (TECNO BG6, 720px): ~7px over the room header. '
-            'If this fails, the title-row scroll/leadingWidth fix in '
-            'chat_view.dart has regressed.',
-      );
-    },
-  );
+    final exceptions = <Object>[];
+    var e = tester.takeException();
+    while (e != null) {
+      exceptions.add(e);
+      e = tester.takeException();
+    }
+    expect(
+      exceptions.where((ex) => ex.toString().contains('RenderFlex overflowed')),
+      isEmpty,
+      reason:
+          'ux-finding reported the header overflow visible on this '
+          'exact device (TECNO BG6, 720px): ~7px over the room header. '
+          'If this fails, the title-row scroll/leadingWidth fix in '
+          'chat_view.dart has regressed.',
+    );
+  });
 }

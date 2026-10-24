@@ -48,8 +48,9 @@ void main() {
     tester.view.devicePixelRatio = ratio;
     // The keyboard, in physical pixels — the same inset the platform reports
     // when the IME is up.
-    tester.view.viewInsets =
-        const FakeViewPadding(bottom: keyboardLogical * ratio);
+    tester.view.viewInsets = const FakeViewPadding(
+      bottom: keyboardLogical * ratio,
+    );
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
@@ -69,17 +70,20 @@ void main() {
   double visibleBottom(WidgetTester tester) =>
       tester.getSize(find.byType(MaterialApp)).height - keyboardLogical;
 
-  void expectFullyVisible(
-    WidgetTester tester,
-    Finder finder,
-    String what,
-  ) {
+  void expectFullyVisible(WidgetTester tester, Finder finder, String what) {
     final rect = tester.getRect(finder);
-    expect(rect.top, greaterThanOrEqualTo(0.0),
-        reason: '$what starts above the top edge: $rect');
-    expect(rect.bottom, lessThanOrEqualTo(visibleBottom(tester)),
-        reason: '$what runs into the keyboard: $rect, keyboard starts at '
-            '${visibleBottom(tester)}');
+    expect(
+      rect.top,
+      greaterThanOrEqualTo(0.0),
+      reason: '$what starts above the top edge: $rect',
+    );
+    expect(
+      rect.bottom,
+      lessThanOrEqualTo(visibleBottom(tester)),
+      reason:
+          '$what runs into the keyboard: $rect, keyboard starts at '
+          '${visibleBottom(tester)}',
+    );
   }
 
   // `.last`: in English the app bar's title and this screen's own heading
@@ -90,16 +94,18 @@ void main() {
   final homeserverField = find.byKey(const ValueKey('login_homeserver_field'));
   final usernameField = find.byKey(const ValueKey('login_username_field'));
 
-  testWidgets('with the keyboard up, the wordmark and heading are whole',
-      (tester) async {
+  testWidgets('with the keyboard up, the wordmark and heading are whole', (
+    tester,
+  ) async {
     await pumpLoginWithKeyboard(tester);
 
     expectFullyVisible(tester, wordmark, 'the BareChat wordmark');
     expectFullyVisible(tester, heading, 'the "sign in to BareChat" heading');
   });
 
-  testWidgets('focusing the homeserver field does not cut the top off',
-      (tester) async {
+  testWidgets('focusing the homeserver field does not cut the top off', (
+    tester,
+  ) async {
     await pumpLoginWithKeyboard(tester);
 
     await tester.tap(homeserverField);
@@ -113,8 +119,9 @@ void main() {
     expectFullyVisible(tester, heading, 'the "sign in to BareChat" heading');
   });
 
-  testWidgets('reaching a field under the keyboard keeps the title whole',
-      (tester) async {
+  testWidgets('reaching a field under the keyboard keeps the title whole', (
+    tester,
+  ) async {
     await pumpLoginWithKeyboard(tester);
 
     // What the device does next, and what the screenshot shows: the username

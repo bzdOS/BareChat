@@ -59,20 +59,10 @@ LIB = os.path.join(ROOT, 'lib')
 # Methods with no app-side consumer ON PURPOSE. Keep the reason concrete —
 # this list is the difference between "checked and fine" and "never looked".
 ALLOWED = {
-    'refreshAccessToken':
-        "matrix-sdk refreshes tokens itself: every ClientBuilder in "
-        "native/barechat_core/src/lib.rs calls .handle_refresh_tokens(), so "
-        "this Dart-side manual refresh is a redundant escape hatch.",
     'sync':
         "superseded by the syncStart() + poll design in "
         "lib/barechat/domain/sync_usecase.dart; the one-shot sync call is "
         "kept for the FFI smoke test only.",
-    'verifyDevice':
-        "genuinely surplus, not a gap: device verification in "
-        "lib/barechat/ui/devices_page.dart runs the INTERACTIVE SAS flow "
-        "(verificationStart + BCSasVerificationDialog emoji comparison). "
-        "verifyDevice is the non-interactive 'just mark it trusted' path, "
-        "which the UI deliberately does not offer.",
     'getProfileField':
         "surplus single-field getter: the custom-profile-fields UI reads "
         "every field at once via listCustomProfileFields() "
@@ -115,16 +105,37 @@ def is_forwarder(text: str, name: str) -> bool:
 
 def consumers(names: list) -> dict:
     call_re = re.compile(r'\.(\w+)\s*\(')
+    # A method handed over as a FUNCTION REFERENCE is a use, not an absence:
+    # `_guard('x', _backend.getOwnDisplayName)` passes the method without
+    # calling it here, and the old rule -- a name followed by `(` -- could not
+    # see it, so REQ-MISC-030's concurrent own-profile load was reported as
+    # "wired through the whole FFI chain and reaches nothing". The reference
+    # is matched on the same line with comments stripped first, so a doc
+    # comment naming a method (`/// see MatrixBackend.getRoom`) is not a use
+    # and cannot quietly empty the gate.
+    #
+    # The receiver's first letter decides tear-off from constant: a method
+    # hangs off an instance or a local (`_backend.getOwnDisplayName`), while
+    # `Icons.sync` is the framework's own constant -- the same word, and it
+    # matches a method name by accident. Counting it would let an unrelated
+    # icon keep a dead backend method on the allowlist forever. `this.sync`
+    # is a constructor assigning a field, likewise not a call.
+    ref_re = re.compile(r'([A-Za-z_$][\w$]*)\s*\.\s*(\w+)')
     found = {}
     for path in dart_sources():
         # The interface file declares; it never consumes.
         if os.path.abspath(path) == os.path.abspath(IFACE):
             continue
         with open(path) as fh:
-            for lineno, line in enumerate(fh, 1):
-                hits = {m.group(1) for m in call_re.finditer(line)}
+            for lineno, line, raw in ((i, l, l) for i, l in
+                                      enumerate(fh, 1)):
+                code = raw.split('//', 1)[0]
+                hits = {m.group(1) for m in call_re.finditer(code)}
+                hits |= {m.group(2) for m in ref_re.finditer(code)
+                         if not m.group(1)[:1].isupper()
+                         and m.group(1) not in ('this', 'super')}
                 for name in hits & set(names):
-                    if is_forwarder(line, name):
+                    if is_forwarder(code, name):
                         continue
                     rel = os.path.relpath(path, ROOT)
                     found.setdefault(name, []).append(f'{rel}:{lineno}')

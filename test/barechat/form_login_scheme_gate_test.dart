@@ -24,28 +24,50 @@ import 'package:barechat/barechat/ui/login.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('the form refuses an address with no scheme, before sending anything',
-      () {
-    test('the shapes a person actually types', () {
-      expect(looksLikeSchemelessHostPort('203.0.113.7:8448'), isTrue,
-          reason: 'host:port, the way a stand address reads out loud');
-      expect(looksLikeSchemelessHostPort('127.0.0.1:18448'), isTrue);
-      expect(looksLikeSchemelessHostPort('localhost:8448'), isTrue);
-      expect(looksLikeSchemelessHostPort('203.0.113.7'), isTrue,
-          reason: 'a bare address is just as ambiguous as a port');
-      expect(looksLikeSchemelessHostPort('//203.0.113.7:8448'), isTrue,
-          reason: 'a network-path reference looks like it has a host, and the '
-              'SDK behind it still defaults to https');
-    });
+  group(
+    'the form refuses an address with no scheme, before sending anything',
+    () {
+      test('the shapes a person actually types', () {
+        expect(
+          looksLikeSchemelessHostPort('203.0.113.7:8448'),
+          isTrue,
+          reason: 'host:port, the way a stand address reads out loud',
+        );
+        expect(looksLikeSchemelessHostPort('127.0.0.1:18448'), isTrue);
+        expect(looksLikeSchemelessHostPort('localhost:8448'), isTrue);
+        expect(
+          looksLikeSchemelessHostPort('203.0.113.7'),
+          isTrue,
+          reason: 'a bare address is just as ambiguous as a port',
+        );
+        expect(
+          looksLikeSchemelessHostPort('//203.0.113.7:8448'),
+          isTrue,
+          reason:
+              'a network-path reference looks like it has a host, and the '
+              'SDK behind it still defaults to https',
+        );
+      });
 
-    test('what it lets through', () {
-      expect(looksLikeSchemelessHostPort('http://203.0.113.7:8448'), isFalse,
-          reason: 'the form proceeds for this one, and this is the difference '
-              'between the two shapes');
-      expect(looksLikeSchemelessHostPort('https://matrix.example.org'), isFalse);
-      expect(looksLikeSchemelessHostPort(''), isFalse,
-          reason: 'an empty field is a different complaint, further down');
-      expect(looksLikeSchemelessHostPort('example.org'), isFalse);
-    });
-  });
+      test('what it lets through', () {
+        expect(
+          looksLikeSchemelessHostPort('http://203.0.113.7:8448'),
+          isFalse,
+          reason:
+              'the form proceeds for this one, and this is the difference '
+              'between the two shapes',
+        );
+        expect(
+          looksLikeSchemelessHostPort('https://matrix.example.org'),
+          isFalse,
+        );
+        expect(
+          looksLikeSchemelessHostPort(''),
+          isFalse,
+          reason: 'an empty field is a different complaint, further down',
+        );
+        expect(looksLikeSchemelessHostPort('example.org'), isFalse);
+      });
+    },
+  );
 }

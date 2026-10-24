@@ -105,7 +105,11 @@ List<String> contextualReactions(String? reactingToBody, {int take = 10}) {
 /// no keyword match), so every existing call site keeps working exactly as
 /// before when reacting outside of a specific message's context (e.g. the
 /// composer's plain emoji-insertion picker).
-List<String> withContextualReactions(String? reactingToBody, List<String> frequent, {int take = 10}) {
+List<String> withContextualReactions(
+  String? reactingToBody,
+  List<String> frequent, {
+  int take = 10,
+}) {
   final contextual = contextualReactions(reactingToBody, take: take);
   if (contextual.isEmpty) {
     return frequent.length > take ? frequent.sublist(0, take) : frequent;
@@ -126,7 +130,9 @@ List<String> withContextualReactions(String? reactingToBody, List<String> freque
 /// and hermetically testable — the actual `addSpaceChild` FFI round-trip is
 /// covered live in tool/e2e_server_check.dart (see REQ-ROOM-002).
 List<BCRoom> spacesEligibleFor(List<BCRoom> rooms, String roomId) => rooms
-    .where((r) => r.isSpace && r.id != roomId && !r.spaceChildren.contains(roomId))
+    .where(
+      (r) => r.isSpace && r.id != roomId && !r.spaceChildren.contains(roomId),
+    )
     .toList();
 
 /// REQ-ROOM-026: sort a room's member list by Matrix power level, highest
@@ -213,60 +219,122 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
     result.add(TextSpan(text: text, style: baseStyle));
   }
 
-  for (final token in RegExp(r'<[^>]+>|[^<]+').allMatches(html).map((m) => m.group(0)!)) {
+  for (final token in RegExp(
+    r'<[^>]+>|[^<]+',
+  ).allMatches(html).map((m) => m.group(0)!)) {
     if (!token.startsWith('<')) {
       // FC #3289: collapse visible whitespace from HTML formatting.
-      var text = decodeEntities(token)
-          .replaceAll(RegExp(r'[ \t]+'), ' ')
-          .replaceAll(' \n', '\n');
+      var text = decodeEntities(
+        token,
+      ).replaceAll(RegExp(r'[ \t]+'), ' ').replaceAll(' \n', '\n');
       if (text.isEmpty) continue;
-      if (inTable) { cellBuffer.write(text); continue; }
+      if (inTable) {
+        cellBuffer.write(text);
+        continue;
+      }
       if (link) {
         // FC #2728: strip trailing punctuation from link display text.
         text = text.replaceFirst(RegExp(r'[.,;:!?)]+$'), '');
       }
-      result.add(TextSpan(
-        text: text,
-        style: baseStyle.copyWith(
-          fontWeight: bold ? FontWeight.w700 : baseStyle.fontWeight,
-          fontStyle: italic ? FontStyle.italic : baseStyle.fontStyle,
-          decoration: TextDecoration.combine([
-            if (link) TextDecoration.underline,
-            if (strike) TextDecoration.lineThrough,
-          ]),
-          color: link ? Colors.blue : baseStyle.color,
-          fontFamily: code ? 'monospace' : baseStyle.fontFamily,
+      result.add(
+        TextSpan(
+          text: text,
+          style: baseStyle.copyWith(
+            fontWeight: bold ? FontWeight.w700 : baseStyle.fontWeight,
+            fontStyle: italic ? FontStyle.italic : baseStyle.fontStyle,
+            decoration: TextDecoration.combine([
+              if (link) TextDecoration.underline,
+              if (strike) TextDecoration.lineThrough,
+            ]),
+            color: link ? Colors.blue : baseStyle.color,
+            fontFamily: code ? 'monospace' : baseStyle.fontFamily,
+          ),
         ),
-      ));
+      );
       continue;
     }
     final tag = token.toLowerCase();
-    if (tag == '<b>' || tag == '<strong>') { bold = true; continue; }
-    if (tag == '</b>' || tag == '</strong>') { bold = false; continue; }
-    if (tag == '<i>' || tag == '<em>') { italic = true; continue; }
-    if (tag == '</i>' || tag == '</em>') { italic = false; continue; }
-    if (tag == '<del>' || tag == '<s>' || tag == '<strike>') { strike = true; continue; }
-    if (tag == '</del>' || tag == '</s>' || tag == '</strike>') { strike = false; continue; }
-    if (tag == '<a' || tag.startsWith('<a ') || tag.startsWith('<a>')) { link = true; continue; }
-    if (tag == '</a>') { link = false; continue; }
+    if (tag == '<b>' || tag == '<strong>') {
+      bold = true;
+      continue;
+    }
+    if (tag == '</b>' || tag == '</strong>') {
+      bold = false;
+      continue;
+    }
+    if (tag == '<i>' || tag == '<em>') {
+      italic = true;
+      continue;
+    }
+    if (tag == '</i>' || tag == '</em>') {
+      italic = false;
+      continue;
+    }
+    if (tag == '<del>' || tag == '<s>' || tag == '<strike>') {
+      strike = true;
+      continue;
+    }
+    if (tag == '</del>' || tag == '</s>' || tag == '</strike>') {
+      strike = false;
+      continue;
+    }
+    if (tag == '<a' || tag.startsWith('<a ') || tag.startsWith('<a>')) {
+      link = true;
+      continue;
+    }
+    if (tag == '</a>') {
+      link = false;
+      continue;
+    }
     if (tag.startsWith('<tg-forward')) continue;
     if (tag == '</tg-forward>') continue;
-    if (tag == '<code>') { code = true; continue; }
-    if (tag == '</code>') { code = false; continue; }
-    if (tag == '<pre>') { code = true; addBreak(); continue; }
-    if (tag == '</pre>') { code = false; addBreak(); continue; }
-    if (tag.startsWith('<br')) { addBreak(); continue; } // <br>, <br/>, <br />
-    if (tag == '<p>' || tag == '<div>' || tag == '<blockquote>' ||
-        tag == '</p>' || tag == '</div>' || tag == '</blockquote>') {
+    if (tag == '<code>') {
+      code = true;
+      continue;
+    }
+    if (tag == '</code>') {
+      code = false;
+      continue;
+    }
+    if (tag == '<pre>') {
+      code = true;
+      addBreak();
+      continue;
+    }
+    if (tag == '</pre>') {
+      code = false;
+      addBreak();
+      continue;
+    }
+    if (tag.startsWith('<br')) {
+      addBreak();
+      continue;
+    } // <br>, <br/>, <br />
+    if (tag == '<p>' ||
+        tag == '<div>' ||
+        tag == '<blockquote>' ||
+        tag == '</p>' ||
+        tag == '</div>' ||
+        tag == '</blockquote>') {
       addBreak();
       continue;
     }
     // No addBreak() on <ul>/<ol> themselves — <li> below already breaks
     // before every item (including the first), so adding one here too would
     // just double up into a blank line before the list's first item.
-    if (tag == '<ul>') { listStack.add('ul'); continue; }
-    if (tag == '<ol>') { listStack.add('ol'); olCounters.add(0); continue; }
-    if (tag == '</ul>') { if (listStack.isNotEmpty) listStack.removeLast(); continue; }
+    if (tag == '<ul>') {
+      listStack.add('ul');
+      continue;
+    }
+    if (tag == '<ol>') {
+      listStack.add('ol');
+      olCounters.add(0);
+      continue;
+    }
+    if (tag == '</ul>') {
+      if (listStack.isNotEmpty) listStack.removeLast();
+      continue;
+    }
     if (tag == '</ol>') {
       if (listStack.isNotEmpty) listStack.removeLast();
       if (olCounters.isNotEmpty) olCounters.removeLast();
@@ -274,7 +342,9 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
     }
     if (tag == '<li>') {
       addBreak();
-      if (listStack.isNotEmpty && listStack.last == 'ol' && olCounters.isNotEmpty) {
+      if (listStack.isNotEmpty &&
+          listStack.last == 'ol' &&
+          olCounters.isNotEmpty) {
         olCounters[olCounters.length - 1] += 1;
         addMarker('${olCounters.last}. ');
       } else {
@@ -283,14 +353,26 @@ List<InlineSpan> parseHtmlToStyled(String html, TextStyle baseStyle) {
       continue;
     }
     if (tag == '</li>') continue;
-    if (tag == '<table>') { inTable = true; tableRows.clear(); addBreak(); continue; }
-    if (tag == '<tr>') { currentRow = []; cellBuffer.clear(); continue; }
+    if (tag == '<table>') {
+      inTable = true;
+      tableRows.clear();
+      addBreak();
+      continue;
+    }
+    if (tag == '<tr>') {
+      currentRow = [];
+      cellBuffer.clear();
+      continue;
+    }
     if (tag == '</tr>') {
       if (currentRow != null) tableRows.add(currentRow);
       currentRow = null;
       continue;
     }
-    if (tag == '<td>' || tag == '<th>') { cellBuffer.clear(); continue; }
+    if (tag == '<td>' || tag == '<th>') {
+      cellBuffer.clear();
+      continue;
+    }
     if (tag == '</td>' || tag == '</th>') {
       currentRow?.add(cellBuffer.toString().trim());
       cellBuffer.clear();
@@ -324,10 +406,12 @@ TextSpan _tableSpan(List<List<String>> rows, TextStyle baseStyle) {
     }
   }
   final gridText = rows
-      .map((row) => List.generate(
-            colCount,
-            (i) => (i < row.length ? row[i] : '').padRight(widths[i]),
-          ).join(' | '))
+      .map(
+        (row) => List.generate(
+          colCount,
+          (i) => (i < row.length ? row[i] : '').padRight(widths[i]),
+        ).join(' | '),
+      )
       .join('\n');
   return TextSpan(
     text: '$gridText\n',
@@ -397,7 +481,11 @@ String presenceLabel(String? presence) {
 /// displayname). Pure/directly testable — real call sites pass
 /// `AppState().nicknames`; [nicknames] is never read as a global here so
 /// this has no dependency on a live backend or SharedPreferences.
-String resolveNickname(String? userId, Map<String, String> nicknames, String fallback) {
+String resolveNickname(
+  String? userId,
+  Map<String, String> nicknames,
+  String fallback,
+) {
   if (userId == null) return fallback;
   final nickname = nicknames[userId];
   return (nickname != null && nickname.isNotEmpty) ? nickname : fallback;
@@ -406,14 +494,18 @@ String resolveNickname(String? userId, Map<String, String> nicknames, String fal
 /// FC #63/#3302: detect if a string is predominantly RTL (Arabic, Hebrew, etc.)
 bool isRtlText(String text) {
   final rtlRanges = [
-    RegExp(r'[\u0590-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]'), // Hebrew, Arabic, Persian, Urdu
+    RegExp(
+      r'[\u0590-\u08FF\uFB1D-\uFDFD\uFE70-\uFEFC]',
+    ), // Hebrew, Arabic, Persian, Urdu
   ];
   if (text.isEmpty) return false;
   var rtl = 0, ltr = 0;
   for (final rune in text.runes) {
     for (final range in rtlRanges) {
       final ch = String.fromCharCode(rune);
-      if (range.hasMatch(ch)) { rtl++; } 
+      if (range.hasMatch(ch)) {
+        rtl++;
+      }
     }
     if (RegExp(r'[a-zA-Z0-9]').hasMatch(String.fromCharCode(rune))) ltr++;
   }
@@ -427,12 +519,19 @@ List<TextSpan> parseSpoilers(String text, TextStyle baseStyle) {
   var lastEnd = 0;
   for (final match in pattern.allMatches(text)) {
     if (match.start > lastEnd) {
-      result.add(TextSpan(text: text.substring(lastEnd, match.start), style: baseStyle));
+      result.add(
+        TextSpan(text: text.substring(lastEnd, match.start), style: baseStyle),
+      );
     }
-    result.add(TextSpan(
-      text: match.group(1),
-      style: baseStyle.copyWith(backgroundColor: Colors.black, color: Colors.transparent),
-    ));
+    result.add(
+      TextSpan(
+        text: match.group(1),
+        style: baseStyle.copyWith(
+          backgroundColor: Colors.black,
+          color: Colors.transparent,
+        ),
+      ),
+    );
     lastEnd = match.end;
   }
   if (lastEnd < text.length) {
@@ -520,17 +619,26 @@ List<TextSpan> parseHtmlToSpans(String html) {
   var inCode = false;
   for (final part in parts) {
     if (part.trim().isEmpty) continue;
-    final stripped = part.replaceAll(RegExp(r'<[^>]*>'), '')
-        .replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>')
-        .replaceAll('&quot;', '"').replaceAll('&#39;', "'");
-    if (stripped.trim().isEmpty) { inCode = !inCode; continue; }
-    result.add(TextSpan(
-      text: stripped,
-      style: TextStyle(
-        fontFamily: inCode ? 'monospace' : null,
-        fontSize: inCode ? 13 : null,
+    final stripped = part
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&amp;', '&')
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'");
+    if (stripped.trim().isEmpty) {
+      inCode = !inCode;
+      continue;
+    }
+    result.add(
+      TextSpan(
+        text: stripped,
+        style: TextStyle(
+          fontFamily: inCode ? 'monospace' : null,
+          fontSize: inCode ? 13 : null,
+        ),
       ),
-    ));
+    );
     inCode = !inCode;
   }
   // Fallback: if no code tags detected, strip HTML as plain text
@@ -549,7 +657,10 @@ String stripHtml(String html) {
   // Convert block-level tags to newlines first
   var result = html
       .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'</(p|div|h[1-6]|li|blockquote|tr)>', caseSensitive: false), '\n')
+      .replaceAll(
+        RegExp(r'</(p|div|h[1-6]|li|blockquote|tr)>', caseSensitive: false),
+        '\n',
+      )
       .replaceAll(RegExp(r'<[^>]*>'), '')
       .replaceAll('&amp;', '&')
       .replaceAll('&lt;', '<')
@@ -558,7 +669,10 @@ String stripHtml(String html) {
       .replaceAll('&#39;', "'")
       .replaceAll('&nbsp;', ' ');
   // Collapse multiple spaces but preserve newlines
-  result = result.split('\n').map((l) => l.replaceAll(RegExp(r' +'), ' ').trim()).join('\n');
+  result = result
+      .split('\n')
+      .map((l) => l.replaceAll(RegExp(r' +'), ' ').trim())
+      .join('\n');
   return result.trim();
 }
 
@@ -567,12 +681,24 @@ String stripHtml(String html) {
 String? markdownToHtml(String text) {
   var out = text;
   final before = out;
-  out = out.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  out = out
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
   out = out.replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => '<b>${m[1]}</b>');
-  out = out.replaceAllMapped(RegExp(r'(?<!\*)\*([^*\n]+)\*(?!\*)'), (m) => '<i>${m[1]}</i>');
+  out = out.replaceAllMapped(
+    RegExp(r'(?<!\*)\*([^*\n]+)\*(?!\*)'),
+    (m) => '<i>${m[1]}</i>',
+  );
   out = out.replaceAllMapped(RegExp(r'~~(.+?)~~'), (m) => '<del>${m[1]}</del>');
-  out = out.replaceAllMapped(RegExp(r'`([^`\n]+)`'), (m) => '<code>${m[1]}</code>');
-  out = out.replaceAllMapped(RegExp(r'^&gt; (.+)$', multiLine: true), (m) => '<blockquote>${m[1]}</blockquote>');
+  out = out.replaceAllMapped(
+    RegExp(r'`([^`\n]+)`'),
+    (m) => '<code>${m[1]}</code>',
+  );
+  out = out.replaceAllMapped(
+    RegExp(r'^&gt; (.+)$', multiLine: true),
+    (m) => '<blockquote>${m[1]}</blockquote>',
+  );
   // REQ-CHAT-044: GFM-style pipe tables ("| a | b |" header, a
   // dashes-only separator row, 0+ data rows) -> a real `<table>` so
   // parseHtmlToStyled renders an aligned grid instead of the literal pipe
@@ -596,7 +722,9 @@ String? markdownToHtml(String text) {
 String convertMarkdownTables(String text) {
   if (!text.contains('|')) return text;
   final lines = text.split('\n');
-  final separatorRow = RegExp(r'^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$');
+  final separatorRow = RegExp(
+    r'^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$',
+  );
   List<String> splitRow(String line) {
     var l = line.trim();
     if (l.startsWith('|')) l = l.substring(1);
@@ -610,7 +738,10 @@ String convertMarkdownTables(String text) {
   while (i < lines.length) {
     final header = lines[i];
     final looksLikeHeader = header.contains('|') && header.trim().isNotEmpty;
-    final hasSeparator = looksLikeHeader && i + 1 < lines.length && separatorRow.hasMatch(lines[i + 1]);
+    final hasSeparator =
+        looksLikeHeader &&
+        i + 1 < lines.length &&
+        separatorRow.hasMatch(lines[i + 1]);
     if (!hasSeparator) {
       out.add(header);
       i++;
@@ -619,7 +750,9 @@ String convertMarkdownTables(String text) {
     final headerCells = splitRow(header);
     final dataRows = <List<String>>[];
     var j = i + 2;
-    while (j < lines.length && lines[j].contains('|') && lines[j].trim().isNotEmpty) {
+    while (j < lines.length &&
+        lines[j].contains('|') &&
+        lines[j].trim().isNotEmpty) {
       dataRows.add(splitRow(lines[j]));
       j++;
     }
@@ -650,13 +783,13 @@ String convertMarkdownTables(String text) {
 /// dump still includes the actual text via `attributedValue` (the
 /// field reports itself as "isTextField" with the real value).
 ///
-/// VALUE-ONLY hiding (#92 follow-up to REQ-SEC-PWD-001). The
+/// VALUE-ONLY hiding (a11y-fix follow-up to REQ-SEC-PWD-001). The
 /// first implementation was `Semantics(excludeSemantics: true)` with
 /// no own node, which the engine renders as a fully hidden subtree:
 /// the field was announced as NOTHING — no label, no rect, no
 /// actions — and any control inside its subtree (the login screen's
 /// show/hide-password button) vanished with it. That contradicted
-/// this helper's own doc contract and the #92 ledger. The
+/// this helper's own doc contract and the a11y-fix ledger. The
 /// wrapper now emits ONE container node and drops only the
 /// descendants: the field stays findable and readable by label, its
 /// geometry stays visible, and only the value is gone.
@@ -752,12 +885,16 @@ String friendlyError(Object e, [L10n? l10n]) {
     // substrings picked from what the project's own homeserver
     // returns today; any new shape would need its own line here.
     final lower = s.toLowerCase();
-    final isLogin = lower.contains('login') ||
-        lower.contains('password') ||
-        lower.contains('auth');
-    return isLogin
+    // Only a message that actually says the password was wrong earns the
+    // "wrong password" advice; a generic M_FORBIDDEN (including the
+    // homeserver's "Invalid username or password", which is the same for
+    // an unknown user) must not claim the password was the problem.
+    final isWrongPassword =
+        lower.contains('wrong password') || lower.contains('invalid password');
+    return isWrongPassword
         ? (l10n?.loginErrorWrongPassword ?? 'Wrong password — please try again')
-        : (l10n?.loginErrorPermissionDenied ?? 'You don\'t have permission to do that');
+        : (l10n?.loginErrorPermissionDenied ??
+              'You don\'t have permission to do that');
   }
   if (s.contains('M_UNKNOWN_TOKEN')) {
     // Login on an already-valid session can land here if the homeserver
@@ -777,7 +914,8 @@ String friendlyError(Object e, [L10n? l10n]) {
   if (s.contains('M_NOT_FOUND')) return 'Not found';
   if (s.contains('M_LIMIT_EXCEEDED')) return 'Rate limited — slow down';
   if (s.contains('M_USER_IN_USE')) return 'This username is taken';
-  if (s.contains('SocketException') || s.contains('HandshakeException')) return 'Network error — check your connection';
+  if (s.contains('SocketException') || s.contains('HandshakeException'))
+    return 'Network error — check your connection';
   if (s.contains('timeout')) return 'Request timed out';
   return s;
 }
@@ -813,13 +951,13 @@ String loginErrorText(L10n l10n, Object e) {
   // the one who needs it.
   debugPrint('barechat: login failed: $s');
   if (lower.contains('m_forbidden')) {
-    // Same carve-out as friendlyError: in a login flow M_FORBIDDEN is almost
-    // always a wrong password, and the fix for that is to type it again,
-    // not to go looking for a permission.
-    final isLogin = lower.contains('login') ||
-        lower.contains('password') ||
-        lower.contains('auth');
-    return isLogin ? l10n.loginErrorWrongPassword : l10n.loginErrorUnknown;
+    // Only claim "wrong password" when the message actually says so; a
+    // generic M_FORBIDDEN (including the homeserver's "Invalid username or
+    // password", which is identical for an unknown user) must not mislead
+    // the user into blaming the password.
+    final isWrongPassword =
+        lower.contains('wrong password') || lower.contains('invalid password');
+    return isWrongPassword ? l10n.loginErrorWrongPassword : l10n.loginErrorUnknown;
   }
   if (lower.contains('m_unknown_token')) {
     return l10n.loginErrorSessionExpired;
@@ -849,8 +987,12 @@ String loginErrorText(L10n l10n, Object e) {
 /// "Verification failed: `<reason>`" for an actual mismatch/failure — never a
 /// blank screen or a raw exception/stack trace.
 String verificationCancelMessage(String? reason) {
-  final r = (reason == null || reason.isEmpty) ? 'the verification was cancelled' : reason;
-  return r.toLowerCase().contains('cancelled') ? 'Verification cancelled' : 'Verification failed: $r';
+  final r = (reason == null || reason.isEmpty)
+      ? 'the verification was cancelled'
+      : reason;
+  return r.toLowerCase().contains('cancelled')
+      ? 'Verification cancelled'
+      : 'Verification failed: $r';
 }
 
 /// Pick an image from gallery and upload via backend. Returns mxc:// URI or null.
@@ -860,11 +1002,16 @@ Future<String?> pickAndUploadImage(BuildContext context) async {
   if (xFile == null) return null;
   try {
     final bytes = await xFile.readAsBytes();
-    return BareChatBackend().uploadMedia(bytes, 'image/jpeg', filename: xFile.name);
+    return BareChatBackend().uploadMedia(
+      bytes,
+      'image/jpeg',
+      filename: xFile.name,
+    );
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyError(e, L10n.of(context)))));
+        SnackBar(content: Text(friendlyError(e, L10n.of(context)))),
+      );
     }
     return null;
   }
@@ -963,28 +1110,47 @@ mixin ErrorHandler<T extends StatefulWidget> on State<T> {
 String? mimeTypeFromExtension(String name) {
   final ext = name.split('.').last.toLowerCase();
   switch (ext) {
-    case 'jpg': case 'jpeg': return 'image/jpeg';
-    case 'png': return 'image/png';
-    case 'gif': return 'image/gif';
-    case 'webp': return 'image/webp';
-    case 'heic': return 'image/heic';
-    case 'heif': return 'image/heif';
-    case 'avif': return 'image/avif'; // REQ-CHAT-049 (issue #3114)
-    case 'bmp': return 'image/bmp';
-    case 'mp4': case 'm4v': return 'video/mp4';
-    case 'mov': return 'video/quicktime';
-    case 'webm': return 'video/webm';
-    case 'mkv': return 'video/x-matroska';
-    case 'avi': return 'video/x-msvideo';
-    case '3gp': case '3gpp': return 'video/3gpp';
-    default: return null;
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'png':
+      return 'image/png';
+    case 'gif':
+      return 'image/gif';
+    case 'webp':
+      return 'image/webp';
+    case 'heic':
+      return 'image/heic';
+    case 'heif':
+      return 'image/heif';
+    case 'avif':
+      return 'image/avif'; // REQ-CHAT-049 (issue #3114)
+    case 'bmp':
+      return 'image/bmp';
+    case 'mp4':
+    case 'm4v':
+      return 'video/mp4';
+    case 'mov':
+      return 'video/quicktime';
+    case 'webm':
+      return 'video/webm';
+    case 'mkv':
+      return 'video/x-matroska';
+    case 'avi':
+      return 'video/x-msvideo';
+    case '3gp':
+    case '3gpp':
+      return 'video/3gpp';
+    default:
+      return null;
   }
 }
 
 /// Matrix msgtype for a mimetype: 'm.video' for any video/*, otherwise
 /// 'm.image'. Used to classify each file returned by the unified
 /// image+video picker (image_picker's `pickMultipleMedia`, REQ-FIND-008).
-String msgTypeForMime(String mimeType) => mimeType.startsWith('video/') ? 'm.video' : 'm.image';
+String msgTypeForMime(String mimeType) =>
+    mimeType.startsWith('video/') ? 'm.video' : 'm.image';
 
 /// Short, display-friendly sender id: `@alice:example.org` → `alice`.
 String shortSenderId(String userId) {
@@ -995,21 +1161,17 @@ String shortSenderId(String userId) {
 
 /// Show a confirm dialog. Returns true when the user confirms.
 ///
-/// REQ-L10N (localization sweep, group B): deliberately NOT localized here,
-/// even though it renders 'Cancel'/'OK' text. This helper is shared
-/// infrastructure called from ~30 call sites across most of
-/// lib/barechat/ui/ (far beyond this pass's assigned files), and each of
-/// those call sites' own widget tests build a bare `MaterialApp` with no
-/// `L10n.localizationsDelegates` registered — adding an `L10n.of(context)`
-/// call here would throw `Localizations.of<L10n>() returned null` in every
-/// one of those tests, none of which this pass is scoped to touch. Left as
-/// plain English pending a follow-up pass that also updates every caller's
-/// test harness.
+/// Takes caller-supplied label strings with English defaults rather than
+/// calling `L10n.of(context)` itself — ~30 call sites' widget tests build a
+/// bare `MaterialApp` without `L10n.localizationsDelegates`. Callers with a
+/// resolved `L10n` pass localized labels; the call confirmation dialog passes
+/// `cancelLabel: l10n.cancel`.
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
   required String message,
   String confirmLabel = 'OK',
+  String cancelLabel = 'Cancel',
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
@@ -1018,11 +1180,16 @@ Future<bool> confirmDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(cancelLabel),
+        ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: destructive
-              ? FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error)
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                )
               : null,
           child: Text(confirmLabel),
         ),
@@ -1066,32 +1233,53 @@ Future<void> showRevealableSecretDialog(
     context: context,
     builder: (ctx) {
       var revealed = false;
-      return StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
-        title: Text(title),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SelectableText(
-            revealed ? secret : maskSecret(secret),
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+      return StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                revealed ? secret : maskSecret(secret),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                warning,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          Text(warning, style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(L10n.of(ctx).close)),
-          TextButton(
-            onPressed: () => setDialogState(() => revealed = !revealed),
-            child: Text(revealed ? L10n.of(ctx).secretHideAction : L10n.of(ctx).secretRevealAction),
-          ),
-          TextButton(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: secret));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(copiedMessage)));
-            },
-            child: const Text('Copy'),
-          ),
-        ],
-      ));
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(L10n.of(ctx).close),
+            ),
+            TextButton(
+              onPressed: () => setDialogState(() => revealed = !revealed),
+              child: Text(
+                revealed
+                    ? L10n.of(ctx).secretHideAction
+                    : L10n.of(ctx).devicesRevealButton,
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: secret));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(copiedMessage)));
+              },
+              child: const Text('Copy'),
+            ),
+          ],
+        ),
+      );
     },
   );
 }
@@ -1125,7 +1313,9 @@ String formatTimestamp(int ms, [Locale? locale]) {
     return '${dt.day}/${dt.month}';
   }
   final tag = locale.toString();
-  return sameDay ? intl.DateFormat.jm(tag).format(dt) : intl.DateFormat.Md(tag).format(dt);
+  return sameDay
+      ? intl.DateFormat.jm(tag).format(dt)
+      : intl.DateFormat.Md(tag).format(dt);
 }
 
 /// REQ-CHAT-045/REQ-L10N-003/REQ-SMALL-003: "Discord style" timestamp —
@@ -1163,4 +1353,3 @@ String discordStyleTimestamp(DateTime dt, L10n? l10n, Locale locale) {
   final dd = dt.day.toString().padLeft(2, '0');
   return '$mm/$dd/${dt.year} $time';
 }
-

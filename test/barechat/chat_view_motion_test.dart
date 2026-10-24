@@ -67,9 +67,8 @@ class _FocusRingHarnessState extends State<_FocusRingHarness> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: _withComposerFocusRing(TextField(focusNode: _focusNode)),
-      );
+  Widget build(BuildContext context) =>
+      Scaffold(body: _withComposerFocusRing(TextField(focusNode: _focusNode)));
 }
 
 void main() {
@@ -79,18 +78,24 @@ void main() {
         'duration', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: _FocusRingHarness()));
 
-      final container = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
+      final container = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
       expect(container.duration, const Duration(milliseconds: 150));
     });
 
     testWidgets('reduce motion on: AnimatedContainer duration collapses to '
         'zero', (tester) async {
-      await tester.pumpWidget(const MediaQuery(
-        data: MediaQueryData(disableAnimations: true),
-        child: MaterialApp(home: _FocusRingHarness()),
-      ));
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(home: _FocusRingHarness()),
+        ),
+      );
 
-      final container = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
+      final container = tester.widget<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
       expect(container.duration, Duration.zero);
     });
   });

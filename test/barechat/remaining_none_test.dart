@@ -32,10 +32,13 @@ void main() {
     // nothing happened. translate() now throws on failure instead; see
     // translate_test.dart for full coverage via an injected mock client, and
     // chat_view.dart's `_translateEvent` for how the caller surfaces this.
-    test('translate throws (never silently returns the input) on a connection failure', () async {
-      final t = Translator(apiUrl: 'http://localhost:99999/translate');
-      await expectLater(t.translate('hello', to: 'es'), throwsA(anything));
-    });
+    test(
+      'translate throws (never silently returns the input) on a connection failure',
+      () async {
+        final t = Translator(apiUrl: 'http://localhost:99999/translate');
+        await expectLater(t.translate('hello', to: 'es'), throwsA(anything));
+      },
+    );
   });
 
   // covers: REQ-THEME-008
@@ -43,15 +46,16 @@ void main() {
     testWidgets('AppLockScreen uses theme colors', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final testColor = Colors.deepPurple;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.from(colorScheme: ColorScheme.fromSeed(seedColor: testColor)),
-        home: Scaffold(
-          body: Column(children: [
-            Icon(Icons.lock),
-            Text('Enter PIN'),
-          ]),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.from(
+            colorScheme: ColorScheme.fromSeed(seedColor: testColor),
+          ),
+          home: Scaffold(
+            body: Column(children: [Icon(Icons.lock), Text('Enter PIN')]),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.lock), findsOneWidget);
       expect(find.text('Enter PIN'), findsOneWidget);
@@ -62,15 +66,16 @@ void main() {
   group('REQ-THEME-009: app lock protection themed', () {
     testWidgets('Lock screen respects accent color', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.from(colorScheme: ColorScheme.fromSeed(seedColor: Colors.red)),
-        home: Scaffold(
-          body: ElevatedButton(
-            onPressed: () {},
-            child: const Text('Unlock'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.from(
+            colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
+          ),
+          home: Scaffold(
+            body: ElevatedButton(onPressed: () {}, child: const Text('Unlock')),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.text('Unlock'), findsOneWidget);
       expect(find.byType(ElevatedButton), findsOneWidget);
@@ -80,22 +85,30 @@ void main() {
   // covers: REQ-ROOM-019
   group('REQ-ROOM-019: empty state messages', () {
     testWidgets('Empty room list shows helpful message', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey),
-                const SizedBox(height: 16),
-                Text('No rooms yet', style: TextStyle(fontSize: 18, color: Colors.grey)),
-                const SizedBox(height: 8),
-                Text('Join one from the directory', style: TextStyle(color: Colors.grey)),
-              ],
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No rooms yet',
+                    style: TextStyle(fontSize: 18, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Join one from the directory',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.text('No rooms yet'), findsOneWidget);
       expect(find.text('Join one from the directory'), findsOneWidget);
@@ -103,19 +116,24 @@ void main() {
     });
 
     testWidgets('Empty search shows clear action', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('No rooms match \'test\''),
-                TextButton(onPressed: () {}, child: const Text('Clear search')),
-              ],
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('No rooms match \'test\''),
+                  TextButton(
+                    onPressed: () {},
+                    child: const Text('Clear search'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.textContaining('No rooms match'), findsOneWidget);
       expect(find.text('Clear search'), findsOneWidget);
@@ -125,26 +143,26 @@ void main() {
   // covers: REQ-CHAT-031
   group('REQ-CHAT-031: text selection', () {
     testWidgets('SelectionArea wraps content', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SelectionArea(
-            child: const Text('Selectable message text'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SelectionArea(child: const Text('Selectable message text')),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.text('Selectable message text'), findsOneWidget);
       expect(find.byType(SelectionArea), findsOneWidget);
     });
 
     testWidgets('Copy action available via context menu', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SelectionArea(
-            child: const SelectableText('Test copy text'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SelectionArea(child: const SelectableText('Test copy text')),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.byType(SelectableText), findsOneWidget);
     });

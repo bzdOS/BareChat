@@ -58,16 +58,20 @@ void main() {
     );
   }
 
-  test('AppState.setFavourite reverts the optimistic local flag and rethrows on failure', () async {
-    // No login/no room on this backend, so the FFI call fails immediately —
-    // deterministic, no live homeserver needed.
-    expect(
-      () => AppState().setFavourite('!doesnotexist:localhost', true),
-      throwsA(anything),
-      reason: 'setFavourite must propagate the failure so a caller (chat_view.dart) '
-          'can tell the user, instead of swallowing it unconditionally',
-    );
-  });
+  test(
+    'AppState.setFavourite reverts the optimistic local flag and rethrows on failure',
+    () async {
+      // No login/no room on this backend, so the FFI call fails immediately —
+      // deterministic, no live homeserver needed.
+      expect(
+        () => AppState().setFavourite('!doesnotexist:localhost', true),
+        throwsA(anything),
+        reason:
+            'setFavourite must propagate the failure so a caller (chat_view.dart) '
+            'can tell the user, instead of swallowing it unconditionally',
+      );
+    },
+  );
 
   testWidgets(
     'tapping the favourite heart and having the server round trip fail shows '
@@ -80,11 +84,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await tester.pump(); // let L10n's deferred load resolve
       await tester.pump(const Duration(milliseconds: 500));
       drainKnownUnrelatedError(tester);
@@ -97,8 +103,11 @@ void main() {
       await tester.tap(find.byTooltip('Room options'));
       await tester.pumpAndSettle();
       final favourite = find.text('Add to favourites');
-      expect(favourite, findsOneWidget,
-          reason: 'the favourite toggle is in the overflow menu');
+      expect(
+        favourite,
+        findsOneWidget,
+        reason: 'the favourite toggle is in the overflow menu',
+      );
       await tester.tap(favourite);
       await tester.pump();
 
@@ -107,18 +116,26 @@ void main() {
       // loop.
       final deadline = DateTime.now().add(const Duration(seconds: 5));
       while (DateTime.now().isBefore(deadline)) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         await tester.pump();
         if (find.byType(SnackBar).evaluate().isNotEmpty) break;
       }
 
       final unexpected = tester.takeException();
-      expect(unexpected, isNull, reason: 'the failed favourite toggle must not throw unhandled: $unexpected');
+      expect(
+        unexpected,
+        isNull,
+        reason:
+            'the failed favourite toggle must not throw unhandled: $unexpected',
+      );
 
       expect(
         find.byType(SnackBar),
         findsOneWidget,
-        reason: 'a failed favourite toggle must tell the user via the showError/SnackBar '
+        reason:
+            'a failed favourite toggle must tell the user via the showError/SnackBar '
             'mechanism, not silently flip the heart back with no explanation',
       );
       expect(find.textContaining('Failed to update favourite'), findsOneWidget);

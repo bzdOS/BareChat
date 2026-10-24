@@ -20,10 +20,16 @@ class Sticker {
   final String id;
   final String url; // mxc:// URI
   final String? mimetype;
+
   /// Room the pack this sticker belongs to lives in — needed to target a
   /// deletion (REQ-EMOJI-016) at the right room's state event.
   final String roomId;
-  Sticker({required this.id, required this.url, this.mimetype, required this.roomId});
+  Sticker({
+    required this.id,
+    required this.url,
+    this.mimetype,
+    required this.roomId,
+  });
 }
 
 class StickerService {
@@ -53,18 +59,29 @@ class StickerService {
         data.forEach((key, value) {
           if (value is Map && value['url'] != null) {
             final mime = value['mimetype']?.toString() ?? 'image/png';
-            stickers.add(Sticker(id: key, url: value['url'].toString(), mimetype: mime, roomId: roomId));
+            stickers.add(
+              Sticker(
+                id: key,
+                url: value['url'].toString(),
+                mimetype: mime,
+                roomId: roomId,
+              ),
+            );
           }
         });
         if (stickers.isNotEmpty) {
-          _packs.add(StickerPack(id: roomId, name: 'Room $roomId', stickers: stickers));
+          _packs.add(
+            StickerPack(id: roomId, name: 'Room $roomId', stickers: stickers),
+          );
         }
       } catch (e) {
         // One room's pack state failing to read/parse must not stop the
         // others from loading — but silently continuing left no trace at
         // all for a maintainer investigating a "room X's stickers never
         // show up" report.
-        debugPrint('StickerService: failed to load emoji pack for room $roomId: $e');
+        debugPrint(
+          'StickerService: failed to load emoji pack for room $roomId: $e',
+        );
       }
     }
   }
@@ -110,7 +127,11 @@ class StickerService {
     if (remaining.isEmpty) {
       _packs.removeAt(idx);
     } else {
-      _packs[idx] = StickerPack(id: pack.id, name: pack.name, stickers: remaining);
+      _packs[idx] = StickerPack(
+        id: pack.id,
+        name: pack.name,
+        stickers: remaining,
+      );
     }
   }
 }

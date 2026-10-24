@@ -81,16 +81,25 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
     if (mounted) setState(() => _initialLoading = false);
   }
 
-  Future<void> _fetchUntil({required int minPages, required int targetCount}) async {
+  Future<void> _fetchUntil({
+    required int minPages,
+    required int targetCount,
+  }) async {
     if (_loadingMore || !_hasMore) return;
     _loadingMore = true;
     var pages = 0;
     // Hard cap on pages-per-call so a room with truly no media (or a slow
     // link) can't turn a single "load more" into an unbounded fetch loop.
     const maxPagesPerCall = 25;
-    while (_hasMore && pages < maxPagesPerCall && (pages < minPages || _media.length < targetCount)) {
+    while (_hasMore &&
+        pages < maxPagesPerCall &&
+        (pages < minPages || _media.length < targetCount)) {
       try {
-        final result = await _backend.getMessages(widget.roomId, from: _nextToken, limit: 50);
+        final result = await _backend.getMessages(
+          widget.roomId,
+          from: _nextToken,
+          limit: 50,
+        );
         for (final e in result.events) {
           if (e.messageType == 'm.image' || e.messageType == 'm.video') {
             _media.add(e);
@@ -112,27 +121,35 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
   void _open(BCEvent e) {
     if (e.messageType == 'm.video') {
       final file = mediaFileOf(e);
-      context.push('/bc/video', extra: {
-        if (file == null) 'url': mediaUrlOf(e, _backend.resolveMxc),
-        'file': file,
-        'jobId': e.id,
-        'aspectRatio': mediaAspectRatioOf(e),
-      });
+      context.push(
+        '/bc/video',
+        extra: {
+          if (file == null) 'url': mediaUrlOf(e, _backend.resolveMxc),
+          'file': file,
+          'jobId': e.id,
+          'aspectRatio': mediaAspectRatioOf(e),
+        },
+      );
     } else {
       final file = mediaFileOf(e);
-      context.push('/bc/image', extra: {
-        if (file == null) 'url': mediaUrlOf(e, _backend.resolveMxc),
-        'file': file,
-        'hero': 'media-lib-${e.id}',
-        'filename': e.body,
-      });
+      context.push(
+        '/bc/image',
+        extra: {
+          if (file == null) 'url': mediaUrlOf(e, _backend.resolveMxc),
+          'file': file,
+          'hero': 'media-lib-${e.id}',
+          'filename': e.body,
+        },
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final error = _errorRaw == null ? null : l10n.mediaLibraryFailedToLoad(_errorRaw!);
+    final error = _errorRaw == null
+        ? null
+        : l10n.mediaLibraryFailedToLoad(_errorRaw!);
     final filtered = _filteredMedia;
     // Once a search is active, "load more" while scrolling to the tail
     // would fetch history that's very likely to be filtered right back
@@ -155,7 +172,9 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
                       hintText: l10n.mediaLibrarySearchByFileName,
                       prefixIcon: const Icon(Icons.search),
                       isDense: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24)),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
                       // REQ-PLAT-025: the same "clear search" affordance
                       // elsewhere in the app (chat_list.dart, chat_view.dart,
                       // room_settings.dart, room_directory.dart) always
@@ -175,61 +194,71 @@ class _BCMediaLibraryState extends State<BCMediaLibrary> {
       body: _initialLoading
           ? const Center(child: CircularProgressIndicator())
           : _media.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      error ?? l10n.mediaLibraryEmpty,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    ),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  error ?? l10n.mediaLibraryEmpty,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                )
-              : filtered.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          l10n.mediaLibraryNoMatches(_searchCtrl.text.trim()),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                        ),
-                      ),
-                    )
-                  : GridView.builder(
-                  padding: const EdgeInsets.all(3),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 3,
-                    mainAxisSpacing: 3,
-                  ),
-                  itemCount: filtered.length + (showLoadMoreTile ? 1 : 0),
-                  itemBuilder: (context, i) {
-                    if (i >= filtered.length) {
-                      // Scrolled to the tail with more history available —
-                      // fetch the next batch (fire-and-forget; setState
-                      // inside _fetchUntil rebuilds this grid as results
-                      // arrive).
-                      _fetchUntil(minPages: 1, targetCount: _media.length + 12);
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                        ),
-                      );
-                    }
-                    final e = filtered[i];
-                    final isVideo = e.messageType == 'm.video';
-                    return _MediaTile(
-                      event: e,
-                      imageUrl: isVideo ? mediaThumbnailUrlOf(e, _backend.resolveMxc) : mediaUrlOf(e, _backend.resolveMxc),
-                      imageFile: isVideo ? mediaThumbnailFileOf(e) : mediaFileOf(e),
-                      jobId: isVideo ? '${e.id}:thumb' : e.id,
-                      isVideo: isVideo,
-                      onTap: () => _open(e),
-                    );
-                  },
                 ),
+              ),
+            )
+          : filtered.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  l10n.mediaLibraryNoMatches(_searchCtrl.text.trim()),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
+          : GridView.builder(
+              padding: const EdgeInsets.all(3),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                crossAxisSpacing: 3,
+                mainAxisSpacing: 3,
+              ),
+              itemCount: filtered.length + (showLoadMoreTile ? 1 : 0),
+              itemBuilder: (context, i) {
+                if (i >= filtered.length) {
+                  // Scrolled to the tail with more history available —
+                  // fetch the next batch (fire-and-forget; setState
+                  // inside _fetchUntil rebuilds this grid as results
+                  // arrive).
+                  _fetchUntil(minPages: 1, targetCount: _media.length + 12);
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+                final e = filtered[i];
+                final isVideo = e.messageType == 'm.video';
+                return _MediaTile(
+                  event: e,
+                  imageUrl: isVideo
+                      ? mediaThumbnailUrlOf(e, _backend.resolveMxc)
+                      : mediaUrlOf(e, _backend.resolveMxc),
+                  imageFile: isVideo ? mediaThumbnailFileOf(e) : mediaFileOf(e),
+                  jobId: isVideo ? '${e.id}:thumb' : e.id,
+                  isVideo: isVideo,
+                  onTap: () => _open(e),
+                );
+              },
+            ),
     );
   }
 }
@@ -269,7 +298,9 @@ class _MediaTile extends StatelessWidget {
                 jobId: jobId,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Icon(
-                  isVideo ? Icons.videocam_outlined : Icons.broken_image_outlined,
+                  isVideo
+                      ? Icons.videocam_outlined
+                      : Icons.broken_image_outlined,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               )
@@ -282,7 +313,11 @@ class _MediaTile extends StatelessWidget {
               const Positioned(
                 right: 4,
                 bottom: 4,
-                child: Icon(Icons.play_circle_fill, color: Colors.white, size: 20),
+                child: Icon(
+                  Icons.play_circle_fill,
+                  color: Colors.white,
+                  size: 20,
+                ),
               ),
             // REQ-MEDIA-029: the requirement's own <verify> explicitly asks
             // for timestamps alongside the grid/list — reuses the exact
@@ -293,13 +328,19 @@ class _MediaTile extends StatelessWidget {
                 left: 4,
                 bottom: 4,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black54,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    formatTimestamp(event.originServerTs, Localizations.maybeLocaleOf(context)),
+                    formatTimestamp(
+                      event.originServerTs,
+                      Localizations.maybeLocaleOf(context),
+                    ),
                     style: const TextStyle(color: Colors.white, fontSize: 10),
                   ),
                 ),

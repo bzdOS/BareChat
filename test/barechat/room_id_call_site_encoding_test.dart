@@ -24,10 +24,11 @@ import 'package:go_router/go_router.dart';
 /// Every `/bc/rooms/…` navigation literal in lib/, with its line.
 List<String> roomNavigations() {
   final found = <String>[];
-  for (final file in Directory('lib')
-      .listSync(recursive: true)
-      .whereType<File>()
-      .where((f) => f.path.endsWith('.dart'))) {
+  for (final file
+      in Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))) {
     final lines = file.readAsStringSync().split('\n');
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
@@ -51,33 +52,49 @@ void main() {
           .where((line) => !line.contains("path: '/bc/rooms"))
           .toList();
 
-      expect(raw, isEmpty,
-          reason: 'a room id with \'#\' in it is cut at the fragment when the '
-              'path is built raw; encode the segment with '
-              'Uri.encodeComponent(roomId)');
+      expect(
+        raw,
+        isEmpty,
+        reason:
+            'a room id with \'#\' in it is cut at the fragment when the '
+            'path is built raw; encode the segment with '
+            'Uri.encodeComponent(roomId)',
+      );
     });
 
     test('the guard sees the navigations it is meant to guard', () {
       // Falsification: if the walk stopped finding anything, the test above
       // would pass forever.
       final all = roomNavigations();
-      expect(all.length, greaterThan(20),
-          reason: 'the app builds room locations from many places; a count '
-              'this low means the walk is broken, not that the app is tidy');
-      expect(all.where((l) => l.contains('encodeComponent')).length,
-          all.length);
+      expect(
+        all.length,
+        greaterThan(20),
+        reason:
+            'the app builds room locations from many places; a count '
+            'this low means the walk is broken, not that the app is tidy',
+      );
+      expect(
+        all.where((l) => l.contains('encodeComponent')).length,
+        all.length,
+      );
     });
   });
 
   group('an encoded location survives routing', () {
-    Future<(String, String)> routed(WidgetTester tester, String location) async {
+    Future<(String, String)> routed(
+      WidgetTester tester,
+      String location,
+    ) async {
       String? seen;
       var fragment = '';
       late final GoRouter router;
       router = GoRouter(
         initialLocation: '/',
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const Scaffold(body: Text('r'))),
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: Text('r')),
+          ),
           GoRoute(
             path: '/bc/rooms/:roomid',
             builder: (context, state) {
@@ -95,16 +112,26 @@ void main() {
       return (seen!, fragment);
     }
 
-    testWidgets('the encoded form the call sites now build resolves whole',
-        (tester) async {
+    testWidgets('the encoded form the call sites now build resolves whole', (
+      tester,
+    ) async {
       const id = '!#seed433-decrypt:localhost:localhost';
-      final (seen, fragment) =
-          await routed(tester, '/bc/rooms/${Uri.encodeComponent(id)}');
-      expect(seen, id,
-          reason: 'encoded, the id needs no fragment repair at all');
-      expect(fragment, isEmpty,
-          reason: 'and it leaves no fragment behind — nothing downstream can '
-              'read the location and get a different answer');
+      final (seen, fragment) = await routed(
+        tester,
+        '/bc/rooms/${Uri.encodeComponent(id)}',
+      );
+      expect(
+        seen,
+        id,
+        reason: 'encoded, the id needs no fragment repair at all',
+      );
+      expect(
+        fragment,
+        isEmpty,
+        reason:
+            'and it leaves no fragment behind — nothing downstream can '
+            'read the location and get a different answer',
+      );
     });
 
     testWidgets('the raw form only survives thanks to the router repair, and '
@@ -115,22 +142,36 @@ void main() {
       // path plus a fragment, which is exactly what the timeline used to read
       // as the truncated `!`.
       final (seen, fragment) = await routed(
-          tester, '/bc/rooms/!#seed433-decrypt:localhost:localhost');
-      expect(fragment, 'seed433-decrypt:localhost:localhost',
-          reason: 'falsification: the raw form really does split the location');
-      expect(Uri.parse('/bc/rooms/!#seed433-decrypt:localhost:localhost').path,
-          '/bc/rooms/!',
-          reason: 'and the path the raw form produces is the truncated one');
-      expect(seen, '!#seed433-decrypt:localhost:localhost',
-          reason: 'the repair covers it today; the encoding means it never has '
-              'to');
+        tester,
+        '/bc/rooms/!#seed433-decrypt:localhost:localhost',
+      );
+      expect(
+        fragment,
+        'seed433-decrypt:localhost:localhost',
+        reason: 'falsification: the raw form really does split the location',
+      );
+      expect(
+        Uri.parse('/bc/rooms/!#seed433-decrypt:localhost:localhost').path,
+        '/bc/rooms/!',
+        reason: 'and the path the raw form produces is the truncated one',
+      );
+      expect(
+        seen,
+        '!#seed433-decrypt:localhost:localhost',
+        reason:
+            'the repair covers it today; the encoding means it never has '
+            'to',
+      );
     });
 
-    testWidgets('an id with only the usual characters is unaffected',
-        (tester) async {
+    testWidgets('an id with only the usual characters is unaffected', (
+      tester,
+    ) async {
       const id = '!abc123:localhost';
-      final (seen, fragment) =
-          await routed(tester, '/bc/rooms/${Uri.encodeComponent(id)}');
+      final (seen, fragment) = await routed(
+        tester,
+        '/bc/rooms/${Uri.encodeComponent(id)}',
+      );
       expect(seen, id);
       expect(fragment, isEmpty);
     });

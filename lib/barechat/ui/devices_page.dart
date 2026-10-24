@@ -36,7 +36,9 @@ bool deviceNameCollides({
   final candidate = candidateName.trim().toLowerCase();
   return devices.any((d) {
     if (d.deviceId == excludingDeviceId) return false;
-    final current = (overrides[d.deviceId] ?? d.displayName ?? d.deviceId).trim().toLowerCase();
+    final current = (overrides[d.deviceId] ?? d.displayName ?? d.deviceId)
+        .trim()
+        .toLowerCase();
     return current == candidate;
   });
 }
@@ -58,7 +60,8 @@ Future<void> clearDeviceNameOverride(String deviceId) async {
 /// the same testability reason as [deviceNameCollides] above: this icon only
 /// ever renders inside [_BCDevicesPageState]'s device list, which needs a
 /// live, logged-in backend no widget test here has.
-String deviceVerifiedTooltip(L10n l10n, bool isVerified) => isVerified ? l10n.devicesVerifiedTooltip : l10n.devicesUnverifiedTooltip;
+String deviceVerifiedTooltip(L10n l10n, bool isVerified) =>
+    isVerified ? l10n.devicesVerifiedTooltip : l10n.devicesUnverifiedTooltip;
 
 class BCDevicesPage extends StatefulWidget {
   /// REQ-E2EE-008: when set, this page shows and verifies [otherUserId]'s
@@ -77,7 +80,8 @@ class BCDevicesPage extends StatefulWidget {
   State<BCDevicesPage> createState() => _BCDevicesPageState();
 }
 
-class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevicesPage> {
+class _BCDevicesPageState extends State<BCDevicesPage>
+    with ErrorHandler<BCDevicesPage> {
   final _backend = BareChatBackend();
   List<BCDevice> _devices = [];
   Map<String, String> _nameOverrides = {};
@@ -109,7 +113,10 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
   void initState() {
     super.initState();
     _load();
-    _incomingPoll = Timer.periodic(const Duration(seconds: 3), (_) => _pollIncoming());
+    _incomingPoll = Timer.periodic(
+      const Duration(seconds: 3),
+      (_) => _pollIncoming(),
+    );
     _pollIncoming();
   }
 
@@ -155,7 +162,10 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       builder: (ctx) => BCInputDialog(
         title: l10n.devicesRenameTooltip,
         label: l10n.devicesDeviceNameLabel,
-        hint: _nameOverrides[device.deviceId] ?? device.displayName ?? device.deviceId,
+        hint:
+            _nameOverrides[device.deviceId] ??
+            device.displayName ??
+            device.deviceId,
       ),
     );
     if (name == null || name.trim().isEmpty) return;
@@ -180,7 +190,10 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       }
       return;
     }
-    if (mounted) setState(() => _nameOverrides = {..._nameOverrides, device.deviceId: trimmed});
+    if (mounted)
+      setState(
+        () => _nameOverrides = {..._nameOverrides, device.deviceId: trimmed},
+      );
     try {
       await _backend.renameDevice(device.deviceId, trimmed);
       // Keep the SharedPreferences override too: it's an instant local
@@ -189,13 +202,21 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('device_name_${device.deviceId}', trimmed);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesRenamedMessage)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.devicesRenamedMessage)));
         _load();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesRenameFailedMessage(e.toString()))));
-        setState(() => _nameOverrides = {..._nameOverrides}..remove(device.deviceId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.devicesRenameFailedMessage(e.toString())),
+          ),
+        );
+        setState(
+          () => _nameOverrides = {..._nameOverrides}..remove(device.deviceId),
+        );
       }
     }
   }
@@ -227,7 +248,9 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       final token = await _backend.getAccessToken();
       if (!mounted) return;
       if (token == null || token.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesAccessTokenUnavailable)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.devicesAccessTokenUnavailable)),
+        );
         return;
       }
       await showRevealableSecretDialog(
@@ -249,7 +272,8 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
     final message = isCurrent
         ? l10n.devicesSignOutConfirmCurrent(name, device.deviceId)
         : l10n.devicesSignOutConfirm(name, device.deviceId);
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: l10n.devicesSignOutTitle,
       message: message,
       confirmLabel: l10n.devicesSignOutButton,
@@ -267,7 +291,9 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       // deleted device's old custom name from ever resurfacing at all.
       await clearDeviceNameOverride(device.deviceId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesSignedOutMessage)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.devicesSignedOutMessage)));
         setState(() {
           _nameOverrides = {..._nameOverrides}..remove(device.deviceId);
         });
@@ -292,17 +318,23 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       try {
         await _backend.deleteDeviceWithPassword(device.deviceId, password);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesSignedOutMessage)));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(l10n.devicesSignedOutMessage)));
           _load();
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed(e.toString()))));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.userSettingsFailed(e.toString()))),
+          );
         }
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.userSettingsFailed(e.toString()))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.userSettingsFailed(e.toString()))),
+        );
       }
     }
   }
@@ -360,7 +392,8 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
     try {
       await _backend.verificationAccept(userId, flowId);
     } catch (e) {
-      if (mounted) showError(e, label: L10n.of(context).devicesAcceptVerificationLabel);
+      if (mounted)
+        showError(e, label: L10n.of(context).devicesAcceptVerificationLabel);
       return;
     }
     if (!mounted) return;
@@ -374,7 +407,11 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
   }
 
   void _ignoreIncoming(Map<String, dynamic> req) {
-    setState(() => _incoming = _incoming.where((r) => r['flow_id'] != req['flow_id']).toList());
+    setState(
+      () => _incoming = _incoming
+          .where((r) => r['flow_id'] != req['flow_id'])
+          .toList(),
+    );
   }
 
   Future<void> _showDeviceInfo(BCDevice d) async {
@@ -391,40 +428,65 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              renamed ? l10n.devicesRenamedLabel(name ?? d.deviceId) : (name ?? d.deviceId),
+              renamed
+                  ? l10n.devicesRenamedLabel(name ?? d.deviceId)
+                  : (name ?? d.deviceId),
               style: Theme.of(ctx).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
-            SelectableText(d.deviceId, style: const TextStyle(fontFamily: 'monospace')),
+            SelectableText(
+              d.deviceId,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
             const SizedBox(height: 12),
-            Row(children: [
-              Icon(
-                d.isVerified ? Icons.verified_user : Icons.devices,
-                size: 18,
-                color: d.isVerified ? Colors.green : Theme.of(ctx).colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 8),
-              Text(d.isVerified ? l10n.devicesVerifiedTooltip : l10n.devicesUnverifiedTooltip),
-            ]),
+            Row(
+              children: [
+                Icon(
+                  d.isVerified ? Icons.verified_user : Icons.devices,
+                  size: 18,
+                  color: d.isVerified
+                      ? Colors.green
+                      : Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  d.isVerified
+                      ? l10n.devicesVerifiedTooltip
+                      : l10n.devicesUnverifiedTooltip,
+                ),
+              ],
+            ),
             if (isCurrent) ...[
               const SizedBox(height: 8),
-              Row(children: [
-                Icon(Icons.phone_iphone, size: 18, color: Theme.of(ctx).colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(l10n.devicesCurrentSessionLabel),
-              ]),
+              Row(
+                children: [
+                  Icon(
+                    Icons.phone_iphone,
+                    size: 18,
+                    color: Theme.of(ctx).colorScheme.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(l10n.devicesCurrentSessionLabel),
+                ],
+              ),
             ],
             const SizedBox(height: 12),
             Text(
               d.isVerified
                   ? l10n.devicesTrustedExplanation
                   : l10n.devicesVerifyToTrustExplanation,
-              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.close)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.close),
+          ),
         ],
       ),
     );
@@ -437,7 +499,9 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
     final others = _devices.where((d) => d.deviceId != uid).toList();
     if (others.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesNoOtherDevices)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.devicesNoOtherDevices)));
       }
       return;
     }
@@ -453,15 +517,23 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
             const SizedBox(height: 8),
             Text(
               l10n.devicesSignOutImmediateNote,
-              style: TextStyle(fontSize: 12, color: Theme.of(ctx).colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             child: Text(l10n.devicesSignOutAllButton),
           ),
         ],
@@ -478,11 +550,15 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
     }
     if (mounted) {
       final done = others.length - failed;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        failed == 0
-            ? l10n.devicesAllOthersSignedOut
-            : l10n.devicesSignedOutCount(done, others.length),
-      )));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            failed == 0
+                ? l10n.devicesAllOthersSignedOut
+                : l10n.devicesSignedOutCount(done, others.length),
+          ),
+        ),
+      );
       _load();
     }
   }
@@ -491,7 +567,9 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
     final l10n = L10n.of(context);
     await _load();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesRefreshedMessage)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.devicesRefreshedMessage)));
     }
   }
 
@@ -545,7 +623,9 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
         // Fall through to the local signals below.
       }
       if (!ready) {
-        ready = myUid != null && (prefs.getBool('cross_signing_set_up_$myUid') ?? false);
+        ready =
+            myUid != null &&
+            (prefs.getBool('cross_signing_set_up_$myUid') ?? false);
       }
       if (!ready) {
         try {
@@ -558,7 +638,13 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
           // the intended "stale but not falsely-negative" behaviour above.
         }
       }
-      if (mounted) setState(() { _devices = devices; _nameOverrides = overrides; _crossSigningReady = ready; _loading = false; });
+      if (mounted)
+        setState(() {
+          _devices = devices;
+          _nameOverrides = overrides;
+          _crossSigningReady = ready;
+          _loading = false;
+        });
     } catch (e) {
       if (mounted) setState(() => _loading = false);
       showError(e);
@@ -577,7 +663,8 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
   /// second, unhandled path onto a UIA-required operation.
   Future<void> _setupCrossSigning() async {
     final l10n = L10n.of(context);
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: l10n.devicesSetupCrossSigningTitle,
       message: l10n.devicesSetupCrossSigningMessage,
       confirmLabel: l10n.devicesSetUpButton,
@@ -600,11 +687,13 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       try {
         await _backend.bootstrapCrossSigningWithPassword(password);
       } catch (e) {
-        if (mounted) showError(e, label: l10n.devicesCrossSigningSetupFailedLabel);
+        if (mounted)
+          showError(e, label: l10n.devicesCrossSigningSetupFailedLabel);
         return;
       }
     } catch (e) {
-      if (mounted) showError(e, label: l10n.devicesCrossSigningSetupFailedLabel);
+      if (mounted)
+        showError(e, label: l10n.devicesCrossSigningSetupFailedLabel);
       return;
     }
     final uid = _backend.userId;
@@ -613,7 +702,9 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       await prefs.setBool('cross_signing_set_up_$uid', true);
     }
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.devicesCrossSigningSetUpMessage)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.devicesCrossSigningSetUpMessage)),
+      );
     }
     await _load();
   }
@@ -637,50 +728,71 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
         otherDevices.add(d);
       }
     }
-    final sortedDevices = [...currentDevices, ...verifiedDevices, ...otherDevices];
+    final sortedDevices = [
+      ...currentDevices,
+      ...verifiedDevices,
+      ...otherDevices,
+    ];
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.devices),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Tooltip(
-                    message: _isOwnAccount
-                        ? l10n.devicesOwnAccountTooltip
-                        : l10n.devicesOtherAccountTooltip(widget.otherDisplayName ?? widget.otherUserId ?? ''),
-                    child: Text(_isOwnAccount
-                        ? l10n.devicesTitleOwn(_devices.length)
-                        : l10n.devicesTitleOther(widget.otherDisplayName ?? widget.otherUserId ?? '', _devices.length)),
+        title: Semantics(
+          header: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.devices),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Tooltip(
+                      message: _isOwnAccount
+                          ? l10n.devicesOwnAccountTooltip
+                          : l10n.devicesOtherAccountTooltip(
+                              widget.otherDisplayName ??
+                                  widget.otherUserId ??
+                                  '',
+                            ),
+                      child: Text(
+                        _isOwnAccount
+                            ? l10n.devicesTitleOwn(_devices.length)
+                            : l10n.devicesTitleOther(
+                                widget.otherDisplayName ??
+                                    widget.otherUserId ??
+                                    '',
+                                _devices.length,
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 32),
+                child: Tooltip(
+                  message: _isOwnAccount
+                      ? l10n.devicesTrustSubtitleOwn
+                      // REQ-E2EE-008: cross-user verification — previously
+                      // there was no way to look up or verify another
+                      // Matrix user's devices at all; devices_page.dart only
+                      // ever targeted the signed-in account's own uid.
+                      : l10n.devicesTrustSubtitleOther,
+                  child: Text(
+                    _isOwnAccount
+                        ? l10n.devicesCountSignedIn(_devices.length)
+                        : l10n.devicesCountFound(_devices.length),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(left: 32),
-              child: Tooltip(
-                message: _isOwnAccount
-                    ? l10n.devicesTrustSubtitleOwn
-                    // REQ-E2EE-008: cross-user verification — previously
-                    // there was no way to look up or verify another
-                    // Matrix user's devices at all; devices_page.dart only
-                    // ever targeted the signed-in account's own uid.
-                    : l10n.devicesTrustSubtitleOther,
-                child: Text(
-                  _isOwnAccount
-                      ? l10n.devicesCountSignedIn(_devices.length)
-                      : l10n.devicesCountFound(_devices.length),
-                  style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-                ),
               ),
-            ),
-          ],
-        )),
+            ],
+          ),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -692,614 +804,871 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _devices.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(l10n.devicesEmptyTitle, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.devicesEmptySubtitle,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.devicesEmptyTitle,
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                   ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(8),
-                  children: [
-                    for (final req in _incoming)
-                      Card(
-                        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
-                        child: ListTile(
-                          leading: Icon(Icons.verified_user_outlined, color: theme.colorScheme.primary),
-                          title: Text(l10n.devicesIncomingRequestTitle(req['device_id']?.toString() ?? l10n.devicesAnotherDeviceFallback)),
-                          subtitle: Text(l10n.devicesIncomingRequestSubtitle),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            TextButton(onPressed: () => _ignoreIncoming(req), child: Text(l10n.devicesIgnoreButton)),
-                            FilledButton(onPressed: () => _acceptIncoming(req), child: Text(l10n.accept)),
-                          ]),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.devicesEmptySubtitle,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(8),
+              children: [
+                for (final req in _incoming)
+                  Card(
+                    color: theme.colorScheme.primaryContainer.withValues(
+                      alpha: 0.4,
+                    ),
+                    child: ListTile(
+                      leading: Icon(
+                        Icons.verified_user_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
+                      title: Text(
+                        l10n.devicesIncomingRequestTitle(
+                          req['device_id']?.toString() ??
+                              l10n.devicesAnotherDeviceFallback,
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesManageDescription,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesManageDescription2,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesSyncKeysNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesSyncMessagesNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesSessionLivesNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesTapInfoIconNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    // REQ-E2EE-012: 'showUnverifiedDevicesWarning' still
-                    // gates whether this shows at all (unchanged — that's a
-                    // separate, pre-existing on/off toggle). What's new is
-                    // 'compactUnverifiedDevicesWarning': when the user has
-                    // that on, the alarming full-sentence banner collapses
-                    // to a small badge instead — still visible, still names
-                    // the count, so the security signal isn't lost, just
-                    // less prominent (the requirement's own "reduce
-                    // notification clutter while maintaining security
-                    // awareness" — a badge satisfies both halves; disabling
-                    // the warning outright above only satisfies the first).
-                    if (hasUnverified && AppState().boolOf('showUnverifiedDevicesWarning'))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        child: AppState().boolOf('compactUnverifiedDevicesWarning')
-                            ? Align(
-                                alignment: Alignment.centerLeft,
-                                child: Tooltip(
-                                  message: l10n.devicesUnverifiedWarning(unverifiedCount),
-                                  child: Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    avatar: Icon(
-                                      Icons.shield_outlined,
-                                      size: 14,
-                                      color: theme.colorScheme.error,
-                                    ),
-                                    label: Text(
-                                      l10n.devicesUnverifiedBadge(unverifiedCount),
-                                      style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                                  ),
-                                ),
-                              )
-                            : Tooltip(
-                                message: l10n.devicesUnverifiedSessionsTooltip,
-                                child: Text(
-                                  l10n.devicesUnverifiedWarning(unverifiedCount),
-                                  style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                                ),
-                              ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Tooltip(
-                        message: l10n.devicesCurrentSessionTooltip,
-                        child: Text(
-                          l10n.devicesCurrentSessionAtTop,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                            fontStyle: FontStyle.italic,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesRenameExampleNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesNameEditableNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesCanRenameNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesAlsoCalledSessionNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesSessionsAlsoCalledNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    // REQ-E2EE-008: bootstrapping cross-signing is an
-                    // operation on the VIEWER's own account — it makes no
-                    // sense (and isn't offered) on the read-only "verify
-                    // someone else's devices" view.
-                    if (_isOwnAccount)
-                      Tooltip(
-                        message: l10n.devicesSignInElsewhereTooltip,
-                        child: Card(
-                          child: ListTile(
-                            leading: Icon(Icons.verified_user_outlined, color: theme.colorScheme.primary),
-                            title: Text(l10n.devicesSetupCrossSigningTitle),
-                            subtitle: hasUnverified
-                                ? Text(l10n.devicesSetupCrossSigningSubtitleUnverified)
-                                : Text(l10n.devicesSetupCrossSigningSubtitleDefault),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: _setupCrossSigning,
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesSignInElsewhereNote,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesCrossSigningSingleCheckNote,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesVerificationMethodNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesVerifyingProvesNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesEmojiPairsNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesCrossSigningProtectsNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Text(
-                        l10n.devicesCrossSigningTiesNote,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      subtitle: Text(l10n.devicesIncomingRequestSubtitle),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                l10n.devicesCountLabel(_devices.length),
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Tooltip(
-                                message: l10n.devicesVerifiedOnAccountTooltip,
-                                child: Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                                  label: Text(
-                                    l10n.devicesVerifiedCountLabel(_devices.where((d) => d.isVerified).length),
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                  backgroundColor: Colors.green.withValues(alpha: 0.12),
-                                  side: BorderSide.none,
-                                  avatar: const Icon(Icons.verified_user, size: 14, color: Colors.green),
-                                ),
-                              ),
-                            ],
+                          TextButton(
+                            onPressed: () => _ignoreIncoming(req),
+                            child: Text(l10n.devicesIgnoreButton),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              l10n.devicesVerifiedTrustKeysNote,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
+                          FilledButton(
+                            onPressed: () => _acceptIncoming(req),
+                            child: Text(l10n.accept),
                           ),
-                          Tooltip(
-                            message: l10n.devicesTrustedSessionsTooltip,
-                            child: Text(
-                              _verifiedSummary(l10n),
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              l10n.devicesVerifiedTrustedKeysNote2,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              l10n.devicesVerifiedTrustedNote,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              l10n.devicesVerifiedShowCheckNote,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              l10n.devicesVerifiedSyncHistoryNote,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              l10n.devicesVerifiedDecryptOldHistoryNote,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              l10n.devicesEncryptedReadableNote,
-                              style: TextStyle(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                          if (hasUnverified)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                l10n.devicesSomeNotVerifiedNote,
-                                style: TextStyle(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                  fontSize: 12,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            ),
                         ],
                       ),
                     ),
-                    if (hasUnverified && !_crossSigningReady)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        child: Row(children: [
-                          Icon(Icons.info_outline, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 4),
-                          Flexible(
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesManageDescription,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesManageDescription2,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesSyncKeysNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesSyncMessagesNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesSessionLivesNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesTapInfoIconNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                // REQ-E2EE-012: 'showUnverifiedDevicesWarning' still
+                // gates whether this shows at all (unchanged — that's a
+                // separate, pre-existing on/off toggle). What's new is
+                // 'compactUnverifiedDevicesWarning': when the user has
+                // that on, the alarming full-sentence banner collapses
+                // to a small badge instead — still visible, still names
+                // the count, so the security signal isn't lost, just
+                // less prominent (the requirement's own "reduce
+                // notification clutter while maintaining security
+                // awareness" — a badge satisfies both halves; disabling
+                // the warning outright above only satisfies the first).
+                if (hasUnverified &&
+                    AppState().boolOf('showUnverifiedDevicesWarning'))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: AppState().boolOf('compactUnverifiedDevicesWarning')
+                        ? Align(
+                            alignment: Alignment.centerLeft,
+                            child: Tooltip(
+                              message: l10n.devicesUnverifiedWarning(
+                                unverifiedCount,
+                              ),
+                              child: Chip(
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                avatar: Icon(
+                                  Icons.shield_outlined,
+                                  size: 14,
+                                  color: theme.colorScheme.error,
+                                ),
+                                label: Text(
+                                  l10n.devicesUnverifiedBadge(unverifiedCount),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Tooltip(
+                            message: l10n.devicesUnverifiedSessionsTooltip,
                             child: Text(
-                              l10n.devicesVerificationRequiresCrossSigningNote,
-                              style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+                              l10n.devicesUnverifiedWarning(unverifiedCount),
+                              style: TextStyle(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
                             ),
                           ),
-                        ]),
-                      ),
-                    if (_devices.isNotEmpty && _devices.every((d) => d.isVerified))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(children: [
-                          Icon(Icons.check_circle_outline, size: 14, color: Colors.green),
-                          const SizedBox(width: 4),
-                          Text(
-                            l10n.devicesAllVerifiedLabel,
-                            style: TextStyle(color: Colors.green, fontSize: 12),
-                          ),
-                        ]),
-                      ),
-                    Tooltip(
-                      message: l10n.devicesWhatVerificationMeansTooltip,
-                      child: TextButton(
-                        onPressed: _showVerifyHint,
-                        child: Text(
-                          hasUnverified ? l10n.devicesWhyVerifyCount(unverifiedCount) : l10n.devicesWhyVerifyTitle,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                        ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Tooltip(
+                    message: l10n.devicesCurrentSessionTooltip,
+                    child: Text(
+                      l10n.devicesCurrentSessionAtTop,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        fontStyle: FontStyle.italic,
                       ),
                     ),
-                    if (hasUnverified)
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesRenameExampleNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesNameEditableNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesCanRenameNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesAlsoCalledSessionNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesSessionsAlsoCalledNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                // REQ-E2EE-008: bootstrapping cross-signing is an
+                // operation on the VIEWER's own account — it makes no
+                // sense (and isn't offered) on the read-only "verify
+                // someone else's devices" view.
+                if (_isOwnAccount)
+                  Tooltip(
+                    message: l10n.devicesSignInElsewhereTooltip,
+                    child: Card(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.verified_user_outlined,
+                          color: theme.colorScheme.primary,
+                        ),
+                        title: Text(l10n.devicesSetupCrossSigningTitle),
+                        subtitle: hasUnverified
+                            ? Text(
+                                l10n.devicesSetupCrossSigningSubtitleUnverified,
+                              )
+                            : Text(
+                                l10n.devicesSetupCrossSigningSubtitleDefault,
+                              ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _setupCrossSigning,
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesSignInElsewhereNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesCrossSigningSingleCheckNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesVerificationMethodNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesVerifyingProvesNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesEmojiPairsNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesCrossSigningProtectsNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    l10n.devicesCrossSigningTiesNote,
+                    style: TextStyle(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(
+                            l10n.devicesCountLabel(_devices.length),
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: l10n.devicesVerifiedOnAccountTooltip,
+                            child: Chip(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              label: Text(
+                                l10n.devicesVerifiedCountLabel(
+                                  _devices.where((d) => d.isVerified).length,
+                                ),
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              backgroundColor: Colors.green.withValues(
+                                alpha: 0.12,
+                              ),
+                              side: BorderSide.none,
+                              avatar: const Icon(
+                                Icons.verified_user,
+                                size: 14,
+                                color: Colors.green,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       Padding(
-                        padding: const EdgeInsets.only(left: 12, right: 12, bottom: 4),
+                        padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          l10n.devicesVerifyFromAnotherSessionNote,
+                          l10n.devicesVerifiedTrustKeysNote,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
                       ),
-                    if (hasUnverified)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 12, right: 12, bottom: 4),
+                      Tooltip(
+                        message: l10n.devicesTrustedSessionsTooltip,
                         child: Text(
-                          l10n.devicesVerifyFromTrustedDeviceNote,
+                          _verifiedSummary(l10n),
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
                       ),
-                    if (hasUnverified)
                       Padding(
-                        padding: const EdgeInsets.only(left: 12, right: 12, bottom: 4),
+                        padding: const EdgeInsets.only(top: 2),
                         child: Text(
-                          l10n.devicesCompareEmojiNote,
+                          l10n.devicesVerifiedTrustedKeysNote2,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
                       ),
-                    if (currentDevices.isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+                        padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          l10n.devicesCurrentSessionHeading,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    if (currentDevices.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                        child: Text(
-                          l10n.devicesGreenDotNote,
+                          l10n.devicesVerifiedTrustedNote,
                           style: TextStyle(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontSize: 12,
                           ),
                         ),
                       ),
-                    ...sortedDevices.map((d) {
-                      final isCurrent = d.deviceId == _backend.userId; // approximate
-                      final name = _displayName(d);
-                      final renamed = _nameOverrides.containsKey(d.deviceId);
-                      return Tooltip(
-                        message: isCurrent ? l10n.devicesThisDeviceNowTooltip : l10n.devicesDetailsTooltip,
-                        child: Card(
-                          color: isCurrent ? theme.colorScheme.surfaceContainerLow : null,
-                          child: ListTile(
-                          leading: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // REQ-PLAT-025: this leading icon had no
-                              // Tooltip, while its siblings in the same
-                              // tile (the "verified"/"report" icons in the
-                              // title Row below, and the "current session"
-                              // dot next to it) all do.
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.devicesVerifiedShowCheckNote,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.devicesVerifiedSyncHistoryNote,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.devicesVerifiedDecryptOldHistoryNote,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          l10n.devicesEncryptedReadableNote,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                      if (hasUnverified)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            l10n.devicesSomeNotVerifiedNote,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (hasUnverified && !_crossSigningReady)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 14,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            l10n.devicesVerificationRequiresCrossSigningNote,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (_devices.isNotEmpty && _devices.every((d) => d.isVerified))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline,
+                          size: 14,
+                          color: Colors.green,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          l10n.devicesAllVerifiedLabel,
+                          style: TextStyle(color: Colors.green, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                Tooltip(
+                  message: l10n.devicesWhatVerificationMeansTooltip,
+                  child: TextButton(
+                    onPressed: _showVerifyHint,
+                    child: Text(
+                      hasUnverified
+                          ? l10n.devicesWhyVerifyCount(unverifiedCount)
+                          : l10n.devicesWhyVerifyTitle,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+                if (hasUnverified)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 12,
+                      right: 12,
+                      bottom: 4,
+                    ),
+                    child: Text(
+                      l10n.devicesVerifyFromAnotherSessionNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                if (hasUnverified)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 12,
+                      right: 12,
+                      bottom: 4,
+                    ),
+                    child: Text(
+                      l10n.devicesVerifyFromTrustedDeviceNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                if (hasUnverified)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: 12,
+                      right: 12,
+                      bottom: 4,
+                    ),
+                    child: Text(
+                      l10n.devicesCompareEmojiNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                if (currentDevices.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+                    child: Text(
+                      l10n.devicesCurrentSessionHeading,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                if (currentDevices.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                    child: Text(
+                      l10n.devicesGreenDotNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ...sortedDevices.map((d) {
+                  final isCurrent =
+                      d.deviceId == _backend.userId; // approximate
+                  final name = _displayName(d);
+                  final renamed = _nameOverrides.containsKey(d.deviceId);
+                  return Tooltip(
+                    message: isCurrent
+                        ? l10n.devicesThisDeviceNowTooltip
+                        : l10n.devicesDetailsTooltip,
+                    child: Card(
+                      color: isCurrent
+                          ? theme.colorScheme.surfaceContainerLow
+                          : null,
+                      child: ListTile(
+                        leading: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // REQ-PLAT-025: this leading icon had no
+                            // Tooltip, while its siblings in the same
+                            // tile (the "verified"/"report" icons in the
+                            // title Row below, and the "current session"
+                            // dot next to it) all do.
+                            Tooltip(
+                              message: deviceVerifiedTooltip(
+                                l10n,
+                                d.isVerified,
+                              ),
+                              child: Icon(
+                                d.isVerified
+                                    ? Icons.verified_user
+                                    : Icons.devices,
+                                color: d.isVerified
+                                    ? Colors.green
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (isCurrent) ...[
+                              const SizedBox(width: 4),
                               Tooltip(
-                                message: deviceVerifiedTooltip(l10n, d.isVerified),
-                                child: Icon(
-                                  d.isVerified ? Icons.verified_user : Icons.devices,
-                                  color: d.isVerified ? Colors.green : theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (isCurrent) ...[
-                                const SizedBox(width: 4),
-                                Tooltip(
-                                  message: l10n.devicesCurrentSessionLabel,
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.green,
-                                      shape: BoxShape.circle,
-                                    ),
+                                message: l10n.devicesCurrentSessionLabel,
+                                child: Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.green,
+                                    shape: BoxShape.circle,
                                   ),
                                 ),
-                              ],
+                              ),
                             ],
-                          ),
-                          title: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Tooltip(
-                                  message: d.deviceId,
-                                  child: Text(
-                                    renamed ? '${name ?? d.deviceId} (renamed)' : (name ?? d.deviceId),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: d.isVerified
-                                        ? null
-                                        : TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                                  ),
+                          ],
+                        ),
+                        title: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Tooltip(
+                                message: d.deviceId,
+                                child: Text(
+                                  renamed
+                                      ? '${name ?? d.deviceId} (renamed)'
+                                      : (name ?? d.deviceId),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: d.isVerified
+                                      ? null
+                                      : TextStyle(
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
                                 ),
                               ),
-                              if (d.isVerified) ...[
-                                const SizedBox(width: 6),
-                                Tooltip(
-                                  message: l10n.devicesThisDeviceVerifiedTooltip,
-                                  child: Icon(Icons.verified, size: 16, color: Colors.green),
+                            ),
+                            if (d.isVerified) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: l10n.devicesThisDeviceVerifiedTooltip,
+                                child: Icon(
+                                  Icons.verified,
+                                  size: 16,
+                                  color: Colors.green,
                                 ),
-                              ],
-                              if (!d.isVerified) ...[
-                                const SizedBox(width: 6),
-                                Tooltip(
-                                  message: l10n.devicesVerifyFromAnotherDeviceTooltip,
-                                  child: Icon(Icons.report, size: 14, color: theme.colorScheme.onSurfaceVariant),
+                              ),
+                            ],
+                            if (!d.isVerified) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message:
+                                    l10n.devicesVerifyFromAnotherDeviceTooltip,
+                                child: Icon(
+                                  Icons.report,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
                                 ),
-                              ],
-                              if (isCurrent) ...[
-                                const SizedBox(width: 6),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Tooltip(
-                                      message: l10n.devicesThisIsYourDeviceTooltip,
-                                      child: Text(
+                              ),
+                            ],
+                            if (isCurrent) ...[
+                              const SizedBox(width: 6),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Tooltip(
+                                    message:
                                         l10n.devicesThisIsYourDeviceTooltip,
-                                        style: TextStyle(
-                                          color: theme.colorScheme.primary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                    child: Text(
+                                      l10n.devicesThisIsYourDeviceTooltip,
+                                      style: TextStyle(
+                                        color: theme.colorScheme.primary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    const SizedBox(width: 2),
-                                    IconButton(
-                                      icon: const Icon(Icons.copy, size: 16),
-                                      visualDensity: VisualDensity.compact,
-                                      tooltip: l10n.devicesCopyDeviceIdTooltip,
-                                      onPressed: () {
-                                        Clipboard.setData(ClipboardData(text: d.deviceId));
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text(l10n.devicesDeviceIdCopiedMessage)),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                  const SizedBox(width: 2),
+                                  IconButton(
+                                    icon: const Icon(Icons.copy, size: 16),
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: l10n.devicesCopyDeviceIdTooltip,
+                                    onPressed: () {
+                                      Clipboard.setData(
+                                        ClipboardData(text: d.deviceId),
+                                      );
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            l10n.devicesDeviceIdCopiedMessage,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
                             ],
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(mainAxisSize: MainAxisSize.min, children: [
+                          ],
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
                                 Flexible(
-                                  child: SelectableText(renamed ? l10n.devicesIdLabelRenamed(d.deviceId) : l10n.devicesIdLabel(d.deviceId)),
+                                  child: SelectableText(
+                                    renamed
+                                        ? l10n.devicesIdLabelRenamed(d.deviceId)
+                                        : l10n.devicesIdLabel(d.deviceId),
+                                  ),
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.copy, size: 16),
                                   visualDensity: VisualDensity.compact,
                                   tooltip: l10n.devicesCopyDeviceIdTooltip,
                                   onPressed: () {
-                                    Clipboard.setData(ClipboardData(text: d.deviceId));
+                                    Clipboard.setData(
+                                      ClipboardData(text: d.deviceId),
+                                    );
                                     ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text(l10n.devicesDeviceIdCopiedMessage)),
+                                      SnackBar(
+                                        content: Text(
+                                          l10n.devicesDeviceIdCopiedMessage,
+                                        ),
+                                      ),
                                     );
                                   },
                                 ),
                                 Text(
-                                  d.isVerified ? l10n.devicesVerifiedSuffix : l10n.devicesUnverifiedSuffix,
+                                  d.isVerified
+                                      ? l10n.devicesVerifiedSuffix
+                                      : l10n.devicesUnverifiedSuffix,
                                   style: TextStyle(
                                     color: theme.colorScheme.onSurfaceVariant,
                                     fontStyle: FontStyle.italic,
                                   ),
                                 ),
-                              ]),
-                              if (isCurrent && !d.isVerified)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    l10n.devicesVerifyFromAnotherDeviceTooltip,
-                                    style: TextStyle(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontSize: 12,
-                                      fontStyle: FontStyle.italic,
-                                    ),
+                              ],
+                            ),
+                            if (isCurrent && !d.isVerified)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  l10n.devicesVerifyFromAnotherDeviceTooltip,
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 12,
+                                    fontStyle: FontStyle.italic,
                                   ),
                                 ),
-                            ],
-                          ),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              ),
+                          ],
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             if (!d.isVerified)
                               Tooltip(
                                 message: l10n.devicesTrustThisDeviceTooltip,
                                 child: TextButton(
                                   onPressed: () => _verifyDevice(d.deviceId),
-                                  child: Text(l10n.devicesVerifyButton, style: TextStyle(color: theme.colorScheme.error)),
+                                  child: Text(
+                                    l10n.devicesVerifyButton,
+                                    style: TextStyle(
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
                                 ),
                               ),
                             IconButton(
@@ -1320,112 +1689,170 @@ class _BCDevicesPageState extends State<BCDevicesPage> with ErrorHandler<BCDevic
                               ),
                             if (_isOwnAccount && !isCurrent)
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 18),
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                ),
                                 tooltip: l10n.devicesSignOutThisTooltip,
                                 onPressed: () => _deleteDevice(d),
                               ),
-                          ]),
-                        ),
-                        ),
-                      );
-                    }),
-                    // REQ-E2EE-008: sign-out-others and the access-token
-                    // reveal are both operations on the VIEWER's own
-                    // account/session — hidden entirely (along with their
-                    // explanatory copy below, which otherwise reads as if
-                    // self-service sign-out is available here) on the
-                    // read-only "verify someone else's devices" view.
-                    if (_isOwnAccount) ...[
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Tooltip(
-                          message: l10n.devicesKeepOnlySessionTooltip,
-                          child: OutlinedButton.icon(
-                            onPressed: _signOutOthers,
-                            icon: const Icon(Icons.logout),
-                            label: Text(l10n.devicesSignOutAllOthersButton),
-                            style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
-                          ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesSignOutRemovesAccessNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+                    ),
+                  );
+                }),
+                // REQ-E2EE-008: sign-out-others and the access-token
+                // reveal are both operations on the VIEWER's own
+                // account/session — hidden entirely (along with their
+                // explanatory copy below, which otherwise reads as if
+                // self-service sign-out is available here) on the
+                // read-only "verify someone else's devices" view.
+                if (_isOwnAccount) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Tooltip(
+                      message: l10n.devicesKeepOnlySessionTooltip,
+                      child: OutlinedButton.icon(
+                        onPressed: _signOutOthers,
+                        icon: const Icon(Icons.logout),
+                        label: Text(l10n.devicesSignOutAllOthersButton),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.colorScheme.error,
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesSignOutNeedsPasswordNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesSignOutRemovesAccessNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesRemovingSignsOutNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesSignOutNeedsPasswordNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesWhereSignedInNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesRemovingSignsOutNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          l10n.devicesSessionsExpireNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesWhereSignedInNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesRemoveOldNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      l10n.devicesSessionsExpireNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesSignOutLostNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesRemoveOldNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Text(
-                          l10n.devicesUnrecognizedSessionsNote,
-                          style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesSignOutLostNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      const SizedBox(height: 16),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                        child: Text(
-                          l10n.devicesAdvancedHeading,
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: theme.colorScheme.primary),
-                        ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      l10n.devicesUnrecognizedSessionsNote,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: 12,
                       ),
-                      Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.vpn_key_outlined),
-                          title: Text(l10n.loginAccessTokenLabel),
-                          subtitle: Text(l10n.devicesRevealAccessTokenSubtitle),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: _showAccessToken,
-                        ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                    child: Text(
+                      l10n.devicesAdvancedHeading,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.primary,
                       ),
-                    ],
-                  ],
-                ),
+                    ),
+                  ),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.vpn_key_outlined),
+                      title: Text(l10n.loginAccessTokenLabel),
+                      subtitle: Text(l10n.devicesRevealAccessTokenSubtitle),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: _showAccessToken,
+                    ),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }
@@ -1439,7 +1866,8 @@ class BCSasVerificationDialog extends StatefulWidget {
   const BCSasVerificationDialog({super.key, required this.backend});
 
   @override
-  State<BCSasVerificationDialog> createState() => _BCSasVerificationDialogState();
+  State<BCSasVerificationDialog> createState() =>
+      _BCSasVerificationDialogState();
 }
 
 class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
@@ -1447,7 +1875,12 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
   Map<String, dynamic> _status = const {'phase': 'requested'};
   bool _acting = false;
 
-  static const _terminalPhases = {'done', 'cancelled', 'unsupported_method', 'none'};
+  static const _terminalPhases = {
+    'done',
+    'cancelled',
+    'unsupported_method',
+    'none',
+  };
 
   @override
   void initState() {
@@ -1490,7 +1923,11 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
       if (mounted) {
         final l10n = L10n.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.devicesVerificationActionFailedMessage(e.toString()))),
+          SnackBar(
+            content: Text(
+              l10n.devicesVerificationActionFailedMessage(e.toString()),
+            ),
+          ),
         );
       }
     }
@@ -1505,7 +1942,11 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
       if (mounted) {
         final l10n = L10n.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.devicesVerificationActionFailedMessage(e.toString()))),
+          SnackBar(
+            content: Text(
+              l10n.devicesVerificationActionFailedMessage(e.toString()),
+            ),
+          ),
         );
       }
     }
@@ -1547,42 +1988,64 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
         return _Busy(l10n.devicesSettingUpVerification);
       case 'emoji':
         final emojis = (_status['emojis'] as List?)?.cast<String>() ?? const [];
-        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(l10n.devicesCompareEmojiPrompt),
-          const SizedBox(height: 12),
-          Wrap(spacing: 16, runSpacing: 12, children: [
-            for (final e in emojis)
-              SizedBox(
-                width: 72,
-                child: Column(children: [
-                  Text(e.split(' ').first, style: const TextStyle(fontSize: 28)),
-                  Text(
-                    e.split(' ').skip(1).join(' '),
-                    style: const TextStyle(fontSize: 11),
-                    textAlign: TextAlign.center,
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.devicesCompareEmojiPrompt),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                for (final e in emojis)
+                  SizedBox(
+                    width: 72,
+                    child: Column(
+                      children: [
+                        Text(
+                          e.split(' ').first,
+                          style: const TextStyle(fontSize: 28),
+                        ),
+                        Text(
+                          e.split(' ').skip(1).join(' '),
+                          style: const TextStyle(fontSize: 11),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
-                ]),
-              ),
-          ]),
-        ]);
+              ],
+            ),
+          ],
+        );
       case 'confirmed':
         return _Busy(l10n.devicesWaitingConfirm);
       case 'done':
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.verified_user, color: Colors.green),
-          const SizedBox(width: 12),
-          Expanded(child: Text(l10n.devicesVerifiedExclaim)),
-        ]);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.verified_user, color: Colors.green),
+            const SizedBox(width: 12),
+            Expanded(child: Text(l10n.devicesVerifiedExclaim)),
+          ],
+        );
       case 'cancelled':
         // REQ-CHAT-050: a specific, human-readable status — "Verification
         // cancelled" for a plain cancel, "Verification failed: <reason>"
         // for an actual mismatch/failure — not a blank screen or stack trace.
         final text = verificationCancelMessage(_status['reason']?.toString());
-        return Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text)),
-        ]);
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(text)),
+          ],
+        );
       case 'unsupported_method':
         return Text(l10n.devicesUnsupportedMethodError);
       default:
@@ -1594,16 +2057,32 @@ class _BCSasVerificationDialogState extends State<BCSasVerificationDialog> {
     switch (phase) {
       case 'emoji':
         return [
-          TextButton(onPressed: _acting ? null : _mismatch, child: Text(l10n.theyDontMatch)),
-          FilledButton(onPressed: _acting ? null : _confirm, child: Text(l10n.theyMatch)),
+          TextButton(
+            onPressed: _acting ? null : _mismatch,
+            child: Text(l10n.theyDontMatch),
+          ),
+          FilledButton(
+            onPressed: _acting ? null : _confirm,
+            child: Text(l10n.theyMatch),
+          ),
         ];
       case 'done':
       case 'cancelled':
       case 'unsupported_method':
       case 'none':
-        return [FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.close))];
+        return [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.close),
+          ),
+        ];
       default:
-        return [TextButton(onPressed: _acting ? null : _cancel, child: Text(l10n.cancel))];
+        return [
+          TextButton(
+            onPressed: _acting ? null : _cancel,
+            child: Text(l10n.cancel),
+          ),
+        ];
     }
   }
 }
@@ -1613,9 +2092,16 @@ class _Busy extends StatelessWidget {
   const _Busy(this.label);
 
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-    const SizedBox(width: 12),
-    Expanded(child: Text(label)),
-  ]);
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SizedBox(
+        width: 20,
+        height: 20,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Text(label)),
+    ],
+  );
 }

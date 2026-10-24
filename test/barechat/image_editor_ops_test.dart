@@ -19,7 +19,10 @@ Future<ui.Image> _redBlueImage() async {
   ]);
   final completer = Completer<ui.Image>();
   ui.decodeImageFromPixels(
-    pixels, 2, 1, ui.PixelFormat.rgba8888,
+    pixels,
+    2,
+    1,
+    ui.PixelFormat.rgba8888,
     (image) => completer.complete(image),
   );
   return completer.future;
@@ -47,8 +50,18 @@ void main() {
       // right (blue) column becomes the bottom row.
       final top = await _pixelAt(rotated, 0, 0);
       final bottom = await _pixelAt(rotated, 0, 1);
-      expect(top, [255, 0, 0, 255], reason: 'top pixel should be the original left (red) pixel');
-      expect(bottom, [0, 0, 255, 255], reason: 'bottom pixel should be the original right (blue) pixel');
+      expect(top, [
+        255,
+        0,
+        0,
+        255,
+      ], reason: 'top pixel should be the original left (red) pixel');
+      expect(bottom, [
+        0,
+        0,
+        255,
+        255,
+      ], reason: 'bottom pixel should be the original right (blue) pixel');
     });
 
     test('four 90° rotations return to the original orientation', () async {
@@ -70,15 +83,25 @@ void main() {
       final cropped = await cropImage(img, const ui.Rect.fromLTWH(1, 0, 1, 1));
       expect(cropped.width, 1);
       expect(cropped.height, 1);
-      expect(await _pixelAt(cropped, 0, 0), [0, 0, 255, 255], reason: 'should keep only the blue (right) pixel');
+      expect(
+        await _pixelAt(cropped, 0, 0),
+        [0, 0, 255, 255],
+        reason: 'should keep only the blue (right) pixel',
+      );
     });
 
-    test('clamps an out-of-bounds rect to the image bounds instead of throwing', () async {
-      final img = await _redBlueImage();
-      final cropped = await cropImage(img, const ui.Rect.fromLTWH(-5, -5, 100, 100));
-      expect(cropped.width, 2);
-      expect(cropped.height, 1);
-    });
+    test(
+      'clamps an out-of-bounds rect to the image bounds instead of throwing',
+      () async {
+        final img = await _redBlueImage();
+        final cropped = await cropImage(
+          img,
+          const ui.Rect.fromLTWH(-5, -5, 100, 100),
+        );
+        expect(cropped.width, 2);
+        expect(cropped.height, 1);
+      },
+    );
   });
 
   // covers: REQ-CHAT-054
@@ -95,7 +118,10 @@ void main() {
     test('cropImageBytes produces valid, re-decodable PNG bytes', () async {
       final img = await _redBlueImage();
       final pngBytes = await encodeImagePng(img);
-      final croppedBytes = await cropImageBytes(pngBytes, const ui.Rect.fromLTWH(0, 0, 1, 1));
+      final croppedBytes = await cropImageBytes(
+        pngBytes,
+        const ui.Rect.fromLTWH(0, 0, 1, 1),
+      );
       final decoded = await decodeImage(croppedBytes);
       expect(decoded.width, 1);
       expect(decoded.height, 1);

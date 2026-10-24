@@ -113,12 +113,16 @@ class PushUseCase {
         settings: InitializationSettings(
           linux: LinuxInitializationSettings(defaultActionName: 'Open'),
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings(notificationCategories: _notificationCategories),
+          iOS: DarwinInitializationSettings(
+            notificationCategories: _notificationCategories,
+          ),
           // #2590: omitting macOS settings makes the plugin's initialize()
           // throw ("macOS settings must be set when targeting macOS
           // platform"), which the try/catch below swallowed silently — no
           // local notification of any kind could ever show on macOS.
-          macOS: DarwinInitializationSettings(notificationCategories: _notificationCategories),
+          macOS: DarwinInitializationSettings(
+            notificationCategories: _notificationCategories,
+          ),
         ),
         onDidReceiveNotificationResponse: handleNotificationResponse,
         // REQ-PUSH-027: lets Android/iOS invoke "Reply"/"Mark as read" (and
@@ -130,7 +134,8 @@ class PushUseCase {
         // forwards this parameter to those platforms' implementations,
         // matching the README's note that actions there always run on the
         // main isolate instead.
-        onDidReceiveBackgroundNotificationResponse: notificationBackgroundHandler,
+        onDidReceiveBackgroundNotificationResponse:
+            notificationBackgroundHandler,
       );
       // #41/#117/#210/#636 (REQ-PUSH-001): onDidReceiveNotificationResponse
       // above only fires for a tap while the plugin's platform channel is
@@ -140,7 +145,7 @@ class PushUseCase {
       // itself — getNotificationAppLaunchDetails() is the plugin's own
       // documented mechanism for recovering that tap after a cold start.
       //
-      // Scoped in its own try/catch (#88 / REQ-PUSH-030) — see
+      // Scoped in its own try/catch (push-guard / REQ-PUSH-030) — see
       // [readLaunchDetails] for both halves of that requirement.
       await readLaunchDetails(_notifPlugin.getNotificationAppLaunchDetails);
       // REQ-PUSH-015: on Android 13+ (API 33+ — every device this app can
@@ -169,7 +174,9 @@ class PushUseCase {
       // `requestNotificationsPermission()` itself is a no-op on pre-13
       // Android too, so this is always safe to call unconditionally.
       await _notifPlugin
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.requestNotificationsPermission();
     } catch (e) {
       debugPrint('PushUseCase: notifications unavailable: $e');
@@ -285,9 +292,11 @@ class PushUseCase {
   @visibleForTesting
   void wakeSyncForPush() {
     if (!_backend.isInitialized) return;
-    unawaited(_backend.startSync().catchError((e) {
-      debugPrint('PushUseCase: sync wake failed: $e');
-    }));
+    unawaited(
+      _backend.startSync().catchError((e) {
+        debugPrint('PushUseCase: sync wake failed: $e');
+      }),
+    );
   }
 
   /// purpose: Register an HTTP push endpoint with the Matrix homeserver.
@@ -425,7 +434,10 @@ class PushUseCase {
   /// Public + [visibleForTesting] so a test can drive the routing decision
   /// directly, the same way [wakeSyncForPush] already is.
   @visibleForTesting
-  Future<void> routeNewEndpointForInstance(String endpointUrl, String instance) async {
+  Future<void> routeNewEndpointForInstance(
+    String endpointUrl,
+    String instance,
+  ) async {
     if (_isActiveInstance(instance)) {
       await registerMatrixPusher(endpointUrl);
       return;
@@ -455,7 +467,10 @@ class PushUseCase {
       // an arbitrary OTHER account, so adding that would mean growing this
       // callback's own contract — a larger, separate change than fixing
       // this merge-driven compile break honestly warrants.
-      await HttpPusher(homeserver: creds.homeserver, accessToken: creds.token).register(
+      await HttpPusher(
+        homeserver: creds.homeserver,
+        accessToken: creds.token,
+      ).register(
         pushKey: endpointUrl,
         appId: 'io.uniwebs.push',
         appDisplayName: 'BareChat',
@@ -485,7 +500,9 @@ class PushUseCase {
     try {
       await wakeBackgroundAccountForPush?.call(instance);
     } catch (e) {
-      debugPrint('PushUseCase: background account wake failed for $instance: $e');
+      debugPrint(
+        'PushUseCase: background account wake failed for $instance: $e',
+      );
     }
   }
 
@@ -497,7 +514,7 @@ class PushUseCase {
   /// SharedPreferences/FFI-backed sessions — and wired to the real
   /// `AccountManager.credentialsForPush` by `AppState.push`'s getter.
   Future<({String homeserver, String token})?> Function(String userId)?
-      resolveOtherAccountCredentials;
+  resolveOtherAccountCredentials;
 
   /// Wakes ONE specific non-active account's own sync-and-notify path (see
   /// [routeMessageForInstance]). Injected for the same reason as
@@ -537,7 +554,8 @@ class PushUseCase {
         unawaited(_handleMarkReadAction(roomId, eventId));
       case 'reply':
         final text = response.input?.trim();
-        if (text != null && text.isNotEmpty) unawaited(_handleReplyAction(roomId, text));
+        if (text != null && text.isNotEmpty)
+          unawaited(_handleReplyAction(roomId, text));
       default:
         onNotificationTap?.call(roomId, eventId);
     }
@@ -654,8 +672,12 @@ class PushUseCase {
         title: title,
         body: body,
         notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails('messages', 'Messages',
-            importance: Importance.high, priority: Priority.high),
+          android: AndroidNotificationDetails(
+            'messages',
+            'Messages',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
           iOS: const DarwinNotificationDetails(),
         ),
         payload: payload,
@@ -669,7 +691,9 @@ class PushUseCase {
     _notifPlugin.cancel(id: roomId.hashCode);
   }
 
-  void cancelAll() { _notifPlugin.cancelAll(); }
+  void cancelAll() {
+    _notifPlugin.cancelAll();
+  }
 }
 
 // ───────────────────────── REQ-PUSH-027 ─────────────────────────
@@ -763,7 +787,10 @@ Future<void> handleBackgroundNotificationResponse(
       case 'reply':
         final text = response.input?.trim();
         if (text != null && text.isNotEmpty) {
-          await backend.sendMessage(roomId, jsonEncode({'body': text, 'msgtype': 'm.text'}));
+          await backend.sendMessage(
+            roomId,
+            jsonEncode({'body': text, 'msgtype': 'm.text'}),
+          );
           (cancelNotification ?? _cancelBackgroundNotification)(roomId);
         }
     }

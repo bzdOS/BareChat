@@ -85,11 +85,11 @@ void main() {
     // than reading the value back.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        clipboardWrites.add((call.arguments as Map)['text'] as String);
-      }
-      return null;
-    });
+          if (call.method == 'Clipboard.setData') {
+            clipboardWrites.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -131,12 +131,15 @@ void main() {
       expect(osmUrlFor(null), 'https://www.openstreetmap.org/');
     });
 
-    test('a real position -> a deep link with mlat/mlon and #map=zoom/lat/lon', () {
-      final url = osmUrlFor(const BCGeoPosition(lat: 51.5, lon: -0.12));
-      expect(url, contains('mlat=51.5'));
-      expect(url, contains('mlon=-0.12'));
-      expect(url, contains('#map=15/51.5/-0.12'));
-    });
+    test(
+      'a real position -> a deep link with mlat/mlon and #map=zoom/lat/lon',
+      () {
+        final url = osmUrlFor(const BCGeoPosition(lat: 51.5, lon: -0.12));
+        expect(url, contains('mlat=51.5'));
+        expect(url, contains('mlon=-0.12'));
+        expect(url, contains('#map=15/51.5/-0.12'));
+      },
+    );
   });
 
   group('beaconPositionStream (pure sync-event-filtering logic)', () {
@@ -149,7 +152,10 @@ void main() {
       id,
       eventType: eventType,
       content: {
-        'm.relates_to': {'rel_type': 'm.reference', 'event_id': relatesToEventId},
+        'm.relates_to': {
+          'rel_type': 'm.reference',
+          'event_id': relatesToEventId,
+        },
         'org.matrix.msc3488.location': {'uri': uri},
       },
     );
@@ -174,12 +180,24 @@ void main() {
                 '!room:example.org',
                 newEvents: [
                   // Matches: right room, right beacon_info relation.
-                  beaconEvent(id: r'$ev1', relatesToEventId: r'$beacon1', uri: 'geo:10,20'),
+                  beaconEvent(
+                    id: r'$ev1',
+                    relatesToEventId: r'$beacon1',
+                    uri: 'geo:10,20',
+                  ),
                   // A different beacon (e.g. a different sender's own
                   // concurrent share in the same room) — must be ignored.
-                  beaconEvent(id: r'$ev2', relatesToEventId: r'$other-beacon', uri: 'geo:99,99'),
+                  beaconEvent(
+                    id: r'$ev2',
+                    relatesToEventId: r'$other-beacon',
+                    uri: 'geo:99,99',
+                  ),
                   // Not a beacon event at all.
-                  BCEvent(r'$ev3', eventType: 'm.room.message', content: {'body': 'hi'}),
+                  BCEvent(
+                    r'$ev3',
+                    eventType: 'm.room.message',
+                    content: {'body': 'hi'},
+                  ),
                   // The beacon_info state event itself (announcement, not a
                   // position update) — wrong event type, must be ignored
                   // even though it relates to the right beacon.
@@ -196,7 +214,13 @@ void main() {
               // (relation ids are only meaningful within a room) — ignored.
               BCRoom(
                 '!other-room:example.org',
-                newEvents: [beaconEvent(id: r'$ev5', relatesToEventId: r'$beacon1', uri: 'geo:5,5')],
+                newEvents: [
+                  beaconEvent(
+                    id: r'$ev5',
+                    relatesToEventId: r'$beacon1',
+                    uri: 'geo:5,5',
+                  ),
+                ],
               ),
             ],
           ),
@@ -210,67 +234,101 @@ void main() {
       },
     );
 
-    test('an unparseable/missing geo URI on an otherwise-matching event is silently dropped', () async {
-      final controller = StreamController<BCSyncResult>();
-      final stream = beaconPositionStream(controller.stream, roomId: '!r:x', beaconInfoEventId: r'$b');
-      final positions = <BCGeoPosition>[];
-      final sub = stream.listen(positions.add);
+    test(
+      'an unparseable/missing geo URI on an otherwise-matching event is silently dropped',
+      () async {
+        final controller = StreamController<BCSyncResult>();
+        final stream = beaconPositionStream(
+          controller.stream,
+          roomId: '!r:x',
+          beaconInfoEventId: r'$b',
+        );
+        final positions = <BCGeoPosition>[];
+        final sub = stream.listen(positions.add);
 
-      controller.add(
-        BCSyncResult(
-          'b1',
-          rooms: [
-            BCRoom('!r:x', newEvents: [beaconEvent(id: r'$e', relatesToEventId: r'$b', uri: '')]),
-          ],
-        ),
-      );
-      await controller.close();
-      await sub.cancel();
+        controller.add(
+          BCSyncResult(
+            'b1',
+            rooms: [
+              BCRoom(
+                '!r:x',
+                newEvents: [
+                  beaconEvent(id: r'$e', relatesToEventId: r'$b', uri: ''),
+                ],
+              ),
+            ],
+          ),
+        );
+        await controller.close();
+        await sub.cancel();
 
-      expect(positions, isEmpty);
-    });
+        expect(positions, isEmpty);
+      },
+    );
 
-    test('also recognizes the eventually-stable "m.beacon" alias, not just the unstable wire type', () async {
-      final controller = StreamController<BCSyncResult>();
-      final stream = beaconPositionStream(controller.stream, roomId: '!r:x', beaconInfoEventId: r'$b');
-      final positions = <BCGeoPosition>[];
-      final sub = stream.listen(positions.add);
+    test(
+      'also recognizes the eventually-stable "m.beacon" alias, not just the unstable wire type',
+      () async {
+        final controller = StreamController<BCSyncResult>();
+        final stream = beaconPositionStream(
+          controller.stream,
+          roomId: '!r:x',
+          beaconInfoEventId: r'$b',
+        );
+        final positions = <BCGeoPosition>[];
+        final sub = stream.listen(positions.add);
 
-      controller.add(
-        BCSyncResult(
-          'b1',
-          rooms: [
-            BCRoom(
-              '!r:x',
-              newEvents: [
-                beaconEvent(id: r'$e', relatesToEventId: r'$b', uri: 'geo:3,4', eventType: 'm.beacon'),
-              ],
-            ),
-          ],
-        ),
-      );
-      await controller.close();
-      await sub.cancel();
+        controller.add(
+          BCSyncResult(
+            'b1',
+            rooms: [
+              BCRoom(
+                '!r:x',
+                newEvents: [
+                  beaconEvent(
+                    id: r'$e',
+                    relatesToEventId: r'$b',
+                    uri: 'geo:3,4',
+                    eventType: 'm.beacon',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        await controller.close();
+        await sub.cancel();
 
-      expect(positions, hasLength(1));
-    });
+        expect(positions, hasLength(1));
+      },
+    );
   });
 
   group('BCLocationMapView — static mode (one-shot m.location pin)', () {
-    testWidgets('renders a single marker at the parsed position, no LIVE badge', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: BCLocationMapView(geoUri: 'geo:51.5,-0.12;u=20', tileProvider: _FakeTileProvider()),
-      ));
-      await tester.pump();
+    testWidgets(
+      'renders a single marker at the parsed position, no LIVE badge',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BCLocationMapView(
+              geoUri: 'geo:51.5,-0.12;u=20',
+              tileProvider: _FakeTileProvider(),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      expect(find.text('Location'), findsOneWidget);
-      expect(find.byIcon(Icons.location_on), findsOneWidget);
-      expect(find.textContaining('51.5'), findsOneWidget);
-      expect(find.textContaining('±20 m'), findsOneWidget);
-      expect(find.text('LIVE'), findsNothing);
-    });
+        expect(find.text('Location'), findsOneWidget);
+        expect(find.byIcon(Icons.location_on), findsOneWidget);
+        expect(find.textContaining('51.5'), findsOneWidget);
+        expect(find.textContaining('±20 m'), findsOneWidget);
+        expect(find.text('LIVE'), findsNothing);
+      },
+    );
 
-    testWidgets('ignores a positionStream entirely when live is false', (tester) async {
+    testWidgets('ignores a positionStream entirely when live is false', (
+      tester,
+    ) async {
       final controller = StreamController<BCGeoPosition>();
       // Deliberately NOT `addTearDown(controller.close)` here (unlike the
       // live-mode tests below, where the widget really does subscribe):
@@ -284,13 +342,15 @@ void main() {
       // just this one test. Nothing needs explicit closing here: an
       // unlistened, unclosed controller holds no external resource, only
       // GC-reclaimable memory.
-      await tester.pumpWidget(MaterialApp(
-        home: BCLocationMapView(
-          geoUri: 'geo:1.0,2.0',
-          positionStream: controller.stream,
-          tileProvider: _FakeTileProvider(),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BCLocationMapView(
+            geoUri: 'geo:1.0,2.0',
+            positionStream: controller.stream,
+            tileProvider: _FakeTileProvider(),
+          ),
         ),
-      ));
+      );
       await tester.pump();
       expect(find.textContaining('1.0, 2.0'), findsOneWidget);
 
@@ -304,10 +364,17 @@ void main() {
       expect(find.textContaining('99'), findsNothing);
     });
 
-    testWidgets('"Copy coordinates" copies "lat, lon" to the clipboard', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: BCLocationMapView(geoUri: 'geo:51.5,-0.12', tileProvider: _FakeTileProvider()),
-      ));
+    testWidgets('"Copy coordinates" copies "lat, lon" to the clipboard', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BCLocationMapView(
+            geoUri: 'geo:51.5,-0.12',
+            tileProvider: _FakeTileProvider(),
+          ),
+        ),
+      );
       await tester.pump();
 
       // Invoked directly rather than via tester.tap(): mirrors
@@ -316,33 +383,51 @@ void main() {
       // widget-test gesture/timing quirks around interactive widgets —
       // what matters here is the button's own callback behavior, not the
       // synthetic pointer-gesture plumbing getting it there.
-      final button = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.copy));
+      final button = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.copy),
+      );
       button.onPressed!();
       await tester.pump();
 
       expect(clipboardWrites, contains('51.5, -0.12'));
     });
 
-    testWidgets('"Open in Maps" launches the OSM URL for the current position', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: BCLocationMapView(geoUri: 'geo:51.5,-0.12', tileProvider: _FakeTileProvider()),
-      ));
-      await tester.pump();
+    testWidgets(
+      '"Open in Maps" launches the OSM URL for the current position',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BCLocationMapView(
+              geoUri: 'geo:51.5,-0.12',
+              tileProvider: _FakeTileProvider(),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      final button = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.open_in_new));
-      button.onPressed!();
-      await tester.pump();
+        final button = tester.widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.open_in_new),
+        );
+        button.onPressed!();
+        await tester.pump();
 
-      expect(fakeLauncher.launchCalls, hasLength(1));
-      expect(fakeLauncher.launchCalls.single, contains('mlat=51.5'));
-    });
+        expect(fakeLauncher.launchCalls, hasLength(1));
+        expect(fakeLauncher.launchCalls.single, contains('mlat=51.5'));
+      },
+    );
   });
 
   group('BCLocationMapView — live mode (MSC3489 beacon)', () {
     testWidgets('shows a LIVE badge and the initial position', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: BCLocationMapView(geoUri: 'geo:1.0,2.0', live: true, tileProvider: _FakeTileProvider()),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BCLocationMapView(
+            geoUri: 'geo:1.0,2.0',
+            live: true,
+            tileProvider: _FakeTileProvider(),
+          ),
+        ),
+      );
       await tester.pump();
 
       expect(find.text('Live Location'), findsOneWidget);
@@ -355,14 +440,16 @@ void main() {
       (tester) async {
         final controller = StreamController<BCGeoPosition>();
         addTearDown(controller.close);
-        await tester.pumpWidget(MaterialApp(
-          home: BCLocationMapView(
-            geoUri: 'geo:1.0,2.0',
-            live: true,
-            positionStream: controller.stream,
-            tileProvider: _FakeTileProvider(),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BCLocationMapView(
+              geoUri: 'geo:1.0,2.0',
+              live: true,
+              positionStream: controller.stream,
+              tileProvider: _FakeTileProvider(),
+            ),
           ),
-        ));
+        );
         await tester.pump();
         expect(find.textContaining('1.0, 2.0'), findsOneWidget);
 
@@ -374,32 +461,41 @@ void main() {
       },
     );
 
-    testWidgets('a second update keeps moving the marker (not stuck after the first one)', (tester) async {
-      final controller = StreamController<BCGeoPosition>();
-      addTearDown(controller.close);
-      await tester.pumpWidget(MaterialApp(
-        home: BCLocationMapView(
-          geoUri: 'geo:1.0,2.0',
-          live: true,
-          positionStream: controller.stream,
-          tileProvider: _FakeTileProvider(),
-        ),
-      ));
-      await tester.pump();
+    testWidgets(
+      'a second update keeps moving the marker (not stuck after the first one)',
+      (tester) async {
+        final controller = StreamController<BCGeoPosition>();
+        addTearDown(controller.close);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BCLocationMapView(
+              geoUri: 'geo:1.0,2.0',
+              live: true,
+              positionStream: controller.stream,
+              tileProvider: _FakeTileProvider(),
+            ),
+          ),
+        );
+        await tester.pump();
 
-      controller.add(const BCGeoPosition(lat: 10, lon: 10));
-      await tester.pump();
-      controller.add(const BCGeoPosition(lat: 20, lon: 20));
-      await tester.pump();
+        controller.add(const BCGeoPosition(lat: 10, lon: 10));
+        await tester.pump();
+        controller.add(const BCGeoPosition(lat: 20, lon: 20));
+        await tester.pump();
 
-      expect(find.textContaining('20.0, 20.0'), findsOneWidget);
-      expect(find.textContaining('10.0, 10.0'), findsNothing);
-    });
+        expect(find.textContaining('20.0, 20.0'), findsOneWidget);
+        expect(find.textContaining('10.0, 10.0'), findsNothing);
+      },
+    );
   });
 
   group('BCLocationMapView — no-coordinates fallback', () {
-    testWidgets('an unparseable geoUri shows the fallback, not a map', (tester) async {
-      await tester.pumpWidget(const MaterialApp(home: BCLocationMapView(geoUri: '')));
+    testWidgets('an unparseable geoUri shows the fallback, not a map', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: BCLocationMapView(geoUri: '')),
+      );
       await tester.pump();
 
       expect(find.text('No coordinates'), findsOneWidget);
@@ -410,14 +506,21 @@ void main() {
     testWidgets(
       'the fallback "Open in Maps" button opens the OSM homepage (no position to deep-link to)',
       (tester) async {
-        await tester.pumpWidget(const MaterialApp(home: BCLocationMapView(geoUri: 'garbage')));
+        await tester.pumpWidget(
+          const MaterialApp(home: BCLocationMapView(geoUri: 'garbage')),
+        );
         await tester.pump();
 
-        final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open in Maps'));
+        final button = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Open in Maps'),
+        );
         button.onPressed!();
         await tester.pump();
 
-        expect(fakeLauncher.launchCalls, contains('https://www.openstreetmap.org/'));
+        expect(
+          fakeLauncher.launchCalls,
+          contains('https://www.openstreetmap.org/'),
+        );
       },
     );
   });
@@ -435,9 +538,14 @@ void main() {
     testWidgets(
       'a sustained run of tile decode failures shows the failure banner, not a crash',
       (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          home: BCLocationMapView(geoUri: 'geo:51.5,-0.12', tileProvider: _FailingTileProvider()),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BCLocationMapView(
+              geoUri: 'geo:51.5,-0.12',
+              tileProvider: _FailingTileProvider(),
+            ),
+          ),
+        );
         // Bounded pumps rather than pumpAndSettle(): a sustained run of
         // tile failures can keep flutter_map's own tile fade/retry
         // machinery scheduling further frames, which would make
@@ -453,7 +561,9 @@ void main() {
         // The escape hatch stays reachable from inside the banner itself —
         // invoked directly (see the static-mode group's own comment on
         // why this file avoids tester.tap() for these callback checks).
-        final button = tester.widget<TextButton>(find.widgetWithText(TextButton, 'Open in Maps').first);
+        final button = tester.widget<TextButton>(
+          find.widgetWithText(TextButton, 'Open in Maps').first,
+        );
         button.onPressed!();
         await tester.pump();
         expect(fakeLauncher.launchCalls, isNotEmpty);

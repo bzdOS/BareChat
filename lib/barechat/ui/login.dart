@@ -58,6 +58,32 @@ bool looksLikeSchemelessHostPort(String hs) {
   return hasExplicitPort || isIpv4Literal || isLocalhost;
 }
 
+/// Normalise a homeserver address the user typed into a form field.
+///
+/// A scheme-less `host:port` / IP / `localhost` (see
+/// [looksLikeSchemelessHostPort]) is no longer rejected outright — instead it
+/// is treated as `https://<address>` first, with a single retry over plain
+/// HTTP if the HTTPS attempt fails to connect (connection refused / timeout
+/// / TLS error). An explicit scheme (`http://` / `https://`) is kept verbatim.
+/// A bare domain name is returned unchanged (HTTPS `.well-known` discovery
+/// applies, as before).
+String normalizeHomeserver(String hs) {
+  final t = hs.trim();
+  if (t.isEmpty || t.contains('://')) return t;
+  if (looksLikeSchemelessHostPort(t)) return 'https://$t';
+  return t;
+}
+
+/// Ordered list of homeserver URLs to try for [hs]: HTTPS first, then a
+/// single HTTP retry, only for scheme-less host:port shapes. Used by
+/// [_verifyHomeserver].
+List<String> homeserverCandidates(String hs) {
+  final t = hs.trim();
+  if (t.isEmpty || t.contains('://')) return [t];
+  if (looksLikeSchemelessHostPort(t)) return ['https://$t', 'http://$t'];
+  return [t];
+}
+
 class BCLogin extends StatefulWidget {
   const BCLogin({super.key});
 
@@ -87,8 +113,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   final _hsFieldKey = GlobalKey();
   final _userFieldKey = GlobalKey();
   final _passwordFieldKey = GlobalKey();
+  final _signInButtonKey = GlobalKey();
   bool _obscurePassword = true;
-  // #51: SSO / access token / session file live behind this disclosure
+  // ux-login: SSO / access token / session file live behind this disclosure
   // so the primary username/password path is not one of nine equal options.
   bool _showAdvancedSignIn = false;
   // Collapsed by default: the quick-server list is a convenience, and while it
@@ -199,6 +226,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       });
     });
     _loadConfiguredServers();
+    // while the password field is being typed in, keep the
+    // sign-in button (now directly under it) inside the visible area — on a
+    // short viewport the platform a11y tree publishes only what intersects
+    // it, and a button below the fold is absent from the dump entirely.
+    _passwordFocusNode.addListener(_ensureSignInButtonVisible);
     // REQ-AUTH-001/009/017/020: complete SSO/CAS login when the browser
     // redirects back with a loginToken (im.barechat://login-callback — see
     // lib/barechat/features/deep_links.dart).
@@ -212,6 +244,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     _userController.dispose();
     _userFocusNode.dispose();
     _passwordController.dispose();
+    _passwordFocusNode.removeListener(_ensureSignInButtonVisible);
     _passwordFocusNode.dispose();
     _displayNameController.dispose();
     _registrationTokenController.dispose();
@@ -221,6 +254,24 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     _registerEmailController.dispose();
     _ssoSub?.cancel();
     super.dispose();
+  }
+
+  /// when the password field takes the focus, extend the
+  /// framework's own scroll-to-focused-field so the sign-in button directly
+  /// below it lands in the visible area too. Runs after the frame, once the
+  /// field's own scroll has settled; a no-op when the button is already on
+  /// screen (a tall body never scrolls at all).
+  void _ensureSignInButtonVisible() {
+    if (!_passwordFocusNode.hasFocus || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final buttonContext = _signInButtonKey.currentContext;
+      if (buttonContext == null || !mounted) return;
+      Scrollable.ensureVisible(
+        buttonContext,
+        alignment: 0.85,
+        duration: const Duration(milliseconds: 150),
+      );
+    });
   }
 
   /// REQ-AUTH-019: load a custom homeserver list from
@@ -234,7 +285,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     final url = AppSettings.homeserverListUrl.value;
     if (url.isEmpty) return;
     try {
-      final resp = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 8));
+      final resp = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 8));
       if (resp.statusCode != 200) return;
       final decoded = jsonDecode(resp.body);
       final servers = <String>[];
@@ -247,14 +300,17 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
           }
         }
       }
-      if (mounted && servers.isNotEmpty) setState(() => _configuredServers = servers);
+      if (mounted && servers.isNotEmpty)
+        setState(() => _configuredServers = servers);
     } catch (_) {
       // Best-effort — keep the built-in quick-server list.
     }
   }
 
   Future<void> _showHomeserverListSettings() async {
-    final ctrl = TextEditingController(text: AppSettings.homeserverListUrl.value);
+    final ctrl = TextEditingController(
+      text: AppSettings.homeserverListUrl.value,
+    );
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -267,13 +323,19 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
             const SizedBox(height: 12),
             TextField(
               controller: ctrl,
-              decoration: InputDecoration(labelText: L10n.of(context).loginHomeserverListUrlLabel, border: const OutlineInputBorder()),
+              decoration: InputDecoration(
+                labelText: L10n.of(context).loginHomeserverListUrlLabel,
+                border: const OutlineInputBorder(),
+              ),
               keyboardType: TextInputType.url,
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(L10n.of(context).cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(L10n.of(context).cancel),
+          ),
           FilledButton(
             onPressed: () async {
               await AppSettings.homeserverListUrl.setValue(ctrl.text.trim());
@@ -307,16 +369,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       setState(() => _error = L10n.of(context).loginEnterHomeserverUrl);
       return;
     }
-    // Homeserver-address defect fix (data-loss/security audit 2026-08-27):
-    // unlike _submit, this path had NO Uri validation at all before calling
-    // BareChatBackend().getSsoUrl(hs, ...) straight through to the native
-    // layer — so a scheme-less "127.0.0.1:8449" here hit matrix-sdk's
-    // default-to-HTTPS behavior with nothing catching it first. Same fix,
-    // same reasoning as _submit/_verifyHomeserver.
-    if (looksLikeSchemelessHostPort(hs)) {
-      setState(() => _error = L10n.of(context).loginServerNeedsScheme);
-      return;
-    }
+    final normalizedHs = normalizeHomeserver(hs);
     setState(() {
       _loading = true;
       _error = null;
@@ -332,7 +385,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // lib/barechat/features/deep_links.dart) so the browser can actually
       // hand control back to the app — REQ-AUTH-020/010.
       final url = await BareChatBackend().getSsoUrl(
-        hs,
+        normalizedHs,
         'im.barechat://login-callback',
       );
       if (!mounted) return;
@@ -355,7 +408,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   Future<void> _handleSsoCallback(Uri uri) async {
     final token = uri.queryParameters['loginToken'];
     if (token == null || token.isEmpty || _loading) return;
-    final hs = _homeserverController.text.trim();
+    final hs = normalizeHomeserver(_homeserverController.text.trim());
     setState(() {
       _loading = true;
       _error = null;
@@ -407,34 +460,41 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   ///     shape (bare domains): that path is already correct per spec (HTTPS
   ///     is the right default there) and already fast-fails on real DNS/TLS
   ///     errors, so there was nothing to change for it.
-  /// What ships instead: refuse synchronously, and say exactly what's
-  /// ambiguous, so the human who actually knows which protocol their server
-  /// speaks can say so — turning ~20s of silence into an instant, actionable
-  /// error with zero risk of a silent downgrade in either direction.
-  Future<bool> _verifyHomeserver(String hs) async {
-    if (looksLikeSchemelessHostPort(hs)) {
-      setState(() => _error = L10n.of(context).loginServerNeedsScheme);
-      return false;
-    }
+  /// What ships instead: normalise a scheme-less address to HTTPS first, with a
+  /// single HTTP retry on connection failure, so a bare `host:port` no longer
+  /// blocks login while never silently downgrading an explicit scheme.
+  Future<bool> _verifyHomeserver(String rawHs) async {
+    final candidates = homeserverCandidates(rawHs);
     setState(() {
       _verifyingServer = true;
       _error = null;
     });
     try {
-      // Bounded. This wait used to have no bound of its own and inherited the
-      // job wait's three thousand polls — five minutes of a spinner on a login
-      // that has produced no error, no message and no line in any log. From
-      // outside, that is indistinguishable from an app that never sent
-      // anything at all, which is what a login that goes nowhere looks like
-      // when the homeserver answers the same credentials from a console.
-      final results = await Future.wait([
-        BareChatBackend().discoverHomeserver(hs),
-        Future<void>.delayed(const Duration(milliseconds: 400)),
-      ]).timeout(_homeserverVerifyTimeout);
-      if (mounted) setState(() => _resolvedHomeserver = results[0] as String);
-      return true;
-    } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      for (final candidate in candidates) {
+        try {
+          // Bounded. This wait used to have no bound of its own and inherited the
+          // job wait's three thousand polls — five minutes of a spinner on a login
+          // that has produced no error, no message and no line in any log. From
+          // outside, that is indistinguishable from an app that never sent
+          // anything at all, which is what a login that goes nowhere looks like
+          // when the homeserver answers the same credentials from a console.
+          final results = await Future.wait([
+            BareChatBackend().discoverHomeserver(candidate),
+            Future<void>.delayed(const Duration(milliseconds: 400)),
+          ]).timeout(_homeserverVerifyTimeout);
+          if (!mounted) return false;
+          setState(() => _resolvedHomeserver = results[0] as String);
+          return true;
+        } catch (e) {
+          if (candidate == candidates.last) {
+            if (mounted) {
+              setState(() => _error = loginErrorText(L10n.of(context), e));
+            }
+            return false;
+          }
+          // retry next candidate (http fallback for scheme-less)
+        }
+      }
       return false;
     } finally {
       if (mounted) setState(() => _verifyingServer = false);
@@ -486,16 +546,26 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     unawaited(_runBestEffort(() => BareChatBackend().startSync()));
     final backend = BareChatBackend();
     if (backend.userId != null) {
-      unawaited(_runBestEffort(() => AccountManager().addAccount(
+      unawaited(
+        _runBestEffort(
+          () => AccountManager().addAccount(
             userId: backend.userId!,
             homeserver: backend.homeserver ?? hs,
-          )));
+          ),
+        ),
+      );
     }
-    unawaited(_runBestEffort(() => AppState().setBool('barechat_remember_me', _rememberMe)));
-    unawaited(_runBestEffort(() async {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_lastHsKey, hs);
-    }));
+    unawaited(
+      _runBestEffort(
+        () => AppState().setBool('barechat_remember_me', _rememberMe),
+      ),
+    );
+    unawaited(
+      _runBestEffort(() async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_lastHsKey, hs);
+      }),
+    );
   }
 
   /// REQ-AUTH-033: runs [step] bounded by [_authTailStepBudget]; a timeout
@@ -518,7 +588,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// the "prompts minimally to complete login" case the requirement
   /// describes, distinct from the fully-automatic SSO callback above.
   Future<void> _showAccessTokenLoginDialog() async {
-    final hsCtrl = TextEditingController(text: _homeserverController.text.trim());
+    final hsCtrl = TextEditingController(
+      text: _homeserverController.text.trim(),
+    );
     final userCtrl = TextEditingController();
     final deviceCtrl = TextEditingController();
     final tokenCtrl = TextEditingController();
@@ -536,34 +608,52 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (error != null) ...[
-                  Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 TextField(
                   controller: hsCtrl,
                   enabled: !loading,
-                  decoration: InputDecoration(labelText: L10n.of(context).loginHomeserverFieldLabel, border: const OutlineInputBorder()),
+                  decoration: InputDecoration(
+                    labelText: L10n.of(context).loginHomeserverFieldLabel,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: userCtrl,
                   enabled: !loading,
-                  decoration: InputDecoration(labelText: L10n.of(context).loginUserIdLabel, hintText: L10n.of(context).loginMatrixIdHint, border: const OutlineInputBorder()),
+                  decoration: InputDecoration(
+                    labelText: L10n.of(context).loginUserIdLabel,
+                    hintText: L10n.of(context).loginMatrixIdHint,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: deviceCtrl,
                   enabled: !loading,
-                  decoration: InputDecoration(labelText: L10n.of(context).loginDeviceIdOptionalLabel, border: const OutlineInputBorder()),
+                  decoration: InputDecoration(
+                    labelText: L10n.of(context).loginDeviceIdOptionalLabel,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 hideValueFromSemantics(
                   label: L10n.of(context).loginAccessTokenLabel,
                   child: TextField(
-                  controller: tokenCtrl,
-                  enabled: !loading,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: L10n.of(context).loginAccessTokenLabel, border: const OutlineInputBorder()),
+                    controller: tokenCtrl,
+                    enabled: !loading,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginAccessTokenLabel,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ),
               ],
@@ -571,15 +661,23 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
           ),
           actions: [
             TextButton(
-              onPressed: loading ? null : () => Navigator.of(dialogContext).pop(),
+              onPressed: loading
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
               child: Text(L10n.of(context).cancel),
             ),
             FilledButton(
               onPressed: loading
                   ? null
                   : () async {
-                      if (hsCtrl.text.trim().isEmpty || userCtrl.text.trim().isEmpty || tokenCtrl.text.trim().isEmpty) {
-                        setDialogState(() => error = L10n.of(context).loginFillAccessTokenFields);
+                      if (hsCtrl.text.trim().isEmpty ||
+                          userCtrl.text.trim().isEmpty ||
+                          tokenCtrl.text.trim().isEmpty) {
+                        setDialogState(
+                          () => error = L10n.of(
+                            context,
+                          ).loginFillAccessTokenFields,
+                        );
                         return;
                       }
                       setDialogState(() {
@@ -595,9 +693,13 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           await AccountManager().beginAddAccount();
                         }
                         await BareChatBackend().loginWithAccessToken(
-                          hsCtrl.text.trim(), userCtrl.text.trim(), deviceId, tokenCtrl.text.trim(),
+                          hsCtrl.text.trim(),
+                          userCtrl.text.trim(),
+                          deviceId,
+                          tokenCtrl.text.trim(),
                         );
-                        if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                        if (dialogContext.mounted)
+                          Navigator.of(dialogContext).pop();
                         await _completeAuthSuccess(hsCtrl.text.trim());
                       } catch (e) {
                         setDialogState(() {
@@ -607,7 +709,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       }
                     },
               child: loading
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(L10n.of(context).signIn),
             ),
           ],
@@ -642,7 +748,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (error != null) ...[
-                  Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 OutlinedButton.icon(
@@ -654,7 +765,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           // pickFilesOrShowError's doc comment (ui/utils.dart).
                           final result = await pickFilesOrShowError(
                             dialogContext,
-                            type: FileType.custom, allowedExtensions: ['bcsession'], withData: true,
+                            type: FileType.custom,
+                            allowedExtensions: ['bcsession'],
+                            withData: true,
                           );
                           if (result == null || result.files.isEmpty) return;
                           setDialogState(() {
@@ -663,15 +776,20 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           });
                         },
                   icon: const Icon(Icons.file_open_outlined),
-                  label: Text(fileName ?? L10n.of(context).loginChooseSessionFile),
+                  label: Text(
+                    fileName ?? L10n.of(context).loginChooseSessionFile,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 hideValueFromSemantics(
                   child: TextField(
-                  controller: passCtrl,
-                  enabled: !loading,
-                  obscureText: true,
-                  decoration: InputDecoration(labelText: L10n.of(context).loginPassphraseLabel, border: const OutlineInputBorder()),
+                    controller: passCtrl,
+                    enabled: !loading,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginPassphraseLabel,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ),
               ],
@@ -679,7 +797,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
           ),
           actions: [
             TextButton(
-              onPressed: loading ? null : () => Navigator.of(dialogContext).pop(),
+              onPressed: loading
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
               child: Text(L10n.of(context).cancel),
             ),
             FilledButton(
@@ -689,7 +809,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       final l10n = L10n.of(context);
                       final bytes = fileBytes;
                       if (bytes == null) {
-                        setDialogState(() => error = l10n.loginChooseASessionFile);
+                        setDialogState(
+                          () => error = l10n.loginChooseASessionFile,
+                        );
                         return;
                       }
                       if (passCtrl.text.isEmpty) {
@@ -707,14 +829,17 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           await AccountManager().beginAddAccount();
                         }
                         final dbPath = BareChatBackend().dbPath;
-                        if (dbPath == null) throw Exception(l10n.loginNoLocalStoragePath);
-                        final homeserver = await BareChatBackend().importSession(dbPath, exportJson, passCtrl.text);
+                        if (dbPath == null)
+                          throw Exception(l10n.loginNoLocalStoragePath);
+                        final homeserver = await BareChatBackend()
+                            .importSession(dbPath, exportJson, passCtrl.text);
                         // Reload the backend from the path importSession
                         // just wrote session.json into — same restore path
                         // a normal app restart already uses (barechat_init
                         // reads session.json once, at construction time).
                         await BareChatBackend().init(dbPath: dbPath);
-                        if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                        if (dialogContext.mounted)
+                          Navigator.of(dialogContext).pop();
                         await _completeAuthSuccess(homeserver);
                       } catch (e) {
                         setDialogState(() {
@@ -724,7 +849,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       }
                     },
               child: loading
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : Text(L10n.of(context).loginImportButton),
             ),
           ],
@@ -779,11 +908,19 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (error != null) ...[
-                  Text(error!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 8),
                 ],
                 if (info != null) ...[
-                  Text(info!, style: Theme.of(dialogContext).textTheme.bodySmall),
+                  Text(
+                    info!,
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  ),
                   const SizedBox(height: 8),
                 ],
                 if (step == 0) ...[
@@ -794,7 +931,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     enabled: !loading,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
-                    decoration: InputDecoration(labelText: L10n.of(context).loginEmailLabel, border: const OutlineInputBorder()),
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginEmailLabel,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
                 ] else ...[
                   Text(L10n.of(context).loginForgotPasswordStep1Description),
@@ -802,21 +942,29 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   hideValueFromSemantics(
                     label: L10n.of(context).newPassword,
                     child: TextField(
-                    controller: newPassCtrl,
-                    enabled: !loading,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.newPassword],
-                    decoration: InputDecoration(labelText: L10n.of(context).newPassword, border: const OutlineInputBorder()),
+                      controller: newPassCtrl,
+                      enabled: !loading,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.newPassword],
+                      decoration: InputDecoration(
+                        labelText: L10n.of(context).newPassword,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
                   hideValueFromSemantics(
                     label: L10n.of(context).loginConfirmNewPasswordLabel,
                     child: TextField(
-                    controller: confirmCtrl,
-                    enabled: !loading,
-                    obscureText: true,
-                    decoration: InputDecoration(labelText: L10n.of(context).loginConfirmNewPasswordLabel, border: const OutlineInputBorder()),
+                      controller: confirmCtrl,
+                      enabled: !loading,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: L10n.of(
+                          context,
+                        ).loginConfirmNewPasswordLabel,
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
                   Align(
@@ -834,14 +982,26 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                                 sendAttempt++;
                               });
                               try {
-                                final result = await BareChatBackend().resendPasswordReset(
-                                  hs, emailCtrl.text.trim(), clientSecret!, sendAttempt,
-                                );
+                                final result = await BareChatBackend()
+                                    .resendPasswordReset(
+                                      hs,
+                                      emailCtrl.text.trim(),
+                                      clientSecret!,
+                                      sendAttempt,
+                                    );
                                 sid = result['sid'];
                                 clientSecret = result['client_secret'];
-                                setDialogState(() => info = L10n.of(context).loginEmailResent);
+                                setDialogState(
+                                  () =>
+                                      info = L10n.of(context).loginEmailResent,
+                                );
                               } catch (e) {
-                                setDialogState(() => error = loginErrorText(L10n.of(context), e));
+                                setDialogState(
+                                  () => error = loginErrorText(
+                                    L10n.of(context),
+                                    e,
+                                  ),
+                                );
                               } finally {
                                 setDialogState(() => loading = false);
                               }
@@ -855,7 +1015,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
           ),
           actions: [
             TextButton(
-              onPressed: loading ? null : () => Navigator.of(dialogContext).pop(),
+              onPressed: loading
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
               child: Text(L10n.of(context).cancel),
             ),
             FilledButton(
@@ -864,12 +1026,18 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   : () async {
                       final hs = _homeserverController.text.trim();
                       if (hs.isEmpty) {
-                        setDialogState(() => error = L10n.of(context).loginEnterHomeserverFirst);
+                        setDialogState(
+                          () => error = L10n.of(
+                            context,
+                          ).loginEnterHomeserverFirst,
+                        );
                         return;
                       }
                       if (step == 0) {
                         if (emailCtrl.text.trim().isEmpty) {
-                          setDialogState(() => error = L10n.of(context).loginEnterYourEmail);
+                          setDialogState(
+                            () => error = L10n.of(context).loginEnterYourEmail,
+                          );
                           return;
                         }
                         setDialogState(() {
@@ -877,7 +1045,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           error = null;
                         });
                         try {
-                          final result = await BareChatBackend().requestPasswordReset(hs, emailCtrl.text.trim());
+                          final result = await BareChatBackend()
+                              .requestPasswordReset(hs, emailCtrl.text.trim());
                           sid = result['sid'];
                           clientSecret = result['client_secret'];
                           setDialogState(() {
@@ -892,8 +1061,13 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                           });
                         }
                       } else {
-                        if (newPassCtrl.text.isEmpty || newPassCtrl.text != confirmCtrl.text) {
-                          setDialogState(() => error = L10n.of(context).loginPasswordsDontMatch);
+                        if (newPassCtrl.text.isEmpty ||
+                            newPassCtrl.text != confirmCtrl.text) {
+                          setDialogState(
+                            () => error = L10n.of(
+                              context,
+                            ).loginPasswordsDontMatch,
+                          );
                           return;
                         }
                         setDialogState(() {
@@ -902,12 +1076,20 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         });
                         try {
                           await BareChatBackend().confirmPasswordReset(
-                            hs, sid ?? '', clientSecret ?? '', newPassCtrl.text,
+                            hs,
+                            sid ?? '',
+                            clientSecret ?? '',
+                            newPassCtrl.text,
                           );
-                          if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                          if (dialogContext.mounted)
+                            Navigator.of(dialogContext).pop();
                           if (mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(L10n.of(context).loginPasswordResetSuccess)),
+                              SnackBar(
+                                content: Text(
+                                  L10n.of(context).loginPasswordResetSuccess,
+                                ),
+                              ),
                             );
                           }
                         } catch (e) {
@@ -919,8 +1101,16 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       }
                     },
               child: loading
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(step == 0 ? L10n.of(context).loginSendResetEmail : L10n.of(context).loginSetNewPassword),
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      step == 0
+                          ? L10n.of(context).loginSendResetEmail
+                          : L10n.of(context).loginSetNewPassword,
+                    ),
             ),
           ],
         ),
@@ -929,40 +1119,25 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   }
 
   Future<void> _submit() async {
-    final hs = _homeserverController.text.trim();
+    final rawHs = _homeserverController.text.trim();
+    final hs = normalizeHomeserver(rawHs);
     // REQ-AUTH-025: in phone-signup mode the username is left blank so the
-    // homeserver auto-generates a Matrix ID localpart (ruma-client-api's
-    // register endpoint: "If omitted, the homeserver MUST generate a Matrix
-    // ID local part").
-    final user = _registering && _phoneSignup ? '' : _userController.text.trim();
+    // homeserver auto-generates a Matrix ID localpart.
+    final user = _registering && _phoneSignup
+        ? ''
+        : _userController.text.trim();
     final pass = _passwordController.text;
 
-    if (hs.isEmpty || pass.isEmpty || (!( _registering && _phoneSignup) && user.isEmpty)) {
+    if (hs.isEmpty ||
+        pass.isEmpty ||
+        (!(_registering && _phoneSignup) && user.isEmpty)) {
       setState(() => _error = L10n.of(context).loginFillAllFields);
       return;
     }
-    if (_registering && _phoneSignup && (_phoneSid == null || _phoneCodeController.text.trim().isEmpty)) {
+    if (_registering &&
+        _phoneSignup &&
+        (_phoneSid == null || _phoneCodeController.text.trim().isEmpty)) {
       setState(() => _error = L10n.of(context).loginRequestSmsCodeFirst);
-      return;
-    }
-
-    // Homeserver-address defect fix (data-loss/security audit 2026-08-27):
-    // must run BEFORE the generic `Uri.tryParse` gate below. That gate
-    // already happens to reject the most literal reported shape
-    // ("127.0.0.1:8449" fails `Uri.tryParse` outright — Dart's URI grammar
-    // requires a scheme to start with a letter, so a bare IP:port parses to
-    // nothing at all) with its own generic "Enter a valid server URL" —
-    // fast, but naming the wrong problem, and NOT comprehensive: variants
-    // like "//127.0.0.1:8449" (a valid network-path-reference URI, host
-    // non-empty, scheme empty) sail straight past it and on into
-    // `_verifyHomeserver` -> `discoverHomeserver` -> matrix-sdk's own
-    // default-to-HTTPS behavior for anything not literally prefixed
-    // "http://" — which is the actual ~20s-hang defect this fixes. Checking
-    // here, on the raw typed string, before either gate, closes that hole
-    // and gives the one message that actually names the ambiguity for
-    // every shape it can occur in, instead of two different partial ones.
-    if (looksLikeSchemelessHostPort(hs)) {
-      setState(() => _error = L10n.of(context).loginServerNeedsScheme);
       return;
     }
 
@@ -987,7 +1162,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // attempting login/register, so a bad address or an unreachable/
       // incompatible server surfaces its own distinct error here rather
       // than being folded into "login failed".
-      if (!await _verifyHomeserver(hs)) return;
+      if (!await _verifyHomeserver(rawHs)) return;
+      final effectiveHs = _resolvedHomeserver ?? hs;
 
       // REQ-AUTH-004/REQ-PUSH-008: reaching this screen with at least one
       // account already registered means this is "Add another account"
@@ -1004,12 +1180,17 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       }
 
       if (_registering) {
-        await _attemptRegister(hs, user, pass, _displayNameController.text.trim());
+        await _attemptRegister(
+          effectiveHs,
+          user,
+          pass,
+          _displayNameController.text.trim(),
+        );
       } else {
-        await BareChatBackend().login(hs, user, pass);
+        await BareChatBackend().login(effectiveHs, user, pass);
       }
       if (!mounted) return;
-      await _completeAuthSuccess(hs);
+      await _completeAuthSuccess(effectiveHs);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = loginErrorText(L10n.of(context), e));
@@ -1033,14 +1214,25 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   /// path also succeeds — the account exists by then either way, so a
   /// plain setDisplayName() call works regardless of which UIA stage was
   /// needed to get there.
-  Future<void> _attemptRegister(String hs, String user, String pass, String displayName) async {
+  Future<void> _attemptRegister(
+    String hs,
+    String user,
+    String pass,
+    String displayName,
+  ) async {
     try {
       // REQ-AUTH-033: timeout guards against a hung FFI bridge — the server
       // may have already completed registration, but if the Rust→Dart
       // response never arrives, the UI would stay stuck on the form forever
-      // (#89). 30s is generous for a registration round-trip; a real
+      // (reg-timeout). 30s is generous for a registration round-trip; a real
       // network failure surfaces well before that.
-      await BareChatBackend().register(hs, user, pass, displayName: displayName.isEmpty ? null : displayName)
+      await BareChatBackend()
+          .register(
+            hs,
+            user,
+            pass,
+            displayName: displayName.isEmpty ? null : displayName,
+          )
           .timeout(const Duration(seconds: 30));
     } on RegisterUiaRequiredException catch (e) {
       await _resolveRegisterUia(hs, user, pass, e);
@@ -1056,7 +1248,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   }
 
   Future<void> _resolveRegisterUia(
-    String hs, String user, String pass, RegisterUiaRequiredException e,
+    String hs,
+    String user,
+    String pass,
+    RegisterUiaRequiredException e,
   ) async {
     final stage = e.nextStage;
     if (stage == 'm.login.registration_token') {
@@ -1064,9 +1259,13 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (token.isEmpty) {
         throw Exception(L10n.of(context).loginRegistrationTokenRequired);
       }
-      await BareChatBackend().registerWithAuth(hs, user, pass, {
-        'type': 'm.login.registration_token', 'token': token, 'session': e.session,
-      }).timeout(const Duration(seconds: 30));
+      await BareChatBackend()
+          .registerWithAuth(hs, user, pass, {
+            'type': 'm.login.registration_token',
+            'token': token,
+            'session': e.session,
+          })
+          .timeout(const Duration(seconds: 30));
       return;
     }
     if (stage == 'm.login.msisdn') {
@@ -1086,13 +1285,23 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         if (code.isEmpty) {
           throw Exception(L10n.of(context).loginEnterSmsCodeAboveRetry);
         }
-        await BareChatBackend().submitVerificationToken(_phoneSubmitUrl, _phoneSid!, _phoneClientSecret!, code);
+        await BareChatBackend().submitVerificationToken(
+          _phoneSubmitUrl,
+          _phoneSid!,
+          _phoneClientSecret!,
+          code,
+        );
       }
-      await BareChatBackend().registerWithAuth(hs, user, pass, {
-        'type': 'm.login.msisdn',
-        'threepid_creds': {'sid': _phoneSid, 'client_secret': _phoneClientSecret},
-        'session': e.session,
-      }).timeout(const Duration(seconds: 30));
+      await BareChatBackend()
+          .registerWithAuth(hs, user, pass, {
+            'type': 'm.login.msisdn',
+            'threepid_creds': {
+              'sid': _phoneSid,
+              'client_secret': _phoneClientSecret,
+            },
+            'session': e.session,
+          })
+          .timeout(const Duration(seconds: 30));
       return;
     }
     if (stage == 'm.login.email.identity') {
@@ -1104,15 +1313,22 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (_emailSid == null || _emailClientSecret == null) {
         throw Exception(L10n.of(context).loginVerifyEmailAboveRetry);
       }
-      await BareChatBackend().registerWithAuth(hs, user, pass, {
-        'type': 'm.login.email.identity',
-        'threepid_creds': {'sid': _emailSid, 'client_secret': _emailClientSecret},
-        'session': e.session,
-      }).timeout(const Duration(seconds: 30));
+      await BareChatBackend()
+          .registerWithAuth(hs, user, pass, {
+            'type': 'm.login.email.identity',
+            'threepid_creds': {
+              'sid': _emailSid,
+              'client_secret': _emailClientSecret,
+            },
+            'session': e.session,
+          })
+          .timeout(const Duration(seconds: 30));
       return;
     }
     if (stage == null) {
-      throw Exception(e.serverError ?? L10n.of(context).loginRegisterUnsupportedStage);
+      throw Exception(
+        e.serverError ?? L10n.of(context).loginRegisterUnsupportedStage,
+      );
     }
     // A stage this form has no native input for (CAPTCHA, terms, anything
     // custom) — spec's generic "Fallback" mechanism: complete it on the
@@ -1121,36 +1337,51 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   }
 
   Future<void> _completeGenericUiaFallback(
-    String hs, String user, String pass, String stage, String session,
+    String hs,
+    String user,
+    String pass,
+    String stage,
+    String session,
   ) async {
     final base = _resolvedHomeserver ?? hs;
     final root = base.endsWith('/') ? base.substring(0, base.length - 1) : base;
-    final fallbackUrl = Uri.parse('$root/_matrix/client/v3/auth/$stage/fallback/web?session=$session');
+    final fallbackUrl = Uri.parse(
+      '$root/_matrix/client/v3/auth/$stage/fallback/web?session=$session',
+    );
     if (!mounted) return;
     final l10n = L10n.of(context);
     final proceed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.loginAdditionalVerificationTitle),
-        content: Text(
-          l10n.loginAdditionalVerificationDescription(stage),
-        ),
+        content: Text(l10n.loginAdditionalVerificationDescription(stage)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(l10n.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
           TextButton(
             onPressed: () async {
               if (await canLaunchUrl(fallbackUrl)) {
-                await launchUrl(fallbackUrl, mode: LaunchMode.externalApplication);
+                await launchUrl(
+                  fallbackUrl,
+                  mode: LaunchMode.externalApplication,
+                );
               }
             },
             child: Text(l10n.loginOpenInBrowser),
           ),
-          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(l10n.continueText)),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.continueText),
+          ),
         ],
       ),
     );
     if (proceed != true) throw Exception(l10n.loginVerificationNotCompleted);
-    await BareChatBackend().registerWithAuth(hs, user, pass, {'session': session});
+    await BareChatBackend().registerWithAuth(hs, user, pass, {
+      'session': session,
+    });
   }
 
   /// REQ-AUTH-025/029: request an SMS verification code for phone-number
@@ -1167,7 +1398,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     });
     try {
       final result = await BareChatBackend().requestRegistrationTokenMsisdn(
-        hs, _phoneCountryController.text.trim(), _phoneNumberController.text.trim(), _phoneSendAttempt,
+        hs,
+        _phoneCountryController.text.trim(),
+        _phoneNumberController.text.trim(),
+        _phoneSendAttempt,
       );
       if (!mounted) return;
       setState(() {
@@ -1193,7 +1427,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     });
     try {
       final result = await BareChatBackend().requestRegistrationTokenMsisdn(
-        hs, _phoneCountryController.text.trim(), _phoneNumberController.text.trim(), _phoneSendAttempt,
+        hs,
+        _phoneCountryController.text.trim(),
+        _phoneNumberController.text.trim(),
+        _phoneSendAttempt,
       );
       if (!mounted) return;
       setState(() {
@@ -1225,7 +1462,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       _error = null;
     });
     try {
-      final result = await BareChatBackend().requestRegistrationTokenEmail(hs, email, _emailSendAttempt);
+      final result = await BareChatBackend().requestRegistrationTokenEmail(
+        hs,
+        email,
+        _emailSendAttempt,
+      );
       if (!mounted) return;
       setState(() {
         _emailSid = result['sid'];
@@ -1249,7 +1490,11 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       _emailSendAttempt++;
     });
     try {
-      final result = await BareChatBackend().requestRegistrationTokenEmail(hs, email, _emailSendAttempt);
+      final result = await BareChatBackend().requestRegistrationTokenEmail(
+        hs,
+        email,
+        _emailSendAttempt,
+      );
       if (!mounted) return;
       setState(() {
         _emailSid = result['sid'];
@@ -1265,8 +1510,20 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // The "encrypted in transit" claim is true only over https. On http, a
+    // blank address or a bare host the promise would be false, so the copy
+    // below switches to the honest line instead.
+    final homeserverIsHttps = _homeserverController.text
+        .trim()
+        .toLowerCase()
+        .startsWith('https://');
     return Scaffold(
-      appBar: AppBar(title: Semantics(header: true, child: Text(L10n.of(context).loginAppBarTitle))),
+      appBar: AppBar(
+        title: Semantics(
+          header: true,
+          child: Text(L10n.of(context).loginAppBarTitle),
+        ),
+      ),
       // REQ-PLAT-030: confirmed live on a real Android 16 (API 36) device
       // that this screen's own bottom-most content (the "What's a
       // homeserver?" link, and — depending on scroll position — the fields
@@ -1302,145 +1559,117 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         // with nothing else on the screen to explain it.
         child: AutofillGroup(
           child: LayoutBuilder(
-          builder: (context, constraints) {
-            // The form is one list of blocks. On a body too short to hold that
-            // list in a single column the explanations move into a column of
-            // their own beside the fields, which is what puts the credential
-            // fields on the first screenful at 853x533 instead of 91 and 179px
-            // below the fold. Below the threshold nothing moves: a phone keeps
-            // the layout it has always had, each explanation under its field.
-            // The wordmark and the line under it are pulled out of the form
-            // list: on a body too short for them (landscape with the keyboard
-            // up leaves ~180 logical pixels) they have to stay put while the
-            // columns below them scroll, or focusing a field underneath the
-            // keyboard drags them across the top edge — see the wide branch
-            // at the bottom of this builder.
-            final wordmark = Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Tooltip(
-                  message: L10n.of(context).loginAppTooltip,
-                  child: Icon(
-                    Icons.chat_bubble_outline,
-                    size: 36,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Tooltip(
-                  message: L10n.of(context).loginWelcomeTooltip,
-                  child: Text(L10n.of(context).appNameWordmark, style: theme.textTheme.headlineLarge),
-                ),
-              ],
-            );
-            final signInHeading = Text(
-              L10n.of(context).loginSignInToBareChat,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            );
-            final form = <Widget>[
-                  wordmark,
-                  const SizedBox(height: 4),
-                  _Explains(child: signInHeading),
-                  const SizedBox(height: 4),
-                  _Explains(
-                    child: Text(
-                      L10n.of(context).loginTagline,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+            builder: (context, constraints) {
+              // The form is one list of blocks. On a body too short to hold that
+              // list in a single column the explanations move into a column of
+              // their own beside the fields, which is what puts the credential
+              // fields on the first screenful at 853x533 instead of 91 and 179px
+              // below the fold. Below the threshold nothing moves: a phone keeps
+              // the layout it has always had, each explanation under its field.
+              // The wordmark and the line under it are pulled out of the form
+              // list: on a body too short for them (landscape with the keyboard
+              // up leaves ~180 logical pixels) they have to stay put while the
+              // columns below them scroll, or focusing a field underneath the
+              // keyboard drags them across the top edge — see the wide branch
+              // at the bottom of this builder.
+              final wordmark = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Tooltip(
+                    message: L10n.of(context).loginAppTooltip,
+                    child: Icon(
+                      Icons.chat_bubble_outline,
+                      size: 36,
+                      color: theme.colorScheme.primary,
                     ),
                   ),
-                  const SizedBox(height: 32),
-                  if (_error != null) ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.error_outline,
-                                color: theme.colorScheme.onErrorContainer,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  _error!,
-                                  style: TextStyle(
-                                    color: theme.colorScheme.onErrorContainer,
-                                  ),
-                                ),
-                              ),
-                              // REQ-PLAT-025: bare icon-only dismiss button
-                              // with no Tooltip at all.
-                              IconButton(
-                                icon: Icon(
-                                  Icons.close,
-                                  color: theme.colorScheme.onErrorContainer,
-                                ),
-                                tooltip: L10n.of(context).loginDismissErrorTooltip,
-                                onPressed: () => setState(() => _error = null),
-                              ),
-                            ],
-                          ),
-                          if (_isServerRelated(_error!)) ...[
-                            const SizedBox(height: 4),
-                            Padding(
-                              padding: const EdgeInsets.only(left: 32),
+                  const SizedBox(width: 12),
+                  Tooltip(
+                    message: L10n.of(context).loginWelcomeTooltip,
+                    child: Text(
+                      L10n.of(context).appNameWordmark,
+                      style: theme.textTheme.headlineLarge,
+                    ),
+                  ),
+                ],
+              );
+              final signInHeading = Text(
+                L10n.of(context).loginSignInToBareChat,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              );
+              final signInHeadingBlock = _Explains(child: signInHeading);
+              final form = <Widget>[
+                wordmark,
+                const SizedBox(height: 4),
+                signInHeadingBlock,
+                const SizedBox(height: 32),
+                if (_error != null) ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              color: theme.colorScheme.onErrorContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
                               child: Text(
-                                L10n.of(context).loginServerErrorHint,
-                                style: theme.textTheme.bodySmall?.copyWith(
+                                _error!,
+                                style: TextStyle(
                                   color: theme.colorScheme.onErrorContainer,
                                 ),
                               ),
                             ),
+                            // REQ-PLAT-025: bare icon-only dismiss button
+                            // with no Tooltip at all.
+                            IconButton(
+                              icon: Icon(
+                                Icons.close,
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                              tooltip: L10n.of(
+                                context,
+                              ).loginDismissErrorTooltip,
+                              onPressed: () => setState(() => _error = null),
+                            ),
                           ],
+                        ),
+                        if (_isServerRelated(_error!)) ...[
+                          const SizedBox(height: 4),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 32),
+                            child: Text(
+                              L10n.of(context).loginServerErrorHint,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onErrorContainer,
+                              ),
+                            ),
+                          ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Tooltip(
-                      message: L10n.of(context).loginServerAddressTooltip,
-                      child: Text(
-                        L10n.of(context).loginServerLabel,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  _Explains(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginHomeserverHostsAccount,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Tooltip(
-                    message: L10n.of(context).loginServerAddressTooltip,
-                    child: KeyedSubtree(
-                      key: _hsFieldKey,
-                      child: TextField(
+                  const SizedBox(height: 12),
+                ],
+                Tooltip(
+                  message: L10n.of(context).loginServerAddressTooltip,
+                  child: KeyedSubtree(
+                    key: _hsFieldKey,
+                    child: TextField(
                       key: const ValueKey('login_homeserver_field'),
                       controller: _homeserverController,
                       focusNode: _hsFocusNode,
@@ -1450,91 +1679,89 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         hintText: L10n.of(context).loginHomeserverExampleHint,
                         prefixIcon: const Icon(Icons.dns),
                         border: const OutlineInputBorder(),
+                        // a11y-tap-target: the short-body branch must not
+                        // compress this field below Material's 48dp minimum —
+                        // the same floor the password field carries.
+                        constraints: const BoxConstraints(minHeight: 48),
                       ),
                       keyboardType: TextInputType.url,
                       textInputAction: TextInputAction.next,
-                      onChanged: (_) => setState(() => _resolvedHomeserver = null),
+                      onChanged: (_) =>
+                          setState(() => _resolvedHomeserver = null),
                       onSubmitted: (_) => _userFocusNode.requestFocus(),
-                    )
                     ),
                   ),
-                  // REQ-AUTH-011/018: visible "Verifying server…" step (see
-                  // _verifyHomeserver) — runs when Sign in/Create account is
-                  // pressed, and shows the resolved homeserver on success so
-                  // the user can see discovery actually happened, distinct
-                  // from a skipped/instantaneous check.
-                  if (_verifyingServer) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        const SizedBox(
-                          width: 14, height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(L10n.of(context).loginVerifyingServer, style: theme.textTheme.bodySmall),
-                      ],
-                    ),
-                  ] else if (_resolvedHomeserver != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.check_circle_outline, size: 16, color: theme.colorScheme.primary),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            L10n.of(context).loginVerifiedHomeserver(_resolvedHomeserver ?? ''),
-                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
-                            overflow: TextOverflow.ellipsis,
+                ),
+                // REQ-AUTH-011/018: visible "Verifying server…" step (see
+                // _verifyHomeserver) — runs when Sign in/Create account is
+                // pressed, and shows the resolved homeserver on success so
+                // the user can see discovery actually happened, distinct
+                // from a skipped/instantaneous check.
+                if (_verifyingServer) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        L10n.of(context).loginVerifyingServer,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ] else if (_resolvedHomeserver != null) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 16,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          L10n.of(
+                            context,
+                          ).loginVerifiedHomeserver(_resolvedHomeserver ?? ''),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
                           ),
+                          overflow: TextOverflow.ellipsis,
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () =>
+                        setState(() => _showQuickServers = !_showQuickServers),
+                    // The username and password fields sit BELOW this block. On a
+                    // 400x800 phone the server list pushed them past the bottom edge
+                    // (password 222 logical px below it), which put both nodes behind
+                    // isHidden in the platform tree and made them unreachable by a
+                    // tap. The server field itself stays on screen and editable -
+                    // only the convenience list collapses, and it is a button, not a
+                    // gate: nothing about signing in changes.
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(64, 48),
                     ),
-                  ],
-                  const SizedBox(height: 4),
-                  _Explains(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginServerAddressHint,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                    child: Text(
+                      L10n.of(context).loginQuickServersLabel,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  _Explains(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginDataStaysOnHomeserver,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () =>
-                          setState(() => _showQuickServers = !_showQuickServers),
-                      // The username and password fields sit BELOW this block. On a
-                      // 400x800 phone the server list pushed them past the bottom edge
-                      // (password 222 logical px below it), which put both nodes behind
-                      // isHidden in the platform tree and made them unreachable by a
-                      // tap. The server field itself stays on screen and editable -
-                      // only the convenience list collapses, and it is a button, not a
-                      // gate: nothing about signing in changes.
-                      style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-                      child: Text(
-                        L10n.of(context).loginQuickServersLabel,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                      ),
-                    ),
-                  ),
-                  if (_showQuickServers) ...[
+                ),
+                if (_showQuickServers) ...[
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -1556,16 +1783,19 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       // (AppSettings.homeserverListUrl) replaces the
                       // built-in quick-server list when set.
                       //
-                      // #13: these were ActionChips in a Wrap. The
+                      // login-chips: these were ActionChips in a Wrap. The
                       // second Wrap run reported a ~24dp semantics node at
                       // 1280x720 even after the chip's own box grew to 48dp,
                       // so the quick servers are laid out one per row as
                       // full-width OutlinedButtons with an explicit 48dp
                       // minimum — the same widget shape already proven to
                       // clear the minimum elsewhere on this screen.
-                      for (final server in _configuredServers.isNotEmpty
-                          ? _configuredServers.map((s) => (label: s, server: s))
-                          : _commonServers)
+                      for (final server
+                          in _configuredServers.isNotEmpty
+                              ? _configuredServers.map(
+                                  (s) => (label: s, server: s),
+                                )
+                              : _commonServers)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Tooltip(
@@ -1573,15 +1803,21 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             child: InkWell(
                               onTap: () {
                                 _homeserverController.text =
-                                    server.server.startsWith('http') ? server.server : 'https://${server.server}';
+                                    server.server.startsWith('http')
+                                    ? server.server
+                                    : 'https://${server.server}';
                                 setState(() => _resolvedHomeserver = null);
                               },
                               borderRadius: BorderRadius.circular(24),
                               child: Container(
                                 height: 48,
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
                                 decoration: BoxDecoration(
-                                  border: Border.all(color: theme.colorScheme.outline),
+                                  border: Border.all(
+                                    color: theme.colorScheme.outline,
+                                  ),
                                   borderRadius: BorderRadius.circular(24),
                                 ),
                                 alignment: Alignment.center,
@@ -1595,25 +1831,21 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginTapServerToFill,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
                     child: TextButton(
                       onPressed: _showHomeserverListSettings,
-                      // #92: TextButton's default min height is 40dp,
+                      // a11y-fix: TextButton's default min height is 40dp,
                       // below Material's 48x48 tap target.
                       style: TextButton.styleFrom(
                         minimumSize: const Size(64, 48),
                       ),
                       child: Text(
-                        _configuredServers.isNotEmpty ? L10n.of(context).loginUsingCustomHomeserverList : L10n.of(context).loginUseCustomHomeserverList,
-                        style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
+                        _configuredServers.isNotEmpty
+                            ? L10n.of(context).loginUsingCustomHomeserverList
+                            : L10n.of(context).loginUseCustomHomeserverList,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
                   ),
@@ -1621,7 +1853,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Tooltip(
-                      message: L10n.of(context).loginExploreDefaultServerTooltip,
+                      message: L10n.of(
+                        context,
+                      ).loginExploreDefaultServerTooltip,
                       child: Text(
                         L10n.of(context).loginTryMatrixOrg,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -1657,8 +1891,8 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                               onPressed: () {
                                 _homeserverController.text =
                                     server.startsWith('http')
-                                        ? server
-                                        : 'https://$server';
+                                    ? server
+                                    : 'https://$server';
                                 setState(() {});
                               },
                             ),
@@ -1682,7 +1916,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            L10n.of(context).loginRecentServersCount(_recentServers.length),
+                            L10n.of(
+                              context,
+                            ).loginRecentServersCount(_recentServers.length),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -1694,7 +1930,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     alignment: Alignment.centerLeft,
                     child: TextButton(
                       onPressed: _showHomeserverHelp,
-                      // #92: 48dp minimum tap target, as above.
+                      // a11y-fix: 48dp minimum tap target, as above.
                       style: TextButton.styleFrom(
                         minimumSize: const Size(64, 48),
                       ),
@@ -1706,48 +1942,26 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       ),
                     ),
                   ),
-                  ],
-                  if (_hasSavedHomeserver)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          L10n.of(context).loginRememberLastServer,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      L10n.of(context).loginUsernameFieldLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _Explains(
+                ],
+                if (_hasSavedHomeserver)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        L10n.of(context).loginUsernameIsMatrixId,
+                        L10n.of(context).loginRememberLastServer,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Tooltip(
-                    message: L10n.of(context).loginMatrixIdTooltip,
-                    child: KeyedSubtree(
-                      key: _userFieldKey,
-                      child: TextField(
+                const SizedBox(height: 12),
+                Tooltip(
+                  message: L10n.of(context).loginMatrixIdTooltip,
+                  child: KeyedSubtree(
+                    key: _userFieldKey,
+                    child: TextField(
                       key: const ValueKey('login_username_field'),
                       controller: _userController,
                       focusNode: _userFocusNode,
@@ -1756,692 +1970,741 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         labelText: L10n.of(context).loginUsernameFieldLabel,
                         hintText: L10n.of(context).loginMatrixIdHint,
                         border: const OutlineInputBorder(),
+                        // a11y-tap-target: see the homeserver field above —
+                        // 48dp floor on the credential fields.
+                        constraints: const BoxConstraints(minHeight: 48),
                       ),
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.username],
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _passwordFocusNode.requestFocus(),
-                    )
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Align(
+                ),
+                const SizedBox(height: 12),
+                Tooltip(
+                  message: L10n.of(context).loginPasswordSentTooltip,
+                  // REQ-SEC-PWD-001: hide the password field's
+                  // current value from the platform accessibility
+                  // tree. See `hideValueFromSemantics` in
+                  // ui/utils.dart for the full rationale and the
+                  // note about testers' own access to the rest of
+                  // the semantics tree. a11y-fix: the label and
+                  // the focus-forwarding keep the field findable and
+                  // activable despite the exclusion, and the
+                  // show/hide button lives OUTSIDE the excluded
+                  // subtree (Stack overlay) so its semantics label
+                  // survives — it was swallowed and became the
+                  // ledger's "unlabeled button inside the field".
+                  child: Stack(
+                    children: [
+                      hideValueFromSemantics(
+                        label: L10n.of(context).password,
+                        tapFocuses: _passwordFocusNode,
+                        // A semantic setText (uiautomator, a screen reader,
+                        // devctl.py set-text) has to reach the field the same
+                        // way typing does, including the rebuild that keeps
+                        // the obscured/visible toggle in step.
+                        setText: (text) => setState(() {
+                          _passwordController.text = text;
+                        }),
+                        child: KeyedSubtree(
+                          key: _passwordFieldKey,
+                          child: TextField(
+                            key: const ValueKey('login_password_field'),
+                            controller: _passwordController,
+                            focusNode: _passwordFocusNode,
+                            enabled: !_loading,
+                            decoration: InputDecoration(
+                              labelText: L10n.of(context).password,
+                              hintText: L10n.of(context).loginPasswordFieldHint,
+                              border: const OutlineInputBorder(),
+                              // a11y-fix: the password field was rendering at
+                              // 12dp tall (vs 48dp for username) on some layouts,
+                              // collapsing the show/hide button to 48x12 — below
+                              // Material's 48x48 minimum tap target. The constraint
+                              // ensures the field never shrinks below standard height.
+                              constraints: const BoxConstraints(minHeight: 48),
+                              // a11y-fix follow-up: the toggle used to be the
+                              // suffixIcon here; it moved to the Stack overlay
+                              // above (outside hideValueFromSemantics) so its
+                              // Semantics label is not dropped by the exclusion.
+                              // The padding keeps the text clear of it.
+                              contentPadding: const EdgeInsets.only(
+                                left: 12,
+                                right: 52,
+                                top: 16,
+                                bottom: 16,
+                              ),
+                            ),
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.password],
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) {
+                              if (!_loading) _submit();
+                            },
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 4,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(
+                          child: IconButton(
+                            tooltip: L10n.of(context).showHidePassword,
+                            // a11y-fix: the tooltip alone announces the
+                            // action but is not findable by label (the
+                            // snapshot checker's TOOLTIP_ONLY class) — a
+                            // Semantics label merges into the button's node
+                            // so screen readers AND find-by-label
+                            // automation both reach it.
+                            icon: Semantics(
+                              label: L10n.of(context).showHidePassword,
+                              child: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      L10n.of(context).password,
+                      // a11y-fix: the password section previously stacked
+                      // nine hint lines, most restating each other or other
+                      // parts of the screen (the project's UX rule: copy
+                      // must not restate what is visible). Kept: the two
+                      // lines that each say something nothing else on this
+                      // screen says. "Encrypted in transit" is stated by
+                      // loginEncryptedConnectionDefault near the sign-in
+                      // button; "SSO available" by the SSO section itself.
+                      L10n.of(context).loginHomeserverVerifiesLogin,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Tooltip(
-                    message: L10n.of(context).loginPasswordSentTooltip,
-                    // REQ-SEC-PWD-001: hide the password field's
-                    // current value from the platform accessibility
-                    // tree. See `hideValueFromSemantics` in
-                    // ui/utils.dart for the full rationale and the
-                    // note about testers' own access to the rest of
-                    // the semantics tree. #92: the label and
-                    // the focus-forwarding keep the field findable and
-                    // activable despite the exclusion, and the
-                    // show/hide button lives OUTSIDE the excluded
-                    // subtree (Stack overlay) so its semantics label
-                    // survives — it was swallowed and became the
-                    // ledger's "unlabeled button inside the field".
-                    child: Stack(
-                      children: [
-                        hideValueFromSemantics(
-                          label: L10n.of(context).password,
-                          tapFocuses: _passwordFocusNode,
-                          // A semantic setText (uiautomator, a screen reader,
-                          // devctl.py set-text) has to reach the field the same
-                          // way typing does, including the rebuild that keeps
-                          // the obscured/visible toggle in step.
-                          setText: (text) => setState(() {
-                            _passwordController.text = text;
-                          }),
-                          child: KeyedSubtree(
-                            key: _passwordFieldKey,
-                            child: TextField(
-                          key: const ValueKey('login_password_field'),
-                          controller: _passwordController,
-                          focusNode: _passwordFocusNode,
-                          enabled: !_loading,
-                          decoration: InputDecoration(
-                            labelText: L10n.of(context).password,
-                            hintText: L10n.of(context).loginPasswordFieldHint,
-                            border: const OutlineInputBorder(),
-                            // #92: the password field was rendering at
-                            // 12dp tall (vs 48dp for username) on some layouts,
-                            // collapsing the show/hide button to 48x12 — below
-                            // Material's 48x48 minimum tap target. The constraint
-                            // ensures the field never shrinks below standard height.
-                            constraints: const BoxConstraints(minHeight: 48),
-                            // #92 follow-up: the toggle used to be the
-                            // suffixIcon here; it moved to the Stack overlay
-                            // above (outside hideValueFromSemantics) so its
-                            // Semantics label is not dropped by the exclusion.
-                            // The padding keeps the text clear of it.
-                            contentPadding: const EdgeInsets.only(
-                              left: 12, right: 52, top: 16, bottom: 16,
+                ),
+                // the sign-in button sits directly under the
+                // password field, before the secondary options (remember
+                // me, advanced, forgot password, register). On a tablet
+                // with the keyboard up the viewport is ~250 logical px
+                // (measured on the track's 1280x800 device) and the
+                // platform a11y tree publishes only what intersects the
+                // viewport: the button used to sit at the very end of the
+                // form, a full scroll past the secondary options away, so
+                // on the device it was absent from the uiautomator dump
+                // even after scrolling. Next to the password it is one
+                // field-height below the field the user is typing in.
+                const SizedBox(height: 24),
+                Tooltip(
+                  message: L10n.of(context).loginSignInAccountTooltip,
+                  child: SizedBox(
+                    key: _signInButtonKey,
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const ValueKey('login_sign_in_button'),
+                      onPressed:
+                          _loading ||
+                              (!(_registering && _phoneSignup) &&
+                                  _userController.text.trim().isEmpty) ||
+                              _passwordController.text.isEmpty
+                          ? null
+                          : _submit,
+                      icon: _loading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.login),
+                      label: Text(
+                        _registering
+                            ? L10n.of(context).loginCreateAccountButton
+                            : L10n.of(context).signIn,
+                      ),
+                    ),
+                  ),
+                ),
+                Tooltip(
+                  message: L10n.of(context).loginKeepSessionTooltip,
+                  // a11y-tap-target: the whole tappable row stands 48dp tall —
+                  // a tight 48 box on the row itself (not only a minimum,
+                  // and not only on the child), so the merged row node and
+                  // the checkbox node both meet Material's 48x48 minimum.
+                  // The checkbox also carries an explicit padded tap target
+                  // so no inherited density can shrink it below the floor.
+                  child: MergeSemantics(
+                    child: SizedBox(
+                      height: 48,
+                      child: InkWell(
+                        onTap: _loading
+                            ? null
+                            : () => setState(() => _rememberMe = !_rememberMe),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Checkbox(
+                                value: _rememberMe,
+                                semanticLabel: L10n.of(
+                                  context,
+                                ).loginStaySignedIn,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
+                                onChanged: _loading
+                                    ? null
+                                    : (v) => setState(
+                                        () => _rememberMe = v ?? true,
+                                      ),
+                              ),
                             ),
-                          ),
-                          obscureText: _obscurePassword,
-                          textInputAction: TextInputAction.done,
-                          autofillHints: const [AutofillHints.password],
-                          onChanged: (_) => setState(() {}),
-                          onSubmitted: (_) {
-                            if (!_loading) _submit();
-                          },
-                          )
+                            Expanded(
+                              child: Text(L10n.of(context).loginStaySignedIn),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _Explains(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        homeserverIsHttps
+                            ? L10n.of(context).loginEncryptedConnectionDefault
+                            : L10n.of(context).loginConnectionHttpsOnly,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Tooltip(
+                    message: L10n.of(context).loginPasswordResetHelpTooltip,
+                    child: TextButton(
+                      onPressed: _showForgotPasswordDialog,
+                      // a11y-fix: 48dp minimum tap target, as above.
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(64, 48),
+                      ),
+                      child: Text(
+                        L10n.of(context).loginForgotPasswordTitle,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _registering = !_registering),
+                  // a11y-fix: 48dp minimum tap target, as above.
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
+                  child: Text(
+                    _registering
+                        ? L10n.of(context).loginAlreadyHaveAccount
+                        : L10n.of(context).loginNoAccountRegister,
+                  ),
+                ),
+                if (_registering) ...[
+                  const SizedBox(height: 12),
+                  // REQ-ROOM-016: "Register with display name containing
+                  // spaces (e.g. 'John Doe'); verify profile shows the
+                  // entered display name...". Optional — leaving it blank
+                  // keeps the previous behavior of no account display name.
+                  TextField(
+                    controller: _displayNameController,
+                    enabled: !_loading,
+                    autofillHints: const [AutofillHints.name],
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginDisplayNameLabel,
+                      hintText: L10n.of(context).loginDisplayNameHint,
+                      prefixIcon: const Icon(Icons.badge_outlined),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // REQ-AUTH-005: optional email 3pid — a plain additional
+                  // field (unlike REQ-AUTH-025's phone signup, which
+                  // replaces the username instead). Left blank unless the
+                  // user wants one; only actually used if the homeserver's
+                  // registration flow asks for m.login.email.identity (see
+                  // _resolveRegisterUia).
+                  TextField(
+                    controller: _registerEmailController,
+                    enabled: !_loading && !_emailVerificationRequested,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    // Reactively shows/hides the "Verify email" button
+                    // below as the user types (a plain TextEditingController
+                    // change alone doesn't trigger a rebuild of this
+                    // StatefulWidget on its own).
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginEmailOptionalLabel,
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_registerEmailController.text.trim().isNotEmpty) ...[
+                    if (!_emailVerificationRequested)
+                      TextButton(
+                        onPressed: _loading ? null : _sendEmailVerification,
+                        child: Text(L10n.of(context).loginVerifyEmailButton),
+                      )
+                    else ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          L10n.of(context).loginCheckInboxVerifyLink,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                        Positioned(
-                          right: 4,
-                          top: 0,
-                          bottom: 0,
-                          child: Center(
-                            child: IconButton(
-                              tooltip: L10n.of(context).showHidePassword,
-                              // #92: the tooltip alone announces the
-                              // action but is not findable by label (the
-                              // snapshot checker's TOOLTIP_ONLY class) — a
-                              // Semantics label merges into the button's node
-                              // so screen readers AND find-by-label
-                              // automation both reach it.
-                              icon: Semantics(
-                                label: L10n.of(context).showHidePassword,
-                                child: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
-                              ),
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          // REQ-AUTH-029: resend if the email never arrived.
+                          onPressed: _loading ? null : _resendEmailVerification,
+                          child: Text(L10n.of(context).loginResendEmail),
+                        ),
+                      ),
+                    ],
+                  ],
+                  const SizedBox(height: 12),
+                  // REQ-AUTH-027: registration-token/invite-code signup.
+                  // Left blank unless the homeserver actually asks for one
+                  // (native/barechat_core/src/lib.rs's
+                  // REGISTER_UIA_REQUIRED sentinel — see _resolveRegisterUia)
+                  // — most homeservers don't require this at all.
+                  TextField(
+                    controller: _registrationTokenController,
+                    enabled: !_loading,
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginRegistrationTokenLabel,
+                      prefixIcon: const Icon(
+                        Icons.confirmation_number_outlined,
+                      ),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // REQ-AUTH-025: phone-number signup (m.login.msisdn).
+                  CheckboxListTile(
+                    value: _phoneSignup,
+                    onChanged: _loading
+                        ? null
+                        : (v) => setState(() {
+                            _phoneSignup = v ?? false;
+                            _phoneCodeSent = false;
+                            _phoneSid = null;
+                            _phoneClientSecret = null;
+                          }),
+                    title: Text(L10n.of(context).loginPhoneSignupLabel),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                  ),
+                  if (_phoneSignup) ...[
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 72,
+                          child: TextField(
+                            controller: _phoneCountryController,
+                            enabled: !_loading && !_phoneCodeSent,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: InputDecoration(
+                              labelText: L10n.of(context).loginCountryLabel,
+                              hintText: L10n.of(
+                                context,
+                              ).loginCountryExampleHint,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _phoneNumberController,
+                            enabled: !_loading && !_phoneCodeSent,
+                            keyboardType: TextInputType.phone,
+                            autofillHints: const [
+                              AutofillHints.telephoneNumber,
+                            ],
+                            decoration: InputDecoration(
+                              labelText: L10n.of(context).loginPhoneNumberLabel,
+                              hintText: '5551234567',
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                   Padding(
-                     padding: const EdgeInsets.only(top: 4),
-                     child: Align(
-                       alignment: Alignment.centerLeft,
-                       child: Text(
-                         // #92: the password section previously stacked
-                         // nine hint lines, most restating each other or other
-                         // parts of the screen (the project's UX rule: copy
-                         // must not restate what is visible). Kept: the two
-                         // lines that each say something nothing else on this
-                         // screen says. "Encrypted in transit" is stated by
-                         // loginEncryptedConnectionDefault near the sign-in
-                         // button; "SSO available" by the SSO section itself.
-                         L10n.of(context).loginHomeserverVerifiesLogin,
-                         style: theme.textTheme.bodySmall?.copyWith(
-                           color: theme.colorScheme.onSurfaceVariant,
-                         ),
-                       ),
-                     ),
-                   ),
-                  _Explains(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          L10n.of(context).loginCapsLockWarning,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  _Explains(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          // the one accurate persistence statement —
-                          // what actually stays on the device is the session
-                          // token (the deleted "your password is never stored"
-                          // / "password stays on this device" pair contradicted
-                          // each other and this line says it correctly).
-                          L10n.of(context).loginSessionTokenStored,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Tooltip(
-                    message: L10n.of(context).loginKeepSessionTooltip,
-                    // #92: CheckboxListTile renders the Checkbox as its
-                    // own unlabeled 40x40 actionable semantics node (the tile
-                    // title does not merge into it). A merged Row keeps ONE
-                    // labeled actionable node: the whole row toggles, and
-                    // semanticLabel names the control itself.
-                    // #149: minHeight 48 enforces Material tap-target
-                    // minimum on the merged row node (was 40x40).
-                    child: MergeSemantics(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        child: InkWell(
-                          onTap: _loading
-                              ? null
-                              : () =>
-                                  setState(() => _rememberMe = !_rememberMe),
-                          child: Row(
-                            children: [
-                              ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(minWidth: 48, minHeight: 48),
-                                child: Checkbox(
-                                  value: _rememberMe,
-                                  semanticLabel:
-                                      L10n.of(context).loginStaySignedIn,
-                                  onChanged: _loading
-                                      ? null
-                                      : (v) => setState(
-                                          () => _rememberMe = v ?? true),
-                                ),
-                              ),
-                              Expanded(
-                                child:
-                                    Text(L10n.of(context).loginStaySignedIn),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  _Explains(
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          L10n.of(context).loginStaySignedInKeepsSession,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Tooltip(
-                    message: L10n.of(context).loginSignInAccountTooltip,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        key: const ValueKey('login_sign_in_button'),
-                        onPressed: _loading ||
-                                (!(_registering && _phoneSignup) && _userController.text.trim().isEmpty) ||
-                                _passwordController.text.isEmpty
+                    const SizedBox(height: 4),
+                    if (!_phoneCodeSent)
+                      TextButton(
+                        onPressed:
+                            _loading ||
+                                _phoneNumberController.text.trim().isEmpty
                             ? null
-                            : _submit,
-                        icon: _loading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.login),
-                        label: Text(
-                          _registering ? L10n.of(context).loginCreateAccountButton : L10n.of(context).signIn,
+                            : _sendPhoneCode,
+                        child: Text(L10n.of(context).loginSendVerificationCode),
+                      )
+                    else ...[
+                      TextField(
+                        controller: _phoneCodeController,
+                        enabled: !_loading,
+                        keyboardType: TextInputType.number,
+                        // REQ-AUTH-028: iOS Autofill suggests the SMS code
+                        // sent to the device for this exact field.
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        decoration: InputDecoration(
+                          labelText: L10n.of(
+                            context,
+                          ).loginVerificationCodeLabel,
+                          prefixIcon: const Icon(Icons.sms_outlined),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  _Explains(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginPressEnterToSignIn,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _Explains(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Align(
+                      Align(
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          L10n.of(context).loginEncryptedConnectionDefault,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                        child: TextButton(
+                          // REQ-AUTH-029: resend if the SMS never arrived.
+                          onPressed: _loading ? null : _resendPhoneCode,
+                          child: Text(L10n.of(context).loginResendCode),
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+                const SizedBox(height: 8),
+                // ux-login: the login screen used to present every
+                // sign-in path with equal weight down one long scroll.
+                // Username/password, quick servers, forgot password and
+                // registration stay primary; the rarely-needed paths
+                // (SSO, access token, session file) collapse behind one
+                // disclosure, which also removes them from the semantics
+                // tree while collapsed.
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _loading
+                        ? null
+                        : () => setState(
+                            () => _showAdvancedSignIn = !_showAdvancedSignIn,
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Tooltip(
-                      message: L10n.of(context).loginPasswordResetHelpTooltip,
-                      child: TextButton(
-                        onPressed: _showForgotPasswordDialog,
-                        // #92: 48dp minimum tap target, as above.
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(64, 48),
-                        ),
-                        child: Text(
-                          L10n.of(context).loginForgotPasswordTitle,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, bottom: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginCheckInboxResetLink,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, bottom: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginAskServerAdmin,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () =>
-                        setState(() => _registering = !_registering),
-                    // #92: 48dp minimum tap target, as above.
                     style: TextButton.styleFrom(
                       minimumSize: const Size(64, 48),
                     ),
-                    child: Text(
-                      _registering
-                          ? L10n.of(context).loginAlreadyHaveAccount
-                          : L10n.of(context).loginNoAccountRegister,
+                    icon: Icon(
+                      _showAdvancedSignIn
+                          ? Icons.expand_less
+                          : Icons.expand_more,
+                      size: 18,
                     ),
-                  ),
-                  if (!_registering)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          L10n.of(context).loginNewToMatrix,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
+                    label: Text(
+                      L10n.of(context).loginAdvancedSignInOptions,
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
+                  ),
+                ),
+                if (_showAdvancedSignIn) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        L10n.of(context).loginRegistrationMayBeDisabled,
+                        L10n.of(context).loginOrSignInSso,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
                   ),
-                  if (_registering) ...[
-                    const SizedBox(height: 12),
-                    // REQ-ROOM-016: "Register with display name containing
-                    // spaces (e.g. 'John Doe'); verify profile shows the
-                    // entered display name...". Optional — leaving it blank
-                    // keeps the previous behavior of no account display name.
-                    TextField(
-                      controller: _displayNameController,
-                      enabled: !_loading,
-                      autofillHints: const [AutofillHints.name],
-                      decoration: InputDecoration(
-                        labelText: L10n.of(context).loginDisplayNameLabel,
-                        hintText: L10n.of(context).loginDisplayNameHint,
-                        prefixIcon: const Icon(Icons.badge_outlined),
-                        border: const OutlineInputBorder(),
+                  Tooltip(
+                    message: L10n.of(context).loginSignInWithSsoTooltip,
+                    child: TextButton.icon(
+                      onPressed: _loading ? null : _ssoLogin,
+                      icon: _loading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.public, size: 18),
+                      label: Text(
+                        L10n.of(
+                          context,
+                        ).loginSignInWithSsoHost(_ssoHostLabel()),
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    // REQ-AUTH-005: optional email 3pid — a plain additional
-                    // field (unlike REQ-AUTH-025's phone signup, which
-                    // replaces the username instead). Left blank unless the
-                    // user wants one; only actually used if the homeserver's
-                    // registration flow asks for m.login.email.identity (see
-                    // _resolveRegisterUia).
-                    TextField(
-                      controller: _registerEmailController,
-                      enabled: !_loading && !_emailVerificationRequested,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      // Reactively shows/hides the "Verify email" button
-                      // below as the user types (a plain TextEditingController
-                      // change alone doesn't trigger a rebuild of this
-                      // StatefulWidget on its own).
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        labelText: L10n.of(context).loginEmailOptionalLabel,
-                        prefixIcon: const Icon(Icons.email_outlined),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    if (_registerEmailController.text.trim().isNotEmpty) ...[
-                      if (!_emailVerificationRequested)
-                        TextButton(
-                          onPressed: _loading ? null : _sendEmailVerification,
-                          child: Text(L10n.of(context).loginVerifyEmailButton),
-                        )
-                      else ...[
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            L10n.of(context).loginCheckInboxVerifyLink,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        // a11y-fix: this section previously stacked six SSO
+                        // hint lines, five of which restated the remaining one
+                        // or the button above ("opens a browser window",
+                        // "bypasses the password", "signs in through your
+                        // server"...). Kept the single line that says
+                        // something the button itself does not.
+                        L10n.of(context).loginSsoOpensInBrowser,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            // REQ-AUTH-029: resend if the email never arrived.
-                            onPressed: _loading ? null : _resendEmailVerification,
-                            child: Text(L10n.of(context).loginResendEmail),
-                          ),
-                        ),
-                      ],
-                    ],
-                    const SizedBox(height: 12),
-                    // REQ-AUTH-027: registration-token/invite-code signup.
-                    // Left blank unless the homeserver actually asks for one
-                    // (native/barechat_core/src/lib.rs's
-                    // REGISTER_UIA_REQUIRED sentinel — see _resolveRegisterUia)
-                    // — most homeservers don't require this at all.
-                    TextField(
-                      controller: _registrationTokenController,
-                      enabled: !_loading,
-                      decoration: InputDecoration(
-                        labelText: L10n.of(context).loginRegistrationTokenLabel,
-                        prefixIcon: const Icon(Icons.confirmation_number_outlined),
-                        border: const OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    // REQ-AUTH-025: phone-number signup (m.login.msisdn).
-                    CheckboxListTile(
-                      value: _phoneSignup,
-                      onChanged: _loading
-                          ? null
-                          : (v) => setState(() {
-                                _phoneSignup = v ?? false;
-                                _phoneCodeSent = false;
-                                _phoneSid = null;
-                                _phoneClientSecret = null;
-                              }),
-                      title: Text(L10n.of(context).loginPhoneSignupLabel),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
+                  ),
+                  // REQ-AUTH-020: paste an already-issued access token
+                  // directly, instead of a full username/password login.
+                  Tooltip(
+                    message: L10n.of(context).loginSignInWithAccessToken,
+                    child: TextButton.icon(
+                      onPressed: _loading ? null : _showAccessTokenLoginDialog,
+                      icon: const Icon(Icons.vpn_key_outlined, size: 18),
+                      label: Text(L10n.of(context).loginSignInWithAccessToken),
                     ),
-                    if (_phoneSignup) ...[
-                      Row(
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        L10n.of(context).loginSessionTokenAvailableHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  // REQ-ROOM-025: restore an account from a session file
+                  // exported elsewhere (user_settings.dart's "Export
+                  // session") instead of entering credentials again.
+                  Tooltip(
+                    message: L10n.of(context).loginRestoreSessionTooltip,
+                  child: TextButton.icon(
+                    onPressed: _loading ? null : _showImportSessionDialog,
+                    icon: const Icon(Icons.upload_file_outlined, size: 18),
+                    label: Text(L10n.of(context).loginImportSessionFile),
+                    // a11y-fix: 48dp minimum tap target, as above — without
+                    // it the button renders at TextButton's 64x40 default.
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(64, 48),
+                    ),
+                  ),
+                  ),
+                ],
+              ];
+              // Two columns need room — the wide content caps at
+              // 900 plus 48 of padding, so below 1000 the columns would squeeze
+              // under their design width. Tablet landscape (853 logical) lands
+              // in the single column; a desktop window wider than 1000 keeps
+              // the two columns it had.
+              final singleColumn = constraints.maxWidth < 1000;
+              final shortBody = constraints.maxHeight < 500;
+              if (singleColumn) {
+                // One centered column of at most 400px, phone and tablet alike.
+                // Tall body: the whole form scrolls as one.
+                if (!shortBody) {
+                  return Center(
+                    child: SingleChildScrollView(
+                      // 16, not 24: at the tablet's 853x533 body the extra 8px
+                      // are the difference between the password field on the
+                      // first screenful and 2.7px under it, which the short
+                      // viewport lock forbids.
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: form,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                // Short body (tablet landscape leaves 477 logical pixels, with
+                // the keyboard up about 180): the wordmark and the heading stay
+                // put above a single scrolling column, so the credential fields
+                // and the sign-in button stay in the visible area and in the
+                // accessibility tree instead of below the fold.
+                //
+                // The column itself renders at default density: every
+                // actionable node carries its own 48dp floor (the fields'
+                // InputDecoration constraints and the buttons' minimumSize),
+                // so compressing the theme to fit more below the fold would
+                // only trade one defect for another — a 40dp target fails
+                // Material's tap-target minimum just as surely here as on the
+                // tall body.
+                // The short body reclaims its fold from whitespace, never
+                // from the controls: the inter-block gaps scale down (12 and
+                // 24 -> 8) while every actionable node keeps the 48dp floor
+                // it carries of its own.
+                Widget compactGap(Widget block) =>
+                    block is SizedBox &&
+                        (block.height == 12 || block.height == 24)
+                    ? const SizedBox(height: 8)
+                    : block is SizedBox && block.height == 4
+                    ? const SizedBox(height: 2)
+                    : block;
+                final rest = <Widget>[
+                  for (final block in form)
+                    if (!identical(block, wordmark) &&
+                        !identical(block, signInHeadingBlock))
+                      compactGap(block),
+                ].skipWhile((block) => block is SizedBox).toList();
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SizedBox(
-                            width: 72,
-                            child: TextField(
-                              controller: _phoneCountryController,
-                              enabled: !_loading && !_phoneCodeSent,
-                              textCapitalization: TextCapitalization.characters,
-                              decoration: InputDecoration(labelText: L10n.of(context).loginCountryLabel, hintText: L10n.of(context).loginCountryExampleHint),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _phoneNumberController,
-                              enabled: !_loading && !_phoneCodeSent,
-                              keyboardType: TextInputType.phone,
-                              autofillHints: const [AutofillHints.telephoneNumber],
-                              decoration: InputDecoration(labelText: L10n.of(context).loginPhoneNumberLabel, hintText: '5551234567'),
+                          wordmark,
+                          signInHeading,
+                          Flexible(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.only(bottom: 24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: rest,
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      if (!_phoneCodeSent)
-                        TextButton(
-                          onPressed: _loading || _phoneNumberController.text.trim().isEmpty ? null : _sendPhoneCode,
-                          child: Text(L10n.of(context).loginSendVerificationCode),
-                        )
-                      else ...[
-                        TextField(
-                          controller: _phoneCodeController,
-                          enabled: !_loading,
-                          keyboardType: TextInputType.number,
-                          // REQ-AUTH-028: iOS Autofill suggests the SMS code
-                          // sent to the device for this exact field.
-                          autofillHints: const [AutofillHints.oneTimeCode],
-                          decoration: InputDecoration(
-                            labelText: L10n.of(context).loginVerificationCodeLabel,
-                            prefixIcon: const Icon(Icons.sms_outlined),
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            // REQ-AUTH-029: resend if the SMS never arrived.
-                            onPressed: _loading ? null : _resendPhoneCode,
-                            child: Text(L10n.of(context).loginResendCode),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ],
-                   const SizedBox(height: 8),
-                   // #51: the login screen used to present every
-                   // sign-in path with equal weight down one long scroll.
-                   // Username/password, quick servers, forgot password and
-                   // registration stay primary; the rarely-needed paths
-                   // (SSO, access token, session file) collapse behind one
-                   // disclosure, which also removes them from the semantics
-                   // tree while collapsed.
-                   Align(
-                     alignment: Alignment.centerLeft,
-                     child: TextButton.icon(
-                       onPressed: _loading
-                           ? null
-                           : () => setState(
-                               () => _showAdvancedSignIn =
-                                   !_showAdvancedSignIn),
-                       style: TextButton.styleFrom(
-                         minimumSize: const Size(64, 48),
-                       ),
-                       icon: Icon(
-                         _showAdvancedSignIn
-                             ? Icons.expand_less
-                             : Icons.expand_more,
-                         size: 18,
-                       ),
-                       label: Text(
-                         L10n.of(context).loginAdvancedSignInOptions,
-                         style: TextStyle(
-                           color: theme.colorScheme.onSurfaceVariant,
-                         ),
-                       ),
-                     ),
-                   ),
-                   if (_showAdvancedSignIn) ...[
-                     Padding(
-                       padding: const EdgeInsets.only(top: 4),
-                       child: Align(
-                         alignment: Alignment.centerLeft,
-                         child: Text(
-                           L10n.of(context).loginOrSignInSso,
-                           style: theme.textTheme.bodySmall?.copyWith(
-                             color: theme.colorScheme.onSurfaceVariant,
-                           ),
-                         ),
-                       ),
-                     ),
-                     Tooltip(
-                       message: L10n.of(context).loginSignInWithSsoTooltip,
-                       child: TextButton.icon(
-                         onPressed: _loading ? null : _ssoLogin,
-                         icon: _loading
-                             ? const SizedBox(
-                                 width: 18,
-                                 height: 18,
-                                 child: CircularProgressIndicator(strokeWidth: 2),
-                               )
-                             : const Icon(Icons.public, size: 18),
-                         label: Text(L10n.of(context).loginSignInWithSsoHost(_ssoHostLabel())),
-                       ),
-                     ),
-                     Padding(
-                       padding: const EdgeInsets.only(top: 8),
-                       child: Align(
-                         alignment: Alignment.centerLeft,
-                         child: Text(
-                           // #92: this section previously stacked six SSO
-                           // hint lines, five of which restated the remaining one
-                           // or the button above ("opens a browser window",
-                           // "bypasses the password", "signs in through your
-                           // server"...). Kept the single line that says
-                           // something the button itself does not.
-                           L10n.of(context).loginSsoOpensInBrowser,
-                           style: theme.textTheme.bodySmall?.copyWith(
-                             color: theme.colorScheme.onSurfaceVariant,
-                           ),
-                         ),
-                       ),
-                     ),
-                     // REQ-AUTH-020: paste an already-issued access token
-                     // directly, instead of a full username/password login.
-                     Tooltip(
-                       message: L10n.of(context).loginSignInWithAccessToken,
-                       child: TextButton.icon(
-                         onPressed: _loading ? null : _showAccessTokenLoginDialog,
-                         icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                         label: Text(L10n.of(context).loginSignInWithAccessToken),
-                       ),
-                     ),
-                     Padding(
-                       padding: const EdgeInsets.only(top: 4),
-                       child: Align(
-                         alignment: Alignment.centerLeft,
-                         child: Text(
-                           L10n.of(context).loginSessionTokenAvailableHint,
-                           style: theme.textTheme.bodySmall?.copyWith(
-                             color: theme.colorScheme.onSurfaceVariant,
-                           ),
-                         ),
-                       ),
-                     ),
-                     // REQ-ROOM-025: restore an account from a session file
-                     // exported elsewhere (user_settings.dart's "Export
-                     // session") instead of entering credentials again.
-                     Tooltip(
-                       message: L10n.of(context).loginRestoreSessionTooltip,
-                       child: TextButton.icon(
-                         onPressed: _loading ? null : _showImportSessionDialog,
-                         icon: const Icon(Icons.upload_file_outlined, size: 18),
-                         label: Text(L10n.of(context).loginImportSessionFile),
-                       ),
-                     ),
-                   ],
-            ];
-            if (constraints.maxWidth < 600) {
-              return Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: form,
                     ),
                   ),
-                ),
-              );
-            }
-            // Which of two rules wins depends on how much body there is, not
-            // on whether a keyboard is up: a short body is the same situation
-            // either way, and the height is what the layout actually has to
-            // work with. Tall body: the fields sit on the first screenful,
-            // which login_short_viewport_fields_test.dart locks down at 853x533
-            // — a header above the columns would push the password field under
-            // the fold, so the layout stays exactly what it was. Short body
-            // (landscape with the keyboard up leaves about 180 logical pixels,
-            // and a short desktop window is no better): one scroll extent for
-            // both columns meant that reaching a field underneath the keyboard
-            // dragged the top of the screen out of view with it — the device
-            // screenshot shows the wordmark sliced through its glyphs, at
-            // Rect y=-196..-156. So the wordmark and the heading move above the
-            // columns, out of any scroll view, and each column scrolls alone.
-            final shortBody = constraints.maxHeight < 300;
-            final explanations = <Widget>[
-              for (final block in form)
-                if (block is _Explains && !identical(block.child, signInHeading))
-                  block.child,
-            ];
-            final fields = <Widget>[
-              for (final block in form)
-                if (block is! _Explains && !identical(block, wordmark)) block,
-            ];
-            if (!shortBody) {
-              // Same arrangement as before, wordmark above the fields and the
-              // heading above the explanations, now that both live outside the
-              // list.
-              explanations.insert(0, signInHeading);
-              fields.insert(0, wordmark);
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                );
+              }
+              // Which of two rules wins depends on how much body there is, not
+              // on whether a keyboard is up: a short body is the same situation
+              // either way, and the height is what the layout actually has to
+              // work with. Tall body: the fields sit on the first screenful,
+              // which login_short_viewport_fields_test.dart locks down at 853x533
+              // — a header above the columns would push the password field under
+              // the fold, so the layout stays exactly what it was. Short body
+              // (landscape with the keyboard up leaves about 180 logical pixels,
+              // and a short desktop window is no better): one scroll extent for
+              // both columns meant that reaching a field underneath the keyboard
+              // dragged the top of the screen out of view with it — the device
+              // screenshot shows the wordmark sliced through its glyphs, at
+              // Rect y=-196..-156. So the wordmark and the heading move above the
+              // columns, out of any scroll view, and each column scrolls alone.
+              final explanations = <Widget>[
+                for (final block in form)
+                  if (block is _Explains &&
+                      !identical(block.child, signInHeading))
+                    block.child,
+              ];
+              final fields = <Widget>[
+                for (final block in form)
+                  if (block is! _Explains && !identical(block, wordmark)) block,
+              ];
+              if (!shortBody) {
+                // Wordmark above the fields; the reference column carries only
+                // what the fields do not say. The screen's title is not repeated
+                // here — the app bar already names the screen, and the form
+                // heading below the wordmark was the same sentence a third time.
+                fields.insert(0, wordmark);
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 5,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: explanations,
+                            ),
+                          ),
+                          const SizedBox(width: 24),
+                          Expanded(
+                            flex: 4,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: fields,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 900),
-                    child: Row(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          flex: 5,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                        wordmark,
+                        const SizedBox(height: 16),
+                        Flexible(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: explanations,
-                          ),
-                        ),
-                        const SizedBox(width: 24),
-                        Expanded(
-                          flex: 4,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: fields,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.only(bottom: 24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: explanations,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                flex: 4,
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.only(bottom: 24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: fields,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -2449,54 +2712,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   ),
                 ),
               );
-            }
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      wordmark,
-                      const SizedBox(height: 4),
-                      signInHeading,
-                      const SizedBox(height: 16),
-                      Flexible(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              flex: 5,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.only(bottom: 24),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: explanations,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 24),
-                            Expanded(
-                              flex: 4,
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.only(bottom: 24),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: fields,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
             },
           ),
         ),

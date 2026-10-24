@@ -45,8 +45,10 @@ class BCThemeFileData {
   final bool compact;
   final bool reduceAnimations;
   final double fontSize;
+
   /// Accent color as an ARGB int, or null for "use the default accent".
   final int? accent;
+
   /// Chat background as an ARGB int, or 0 for "use the default background"
   /// — matches theme_settings.dart's own `_chatBackground` convention
   /// (0 = default, see `_chatBackgroundDefaultSwatch`).
@@ -63,15 +65,15 @@ class BCThemeFileData {
   });
 
   Map<String, Object?> toMap() => {
-        'version': currentVersion,
-        'mode': mode,
-        'oled': oled,
-        'compact': compact,
-        'reduceAnimations': reduceAnimations,
-        'fontSize': fontSize,
-        'accent': accent,
-        'chatBackground': chatBackground,
-      };
+    'version': currentVersion,
+    'mode': mode,
+    'oled': oled,
+    'compact': compact,
+    'reduceAnimations': reduceAnimations,
+    'fontSize': fontSize,
+    'accent': accent,
+    'chatBackground': chatBackground,
+  };
 
   String encode() => const JsonEncoder.withIndent('  ').convert(toMap());
 
@@ -83,7 +85,8 @@ class BCThemeFileData {
     final mode = map['mode'];
     if (mode is! String || !kThemeFileModes.contains(mode)) {
       throw ThemeFileFormatException(
-          '"mode" must be one of ${kThemeFileModes.join('/')}, got: $mode');
+        '"mode" must be one of ${kThemeFileModes.join('/')}, got: $mode',
+      );
     }
     final oled = map['oled'];
     if (oled is! bool) {
@@ -95,7 +98,9 @@ class BCThemeFileData {
     }
     final reduceAnimations = map['reduceAnimations'];
     if (reduceAnimations is! bool) {
-      throw const ThemeFileFormatException('"reduceAnimations" must be a boolean');
+      throw const ThemeFileFormatException(
+        '"reduceAnimations" must be a boolean',
+      );
     }
     final fontSizeRaw = map['fontSize'];
     if (fontSizeRaw is! num) {
@@ -108,11 +113,15 @@ class BCThemeFileData {
     final fontSize = fontSizeRaw.toDouble().clamp(11.0, 22.0);
     final accentRaw = map['accent'];
     if (accentRaw != null && accentRaw is! int) {
-      throw const ThemeFileFormatException('"accent" must be an integer or null');
+      throw const ThemeFileFormatException(
+        '"accent" must be an integer or null',
+      );
     }
     final chatBackgroundRaw = map['chatBackground'];
     if (chatBackgroundRaw is! int) {
-      throw const ThemeFileFormatException('"chatBackground" must be an integer');
+      throw const ThemeFileFormatException(
+        '"chatBackground" must be an integer',
+      );
     }
     return BCThemeFileData(
       mode: mode,

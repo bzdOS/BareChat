@@ -31,16 +31,21 @@ void main() {
     await AppSettings.init(loadWebConfigFile: false);
   });
 
-  Future<ThemeData> buildThemeIn(WidgetTester tester, Brightness brightness) async {
+  Future<ThemeData> buildThemeIn(
+    WidgetTester tester,
+    Brightness brightness,
+  ) async {
     ThemeData? result;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) {
-          result = FluffyThemes.buildTheme(context, brightness);
-          return const SizedBox();
-        },
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            result = FluffyThemes.buildTheme(context, brightness);
+            return const SizedBox();
+          },
+        ),
       ),
-    ));
+    );
     await tester.pump();
     return result!;
   }
@@ -59,8 +64,9 @@ void main() {
 
   // covers: REQ-THEME-028
   testWidgets('REQ-THEME-028: turning on "transparentNavBar" makes the light '
-      'theme\'s nav bar transparent and disables contrast enforcement',
-      (tester) async {
+      'theme\'s nav bar transparent and disables contrast enforcement', (
+    tester,
+  ) async {
     await AppState().setBool('transparentNavBar', true);
     addTearDown(() => AppState().setBool('transparentNavBar', false));
 

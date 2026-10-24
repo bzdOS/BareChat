@@ -25,7 +25,8 @@ import 'package:gal/gal.dart';
 class GalleryIntegration {
   GalleryIntegration._();
 
-  static bool get isSupported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  static bool get isSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   static const _album = 'BareChat';
 

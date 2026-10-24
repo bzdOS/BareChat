@@ -24,7 +24,9 @@ void main() {
 
   setUp(() {
     store = <String, String>{};
-    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(store);
+    FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform(
+      store,
+    );
     keys = StoreKeyService(storage: const FlutterSecureStorage());
   });
 
@@ -54,12 +56,15 @@ void main() {
       expect(a, isNot(b));
     });
 
-    test('two freshly generated keys differ — the source is not a fixed seed', () async {
-      final a = await keys.keyFor('/p/1');
-      final b = await keys.keyFor('/p/2');
-      final c = await keys.keyFor('/p/3');
-      expect({a, b, c}, hasLength(3));
-    });
+    test(
+      'two freshly generated keys differ — the source is not a fixed seed',
+      () async {
+        final a = await keys.keyFor('/p/1');
+        final b = await keys.keyFor('/p/2');
+        final c = await keys.keyFor('/p/3');
+        expect({a, b, c}, hasLength(3));
+      },
+    );
 
     test('existingKeyFor does not create one', () async {
       expect(await keys.existingKeyFor('/data/app/store'), isNull);
@@ -91,15 +96,18 @@ void main() {
       expect(await keys.existingKeyFor('/data/app/account_b'), isNull);
     });
 
-    test('the secure-storage key name is derived from the path, not the path itself', () {
-      // An absolute filesystem path carries separators, and on Windows a
-      // drive letter and colon, which are not safe to assume every backend
-      // accepts verbatim in a key name.
-      final name = StoreKeyService.secureStorageKeyFor(r'C:\Users\a\store');
-      expect(name, startsWith('store_key_'));
-      expect(name, isNot(contains(r'\')));
-      expect(name, isNot(contains(':')));
-    });
+    test(
+      'the secure-storage key name is derived from the path, not the path itself',
+      () {
+        // An absolute filesystem path carries separators, and on Windows a
+        // drive letter and colon, which are not safe to assume every backend
+        // accepts verbatim in a key name.
+        final name = StoreKeyService.secureStorageKeyFor(r'C:\Users\a\store');
+        expect(name, startsWith('store_key_'));
+        expect(name, isNot(contains(r'\')));
+        expect(name, isNot(contains(':')));
+      },
+    );
 
     test('distinct paths never collide in the secure-storage namespace', () {
       final a = StoreKeyService.secureStorageKeyFor('/data/a');
@@ -111,21 +119,27 @@ void main() {
 
   group('BCStoreState', () {
     test('reads what barechat_store_state actually returns', () {
-      final fresh = BCStoreState.fromJson(
-        {'exists': false, 'encrypted': false, 'needs_migration': false},
-      );
+      final fresh = BCStoreState.fromJson({
+        'exists': false,
+        'encrypted': false,
+        'needs_migration': false,
+      });
       expect(fresh.isFresh, isTrue);
       expect(fresh.needsMigration, isFalse);
 
-      final encrypted = BCStoreState.fromJson(
-        {'exists': true, 'encrypted': true, 'needs_migration': false},
-      );
+      final encrypted = BCStoreState.fromJson({
+        'exists': true,
+        'encrypted': true,
+        'needs_migration': false,
+      });
       expect(encrypted.isFresh, isFalse);
       expect(encrypted.encrypted, isTrue);
 
-      final legacy = BCStoreState.fromJson(
-        {'exists': true, 'encrypted': false, 'needs_migration': true},
-      );
+      final legacy = BCStoreState.fromJson({
+        'exists': true,
+        'encrypted': false,
+        'needs_migration': true,
+      });
       expect(legacy.needsMigration, isTrue);
       expect(legacy.encrypted, isFalse);
     });

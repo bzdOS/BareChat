@@ -89,25 +89,44 @@ final Map<String, OGData> _ogCache = {};
 Future<void> prefetchOG(String url) async {
   if (_ogCache.containsKey(url)) return;
   try {
-    final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
+    final response = await http
+        .get(Uri.parse(url))
+        .timeout(const Duration(seconds: 5));
     if (response.statusCode != 200) return;
     final body = response.body;
     String? title, description, image;
     // Extract OG tags via regex (simple, no XML parser needed)
-    final ogTitle = RegExp(r'<meta\s+[^>]*property="og:title"[^>]*content="([^"]*)"', caseSensitive: false).firstMatch(body);
+    final ogTitle = RegExp(
+      r'<meta\s+[^>]*property="og:title"[^>]*content="([^"]*)"',
+      caseSensitive: false,
+    ).firstMatch(body);
     if (ogTitle != null) title = ogTitle.group(1)?.replaceAll('&amp;', '&');
-    final ogDesc = RegExp(r'<meta\s+[^>]*property="og:description"[^>]*content="([^"]*)"', caseSensitive: false).firstMatch(body);
+    final ogDesc = RegExp(
+      r'<meta\s+[^>]*property="og:description"[^>]*content="([^"]*)"',
+      caseSensitive: false,
+    ).firstMatch(body);
     if (ogDesc != null) description = ogDesc.group(1)?.replaceAll('&amp;', '&');
-    final ogImg = RegExp(r'<meta\s+[^>]*property="og:image"[^>]*content="([^"]*)"', caseSensitive: false).firstMatch(body);
+    final ogImg = RegExp(
+      r'<meta\s+[^>]*property="og:image"[^>]*content="([^"]*)"',
+      caseSensitive: false,
+    ).firstMatch(body);
     if (ogImg != null) image = ogImg.group(1)?.replaceAll('&amp;', '&');
     // Fallback to <title> if no og:title
     if (title == null) {
-      final htmlTitle = RegExp(r'<title>([^<]*)</title>', caseSensitive: false).firstMatch(body);
+      final htmlTitle = RegExp(
+        r'<title>([^<]*)</title>',
+        caseSensitive: false,
+      ).firstMatch(body);
       if (htmlTitle != null) title = htmlTitle.group(1);
     }
     // If no title at all, don't cache — it's probably not a rich page
     if (title == null) return;
-    _ogCache[url] = OGData(url: url, title: title, description: description, image: image);
+    _ogCache[url] = OGData(
+      url: url,
+      title: title,
+      description: description,
+      image: image,
+    );
   } catch (_) {
     // Network errors — don't cache, retry next time
   }
@@ -129,8 +148,9 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
 
   void _copyUrl() {
     Clipboard.setData(ClipboardData(text: widget.data.url));
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('URL copied')));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('URL copied')));
   }
 
   @override
@@ -144,38 +164,62 @@ class _BCUrlPreviewState extends State<BCUrlPreview> {
         if (widget.data.image != null && widget.resolvedImage != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
-            child: Image.network(widget.resolvedImage!, height: 80, width: double.infinity, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            child: Image.network(
+              widget.resolvedImage!,
+              height: 80,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
           ),
         if (widget.data.title != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text(widget.data.title!, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: theme.colorScheme.onSurface)),
+            child: Text(
+              widget.data.title!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
           ),
-        if (widget.data.description != null && widget.data.description!.isNotEmpty)
-          Text(widget.data.description!, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
+        if (widget.data.description != null &&
+            widget.data.description!.isNotEmpty)
+          Text(
+            widget.data.description!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Text(widget.data.url, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: theme.colorScheme.primary)),
+          child: Text(
+            widget.data.url,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: theme.colorScheme.primary),
+          ),
         ),
       ],
     );
     final card = Container(
       margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: theme.colorScheme.primary, width: 3)),
+        border: Border(
+          left: BorderSide(color: theme.colorScheme.primary, width: 3),
+        ),
         borderRadius: BorderRadius.circular(4),
       ),
       padding: const EdgeInsets.all(8),
       child: Stack(
         children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 36),
-            child: content,
-          ),
+          Padding(padding: const EdgeInsets.only(right: 36), child: content),
           Positioned(
             top: 0,
             right: 0,

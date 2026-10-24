@@ -30,29 +30,47 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('BCBackupPage', () {
-    testWidgets('never crashes when the backend is unavailable/not initialized', (tester) async {
-      await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'never crashes when the backend is unavailable/not initialized',
+      (tester) async {
+        await tester.pumpWidget(
+          const MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCBackupPage(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(BCBackupPage), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
+        expect(find.byType(BCBackupPage), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-          await tester.pumpAndSettle();
+            await tester.pumpWidget(
+              const MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: BCBackupPage(),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.byType(BCBackupPage), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+            expect(find.byType(BCBackupPage), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
 
@@ -75,18 +93,20 @@ void main() {
 
       setUp(() {
         mock = MockMatrixBackend();
-        when(() => mock.backupState()).thenAnswer((_) async => '{"enabled": true}');
+        when(
+          () => mock.backupState(),
+        ).thenAnswer((_) async => '{"enabled": true}');
         when(() => mock.getRecoveryKey()).thenAnswer((_) async => testKey);
         BareChatBackend.injectTestBackend(mock);
 
         clipboardWrites.clear();
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-          if (call.method == 'Clipboard.setData') {
-            clipboardWrites.add((call.arguments as Map)['text'] as String);
-          }
-          return null;
-        });
+              if (call.method == 'Clipboard.setData') {
+                clipboardWrites.add((call.arguments as Map)['text'] as String);
+              }
+              return null;
+            });
       });
 
       tearDown(() {
@@ -95,60 +115,87 @@ void main() {
             .setMockMethodCallHandler(SystemChannels.platform, null);
       });
 
-      testWidgets('the recovery key dialog shows it masked by default, not as raw plaintext', (tester) async {
-        await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-        await tester.pumpAndSettle();
+      testWidgets(
+        'the recovery key dialog shows it masked by default, not as raw plaintext',
+        (tester) async {
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCBackupPage(),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        await tester.dragUntilVisible(
-          find.text('Show recovery key'),
-          find.byType(ListView),
-          const Offset(0, -200),
-        );
-        await tester.tap(find.text('Show recovery key'));
-        await tester.pumpAndSettle();
+          await tester.dragUntilVisible(
+            find.text('Show recovery key'),
+            find.byType(ListView),
+            const Offset(0, -200),
+          );
+          await tester.tap(find.text('Show recovery key'));
+          await tester.pumpAndSettle();
 
-        expect(find.text(maskedKey), findsOneWidget);
-        expect(find.text(testKey), findsNothing);
-      });
+          expect(find.text(maskedKey), findsOneWidget);
+          expect(find.text(testKey), findsNothing);
+        },
+      );
 
-      testWidgets('"Reveal full key" shows the raw key; toggling back re-masks it', (tester) async {
-        await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-        await tester.pumpAndSettle();
-        await tester.dragUntilVisible(
-          find.text('Show recovery key'),
-          find.byType(ListView),
-          const Offset(0, -200),
-        );
-        await tester.tap(find.text('Show recovery key'));
-        await tester.pumpAndSettle();
+      testWidgets(
+        '"Reveal full key" shows the raw key; toggling back re-masks it',
+        (tester) async {
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCBackupPage(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.dragUntilVisible(
+            find.text('Show recovery key'),
+            find.byType(ListView),
+            const Offset(0, -200),
+          );
+          await tester.tap(find.text('Show recovery key'));
+          await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Reveal full key'));
-        await tester.pumpAndSettle();
-        expect(find.text(testKey), findsOneWidget);
-        expect(find.text(maskedKey), findsNothing);
+          await tester.tap(find.text('Reveal full key'));
+          await tester.pumpAndSettle();
+          expect(find.text(testKey), findsOneWidget);
+          expect(find.text(maskedKey), findsNothing);
 
-        await tester.tap(find.text('Hide key'));
-        await tester.pumpAndSettle();
-        expect(find.text(testKey), findsNothing);
-        expect(find.text(maskedKey), findsOneWidget);
-      });
+          await tester.tap(find.text('Hide key'));
+          await tester.pumpAndSettle();
+          expect(find.text(testKey), findsNothing);
+          expect(find.text(maskedKey), findsOneWidget);
+        },
+      );
 
-      testWidgets('tapping "Copy" on the recovery key dialog puts the raw key on the clipboard', (tester) async {
-        await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-        await tester.pumpAndSettle();
-        await tester.dragUntilVisible(
-          find.text('Show recovery key'),
-          find.byType(ListView),
-          const Offset(0, -200),
-        );
-        await tester.tap(find.text('Show recovery key'));
-        await tester.pumpAndSettle();
+      testWidgets(
+        'tapping "Copy" on the recovery key dialog puts the raw key on the clipboard',
+        (tester) async {
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCBackupPage(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.dragUntilVisible(
+            find.text('Show recovery key'),
+            find.byType(ListView),
+            const Offset(0, -200),
+          );
+          await tester.tap(find.text('Show recovery key'));
+          await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Copy'));
-        await tester.pumpAndSettle();
+          await tester.tap(find.text('Copy'));
+          await tester.pumpAndSettle();
 
-        expect(clipboardWrites, [testKey]);
-      });
+          expect(clipboardWrites, [testKey]);
+        },
+      );
     });
 
     // A failed backupState() fetch used to be swallowed by a bare
@@ -163,30 +210,56 @@ void main() {
 
       setUp(() {
         mock = MockMatrixBackend();
-        when(() => mock.backupState()).thenThrow(Exception('network unreachable'));
+        when(
+          () => mock.backupState(),
+        ).thenThrow(Exception('network unreachable'));
         BareChatBackend.injectTestBackend(mock);
       });
 
       tearDown(() => BareChatBackend.resetBackend());
 
-      testWidgets('shows the "couldn\'t confirm status" banner, not "Backup is OFF"', (tester) async {
-        await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-        await tester.pumpAndSettle();
+      testWidgets(
+        'shows the "couldn\'t confirm status" banner, not "Backup is OFF"',
+        (tester) async {
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCBackupPage(),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.textContaining("Couldn't confirm your backup status"), findsOneWidget);
-        expect(find.text('Backup is OFF'), findsNothing);
-      });
+          expect(
+            find.textContaining("Couldn't confirm your backup status"),
+            findsOneWidget,
+          );
+          expect(find.text('Backup is OFF'), findsNothing);
+        },
+      );
 
-      testWidgets('tapping refresh reports the failure instead of claiming "Status refreshed"', (tester) async {
-        await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCBackupPage()));
-        await tester.pumpAndSettle();
+      testWidgets(
+        'tapping refresh reports the failure instead of claiming "Status refreshed"',
+        (tester) async {
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCBackupPage(),
+            ),
+          );
+          await tester.pumpAndSettle();
 
-        await tester.tap(find.byTooltip('Refresh status'));
-        await tester.pumpAndSettle();
+          await tester.tap(find.byTooltip('Refresh status'));
+          await tester.pumpAndSettle();
 
-        expect(find.textContaining("Couldn't check backup status"), findsOneWidget);
-        expect(find.text('Status refreshed'), findsNothing);
-      });
+          expect(
+            find.textContaining("Couldn't check backup status"),
+            findsOneWidget,
+          );
+          expect(find.text('Status refreshed'), findsNothing);
+        },
+      );
     });
   });
 }

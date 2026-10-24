@@ -106,7 +106,10 @@ class _KeyboardHarnessState extends State<_KeyboardHarness> {
         // mirrors how chat_view.dart actually places BCInputBar: a plain,
         // non-flex Column child sized to its own intrinsic height.
         home: Material(
-          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [widget.old, widget.real]),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [widget.old, widget.real],
+          ),
         ),
       ),
     );
@@ -116,27 +119,26 @@ class _KeyboardHarnessState extends State<_KeyboardHarness> {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'REQ-THEME-014: MediaQuery.of(context) over-rebuilds on every '
-    'keyboard-inset animation frame; the real BCInputBar (fixed to use '
-    'MediaQuery.paddingOf) does not',
-    (tester) async {
-      final controller = TextEditingController();
-      final focusNode = FocusNode();
-      addTearDown(controller.dispose);
-      addTearDown(focusNode.dispose);
+  testWidgets('REQ-THEME-014: MediaQuery.of(context) over-rebuilds on every '
+      'keyboard-inset animation frame; the real BCInputBar (fixed to use '
+      'MediaQuery.paddingOf) does not', (tester) async {
+    final controller = TextEditingController();
+    final focusNode = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focusNode.dispose);
 
-      var oldBuilds = 0;
-      var realBuilds = 0;
-      final previousHook = debugOnRebuildDirtyWidget;
-      debugOnRebuildDirtyWidget = (element, builtOnce) {
-        previousHook?.call(element, builtOnce);
-        if (element.widget.runtimeType == _OldStyleFooter) oldBuilds++;
-        if (element.widget.runtimeType == BCInputBar) realBuilds++;
-      };
-      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+    var oldBuilds = 0;
+    var realBuilds = 0;
+    final previousHook = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previousHook?.call(element, builtOnce);
+      if (element.widget.runtimeType == _OldStyleFooter) oldBuilds++;
+      if (element.widget.runtimeType == BCInputBar) realBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
 
-      await tester.pumpWidget(_KeyboardHarness(
+    await tester.pumpWidget(
+      _KeyboardHarness(
         old: const _OldStyleFooter(),
         // The REAL, currently-shipped composer — not a mock.
         real: BCInputBar(
@@ -145,55 +147,60 @@ void main() {
           onSend: () {},
           onPickMedia: () {},
         ),
-      ));
-      expect(tester.takeException(), isNull);
+      ),
+    );
+    expect(tester.takeException(), isNull);
 
-      final state = tester.state<_KeyboardHarnessState>(find.byType(_KeyboardHarness));
-      // Both widgets necessarily build once on mount — that's not the
-      // over-rebuild bug, so start counting fresh from here.
-      oldBuilds = 0;
-      realBuilds = 0;
+    final state = tester.state<_KeyboardHarnessState>(
+      find.byType(_KeyboardHarness),
+    );
+    // Both widgets necessarily build once on mount — that's not the
+    // over-rebuild bug, so start counting fresh from here.
+    oldBuilds = 0;
+    realBuilds = 0;
 
-      // Simulate ~8 frames of a keyboard show/hide animation curve: only
-      // viewInsets.bottom moves (0 -> 300 -> 0), exactly like the OS
-      // reporting the keyboard's inset each animation tick. padding.bottom
-      // — what both widgets actually want — never changes.
-      const frames = [40.0, 120.0, 200.0, 260.0, 300.0, 200.0, 100.0, 0.0];
-      for (final v in frames) {
-        state.setInsets(EdgeInsets.only(bottom: v));
-        await tester.pump();
-      }
-
-      expect(tester.takeException(), isNull);
-      expect(
-        oldBuilds,
-        frames.length,
-        reason: 'MediaQuery.of(context) should rebuild on every single '
-            'viewInsets-only change — this reproduces the over-rebuild bug '
-            'chat_input.dart used to have',
-      );
-      expect(
-        realBuilds,
-        0,
-        reason: 'BCInputBar (now using MediaQuery.paddingOf) must NOT '
-            'rebuild when only viewInsets changes during a keyboard '
-            'animation — verified against the actual shipped widget, not a '
-            'mock',
-      );
-
-      // Sanity check the fix isn't "never rebuilds at all": BCInputBar
-      // SHOULD still rebuild when padding.bottom itself changes (e.g. a
-      // gesture-nav safe-area inset changing on rotation).
-      state.setPadding(const EdgeInsets.only(bottom: 30));
+    // Simulate ~8 frames of a keyboard show/hide animation curve: only
+    // viewInsets.bottom moves (0 -> 300 -> 0), exactly like the OS
+    // reporting the keyboard's inset each animation tick. padding.bottom
+    // — what both widgets actually want — never changes.
+    const frames = [40.0, 120.0, 200.0, 260.0, 300.0, 200.0, 100.0, 0.0];
+    for (final v in frames) {
+      state.setInsets(EdgeInsets.only(bottom: v));
       await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(
-        realBuilds,
-        1,
-        reason: 'BCInputBar must still rebuild when padding actually '
-            'changes — the fix narrows the dependency, it does not remove '
-            'reactivity',
-      );
-    },
-  );
+    }
+
+    expect(tester.takeException(), isNull);
+    expect(
+      oldBuilds,
+      frames.length,
+      reason:
+          'MediaQuery.of(context) should rebuild on every single '
+          'viewInsets-only change — this reproduces the over-rebuild bug '
+          'chat_input.dart used to have',
+    );
+    expect(
+      realBuilds,
+      0,
+      reason:
+          'BCInputBar (now using MediaQuery.paddingOf) must NOT '
+          'rebuild when only viewInsets changes during a keyboard '
+          'animation — verified against the actual shipped widget, not a '
+          'mock',
+    );
+
+    // Sanity check the fix isn't "never rebuilds at all": BCInputBar
+    // SHOULD still rebuild when padding.bottom itself changes (e.g. a
+    // gesture-nav safe-area inset changing on rotation).
+    state.setPadding(const EdgeInsets.only(bottom: 30));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(
+      realBuilds,
+      1,
+      reason:
+          'BCInputBar must still rebuild when padding actually '
+          'changes — the fix narrows the dependency, it does not remove '
+          'reactivity',
+    );
+  });
 }

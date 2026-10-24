@@ -31,14 +31,19 @@ class WhatsNewSheet extends StatelessWidget {
     final features = _currentVersionFeatures;
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.userSettingsWhatsNew),
-            Text(l10n.whatsNewFeatureCount(features.length),
-              style: TextStyle(fontSize: 12, color: muted)),
-          ],
-        )),
+        title: Semantics(
+          header: true,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.userSettingsWhatsNew),
+              Text(
+                l10n.whatsNewFeatureCount(features.length),
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ],
+          ),
+        ),
         actions: [
           // REQ-THEME-036: bare `Tooltip(child: IconButton(...))` (IconButton's
           // own `tooltip:` left unset) puts the tooltip text on a separate
@@ -68,8 +73,10 @@ class WhatsNewSheet extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(l10n.whatsNewInThisVersion,
-              style: TextStyle(fontSize: 13, color: muted)),
+            child: Text(
+              l10n.whatsNewInThisVersion,
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
           ),
           for (final f in features)
             ListTile(

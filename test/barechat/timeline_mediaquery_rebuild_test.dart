@@ -88,48 +88,45 @@ class _HarnessState extends State<_Harness> {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'REQ-THEME-014: fixed-pattern (sizeOf) does not rebuild on '
-    'keyboard-inset animation frames',
-    (tester) async {
-      var fixedBuilds = 0;
-      final previousHook = debugOnRebuildDirtyWidget;
-      debugOnRebuildDirtyWidget = (element, builtOnce) {
-        previousHook?.call(element, builtOnce);
-        if (element.widget.runtimeType == _FixedPatternWidget) fixedBuilds++;
-      };
-      addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
+  testWidgets('REQ-THEME-014: fixed-pattern (sizeOf) does not rebuild on '
+      'keyboard-inset animation frames', (tester) async {
+    var fixedBuilds = 0;
+    final previousHook = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, builtOnce) {
+      previousHook?.call(element, builtOnce);
+      if (element.widget.runtimeType == _FixedPatternWidget) fixedBuilds++;
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
 
-      await tester.pumpWidget(const _Harness(
-        old: _OldPatternWidget(),
-        fixed: _FixedPatternWidget(),
-      ));
-      expect(tester.takeException(), isNull);
+    await tester.pumpWidget(
+      const _Harness(old: _OldPatternWidget(), fixed: _FixedPatternWidget()),
+    );
+    expect(tester.takeException(), isNull);
 
-      final state = tester.state<_HarnessState>(find.byType(_Harness));
-      fixedBuilds = 0;
+    final state = tester.state<_HarnessState>(find.byType(_Harness));
+    fixedBuilds = 0;
 
-      // Simulate ~8 frames of a keyboard show/hide animation: only
-      // viewInsets.bottom moves (0 -> 300 -> 0), exactly like the OS
-      // reporting the keyboard's inset each animation tick. size.height
-      // and size.width never change during this animation.
-      const frames = [40.0, 120.0, 200.0, 260.0, 300.0, 200.0, 100.0, 0.0];
-      for (final v in frames) {
-        state.setInsets(EdgeInsets.only(bottom: v));
-        await tester.pump();
-      }
+    // Simulate ~8 frames of a keyboard show/hide animation: only
+    // viewInsets.bottom moves (0 -> 300 -> 0), exactly like the OS
+    // reporting the keyboard's inset each animation tick. size.height
+    // and size.width never change during this animation.
+    const frames = [40.0, 120.0, 200.0, 260.0, 300.0, 200.0, 100.0, 0.0];
+    for (final v in frames) {
+      state.setInsets(EdgeInsets.only(bottom: v));
+      await tester.pump();
+    }
 
-      expect(tester.takeException(), isNull);
-      expect(
-        fixedBuilds,
-        0,
-        reason: 'MediaQuery.sizeOf(context).width must NOT rebuild when only '
-            'viewInsets changes — size stays (400,800) throughout. '
-            'This is the pattern used in message_bubble.dart and '
-            'chat_list.dart after the fix.',
-      );
-    },
-  );
+    expect(tester.takeException(), isNull);
+    expect(
+      fixedBuilds,
+      0,
+      reason:
+          'MediaQuery.sizeOf(context).width must NOT rebuild when only '
+          'viewInsets changes — size stays (400,800) throughout. '
+          'This is the pattern used in message_bubble.dart and '
+          'chat_list.dart after the fix.',
+    );
+  });
 
   testWidgets(
     'REQ-THEME-014: fixed-pattern does not rebuild on padding changes',
@@ -142,10 +139,9 @@ void main() {
       };
       addTearDown(() => debugOnRebuildDirtyWidget = previousHook);
 
-      await tester.pumpWidget(const _Harness(
-        old: _OldPatternWidget(),
-        fixed: _FixedPatternWidget(),
-      ));
+      await tester.pumpWidget(
+        const _Harness(old: _OldPatternWidget(), fixed: _FixedPatternWidget()),
+      );
       final state = tester.state<_HarnessState>(find.byType(_Harness));
       fixedBuilds = 0;
 

@@ -37,7 +37,11 @@ class BCAvatar extends StatelessWidget {
   /// cuts the cost of each frame, so it's a real, contributing mitigation,
   /// not a full fix for every referenced perf issue (still `partial`; see
   /// requirements/audit/other.xml).
-  static ImageProvider _resized(String url, double radius, double devicePixelRatio) {
+  static ImageProvider _resized(
+    String url,
+    double radius,
+    double devicePixelRatio,
+  ) {
     final targetPx = (radius * 2 * devicePixelRatio).round().clamp(1, 4096);
     // REQ-MEDIA-039/041: see resolveMxcUrl's doc comment in
     // barechat_backend.dart — a `resolveMxc`-built URL now points at the
@@ -54,7 +58,9 @@ class BCAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = avatarUrl;
     final resolved = url != null && url.isNotEmpty
-        ? (resolveMxc != null && url.startsWith('mxc://') ? resolveMxc!(url) : url)
+        ? (resolveMxc != null && url.startsWith('mxc://')
+              ? resolveMxc!(url)
+              : url)
         : null;
     // Use the first Unicode scalar value (`runes`), not the first UTF-16
     // code unit (`name![0]`) — a name starting with a non-BMP character
@@ -78,7 +84,9 @@ class BCAvatar extends StatelessWidget {
       backgroundImage: resolved != null
           ? _resized(resolved, radius, MediaQuery.of(context).devicePixelRatio)
           : null,
-      child: resolved == null ? Text(letter, style: TextStyle(fontSize: radius * 0.85)) : null,
+      child: resolved == null
+          ? Text(letter, style: TextStyle(fontSize: radius * 0.85))
+          : null,
     );
   }
 }

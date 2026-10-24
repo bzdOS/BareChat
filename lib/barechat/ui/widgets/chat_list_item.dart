@@ -99,6 +99,8 @@ class BCChatListItem extends StatelessWidget {
     };
     final basePreview = room.typingUserIds.isNotEmpty
         ? '${room.typingUserIds.length > 1 ? "${room.typingUserIds.length} people" : room.typingUserIds.first.split(':').first.replaceFirst('@', '')} typing...'
+        : lastEvent?.eventType == 'm.call.invite'
+        ? l10n.chatListCallInvitePreview
         : lastEvent?.messageType == 'm.image'
         ? lastEvent?.caption ?? lastEvent?.body ?? 'Image'
         : lastEvent?.messageType == 'm.audio'
@@ -161,194 +163,331 @@ class BCChatListItem extends StatelessWidget {
       // reach it. The name now sits on the outer node as a real label, and the
       // avatar tooltip is left exactly where it was for sighted hover. This
       // block is self-closing: the GestureDetector below is untouched.
+      //
+      // REQ-THEME-039: the outer Semantics button node also needs its own
+      // `onTap` — without it the node reports an `actions=[tap]` and accepts
+      // the action silently (rc=0, screen unchanged) for any screen reader or
+      // `devctl tap-id`/`activate` targeting the row as a whole, since the
+      // InkWell's own tap action lives on the INNER text node only. The action
+      // below is the SAME callback the InkWell uses, so the two cannot drift.
       child: Semantics(
         button: true,
         label: displayName,
+        onTap: isInvite ? onInviteInfo : onTap,
+        onLongPress: onLongPress == null
+            ? null
+            : onLongPressWithHaptics,
         child: GestureDetector(
-        onSecondaryTapDown: onLongPress == null ? null : (d) => onLongPress!(),
-        child: InkWell(
-          onTap: isInvite ? onInviteInfo : onTap,
-          onLongPress: onLongPress == null ? null : onLongPressWithHaptics,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: compact ? 4 : 10,
-            ),
-            child: Row(
-              children: [
-                Tooltip(
-                  message: l10n.chatListOpenChatTooltip,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      room.avatarUrl != null
-                          ? BCAvatar(
-                              radius: 24,
-                              avatarUrl: room.avatarUrl,
-                              name: displayName,
-                              resolveMxc: _backend.resolveMxc,
-                            )
-                          : CircleAvatar(
-                              radius: 24,
-                              child: Icon(
-                                room.isDirectChat ? Icons.person : Icons.group,
-                                size: 20,
-                              ),
-                            ),
-                      // REQ-MISC-003 (FC #784, "Allow disabling user status
-                      // segment in chat list"): only a direct chat has a
-                      // single "other person" whose presence makes sense to
-                      // show here — same local-cache-only presence signal
-                      // (REQ-CHAT-060) already shown on the sender avatar in
-                      // the timeline, one level up on the chat-list row.
-                      if (room.isDirectChat &&
-                          AppState().boolOf('showOnlineStatusInChatList') &&
-                          presenceColor(presence) != null)
-                        Positioned(
-                          bottom: -1,
-                          right: -1,
-                          child: Tooltip(
-                            message: presenceLabel(presence),
-                            child: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(
-                                color: presenceColor(presence),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: theme.colorScheme.surface,
-                                  width: 1.5,
+          onSecondaryTapDown: onLongPress == null
+              ? null
+              : (d) => onLongPress!(),
+          child: InkWell(
+            excludeFromSemantics: true,
+            onTap: isInvite ? onInviteInfo : onTap,
+            onLongPress: onLongPress == null ? null : onLongPressWithHaptics,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: compact ? 4 : 10,
+              ),
+              child: Row(
+                children: [
+                  Tooltip(
+                    message: l10n.chatListOpenChatTooltip,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        room.avatarUrl != null
+                            ? BCAvatar(
+                                radius: 24,
+                                avatarUrl: room.avatarUrl,
+                                name: displayName,
+                                resolveMxc: _backend.resolveMxc,
+                              )
+                            : CircleAvatar(
+                                radius: 24,
+                                child: Icon(
+                                  room.isDirectChat
+                                      ? Icons.person
+                                      : Icons.group,
+                                  size: 20,
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          // Expanded, not Flexible, and with no Spacer beside
-                          // it. Both were flex:1, so the free width was split
-                          // between them — and the timestamp after them was
-                          // pinned to only its share, which is why its right
-                          // edge moved with the width of the room name instead
-                          // of standing on one line. One flex child absorbs
-                          // everything; the timestamp then sits at the row's edge
-                          // in every row.
-                          Expanded(
+                        // REQ-MISC-003 (FC #784, "Allow disabling user status
+                        // segment in chat list"): only a direct chat has a
+                        // single "other person" whose presence makes sense to
+                        // show here — same local-cache-only presence signal
+                        // (REQ-CHAT-060) already shown on the sender avatar in
+                        // the timeline, one level up on the chat-list row.
+                        if (room.isDirectChat &&
+                            AppState().boolOf('showOnlineStatusInChatList') &&
+                            presenceColor(presence) != null)
+                          Positioned(
+                            bottom: -1,
+                            right: -1,
                             child: Tooltip(
-                              message: displayName,
-                              // REQ-THEME-037: the row's own node now carries
-                              // the name, so the name inside it would announce
-                              // twice. Only the name text is dropped from the
-                              // tree — badges, timestamp and everything else in
-                              // the row keep their own semantics.
-                              child: ExcludeSemantics(
-                                child: highlight != null && highlight!.isNotEmpty
-                                  ? Text.rich(
-                                      TextSpan(
-                                        children: _highlightedName(
-                                          displayName,
-                                          highlight!,
-                                        ),
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: hasUnread
-                                            ? FontWeight.w600
-                                            : FontWeight.normal,
-                                        fontSize: 16,
-                                      ),
-                                    )
-                                  : Text(
-                                      displayName,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontWeight: hasUnread
-                                            ? FontWeight.w600
-                                            : FontWeight.normal,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                            ),
-                              ),
-                          ),
-                          if (room.isSpace)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Tooltip(
-                                message: l10n.chatListPartOfSpaceTooltip,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        theme.colorScheme.surfaceContainerHigh,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    l10n.space,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
+                              message: presenceLabel(presence),
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: presenceColor(presence),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: theme.colorScheme.surface,
+                                    width: 1.5,
                                   ),
                                 ),
                               ),
                             ),
-                          if (folder != null && folder!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            // Expanded, not Flexible, and with no Spacer beside
+                            // it. Both were flex:1, so the free width was split
+                            // between them — and the timestamp after them was
+                            // pinned to only its share, which is why its right
+                            // edge moved with the width of the room name instead
+                            // of standing on one line. One flex child absorbs
+                            // everything; the timestamp then sits at the row's edge
+                            // in every row.
+                            Expanded(
                               child: Tooltip(
-                                message: 'In folder "$folder"',
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.tertiaryContainer,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.folder,
-                                        size: 10,
-                                        color: theme
-                                            .colorScheme
-                                            .onTertiaryContainer,
+                                message: displayName,
+                                // REQ-THEME-037: the row's own node now carries
+                                // the name, so the name inside it would announce
+                                // twice. Only the name text is dropped from the
+                                // tree — badges, timestamp and everything else in
+                                // the row keep their own semantics.
+                                child: ExcludeSemantics(
+                                  child:
+                                      highlight != null && highlight!.isNotEmpty
+                                      ? Text.rich(
+                                          TextSpan(
+                                            children: _highlightedName(
+                                              displayName,
+                                              highlight!,
+                                            ),
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: hasUnread
+                                                ? FontWeight.w600
+                                                : FontWeight.normal,
+                                            fontSize: 16,
+                                          ),
+                                        )
+                                      : Text(
+                                          displayName,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: hasUnread
+                                                ? FontWeight.w600
+                                                : FontWeight.normal,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                ),
+                              ),
+                            ),
+                            if (room.isSpace)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Tooltip(
+                                  message: l10n.chatListPartOfSpaceTooltip,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme
+                                          .colorScheme
+                                          .surfaceContainerHigh,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      l10n.space,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
                                       ),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        folder!,
-                                        style: TextStyle(
-                                          fontSize: 10,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (folder != null && folder!.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Tooltip(
+                                  message: 'In folder "$folder"',
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          theme.colorScheme.tertiaryContainer,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.folder,
+                                          size: 10,
                                           color: theme
                                               .colorScheme
                                               .onTertiaryContainer,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          folder!,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: theme
+                                                .colorScheme
+                                                .onTertiaryContainer,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          if (room.joinRule == 'restricted' ||
-                              room.joinRule == 'knock_restricted')
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Tooltip(
-                                message: l10n.requiresSpaceMembershipTooltip,
+                            if (room.joinRule == 'restricted' ||
+                                room.joinRule == 'knock_restricted')
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Tooltip(
+                                  message: l10n.requiresSpaceMembershipTooltip,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          theme.colorScheme.secondaryContainer,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.shield_outlined,
+                                          size: 10,
+                                          color: theme
+                                              .colorScheme
+                                              .onSecondaryContainer,
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Text(
+                                          l10n.chatListRestrictedBadge,
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color: theme
+                                                .colorScheme
+                                                .onSecondaryContainer,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (room.isDirectChat)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 6),
+                                child: Text(
+                                  '1:1',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            if (room.isEncrypted)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                // REQ-PLAT-025: every sibling badge in this row
+                                // (Favourite, Direct message, Muted, Restricted,
+                                // Invite, Mentioned) has a Tooltip — this one
+                                // didn't, leaving VoiceOver with no way to
+                                // announce that the room is encrypted.
+                                child: Tooltip(
+                                  message: l10n.encrypted,
+                                  child: Icon(
+                                    Icons.lock_outline,
+                                    size: 14,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            if (room.isFavourite)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 4),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Tooltip(
+                                      message: l10n.chatListFavouriteTooltip,
+                                      child: Icon(
+                                        Icons.star,
+                                        size: 14,
+                                        color: Colors.amber,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      l10n.chatListFavouriteTooltip,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (isInvite)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Tooltip(
+                                  message: l10n.chatListPendingInvitesTooltip,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.tertiary,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      l10n.invite.toUpperCase(),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: theme.colorScheme.onTertiary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (isKnock) // FC #152: show knocking state
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 6,
@@ -358,395 +497,286 @@ class BCChatListItem extends StatelessWidget {
                                     color: theme.colorScheme.secondaryContainer,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.shield_outlined,
-                                        size: 10,
-                                        color: theme
-                                            .colorScheme
-                                            .onSecondaryContainer,
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        l10n.chatListRestrictedBadge,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: theme
-                                              .colorScheme
-                                              .onSecondaryContainer,
-                                        ),
-                                      ),
-                                    ],
+                                  child: Text(
+                                    l10n.chatListPendingBadge,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: theme
+                                          .colorScheme
+                                          .onSecondaryContainer,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          if (room.isDirectChat)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 6),
-                              child: Text(
-                                '1:1',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
+                            if (room.isDirectChat) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: l10n.chatViewDirectMessage,
+                                child: const Icon(
+                                  Icons.person_outline,
+                                  size: 14,
                                 ),
                               ),
-                            ),
-                          if (room.isEncrypted)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              // REQ-PLAT-025: every sibling badge in this row
-                              // (Favourite, Direct message, Muted, Restricted,
-                              // Invite, Mentioned) has a Tooltip — this one
-                              // didn't, leaving VoiceOver with no way to
-                              // announce that the room is encrypted.
-                              child: Tooltip(
-                                message: l10n.encrypted,
+                            ],
+                            if (room.isMuted) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: l10n.chatListMutedTooltip,
                                 child: Icon(
-                                  Icons.lock_outline,
+                                  Icons.notifications_off,
                                   size: 14,
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
-                            ),
-                          if (room.isFavourite)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Tooltip(
-                                    message: l10n.chatListFavouriteTooltip,
-                                    child: Icon(
-                                      Icons.star,
-                                      size: 14,
-                                      color: Colors.amber,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Text(
-                                    l10n.chatListFavouriteTooltip,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(width: 2),
+                              Text(
+                                l10n.chatListMutedBadge,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
-                            ),
-                          if (isInvite)
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Tooltip(
-                                message: l10n.chatListPendingInvitesTooltip,
+                            ],
+                            // REQ-ROOM-030/REQ-FIND-009: same badge pattern as
+                            // isMuted above — visible mainly from the dedicated
+                            // "Archived" filter/search results, since every
+                            // other filter already hides an archived room.
+                            if (room.isArchived) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: l10n.chatListArchivedTooltip,
+                                child: Icon(
+                                  Icons.archive_outlined,
+                                  size: 14,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                l10n.chatListArchivedBadge,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            if (room.isEncrypted) ...[
+                              const SizedBox(width: 6),
+                              // REQ-PLAT-025: same gap as the other
+                              // room.isEncrypted icon above — unlike every
+                              // other status icon in this row, it had no
+                              // Tooltip for VoiceOver to announce.
+                              Tooltip(
+                                message: l10n.encrypted,
+                                child: Icon(
+                                  Icons.lock_outline,
+                                  size: 13,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                            if (mention) ...[
+                              const SizedBox(width: 6),
+                              Tooltip(
+                                message: l10n.chatListMentionedTooltip,
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 6,
                                     vertical: 1,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: theme.colorScheme.tertiary,
+                                    color: Colors.green.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(
-                                    l10n.invite.toUpperCase(),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: theme.colorScheme.onTertiary,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (isKnock) // FC #152: show knocking state
-                            Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.secondaryContainer,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  l10n.chatListPendingBadge,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color:
-                                        theme.colorScheme.onSecondaryContainer,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (room.isDirectChat) ...[
-                            const SizedBox(width: 6),
-                            Tooltip(
-                              message: l10n.chatViewDirectMessage,
-                              child: const Icon(Icons.person_outline, size: 14),
-                            ),
-                          ],
-                          if (room.isMuted) ...[
-                            const SizedBox(width: 6),
-                            Tooltip(
-                              message: l10n.chatListMutedTooltip,
-                              child: Icon(
-                                Icons.notifications_off,
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              l10n.chatListMutedBadge,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                          // REQ-ROOM-030/REQ-FIND-009: same badge pattern as
-                          // isMuted above — visible mainly from the dedicated
-                          // "Archived" filter/search results, since every
-                          // other filter already hides an archived room.
-                          if (room.isArchived) ...[
-                            const SizedBox(width: 6),
-                            Tooltip(
-                              message: l10n.chatListArchivedTooltip,
-                              child: Icon(
-                                Icons.archive_outlined,
-                                size: 14,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              l10n.chatListArchivedBadge,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                          if (room.isEncrypted) ...[
-                            const SizedBox(width: 6),
-                            // REQ-PLAT-025: same gap as the other
-                            // room.isEncrypted icon above — unlike every
-                            // other status icon in this row, it had no
-                            // Tooltip for VoiceOver to announce.
-                            Tooltip(
-                              message: l10n.encrypted,
-                              child: Icon(
-                                Icons.lock_outline,
-                                size: 13,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                          if (mention) ...[
-                            const SizedBox(width: 6),
-                            Tooltip(
-                              message: l10n.chatListMentionedTooltip,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.alternate_email,
-                                      size: 12,
-                                      color: Colors.green,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Text(
-                                      l10n.mention,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.alternate_email,
+                                        size: 12,
                                         color: Colors.green,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (lastEvent != null && lastEvent.originServerTs > 0)
-                            Tooltip(
-                              message: l10n.chatListLastActivityTimeTooltip,
-                              child: Text(
-                                // REQ-L10N-003/REQ-SMALL-003: locale-aware
-                                // instead of a hardcoded 24h clock.
-                                formatTimestamp(
-                                  lastEvent.originServerTs,
-                                  Localizations.localeOf(context),
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      if (isInvite)
-                        Row(
-                          children: [
-                            if (onAccept != null)
-                              SizedBox(
-                                height: 28,
-                                child: FilledButton.tonal(
-                                  onPressed: onAccept,
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        l10n.mention,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.green,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  child: Text(
-                                    l10n.accept,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ),
-                            if (onDecline != null) const SizedBox(width: 8),
-                            if (onDecline != null)
-                              SizedBox(
-                                height: 28,
-                                child: OutlinedButton(
-                                  onPressed: onDecline,
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    l10n.decline,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        )
-                      else
-                        Row(
-                          children: [
-                            if (mediaIcon != null)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Icon(
-                                  mediaIcon,
-                                  size: 13,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            if (room.isMuted)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Tooltip(
-                                  message: l10n.chatListMutedTooltip,
-                                  child: Icon(
-                                    Icons.notifications_off,
-                                    size: 12,
-                                    color: Colors.grey,
-                                  ),
-                                ),
-                              ),
-                            if (room.typingUserIds.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 2),
-                                child: Tooltip(
-                                  message: l10n.chatListSomeoneTypingTooltip,
-                                  child: Text(
-                                    '⋯',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            Flexible(
-                              child: Text(
-                                previewText,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            if (effectiveNotificationCount > 0) ...[
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: Tooltip(
-                                  message: notificationCountOverride != null
-                                      ? 'Includes unread messages from rooms in this space'
-                                      : 'Unread messages',
-                                  child: Text(
-                                    effectiveNotificationCount == 1
-                                        ? '1 unread'
-                                        : '$effectiveNotificationCount unread',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: _UnreadBadge(
-                                  count: effectiveNotificationCount,
-                                  highlight: room.highlightCount > 0,
                                 ),
                               ),
                             ],
-                            if (manuallyUnread &&
-                                effectiveNotificationCount == 0)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                // REQ-PLAT-025: unlike the count badge above
-                                // (_UnreadBadge, which has its own Tooltip),
-                                // this dot carried no label at all — a
-                                // VoiceOver user had no way to learn this
-                                // room was manually marked unread.
-                                child: Tooltip(
-                                  message: l10n.chatListMarkedUnreadTooltip,
-                                  child: Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(
-                                      color: theme.colorScheme.primary,
-                                      shape: BoxShape.circle,
-                                    ),
+                            if (lastEvent != null &&
+                                lastEvent.originServerTs > 0)
+                              Tooltip(
+                                message: l10n.chatListLastActivityTimeTooltip,
+                                child: Text(
+                                  // REQ-L10N-003/REQ-SMALL-003: locale-aware
+                                  // instead of a hardcoded 24h clock.
+                                  formatTimestamp(
+                                    lastEvent.originServerTs,
+                                    Localizations.localeOf(context),
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
                           ],
                         ),
-                    ],
+                        const SizedBox(height: 4),
+                        if (isInvite)
+                          Row(
+                            children: [
+                              if (onAccept != null)
+                                SizedBox(
+                                  height: 28,
+                                  child: FilledButton.tonal(
+                                    onPressed: onAccept,
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      l10n.accept,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ),
+                              if (onDecline != null) const SizedBox(width: 8),
+                              if (onDecline != null)
+                                SizedBox(
+                                  height: 28,
+                                  child: OutlinedButton(
+                                    onPressed: onDecline,
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      l10n.decline,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          )
+                        else
+                          Row(
+                            children: [
+                              if (mediaIcon != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 4),
+                                  child: Icon(
+                                    mediaIcon,
+                                    size: 13,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              if (room.isMuted)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 4),
+                                  child: Tooltip(
+                                    message: l10n.chatListMutedTooltip,
+                                    child: Icon(
+                                      Icons.notifications_off,
+                                      size: 12,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              if (room.typingUserIds.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 2),
+                                  child: Tooltip(
+                                    message: l10n.chatListSomeoneTypingTooltip,
+                                    child: Text(
+                                      '⋯',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              Flexible(
+                                child: Text(
+                                  previewText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              if (effectiveNotificationCount > 0) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: Tooltip(
+                                    message: notificationCountOverride != null
+                                        ? 'Includes unread messages from rooms in this space'
+                                        : 'Unread messages',
+                                    child: Text(
+                                      effectiveNotificationCount == 1
+                                          ? '1 unread'
+                                          : '$effectiveNotificationCount unread',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 4),
+                                  child: _UnreadBadge(
+                                    count: effectiveNotificationCount,
+                                    highlight: room.highlightCount > 0,
+                                  ),
+                                ),
+                              ],
+                              if (manuallyUnread &&
+                                  effectiveNotificationCount == 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  // REQ-PLAT-025: unlike the count badge above
+                                  // (_UnreadBadge, which has its own Tooltip),
+                                  // this dot carried no label at all — a
+                                  // VoiceOver user had no way to learn this
+                                  // room was manually marked unread.
+                                  child: Tooltip(
+                                    message: l10n.chatListMarkedUnreadTooltip,
+                                    child: Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        color: theme.colorScheme.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

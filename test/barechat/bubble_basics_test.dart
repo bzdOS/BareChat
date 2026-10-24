@@ -11,8 +11,7 @@ import 'dart:math' show pow;
 
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/ui/widgets/chat_input.dart'
-    show BCInputBar;
+import 'package:barechat/barechat/ui/widgets/chat_input.dart' show BCInputBar;
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -75,11 +74,7 @@ void main() {
     await initializeDateFormatting();
   });
 
-  BCEvent event(
-    String id, {
-    String? body,
-    BCEventStatus? status,
-  }) => BCEvent(
+  BCEvent event(String id, {String? body, BCEventStatus? status}) => BCEvent(
     id,
     senderId: '@alice:example.org',
     senderName: 'Alice',
@@ -129,11 +124,13 @@ void main() {
     tester.view.physicalSize = const Size(800, 600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: '!room:localhost'),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: '!room:localhost'),
+      ),
+    );
     // Let L10n's deferred load resolve and the room's initial
     // (offline) loads settle.
     await tester.pump();
@@ -161,17 +158,16 @@ void main() {
   }
 
   group('B4 bubble basics', () {
-    testWidgets(
-        'an outgoing bubble lines up on the row\'s right edge',
-        (tester) async {
+    testWidgets('an outgoing bubble lines up on the row\'s right edge', (
+      tester,
+    ) async {
       await pumpChatWithOutgoing(tester, 'Hello');
       final body = find.descendant(
         of: find.byType(BCMessageBubble),
         matching: find.text('Hello'),
       );
       expect(body, findsOneWidget);
-      final primary =
-          Theme.of(tester.element(body)).colorScheme.primary;
+      final primary = Theme.of(tester.element(body)).colorScheme.primary;
       final bubbleBox = find.byWidgetPredicate(
         (w) =>
             w is Container &&
@@ -186,34 +182,32 @@ void main() {
       expect(tester.getRect(bubbleBox).right, closeTo(800 - 6, 1));
     });
 
-    testWidgets(
-        'an outgoing bubble carries no blue strip on its left',
-        (tester) async {
+    testWidgets('an outgoing bubble carries no blue strip on its left', (
+      tester,
+    ) async {
       await pumpChatWithOutgoing(tester, 'Hello');
       // The strip was a left-bordered Container the timeline
       // wrapped every outgoing bubble in — a 3px primary
       // border down the bubble's left edge. Target a *left-only*
       // border: a plain `Border.all` (e.g. the "sending" outline)
       // is not the strip and must not be mistaken for it.
-      final strips = find.byWidgetPredicate(
-        (w) {
-          if (w is! Container || w.decoration is! BoxDecoration) {
-            return false;
-          }
-          final border = (w.decoration as BoxDecoration).border;
-          if (border is! Border) return false;
-          return border.left.width > 0 &&
-              border.top.width == 0 &&
-              border.right.width == 0 &&
-              border.bottom.width == 0;
-        },
-      );
+      final strips = find.byWidgetPredicate((w) {
+        if (w is! Container || w.decoration is! BoxDecoration) {
+          return false;
+        }
+        final border = (w.decoration as BoxDecoration).border;
+        if (border is! Border) return false;
+        return border.left.width > 0 &&
+            border.top.width == 0 &&
+            border.right.width == 0 &&
+            border.bottom.width == 0;
+      });
       expect(strips, findsNothing);
     });
 
-    testWidgets(
-        'a message footer carries no empty # and link icon row',
-        (tester) async {
+    testWidgets('a message footer carries no empty # and link icon row', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         bubbleOf(event('1', body: 'Hello'), outgoing: true),
       );
@@ -226,8 +220,7 @@ void main() {
       expect(find.byIcon(Icons.link), findsNothing);
     });
 
-    testWidgets(
-        'the delivered caption contrasts with the outgoing '
+    testWidgets('the delivered caption contrasts with the outgoing '
         'bubble at 4.5:1 or better', (tester) async {
       await tester.pumpWidget(
         bubbleOf(
@@ -239,8 +232,9 @@ void main() {
       final caption = find.textContaining('Delivered');
       expect(caption, findsOneWidget);
       final captionColor = tester.widget<Text>(caption).style!.color!;
-      final bubblePrimary =
-          Theme.of(tester.element(caption)).colorScheme.primary;
+      final bubblePrimary = Theme.of(
+        tester.element(caption),
+      ).colorScheme.primary;
       // The caption paints straight onto the primary bubble,
       // so an alpha-blended caption color is what actually
       // meets the eye — the contrast that has to clear 4.5:1

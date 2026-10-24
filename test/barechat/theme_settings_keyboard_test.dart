@@ -89,7 +89,9 @@ class _SwatchHarnessState extends State<_SwatchHarness> {
                   width: 3,
                 ),
               ),
-              child: selected ? const Icon(Icons.check, size: 20, color: Colors.white) : null,
+              child: selected
+                  ? const Icon(Icons.check, size: 20, color: Colors.white)
+                  : null,
             ),
           ),
         ),
@@ -121,7 +123,9 @@ class _SwatchHarnessState extends State<_SwatchHarness> {
                   width: 3,
                 ),
               ),
-              child: selected ? const Icon(Icons.check, size: 20, color: Colors.white) : null,
+              child: selected
+                  ? const Icon(Icons.check, size: 20, color: Colors.white)
+                  : null,
             ),
           ),
         ),
@@ -135,7 +139,8 @@ class _SwatchHarnessState extends State<_SwatchHarness> {
       home: Scaffold(
         body: Wrap(
           children: [
-            for (final (color, name) in _accentPresets) _accentSwatch(color, name),
+            for (final (color, name) in _accentPresets)
+              _accentSwatch(color, name),
             _chatBackgroundSwatch(0xFF121212),
           ],
         ),
@@ -186,20 +191,31 @@ void main() {
 
       final purpleSwatch = find.byTooltip('Accent color: Purple');
       expect(purpleSwatch, findsOneWidget);
-      expect(find.descendant(of: purpleSwatch, matching: find.byIcon(Icons.check)), findsNothing);
+      expect(
+        find.descendant(of: purpleSwatch, matching: find.byIcon(Icons.check)),
+        findsNothing,
+      );
 
       final reached = await tabUntilFocusedWithin(tester, purpleSwatch);
-      expect(reached, isTrue,
-          reason: 'keyboard Tab traversal must be able to reach the Purple '
-              'accent swatch — a GestureDetector-based swatch would never '
-              'accept focus, so this would fail before the fix');
+      expect(
+        reached,
+        isTrue,
+        reason:
+            'keyboard Tab traversal must be able to reach the Purple '
+            'accent swatch — a GestureDetector-based swatch would never '
+            'accept focus, so this would fail before the fix',
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
 
-      expect(find.descendant(of: purpleSwatch, matching: find.byIcon(Icons.check)), findsOneWidget,
-          reason: 'pressing Enter on the focused swatch must select it, '
-              'same as a mouse tap would');
+      expect(
+        find.descendant(of: purpleSwatch, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+        reason:
+            'pressing Enter on the focused swatch must select it, '
+            'same as a mouse tap would',
+      );
     },
   );
 
@@ -216,32 +232,45 @@ void main() {
       // unrelated cosmetic quirk out of scope for REQ-THEME-019.
       final bgSwatch = find.byTooltip('Chat background: #FF121212');
       expect(bgSwatch, findsOneWidget);
-      expect(find.descendant(of: bgSwatch, matching: find.byIcon(Icons.check)), findsNothing);
+      expect(
+        find.descendant(of: bgSwatch, matching: find.byIcon(Icons.check)),
+        findsNothing,
+      );
 
       final reached = await tabUntilFocusedWithin(tester, bgSwatch);
-      expect(reached, isTrue,
-          reason: 'keyboard Tab traversal must be able to reach this chat '
-              'background swatch');
+      expect(
+        reached,
+        isTrue,
+        reason:
+            'keyboard Tab traversal must be able to reach this chat '
+            'background swatch',
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
 
-      expect(find.descendant(of: bgSwatch, matching: find.byIcon(Icons.check)), findsOneWidget,
-          reason: 'pressing Space on the focused swatch must select it, '
-              'same as a mouse tap would');
+      expect(
+        find.descendant(of: bgSwatch, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+        reason:
+            'pressing Space on the focused swatch must select it, '
+            'same as a mouse tap would',
+      );
     },
   );
 
-  testWidgets(
-    'REQ-THEME-019: swatches still expose a screen-reader '
-    'Semantics(button: true, label: ...) after switching to InkWell',
-    (tester) async {
-      await tester.pumpWidget(const _SwatchHarness());
-      await tester.pump();
+  testWidgets('REQ-THEME-019: swatches still expose a screen-reader '
+      'Semantics(button: true, label: ...) after switching to InkWell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const _SwatchHarness());
+    await tester.pump();
 
-      expect(find.bySemanticsLabel('Accent color Purple'), findsOneWidget);
-      expect(find.bySemanticsLabel('Accent color Blue'), findsOneWidget);
-      expect(find.bySemanticsLabel('Chat background color FF121212'), findsOneWidget);
-    },
-  );
+    expect(find.bySemanticsLabel('Accent color Purple'), findsOneWidget);
+    expect(find.bySemanticsLabel('Accent color Blue'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Chat background color FF121212'),
+      findsOneWidget,
+    );
+  });
 }

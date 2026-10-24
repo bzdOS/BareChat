@@ -18,24 +18,30 @@ void main() {
       await tester.pumpWidget(
         MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
-          child: Builder(builder: (context) {
-            seen = reduceMotionOf(context);
-            return const SizedBox();
-          }),
+          child: Builder(
+            builder: (context) {
+              seen = reduceMotionOf(context);
+              return const SizedBox();
+            },
+          ),
         ),
       );
       expect(seen, isTrue);
     });
 
-    testWidgets('reflects MediaQuery.disableAnimations = false', (tester) async {
+    testWidgets('reflects MediaQuery.disableAnimations = false', (
+      tester,
+    ) async {
       bool? seen;
       await tester.pumpWidget(
         MediaQuery(
           data: const MediaQueryData(disableAnimations: false),
-          child: Builder(builder: (context) {
-            seen = reduceMotionOf(context);
-            return const SizedBox();
-          }),
+          child: Builder(
+            builder: (context) {
+              seen = reduceMotionOf(context);
+              return const SizedBox();
+            },
+          ),
         ),
       );
       expect(seen, isFalse);
@@ -46,19 +52,27 @@ void main() {
   group('REQ-PLAT-038: NoAnimationPageTransitionsBuilder', () {
     testWidgets('shows the incoming route\'s child as-is, with no wrapping '
         'transition widget around it', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData(pageTransitionsTheme: noAnimationPageTransitionsTheme),
-        home: Scaffold(
-          body: Builder(builder: (context) {
-            return ElevatedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => const Scaffold(body: Text('second page')),
-              )),
-              child: const Text('go'),
-            );
-          }),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            pageTransitionsTheme: noAnimationPageTransitionsTheme,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                return ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const Scaffold(body: Text('second page')),
+                    ),
+                  ),
+                  child: const Text('go'),
+                );
+              },
+            ),
+          ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('go'));
       // With a real (animated) transitions theme this would need to pump
@@ -71,9 +85,12 @@ void main() {
 
       expect(find.text('second page'), findsOneWidget);
       expect(
-        find.byWidgetPredicate((w) => w is SlideTransition || w is FadeTransition),
+        find.byWidgetPredicate(
+          (w) => w is SlideTransition || w is FadeTransition,
+        ),
         findsNothing,
-        reason: 'NoAnimationPageTransitionsBuilder must not wrap the route in any transition widget',
+        reason:
+            'NoAnimationPageTransitionsBuilder must not wrap the route in any transition widget',
       );
     });
 
@@ -82,7 +99,8 @@ void main() {
         expect(
           noAnimationPageTransitionsTheme.builders[platform],
           isA<NoAnimationPageTransitionsBuilder>(),
-          reason: '$platform should show routes instantly when reduce motion is on',
+          reason:
+              '$platform should show routes instantly when reduce motion is on',
         );
       }
     });
@@ -99,45 +117,56 @@ void main() {
   // responds to the in-app toggle too, without needing to touch each call
   // site individually.
   // covers: REQ-THEME-015
-  group('REQ-THEME-015: reduceMotionOf also honors AppState reduceAnimations', () {
-    setUp(() {
-      SharedPreferences.setMockInitialValues({});
-    });
+  group(
+    'REQ-THEME-015: reduceMotionOf also honors AppState reduceAnimations',
+    () {
+      setUp(() {
+        SharedPreferences.setMockInitialValues({});
+      });
 
-    Future<bool> pumpAndRead(WidgetTester tester, {required bool disableAnimations}) async {
-      bool? seen;
-      await tester.pumpWidget(
-        MediaQuery(
-          data: MediaQueryData(disableAnimations: disableAnimations),
-          child: Builder(builder: (context) {
-            seen = reduceMotionOf(context);
-            return const SizedBox();
-          }),
-        ),
-      );
-      return seen!;
-    }
+      Future<bool> pumpAndRead(
+        WidgetTester tester, {
+        required bool disableAnimations,
+      }) async {
+        bool? seen;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(disableAnimations: disableAnimations),
+            child: Builder(
+              builder: (context) {
+                seen = reduceMotionOf(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+        return seen!;
+      }
 
-    testWidgets('AppState reduceAnimations=true drives reduceMotionOf even '
-        'when the OS-level setting is off', (tester) async {
-      await AppState().setBool('reduceAnimations', true);
-      addTearDown(() => AppState().setBool('reduceAnimations', false));
+      testWidgets('AppState reduceAnimations=true drives reduceMotionOf even '
+          'when the OS-level setting is off', (tester) async {
+        await AppState().setBool('reduceAnimations', true);
+        addTearDown(() => AppState().setBool('reduceAnimations', false));
 
-      expect(await pumpAndRead(tester, disableAnimations: false), isTrue);
-    });
+        expect(await pumpAndRead(tester, disableAnimations: false), isTrue);
+      });
 
-    testWidgets('OS-level disableAnimations=true still wins on its own '
-        '(pre-existing behavior unaffected) when the in-app setting is off',
-        (tester) async {
-      await AppState().setBool('reduceAnimations', false);
+      testWidgets('OS-level disableAnimations=true still wins on its own '
+          '(pre-existing behavior unaffected) when the in-app setting is off', (
+        tester,
+      ) async {
+        await AppState().setBool('reduceAnimations', false);
 
-      expect(await pumpAndRead(tester, disableAnimations: true), isTrue);
-    });
+        expect(await pumpAndRead(tester, disableAnimations: true), isTrue);
+      });
 
-    testWidgets('both signals off => reduceMotionOf is false', (tester) async {
-      await AppState().setBool('reduceAnimations', false);
+      testWidgets('both signals off => reduceMotionOf is false', (
+        tester,
+      ) async {
+        await AppState().setBool('reduceAnimations', false);
 
-      expect(await pumpAndRead(tester, disableAnimations: false), isFalse);
-    });
-  });
+        expect(await pumpAndRead(tester, disableAnimations: false), isFalse);
+      });
+    },
+  );
 }

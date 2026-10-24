@@ -25,16 +25,21 @@ void main() {
     await AppSettings.init(loadWebConfigFile: false);
   });
 
-  Future<ThemeData> buildThemeIn(WidgetTester tester, Brightness brightness) async {
+  Future<ThemeData> buildThemeIn(
+    WidgetTester tester,
+    Brightness brightness,
+  ) async {
     ThemeData? result;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (context) {
-          result = FluffyThemes.buildTheme(context, brightness);
-          return const SizedBox();
-        },
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            result = FluffyThemes.buildTheme(context, brightness);
+            return const SizedBox();
+          },
+        ),
       ),
-    ));
+    );
     await tester.pump();
     return result!;
   }
@@ -52,7 +57,8 @@ void main() {
       expect(
         resolveThumb(theme),
         theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-        reason: 'the resting thumb color must track the theme\'s onSurfaceVariant, not '
+        reason:
+            'the resting thumb color must track the theme\'s onSurfaceVariant, not '
             'Scrollbar\'s own hardcoded default',
       );
       expect(
@@ -73,13 +79,20 @@ void main() {
       expect(
         resolveThumb(light),
         isNot(resolveThumb(dark)),
-        reason: 'a scrollbar that looks the same in light and dark would mean it fell back '
+        reason:
+            'a scrollbar that looks the same in light and dark would mean it fell back '
             'to a hardcoded default instead of the active theme',
       );
       // Each theme's scrollbar must still match ITS OWN colorScheme, not
       // just differ from the other for an unrelated reason.
-      expect(resolveThumb(light), light.colorScheme.onSurfaceVariant.withValues(alpha: 0.6));
-      expect(resolveThumb(dark), dark.colorScheme.onSurfaceVariant.withValues(alpha: 0.6));
+      expect(
+        resolveThumb(light),
+        light.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+      );
+      expect(
+        resolveThumb(dark),
+        dark.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+      );
     },
   );
 }

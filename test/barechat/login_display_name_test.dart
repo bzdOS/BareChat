@@ -49,7 +49,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCLogin()));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCLogin(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -58,44 +64,64 @@ void main() {
   // me", etc.) — scroll the target into view first so tap() lands on it
   // rather than an off-screen offset.
   Future<void> tapAfterScroll(WidgetTester tester, Finder finder) async {
-    await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      finder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('sign-in mode shows no display-name field (nothing to register)', (tester) async {
-    await pumpLogin(tester);
-    expect(find.text('Display name (optional)'), findsNothing);
-  });
+  testWidgets(
+    'sign-in mode shows no display-name field (nothing to register)',
+    (tester) async {
+      await pumpLogin(tester);
+      expect(find.text('Display name (optional)'), findsNothing);
+    },
+  );
 
-  testWidgets('switching to "No account? Register" reveals the optional display-name field', (tester) async {
-    await pumpLogin(tester);
-    await tapAfterScroll(tester, find.text('No account? Register'));
-    expect(find.text('Display name (optional)'), findsOneWidget);
-  });
+  testWidgets(
+    'switching to "No account? Register" reveals the optional display-name field',
+    (tester) async {
+      await pumpLogin(tester);
+      await tapAfterScroll(tester, find.text('No account? Register'));
+      expect(find.text('Display name (optional)'), findsOneWidget);
+    },
+  );
 
   // covers: REQ-ROOM-016
-  testWidgets('a name with internal spaces is entered and preserved verbatim, not trimmed/split', (tester) async {
-    await pumpLogin(tester);
-    await tapAfterScroll(tester, find.text('No account? Register'));
+  testWidgets(
+    'a name with internal spaces is entered and preserved verbatim, not trimmed/split',
+    (tester) async {
+      await pumpLogin(tester);
+      await tapAfterScroll(tester, find.text('No account? Register'));
 
-    final field = find.widgetWithText(TextField, 'Display name (optional)');
-    await tester.scrollUntilVisible(field, 200, scrollable: find.byType(Scrollable).first);
-    expect(field, findsOneWidget);
-    await tester.enterText(field, 'John Doe');
-    await tester.pump();
+      final field = find.widgetWithText(TextField, 'Display name (optional)');
+      await tester.scrollUntilVisible(
+        field,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(field, findsOneWidget);
+      await tester.enterText(field, 'John Doe');
+      await tester.pump();
 
-    final widget = tester.widget<TextField>(field);
-    expect(widget.controller!.text, 'John Doe');
-  });
+      final widget = tester.widget<TextField>(field);
+      expect(widget.controller!.text, 'John Doe');
+    },
+  );
 
-  testWidgets('switching back to sign-in ("Already have an account? Login") hides the field again', (tester) async {
-    await pumpLogin(tester);
-    await tapAfterScroll(tester, find.text('No account? Register'));
-    expect(find.text('Display name (optional)'), findsOneWidget);
+  testWidgets(
+    'switching back to sign-in ("Already have an account? Login") hides the field again',
+    (tester) async {
+      await pumpLogin(tester);
+      await tapAfterScroll(tester, find.text('No account? Register'));
+      expect(find.text('Display name (optional)'), findsOneWidget);
 
-    await tapAfterScroll(tester, find.text('Already have an account? Login'));
-    expect(find.text('Display name (optional)'), findsNothing);
-  });
+      await tapAfterScroll(tester, find.text('Already have an account? Login'));
+      expect(find.text('Display name (optional)'), findsNothing);
+    },
+  );
 }

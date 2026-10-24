@@ -413,7 +413,6 @@
         }
     },
     "backupStatusRecoveryTooltip": "Backup status and recovery options",
-    "backupStatusRefreshed": "Status refreshed",
     "backupStatusRefreshFailedMessage": "Couldn't check backup status: {error}",
     "@backupStatusRefreshFailedMessage": {
         "placeholders": {
@@ -422,10 +421,11 @@
             }
         }
     },
-    "backupStatusUnknownNote": "Couldn't confirm your backup status — this is NOT the same as backup being off. Try refreshing.",
-    "backupStatusUnknownLabel": "Backup status unknown",
+    "backupStatusRefreshed": "Status refreshed",
     "backupStatusRefreshesAutoNote": "Status refreshes automatically.",
     "backupStatusTooltip": "Backup status",
+    "backupStatusUnknownLabel": "Backup status unknown",
+    "backupStatusUnknownNote": "Couldn't confirm your backup status — this is NOT the same as backup being off. Try refreshing.",
     "backupStatusUpdatesTooltip": "Backup status updates every 30 seconds",
     "backupStep1": "1. Enable backup to generate a recovery key",
     "backupStep2": "2. Save the key somewhere safe",
@@ -585,6 +585,8 @@
     },
     "buildDoesNotSupportFirebase": "This build does not support firebase cloud messaging.",
     "bundleName": "Bundle name",
+    "changesSaved": "Changes saved",
+    "failedToSaveChanges": "Could not save changes",
     "calculatingEllipsis": "Calculating…",
     "calculatingFileSize": "Calculating file size...",
     "callScreenAcceptCall": "Accept call",
@@ -616,6 +618,8 @@
     "callScreenSpeakerMode": "Speaker mode",
     "callScreenToggleCamera": "Toggle camera",
     "calls": "Calls",
+    "cameraCaptureFailed": "Could not open the camera",
+    "cameraNotSupportedOnThisPlatform": "Camera not supported on this platform",
     "cancel": "Cancel",
     "@cancel": {
         "type": "String",
@@ -853,12 +857,54 @@
         "type": "String",
         "placeholders": {}
     },
+    "chatInputAddCaptionHint": "Add a caption...",
+    "chatInputAttachFileTooltip": "Attach a file",
+    "chatInputEmojiStickersTooltip": "Emoji and stickers",
+    "chatInputFormatBoldTooltip": "Bold",
+    "chatInputFormatCodeTooltip": "Inline code",
+    "chatInputFormatItalicTooltip": "Italic",
+    "chatInputFormatMenuTooltip": "Formatting",
+    "chatInputFormatQuoteTooltip": "Quote",
+    "chatInputHoldRecordTooltip": "Hold to record a voice message",
+    "chatInputMessageHint": "Message...",
+    "chatInputPasteImageTooltip": "Paste image from clipboard",
+    "chatInputRecordVoiceTooltip": "Record voice message",
+    "chatInputRecordingReleaseTooltip": "Recording — release to send",
+    "chatInputScheduleSendTooltip": "Send later",
+    "chatInputSelfDestructOffTooltip": "Self-destruct timer (off)",
+    "chatInputSelfDestructOnTooltip": "Self-destruct: {duration}",
+    "@chatInputSelfDestructOnTooltip": {
+        "placeholders": {
+            "duration": {
+                "type": "String"
+            }
+        }
+    },
+    "chatInputStickersTooltip": "Stickers",
+    "chatInputStopRecordingTooltip": "Stop recording",
     "chatListAddAccountsHint": "Add accounts in Settings",
     "chatListAllCaughtUp": "All caught up",
     "chatListAllMarkedAsRead": "All marked as read",
     "chatListArchivedBadge": "Archived",
     "chatListArchivedTooltip": "Chat is archived",
     "chatListBrowseRoomsMenuItem": "Browse Rooms",
+    "chatListCannotJoinDirectlyMessage": "The room may require an invite or approval.\n\nError: {error}\n\nRequest to join instead?",
+    "@chatListCannotJoinDirectlyMessage": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListCannotJoinDirectlySnackbar": "Cannot join directly: {error}",
+    "@chatListCannotJoinDirectlySnackbar": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "chatListCannotJoinDirectlyTitle": "Cannot join directly",
     "chatListChatsTotal": "{chats} ({count})",
     "@chatListChatsTotal": {
         "type": "String",
@@ -886,13 +932,61 @@
             }
         }
     },
+    "chatListCallInvitePreview": "Incoming call",
     "chatListClearFiltersTooltip": "Clear filters",
-    "chatListFavouritesPinnedHint": "Favourites are pinned to the top",
     "chatListFavouriteTooltip": "Favourite",
+    "chatListFavouritesPinnedHint": "Favourites are pinned to the top",
+    "chatListFilterAllTotal": "All ({total} total)",
+    "@chatListFilterAllTotal": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListFilterAllTotalUnread": "All ({total} total · {unread} unread)",
+    "@chatListFilterAllTotalUnread": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            },
+            "unread": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListFilterInvitesTotal": "Invites ({total})",
+    "@chatListFilterInvitesTotal": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListFilterSpacesTotal": "Spaces ({total})",
+    "@chatListFilterSpacesTotal": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListFilterDirectTotal": "Direct ({total})",
+    "@chatListFilterDirectTotal": {
+        "placeholders": {
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListFilterDirect": "Direct",
+    "chatListFilterFav": "Fav",
+    "chatListFilterMentions": "Mentions",
     "chatListFindOpenChatsHint": "Find and open your chats here.",
     "chatListHideEmptyLabel": "Hide empty",
     "chatListHideEmptyTooltip": "Hide quiet empty spaces",
     "chatListInvitesAttentionHint": "Invites need your attention",
+    "chatListInvitesTooltip": "Invites",
     "chatListInvitesWaitingTooltip": "Rooms waiting for your reply",
     "chatListJoinRoomButton": "Join a Room",
     "chatListJoinRoomMenuItem": "Join Room",
@@ -902,6 +996,15 @@
     "chatListLowPrioritySubtitle": "Hide this room when \"Hide low priority\" is on",
     "chatListManualOrderLabel": "Manual order",
     "chatListManualOrderTooltip": "Drag rooms to set a custom order",
+    "chatListMarkAllReadPartialFailure": "Marked read locally, but {count} room(s) couldn't be updated on the server — they may show unread again",
+    "@chatListMarkAllReadPartialFailure": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "chatListMarkAllReadTooltip": "Mark all read",
     "chatListMarkedUnreadTooltip": "Marked as unread",
     "chatListMentionedTooltip": "You were mentioned",
     "chatListMentionsCountMany": "{count} mentions",
@@ -943,9 +1046,10 @@
     "chatListPendingBadge": "PENDING",
     "chatListPendingInvitesTooltip": "Pending invites",
     "chatListPushUnavailableBody": "No push service (e.g. ntfy, Gotify) was found on this device. BareChat still checks for new messages while it is running.",
-    "chatListRealtimeSyncTooltip": "Rooms update in real time while syncing",
+    "chatListRefreshTooltip": "Refresh",
+    "chatListRequestToJoin": "Request to join",
     "chatListRestrictedBadge": "Restricted",
-    "chatListRoomsCountMany": "{count} rooms",
+    "chatListRoomsCountMany": "{count, plural, =1{1 room} other{{count} rooms}}",
     "@chatListRoomsCountMany": {
         "type": "String",
         "placeholders": {
@@ -965,7 +1069,7 @@
         }
     },
     "chatListRoomsFavouritesSuffixOne": "1 fav",
-    "chatListRoomsMatchingMany": "{count} rooms match \"{query}\"",
+    "chatListRoomsMatchingMany": "{count, plural, =1{1 room matches \"{query}\"} other{{count} rooms match \"{query}\"}}",
     "@chatListRoomsMatchingMany": {
         "type": "String",
         "placeholders": {
@@ -986,7 +1090,7 @@
             }
         }
     },
-    "chatListRoomsUnreadSummary": "{count} rooms · {unread} unread",
+    "chatListRoomsUnreadSummary": "{count, plural, =1{1 room} other{{count} rooms}} · {unread} unread",
     "@chatListRoomsUnreadSummary": {
         "type": "String",
         "placeholders": {
@@ -998,11 +1102,13 @@
             }
         }
     },
+    "chatListScrollToTopTooltip": "Scroll to top",
     "chatListSearchByNameHint": "Search by name or @user:server.org",
+    "chatListSearchChatsSemantics": "Search chats",
     "chatListSearchChatsTooltip": "Search chats (Ctrl+F)",
     "chatListSearchHint": "Search finds rooms and messages — long-press a chat to mute it or mark it unread.",
     "chatListSearchRoomsHint": "Search rooms…",
-    "chatListShowingRoomsOfTotal": "Showing {count} of {total} rooms",
+    "chatListShowingRoomsOfTotal": "Showing {count} of {total, plural, =1{1 room} other{{total} rooms}}",
     "@chatListShowingRoomsOfTotal": {
         "type": "String",
         "placeholders": {
@@ -1019,13 +1125,27 @@
     "chatListSpacesEmptyHint": "Spaces you join will appear here.",
     "chatListSpacesGroupHint": "Spaces group your rooms",
     "chatListStartDirectChatButton": "Start a Direct Chat",
-    "chatListSyncedLiveLabel": "Synced rooms update live",
+    "chatListSwitchAccountTooltip": "Switch account",
     "chatListSyncFailedTapRetryLabel": "Sync failed — tap to retry",
     "chatListSyncFailedTapRetryTooltip": "The last sync failed. Tap to retry.",
     "chatListSyncFailedTitle": "Sync failed",
+    "chatListSyncNowMenuItem": "Sync now",
+    "chatListSyncedStatusAt": "Synced {relative} · {clock}",
+    "@chatListSyncedStatusAt": {
+      "description": "The room list's one sync status line: when the last successful sync happened, relative and as a clock time. The room list used to print this in Dart (English 'Synced just now · 05:21' on every locale) next to a second, always-true static panel claiming rooms update live.",
+      "placeholders": {
+        "relative": {
+          "type": "String",
+          "example": "just now"
+        },
+        "clock": {
+          "type": "String",
+          "example": "05:21"
+        }
+      }
+    },
     "chatListSyncingEllipsis": "Syncing...",
     "chatListSyncingTooltip": "Syncing",
-    "chatListSyncNowMenuItem": "Sync now",
     "chatListTryDifferentSearchHint": "Try a different search, or check your filters.",
     "chatListTypeNameHint": "Type a name or Matrix ID to search",
     "chatListUnreadFirstHint": "Unread first",
@@ -1065,6 +1185,7 @@
         }
     },
     "chatViewAliasUsageError": "Usage: /alias name command (e.g. /alias afk nick AFK)",
+    "chatViewAltTextCopiedMessage": "Alt text copied",
     "chatViewAnswerLabel": "Answer {n}",
     "@chatViewAnswerLabel": {
         "placeholders": {
@@ -1074,6 +1195,10 @@
         }
     },
     "chatViewAttachmentUploadingTooltip": "Your attachment is being uploaded",
+    "chatViewAudioFileTapToCopyNameTooltip": "Audio file — tap to copy name",
+    "chatViewAudioLoadFailedLabel": "Could not load audio",
+    "chatViewAudioNameCopiedMessage": "Audio name copied",
+    "chatViewAudioUrlCopiedMessage": "Audio URL copied",
     "chatViewBannedUser": "Banned {user}",
     "@chatViewBannedUser": {
         "placeholders": {
@@ -1082,6 +1207,7 @@
             }
         }
     },
+    "chatViewBodyCopiedMessage": "Body copied",
     "chatViewCancelScheduledTooltip": "Cancel this scheduled message",
     "chatViewCannotBeUndone": "This can't be undone.",
     "chatViewCharacterLimitReached": "Character limit reached",
@@ -1093,6 +1219,7 @@
             }
         }
     },
+    "chatViewCheckConnectionLabel": "Check your connection",
     "chatViewClearUnreadMarkTooltip": "Clear unread mark",
     "chatViewCloseSearchLabel": "Close search",
     "chatViewCmdAliasDesc": "Create a command alias",
@@ -1112,6 +1239,7 @@
     "chatViewCmdTopicDesc": "Set room topic",
     "chatViewCmdUnaliasDesc": "Remove a command alias",
     "chatViewCmdUnbanDesc": "Unban a user",
+    "chatViewCodeCopiedMessage": "Code copied",
     "chatViewCollapseHeaderLabel": "Collapse header",
     "chatViewCollapseHeaderTooltip": "Collapse header (Ctrl+H)",
     "chatViewCommandAliasesTitle": "Command aliases",
@@ -1131,6 +1259,9 @@
     "chatViewConfigureRoomTooltip": "Configure this room",
     "chatViewContentJsonLabel": "Content (JSON object)",
     "chatViewContentMustBeJsonObject": "Content must be a JSON object",
+    "chatViewCoordinatesCopiedMessage": "Coordinates copied",
+    "chatViewCopiedAsHtmlMessage": "Copied as HTML",
+    "chatViewCopiedAsMarkdownMessage": "Copied as markdown",
     "chatViewCopiedMessages": "{count, plural, =1{Copied 1 message} other{Copied {count} messages}}",
     "@chatViewCopiedMessages": {
         "placeholders": {
@@ -1139,18 +1270,65 @@
             }
         }
     },
+    "chatViewCopyAltTextAction": "Copy alt text",
+    "chatViewCopyAltTextTooltip": "Copy the image description",
+    "chatViewCopyAsCodeAction": "Copy as code",
+    "chatViewCopyAsCodeTooltip": "Copies the body as a code block",
+    "chatViewCopyAsHtmlAction": "Copy as HTML",
+    "chatViewCopyAsHtmlTooltip": "Copies as HTML",
+    "chatViewCopyAsMarkdownAction": "Copy as markdown",
+    "chatViewCopyAsPlainTextAction": "Copy as plain text",
+    "chatViewCopyAsPlainTextTooltip": "Copies the message as plain text",
+    "chatViewCopyAsQuoteAction": "Copy as quote",
+    "chatViewCopyAudioUrlAction": "Copy audio URL",
+    "chatViewCopyBodyAction": "Copy body",
+    "chatViewCopyBodyTooltip": "Copy the message body",
+    "chatViewCopyCodeAction": "Copy code",
+    "chatViewCopyCoordinatesAction": "Copy coordinates",
     "chatViewCopyFileUrlAction": "Copy file URL",
+    "chatViewCopyFilenameTooltip": "Copy filename",
+    "chatViewCopyFormattedTextAction": "Copy formatted text",
+    "chatViewCopyFormattedTextTooltip": "Copies the formatted text",
+    "chatViewCopyGeoUriAction": "Copy geo URI",
+    "chatViewCopyGeoUriTooltip": "Copy the geo link",
     "chatViewCopyIdTooltip": "Copy ID",
+    "chatViewCopyImageUrlAction": "Copy image URL",
+    "chatViewCopyJsonAction": "Copy JSON",
+    "chatViewCopyJsonTooltip": "Copy the raw event JSON",
     "chatViewCopyLinkTooltip": "Copy link",
+    "chatViewCopyLocationLabelAction": "Copy location label",
+    "chatViewCopyLocationUrlAction": "Copy location URL",
+    "chatViewCopyLocationUrlTooltip": "Copy the map link",
+    "chatViewCopyMentionTooltip": "Copy a mention of the sender",
+    "chatViewCopyMessageIdAction": "Copy message ID",
+    "chatViewCopyMessageLinkTooltip": "Copy a link to this message",
+    "chatViewCopyMessageLinkTooltip2": "Copy link to this message",
     "chatViewCopyMessageTooltip": "Copy message",
+    "chatViewCopyMimeTypeAction": "Copy MIME type",
     "chatViewCopyMyUserIdTooltip": "Copy my user ID",
+    "chatViewCopyPermalinkTooltip": "Copy permalink",
+    "chatViewCopyPlainTextTooltip": "Copy plain text",
+    "chatViewCopyQuotedTextTooltip": "Copy quoted text",
+    "chatViewCopyReplyAction": "Copy reply",
+    "chatViewCopyReplyTooltip": "Copies this message as a quoted reply — paste it into the composer to answer",
     "chatViewCopyRoomAliasItem": "Copy room alias",
     "chatViewCopyRoomIdTooltip2": "Copy the room ID",
     "chatViewCopyRoomMentionItem": "Copy room mention",
     "chatViewCopySelectedTextTooltip": "Copy selected text",
+    "chatViewCopySenderIdAction": "Copy sender ID",
+    "chatViewCopySenderIdTooltip": "Copy the sender's Matrix ID",
     "chatViewCopySenderMentionTooltip": "Copy sender mention",
+    "chatViewCopySenderNameAction": "Copy sender name",
+    "chatViewCopySenderNameTooltip": "Copy the sender's display name",
+    "chatViewCopySenderServerAction": "Copy sender server",
     "chatViewCopySenderTooltip": "Copy sender",
+    "chatViewCopyStickerAltAction": "Copy sticker alt",
+    "chatViewCopyStickerUrlAction": "Copy sticker URL",
+    "chatViewCopyStickerUrlTooltip": "Copy the sticker image URL",
+    "chatViewCopyTextAction": "Copy text",
+    "chatViewCopyTimestampAction": "Copy timestamp",
     "chatViewCopyTopic": "Copy topic",
+    "chatViewCopyVideoUrlAction": "Copy video URL",
     "chatViewCouldNotExportContact": "Could not export this contact",
     "chatViewCouldNotOpenJitsi": "Could not open Jitsi",
     "chatViewCreatePollTitle": "Create poll",
@@ -1159,6 +1337,7 @@
     "chatViewCustomStateEventSent": "Custom state event sent",
     "chatViewCustomStateEventTooltip": "Advanced: send a custom Matrix state event to this room",
     "chatViewDeleteMessageTitle": "Delete message?",
+    "chatViewDeleteMessageTooltip": "Delete this message — this cannot be undone",
     "chatViewDeleteMessagesTitle": "{count, plural, =1{Delete 1 message?} other{Delete {count} messages?}}",
     "@chatViewDeleteMessagesTitle": {
         "placeholders": {
@@ -1168,17 +1347,28 @@
         }
     },
     "chatViewDeleteSelectedTooltip": "Delete selected messages",
+    "chatViewDeliveredExplanationNote": "Matrix has no separate \"delivered\" state beyond the homeserver accepting the message (Sent, above) — only public read receipts are shown here.",
+    "chatViewDeliveredLabel": "Delivered",
+    "chatViewDeselectMessageTooltip": "Deselect this message",
     "chatViewDirectChat": "Direct chat",
     "chatViewDirectMessage": "Direct message",
     "chatViewDontSendReadReceiptsItem": "Don't send read receipts",
+    "chatViewDoubleTapToReactHint": "Double-tap to react",
+    "chatViewDownloadVideoAction": "Download video",
+    "chatViewDownloadVideoTooltip": "Downloads and saves the video to your device — the saved path is shown in the confirmation",
     "chatViewDraftCopied": "Draft copied",
     "chatViewDraftKeptTooltip": "Your draft is kept",
     "chatViewDuration15Min": "15 minutes",
     "chatViewDuration1Hour": "1 hour",
     "chatViewDuration8Hours": "8 hours",
+    "chatViewDurationTooltip": "Duration",
     "chatViewDurationUntilStop": "Until I stop",
+    "chatViewEditCaptionAction": "Edit caption",
+    "chatViewEditedTag": "edited",
     "chatViewEditingCaption": "Editing caption",
     "chatViewEditingLabel": "Editing",
+    "chatViewEmojiOnlyMessageTooltip": "Emoji-only message",
+    "chatViewEmoteMessageTooltip": "Emote message (/me)",
     "chatViewEmptyRoomShapeGroup": "This room has {count, plural, =1{1 member} other{{count} members}}",
     "@chatViewEmptyRoomShapeGroup": {
         "placeholders": {
@@ -1198,9 +1388,12 @@
             }
         }
     },
+    "chatViewEncryptedTooltip": "This message is encrypted end-to-end",
     "chatViewEnterToSendHint": "· Enter to send",
+    "chatViewEqualizerAnimationTooltip": "Equalizer animation",
     "chatViewEventCopied": "Event copied",
     "chatViewEventIdCopied": "Event ID copied",
+    "chatViewEventSourceLabel": "Event source",
     "chatViewEventTypeLabel": "Event type",
     "chatViewEventTypeRequired": "Event type is required",
     "chatViewExitSelectionLabel": "Exit selection",
@@ -1218,6 +1411,10 @@
             }
         }
     },
+    "chatViewFileSizeTooltip": "File size",
+    "chatViewFileTypeTooltip": "File type",
+    "chatViewFileUrlCopied": "File URL copied",
+    "chatViewFilenameCopiedMessage": "Filename copied",
     "chatViewFilesCount": "{count, plural, =1{1 file} other{{count} files}}",
     "@chatViewFilesCount": {
         "placeholders": {
@@ -1226,7 +1423,8 @@
             }
         }
     },
-    "chatViewFileUrlCopied": "File URL copied",
+    "chatViewFormattedMessageTooltip": "Formatted message — long-press to copy",
+    "chatViewFormattedTextCopiedMessage": "Formatted text copied",
     "chatViewForwardMessageBody": "Send this message to \"{name}\"?",
     "@chatViewForwardMessageBody": {
         "placeholders": {
@@ -1246,6 +1444,8 @@
     },
     "chatViewForwardSelectedTooltip": "Forward selected",
     "chatViewForwardToTitle": "Forward to...",
+    "chatViewForwardTooltip": "Forward this message",
+    "chatViewForwardedLabel": "Forwarded",
     "chatViewForwardedMessagesCount": "{count, plural, =1{Forwarded 1 message} other{Forwarded {count} messages}}",
     "@chatViewForwardedMessagesCount": {
         "placeholders": {
@@ -1262,6 +1462,8 @@
             }
         }
     },
+    "chatViewForwardedTooltip": "This message was forwarded",
+    "chatViewGeoUriCopiedMessage": "Geo URI copied",
     "chatViewGoToNewRoom": "Go to new room",
     "chatViewGotIt": "Got it",
     "chatViewGroupCallDisclosure": "This opens a Jitsi Meet room at {domain} in your browser — share the room and everyone here can join.",
@@ -1272,6 +1474,7 @@
             }
         }
     },
+    "chatViewHidePreviewLabel": "Hide preview",
     "chatViewHideTimestampsItem": "Hide timestamps",
     "chatViewHistoryMatchesCount": "{count, plural, =1{1 more match in full history} other{{count} more matches in full history}}",
     "@chatViewHistoryMatchesCount": {
@@ -1281,6 +1484,8 @@
             }
         }
     },
+    "chatViewImageNoSource": "Image unavailable",
+    "chatViewImageUrlCopiedMessage": "Image URL copied",
     "chatViewInvalidJson": "Invalid JSON: {error}",
     "@chatViewInvalidJson": {
         "placeholders": {
@@ -1307,6 +1512,7 @@
         }
     },
     "chatViewJoiningEllipsis": "Joining…",
+    "chatViewJsonCopiedMessage": "JSON copied",
     "chatViewJumpFirstMessageOfDayTooltip": "Tap to jump to the first message of {day}",
     "@chatViewJumpFirstMessageOfDayTooltip": {
         "placeholders": {
@@ -1378,11 +1584,19 @@
     "chatViewLeftRoomRejoinToSendMessages": "You left this room — rejoin to send messages",
     "chatViewLeftRoomRejoinToSendTooltip": "You left this room — rejoin to send",
     "chatViewLeftRoomTooltip": "You left this room",
+    "chatViewLinkPreviewOffTooltip": "Link previews are off — tap to show this one",
+    "chatViewLiveLocationBadge": "LIVE LOCATION",
     "chatViewLiveLocationDisclosure": "This repeatedly shares your exact coordinates as regular messages in this room — visible to everyone here and stored on the homeserver — until you stop sharing or the duration ends. Opening a shared position later sends the coordinates to OpenStreetMap (a third-party service) to show the map.",
     "chatViewLoadEarlier": "Load earlier",
     "chatViewLoadMoreHistoryTooltip": "Load more history",
     "chatViewLoadingEarlier": "Loading earlier…",
+    "chatViewLocationCopiedMessage": "Location copied",
+    "chatViewLocationLabelCopiedMessage": "Location label copied",
+    "chatViewLocationUrlCopiedMessage": "Location URL copied",
+    "chatViewLongPressElsewhereHint": "Long-press elsewhere to select text",
+    "chatViewLongPressSaveImageLabel": "Long-press to save image",
     "chatViewLongitudeLabel": "Longitude",
+    "chatViewLoopTooltip": "Loop",
     "chatViewManage": "Manage",
     "chatViewManuallyMarkedUnreadTooltip": "Manually marked unread · tap to clear",
     "chatViewMarkAllReadTooltip": "Mark all as read",
@@ -1465,9 +1679,15 @@
         }
     },
     "chatViewMentionsSearchTooltip": "Search messages mentioning you",
+    "chatViewMentionsYouLabel": "mentions you",
+    "chatViewMentionsYouTooltip": "This message mentions you",
     "chatViewMessageBeingSentTooltip": "Your message is being sent",
     "chatViewMessageCopied": "Message copied",
+    "chatViewMessageIdCopiedMessage": "Message ID copied",
+    "chatViewMessageInfoTooltip": "When this message was sent and who has read it",
     "chatViewMessageLengthTooltip": "Message length",
+    "chatViewMessageOptionsTooltip": "Message options",
+    "chatViewMessageRemovedLabel": "Message removed",
     "chatViewMessageReported": "Message reported",
     "chatViewMessageSent": "Message sent",
     "chatViewMessageVeryLong": "Message is very long",
@@ -1504,6 +1724,8 @@
             }
         }
     },
+    "chatViewMimeTypeCopiedMessage": "MIME type copied",
+    "chatViewMoreReactionsTooltip": "More reactions",
     "chatViewMostActivePrefix": "Most active: {parts}",
     "@chatViewMostActivePrefix": {
         "placeholders": {
@@ -1536,6 +1758,7 @@
     "chatViewMutedLabel": "Muted — tap to unmute",
     "chatViewMutedTooltip": "Muted · tap to unmute (Ctrl+Shift+M)",
     "chatViewNewBadge": "New",
+    "chatViewNewMessageTooltip": "New message",
     "chatViewNewMessagesCount": "{count, plural, =1{1 new message} other{{count} new messages}}",
     "@chatViewNewMessagesCount": {
         "placeholders": {
@@ -1586,13 +1809,20 @@
     "chatViewNoOtherRoomsToForward": "No other rooms to forward to",
     "chatViewNoPermissionToDelete": "You may not have permission to delete this message",
     "chatViewNoPinnedMessages": "No pinned messages",
+    "chatViewNoReadReceiptsLabel": "No one has read this message yet.",
     "chatViewNoResults": "No results",
     "chatViewNoScheduledMessages": "No messages currently scheduled in this room.",
     "chatViewNoSyncActivityTooltip": "No sync activity — messages may not be delivered",
     "chatViewNormalSpacingItem": "Normal message spacing",
     "chatViewNotSentTapToRetry": "Not sent — tap to retry",
+    "chatViewNoticeMessageTooltip": "Automated notice message",
+    "chatViewOpenImageTooltip": "Open image",
+    "chatViewOpenInMapAppTooltip": "Open in a map app",
+    "chatViewOpenInMapsAppTooltip": "Open in maps app",
     "chatViewOpenJitsi": "Open Jitsi",
+    "chatViewOpenMapLabel": "Open map",
     "chatViewOpenRoomSettingsTooltip": "Open room settings",
+    "chatViewOpenThreadTooltip": "Open this message's thread",
     "chatViewOpenedNewestRoom": "Opened newest room: {name}",
     "@chatViewOpenedNewestRoom": {
         "placeholders": {
@@ -1612,7 +1842,11 @@
         }
     },
     "chatViewOrTryRoomDirectory": "Or try the room directory",
+    "chatViewOriginalMessageNotLoadedLabel": "Original message not loaded",
+    "chatViewOriginalMessageTooltip": "Original message",
+    "chatViewOriginalTimeTooltip": "Original time",
     "chatViewPeopleInRoomTooltip": "People in this room",
+    "chatViewPermalinkAction": "Permalink",
     "chatViewPermalinkCopied": "Permalink copied",
     "chatViewPhotosCount": "{count, plural, =1{1 photo} other{{count} photos}}",
     "@chatViewPhotosCount": {
@@ -1625,6 +1859,7 @@
     "chatViewPickFutureTime": "Pick a time in the future",
     "chatViewPinUnpinItem": "Pin/Unpin",
     "chatViewPinned": "Pinned",
+    "chatViewPinnedInRoomTooltip": "This message is pinned in the room",
     "chatViewPinnedMessagesCount": "{count, plural, =1{1 pinned message} other{{count} pinned messages}}",
     "@chatViewPinnedMessagesCount": {
         "placeholders": {
@@ -1639,8 +1874,26 @@
     "chatViewProfileItem": "Profile",
     "chatViewQuestionLabel": "Question",
     "chatViewQuestionRequired": "Question is required",
+    "chatViewQuickReactionsLabel": "Quick reactions",
+    "chatViewQuoteCopiedMessage": "Quote copied",
     "chatViewQuoteSelectedTooltip": "Quote selected",
     "chatViewQuoteSet": "Quote set",
+    "chatViewQuotedMediaTooltip": "Quoted media",
+    "chatViewQuotedTextCopiedMessage": "Quoted text copied",
+    "chatViewRawEventJsonTooltip": "Raw event JSON",
+    "chatViewReactAction": "React",
+    "chatViewReactPickerTooltip": "Opens the reaction picker — pick an emoji to add or remove a reaction",
+    "chatViewReactWithLabel": "React with {emoji}",
+    "@chatViewReactWithLabel": {
+        "type": "String",
+        "placeholders": {
+            "emoji": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewReactionCopiedMessage": "Reaction copied",
+    "chatViewReactionsChipsHintTooltip": "Tap a chip to toggle · double-tap the bubble to react",
     "chatViewReactionsCount": "{count, plural, =1{1 reaction} other{{count} reactions}}",
     "@chatViewReactionsCount": {
         "placeholders": {
@@ -1657,11 +1910,14 @@
             }
         }
     },
+    "chatViewReactionsListLabel": "Reactions",
     "chatViewReactionsTooltip": "Reactions across the loaded timeline · tap to jump to the most-reacted message",
+    "chatViewReadByLabel": "Read by",
     "chatViewReadReceiptsOff": "Read receipts off",
     "chatViewReadReceiptsOn": "Read receipts on",
     "chatViewReadUpToHereLabel": "You read up to here — jump to first unread",
     "chatViewReadUpToHereTooltip": "You read up to here",
+    "chatViewReadUpToTooltip": "You have read up to this message — messages above are already read",
     "chatViewRecordingStatus": "Recording · {label} · release the mic to send",
     "@chatViewRecordingStatus": {
         "placeholders": {
@@ -1671,6 +1927,7 @@
         }
     },
     "chatViewRecordingVoiceMessageTooltip": "Recording a voice message",
+    "chatViewRedactedTag": "(redacted)",
     "chatViewRefreshMessagesLabel": "Refresh messages",
     "chatViewRefreshMessagesTooltip": "Refresh messages (Ctrl+R)",
     "chatViewRejoinRoomTooltip": "Rejoin room",
@@ -1695,11 +1952,16 @@
         }
     },
     "chatViewReplyComposerTooltip": "Press Enter to send as reply · Press Esc to cancel reply",
+    "chatViewReplyCopiedMessage": "Reply copied",
+    "chatViewReplyPrivatelyTooltip": "Reply privately",
+    "chatViewReplyTapToJumpTooltip": "This message is a reply — tap to jump",
     "chatViewReplyingEllipsis": "Replying…",
     "chatViewReplyingToLabel": "Replying to",
     "chatViewReplyingToNewest": "Replying to newest message",
-    "chatViewReplyPrivatelyTooltip": "Reply privately",
+    "chatViewReportAction": "Report",
     "chatViewReportReasonHint": "Reason (optional)",
+    "chatViewReportTooltip": "Report this message to the server admins — abuse or spam gets flagged for review",
+    "chatViewRetrySendAction": "Retry send",
     "chatViewRoomAliasLabel": "Room alias: {alias} — tap to copy",
     "@chatViewRoomAliasLabel": {
         "placeholders": {
@@ -1758,6 +2020,10 @@
         }
     },
     "chatViewRoomUnmuted": "Room unmuted",
+    "chatViewSaveFileTooltip": "Downloads and saves the file to your device — the saved path is shown in the confirmation",
+    "chatViewSaveImageTooltip": "Save the image to disk",
+    "chatViewSaveStickerAction": "Save sticker",
+    "chatViewSaveStickerTooltip": "Save this sticker to your personal collection for quick reuse",
     "chatViewSaveToContacts": "Save to Contacts",
     "chatViewScheduleAt": "at {time}",
     "@chatViewScheduleAt": {
@@ -1811,6 +2077,7 @@
     "chatViewSearchCleared": "Search cleared",
     "chatViewSearchCtrlFTooltip": "Search (Ctrl+F)",
     "chatViewSearchHelperText": "In this chat · Ctrl+F · Esc to close",
+    "chatViewSearchMatchTooltip": "Search match",
     "chatViewSearchMessagesHint": "Search messages...",
     "chatViewSearchMessagesTooltip2": "Search messages",
     "chatViewSearchResultBadge": "Search result",
@@ -1836,7 +2103,10 @@
             }
         }
     },
+    "chatViewSelectMessageTooltip": "Select this message",
     "chatViewSelectMessagesTooltip": "Select messages",
+    "chatViewSelectToCopyTooltip": "Select to copy",
+    "chatViewSelectedLabel": "Selected",
     "chatViewSelectionTitle": "{count} selected · {room} · {total} total · {words} words",
     "@chatViewSelectionTitle": {
         "placeholders": {
@@ -1870,8 +2140,13 @@
         }
     },
     "chatViewSendOriginal": "Send original",
+    "chatViewSendStatusTooltip": "Send status",
+    "chatViewSenderIdCopiedMessage": "Sender ID copied",
+    "chatViewSenderNameCopiedMessage": "Sender name copied",
     "chatViewSendingDisabledOffline": "Sending disabled · offline",
     "chatViewSendingEllipsis": "Sending…",
+    "chatViewSendingLabel": "Sending...",
+    "chatViewSendingMessageTooltip": "Sending this message...",
     "chatViewSendsAt": "Sends {time}",
     "@chatViewSendsAt": {
         "placeholders": {
@@ -1880,6 +2155,8 @@
             }
         }
     },
+    "chatViewSentDeliveredTooltip": "Sent and delivered",
+    "chatViewServerCopiedMessage": "Server copied",
     "chatViewShareLiveLocationTitle": "Share live location for…",
     "chatViewShareLocationDisclosure": "This shares your exact coordinates once, as a regular message in this room — visible to everyone here and stored on the homeserver. Opening a shared location later sends the coordinates to OpenStreetMap (a third-party service) to show the map.",
     "chatViewSharingLiveLocationEnds": "Sharing your live location · ends {time}",
@@ -1902,6 +2179,7 @@
     "chatViewShortcutExportChat": "Export chat to a file",
     "chatViewShortcutFirstMessageToday": "Jump to first message today",
     "chatViewShortcutFirstUnread": "Jump to first unread",
+    "chatViewShortcutFocusComposer": "Focus message input",
     "chatViewShortcutItalic": "Italic (when composing)",
     "chatViewShortcutMarkRead": "Mark room read",
     "chatViewShortcutMarkUnread": "Mark room unread",
@@ -1931,20 +2209,32 @@
     "chatViewShortcutToggleSelection": "Toggle message selection",
     "chatViewShortcutUnderline": "Underline (when composing)",
     "chatViewShortcutsTitle": "Keyboard shortcuts",
-    "chatViewShowingCachedMessages": "Showing saved messages — couldn't reach the server",
+    "chatViewShowAllReactionsTooltip": "Show all reactions",
     "chatViewShowTimestampsItem": "Show timestamps",
     "chatViewShowUnencryptedWarningItem": "Show unencrypted warning",
+    "chatViewShowingCachedMessages": "Showing saved messages — couldn't reach the server",
+    "chatViewSkipBackTooltip": "Skip back 10 seconds",
+    "chatViewSkipForwardTooltip": "Skip forward 10 seconds",
     "chatViewSlashCommandsHint": "Slash commands: /me, /msg, /topic, /help…",
     "chatViewSlashCommandsTitle": "Slash Commands",
     "chatViewSomeone": "someone",
     "chatViewSpaceChatTooltip": "This is a space's own chat, not a member room",
     "chatViewSpacesTooltip": "Spaces",
     "chatViewStartGroupVideoCallTitle": "Start a group video call?",
+    "chatViewStartThreadAction": "Start a thread",
+    "chatViewStartThreadTooltip": "Start a Matrix thread from this message",
     "chatViewStartVideoCallMessage": "Start a video call with the room members?",
     "chatViewStartVideoCallTitle": "Start a video call?",
     "chatViewStartVoiceCallTitle": "Start a voice call in this room?",
     "chatViewStateKeyLabel": "State key (optional)",
+    "chatViewStickerAltCopiedMessage": "Sticker alt copied",
+    "chatViewStickerMessageTooltip": "Sticker message",
+    "chatViewStickerNameCopiedMessage": "Sticker name copied",
+    "chatViewStickerNameTapToCopyTooltip": "Sticker name — tap to copy",
+    "chatViewStickerTapToViewTooltip": "Sticker — tap to view",
+    "chatViewStickerUrlCopiedMessage": "Sticker URL copied",
     "chatViewSwipeBetweenRooms": "Swipe between rooms",
+    "chatViewSwipeToHideHint": "Swipe to hide",
     "chatViewSwitchedToRoom": "Switched to {name}",
     "@chatViewSwitchedToRoom": {
         "placeholders": {
@@ -1954,9 +2244,23 @@
         }
     },
     "chatViewSyncedJustNow": "Synced just now",
+    "chatViewTapReactionToToggleHint": "Tap a reaction to toggle",
+    "chatViewTapToCopyCoordinatesLabel": "Tap to copy coordinates",
+    "chatViewTapToCopyTooltip": "Tap to copy",
+    "chatViewTapToJumpIfLoadedTooltip": "Tap to jump if loaded",
+    "chatViewTapToJumpTooltip": "Tap to jump to the original message",
+    "chatViewTapToLoadImageLabel": "Tap to load image",
+    "chatViewTapToLoadLabel": "Tap to load",
+    "chatViewTapToLoadVideoPreviewLabel": "Tap to load video preview",
+    "chatViewTapToOpenLabel": "Tap to open",
+    "chatViewTapToRetrySendingTooltip": "Tap to retry sending",
     "chatViewTapToSelectHint": "Tap messages to select. Use the toolbar to act.",
+    "chatViewTapToSelectTextTooltip": "Tap to select text",
     "chatViewTapToViewFullTopic": "Tap to view the full topic",
+    "chatViewTextCopiedMessage": "Text copied",
+    "chatViewTimeLeftTooltip": "Time left",
     "chatViewTimeSinceNewestTooltip": "Time since the newest message",
+    "chatViewTimestampCopiedMessage": "Timestamp copied",
     "chatViewTimestampsAlwaysShown": "Timestamps always shown",
     "chatViewTimestampsHiddenUntilTapped": "Timestamps hidden until tapped",
     "chatViewTombstoneFallback": "This room has been replaced by a new room.",
@@ -1972,6 +2276,8 @@
     "chatViewTopSendersTooltip": "Top senders among the loaded messages · tap (or Ctrl+Shift+Y) to jump to the newest message from the most active sender",
     "chatViewTopicCopied": "Topic copied",
     "chatViewTopicUpdated": "Topic updated",
+    "chatViewTranslateAction": "Translate",
+    "chatViewTranslateFailedMessage": "Couldn't translate this message",
     "chatViewTryFewerWords": "Try fewer or different words.",
     "chatViewTypeMessageBelowHint": "Type a message below · Ctrl+F to search",
     "chatViewTypeMessageOrCommandHint": "Type a message, or / for commands",
@@ -2017,6 +2323,14 @@
                 "type": "String"
             }
         }
+    },
+    "chatViewUnableToDecrypt": "Unable to decrypt",
+    "@chatViewUnableToDecrypt": {
+        "description": "Shown in place of a message whose encryption key is not available on this device."
+    },
+    "chatViewUnableToDecryptDescription": "The encryption key for this message is not available on this device.",
+    "@chatViewUnableToDecryptDescription": {
+        "description": "Explains why the message could not be decrypted."
     },
     "chatViewUnbannedUser": "Unbanned {user}",
     "@chatViewUnbannedUser": {
@@ -2078,14 +2392,6 @@
     "chatViewUnreadMessagesBelowTooltip": "Unread messages below",
     "chatViewUnsupportedMessageType": "Unsupported message type",
     "chatViewUnsupportedMessageTypeDescription": "This message type is not supported yet.",
-    "chatViewUnableToDecrypt": "Unable to decrypt",
-    "@chatViewUnableToDecrypt": {
-        "description": "Shown in place of a message whose encryption key is not available on this device."
-    },
-    "chatViewUnableToDecryptDescription": "The encryption key for this message is not available on this device.",
-    "@chatViewUnableToDecryptDescription": {
-        "description": "Explains why the message could not be decrypted."
-    },
     "chatViewUploadingEllipsis": "Uploading…",
     "chatViewUploadingProgress": "Uploading… ({done}/{total})",
     "@chatViewUploadingProgress": {
@@ -2099,6 +2405,7 @@
         }
     },
     "chatViewUserCopied": "User copied",
+    "chatViewVideoUrlCopiedMessage": "Video URL copied",
     "chatViewVideosCount": "{count, plural, =1{1 video} other{{count} videos}}",
     "@chatViewVideosCount": {
         "placeholders": {
@@ -2107,11 +2414,22 @@
             }
         }
     },
+    "chatViewViewFullImageLabel": "View full image",
+    "chatViewViewMapTooltip": "View map",
     "chatViewViewPinnedMessagesTooltip": "View pinned messages (Ctrl+Shift+P)",
+    "chatViewViewProfileAction": "View profile",
     "chatViewViewSourceAction": "View source",
+    "chatViewViewSourceTooltip": "View source — shows the raw event JSON with the full body",
+    "chatViewViewThreadAction": "View thread ({count})",
+    "@chatViewViewThreadAction": {
+        "type": "String",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
     "chatViewVoiceNotSupported": "Voice recording not supported on this platform",
-    "cameraNotSupportedOnThisPlatform": "Camera not supported on this platform",
-    "cameraCaptureFailed": "Could not open the camera",
     "chatViewVoicesCount": "{count, plural, =1{1 voice} other{{count} voices}}",
     "@chatViewVoicesCount": {
         "placeholders": {
@@ -2120,17 +2438,11 @@
             }
         }
     },
+    "chatViewWaitingToSend": "Waiting to send…",
+    "chatViewWaitingToSendTooltip": "Waiting for a connection — will send automatically",
+    "chatViewYourMessageTooltip": "This is your message.",
     "chatWallpaperTitle": "Chat wallpaper",
     "chats": "Chats",
-    "chatViewTranslateFailedMessage": "Couldn't translate this message",
-    "chatListMarkAllReadPartialFailure": "Marked read locally, but {count} room(s) couldn't be updated on the server — they may show unread again",
-    "@chatListMarkAllReadPartialFailure": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
     "@chats": {
         "type": "String",
         "placeholders": {}
@@ -2172,8 +2484,6 @@
     },
     "clientWellKnownInformation": "Client-Well-Known Information:",
     "close": "Close",
-    "secretRevealAction": "Reveal",
-    "secretHideAction": "Hide",
     "@close": {
         "type": "String",
         "placeholders": {}
@@ -2692,14 +3002,6 @@
             }
         }
     },
-    "devicesVerificationActionFailedMessage": "Couldn't complete verification: {error}. This device is NOT verified yet — try again.",
-    "@devicesVerificationActionFailedMessage": {
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
     "devicesRenameTooltip": "Rename device",
     "devicesRenamedLabel": "{name} (renamed)",
     "@devicesRenamedLabel": {
@@ -2828,6 +3130,14 @@
         "placeholders": {
             "count": {
                 "type": "int"
+            }
+        }
+    },
+    "devicesVerificationActionFailedMessage": "Couldn't complete verification: {error}. This device is NOT verified yet — try again.",
+    "@devicesVerificationActionFailedMessage": {
+        "placeholders": {
+            "error": {
+                "type": "String"
             }
         }
     },
@@ -3204,6 +3514,7 @@
     "gallery": "Gallery",
     "generalNotificationSettings": "General notification settings",
     "generatingThumbnail": "Generating thumbnail",
+    "gif": "GIF",
     "globalChatId": "Global chat ID",
     "goToSpace": "Go to space: {space}",
     "@goToSpace": {
@@ -3554,7 +3865,6 @@
             }
         }
     },
-    "@@last_modified": "2021-08-14 12:38:37.885451",
     "learnMore": "Learn more",
     "leave": "Leave",
     "@leave": {
@@ -3596,7 +3906,7 @@
         "type": "String",
         "placeholders": {}
     },
-    "@@locale": "en",
+    "location": "Location",
     "locationDisabledNotice": "Location services are disabled. Please enable them to be able to share your location.",
     "@locationDisabledNotice": {
         "type": "String",
@@ -3644,6 +3954,7 @@
     "loginChooseSessionFile": "Choose session file",
     "loginCommonServersTooltip": "Common servers",
     "loginConfirmNewPasswordLabel": "Confirm new password",
+    "loginConnectionHttpsOnly": "Login is protected in transit only over https://.",
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Country",
     "loginCreateAccountButton": "Create account",
@@ -3661,16 +3972,16 @@
     "loginEnterHomeserverFirst": "Enter a homeserver on the login screen first",
     "loginEnterHomeserverUrl": "Enter homeserver URL",
     "loginEnterHomeserverUrlAndEmail": "Enter homeserver URL and email",
-    "loginErrorTimeout": "The homeserver took too long to answer. Check the address and try again.",
-    "loginErrorUnreachable": "Could not reach the homeserver. Check the address and your connection.",
-    "loginErrorWrongPassword": "Wrong password — please try again",
-    "loginErrorPermissionDenied": "You don't have permission to do that",
-    "loginErrorSessionExpired": "Session expired — please sign in again",
-    "loginErrorUnknown": "Something went wrong. Check the address and try again.",
     "loginEnterPassphrase": "Enter the passphrase",
     "loginEnterSmsCodeAboveRetry": "Enter the SMS verification code above and try again.",
     "loginEnterValidServerUrl": "Enter a valid server URL",
     "loginEnterYourEmail": "Enter your email",
+    "loginErrorPermissionDenied": "You don't have permission to do that",
+    "loginErrorSessionExpired": "Session expired — please sign in again",
+    "loginErrorTimeout": "The homeserver took too long to answer. Check the address and try again.",
+    "loginErrorUnknown": "Something went wrong. Check the address and try again.",
+    "loginErrorUnreachable": "Could not reach the homeserver. Check the address and your connection.",
+    "loginErrorWrongPassword": "Wrong password — please try again",
     "loginExploreDefaultServerTooltip": "Explore with a default server",
     "loginFillAccessTokenFields": "Fill in homeserver, user ID and access token",
     "loginFillAllFields": "Fill all fields",
@@ -4381,6 +4692,7 @@
     "pause": "Pause",
     "personalizeHowBareChatLooks": "Personalize how BareChat looks.",
     "personalizeYourLook": "Personalize your look",
+    "photos": "Photos & Videos",
     "pickAccentColorExplanation": "Pick an accent color for chat bubbles and highlights.",
     "pin": "Pin",
     "@pin": {
@@ -4938,7 +5250,6 @@
     "roomSettingsLocalTimelineCacheCleared": "Local timeline cache cleared",
     "roomSettingsMarkAsOneToOneChat": "Mark this room as a 1:1 chat",
     "roomSettingsMembersAreThePeople": "Members are the people in this room.",
-    "roomSettingsMembersUnavailableMessage": "Couldn't load the member list. This room may still have members — try again.",
     "roomSettingsMembersOpenList": "Members ({count}) — open member list",
     "@roomSettingsMembersOpenList": {
         "type": "String",
@@ -4949,6 +5260,7 @@
         }
     },
     "roomSettingsMembersSeeThisName": "Members see this name in their room list.",
+    "roomSettingsMembersUnavailableMessage": "Couldn't load the member list. This room may still have members — try again.",
     "roomSettingsMembershipKnocked": "knocked",
     "roomSettingsMembershipLabel": "Membership: {status}",
     "@roomSettingsMembershipLabel": {
@@ -5140,6 +5452,7 @@
     "searchMore": "Search more...",
     "searchOrEnterHomeserverAddress": "Search or enter homeserver address",
     "searchStickersHint": "Search stickers...",
+    "secretHideAction": "Hide",
     "security": "Security",
     "@security": {
         "type": "String",
@@ -5548,8 +5861,8 @@
     },
     "storeSecurlyOnThisDevice": "Store securely on this device",
     "storiesAreTurnedOff": "Stories are turned off",
-    "storiesBarYourStory": "Your story",
     "storiesBarAddYourStory": "Add your story",
+    "storiesBarYourStory": "Your story",
     "storyPosted": "Story posted",
     "storyVisibilityExplanation": "Only people you explicitly add here can see your story. Nobody is suggested automatically.",
     "strikeThrough": "Strikethrough",
@@ -5944,7 +6257,6 @@
     "userSettingsDisableAppLockConfirm": "Your PIN will be removed. You can set app lock up again anytime.",
     "userSettingsDisplayNameFetchFailed": "Could not load your current display name from the server — this field may be blank even if a name is set",
     "userSettingsDisplayNameFetchTimedOut": "The homeserver did not answer in time, so the name was not loaded — a name may be set. Try again in a moment.",
-    "userSettingsProfileLoadFailed": "Your profile could not be loaded. Check your connection and try again.",
     "userSettingsDisplayNameIsPublic": "Display name is public.",
     "userSettingsDisplayNameLabel": "Display Name",
     "userSettingsDisplayNamePublicInRooms": "Your display name is public in rooms.",
@@ -6000,6 +6312,7 @@
     "userSettingsPreferencesTooltip": "Preferences for this device",
     "userSettingsProfileFieldSaved": "Profile field saved",
     "userSettingsProfileInfoVisible": "Profile info is visible to others in your rooms.",
+    "userSettingsProfileLoadFailed": "Your profile could not be loaded. Check your connection and try again.",
     "userSettingsRemoveAvatar": "Remove avatar",
     "userSettingsRemoveAvatarConfirm": "Are you sure you want to remove your avatar?",
     "userSettingsRemoveField": "Remove field",
@@ -6343,259 +6656,5 @@
     "@yourPublicKey": {
         "type": "String",
         "placeholders": {}
-    },
-    "chatViewWaitingToSend": "Waiting to send…",
-    "chatViewWaitingToSendTooltip": "Waiting for a connection — will send automatically",
-    "chatViewYourMessageTooltip": "This is your message.",
-    "chatViewSenderIdCopiedMessage": "Sender ID copied",
-    "chatViewRedactedTag": "(redacted)",
-    "chatViewForwardedTooltip": "This message was forwarded",
-    "chatViewForwardedLabel": "Forwarded",
-    "chatViewStickerTapToViewTooltip": "Sticker — tap to view",
-    "chatViewImageNoSource": "Image unavailable",
-    "chatViewFileTypeTooltip": "File type",
-    "chatViewFilenameCopiedMessage": "Filename copied",
-    "chatViewFileSizeTooltip": "File size",
-    "chatViewDurationTooltip": "Duration",
-    "chatViewEmoteMessageTooltip": "Emote message (/me)",
-    "chatViewNoticeMessageTooltip": "Automated notice message",
-    "chatViewFormattedMessageTooltip": "Formatted message — long-press to copy",
-    "chatViewLiveLocationBadge": "LIVE LOCATION",
-    "chatViewSearchMatchTooltip": "Search match",
-    "chatViewCopyPlainTextTooltip": "Copy plain text",
-    "chatViewReactionsChipsHintTooltip": "Tap a chip to toggle · double-tap the bubble to react",
-    "chatViewReactionsListLabel": "Reactions",
-    "chatViewTapReactionToToggleHint": "Tap a reaction to toggle",
-    "chatViewDoubleTapToReactHint": "Double-tap to react",
-    "chatViewEncryptedTooltip": "This message is encrypted end-to-end",
-    "chatViewMentionsYouTooltip": "This message mentions you",
-    "chatViewMentionsYouLabel": "mentions you",
-    "chatViewPinnedInRoomTooltip": "This message is pinned in the room",
-    "chatViewSelectedLabel": "Selected",
-    "chatViewCopyMessageIdAction": "Copy message ID",
-    "chatViewMessageIdCopiedMessage": "Message ID copied",
-    "chatViewCopyPermalinkTooltip": "Copy permalink",
-    "chatViewEditedTag": "edited",
-    "chatViewSendStatusTooltip": "Send status",
-    "chatViewSendingMessageTooltip": "Sending this message...",
-    "chatViewSendingLabel": "Sending...",
-    "chatViewSentDeliveredTooltip": "Sent and delivered",
-    "chatViewDeliveredLabel": "Delivered",
-    "chatViewSwipeToHideHint": "Swipe to hide",
-    "chatViewTapToRetrySendingTooltip": "Tap to retry sending",
-    "chatViewTapToSelectTextTooltip": "Tap to select text",
-    "chatViewSelectToCopyTooltip": "Select to copy",
-    "chatViewNewMessageTooltip": "New message",
-    "chatViewMessageRemovedLabel": "Message removed",
-    "chatViewEmojiOnlyMessageTooltip": "Emoji-only message",
-    "chatViewReactionCopiedMessage": "Reaction copied",
-    "chatViewShowAllReactionsTooltip": "Show all reactions",
-    "chatViewStickerMessageTooltip": "Sticker message",
-    "chatViewStickerNameTapToCopyTooltip": "Sticker name — tap to copy",
-    "chatViewStickerNameCopiedMessage": "Sticker name copied",
-    "chatViewAudioFileTapToCopyNameTooltip": "Audio file — tap to copy name",
-    "chatViewAudioNameCopiedMessage": "Audio name copied",
-    "chatViewRetrySendAction": "Retry send",
-    "chatViewDeleteMessageTooltip": "Delete this message — this cannot be undone",
-    "chatViewLongPressElsewhereHint": "Long-press elsewhere to select text",
-    "chatViewQuickReactionsLabel": "Quick reactions",
-    "chatViewMoreReactionsTooltip": "More reactions",
-    "chatViewReactAction": "React",
-    "chatViewCopyReplyAction": "Copy reply",
-    "chatViewReplyCopiedMessage": "Reply copied",
-    "chatViewCopyMessageLinkTooltip": "Copy a link to this message",
-    "chatViewPermalinkAction": "Permalink",
-    "chatViewCopyTimestampAction": "Copy timestamp",
-    "chatViewTimestampCopiedMessage": "Timestamp copied",
-    "chatViewMessageInfoTooltip": "When this message was sent and who has read it",
-    "chatViewCopyTextAction": "Copy text",
-    "chatViewTextCopiedMessage": "Text copied",
-    "chatViewCopyFormattedTextTooltip": "Copies the formatted text",
-    "chatViewCopyFormattedTextAction": "Copy formatted text",
-    "chatViewFormattedTextCopiedMessage": "Formatted text copied",
-    "chatViewCopyAsPlainTextTooltip": "Copies the message as plain text",
-    "chatViewCopyAsPlainTextAction": "Copy as plain text",
-    "chatViewCopyBodyTooltip": "Copy the message body",
-    "chatViewCopyBodyAction": "Copy body",
-    "chatViewBodyCopiedMessage": "Body copied",
-    "chatViewCopyAsCodeTooltip": "Copies the body as a code block",
-    "chatViewCopyAsCodeAction": "Copy as code",
-    "chatViewCopyAsMarkdownAction": "Copy as markdown",
-    "chatViewCopiedAsMarkdownMessage": "Copied as markdown",
-    "chatViewCopyAsHtmlTooltip": "Copies as HTML",
-    "chatViewCopyAsHtmlAction": "Copy as HTML",
-    "chatViewCopiedAsHtmlMessage": "Copied as HTML",
-    "chatViewCopyJsonTooltip": "Copy the raw event JSON",
-    "chatViewCopyJsonAction": "Copy JSON",
-    "chatViewJsonCopiedMessage": "JSON copied",
-    "chatViewCopyImageUrlAction": "Copy image URL",
-    "chatViewImageUrlCopiedMessage": "Image URL copied",
-    "chatViewCopyAltTextTooltip": "Copy the image description",
-    "chatViewCopyAltTextAction": "Copy alt text",
-    "chatViewAltTextCopiedMessage": "Alt text copied",
-    "chatViewCopyStickerUrlTooltip": "Copy the sticker image URL",
-    "chatViewCopyStickerUrlAction": "Copy sticker URL",
-    "chatViewStickerUrlCopiedMessage": "Sticker URL copied",
-    "chatViewSaveStickerTooltip": "Save this sticker to your personal collection for quick reuse",
-    "chatViewSaveStickerAction": "Save sticker",
-    "chatViewCopyStickerAltAction": "Copy sticker alt",
-    "chatViewStickerAltCopiedMessage": "Sticker alt copied",
-    "chatViewCopyAudioUrlAction": "Copy audio URL",
-    "chatViewAudioUrlCopiedMessage": "Audio URL copied",
-    "chatViewCopyVideoUrlAction": "Copy video URL",
-    "chatViewVideoUrlCopiedMessage": "Video URL copied",
-    "chatViewDownloadVideoTooltip": "Downloads and saves the video to your device — the saved path is shown in the confirmation",
-    "chatViewDownloadVideoAction": "Download video",
-    "chatViewCopyGeoUriTooltip": "Copy the geo link",
-    "chatViewCopyGeoUriAction": "Copy geo URI",
-    "chatViewGeoUriCopiedMessage": "Geo URI copied",
-    "chatViewCopyCoordinatesAction": "Copy coordinates",
-    "chatViewCoordinatesCopiedMessage": "Coordinates copied",
-    "chatViewCopyLocationLabelAction": "Copy location label",
-    "chatViewLocationLabelCopiedMessage": "Location label copied",
-    "chatViewCopyLocationUrlTooltip": "Copy the map link",
-    "chatViewCopyLocationUrlAction": "Copy location URL",
-    "chatViewLocationUrlCopiedMessage": "Location URL copied",
-    "chatViewViewProfileAction": "View profile",
-    "chatViewCopyAsQuoteAction": "Copy as quote",
-    "chatViewQuoteCopiedMessage": "Quote copied",
-    "chatViewCopyMentionTooltip": "Copy a mention of the sender",
-    "chatViewCopySenderNameTooltip": "Copy the sender's display name",
-    "chatViewCopySenderNameAction": "Copy sender name",
-    "chatViewSenderNameCopiedMessage": "Sender name copied",
-    "chatViewCopySenderIdTooltip": "Copy the sender's Matrix ID",
-    "chatViewCopySenderIdAction": "Copy sender ID",
-    "chatViewCopySenderServerAction": "Copy sender server",
-    "chatViewServerCopiedMessage": "Server copied",
-    "chatViewTranslateAction": "Translate",
-    "chatViewReportTooltip": "Report this message to the server admins — abuse or spam gets flagged for review",
-    "chatViewReportAction": "Report",
-    "chatViewViewSourceTooltip": "View source — shows the raw event JSON with the full body",
-    "chatViewSaveFileTooltip": "Downloads and saves the file to your device — the saved path is shown in the confirmation",
-    "chatViewCopyMimeTypeAction": "Copy MIME type",
-    "chatViewMimeTypeCopiedMessage": "MIME type copied",
-    "chatViewForwardTooltip": "Forward this message",
-    "chatViewRawEventJsonTooltip": "Raw event JSON",
-    "chatViewEventSourceLabel": "Event source",
-    "chatViewOriginalMessageNotLoadedLabel": "Original message not loaded",
-    "chatViewTapToLoadLabel": "Tap to load",
-    "chatViewTapToJumpIfLoadedTooltip": "Tap to jump if loaded",
-    "chatViewTapToJumpTooltip": "Tap to jump to the original message",
-    "chatViewReplyTapToJumpTooltip": "This message is a reply — tap to jump",
-    "chatViewOriginalTimeTooltip": "Original time",
-    "chatViewOpenImageTooltip": "Open image",
-    "chatViewQuotedMediaTooltip": "Quoted media",
-    "chatViewOriginalMessageTooltip": "Original message",
-    "chatViewQuotedTextCopiedMessage": "Quoted text copied",
-    "chatViewReadByLabel": "Read by",
-    "chatViewNoReadReceiptsLabel": "No one has read this message yet.",
-    "chatViewDeliveredExplanationNote": "Matrix has no separate \"delivered\" state beyond the homeserver accepting the message (Sent, above) — only public read receipts are shown here.",
-    "chatViewSelectMessageTooltip": "Select this message",
-    "chatViewDeselectMessageTooltip": "Deselect this message",
-    "chatViewMessageOptionsTooltip": "Message options",
-    "chatViewLongPressSaveImageLabel": "Long-press to save image",
-    "chatViewCodeCopiedMessage": "Code copied",
-    "chatViewCopyCodeAction": "Copy code",
-    "chatViewAudioLoadFailedLabel": "Could not load audio",
-    "chatViewCheckConnectionLabel": "Check your connection",
-    "chatViewSkipBackTooltip": "Skip back 10 seconds",
-    "chatViewSkipForwardTooltip": "Skip forward 10 seconds",
-    "chatViewLoopTooltip": "Loop",
-    "chatViewEqualizerAnimationTooltip": "Equalizer animation",
-    "chatViewTimeLeftTooltip": "Time left",
-    "chatViewViewMapTooltip": "View map",
-    "chatViewTapToCopyTooltip": "Tap to copy",
-    "chatViewOpenInMapAppTooltip": "Open in a map app",
-    "chatViewOpenMapLabel": "Open map",
-    "chatViewOpenInMapsAppTooltip": "Open in maps app",
-    "chatViewLocationCopiedMessage": "Location copied",
-    "chatViewTapToOpenLabel": "Tap to open",
-    "chatViewTapToCopyCoordinatesLabel": "Tap to copy coordinates",
-    "chatViewTapToLoadImageLabel": "Tap to load image",
-    "chatViewSaveImageTooltip": "Save the image to disk",
-    "chatViewViewFullImageLabel": "View full image",
-    "chatViewTapToLoadVideoPreviewLabel": "Tap to load video preview",
-    "chatViewReadUpToTooltip": "You have read up to this message — messages above are already read",
-    "chatViewLinkPreviewOffTooltip": "Link previews are off — tap to show this one",
-    "chatViewHidePreviewLabel": "Hide preview",
-    "chatViewReactPickerTooltip": "Opens the reaction picker — pick an emoji to add or remove a reaction",
-    "chatViewSelectMessagesAction": "Select messages",
-    "chatViewCopyReplyTooltip": "Copies this message as a quoted reply — paste it into the composer to answer",
-    "chatListRefreshTooltip": "Refresh",
-    "chatListMarkAllReadTooltip": "Mark all read",
-    "chatListSwitchAccountTooltip": "Switch account",
-    "chatListInvitesTooltip": "Invites",
-    "chatListFilterAll": "All",
-    "chatListFilterUnread": "Unread",
-    "chatListFilterInvites": "Invites",
-    "chatListFilterSpaces": "Spaces",
-    "chatListFilterDirect": "Direct",
-    "chatListFilterGroups": "Groups",
-    "chatListFilterMentions": "Mentions",
-    "chatListFilterAllTotal": "All ({total} total)",
-    "@chatListFilterAllTotal": {
-        "placeholders": {
-            "total": {
-                "type": "int"
-            }
-        }
-    },
-    "chatListFilterAllTotalUnread": "All ({total} total · {unread} unread)",
-    "@chatListFilterAllTotalUnread": {
-        "placeholders": {
-            "total": {
-                "type": "int"
-            },
-            "unread": {
-                "type": "int"
-            }
-        }
-    },
-    "chatListCannotJoinDirectlyTitle": "Cannot join directly",
-    "chatListCannotJoinDirectlySnackbar": "Cannot join directly: {error}",
-    "@chatListCannotJoinDirectlySnackbar": {
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "chatListCannotJoinDirectlyMessage": "The room may require an invite or approval.\n\nError: {error}\n\nRequest to join instead?",
-    "@chatListCannotJoinDirectlyMessage": {
-        "placeholders": {
-            "error": {
-                "type": "String"
-            }
-        }
-    },
-    "chatListRequestToJoin": "Request to join",
-    "chatListScrollToTopTooltip": "Scroll to top",
-    "chatInputEmojiStickersTooltip": "Emoji and stickers",
-    "chatInputStickersTooltip": "Stickers",
-    "chatInputAttachFileTooltip": "Attach a file",
-    "chatInputRecordingReleaseTooltip": "Recording — release to send",
-    "chatInputHoldRecordTooltip": "Hold to record a voice message",
-    "chatInputRecordVoiceTooltip": "Record voice message",
-    "chatInputPasteImageTooltip": "Paste image from clipboard",
-    "chatInputScheduleSendTooltip": "Send later",
-    "chatInputSelfDestructOffTooltip": "Self-destruct timer (off)",
-    "chatInputSelfDestructOnTooltip": "Self-destruct: {duration}",
-    "@chatInputSelfDestructOnTooltip": {
-        "placeholders": {
-            "duration": {
-                "type": "String"
-            }
-        }
-    },
-    "chatInputStopRecordingTooltip": "Stop recording",
-    "chatInputFormatMenuTooltip": "Formatting",
-    "chatInputFormatBoldTooltip": "Bold",
-    "chatInputFormatItalicTooltip": "Italic",
-    "chatInputFormatQuoteTooltip": "Quote",
-    "chatInputFormatCodeTooltip": "Inline code",
-    "chatInputMessageHint": "Message...",
-    "chatInputAddCaptionHint": "Add a caption...",
-    "chatViewCopyFilenameTooltip": "Copy filename",
-    "chatViewCopyMessageLinkTooltip2": "Copy link to this message",
-    "chatViewCopyQuotedTextTooltip": "Copy quoted text"
+    }
 }

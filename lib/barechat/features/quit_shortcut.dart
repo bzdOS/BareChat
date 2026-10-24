@@ -35,8 +35,10 @@ class QuitShortcuts extends StatelessWidget {
     if (!PlatformInfos.isDesktop) return child;
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
-        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyQ): quitApp,
-        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyQ): quitApp,
+        LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyQ):
+            quitApp,
+        LogicalKeySet(LogicalKeyboardKey.meta, LogicalKeyboardKey.keyQ):
+            quitApp,
       },
       child: child,
     );

@@ -1,4 +1,4 @@
-platform :osx, '12.2'
+platform :osx, '14.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -31,6 +31,11 @@ target 'Runner' do
   use_modular_headers!
 
   flutter_install_all_macos_pods File.dirname(File.realpath(__FILE__))
+
+  # BareChat's own native core (native/barechat_core), built by the
+  # vendored cargokit tooling and carried into the app by the pod.
+  # See macos/barechat_core.podspec.
+  pod 'barechat_core', :path => File.dirname(File.realpath(__FILE__))
 end
 
 post_install do |installer|

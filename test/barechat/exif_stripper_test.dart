@@ -16,7 +16,7 @@ import 'package:image/image.dart' as img;
 void main() {
   group('ExifStripper', () {
     // covers: REQ-MEDIA-027
-  test('strips EXIF from JPEG', () async {
+    test('strips EXIF from JPEG', () async {
       // Craft minimal JPEG with EXIF APP1 marker
       final withExif = _jpegWithExif();
       final stripped = await ExifStripper.strip(withExif);
@@ -53,7 +53,12 @@ void main() {
     });
 
     test('returns 1 for non-JPEG data', () {
-      expect(ExifStripper.readOrientation(Uint8List.fromList([0x89, 0x50, 0x4E, 0x47])), 1);
+      expect(
+        ExifStripper.readOrientation(
+          Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]),
+        ),
+        1,
+      );
     });
 
     test('returns 1 when the APP1 segment has no real Exif/TIFF payload', () {
@@ -61,15 +66,21 @@ void main() {
     });
 
     for (final orientation in [1, 2, 3, 4, 5, 6, 7, 8]) {
-      test('reads orientation $orientation from a little-endian (Intel) TIFF header', () {
-        final jpeg = _jpegWithOrientation(orientation, bigEndian: false);
-        expect(ExifStripper.readOrientation(jpeg), orientation);
-      });
+      test(
+        'reads orientation $orientation from a little-endian (Intel) TIFF header',
+        () {
+          final jpeg = _jpegWithOrientation(orientation, bigEndian: false);
+          expect(ExifStripper.readOrientation(jpeg), orientation);
+        },
+      );
 
-      test('reads orientation $orientation from a big-endian (Motorola) TIFF header', () {
-        final jpeg = _jpegWithOrientation(orientation, bigEndian: true);
-        expect(ExifStripper.readOrientation(jpeg), orientation);
-      });
+      test(
+        'reads orientation $orientation from a big-endian (Motorola) TIFF header',
+        () {
+          final jpeg = _jpegWithOrientation(orientation, bigEndian: true);
+          expect(ExifStripper.readOrientation(jpeg), orientation);
+        },
+      );
     }
 
     test('is unaffected by an unrelated APP0/JFIF segment before APP1', () {
@@ -77,7 +88,21 @@ void main() {
       buf.add([0xFF, 0xD8]); // SOI
       // APP0/JFIF segment, deliberately not APP1, to make sure the walker
       // correctly skips over it via its length field on the way to APP1.
-      final jfif = Uint8List.fromList([0x4A, 0x46, 0x49, 0x46, 0x00, 1, 2, 0, 0, 0, 0, 0, 0]);
+      final jfif = Uint8List.fromList([
+        0x4A,
+        0x46,
+        0x49,
+        0x46,
+        0x00,
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+      ]);
       final jfifLen = jfif.length + 2;
       buf.add([0xFF, 0xE0, (jfifLen >> 8) & 0xFF, jfifLen & 0xFF]);
       buf.add(jfif);
@@ -108,74 +133,120 @@ void main() {
   //      file would also make the GPS tags disappear, and a weaker test
   //      that only checked step 2 would pass it by mistake).
   group('ExifStripper.strip (REQ-MEDIA-050): real GPS-tagged photo', () {
-    test('genuinely strips a real GPS IFD and leaves image pixels intact', () async {
-      final original = _jpegWithRealGps();
+    test(
+      'genuinely strips a real GPS IFD and leaves image pixels intact',
+      () async {
+        final original = _jpegWithRealGps();
 
-      // (1) Precondition: the fixture must really carry GPS tags, verified
-      // via `image`'s own independent EXIF decoder. If the fixture builder
-      // below were ever broken (e.g. someone "simplified" it to stop
-      // writing the GPS sub-IFD), every assertion in this block fails —
-      // there is no code path from an untagged fixture to a green test.
-      final beforeExif = img.decodeJpgExif(original);
-      expect(beforeExif, isNotNull, reason: 'fixture must carry an APP1/Exif segment at all');
-      expect(beforeExif!.gpsIfd.isEmpty, isFalse, reason: 'fixture must carry a real GPS sub-IFD');
-      for (final tagName in [
-        'GPSLatitudeRef',
-        'GPSLatitude',
-        'GPSLongitudeRef',
-        'GPSLongitude',
-      ]) {
-        expect(beforeExif.gpsIfd.containsKey(img.exifTagNameToID[tagName]!), isTrue,
-            reason: 'fixture must carry a real $tagName tag');
-      }
-      expect((beforeExif.gpsIfd[img.exifTagNameToID['GPSLatitudeRef']!] as img.IfdValueAscii).value,
-          'N');
-      expect((beforeExif.gpsIfd[img.exifTagNameToID['GPSLongitudeRef']!] as img.IfdValueAscii).value,
-          'W');
-      final latDeg = beforeExif.gpsIfd[img.exifTagNameToID['GPSLatitude']!]!.toDouble(0);
-      expect(latDeg, 37); // degrees component of 37°48'22.11"N
-
-      // Also confirm via the *original* image decode (not just the raw
-      // EXIF reader) that this is a real, valid, decodable photo before
-      // we touch it at all.
-      final beforeImage = img.decodeJpg(original);
-      expect(beforeImage, isNotNull);
-
-      // (2) strip() actually removes the GPS/location data.
-      final stripped = await ExifStripper.strip(original);
-      expect(stripped, isNotNull);
-      final afterExif = img.decodeJpgExif(stripped!);
-      expect(afterExif, isNull, reason: 'the whole APP1/Exif segment — GPS included — must be gone');
-
-      // (3) The stripped file is still a valid, decodable JPEG, and its
-      // pixels are bit-for-bit identical to the original — a stripper
-      // that corrupted the scan data would also make the GPS tags
-      // disappear (by mangling the file past what any decoder accepts),
-      // and would wrongly pass a test that only checked step 2.
-      final afterImage = img.decodeJpg(stripped);
-      expect(afterImage, isNotNull, reason: 'stripped file must still be a valid, decodable JPEG');
-      expect(afterImage!.width, beforeImage!.width);
-      expect(afterImage.height, beforeImage.height);
-      for (var y = 0; y < beforeImage.height; y++) {
-        for (var x = 0; x < beforeImage.width; x++) {
-          final before = beforeImage.getPixel(x, y);
-          final after = afterImage.getPixel(x, y);
-          expect(after.r, before.r, reason: 'pixel ($x,$y) red channel changed after stripping');
-          expect(after.g, before.g, reason: 'pixel ($x,$y) green channel changed after stripping');
-          expect(after.b, before.b, reason: 'pixel ($x,$y) blue channel changed after stripping');
+        // (1) Precondition: the fixture must really carry GPS tags, verified
+        // via `image`'s own independent EXIF decoder. If the fixture builder
+        // below were ever broken (e.g. someone "simplified" it to stop
+        // writing the GPS sub-IFD), every assertion in this block fails —
+        // there is no code path from an untagged fixture to a green test.
+        final beforeExif = img.decodeJpgExif(original);
+        expect(
+          beforeExif,
+          isNotNull,
+          reason: 'fixture must carry an APP1/Exif segment at all',
+        );
+        expect(
+          beforeExif!.gpsIfd.isEmpty,
+          isFalse,
+          reason: 'fixture must carry a real GPS sub-IFD',
+        );
+        for (final tagName in [
+          'GPSLatitudeRef',
+          'GPSLatitude',
+          'GPSLongitudeRef',
+          'GPSLongitude',
+        ]) {
+          expect(
+            beforeExif.gpsIfd.containsKey(img.exifTagNameToID[tagName]!),
+            isTrue,
+            reason: 'fixture must carry a real $tagName tag',
+          );
         }
-      }
-    });
+        expect(
+          (beforeExif.gpsIfd[img.exifTagNameToID['GPSLatitudeRef']!]
+                  as img.IfdValueAscii)
+              .value,
+          'N',
+        );
+        expect(
+          (beforeExif.gpsIfd[img.exifTagNameToID['GPSLongitudeRef']!]
+                  as img.IfdValueAscii)
+              .value,
+          'W',
+        );
+        final latDeg = beforeExif.gpsIfd[img.exifTagNameToID['GPSLatitude']!]!
+            .toDouble(0);
+        expect(latDeg, 37); // degrees component of 37°48'22.11"N
 
-    test('sanity check: a fixture built with no GPS data fails the presence assertion', () {
-      // Not part of the app's own test suite contract — this exists only
-      // to demonstrate, in-repo, that the precondition check above is not
-      // vacuous: an untagged fixture is provably rejected by it.
-      final untagged = img.encodeJpg(img.Image(width: 2, height: 2));
-      final exif = img.decodeJpgExif(untagged);
-      final hasGps = exif != null && !exif.gpsIfd.isEmpty;
-      expect(hasGps, isFalse);
-    });
+        // Also confirm via the *original* image decode (not just the raw
+        // EXIF reader) that this is a real, valid, decodable photo before
+        // we touch it at all.
+        final beforeImage = img.decodeJpg(original);
+        expect(beforeImage, isNotNull);
+
+        // (2) strip() actually removes the GPS/location data.
+        final stripped = await ExifStripper.strip(original);
+        expect(stripped, isNotNull);
+        final afterExif = img.decodeJpgExif(stripped!);
+        expect(
+          afterExif,
+          isNull,
+          reason: 'the whole APP1/Exif segment — GPS included — must be gone',
+        );
+
+        // (3) The stripped file is still a valid, decodable JPEG, and its
+        // pixels are bit-for-bit identical to the original — a stripper
+        // that corrupted the scan data would also make the GPS tags
+        // disappear (by mangling the file past what any decoder accepts),
+        // and would wrongly pass a test that only checked step 2.
+        final afterImage = img.decodeJpg(stripped);
+        expect(
+          afterImage,
+          isNotNull,
+          reason: 'stripped file must still be a valid, decodable JPEG',
+        );
+        expect(afterImage!.width, beforeImage!.width);
+        expect(afterImage.height, beforeImage.height);
+        for (var y = 0; y < beforeImage.height; y++) {
+          for (var x = 0; x < beforeImage.width; x++) {
+            final before = beforeImage.getPixel(x, y);
+            final after = afterImage.getPixel(x, y);
+            expect(
+              after.r,
+              before.r,
+              reason: 'pixel ($x,$y) red channel changed after stripping',
+            );
+            expect(
+              after.g,
+              before.g,
+              reason: 'pixel ($x,$y) green channel changed after stripping',
+            );
+            expect(
+              after.b,
+              before.b,
+              reason: 'pixel ($x,$y) blue channel changed after stripping',
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'sanity check: a fixture built with no GPS data fails the presence assertion',
+      () {
+        // Not part of the app's own test suite contract — this exists only
+        // to demonstrate, in-repo, that the precondition check above is not
+        // vacuous: an untagged fixture is provably rejected by it.
+        final untagged = img.encodeJpg(img.Image(width: 2, height: 2));
+        final exif = img.decodeJpgExif(untagged);
+        final hasGps = exif != null && !exif.gpsIfd.isEmpty;
+        expect(hasGps, isFalse);
+      },
+    );
   });
 }
 
@@ -192,10 +263,11 @@ Uint8List _jpegWithOrientation(int orientation, {required bool bigEndian}) {
 /// carrying just the Orientation tag (0x0112).
 Uint8List _exifSegmentBytes(int orientation, {required bool bigEndian}) {
   int u16(int v) => v & 0xFFFF;
-  List<int> b16(int v) => bigEndian ? [(v >> 8) & 0xFF, v & 0xFF] : [v & 0xFF, (v >> 8) & 0xFF];
-  List<int> b32(int v) =>
-      bigEndian ? [(v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]
-                : [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+  List<int> b16(int v) =>
+      bigEndian ? [(v >> 8) & 0xFF, v & 0xFF] : [v & 0xFF, (v >> 8) & 0xFF];
+  List<int> b32(int v) => bigEndian
+      ? [(v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF]
+      : [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
 
   final tiff = BytesBuilder();
   tiff.add(bigEndian ? [0x4D, 0x4D] : [0x49, 0x49]);
@@ -206,8 +278,11 @@ Uint8List _exifSegmentBytes(int orientation, {required bool bigEndian}) {
   tiff.add(b16(3)); // type: SHORT
   tiff.add(b32(1)); // count: 1
   // SHORT value lives in the first 2 bytes of the 4-byte value/offset slot.
-  tiff.add(bigEndian ? [(u16(orientation) >> 8) & 0xFF, u16(orientation) & 0xFF, 0, 0]
-                     : [u16(orientation) & 0xFF, (u16(orientation) >> 8) & 0xFF, 0, 0]);
+  tiff.add(
+    bigEndian
+        ? [(u16(orientation) >> 8) & 0xFF, u16(orientation) & 0xFF, 0, 0]
+        : [u16(orientation) & 0xFF, (u16(orientation) >> 8) & 0xFF, 0, 0],
+  );
   tiff.add(b32(0)); // next IFD offset
 
   final exif = BytesBuilder();
@@ -254,7 +329,13 @@ Uint8List _jpegWithRealGps() {
   final image = img.Image(width: 6, height: 6);
   for (var y = 0; y < image.height; y++) {
     for (var x = 0; x < image.width; x++) {
-      image.setPixelRgb(x, y, (x * 37) % 256, (y * 53) % 256, ((x + y) * 29) % 256);
+      image.setPixelRgb(
+        x,
+        y,
+        (x * 37) % 256,
+        (y * 53) % 256,
+        ((x + y) * 29) % 256,
+      );
     }
   }
 

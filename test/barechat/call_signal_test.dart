@@ -37,7 +37,12 @@ class _FakeBackend implements MatrixBackend {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-BCEvent _callEvent(String eventType, Map<String, dynamic> content, {String senderId = '@bob:localhost', int ts = 0}) {
+BCEvent _callEvent(
+  String eventType,
+  Map<String, dynamic> content, {
+  String senderId = '@bob:localhost',
+  int ts = 0,
+}) {
   return BCEvent(
     'evt_${content['call_id']}_$eventType',
     senderId: senderId,
@@ -80,40 +85,48 @@ void main() {
     expect(room.newEvents[1].eventType, 'm.room.message');
   });
 
-  test('BCRoom.fromJson defaults new_events to empty when absent (backward compatible)', () {
-    final room = BCRoom.fromJson({'id': '!room:localhost'});
-    expect(room.newEvents, isEmpty);
-  });
+  test(
+    'BCRoom.fromJson defaults new_events to empty when absent (backward compatible)',
+    () {
+      final room = BCRoom.fromJson({'id': '!room:localhost'});
+      expect(room.newEvents, isEmpty);
+    },
+  );
 
   // covers: REQ-SMALL-001
-  test('onCallSignal fires for an m.call.invite found in a room\'s newEvents', () async {
-    final room = BCRoom(
-      '!room:localhost',
-      newEvents: [
-        _callEvent('m.call.invite', {
-          'call_id': 'call_1',
-          'video': true,
-          'offer': {'type': 'offer', 'sdp': 'v=0'},
-        }, ts: 5000),
-      ],
-    );
-    final backend = _FakeBackend([BCSyncResult('batch1', rooms: [room])]);
-    final useCase = SyncUseCase(backend);
-    useCase.initNotifications();
+  test(
+    'onCallSignal fires for an m.call.invite found in a room\'s newEvents',
+    () async {
+      final room = BCRoom(
+        '!room:localhost',
+        newEvents: [
+          _callEvent('m.call.invite', {
+            'call_id': 'call_1',
+            'video': true,
+            'offer': {'type': 'offer', 'sdp': 'v=0'},
+          }, ts: 5000),
+        ],
+      );
+      final backend = _FakeBackend([
+        BCSyncResult('batch1', rooms: [room]),
+      ]);
+      final useCase = SyncUseCase(backend);
+      useCase.initNotifications();
 
-    final signal = useCase.onCallSignal.first;
-    useCase.start();
-    final result = await signal.timeout(const Duration(seconds: 3));
+      final signal = useCase.onCallSignal.first;
+      useCase.start();
+      final result = await signal.timeout(const Duration(seconds: 3));
 
-    expect(result.roomId, '!room:localhost');
-    expect(result.callId, 'call_1');
-    expect(result.type, 'invite');
-    expect(result.senderId, '@bob:localhost');
-    expect(result.originServerTs, 5000);
-    expect(result.content['video'], isTrue);
+      expect(result.roomId, '!room:localhost');
+      expect(result.callId, 'call_1');
+      expect(result.type, 'invite');
+      expect(result.senderId, '@bob:localhost');
+      expect(result.originServerTs, 5000);
+      expect(result.content['video'], isTrue);
 
-    useCase.stop();
-  });
+      useCase.stop();
+    },
+  );
 
   test('onCallSignal fires once per call event when several arrive in one poll '
       '(e.g. a burst of m.call.candidates) — this is exactly why new_events '
@@ -121,18 +134,29 @@ void main() {
     final room = BCRoom(
       '!room:localhost',
       newEvents: [
-        _callEvent('m.call.candidates', {'call_id': 'call_1', 'candidates': [
-          {'candidate': 'a', 'sdpMid': '0', 'sdpMLineIndex': 0},
-        ]}),
-        _callEvent('m.call.candidates', {'call_id': 'call_1', 'candidates': [
-          {'candidate': 'b', 'sdpMid': '0', 'sdpMLineIndex': 0},
-        ]}),
-        _callEvent('m.call.candidates', {'call_id': 'call_1', 'candidates': [
-          {'candidate': 'c', 'sdpMid': '0', 'sdpMLineIndex': 0},
-        ]}),
+        _callEvent('m.call.candidates', {
+          'call_id': 'call_1',
+          'candidates': [
+            {'candidate': 'a', 'sdpMid': '0', 'sdpMLineIndex': 0},
+          ],
+        }),
+        _callEvent('m.call.candidates', {
+          'call_id': 'call_1',
+          'candidates': [
+            {'candidate': 'b', 'sdpMid': '0', 'sdpMLineIndex': 0},
+          ],
+        }),
+        _callEvent('m.call.candidates', {
+          'call_id': 'call_1',
+          'candidates': [
+            {'candidate': 'c', 'sdpMid': '0', 'sdpMLineIndex': 0},
+          ],
+        }),
       ],
     );
-    final backend = _FakeBackend([BCSyncResult('batch1', rooms: [room])]);
+    final backend = _FakeBackend([
+      BCSyncResult('batch1', rooms: [room]),
+    ]);
     final useCase = SyncUseCase(backend);
     useCase.initNotifications();
 
@@ -145,52 +169,68 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(signals, hasLength(3));
-    expect(signals.map((s) => (s.content['candidates'] as List).single['candidate']),
-        ['a', 'b', 'c']);
-
-    await sub.cancel();
-    useCase.stop();
-  });
-
-  test('a plain chat message in newEvents does not produce a call signal', () async {
-    final room = BCRoom(
-      '!room:localhost',
-      newEvents: [_callEvent('m.room.message', {'body': 'hello'})],
+    expect(
+      signals.map((s) => (s.content['candidates'] as List).single['candidate']),
+      ['a', 'b', 'c'],
     );
-    final backend = _FakeBackend([BCSyncResult('batch1', rooms: [room])]);
-    final useCase = SyncUseCase(backend);
-    useCase.initNotifications();
-
-    final signals = <BCCallSignal>[];
-    final sub = useCase.onCallSignal.listen(signals.add);
-    useCase.start();
-    await useCase.onSync.first.timeout(const Duration(seconds: 3));
-    await Future<void>.delayed(Duration.zero);
-
-    expect(signals, isEmpty);
 
     await sub.cancel();
     useCase.stop();
   });
 
-  test('a call event with no call_id is ignored (malformed/unparseable)', () async {
-    final room = BCRoom(
-      '!room:localhost',
-      newEvents: [_callEvent('m.call.invite', {'version': '1'})],
-    );
-    final backend = _FakeBackend([BCSyncResult('batch1', rooms: [room])]);
-    final useCase = SyncUseCase(backend);
-    useCase.initNotifications();
+  test(
+    'a plain chat message in newEvents does not produce a call signal',
+    () async {
+      final room = BCRoom(
+        '!room:localhost',
+        newEvents: [
+          _callEvent('m.room.message', {'body': 'hello'}),
+        ],
+      );
+      final backend = _FakeBackend([
+        BCSyncResult('batch1', rooms: [room]),
+      ]);
+      final useCase = SyncUseCase(backend);
+      useCase.initNotifications();
 
-    final signals = <BCCallSignal>[];
-    final sub = useCase.onCallSignal.listen(signals.add);
-    useCase.start();
-    await useCase.onSync.first.timeout(const Duration(seconds: 3));
-    await Future<void>.delayed(Duration.zero);
+      final signals = <BCCallSignal>[];
+      final sub = useCase.onCallSignal.listen(signals.add);
+      useCase.start();
+      await useCase.onSync.first.timeout(const Duration(seconds: 3));
+      await Future<void>.delayed(Duration.zero);
 
-    expect(signals, isEmpty);
+      expect(signals, isEmpty);
 
-    await sub.cancel();
-    useCase.stop();
-  });
+      await sub.cancel();
+      useCase.stop();
+    },
+  );
+
+  test(
+    'a call event with no call_id is ignored (malformed/unparseable)',
+    () async {
+      final room = BCRoom(
+        '!room:localhost',
+        newEvents: [
+          _callEvent('m.call.invite', {'version': '1'}),
+        ],
+      );
+      final backend = _FakeBackend([
+        BCSyncResult('batch1', rooms: [room]),
+      ]);
+      final useCase = SyncUseCase(backend);
+      useCase.initNotifications();
+
+      final signals = <BCCallSignal>[];
+      final sub = useCase.onCallSignal.listen(signals.add);
+      useCase.start();
+      await useCase.onSync.first.timeout(const Duration(seconds: 3));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(signals, isEmpty);
+
+      await sub.cancel();
+      useCase.stop();
+    },
+  );
 }

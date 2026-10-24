@@ -6,18 +6,21 @@ import 'package:barechat/barechat/generated/import_pack.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('import pack machine follows happy path idle→picking→importing→done→idle', () {
-    final sm = ImportPackMachine();
-    expect(sm.state, ImportPackState.idle);
-    expect(sm.dispatch(ImportPackEvent.start), isTrue);
-    expect(sm.state, ImportPackState.picking);
-    expect(sm.dispatch(ImportPackEvent.picked), isTrue);
-    expect(sm.state, ImportPackState.importing);
-    expect(sm.dispatch(ImportPackEvent.succeeded), isTrue);
-    expect(sm.state, ImportPackState.done);
-    expect(sm.dispatch(ImportPackEvent.reset), isTrue);
-    expect(sm.state, ImportPackState.idle);
-  });
+  test(
+    'import pack machine follows happy path idle→picking→importing→done→idle',
+    () {
+      final sm = ImportPackMachine();
+      expect(sm.state, ImportPackState.idle);
+      expect(sm.dispatch(ImportPackEvent.start), isTrue);
+      expect(sm.state, ImportPackState.picking);
+      expect(sm.dispatch(ImportPackEvent.picked), isTrue);
+      expect(sm.state, ImportPackState.importing);
+      expect(sm.dispatch(ImportPackEvent.succeeded), isTrue);
+      expect(sm.state, ImportPackState.done);
+      expect(sm.dispatch(ImportPackEvent.reset), isTrue);
+      expect(sm.state, ImportPackState.idle);
+    },
+  );
 
   test('unknown transitions are rejected', () {
     final sm = ImportPackMachine();

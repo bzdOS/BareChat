@@ -28,7 +28,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class WindowTheme {
-  static const MethodChannel _channel = MethodChannel('im.barechat/window_theme');
+  static const MethodChannel _channel = MethodChannel(
+    'im.barechat/window_theme',
+  );
 
   /// Applies [mode] ('system' | 'light' | 'dark') to the native GTK window
   /// chrome. No-op on every platform other than Linux (no such channel is

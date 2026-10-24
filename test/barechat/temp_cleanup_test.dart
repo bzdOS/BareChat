@@ -19,39 +19,61 @@ void main() {
     });
 
     test('removes a stale bc_avatar_*.jpg file', () async {
-      final file = File('${tmp.path}/bc_avatar_12345.jpg')..writeAsStringSync('x');
-      file.setLastModifiedSync(DateTime.now().subtract(const Duration(days: 30)));
+      final file = File('${tmp.path}/bc_avatar_12345.jpg')
+        ..writeAsStringSync('x');
+      file.setLastModifiedSync(
+        DateTime.now().subtract(const Duration(days: 30)),
+      );
 
-      final removed = await TempCleanup.pruneNotificationAvatars(tmp, maxAge: const Duration(days: 7));
+      final removed = await TempCleanup.pruneNotificationAvatars(
+        tmp,
+        maxAge: const Duration(days: 7),
+      );
 
       expect(removed, 1);
       expect(file.existsSync(), isFalse);
     });
 
     test('leaves a fresh bc_avatar_*.jpg file alone', () async {
-      final file = File('${tmp.path}/bc_avatar_67890.jpg')..writeAsStringSync('x');
+      final file = File('${tmp.path}/bc_avatar_67890.jpg')
+        ..writeAsStringSync('x');
 
-      final removed = await TempCleanup.pruneNotificationAvatars(tmp, maxAge: const Duration(days: 7));
+      final removed = await TempCleanup.pruneNotificationAvatars(
+        tmp,
+        maxAge: const Duration(days: 7),
+      );
 
       expect(removed, 0);
       expect(file.existsSync(), isTrue);
     });
 
     test('does not touch unrelated files, even stale ones', () async {
-      final unrelated = File('${tmp.path}/some_other_file.jpg')..writeAsStringSync('x');
-      unrelated.setLastModifiedSync(DateTime.now().subtract(const Duration(days: 30)));
+      final unrelated = File('${tmp.path}/some_other_file.jpg')
+        ..writeAsStringSync('x');
+      unrelated.setLastModifiedSync(
+        DateTime.now().subtract(const Duration(days: 30)),
+      );
 
-      final removed = await TempCleanup.pruneNotificationAvatars(tmp, maxAge: const Duration(days: 7));
+      final removed = await TempCleanup.pruneNotificationAvatars(
+        tmp,
+        maxAge: const Duration(days: 7),
+      );
 
       expect(removed, 0);
       expect(unrelated.existsSync(), isTrue);
     });
 
     test('handles a negative room-id hash in the filename', () async {
-      final file = File('${tmp.path}/bc_avatar_-42.jpg')..writeAsStringSync('x');
-      file.setLastModifiedSync(DateTime.now().subtract(const Duration(days: 30)));
+      final file = File('${tmp.path}/bc_avatar_-42.jpg')
+        ..writeAsStringSync('x');
+      file.setLastModifiedSync(
+        DateTime.now().subtract(const Duration(days: 30)),
+      );
 
-      final removed = await TempCleanup.pruneNotificationAvatars(tmp, maxAge: const Duration(days: 7));
+      final removed = await TempCleanup.pruneNotificationAvatars(
+        tmp,
+        maxAge: const Duration(days: 7),
+      );
 
       expect(removed, 1);
       expect(file.existsSync(), isFalse);

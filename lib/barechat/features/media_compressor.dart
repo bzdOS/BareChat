@@ -18,7 +18,9 @@ class MediaCompressor {
   /// plugin would flatten it to a single static JPEG frame, which is not
   /// what "compress this image" should silently do.
   static bool isCompressible(String mimeType) =>
-      mimeType == 'image/jpeg' || mimeType == 'image/png' || mimeType == 'image/webp';
+      mimeType == 'image/jpeg' ||
+      mimeType == 'image/png' ||
+      mimeType == 'image/webp';
 
   /// Whichever of [original]/[recompressed] is smaller. A handful of small
   /// or already-optimized images come back larger after re-encoding, so the
@@ -30,10 +32,17 @@ class MediaCompressor {
   /// original/re-encoded bytes is smaller. Never throws: any platform or
   /// codec failure (including running where the plugin has no native
   /// implementation, e.g. Linux/Windows) falls back to the original bytes.
-  static Future<Uint8List> compress(Uint8List bytes, String mimeType, {int quality = 70}) async {
+  static Future<Uint8List> compress(
+    Uint8List bytes,
+    String mimeType, {
+    int quality = 70,
+  }) async {
     if (!isCompressible(mimeType)) return bytes;
     try {
-      final recompressed = await FlutterImageCompress.compressWithList(bytes, quality: quality);
+      final recompressed = await FlutterImageCompress.compressWithList(
+        bytes,
+        quality: quality,
+      );
       return pickSmaller(bytes, recompressed);
     } catch (_) {
       return bytes;

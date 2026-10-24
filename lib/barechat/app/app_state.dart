@@ -35,7 +35,8 @@ class ImportedStickerPack {
 
   Map<String, dynamic> toJson() => {'name': name, 'stickers': stickers};
 
-  factory ImportedStickerPack.fromJson(Map<String, dynamic> json) => ImportedStickerPack(
+  factory ImportedStickerPack.fromJson(Map<String, dynamic> json) =>
+      ImportedStickerPack(
         name: json['name'] as String? ?? '',
         stickers: ((json['stickers'] as List?) ?? const [])
             .map((s) => Map<String, String>.from(s as Map))
@@ -64,7 +65,8 @@ class AppState extends ChangeNotifier {
   /// at wiring time.
   PushUseCase get push => _push ??= PushUseCase(backend)
     ..resolveOtherAccountCredentials = AccountManager().credentialsForPush
-    ..wakeBackgroundAccountForPush = AccountManager().wakeBackgroundAccountForPush;
+    ..wakeBackgroundAccountForPush =
+        AccountManager().wakeBackgroundAccountForPush;
 
   /// REQ-CALL-001/002/003: real WebRTC call engine — single instance
   /// (enforced by [CallUseCase]'s own singleton factory too), so an
@@ -172,7 +174,10 @@ class AppState extends ChangeNotifier {
   Future<void> setAppLockBiometricEnabled(bool value) async {
     _appLockBiometricEnabled = value;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('app_lock_biometric_enabled', value);
+    (await SharedPreferences.getInstance()).setBool(
+      'app_lock_biometric_enabled',
+      value,
+    );
   }
 
   /// Muted rooms (roomId → muted).
@@ -199,7 +204,10 @@ class AppState extends ChangeNotifier {
   Future<void> setNotificationSound(String value) async {
     _notificationSound = value;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setString('notification_sound', value);
+    (await SharedPreferences.getInstance()).setString(
+      'notification_sound',
+      value,
+    );
   }
 
   /// "Do not show again" for the push-not-available dialog (#2320/#2374).
@@ -208,7 +216,10 @@ class AppState extends ChangeNotifier {
   Future<void> setPushUnavailableDialogDismissed(bool v) async {
     _pushUnavailableDialogDismissed = v;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('push_unavailable_dialog_dismissed', v);
+    (await SharedPreferences.getInstance()).setBool(
+      'push_unavailable_dialog_dismissed',
+      v,
+    );
   }
 
   /// REQ-PUSH-012: the room currently on screen (BCChatView mounted for it),
@@ -234,7 +245,12 @@ class AppState extends ChangeNotifier {
   /// silently check background messages for a mention of the WRONG
   /// (foreground) user. Defaults to the active [backend]'s userId, so any
   /// other/legacy caller keeps the exact previous behavior.
-  bool shouldNotify(String roomId, String? latestBody, String? latestSender, {String? myUserId}) {
+  bool shouldNotify(
+    String roomId,
+    String? latestBody,
+    String? latestSender, {
+    String? myUserId,
+  }) {
     if (isMuted(roomId)) return false;
     if (!isMentionsOnly(roomId)) return true;
     if (latestSender == null || latestBody == null) return false;
@@ -277,8 +293,13 @@ class AppState extends ChangeNotifier {
       _slashAliases[key] = expansion.trim();
     }
     notifyListeners();
-    final encoded = _slashAliases.entries.map((e) => '${e.key} ${e.value}').toList();
-    (await SharedPreferences.getInstance()).setStringList('slash_aliases', encoded);
+    final encoded = _slashAliases.entries
+        .map((e) => '${e.key} ${e.value}')
+        .toList();
+    (await SharedPreferences.getInstance()).setStringList(
+      'slash_aliases',
+      encoded,
+    );
   }
 
   Future<void> removeSlashAlias(String name) => setSlashAlias(name, '');
@@ -303,8 +324,13 @@ class AppState extends ChangeNotifier {
       _nicknames[userId] = nickname.trim();
     }
     notifyListeners();
-    final encoded = _nicknames.entries.map((e) => '${e.key} ${e.value}').toList();
-    (await SharedPreferences.getInstance()).setStringList('contact_nicknames', encoded);
+    final encoded = _nicknames.entries
+        .map((e) => '${e.key} ${e.value}')
+        .toList();
+    (await SharedPreferences.getInstance()).setStringList(
+      'contact_nicknames',
+      encoded,
+    );
   }
 
   bool _spacesSectionCollapsed = false;
@@ -347,7 +373,10 @@ class AppState extends ChangeNotifier {
   Future<void> setRoomListFilter(String value) async {
     _roomListFilter = value;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setString('room_list_filter', value);
+    (await SharedPreferences.getInstance()).setString(
+      'room_list_filter',
+      value,
+    );
   }
 
   /// REQ-ROOM-010: a one-shot, in-memory (never persisted) request for the
@@ -404,17 +433,22 @@ class AppState extends ChangeNotifier {
   /// personal, cross-session sticker state ([recentStickers]/
   /// [savedStickers] above).
   final List<ImportedStickerPack> _importedPacks = [];
-  List<ImportedStickerPack> get importedPacks => List.unmodifiable(_importedPacks);
+  List<ImportedStickerPack> get importedPacks =>
+      List.unmodifiable(_importedPacks);
 
   Future<void> _persistImportedPacks() async {
     final encoded = jsonEncode(_importedPacks.map((p) => p.toJson()).toList());
-    (await SharedPreferences.getInstance()).setString('imported_sticker_packs', encoded);
+    (await SharedPreferences.getInstance()).setString(
+      'imported_sticker_packs',
+      encoded,
+    );
   }
 
   /// Whether a pack with exactly this name already exists — the identity
   /// check the "Attempt to import a pack with a duplicate name" dialog
   /// (Replace/Skip All) needs before importing.
-  bool hasImportedPackNamed(String name) => _importedPacks.any((p) => p.name == name);
+  bool hasImportedPackNamed(String name) =>
+      _importedPacks.any((p) => p.name == name);
 
   /// Adds [pack], or — when [replaceIfExists] is true, the "Replace"
   /// branch of the duplicate-name dialog — overwrites the existing pack of
@@ -422,7 +456,10 @@ class AppState extends ChangeNotifier {
   /// to the end). A duplicate name with [replaceIfExists] false is a
   /// no-op safety net; the real "Skip All" behavior is the caller simply
   /// not calling this at all once the user picks Skip.
-  Future<void> addImportedPack(ImportedStickerPack pack, {bool replaceIfExists = false}) async {
+  Future<void> addImportedPack(
+    ImportedStickerPack pack, {
+    bool replaceIfExists = false,
+  }) async {
     final i = _importedPacks.indexWhere((p) => p.name == pack.name);
     if (i >= 0) {
       if (!replaceIfExists) return;
@@ -508,7 +545,9 @@ class AppState extends ChangeNotifier {
       try {
         final decoded = jsonDecode(importedPacksJson) as List;
         _importedPacks.addAll(
-          decoded.map((e) => ImportedStickerPack.fromJson(e as Map<String, dynamic>)),
+          decoded.map(
+            (e) => ImportedStickerPack.fromJson(e as Map<String, dynamic>),
+          ),
         );
       } catch (_) {
         // Corrupt/unrecognized JSON from a future format change — treat as
@@ -547,7 +586,8 @@ class AppState extends ChangeNotifier {
       }
     }
     _spacesSectionCollapsed = p.getBool('spaces_section_collapsed') ?? false;
-    _favouritesSectionCollapsed = p.getBool('favourites_section_collapsed') ?? false;
+    _favouritesSectionCollapsed =
+        p.getBool('favourites_section_collapsed') ?? false;
     _customOrder.addAll(p.getStringList('custom_room_order') ?? const []);
     _manualOrder = p.getBool('manual_order') ?? false;
     _roomListFilter = p.getString('room_list_filter') ?? 'all';
@@ -556,7 +596,8 @@ class AppState extends ChangeNotifier {
     _appLockEnabled = p.getBool('app_lock_enabled') ?? false;
     _appLockBiometricEnabled = p.getBool('app_lock_biometric_enabled') ?? false;
     _notificationSound = p.getString('notification_sound') ?? 'default';
-    _pushUnavailableDialogDismissed = p.getBool('push_unavailable_dialog_dismissed') ?? false;
+    _pushUnavailableDialogDismissed =
+        p.getBool('push_unavailable_dialog_dismissed') ?? false;
     for (final room in backend.rooms) {
       _muted[room.id] = p.getBool('muted_${room.id}') ?? false;
       _mentionsOnly[room.id] = p.getBool('mentions_only_${room.id}') ?? false;
@@ -608,7 +649,10 @@ class AppState extends ChangeNotifier {
   Future<void> setMentionsOnly(String roomId, bool enabled) async {
     _mentionsOnly[roomId] = enabled;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('mentions_only_$roomId', enabled);
+    (await SharedPreferences.getInstance()).setBool(
+      'mentions_only_$roomId',
+      enabled,
+    );
     if (enabled) unawaited(_syncNotificationMode(roomId, 'mentions'));
   }
 
@@ -624,9 +668,16 @@ class AppState extends ChangeNotifier {
       } else {
         BCRoom? room;
         for (final r in b.rooms) {
-          if (r.id == roomId) { room = r; break; }
+          if (r.id == roomId) {
+            room = r;
+            break;
+          }
         }
-        await b.unmuteRoom(roomId, room?.isEncrypted ?? false, room?.isDirectChat ?? false);
+        await b.unmuteRoom(
+          roomId,
+          room?.isEncrypted ?? false,
+          room?.isDirectChat ?? false,
+        );
       }
     } catch (_) {
       // server sync is best-effort; the local flag is already applied
@@ -724,14 +775,20 @@ class AppState extends ChangeNotifier {
       _unreadRooms.add(roomId);
     }
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('unread_rooms', _unreadRooms.toList());
+    (await SharedPreferences.getInstance()).setStringList(
+      'unread_rooms',
+      _unreadRooms.toList(),
+    );
   }
 
   /// Clear all manually marked-unread rooms (FC #541).
   Future<void> clearUnreadRooms() async {
     _unreadRooms.clear();
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('unread_rooms', _unreadRooms.toList());
+    (await SharedPreferences.getInstance()).setStringList(
+      'unread_rooms',
+      _unreadRooms.toList(),
+    );
   }
 
   /// Assign (or clear, with `folder == null`/empty) a room's folder
@@ -744,21 +801,32 @@ class AppState extends ChangeNotifier {
       _roomFolders[roomId] = folder.trim();
     }
     notifyListeners();
-    final encoded = _roomFolders.entries.map((e) => '${e.key} ${e.value}').toList();
-    (await SharedPreferences.getInstance()).setStringList('room_folders', encoded);
+    final encoded = _roomFolders.entries
+        .map((e) => '${e.key} ${e.value}')
+        .toList();
+    (await SharedPreferences.getInstance()).setStringList(
+      'room_folders',
+      encoded,
+    );
   }
 
   /// Collapse/expand the spaces section of the chat list (REQ-ROOM-022).
   Future<void> setSpacesSectionCollapsed(bool collapsed) async {
     _spacesSectionCollapsed = collapsed;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('spaces_section_collapsed', collapsed);
+    (await SharedPreferences.getInstance()).setBool(
+      'spaces_section_collapsed',
+      collapsed,
+    );
   }
 
   Future<void> setFavouritesSectionCollapsed(bool collapsed) async {
     _favouritesSectionCollapsed = collapsed;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setBool('favourites_section_collapsed', collapsed);
+    (await SharedPreferences.getInstance()).setBool(
+      'favourites_section_collapsed',
+      collapsed,
+    );
   }
 
   /// Persist a full manual room order (REQ-ROOM-003) — e.g. after a drag
@@ -769,7 +837,10 @@ class AppState extends ChangeNotifier {
       ..clear()
       ..addAll(order);
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('custom_room_order', _customOrder);
+    (await SharedPreferences.getInstance()).setStringList(
+      'custom_room_order',
+      _customOrder,
+    );
   }
 
   /// Record a sticker as recently used (dedup, cap at 24).
@@ -777,9 +848,13 @@ class AppState extends ChangeNotifier {
     _recentStickers
       ..remove(url)
       ..insert(0, url);
-    if (_recentStickers.length > 24) _recentStickers.removeRange(24, _recentStickers.length);
+    if (_recentStickers.length > 24)
+      _recentStickers.removeRange(24, _recentStickers.length);
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('recent_stickers', _recentStickers);
+    (await SharedPreferences.getInstance()).setStringList(
+      'recent_stickers',
+      _recentStickers,
+    );
   }
 
   Future<void> clearRecentStickers() async {
@@ -794,15 +869,22 @@ class AppState extends ChangeNotifier {
   Future<void> addSavedSticker(String url) async {
     if (url.isEmpty || _savedStickers.contains(url)) return;
     _savedStickers.insert(0, url);
-    if (_savedStickers.length > 200) _savedStickers.removeRange(200, _savedStickers.length);
+    if (_savedStickers.length > 200)
+      _savedStickers.removeRange(200, _savedStickers.length);
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('saved_stickers', _savedStickers);
+    (await SharedPreferences.getInstance()).setStringList(
+      'saved_stickers',
+      _savedStickers,
+    );
   }
 
   Future<void> removeSavedSticker(String url) async {
     if (!_savedStickers.remove(url)) return;
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('saved_stickers', _savedStickers);
+    (await SharedPreferences.getInstance()).setStringList(
+      'saved_stickers',
+      _savedStickers,
+    );
   }
 
   Future<void> clearSavedStickers() async {
@@ -819,9 +901,13 @@ class AppState extends ChangeNotifier {
     _recentEmoji
       ..remove(emoji)
       ..insert(0, emoji);
-    if (_recentEmoji.length > 36) _recentEmoji.removeRange(36, _recentEmoji.length);
+    if (_recentEmoji.length > 36)
+      _recentEmoji.removeRange(36, _recentEmoji.length);
     notifyListeners();
-    (await SharedPreferences.getInstance()).setStringList('recent_emoji', _recentEmoji);
+    (await SharedPreferences.getInstance()).setStringList(
+      'recent_emoji',
+      _recentEmoji,
+    );
   }
 
   Future<void> clearRecentEmoji() async {
@@ -862,8 +948,13 @@ class AppState extends ChangeNotifier {
   Future<void> recordReactionUsed(String emoji) async {
     _reactionFrequency[emoji] = (_reactionFrequency[emoji] ?? 0) + 1;
     notifyListeners();
-    final encoded = _reactionFrequency.entries.map((e) => '${e.key} ${e.value}').toList();
-    (await SharedPreferences.getInstance()).setStringList('reaction_frequency', encoded);
+    final encoded = _reactionFrequency.entries
+        .map((e) => '${e.key} ${e.value}')
+        .toList();
+    (await SharedPreferences.getInstance()).setStringList(
+      'reaction_frequency',
+      encoded,
+    );
   }
 
   Future<void> clearReactionFrequency() async {

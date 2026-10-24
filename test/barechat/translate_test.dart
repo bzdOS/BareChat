@@ -21,31 +21,43 @@ import 'package:http/testing.dart';
 void main() {
   group('Translator.translate', () {
     test('returns the server\'s translatedText on a 200 response', () async {
-      final client = MockClient((request) async => http.Response(
-            jsonEncode({'translatedText': 'Bonjour'}),
-            200,
-          ));
+      final client = MockClient(
+        (request) async =>
+            http.Response(jsonEncode({'translatedText': 'Bonjour'}), 200),
+      );
       final translator = Translator(client: client);
 
       expect(await translator.translate('Hello'), 'Bonjour');
     });
 
-    test('throws (never silently returns the input) on a non-200 response', () async {
-      final client = MockClient((request) async => http.Response('Service Unavailable', 503));
-      final translator = Translator(client: client);
+    test(
+      'throws (never silently returns the input) on a non-200 response',
+      () async {
+        final client = MockClient(
+          (request) async => http.Response('Service Unavailable', 503),
+        );
+        final translator = Translator(client: client);
 
-      await expectLater(translator.translate('Hello'), throwsA(anything));
-    });
+        await expectLater(translator.translate('Hello'), throwsA(anything));
+      },
+    );
 
-    test('throws (never silently returns the input) on a network error', () async {
-      final client = MockClient((request) async => throw Exception('connection reset'));
-      final translator = Translator(client: client);
+    test(
+      'throws (never silently returns the input) on a network error',
+      () async {
+        final client = MockClient(
+          (request) async => throw Exception('connection reset'),
+        );
+        final translator = Translator(client: client);
 
-      await expectLater(translator.translate('Hello'), throwsA(anything));
-    });
+        await expectLater(translator.translate('Hello'), throwsA(anything));
+      },
+    );
 
     test('throws on a malformed body with no translatedText field', () async {
-      final client = MockClient((request) async => http.Response(jsonEncode({'ok': true}), 200));
+      final client = MockClient(
+        (request) async => http.Response(jsonEncode({'ok': true}), 200),
+      );
       final translator = Translator(client: client);
 
       await expectLater(translator.translate('Hello'), throwsA(anything));

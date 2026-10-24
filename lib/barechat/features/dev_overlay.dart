@@ -37,7 +37,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-
 /// Name of the compile-time switch, as passed to `flutter build`:
 /// `--dart-define=barechat.devOverlay=false`.
 const String kDevOverlayDefine = 'barechat.devOverlay';
@@ -48,8 +47,10 @@ const String kDevOverlayDefine = 'barechat.devOverlay';
 /// `unset` and resolved in [allowedByDefault]. The default matters: treating it
 /// as true would put the overlay into a release build of any platform that
 /// uses this path.
-const String _rawDevOverlayDefine =
-    String.fromEnvironment(kDevOverlayDefine, defaultValue: 'unset');
+const String _rawDevOverlayDefine = String.fromEnvironment(
+  kDevOverlayDefine,
+  defaultValue: 'unset',
+);
 
 class DevOverlay {
   static const MethodChannel _channel = MethodChannel('im.barechat/security');
@@ -67,8 +68,9 @@ class DevOverlay {
   /// overlay off kept the ribbon on screen for the rest of the session: the
   /// value was right and nothing rebuilt. A listener is the whole difference
   /// between a value and a value the tree can hear change.
-  static final ValueNotifier<bool> _listenable =
-      ValueNotifier<bool>(allowedByDefault);
+  static final ValueNotifier<bool> _listenable = ValueNotifier<bool>(
+    allowedByDefault,
+  );
 
   /// The gate as a listenable, for the widgets that gate on it.
   static ValueListenable<bool> get listenable => _listenable;
@@ -116,8 +118,10 @@ class DevOverlay {
         // Whatever came back is written down, typed. The type is the whole
         // point: a value that is not a bool used to be dropped without a word,
         // and a dropped value is a switch that quietly did not switch.
-        debugPrint('DevOverlay: platform answered '
-            'devOverlayAllowed=${raw.runtimeType}:$raw -> $fromPlatform');
+        debugPrint(
+          'DevOverlay: platform answered '
+          'devOverlayAllowed=${raw.runtimeType}:$raw -> $fromPlatform',
+        );
 
         if (fromPlatform != null) {
           _allowed = fromPlatform;
@@ -130,18 +134,24 @@ class DevOverlay {
         // "no" look identical from the frame, and a capture that shows the
         // ribbon standing tells nobody which of the two happened. One line
         // here is what separates them in the next device measurement.
-        debugPrint('DevOverlay: platform did not answer (${e.code}), '
-            'using the compile-time default');
+        debugPrint(
+          'DevOverlay: platform did not answer (${e.code}), '
+          'using the compile-time default',
+        );
       } on MissingPluginException catch (e) {
-        debugPrint('DevOverlay: no platform implementation here (${e.message}), '
-            'using the compile-time default');
+        debugPrint(
+          'DevOverlay: no platform implementation here (${e.message}), '
+          'using the compile-time default',
+        );
       } on TimeoutException {
         // A platform that never answers is the other silence: the await sits
         // here forever and the switch stays wherever it was. A frame rendered
         // from that state looks exactly like a frame rendered from "off", so
         // the wait is bounded and the timeout says so.
-        debugPrint('DevOverlay: platform did not answer within '
-            '${_answerTimeout.inMilliseconds}ms, using the compile-time default');
+        debugPrint(
+          'DevOverlay: platform did not answer within '
+          '${_answerTimeout.inMilliseconds}ms, using the compile-time default',
+        );
       }
     }
     _allowed = allowedByDefault;

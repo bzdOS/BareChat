@@ -30,12 +30,16 @@ import 'package:flutter_test/flutter_test.dart';
 Widget _switchCopy(int accountCount) {
   return MaterialApp(
     home: Scaffold(
-      body: Column(children: [
-        Text(
-          'Switch between your $accountCount ${accountCount == 1 ? 'account' : 'accounts'} from the chat list (swap icon)',
-        ),
-        const Text('Switching accounts keeps every account signed in — no session is ended.'),
-      ]),
+      body: Column(
+        children: [
+          Text(
+            'Switch between your $accountCount ${accountCount == 1 ? 'account' : 'accounts'} from the chat list (swap icon)',
+          ),
+          const Text(
+            'Switching accounts keeps every account signed in — no session is ended.',
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -46,21 +50,26 @@ Widget _switchCopy(int accountCount) {
 Widget _accountButtons() {
   return const MaterialApp(
     home: Scaffold(
-      body: Column(children: [
-        // No Tooltip: 'Add another account' was a pure restatement of the
-        // visible 'Add Account' label.
-        OutlinedButton(onPressed: null, child: Text('Add Account')),
-        // No Tooltip: 'Sign out' was a pure restatement of the visible
-        // 'Logout' label.
-        OutlinedButton(onPressed: null, child: Text('Logout')),
-        // Tooltip KEPT: 'Permanently delete this account' adds real
-        // information ("permanently", "this account") the bare 'Delete
-        // account' label doesn't carry.
-        Tooltip(
-          message: 'Permanently delete this account',
-          child: OutlinedButton(onPressed: null, child: Text('Delete account')),
-        ),
-      ]),
+      body: Column(
+        children: [
+          // No Tooltip: 'Add another account' was a pure restatement of the
+          // visible 'Add Account' label.
+          OutlinedButton(onPressed: null, child: Text('Add Account')),
+          // No Tooltip: 'Sign out' was a pure restatement of the visible
+          // 'Logout' label.
+          OutlinedButton(onPressed: null, child: Text('Logout')),
+          // Tooltip KEPT: 'Permanently delete this account' adds real
+          // information ("permanently", "this account") the bare 'Delete
+          // account' label doesn't carry.
+          Tooltip(
+            message: 'Permanently delete this account',
+            child: OutlinedButton(
+              onPressed: null,
+              child: Text('Delete account'),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -70,10 +79,14 @@ Widget _accountButtons() {
 Widget _avatarCopy() {
   return const MaterialApp(
     home: Scaffold(
-      body: Column(children: [
-        Text('Tap the avatar to change it — shown beside your messages and in room member lists, max 96×96 px.'),
-        Text('Profile info is visible to others in your rooms.'),
-      ]),
+      body: Column(
+        children: [
+          Text(
+            'Tap the avatar to change it — shown beside your messages and in room member lists, max 96×96 px.',
+          ),
+          Text('Profile info is visible to others in your rooms.'),
+        ],
+      ),
     ),
   );
 }
@@ -83,7 +96,9 @@ Widget _avatarCopy() {
 Widget _syncCopy() {
   return const MaterialApp(
     home: Scaffold(
-      body: Text('Sync is automatic and keeps your rooms and chats updated across all devices; errors appear here.'),
+      body: Text(
+        'Sync is automatic and keeps your rooms and chats updated across all devices; errors appear here.',
+      ),
     ),
   );
 }
@@ -93,10 +108,14 @@ Widget _syncCopy() {
 Widget _logoutCopy() {
   return const MaterialApp(
     home: Scaffold(
-      body: Column(children: [
-        Text('Your password stays with your homeserver — not in this app.'),
-        Text('Signing out removes the account from this device and keeps your rooms synced — you can sign back in anytime.'),
-      ]),
+      body: Column(
+        children: [
+          Text('Your password stays with your homeserver — not in this app.'),
+          Text(
+            'Signing out removes the account from this device and keeps your rooms synced — you can sign back in anytime.',
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -108,7 +127,9 @@ void main() {
     testWidgets('singular: "1 account", not "1 account(s)"', (tester) async {
       await tester.pumpWidget(_switchCopy(1));
       expect(
-        find.text('Switch between your 1 account from the chat list (swap icon)'),
+        find.text(
+          'Switch between your 1 account from the chat list (swap icon)',
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('account(s)'), findsNothing);
@@ -117,104 +138,164 @@ void main() {
     testWidgets('plural: "2 accounts"', (tester) async {
       await tester.pumpWidget(_switchCopy(2));
       expect(
-        find.text('Switch between your 2 accounts from the chat list (swap icon)'),
+        find.text(
+          'Switch between your 2 accounts from the chat list (swap icon)',
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('account(s)'), findsNothing);
     });
 
-    testWidgets('"keeps every account signed in" is correct for any count, unlike the old hardcoded "both"',
-        (tester) async {
-      await tester.pumpWidget(_switchCopy(1));
-      expect(
-        find.text('Switching accounts keeps every account signed in — no session is ended.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining('keeps both signed in'), findsNothing);
-    });
+    testWidgets(
+      '"keeps every account signed in" is correct for any count, unlike the old hardcoded "both"',
+      (tester) async {
+        await tester.pumpWidget(_switchCopy(1));
+        expect(
+          find.text(
+            'Switching accounts keeps every account signed in — no session is ended.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.textContaining('keeps both signed in'), findsNothing);
+      },
+    );
   });
 
-  group('TASK 2: Tooltip duplication — removed where redundant, kept where informative', () {
-    testWidgets('Add Account has no restating tooltip', (tester) async {
-      await tester.pumpWidget(_accountButtons());
-      expect(find.text('Add Account'), findsOneWidget);
-      // No Tooltip widget anywhere above the label: 'Add another account'
-      // no longer exists as a second accessible name for this button.
-      expect(
-        find.ancestor(of: find.text('Add Account'), matching: find.byType(Tooltip)),
-        findsNothing,
-      );
-      expect(find.byTooltip('Add another account'), findsNothing);
-    });
+  group(
+    'TASK 2: Tooltip duplication — removed where redundant, kept where informative',
+    () {
+      testWidgets('Add Account has no restating tooltip', (tester) async {
+        await tester.pumpWidget(_accountButtons());
+        expect(find.text('Add Account'), findsOneWidget);
+        // No Tooltip widget anywhere above the label: 'Add another account'
+        // no longer exists as a second accessible name for this button.
+        expect(
+          find.ancestor(
+            of: find.text('Add Account'),
+            matching: find.byType(Tooltip),
+          ),
+          findsNothing,
+        );
+        expect(find.byTooltip('Add another account'), findsNothing);
+      });
 
-    testWidgets('Logout has no restating tooltip', (tester) async {
-      await tester.pumpWidget(_accountButtons());
-      expect(find.text('Logout'), findsOneWidget);
-      expect(
-        find.ancestor(of: find.text('Logout'), matching: find.byType(Tooltip)),
-        findsNothing,
-      );
-      expect(find.byTooltip('Sign out'), findsNothing);
-    });
+      testWidgets('Logout has no restating tooltip', (tester) async {
+        await tester.pumpWidget(_accountButtons());
+        expect(find.text('Logout'), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text('Logout'),
+            matching: find.byType(Tooltip),
+          ),
+          findsNothing,
+        );
+        expect(find.byTooltip('Sign out'), findsNothing);
+      });
 
-    testWidgets('Delete account KEEPS its informative tooltip', (tester) async {
-      await tester.pumpWidget(_accountButtons());
-      expect(find.text('Delete account'), findsOneWidget);
-      expect(
-        find.ancestor(of: find.text('Delete account'), matching: find.byType(Tooltip)),
-        findsOneWidget,
-      );
-      // find.byTooltip resolves by the Tooltip's own semantics contribution
-      // (RawTooltip attaches its message as SemanticsData.tooltip on the
-      // node it wraps — see raw_tooltip.dart's `Semantics(tooltip: ...)`),
-      // not merely by matching the Tooltip widget in the tree, so this is
-      // itself the accessibility-hint proof.
-      expect(find.byTooltip('Permanently delete this account'), findsOneWidget);
-    });
-  });
+      testWidgets('Delete account KEEPS its informative tooltip', (
+        tester,
+      ) async {
+        await tester.pumpWidget(_accountButtons());
+        expect(find.text('Delete account'), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text('Delete account'),
+            matching: find.byType(Tooltip),
+          ),
+          findsOneWidget,
+        );
+        // find.byTooltip resolves by the Tooltip's own semantics contribution
+        // (RawTooltip attaches its message as SemanticsData.tooltip on the
+        // node it wraps — see raw_tooltip.dart's `Semantics(tooltip: ...)`),
+        // not merely by matching the Tooltip widget in the tree, so this is
+        // itself the accessibility-hint proof.
+        expect(
+          find.byTooltip('Permanently delete this account'),
+          findsOneWidget,
+        );
+      });
+    },
+  );
 
   group('TASK 3: copy consolidation preserves every fact, drops repetition', () {
-    testWidgets('avatar block: consolidated copy renders, redundant restatements gone', (tester) async {
-      await tester.pumpWidget(_avatarCopy());
+    testWidgets(
+      'avatar block: consolidated copy renders, redundant restatements gone',
+      (tester) async {
+        await tester.pumpWidget(_avatarCopy());
 
-      expect(
-        find.text('Tap the avatar to change it — shown beside your messages and in room member lists, max 96×96 px.'),
-        findsOneWidget,
-      );
-      expect(find.text('Profile info is visible to others in your rooms.'), findsOneWidget);
+        expect(
+          find.text(
+            'Tap the avatar to change it — shown beside your messages and in room member lists, max 96×96 px.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Profile info is visible to others in your rooms.'),
+          findsOneWidget,
+        );
 
-      expect(find.text('Avatar shown to others.'), findsNothing);
-      expect(find.text('Your avatar appears in chats and room member lists.'), findsNothing);
-      expect(find.text('Your avatar is shown beside messages.'), findsNothing);
-      expect(find.text('Max display size: 96×96 px'), findsNothing);
-    });
+        expect(find.text('Avatar shown to others.'), findsNothing);
+        expect(
+          find.text('Your avatar appears in chats and room member lists.'),
+          findsNothing,
+        );
+        expect(
+          find.text('Your avatar is shown beside messages.'),
+          findsNothing,
+        );
+        expect(find.text('Max display size: 96×96 px'), findsNothing);
+      },
+    );
 
-    testWidgets('sync block: consolidated copy renders, redundant restatements gone', (tester) async {
-      await tester.pumpWidget(_syncCopy());
+    testWidgets(
+      'sync block: consolidated copy renders, redundant restatements gone',
+      (tester) async {
+        await tester.pumpWidget(_syncCopy());
 
-      expect(
-        find.text('Sync is automatic and keeps your rooms and chats updated across all devices; errors appear here.'),
-        findsOneWidget,
-      );
+        expect(
+          find.text(
+            'Sync is automatic and keeps your rooms and chats updated across all devices; errors appear here.',
+          ),
+          findsOneWidget,
+        );
 
-      expect(find.text('Sync keeps your rooms updated.'), findsNothing);
-      expect(find.text('Sync keeps your chats in order.'), findsNothing);
-      expect(find.text('Sync errors appear here.'), findsNothing);
-      expect(find.text('Sync is automatic.'), findsNothing);
-      expect(find.text('Session syncs all devices.'), findsNothing);
-    });
+        expect(find.text('Sync keeps your rooms updated.'), findsNothing);
+        expect(find.text('Sync keeps your chats in order.'), findsNothing);
+        expect(find.text('Sync errors appear here.'), findsNothing);
+        expect(find.text('Sync is automatic.'), findsNothing);
+        expect(find.text('Session syncs all devices.'), findsNothing);
+      },
+    );
 
-    testWidgets('logout block: consolidated copy renders, redundant restatements gone', (tester) async {
-      await tester.pumpWidget(_logoutCopy());
+    testWidgets(
+      'logout block: consolidated copy renders, redundant restatements gone',
+      (tester) async {
+        await tester.pumpWidget(_logoutCopy());
 
-      expect(find.text('Your password stays with your homeserver — not in this app.'), findsOneWidget);
-      expect(
-        find.text('Signing out removes the account from this device and keeps your rooms synced — you can sign back in anytime.'),
-        findsOneWidget,
-      );
+        expect(
+          find.text(
+            'Your password stays with your homeserver — not in this app.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Signing out removes the account from this device and keeps your rooms synced — you can sign back in anytime.',
+          ),
+          findsOneWidget,
+        );
 
-      expect(find.text('Signing out removes the account from this device.'), findsNothing);
-      expect(find.text('Logout keeps your rooms synced — you can sign back in anytime.'), findsNothing);
-    });
+        expect(
+          find.text('Signing out removes the account from this device.'),
+          findsNothing,
+        );
+        expect(
+          find.text(
+            'Logout keeps your rooms synced — you can sign back in anytime.',
+          ),
+          findsNothing,
+        );
+      },
+    );
   });
 }

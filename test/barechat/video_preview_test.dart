@@ -77,7 +77,10 @@ class _FakeVideoPlayerPlatform extends VideoPlayerPlatform {
   Stream<VideoEvent> videoEventsFor(int playerId) => _streams[playerId]!.stream;
 
   @override
-  Future<void> setPreventsDisplaySleepDuringVideoPlayback(int playerId, bool _) async {}
+  Future<void> setPreventsDisplaySleepDuringVideoPlayback(
+    int playerId,
+    bool _,
+  ) async {}
 
   @override
   Future<void> setLooping(int playerId, bool looping) async {}
@@ -121,8 +124,13 @@ void main() {
   /// test/barechat/chat_list_layout_lifecycle_test.dart already does for the
   /// same reason: exercising the identical code path a real OS-driven
   /// backgrounding/foregrounding uses, not a protected binding method.
-  Future<void> setLifecycleState(WidgetTester tester, AppLifecycleState state) async {
-    final byteData = const StringCodec().encodeMessage('AppLifecycleState.${state.name}');
+  Future<void> setLifecycleState(
+    WidgetTester tester,
+    AppLifecycleState state,
+  ) async {
+    final byteData = const StringCodec().encodeMessage(
+      'AppLifecycleState.${state.name}',
+    );
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       'flutter/lifecycle',
       byteData,
@@ -132,10 +140,14 @@ void main() {
 
   // covers: REQ-MEDIA-010
   // covers: REQ-PLAT-024
-  testWidgets('REQ-PLAT-024: leaving the video screen disposes the player', (tester) async {
+  testWidgets('REQ-PLAT-024: leaving the video screen disposes the player', (
+    tester,
+  ) async {
     final navigatorKey = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
-      MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
         navigatorKey: navigatorKey,
         home: const Center(child: Text('room')),
       ),
@@ -148,7 +160,8 @@ void main() {
 
     navigatorKey.currentState!.push(
       MaterialPageRoute(
-        builder: (_) => const BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+        builder: (_) =>
+            const BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
       ),
     );
     await tester.pumpAndSettle();
@@ -192,53 +205,58 @@ void main() {
   });
 
   // covers: REQ-PLAT-024
-  testWidgets('REQ-PLAT-024: backgrounding the app pauses an in-progress video', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
-    );
-    // Nonzero-duration pump up front: L10n's generated delegate uses
-    // deferred (`loadLibrary()`) per-locale imports, whose completion is
-    // timer-based — a bare first frame can leave `Localizations`
-    // resolving only some of its delegates before the first rebuild, so
-    // `L10n.of(context)` inside BCVideoPreview null-checks.
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'REQ-PLAT-024: backgrounding the app pauses an in-progress video',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+        ),
+      );
+      // Nonzero-duration pump up front: L10n's generated delegate uses
+      // deferred (`loadLibrary()`) per-locale imports, whose completion is
+      // timer-based — a bare first frame can leave `Localizations`
+      // resolving only some of its delegates before the first rebuild, so
+      // `L10n.of(context)` inside BCVideoPreview null-checks.
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
 
-    expect(fake.calls, contains('play'));
-    fake.calls.clear();
+      expect(fake.calls, contains('play'));
+      fake.calls.clear();
 
-    // Simulate the OS backgrounding the app (Home button / app switcher)
-    // while the video is playing.
-    await setLifecycleState(tester, AppLifecycleState.paused);
-    await tester.pump();
+      // Simulate the OS backgrounding the app (Home button / app switcher)
+      // while the video is playing.
+      await setLifecycleState(tester, AppLifecycleState.paused);
+      await tester.pump();
 
-    expect(
-      fake.calls,
-      contains('pause'),
-      reason:
-          'video_player only auto-pauses on backgrounding when '
-          'VideoPlayerOptions.allowBackgroundPlayback is left at its default '
-          '(false) — this pins that BareChat never opts out of that, so a '
-          'video does not keep decoding/draining battery off-screen.',
-    );
-    expect(fake.calls, isNot(contains('dispose')));
+      expect(
+        fake.calls,
+        contains('pause'),
+        reason:
+            'video_player only auto-pauses on backgrounding when '
+            'VideoPlayerOptions.allowBackgroundPlayback is left at its default '
+            '(false) — this pins that BareChat never opts out of that, so a '
+            'video does not keep decoding/draining battery off-screen.',
+      );
+      expect(fake.calls, isNot(contains('dispose')));
 
-    // And resuming brings playback back, proving this is a real pause/resume
-    // pair, not an accidental full stop.
-    fake.calls.clear();
-    await setLifecycleState(tester, AppLifecycleState.resumed);
-    await tester.pump();
-    expect(fake.calls, contains('play'));
+      // And resuming brings playback back, proving this is a real pause/resume
+      // pair, not an accidental full stop.
+      fake.calls.clear();
+      await setLifecycleState(tester, AppLifecycleState.resumed);
+      await tester.pump();
+      expect(fake.calls, contains('play'));
 
-    // Unmount before the test ends so BCVideoPreview.dispose() cancels the
-    // VideoPlayerController's internal position-polling timer — otherwise
-    // the test binding's own end-of-test invariant check ("a Timer is still
-    // pending after the widget tree was disposed") fails, unrelated to what
-    // this test is actually verifying.
-    await tester.pumpWidget(const SizedBox());
-  });
+      // Unmount before the test ends so BCVideoPreview.dispose() cancels the
+      // VideoPlayerController's internal position-polling timer — otherwise
+      // the test binding's own end-of-test invariant check ("a Timer is still
+      // pending after the widget tree was disposed") fails, unrelated to what
+      // this test is actually verifying.
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   // covers: REQ-PLAT-038
   group('REQ-PLAT-038: chrome fades honor the reduce-motion preference', () {
@@ -256,7 +274,11 @@ void main() {
       'motion enabled: both chrome AnimatedOpacity fades carry the normal 200ms duration',
       (tester) async {
         await tester.pumpWidget(
-          const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
+          const MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+          ),
         );
         await tester.pump(const Duration(milliseconds: 100));
         await tester.pumpAndSettle();
@@ -264,9 +286,13 @@ void main() {
         final opacities = tester
             .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
             .toList();
-        expect(opacities.length, 2,
-            reason: 'top bar + bottom bar chrome fades should both be mounted '
-                'once the fake player has finished initializing');
+        expect(
+          opacities.length,
+          2,
+          reason:
+              'top bar + bottom bar chrome fades should both be mounted '
+              'once the fake player has finished initializing',
+        );
         for (final o in opacities) {
           expect(o.duration, const Duration(milliseconds: 200));
         }
@@ -279,7 +305,11 @@ void main() {
         await tester.pumpWidget(
           const MediaQuery(
             data: MediaQueryData(disableAnimations: true),
-            child: MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
+            child: MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+            ),
           ),
         );
         await tester.pump(const Duration(milliseconds: 100));
@@ -303,26 +333,33 @@ void main() {
   // covers: REQ-PLAT-033
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-      testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      testWidgets(
+        'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(
-          const MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4')),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(
+            const MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: BCVideoPreview(videoUrl: 'https://example.com/v.mp4'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pumpAndSettle();
 
-        expect(find.byType(BCVideoPreview), findsOneWidget);
-        expect(tester.takeException(), isNull);
+          expect(find.byType(BCVideoPreview), findsOneWidget);
+          expect(tester.takeException(), isNull);
 
-        // Unmount before the test ends — see the dedicated dispose test
-        // above for why (a pending position-polling Timer otherwise fails
-        // the test binding's own end-of-test invariant check).
-        await tester.pumpWidget(const SizedBox());
-      });
+          // Unmount before the test ends — see the dedicated dispose test
+          // above for why (a pending position-polling Timer otherwise fails
+          // the test binding's own end-of-test invariant check).
+          await tester.pumpWidget(const SizedBox());
+        },
+      );
     }
   });
 }

@@ -40,11 +40,15 @@ void main() {
       children: [
         Text(
           '$selectedCount selected · $roomName · $totalEvents total · $wordCount words',
-          maxLines: 1, overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        const Text('Tap messages to select. Use the toolbar to act.',
-          maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 11)),
+        const Text(
+          'Tap messages to select. Use the toolbar to act.',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 11),
+        ),
       ],
     );
   }
@@ -54,42 +58,53 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(appBar: AppBar(title: title)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(appBar: AppBar(title: title)),
+      ),
+    );
   }
 
   // covers: REQ-ROOM-026
-  testWidgets('long room name + large counters do not overflow the AppBar on a narrow phone', (tester) async {
-    await pumpNarrow(
-      tester,
-      selectionTitle(
-        selectedCount: 128,
-        roomName: 'A Genuinely Extremely Long Room Name That Keeps Going On And On',
-        totalEvents: 45231,
-        wordCount: 9876,
-      ),
-      const Size(320, 640), // a small/narrow phone width
-    );
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'long room name + large counters do not overflow the AppBar on a narrow phone',
+    (tester) async {
+      await pumpNarrow(
+        tester,
+        selectionTitle(
+          selectedCount: 128,
+          roomName:
+              'A Genuinely Extremely Long Room Name That Keeps Going On And On',
+          totalEvents: 45231,
+          wordCount: 9876,
+        ),
+        const Size(320, 640), // a small/narrow phone width
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('title text is clipped with ellipsis, not wrapped or overflowed, at 1 line', (tester) async {
-    await pumpNarrow(
-      tester,
-      selectionTitle(
-        selectedCount: 3,
-        roomName: 'Short Room',
-        totalEvents: 10,
-        wordCount: 5,
-      ),
-      const Size(320, 640),
-    );
-    final titleFinder = find.text('3 selected · Short Room · 10 total · 5 words');
-    expect(titleFinder, findsOneWidget);
-    final textWidget = tester.widget<Text>(titleFinder);
-    expect(textWidget.maxLines, 1);
-    expect(textWidget.overflow, TextOverflow.ellipsis);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'title text is clipped with ellipsis, not wrapped or overflowed, at 1 line',
+    (tester) async {
+      await pumpNarrow(
+        tester,
+        selectionTitle(
+          selectedCount: 3,
+          roomName: 'Short Room',
+          totalEvents: 10,
+          wordCount: 5,
+        ),
+        const Size(320, 640),
+      );
+      final titleFinder = find.text(
+        '3 selected · Short Room · 10 total · 5 words',
+      );
+      expect(titleFinder, findsOneWidget);
+      final textWidget = tester.widget<Text>(titleFinder);
+      expect(textWidget.maxLines, 1);
+      expect(textWidget.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

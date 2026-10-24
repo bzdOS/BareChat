@@ -227,86 +227,127 @@ void main() {
   group('REQ-PLAT-030: chat_list.dart Scaffold body respects a simulated '
       'display-cutout/gesture-nav inset', () {
     testWidgets(
-        'old (pre-fix) body ignores the inset — content sits flush against '
-        'the cutout/nav-bar edges', (tester) async {
-      await pumpWithCutout(tester, const _OldChatListBody());
-      final rect = tester.getRect(find.byKey(const Key('list-content')));
-      expect(rect.left, 0,
-          reason: 'no SafeArea: left edge ignores the 24px cutout');
-      expect(rect.right, 800,
-          reason: 'no SafeArea: right edge ignores the 40px cutout');
-      expect(rect.bottom, 400,
-          reason: 'no SafeArea: bottom edge ignores the 30px nav-bar inset');
-    });
+      'old (pre-fix) body ignores the inset — content sits flush against '
+      'the cutout/nav-bar edges',
+      (tester) async {
+        await pumpWithCutout(tester, const _OldChatListBody());
+        final rect = tester.getRect(find.byKey(const Key('list-content')));
+        expect(
+          rect.left,
+          0,
+          reason: 'no SafeArea: left edge ignores the 24px cutout',
+        );
+        expect(
+          rect.right,
+          800,
+          reason: 'no SafeArea: right edge ignores the 40px cutout',
+        );
+        expect(
+          rect.bottom,
+          400,
+          reason: 'no SafeArea: bottom edge ignores the 30px nav-bar inset',
+        );
+      },
+    );
 
-    testWidgets(
-        'fixed body insets its content by exactly the simulated cutout/'
+    testWidgets('fixed body insets its content by exactly the simulated cutout/'
         'nav-bar padding on left/right/bottom', (tester) async {
       await pumpWithCutout(tester, const _FixedChatListBody());
       final rect = tester.getRect(find.byKey(const Key('list-content')));
       expect(rect.left, 24, reason: 'SafeArea must inset the left cutout');
-      expect(rect.right, 760,
-          reason: 'SafeArea must inset the right cutout (800-40)');
-      expect(rect.bottom, 370,
-          reason: 'SafeArea must inset the bottom nav-bar padding (400-30)');
+      expect(
+        rect.right,
+        760,
+        reason: 'SafeArea must inset the right cutout (800-40)',
+      );
+      expect(
+        rect.bottom,
+        370,
+        reason: 'SafeArea must inset the bottom nav-bar padding (400-30)',
+      );
     });
   });
 
   // covers: REQ-PLAT-030
   group('REQ-PLAT-030: chat_view.dart pinned-messages bottomNavigationBar '
       'respects a simulated display-cutout/gesture-nav inset (#2144)', () {
-    testWidgets(
-        'old (pre-fix) bar ignores the inset — sits flush against the '
+    testWidgets('old (pre-fix) bar ignores the inset — sits flush against the '
         'screen edges', (tester) async {
       await pumpWithCutout(tester, const _OldPinnedBar());
       final rect = tester.getRect(find.byKey(const Key('pinned-bar')));
       expect(rect.left, 0);
       expect(rect.right, 800);
-      expect(rect.bottom, 400,
-          reason: 'no SafeArea: sits flush against the bottom nav-bar area '
-              '(#2144)');
+      expect(
+        rect.bottom,
+        400,
+        reason:
+            'no SafeArea: sits flush against the bottom nav-bar area '
+            '(#2144)',
+      );
     });
 
     testWidgets(
-        'fixed bar insets by exactly the simulated cutout/nav-bar padding',
-        (tester) async {
-      await pumpWithCutout(tester, const _FixedPinnedBar());
-      final rect = tester.getRect(find.byKey(const Key('pinned-bar')));
-      expect(rect.left, 24);
-      expect(rect.right, 760);
-      expect(rect.bottom, 370,
-          reason: 'SafeArea must keep the pinned bar clear of the bottom '
-              'nav-bar area (#2144)');
-    });
+      'fixed bar insets by exactly the simulated cutout/nav-bar padding',
+      (tester) async {
+        await pumpWithCutout(tester, const _FixedPinnedBar());
+        final rect = tester.getRect(find.byKey(const Key('pinned-bar')));
+        expect(rect.left, 24);
+        expect(rect.right, 760);
+        expect(
+          rect.bottom,
+          370,
+          reason:
+              'SafeArea must keep the pinned bar clear of the bottom '
+              'nav-bar area (#2144)',
+        );
+      },
+    );
   });
 
   // covers: REQ-THEME-028
   group('REQ-THEME-028: location_map_view.dart info-bar Positioned respects '
       'a simulated display-cutout/gesture-nav inset', () {
     testWidgets(
-        'old (pre-fix) info bar ignores the inset — sits flush against the '
-        'screen edges', (tester) async {
-      await pumpWithCutout(tester, const _OldMapInfoBar());
-      final rect = tester.getRect(find.byKey(const Key('map-info-bar')));
-      expect(rect.left, 0,
-          reason: 'no SafeArea: left edge ignores the 24px cutout');
-      expect(rect.right, 800,
-          reason: 'no SafeArea: right edge ignores the 40px cutout');
-      expect(rect.bottom, 400,
-          reason: 'no SafeArea: sits flush against the bottom nav-bar area');
-    });
+      'old (pre-fix) info bar ignores the inset — sits flush against the '
+      'screen edges',
+      (tester) async {
+        await pumpWithCutout(tester, const _OldMapInfoBar());
+        final rect = tester.getRect(find.byKey(const Key('map-info-bar')));
+        expect(
+          rect.left,
+          0,
+          reason: 'no SafeArea: left edge ignores the 24px cutout',
+        );
+        expect(
+          rect.right,
+          800,
+          reason: 'no SafeArea: right edge ignores the 40px cutout',
+        );
+        expect(
+          rect.bottom,
+          400,
+          reason: 'no SafeArea: sits flush against the bottom nav-bar area',
+        );
+      },
+    );
 
-    testWidgets(
-        'fixed info bar insets by exactly the simulated cutout/nav-bar '
+    testWidgets('fixed info bar insets by exactly the simulated cutout/nav-bar '
         'padding', (tester) async {
       await pumpWithCutout(tester, const _FixedMapInfoBar());
       final rect = tester.getRect(find.byKey(const Key('map-info-bar')));
       expect(rect.left, 24, reason: 'SafeArea must inset the left cutout');
-      expect(rect.right, 760,
-          reason: 'SafeArea must inset the right cutout (800-40)');
-      expect(rect.bottom, 370,
-          reason: 'SafeArea must keep the info bar clear of the bottom '
-              'nav-bar area (400-30)');
+      expect(
+        rect.right,
+        760,
+        reason: 'SafeArea must inset the right cutout (800-40)',
+      );
+      expect(
+        rect.bottom,
+        370,
+        reason:
+            'SafeArea must keep the info bar clear of the bottom '
+            'nav-bar area (400-30)',
+      );
     });
   });
 }

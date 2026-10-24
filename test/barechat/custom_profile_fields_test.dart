@@ -43,11 +43,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCUserSettings(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCUserSettings(),
+      ),
+    );
     // initState kicks off _load()/_loadCustomFields() as unawaited futures;
     // pumpAndSettle drains them without needing a real network round trip
     // (there's no session, so the FFI calls resolve locally and fast).
@@ -56,68 +58,109 @@ void main() {
 
   // covers: REQ-MISC-016
   group('BCUserSettings custom profile fields', () {
-    testWidgets('shows the section with an empty state and an add button when logged out', (tester) async {
-      await pump(tester);
+    testWidgets(
+      'shows the section with an empty state and an add button when logged out',
+      (tester) async {
+        await pump(tester);
 
-      expect(find.text('Custom profile fields'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Add custom field'), findsOneWidget);
-      // Logged out: no fields, but also not the "server doesn't support
-      // this" message — those are two different states and only one should
-      // ever show here.
-      expect(find.textContaining("doesn't support extended profile fields"), findsNothing);
-    }, skip: !soAvailable); // SKIP: $soPath not built — run native/build.sh first
+        expect(find.text('Custom profile fields'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextButton, 'Add custom field'),
+          findsOneWidget,
+        );
+        // Logged out: no fields, but also not the "server doesn't support
+        // this" message — those are two different states and only one should
+        // ever show here.
+        expect(
+          find.textContaining("doesn't support extended profile fields"),
+          findsNothing,
+        );
+      },
+      skip: !soAvailable,
+    ); // SKIP: $soPath not built — run native/build.sh first
 
-    testWidgets('Add custom field opens a dialog with name + value fields', (tester) async {
-      await pump(tester);
+    testWidgets(
+      'Add custom field opens a dialog with name + value fields',
+      (tester) async {
+        await pump(tester);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Add custom field'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Add custom field'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Add custom field'), findsWidgets); // dialog title + button label
-      expect(find.widgetWithText(TextField, 'Field name'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Value'), findsOneWidget);
-    }, skip: !soAvailable); // SKIP: $soPath not built — run native/build.sh first
+        expect(
+          find.text('Add custom field'),
+          findsWidgets,
+        ); // dialog title + button label
+        expect(find.widgetWithText(TextField, 'Field name'), findsOneWidget);
+        expect(find.widgetWithText(TextField, 'Value'), findsOneWidget);
+      },
+      skip: !soAvailable,
+    ); // SKIP: $soPath not built — run native/build.sh first
 
-    testWidgets('reserved field names (displayname/avatar_url) are rejected client-side', (tester) async {
-      await pump(tester);
+    testWidgets(
+      'reserved field names (displayname/avatar_url) are rejected client-side',
+      (tester) async {
+        await pump(tester);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Add custom field'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Add custom field'));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.widgetWithText(TextField, 'Field name'), 'displayname');
-      await tester.enterText(find.widgetWithText(TextField, 'Value'), 'Someone');
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Save'),
-      ));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Field name'),
+          'displayname',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Value'),
+          'Someone',
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(FilledButton, 'Save'),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('reserved'), findsOneWidget);
-      // The dialog closes either way, but no field should ever have been
-      // added to the visible list for a reserved name.
-      expect(find.text('displayname'), findsNothing);
-    }, skip: !soAvailable); // SKIP: $soPath not built — run native/build.sh first
+        expect(find.textContaining('reserved'), findsOneWidget);
+        // The dialog closes either way, but no field should ever have been
+        // added to the visible list for a reserved name.
+        expect(find.text('displayname'), findsNothing);
+      },
+      skip: !soAvailable,
+    ); // SKIP: $soPath not built — run native/build.sh first
 
-    testWidgets('saving a real field while logged out fails gracefully (no crash)', (tester) async {
-      await pump(tester);
+    testWidgets(
+      'saving a real field while logged out fails gracefully (no crash)',
+      (tester) async {
+        await pump(tester);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Add custom field'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Add custom field'));
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.widgetWithText(TextField, 'Field name'), 'dev.barechat.pronouns');
-      await tester.enterText(find.widgetWithText(TextField, 'Value'), 'they/them');
-      await tester.tap(find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Save'),
-      ));
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Field name'),
+          'dev.barechat.pronouns',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Value'),
+          'they/them',
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.widgetWithText(FilledButton, 'Save'),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Not logged in => the FFI call fails; the page must show a "Failed"
-      // snackbar rather than throwing an uncaught exception. flutter_test
-      // fails the test itself on any uncaught FlutterError, so reaching this
-      // assertion at all is most of the proof.
-      expect(find.textContaining('Failed'), findsOneWidget);
-    }, skip: !soAvailable); // SKIP: $soPath not built — run native/build.sh first
+        // Not logged in => the FFI call fails; the page must show a "Failed"
+        // snackbar rather than throwing an uncaught exception. flutter_test
+        // fails the test itself on any uncaught FlutterError, so reaching this
+        // assertion at all is most of the proof.
+        expect(find.textContaining('Failed'), findsOneWidget);
+      },
+      skip: !soAvailable,
+    ); // SKIP: $soPath not built — run native/build.sh first
 
     // REQ-PLAT-033 (tablet layout follow-up sweep): this whole page (avatar
     // picker, display name, custom fields, everything below) had no
@@ -126,21 +169,27 @@ void main() {
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCUserSettings(),
-    ));
-          await tester.pumpAndSettle();
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            await tester.pumpWidget(
+              MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: const BCUserSettings(),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.byType(BCUserSettings), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        }, skip: !soAvailable); // SKIP: $soPath not built — run native/build.sh first
+            expect(find.byType(BCUserSettings), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+          skip: !soAvailable,
+        ); // SKIP: $soPath not built — run native/build.sh first
       }
     });
   });

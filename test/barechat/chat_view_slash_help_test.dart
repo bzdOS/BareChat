@@ -74,17 +74,23 @@ void main() {
     var drained = 0;
     var e = tester.takeException();
     while (e != null) {
-      expect(e.toString(), contains('RenderFlex overflowed'),
-          reason: 'Unexpected exception during BCChatView pump: $e');
+      expect(
+        e.toString(),
+        contains('RenderFlex overflowed'),
+        reason: 'Unexpected exception during BCChatView pump: $e',
+      );
       drained++;
       e = tester.takeException();
     }
-    expect(drained, lessThanOrEqualTo(_knownOverflowCount),
-        reason: 'This widget is known to produce at most $_knownOverflowCount '
-            'pre-existing layout overflow(s) here; $drained were drained, so a '
-            'NEW one has appeared. Find it rather than raising this number.');
+    expect(
+      drained,
+      lessThanOrEqualTo(_knownOverflowCount),
+      reason:
+          'This widget is known to produce at most $_knownOverflowCount '
+          'pre-existing layout overflow(s) here; $drained were drained, so a '
+          'NEW one has appeared. Find it rather than raising this number.',
+    );
   }
-
 
   Future<void> pumpAndDrain(WidgetTester tester, [Duration? duration]) async {
     await tester.pump(duration);
@@ -111,38 +117,46 @@ void main() {
     await pumpSettledAndDrain(tester);
   }
 
-  Future<void> openSlashHelp(WidgetTester tester) => sendComposerText(tester, '/help');
+  Future<void> openSlashHelp(WidgetTester tester) =>
+      sendComposerText(tester, '/help');
 
   // covers: REQ-CHAT-015
   group('BCChatView slash-command help sheet (REQ-CHAT-015)', () {
-    testWidgets('tapping a command inserts it into the composer and closes the sheet',
-        (tester) async {
-      tester.view.physicalSize = const Size(1200, 3200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    testWidgets(
+      'tapping a command inserts it into the composer and closes the sheet',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 3200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
-      await pumpAndDrain(tester); // let L10n's deferred load resolve
-      await pumpAndDrain(tester, const Duration(milliseconds: 500));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: const BCChatView(roomId: '!doesnotexist:localhost'),
+          ),
+        );
+        await pumpAndDrain(tester); // let L10n's deferred load resolve
+        await pumpAndDrain(tester, const Duration(milliseconds: 500));
 
-      await openSlashHelp(tester);
-      expect(find.text('Slash Commands'), findsOneWidget,
-          reason: 'sanity check: the help sheet actually opened');
+        await openSlashHelp(tester);
+        expect(
+          find.text('Slash Commands'),
+          findsOneWidget,
+          reason: 'sanity check: the help sheet actually opened',
+        );
 
-      await tester.tap(find.text('/join'));
-      await pumpSettledAndDrain(tester);
+        await tester.tap(find.text('/join'));
+        await pumpSettledAndDrain(tester);
 
-      // The sheet closed...
-      expect(find.text('Slash Commands'), findsNothing);
-      // ...and the composer now has the tapped command staged, ready for
-      // the user to type its arguments and hit Send themselves.
-      final field = tester.widget<TextField>(find.byType(TextField).first);
-      expect(field.controller!.text, '/join ');
-    });
+        // The sheet closed...
+        expect(find.text('Slash Commands'), findsNothing);
+        // ...and the composer now has the tapped command staged, ready for
+        // the user to type its arguments and hit Send themselves.
+        final field = tester.widget<TextField>(find.byType(TextField).first);
+        expect(field.controller!.text, '/join ');
+      },
+    );
 
     testWidgets('a command that takes no arguments (e.g. /lenny) still just '
         'stages the bare command', (tester) async {
@@ -150,11 +164,13 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await pumpAndDrain(tester); // let L10n's deferred load resolve
       await pumpAndDrain(tester, const Duration(milliseconds: 500));
 
@@ -182,11 +198,13 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await pumpAndDrain(tester); // let L10n's deferred load resolve
       await pumpAndDrain(tester, const Duration(milliseconds: 500));
 
@@ -205,39 +223,49 @@ void main() {
       // button sat above the SnackBar's band. With the composer one row
       // shorter it does not, and the second command would never be sent — for
       // a user too, who cannot tap through a SnackBar.
-      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
-          .clearSnackBars();
+      ScaffoldMessenger.of(
+        tester.element(find.byType(Scaffold).first),
+      ).clearSnackBars();
       await pumpSettledAndDrain(tester);
 
       await sendComposerText(tester, '/h');
-      expect(find.text('Slash Commands'), findsOneWidget,
-          reason: 'typing the alias must expand to /help and actually open the sheet, '
-              'not just silently do nothing (which is what falling through to the '
-              'default case would look like)');
+      expect(
+        find.text('Slash Commands'),
+        findsOneWidget,
+        reason:
+            'typing the alias must expand to /help and actually open the sheet, '
+            'not just silently do nothing (which is what falling through to the '
+            'default case would look like)',
+      );
     });
 
-    test('an alias target is stored as typed, ready for chat_view.dart to '
-        "append trailing args to (verified via AppState's storage directly, "
-        'since /nick itself needs a live backend to observe end-to-end)', () async {
-      await AppState().setSlashAlias('n', 'nick');
-      expect(AppState().aliasExpansion('n'), 'nick');
-      // chat_view.dart's _handleSlashCommand builds '/nick Alice' from this
-      // expansion plus whatever args followed '/n' — covered directly here
-      // since the pure expansion/storage logic is what's actually novel;
-      // /nick itself (setDisplayName) is pre-existing, already-tested
-      // behavior.
-    });
+    test(
+      'an alias target is stored as typed, ready for chat_view.dart to '
+      "append trailing args to (verified via AppState's storage directly, "
+      'since /nick itself needs a live backend to observe end-to-end)',
+      () async {
+        await AppState().setSlashAlias('n', 'nick');
+        expect(AppState().aliasExpansion('n'), 'nick');
+        // chat_view.dart's _handleSlashCommand builds '/nick Alice' from this
+        // expansion plus whatever args followed '/n' — covered directly here
+        // since the pure expansion/storage logic is what's actually novel;
+        // /nick itself (setDisplayName) is pre-existing, already-tested
+        // behavior.
+      },
+    );
 
     testWidgets('/unalias removes a previously-defined alias', (tester) async {
       tester.view.physicalSize = const Size(1200, 3200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await pumpAndDrain(tester); // let L10n's deferred load resolve
       await pumpAndDrain(tester, const Duration(milliseconds: 500));
 
@@ -245,38 +273,49 @@ void main() {
       // The SnackBar from /alias above queues behind any prior one and
       // has its own multi-second display duration — clear it so /unalias's
       // own SnackBar isn't stuck waiting in the queue when checked next.
-      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+      ScaffoldMessenger.of(
+        tester.element(find.byType(Scaffold).first),
+      ).clearSnackBars();
       await pumpSettledAndDrain(tester);
 
       await sendComposerText(tester, '/unalias h');
       expect(find.text('Alias /h removed'), findsOneWidget);
-      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+      ScaffoldMessenger.of(
+        tester.element(find.byType(Scaffold).first),
+      ).clearSnackBars();
       await pumpSettledAndDrain(tester);
 
       await sendComposerText(tester, '/h');
-      expect(find.text('Slash Commands'), findsNothing,
-          reason: 'once removed, /h must no longer expand to /help');
+      expect(
+        find.text('Slash Commands'),
+        findsNothing,
+        reason: 'once removed, /h must no longer expand to /help',
+      );
     });
 
-    testWidgets('/alias with no arguments lists currently-defined aliases',
-        (tester) async {
+    testWidgets('/alias with no arguments lists currently-defined aliases', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 3200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await pumpAndDrain(tester); // let L10n's deferred load resolve
       await pumpAndDrain(tester, const Duration(milliseconds: 500));
 
       await sendComposerText(tester, '/alias h help');
       // Same reason as above: the "Alias /h saved" SnackBar covers the send
       // button until it is gone.
-      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
-          .clearSnackBars();
+      ScaffoldMessenger.of(
+        tester.element(find.byType(Scaffold).first),
+      ).clearSnackBars();
       await pumpSettledAndDrain(tester);
       await sendComposerText(tester, '/alias');
       expect(find.text('/h → /help'), findsOneWidget);

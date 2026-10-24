@@ -86,7 +86,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
             authors: oneAuthor(),
             initialIndex: 0,
@@ -110,57 +112,56 @@ void main() {
     });
 
     // covers: REQ-THEME-029 C1
-    testWidgets(
-      'segment fill tracks scroll position: passed items fill fully, '
-      'future items stay empty',
-      (tester) async {
-        await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-            home: StoryViewerScreen(
-              authors: oneAuthor(),
-              initialIndex: 0,
-              imageDuration: const Duration(seconds: 30),
-              itemsLoader: (roomId) async => [
-                fakeImageItem('e1'),
-                fakeImageItem('e2'),
-                fakeImageItem('e3'),
-              ],
-              onMarkSeen: (roomId, eventId) async {},
-            ),
+    testWidgets('segment fill tracks scroll position: passed items fill fully, '
+        'future items stay empty', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: StoryViewerScreen(
+            authors: oneAuthor(),
+            initialIndex: 0,
+            imageDuration: const Duration(seconds: 30),
+            itemsLoader: (roomId) async => [
+              fakeImageItem('e1'),
+              fakeImageItem('e2'),
+              fakeImageItem('e3'),
+            ],
+            onMarkSeen: (roomId, eventId) async {},
           ),
-        );
-        await settleLoad(tester);
+        ),
+      );
+      await settleLoad(tester);
 
-        List<double> widthFactors() => find
-            .descendant(
-              of: find.byKey(const Key('story-progress-bar')),
-              matching: find.byType(FractionallySizedBox),
-            )
-            .evaluate()
-            .map((e) => (e.widget as FractionallySizedBox).widthFactor!)
-            .toList();
+      List<double> widthFactors() => find
+          .descendant(
+            of: find.byKey(const Key('story-progress-bar')),
+            matching: find.byType(FractionallySizedBox),
+          )
+          .evaluate()
+          .map((e) => (e.widget as FractionallySizedBox).widthFactor!)
+          .toList();
 
-        // At item 0: its own segment has some fill, the two ahead are
-        // still empty — the indicator shows "you are at the start".
-        var factors = widthFactors();
-        expect(factors[0], greaterThan(0.0));
-        expect(factors[1], 0.0);
-        expect(factors[2], 0.0);
+      // At item 0: its own segment has some fill, the two ahead are
+      // still empty — the indicator shows "you are at the start".
+      var factors = widthFactors();
+      expect(factors[0], greaterThan(0.0));
+      expect(factors[1], 0.0);
+      expect(factors[2], 0.0);
 
-        // Default test surface is 800x600 — 700 is well within the right
-        // (~70%) advance zone.
-        await tester.tapAt(const Offset(700, 300));
-        await settleLoad(tester);
+      // Default test surface is 800x600 — 700 is well within the right
+      // (~70%) advance zone.
+      await tester.tapAt(const Offset(700, 300));
+      await settleLoad(tester);
 
-        // After advancing to item 1: item 0 is now fully passed (1.0),
-        // item 1 is current with some fill, item 2 remains untouched —
-        // the indicator moved with the scroll position.
-        factors = widthFactors();
-        expect(factors[0], 1.0);
-        expect(factors[1], greaterThan(0.0));
-        expect(factors[2], 0.0);
-      },
-    );
+      // After advancing to item 1: item 0 is now fully passed (1.0),
+      // item 1 is current with some fill, item 2 remains untouched —
+      // the indicator moved with the scroll position.
+      factors = widthFactors();
+      expect(factors[0], 1.0);
+      expect(factors[1], greaterThan(0.0));
+      expect(factors[2], 0.0);
+    });
   });
 
   group('aspect ratio', () {
@@ -168,7 +169,9 @@ void main() {
       'image media is rendered with BoxFit.contain, never stretched',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -191,7 +194,9 @@ void main() {
       'tapping the right side advances; tapping the left side goes back',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -226,7 +231,9 @@ void main() {
       'a redacted item is skipped entirely — never rendered, no broken-image icon',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -258,7 +265,9 @@ void main() {
       (tester) async {
         final navKey = GlobalKey<NavigatorState>();
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             navigatorKey: navKey,
             home: const Scaffold(body: Text('base')),
           ),
@@ -300,7 +309,9 @@ void main() {
         final seen = <String>[];
         final navKey = GlobalKey<NavigatorState>();
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             navigatorKey: navKey,
             home: const Scaffold(body: Text('base')),
           ),
@@ -340,7 +351,9 @@ void main() {
     ) async {
       final advanced = <String>[];
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
             authors: oneAuthor(),
             initialIndex: 0,
@@ -389,7 +402,9 @@ void main() {
     testWidgets('a downward swipe dismisses the viewer', (tester) async {
       final navKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           navigatorKey: navKey,
           home: const Scaffold(body: Text('base')),
         ),
@@ -439,7 +454,9 @@ void main() {
       'renders through parseSpoilers, masking ||spoiler|| segments exactly like message bubbles',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -477,7 +494,9 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
             authors: oneAuthor(),
             initialIndex: 0,
@@ -496,7 +515,9 @@ void main() {
       'a valid overlay position converts 0..1 normalized coords to Alignment',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -526,7 +547,9 @@ void main() {
       'a missing or out-of-range overlay position falls back to bottom-center',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -562,7 +585,9 @@ void main() {
       'overlay text pinned to the very top never overlaps the header',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -580,7 +605,9 @@ void main() {
         final overlayRect = tester.getRect(
           find.byKey(const Key('story-overlay-text')),
         );
-        final headerRect = tester.getRect(find.byKey(const Key('story-header')));
+        final headerRect = tester.getRect(
+          find.byKey(const Key('story-header')),
+        );
         expect(
           overlayRect.overlaps(headerRect),
           isFalse,
@@ -593,7 +620,9 @@ void main() {
       'overlay text pinned to the very bottom never overlaps the reply affordance',
       (tester) async {
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -617,7 +646,8 @@ void main() {
         expect(
           overlayRect.overlaps(replyRect),
           isFalse,
-          reason: 'overlay $overlayRect should not overlap reply affordance $replyRect',
+          reason:
+              'overlay $overlayRect should not overlap reply affordance $replyRect',
         );
       },
     );
@@ -629,7 +659,9 @@ void main() {
     ) async {
       var replied = false;
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
             authors: oneAuthor(),
             initialIndex: 0,
@@ -650,7 +682,9 @@ void main() {
 
     testWidgets('absent when onReply is null', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: StoryViewerScreen(
             authors: oneAuthor(),
             initialIndex: 0,
@@ -672,7 +706,9 @@ void main() {
       (tester) async {
         final seen = <String>[];
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: oneAuthor(),
               initialIndex: 0,
@@ -705,20 +741,25 @@ void main() {
   group('REQ-PLAT-033: tablet-width layout', () {
     for (final size in const [Size(768, 1024), Size(1024, 600)]) {
       testWidgets('renders with a long author name and a reply affordance, '
-          'with no overflow, at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
+          'with no overflow, at ${size.width.toInt()}x${size.height.toInt()}', (
+        tester,
+      ) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
         await tester.pumpWidget(
-          MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
             home: StoryViewerScreen(
               authors: [
                 const StoryAuthor(
                   roomId: '!r1:x',
                   userId: '@a:x',
-                  displayName: 'A Genuinely Very Long Display Name That Keeps Going On',
+                  displayName:
+                      'A Genuinely Very Long Display Name That Keeps Going On',
                 ),
               ],
               initialIndex: 0,

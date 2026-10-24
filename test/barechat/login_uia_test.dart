@@ -24,19 +24,21 @@ void main() {
       (tester) async {
         Map<String, dynamic>? capturedAuthData;
 
-        await tester.pumpWidget(MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: _LoginUiaButton(
-                onRegisterWithAuth: (authData) async {
-                  capturedAuthData = authData;
-                },
-                stage: 'm.login.recaptcha',
-                session: 'uia-session-42',
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: _LoginUiaButton(
+                  onRegisterWithAuth: (authData) async {
+                    capturedAuthData = authData;
+                  },
+                  stage: 'm.login.recaptcha',
+                  session: 'uia-session-42',
+                ),
               ),
             ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Start registration'));
@@ -60,18 +62,20 @@ void main() {
       (tester) async {
         String? error;
 
-        await tester.pumpWidget(MaterialApp(
-          home: Scaffold(
-            body: Center(
-              child: _LoginUiaButton(
-                onRegisterWithAuth: (authData) async {},
-                stage: 'm.login.terms',
-                session: 'uia-terms-sess',
-                onError: (e) => error = e,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: _LoginUiaButton(
+                  onRegisterWithAuth: (authData) async {},
+                  stage: 'm.login.terms',
+                  session: 'uia-terms-sess',
+                  onError: (e) => error = e,
+                ),
               ),
             ),
           ),
-        ));
+        );
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Start registration'));
@@ -95,8 +99,7 @@ void main() {
 /// dialog structure, same Continue/Cancel branching, same session-only
 /// auth payload.
 class _LoginUiaButton extends StatefulWidget {
-  final Future<void> Function(Map<String, dynamic> authData)
-      onRegisterWithAuth;
+  final Future<void> Function(Map<String, dynamic> authData) onRegisterWithAuth;
   final String stage;
   final String session;
   final void Function(String error)? onError;

@@ -30,34 +30,52 @@ void main() {
     });
 
     test('isBookPosture requires a VERTICAL hinge, but accepts either FLAT '
-        'or HALF_OPENED — an open book can lie flat OR be held at an angle',
-        () {
+        'or HALF_OPENED — an open book can lie flat OR be held at an angle', () {
       expect(
-        const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical).isBookPosture,
+        const FoldSignal(
+          FoldPosture.halfOpened,
+          FoldOrientation.vertical,
+        ).isBookPosture,
         isTrue,
         reason: 'held open at a reading angle — a natural left/right pair',
       );
       expect(
-        const FoldSignal(FoldPosture.flat, FoldOrientation.vertical).isBookPosture,
+        const FoldSignal(
+          FoldPosture.flat,
+          FoldOrientation.vertical,
+        ).isBookPosture,
         isTrue,
-        reason: 'fully unfolded flat is JUST as much "open like a book" as being held at '
+        reason:
+            'fully unfolded flat is JUST as much "open like a book" as being held at '
             'an angle — and is in fact the more common way people actually use an '
             'unfolded book-style foldable, so this must count too, not just HALF_OPENED',
       );
       expect(
-        const FoldSignal(FoldPosture.halfOpened, FoldOrientation.horizontal).isBookPosture,
+        const FoldSignal(
+          FoldPosture.halfOpened,
+          FoldOrientation.horizontal,
+        ).isBookPosture,
         isFalse,
-        reason: 'half-opened but a horizontal (tabletop/laptop) hinge splits top/bottom, '
+        reason:
+            'half-opened but a horizontal (tabletop/laptop) hinge splits top/bottom, '
             'not the shape AdaptiveChatShell\'s Row split assumes',
       );
       expect(
-        const FoldSignal(FoldPosture.flat, FoldOrientation.horizontal).isBookPosture,
+        const FoldSignal(
+          FoldPosture.flat,
+          FoldOrientation.horizontal,
+        ).isBookPosture,
         isFalse,
-        reason: 'flat AND horizontal (unfolded like a laptop keyboard hinge) is still the '
+        reason:
+            'flat AND horizontal (unfolded like a laptop keyboard hinge) is still the '
             'wrong split shape, regardless of state',
       );
-      expect(FoldSignal.none.isBookPosture, isFalse,
-          reason: 'no FoldingFeature at all — e.g. a plain tablet/desktop window with no hinge');
+      expect(
+        FoldSignal.none.isBookPosture,
+        isFalse,
+        reason:
+            'no FoldingFeature at all — e.g. a plain tablet/desktop window with no hinge',
+      );
     });
 
     test('equality/hashCode are value-based, not identity', () {
@@ -65,7 +83,10 @@ void main() {
       const b = FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical);
       expect(a, b);
       expect(a.hashCode, b.hashCode);
-      expect(a, isNot(const FoldSignal(FoldPosture.flat, FoldOrientation.vertical)));
+      expect(
+        a,
+        isNot(const FoldSignal(FoldPosture.flat, FoldOrientation.vertical)),
+      );
     });
   });
 
@@ -83,18 +104,31 @@ void main() {
 
     test('injectForTest parses a real MainActivity.kt-shaped half-opened/'
         'vertical event into a book posture', () {
-      FoldState.injectForTest({'state': 'half_opened', 'orientation': 'vertical', 'isSeparating': true});
+      FoldState.injectForTest({
+        'state': 'half_opened',
+        'orientation': 'vertical',
+        'isSeparating': true,
+      });
 
-      expect(FoldState.current, const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical));
+      expect(
+        FoldState.current,
+        const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical),
+      );
       expect(FoldState.current.isBookPosture, isTrue);
     });
 
-    test('injectForTest parses a flat/no-hinge-yet event as not a book posture', () {
-      FoldState.injectForTest({'state': 'flat', 'orientation': 'none'});
+    test(
+      'injectForTest parses a flat/no-hinge-yet event as not a book posture',
+      () {
+        FoldState.injectForTest({'state': 'flat', 'orientation': 'none'});
 
-      expect(FoldState.current, const FoldSignal(FoldPosture.flat, FoldOrientation.none));
-      expect(FoldState.current.isBookPosture, isFalse);
-    });
+        expect(
+          FoldState.current,
+          const FoldSignal(FoldPosture.flat, FoldOrientation.none),
+        );
+        expect(FoldState.current.isBookPosture, isFalse);
+      },
+    );
 
     test('injectForTest parses "no FoldingFeature present" (a non-foldable '
         'device) as FoldSignal.none', () {
@@ -110,24 +144,33 @@ void main() {
 
     test('injectForTest treats an unrecognized state/orientation string as '
         'the "none" case rather than throwing', () {
-      FoldState.injectForTest({'state': 'something_future_androidx_added', 'orientation': 'diagonal'});
+      FoldState.injectForTest({
+        'state': 'something_future_androidx_added',
+        'orientation': 'diagonal',
+      });
       expect(FoldState.current, FoldSignal.none);
     });
 
-    test('onChange fans out every injected event, in order, to a listener', () async {
-      final events = <FoldSignal>[];
-      final sub = FoldState.onChange.listen(events.add);
-      addTearDown(sub.cancel);
+    test(
+      'onChange fans out every injected event, in order, to a listener',
+      () async {
+        final events = <FoldSignal>[];
+        final sub = FoldState.onChange.listen(events.add);
+        addTearDown(sub.cancel);
 
-      FoldState.injectForTest({'state': 'half_opened', 'orientation': 'vertical'});
-      FoldState.injectForTest({'state': 'flat', 'orientation': 'vertical'});
-      await Future<void>.delayed(Duration.zero);
+        FoldState.injectForTest({
+          'state': 'half_opened',
+          'orientation': 'vertical',
+        });
+        FoldState.injectForTest({'state': 'flat', 'orientation': 'vertical'});
+        await Future<void>.delayed(Duration.zero);
 
-      expect(events, [
-        const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical),
-        const FoldSignal(FoldPosture.flat, FoldOrientation.vertical),
-      ]);
-    });
+        expect(events, [
+          const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical),
+          const FoldSignal(FoldPosture.flat, FoldOrientation.vertical),
+        ]);
+      },
+    );
 
     test('startListeningForTest wires the real EventChannel: a mocked native '
         '"half_opened"/"vertical" stream event reaches FoldState.current and '
@@ -139,13 +182,14 @@ void main() {
       const channel = EventChannel('im.barechat/fold_state');
       late MockStreamHandlerEventSink sink;
       var cancelled = false;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockStreamHandler(
-        channel,
-        MockStreamHandler.inline(
-          onListen: (args, events) => sink = events,
-          onCancel: (args) => cancelled = true,
-        ),
-      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            channel,
+            MockStreamHandler.inline(
+              onListen: (args, events) => sink = events,
+              onCancel: (args) => cancelled = true,
+            ),
+          );
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockStreamHandler(channel, null);
@@ -160,22 +204,33 @@ void main() {
       // pushing an event through the sink it hands back.
       await Future<void>.delayed(Duration.zero);
 
-      sink.success({'state': 'half_opened', 'orientation': 'vertical', 'isSeparating': true});
+      sink.success({
+        'state': 'half_opened',
+        'orientation': 'vertical',
+        'isSeparating': true,
+      });
       await Future<void>.delayed(Duration.zero);
 
       expect(FoldState.current.isBookPosture, isTrue);
-      expect(events, [const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical)]);
-      expect(cancelled, isFalse, reason: 'still actively listening, never cancelled it');
+      expect(events, [
+        const FoldSignal(FoldPosture.halfOpened, FoldOrientation.vertical),
+      ]);
+      expect(
+        cancelled,
+        isFalse,
+        reason: 'still actively listening, never cancelled it',
+      );
     });
 
     test('startListeningForTest is idempotent — calling it twice does not '
         'create a second subscription', () async {
       const channel = EventChannel('im.barechat/fold_state');
       var listenCalls = 0;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockStreamHandler(
-        channel,
-        MockStreamHandler.inline(onListen: (args, events) => listenCalls++),
-      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            channel,
+            MockStreamHandler.inline(onListen: (args, events) => listenCalls++),
+          );
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockStreamHandler(channel, null);
@@ -192,24 +247,31 @@ void main() {
         'leaves `current` at its last-known value', () async {
       const channel = EventChannel('im.barechat/fold_state');
       late MockStreamHandlerEventSink sink;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockStreamHandler(
-        channel,
-        MockStreamHandler.inline(onListen: (args, events) => sink = events),
-      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            channel,
+            MockStreamHandler.inline(onListen: (args, events) => sink = events),
+          );
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockStreamHandler(channel, null);
       });
 
-      FoldState.injectForTest({'state': 'half_opened', 'orientation': 'vertical'});
+      FoldState.injectForTest({
+        'state': 'half_opened',
+        'orientation': 'vertical',
+      });
       FoldState.startListeningForTest();
       await Future<void>.delayed(Duration.zero);
 
       sink.error(code: 'UNAVAILABLE', message: 'no androidx.window fold data');
       await Future<void>.delayed(Duration.zero);
 
-      expect(FoldState.current.isBookPosture, isTrue,
-          reason: 'a stream error must not wipe out the last real signal');
+      expect(
+        FoldState.current.isBookPosture,
+        isTrue,
+        reason: 'a stream error must not wipe out the last real signal',
+      );
     });
   });
 }

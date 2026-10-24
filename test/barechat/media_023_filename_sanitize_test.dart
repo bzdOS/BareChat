@@ -45,18 +45,27 @@ void main() {
       if (tmp.existsSync()) tmp.deleteSync(recursive: true);
     });
 
-    test('double quotes in suggested name are replaced with underscores', () async {
-      final saved = await saveLocalFileToDisk(
-        source.path,
-        suggestedName: 'my"file.txt',
-      );
-      final basename = saved.split(Platform.pathSeparator).last;
-      expect(basename, isNot(contains('"')),
-          reason: 'double quotes are illegal in Windows filenames');
-      expect(basename, contains('_'),
-          reason: 'sanitizer must replace " with _');
-      expect(basename, endsWith('.txt'));
-    });
+    test(
+      'double quotes in suggested name are replaced with underscores',
+      () async {
+        final saved = await saveLocalFileToDisk(
+          source.path,
+          suggestedName: 'my"file.txt',
+        );
+        final basename = saved.split(Platform.pathSeparator).last;
+        expect(
+          basename,
+          isNot(contains('"')),
+          reason: 'double quotes are illegal in Windows filenames',
+        );
+        expect(
+          basename,
+          contains('_'),
+          reason: 'sanitizer must replace " with _',
+        );
+        expect(basename, endsWith('.txt'));
+      },
+    );
 
     test('other illegal Windows characters are sanitized', () async {
       final saved = await saveLocalFileToDisk(
@@ -75,8 +84,11 @@ void main() {
         suggestedName: 'name....txt',
       );
       final basename = saved.split(Platform.pathSeparator).last;
-      expect(basename, isNot(endsWith('.')),
-          reason: 'trailing dots are illegal on Windows');
+      expect(
+        basename,
+        isNot(endsWith('.')),
+        reason: 'trailing dots are illegal on Windows',
+      );
     });
 
     test('a perfectly clean name passes through unchanged', () async {

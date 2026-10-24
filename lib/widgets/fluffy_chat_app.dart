@@ -38,8 +38,16 @@ class App extends StatelessWidget {
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        final light = lightDynamic ?? FluffyThemes.buildTheme(context, Brightness.light, null).colorScheme;
-        final dark = darkDynamic ?? FluffyThemes.buildTheme(context, Brightness.dark, null).colorScheme;
+        final light =
+            lightDynamic ??
+            FluffyThemes.buildTheme(
+              context,
+              Brightness.light,
+              null,
+            ).colorScheme;
+        final dark =
+            darkDynamic ??
+            FluffyThemes.buildTheme(context, Brightness.dark, null).colorScheme;
         return ListenableBuilder(
           // Rebuild on app-state changes AND sync ticks (the backend notifies
           // on every sync result, which carries room unread counts).
@@ -52,7 +60,8 @@ class App extends StatelessWidget {
             // Mirror the launcher badge logic: rooms with new messages,
             // excluding muted ones.
             final unread = appState.backend.rooms.fold<int>(0, (sum, r) {
-              if (r.hasNewMessages && !appState.isMuted(r.id)) return sum + r.unreadCount;
+              if (r.hasNewMessages && !appState.isMuted(r.id))
+                return sum + r.unreadCount;
               return sum;
             });
             final title = unread > 0
@@ -66,14 +75,26 @@ class App extends StatelessWidget {
                 // swapping in a PageTransitionsTheme that shows the new
                 // route instantly instead of sliding/fading it in.
                 final reduceMotion = reduceMotionOf(context);
-                var theme = FluffyThemes.buildTheme(context, Brightness.light, primaryColor ?? light.primary);
+                var theme = FluffyThemes.buildTheme(
+                  context,
+                  Brightness.light,
+                  primaryColor ?? light.primary,
+                );
                 var darkTheme = maybeApplyOled(
-                  FluffyThemes.buildTheme(context, Brightness.dark, primaryColor ?? dark.primary),
+                  FluffyThemes.buildTheme(
+                    context,
+                    Brightness.dark,
+                    primaryColor ?? dark.primary,
+                  ),
                   Brightness.dark,
                 );
                 if (reduceMotion) {
-                  theme = theme.copyWith(pageTransitionsTheme: noAnimationPageTransitionsTheme);
-                  darkTheme = darkTheme.copyWith(pageTransitionsTheme: noAnimationPageTransitionsTheme);
+                  theme = theme.copyWith(
+                    pageTransitionsTheme: noAnimationPageTransitionsTheme,
+                  );
+                  darkTheme = darkTheme.copyWith(
+                    pageTransitionsTheme: noAnimationPageTransitionsTheme,
+                  );
                 }
                 // Debug-only: report what MaterialApp is *actually* handed,
                 // alongside the platform brightness that decides which of
@@ -81,54 +102,64 @@ class App extends StatelessWidget {
                 // captured here rather than read from `context` inside the
                 // closure, so the provider stays pure and cannot touch a
                 // defunct element later (see dev_diagnostics.dart).
-                final platformBrightness = MediaQuery.platformBrightnessOf(context);
-                final darkWins = themeMode == ThemeMode.dark ||
+                final platformBrightness = MediaQuery.platformBrightnessOf(
+                  context,
+                );
+                final darkWins =
+                    themeMode == ThemeMode.dark ||
                     (themeMode == ThemeMode.system &&
                         platformBrightness == Brightness.dark);
                 final effectiveTheme = darkWins ? darkTheme : theme;
-                DevCtl.instance.register('app', () => {
-                      'themeMode': themeMode.name,
-                      'platformBrightness': platformBrightness.name,
-                      'darkThemeWins': darkWins,
-                      'effectiveBrightness': effectiveTheme.brightness.name,
-                      'effectiveSurface':
-                          effectiveTheme.colorScheme.surface.hexValue.toRadixString(16),
-                      'lightSurface':
-                          theme.colorScheme.surface.hexValue.toRadixString(16),
-                      'darkSurface':
-                          darkTheme.colorScheme.surface.hexValue.toRadixString(16),
-                      'reduceMotion': reduceMotion,
-                      'locale': locale?.toLanguageTag(),
-                      // REQ-THEME-023: whether the PLATFORM actually handed us
-                      // a Material You scheme, as opposed to us falling back
-                      // to the seeded palette. Reported separately from the
-                      // resulting colors, because "dynamic colors applied" and
-                      // "some accent color is in use" are different claims and
-                      // only the first one answers the requirement.
-                      'dynamicColorAvailable': lightDynamic != null,
-                      'dynamicLightPrimary':
-                          lightDynamic?.primary.hexValue.toRadixString(16),
-                      'dynamicDarkPrimary':
-                          darkDynamic?.primary.hexValue.toRadixString(16),
-                      // The app's own configured seed, resolved WITHOUT any
-                      // platform input, so it can be compared against what is
-                      // actually applied. (`light`/`dark` above are already
-                      // "dynamic or fallback", so they are not this value.)
-                      'staticSeedLightPrimary': FluffyThemes.buildTheme(
-                              context, Brightness.light, null)
-                          .colorScheme
-                          .primary
-                          .hexValue
-                          .toRadixString(16),
-                      'staticSeedDarkPrimary': FluffyThemes.buildTheme(
-                              context, Brightness.dark, null)
-                          .colorScheme
-                          .primary
-                          .hexValue
-                          .toRadixString(16),
-                      'appliedPrimary':
-                          effectiveTheme.colorScheme.primary.hexValue.toRadixString(16),
-                    });
+                DevCtl.instance.register(
+                  'app',
+                  () => {
+                    'themeMode': themeMode.name,
+                    'platformBrightness': platformBrightness.name,
+                    'darkThemeWins': darkWins,
+                    'effectiveBrightness': effectiveTheme.brightness.name,
+                    'effectiveSurface': effectiveTheme
+                        .colorScheme
+                        .surface
+                        .hexValue
+                        .toRadixString(16),
+                    'lightSurface': theme.colorScheme.surface.hexValue
+                        .toRadixString(16),
+                    'darkSurface': darkTheme.colorScheme.surface.hexValue
+                        .toRadixString(16),
+                    'reduceMotion': reduceMotion,
+                    'locale': locale?.toLanguageTag(),
+                    // REQ-THEME-023: whether the PLATFORM actually handed us
+                    // a Material You scheme, as opposed to us falling back
+                    // to the seeded palette. Reported separately from the
+                    // resulting colors, because "dynamic colors applied" and
+                    // "some accent color is in use" are different claims and
+                    // only the first one answers the requirement.
+                    'dynamicColorAvailable': lightDynamic != null,
+                    'dynamicLightPrimary': lightDynamic?.primary.hexValue
+                        .toRadixString(16),
+                    'dynamicDarkPrimary': darkDynamic?.primary.hexValue
+                        .toRadixString(16),
+                    // The app's own configured seed, resolved WITHOUT any
+                    // platform input, so it can be compared against what is
+                    // actually applied. (`light`/`dark` above are already
+                    // "dynamic or fallback", so they are not this value.)
+                    'staticSeedLightPrimary': FluffyThemes.buildTheme(
+                      context,
+                      Brightness.light,
+                      null,
+                    ).colorScheme.primary.hexValue.toRadixString(16),
+                    'staticSeedDarkPrimary': FluffyThemes.buildTheme(
+                      context,
+                      Brightness.dark,
+                      null,
+                    ).colorScheme.primary.hexValue.toRadixString(16),
+                    'appliedPrimary': effectiveTheme
+                        .colorScheme
+                        .primary
+                        .hexValue
+                        .toRadixString(16),
+                  },
+                );
                 // The gate is a LISTENABLE here, not a bool read once: the platform's
                 // answer arrives after this widget is built, and a bool read once left
                 // the framework's DEBUG ribbon on screen for the rest of the session
@@ -136,58 +167,60 @@ class App extends StatelessWidget {
                 return ValueListenableBuilder<bool>(
                   valueListenable: DevOverlay.listenable,
                   builder: (context, overlayAllowed, _) => MaterialApp.router(
-                  title: title,
-                  // Flutter's own DEBUG ribbon. It is drawn by the framework,
-                  // not by `accessibility_tools` (the package has no banner in
-                  // it) and not by the splash app's MaterialApp, which already
-                  // passed false -- so the chat app's MaterialApp was the one
-                  // letting it into every debug build. The audit photographs
-                  // debug builds, so a ribbon in the top-right corner is in
-                  // frame on every screen. Gated on the switch the overlay
-                  // already uses, and deliberately not on the build mode:
-                  // audit frames are taken from debug builds, which is exactly
-                  // why this flag may not follow the build type.
-                  debugShowCheckedModeBanner: overlayAllowed,
-                  themeMode: themeMode,
-                  locale: locale,
-                  theme: theme,
-                  darkTheme: darkTheme,
-                  scrollBehavior: CustomScrollBehavior(),
-                  localizationsDelegates: L10n.localizationsDelegates,
-                  supportedLocales: L10n.supportedLocales,
-                  // REQ-PLAT-002: replace Flutter's default
-                  // basicLocaleListResolution with our own defensive
-                  // resolution (see resolveAppLocale) so an unusual device
-                  // language-list combination (FC #89/#792) can't crash
-                  // startup — this callback runs for every locale
-                  // resolution, including when [locale] above is a
-                  // non-null user override.
-                  localeListResolutionCallback: (locales, supported) =>
-                      resolveAppLocale(locales, supported.toList()),
-                  routerConfig: router,
-                  // App lock overlay: same Theme as everything else here, so
-                  // it never looks like a bespoke unstyled screen
-                  // (REQ-THEME-008/009). REQ-PLAT-012: QuitShortcuts wraps
-                  // everything (desktop-only, no-op elsewhere) so Ctrl+Q/
-                  // Cmd+Q quits the app regardless of which screen/dialog
-                  // currently has focus.
-                  // REQ-HARNESS (2026-08-27): a runtime a11y checker
-                  // (unlabeled tap targets, undersized tap areas, low
-                  // contrast), surfaced live during development instead of
-                  // only being caught by a dedicated audit pass — debug-only
-                  // per the package's own contract (compiled out of release
-                  // builds), same guarantee dev_vmservice.dart's extensions
-                  // already give. Innermost wrap so its overlay sits above
-                  // AppLockGate/QuitShortcuts and can annotate everything
-                  // they render, including themselves.
-                  builder: (context, child) => QuitShortcuts(
-                    child: AppLockGate(
-                      child: overlayAllowed
-                          ? AccessibilityTools(child: child ?? const SizedBox.shrink())
-                          : (child ?? const SizedBox.shrink()),
+                    title: title,
+                    // Flutter's own DEBUG ribbon. It is drawn by the framework,
+                    // not by `accessibility_tools` (the package has no banner in
+                    // it) and not by the splash app's MaterialApp, which already
+                    // passed false -- so the chat app's MaterialApp was the one
+                    // letting it into every debug build. The audit photographs
+                    // debug builds, so a ribbon in the top-right corner is in
+                    // frame on every screen. Gated on the switch the overlay
+                    // already uses, and deliberately not on the build mode:
+                    // audit frames are taken from debug builds, which is exactly
+                    // why this flag may not follow the build type.
+                    debugShowCheckedModeBanner: overlayAllowed,
+                    themeMode: themeMode,
+                    locale: locale,
+                    theme: theme,
+                    darkTheme: darkTheme,
+                    scrollBehavior: CustomScrollBehavior(),
+                    localizationsDelegates: L10n.localizationsDelegates,
+                    supportedLocales: L10n.supportedLocales,
+                    // REQ-PLAT-002: replace Flutter's default
+                    // basicLocaleListResolution with our own defensive
+                    // resolution (see resolveAppLocale) so an unusual device
+                    // language-list combination (FC #89/#792) can't crash
+                    // startup — this callback runs for every locale
+                    // resolution, including when [locale] above is a
+                    // non-null user override.
+                    localeListResolutionCallback: (locales, supported) =>
+                        resolveAppLocale(locales, supported.toList()),
+                    routerConfig: router,
+                    // App lock overlay: same Theme as everything else here, so
+                    // it never looks like a bespoke unstyled screen
+                    // (REQ-THEME-008/009). REQ-PLAT-012: QuitShortcuts wraps
+                    // everything (desktop-only, no-op elsewhere) so Ctrl+Q/
+                    // Cmd+Q quits the app regardless of which screen/dialog
+                    // currently has focus.
+                    // REQ-HARNESS (2026-08-27): a runtime a11y checker
+                    // (unlabeled tap targets, undersized tap areas, low
+                    // contrast), surfaced live during development instead of
+                    // only being caught by a dedicated audit pass — debug-only
+                    // per the package's own contract (compiled out of release
+                    // builds), same guarantee dev_vmservice.dart's extensions
+                    // already give. Innermost wrap so its overlay sits above
+                    // AppLockGate/QuitShortcuts and can annotate everything
+                    // they render, including themselves.
+                    builder: (context, child) => QuitShortcuts(
+                      child: AppLockGate(
+                        child: overlayAllowed
+                            ? AccessibilityTools(
+                                child: child ?? const SizedBox.shrink(),
+                              )
+                            : (child ?? const SizedBox.shrink()),
+                      ),
                     ),
                   ),
-                ),
                 );
               },
             );

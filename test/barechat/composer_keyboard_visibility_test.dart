@@ -46,33 +46,35 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(MaterialApp(
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          viewInsets: const EdgeInsets.only(bottom: keyboardHeight),
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(viewInsets: const EdgeInsets.only(bottom: keyboardHeight)),
+          child: child!,
         ),
-        child: child!,
-      ),
-      home: Scaffold(
-        resizeToAvoidBottomInset: true,
-        // Mirrors chat_view.dart's real layout: message list Expanded
-        // above, BCInputBar as a plain non-flex Column child below — same
-        // structure composer_max_textscale_test.dart uses.
-        body: Column(
-          children: [
-            const Expanded(child: SizedBox.shrink()),
-            BCInputBar(
-              controller: controller,
-              focusNode: focusNode,
-              onSend: () {},
-              onPickMedia: () {},
-              onEmoji: () {},
-              onVoice: () {},
-            ),
-          ],
+        home: Scaffold(
+          resizeToAvoidBottomInset: true,
+          // Mirrors chat_view.dart's real layout: message list Expanded
+          // above, BCInputBar as a plain non-flex Column child below — same
+          // structure composer_max_textscale_test.dart uses.
+          body: Column(
+            children: [
+              const Expanded(child: SizedBox.shrink()),
+              BCInputBar(
+                controller: controller,
+                focusNode: focusNode,
+                onSend: () {},
+                onPickMedia: () {},
+                onEmoji: () {},
+                onVoice: () {},
+              ),
+            ],
+          ),
         ),
       ),
-    ));
+    );
     await tester.pump();
   }
 
@@ -86,7 +88,11 @@ void main() {
       addTearDown(controller.dispose);
       addTearDown(focusNode.dispose);
 
-      await pumpComposerWithKeyboard(tester, controller: controller, focusNode: focusNode);
+      await pumpComposerWithKeyboard(
+        tester,
+        controller: controller,
+        focusNode: focusNode,
+      );
       expect(tester.takeException(), isNull);
 
       final fieldFinder = find.byType(TextField);
@@ -100,7 +106,8 @@ void main() {
       expect(
         fieldRect.bottom,
         lessThanOrEqualTo(visibleAboveKeyboard + 0.5),
-        reason: 'the message field (specifically its bottom edge, where a '
+        reason:
+            'the message field (specifically its bottom edge, where a '
             'growing multi-line draft\'s last line lives) must stay above '
             'the keyboard, not obscured behind it — this is exactly FC '
             '#1867\'s complaint',
@@ -119,7 +126,11 @@ void main() {
       addTearDown(controller.dispose);
       addTearDown(focusNode.dispose);
 
-      await pumpComposerWithKeyboard(tester, controller: controller, focusNode: focusNode);
+      await pumpComposerWithKeyboard(
+        tester,
+        controller: controller,
+        focusNode: focusNode,
+      );
 
       // A real multi-line draft (within maxLines: 5) — the exact case
       // FC #1867 describes ("the LAST LINE... is partly obscured").
@@ -137,7 +148,8 @@ void main() {
       expect(
         fieldRect.bottom,
         lessThanOrEqualTo(visibleAboveKeyboard + 0.5),
-        reason: 'the grown field\'s bottom (its last line) must still clear '
+        reason:
+            'the grown field\'s bottom (its last line) must still clear '
             'the keyboard line, not be pushed behind it',
       );
     },

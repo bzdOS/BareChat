@@ -12,12 +12,73 @@ import 'package:flutter_test/flutter_test.dart';
 // Smallest valid 1x1 transparent PNG (same fixture chat_input_test.dart
 // uses), so Image.memory decodes without erroring in the test harness.
 final Uint8List _tinyPng = Uint8List.fromList(<int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 void main() {
@@ -39,9 +100,13 @@ void main() {
     // full tap-to-bytes round trip was verified end-to-end automatically.
     testWidgets('the crop frame is always capturable as a valid image, '
         'including after rotating and applying a filter', (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales,
-        home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
+        ),
+      );
       // Nonzero-duration pump: L10n's generated delegate uses deferred
       // (`loadLibrary()`) per-locale imports, whose completion is
       // timer-based — a bare `pump()` (zero elapsed fake time) never lets
@@ -62,14 +127,18 @@ void main() {
           final image = await renderObject.toImage();
           expect(image.width, greaterThan(0));
           expect(image.height, greaterThan(0));
-          final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+          final byteData = await image.toByteData(
+            format: ui.ImageByteFormat.png,
+          );
           expect(byteData, isNotNull);
           // A real, independently-decodable PNG (not just non-null bytes)
           // for the one boundary big enough to be the actual crop frame
           // (the AppBar and Scaffold each get their own trivial
           // RepaintBoundary too).
           if (image.width > 100 && image.height > 100) {
-            final codec = await ui.instantiateImageCodec(byteData!.buffer.asUint8List());
+            final codec = await ui.instantiateImageCodec(
+              byteData!.buffer.asUint8List(),
+            );
             final frame = await codec.getNextFrame();
             expect(frame.image.width, image.width);
             frame.image.dispose();
@@ -77,14 +146,24 @@ void main() {
           }
           image.dispose();
         }
-        expect(capturedNonTrivial, isTrue, reason: "expected to find the crop frame's own boundary");
+        expect(
+          capturedNonTrivial,
+          isTrue,
+          reason: "expected to find the crop frame's own boundary",
+        );
       });
     });
 
-    testWidgets('rotate button cycles through quarter turns without throwing', (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales,
-        home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
+    testWidgets('rotate button cycles through quarter turns without throwing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
       for (var i = 0; i < 4; i++) {
@@ -94,10 +173,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('filter presets are selectable without throwing', (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales,
-        home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
+    testWidgets('filter presets are selectable without throwing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 100));
 
       for (final label in ['B&W', 'Sepia', 'Bright', 'None']) {
@@ -109,9 +194,13 @@ void main() {
 
     testWidgets('the Done button is present and tappable (kicks off the '
         'save without throwing synchronously)', (tester) async {
-      await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales,
-        home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byTooltip('Done'), findsOneWidget);
       await tester.tap(find.byTooltip('Done'));
@@ -130,20 +219,30 @@ void main() {
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales,
-            home: BCImageFilterEditor(bytes: _tinyPng, filename: 'photo.jpg'),
-          ));
-          await tester.pump(const Duration(milliseconds: 100));
+            await tester.pumpWidget(
+              MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: BCImageFilterEditor(
+                  bytes: _tinyPng,
+                  filename: 'photo.jpg',
+                ),
+              ),
+            );
+            await tester.pump(const Duration(milliseconds: 100));
 
-          expect(find.byType(BCImageFilterEditor), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+            expect(find.byType(BCImageFilterEditor), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
   });

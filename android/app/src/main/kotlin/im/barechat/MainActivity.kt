@@ -247,6 +247,24 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
+        // Automated-login hook, Android half (see the Dart side in
+        // lib/barechat/features/dev_test_login.dart): Android gives a
+        // launched app no environment to inherit, so the JSON file the
+        // desktop hook names through BARECHAT_TEST_LOGIN is named here
+        // as a launch intent extra instead. An ordinary launch carries
+        // no such extra, and this answers null for it, which leaves
+        // the hook inert exactly like an unset variable on desktop.
+        // Read at call time, never cached: the launching intent is the
+        // only place the path exists, and a warm start is a new intent.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "im.barechat/test_login")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "getLoginJsonPath") {
+                    result.success(intent.getStringExtra("im.barechat.TEST_LOGIN"))
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         // REQ-PLAT-039: see foldStateChannelName's field doc comment above.
         // Registered/unregistered per Dart-side listener (onListen/onCancel)
         // rather than tied to this Activity's own lifecycle methods — the

@@ -24,88 +24,161 @@ import 'package:flutter_test/flutter_test.dart';
 // covers: REQ-PUSH-002
 void main() {
   BCEvent event({String? senderId, String? senderName, String? body}) =>
-      BCEvent('e1', senderId: senderId, senderName: senderName, body: body, eventType: 'm.room.message');
+      BCEvent(
+        'e1',
+        senderId: senderId,
+        senderName: senderName,
+        body: body,
+        eventType: 'm.room.message',
+      );
 
-  test('a room never checked before (previousCount null) never notifies, even with unread messages', () {
-    final room = BCRoom('!r:localhost', notificationCount: 3, latestEvent: event(senderId: '@a:localhost', body: 'hi'));
-    expect(inAppNotificationTextFor(room, null), isNull);
-  });
+  test(
+    'a room never checked before (previousCount null) never notifies, even with unread messages',
+    () {
+      final room = BCRoom(
+        '!r:localhost',
+        notificationCount: 3,
+        latestEvent: event(senderId: '@a:localhost', body: 'hi'),
+      );
+      expect(inAppNotificationTextFor(room, null), isNull);
+    },
+  );
 
   // The actual regression: a room seeded at 0 unread (not "never seen")
   // getting its very first message this session must still notify.
-  test('a room seeded at 0 unread that gets its first message this session DOES notify', () {
-    final room = BCRoom('!r:localhost',
-        notificationCount: 1, latestEvent: event(senderId: '@alice:localhost', body: 'hello'));
-    expect(inAppNotificationTextFor(room, 0), isNotNull);
-  });
+  test(
+    'a room seeded at 0 unread that gets its first message this session DOES notify',
+    () {
+      final room = BCRoom(
+        '!r:localhost',
+        notificationCount: 1,
+        latestEvent: event(senderId: '@alice:localhost', body: 'hello'),
+      );
+      expect(inAppNotificationTextFor(room, 0), isNotNull);
+    },
+  );
 
   test('an existing room whose count increases again notifies', () {
-    final room = BCRoom('!r:localhost',
-        notificationCount: 3, latestEvent: event(senderId: '@alice:localhost', body: 'again'));
+    final room = BCRoom(
+      '!r:localhost',
+      notificationCount: 3,
+      latestEvent: event(senderId: '@alice:localhost', body: 'again'),
+    );
     expect(inAppNotificationTextFor(room, 2), isNotNull);
   });
 
   test('a count that did not increase does not notify', () {
-    final room = BCRoom('!r:localhost',
-        notificationCount: 2, latestEvent: event(senderId: '@alice:localhost', body: 'hi'));
+    final room = BCRoom(
+      '!r:localhost',
+      notificationCount: 2,
+      latestEvent: event(senderId: '@alice:localhost', body: 'hi'),
+    );
     expect(inAppNotificationTextFor(room, 2), isNull);
   });
 
-  test('a room with zero unread does not notify even if "previously" tracked at a negative-shaped edge', () {
-    final room = BCRoom('!r:localhost', notificationCount: 0);
-    expect(inAppNotificationTextFor(room, 0), isNull);
-  });
+  test(
+    'a room with zero unread does not notify even if "previously" tracked at a negative-shaped edge',
+    () {
+      final room = BCRoom('!r:localhost', notificationCount: 0);
+      expect(inAppNotificationTextFor(room, 0), isNull);
+    },
+  );
 
-  test('shows the sender\'s display name (not the room name) for a group room', () {
-    final room = BCRoom('!group:localhost',
+  test(
+    'shows the sender\'s display name (not the room name) for a group room',
+    () {
+      final room = BCRoom(
+        '!group:localhost',
         name: 'Project X',
         notificationCount: 1,
-        latestEvent: event(senderId: '@alice:localhost', senderName: 'Alice', body: 'standup at 10'));
-    final text = inAppNotificationTextFor(room, 0)!;
-    expect(text, contains('Alice'));
-    expect(text, contains('standup at 10'));
-    expect(text, contains('Project X'), reason: 'group rooms still need the room name for context');
-  });
+        latestEvent: event(
+          senderId: '@alice:localhost',
+          senderName: 'Alice',
+          body: 'standup at 10',
+        ),
+      );
+      final text = inAppNotificationTextFor(room, 0)!;
+      expect(text, contains('Alice'));
+      expect(text, contains('standup at 10'));
+      expect(
+        text,
+        contains('Project X'),
+        reason: 'group rooms still need the room name for context',
+      );
+    },
+  );
 
   test('falls back to a shortened sender id when no display name is known', () {
-    final room = BCRoom('!group:localhost',
-        name: 'Project X',
-        notificationCount: 1,
-        latestEvent: event(senderId: '@bob:example.org', body: 'shipped it'));
+    final room = BCRoom(
+      '!group:localhost',
+      name: 'Project X',
+      notificationCount: 1,
+      latestEvent: event(senderId: '@bob:example.org', body: 'shipped it'),
+    );
     final text = inAppNotificationTextFor(room, 0)!;
     expect(text, contains('bob'));
-    expect(text, isNot(contains('@bob:example.org')), reason: 'the raw Matrix id should be shortened');
+    expect(
+      text,
+      isNot(contains('@bob:example.org')),
+      reason: 'the raw Matrix id should be shortened',
+    );
   });
 
   test('a direct chat shows just the sender, not a redundant room name', () {
-    final room = BCRoom('!dm:localhost',
-        name: 'Alice',
-        isDirectChat: true,
-        notificationCount: 1,
-        latestEvent: event(senderId: '@alice:localhost', senderName: 'Alice', body: 'hey'));
+    final room = BCRoom(
+      '!dm:localhost',
+      name: 'Alice',
+      isDirectChat: true,
+      notificationCount: 1,
+      latestEvent: event(
+        senderId: '@alice:localhost',
+        senderName: 'Alice',
+        body: 'hey',
+      ),
+    );
     final text = inAppNotificationTextFor(room, 0)!;
     expect(text, 'Alice: hey');
   });
 
   test('a group room includes both the room name and the sender', () {
-    final room = BCRoom('!group:localhost',
-        name: 'Project X',
-        notificationCount: 1,
-        latestEvent: event(senderId: '@alice:localhost', senderName: 'Alice', body: 'standup at 10'));
+    final room = BCRoom(
+      '!group:localhost',
+      name: 'Project X',
+      notificationCount: 1,
+      latestEvent: event(
+        senderId: '@alice:localhost',
+        senderName: 'Alice',
+        body: 'standup at 10',
+      ),
+    );
     final text = inAppNotificationTextFor(room, 0)!;
     expect(text, 'Project X · Alice: standup at 10');
   });
 
   test('no sender info at all falls back to the room name (never blank)', () {
-    final room = BCRoom('!r:localhost', name: 'Mystery Room', notificationCount: 1);
+    final room = BCRoom(
+      '!r:localhost',
+      name: 'Mystery Room',
+      notificationCount: 1,
+    );
     final text = inAppNotificationTextFor(room, 0)!;
     expect(text, 'Mystery Room: New message');
   });
 
-  test('a blank message body falls back to the "New message" placeholder, never blank text', () {
-    final room = BCRoom('!r:localhost',
-        notificationCount: 1, latestEvent: event(senderId: '@alice:localhost', senderName: 'Alice', body: ''));
-    final text = inAppNotificationTextFor(room, 0)!;
-    expect(text, contains('New message'));
-  });
+  test(
+    'a blank message body falls back to the "New message" placeholder, never blank text',
+    () {
+      final room = BCRoom(
+        '!r:localhost',
+        notificationCount: 1,
+        latestEvent: event(
+          senderId: '@alice:localhost',
+          senderName: 'Alice',
+          body: '',
+        ),
+      );
+      final text = inAppNotificationTextFor(room, 0)!;
+      expect(text, contains('New message'));
+    },
+  );
 }

@@ -91,13 +91,28 @@ class _EmptyRoomListHarness extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.chat_bubble_outline, size: 64, color: theme.colorScheme.onSurfaceVariant),
+                          Icon(
+                            Icons.chat_bubble_outline,
+                            size: 64,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                           const SizedBox(height: 16),
-                          Text('No rooms yet — join one from the directory', style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+                          Text(
+                            'No rooms yet — join one from the directory',
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                           const SizedBox(height: 16),
-                          FilledButton.tonal(onPressed: () {}, child: const Text('Join a Room')),
+                          FilledButton.tonal(
+                            onPressed: () {},
+                            child: const Text('Join a Room'),
+                          ),
                           const SizedBox(height: 8),
-                          OutlinedButton(onPressed: () {}, child: const Text('Start a Direct Chat')),
+                          OutlinedButton(
+                            onPressed: () {},
+                            child: const Text('Start a Direct Chat'),
+                          ),
                         ],
                       ),
                     ),
@@ -120,8 +135,13 @@ void main() {
   /// package:flutter/src/services/binding.dart) — rather than poking a
   /// protected binding method, so this exercises the same code path a real
   /// OS-driven backgrounding/foregrounding would.
-  Future<void> setLifecycleState(WidgetTester tester, AppLifecycleState state) async {
-    final byteData = const StringCodec().encodeMessage('AppLifecycleState.${state.name}');
+  Future<void> setLifecycleState(
+    WidgetTester tester,
+    AppLifecycleState state,
+  ) async {
+    final byteData = const StringCodec().encodeMessage(
+      'AppLifecycleState.${state.name}',
+    );
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       'flutter/lifecycle',
       byteData,
@@ -201,43 +221,41 @@ void main() {
     },
   );
 
-  testWidgets(
-    'REQ-ROOM-018: several rapid background/foreground cycles across '
-    'multiple orientation flips never leave a stale or overflowed layout',
-    (tester) async {
-      await pumpHarness(tester, const Size(360, 640));
-      final sizes = [
-        const Size(360, 640),
-        const Size(640, 360),
-        const Size(360, 640),
-        const Size(800, 400),
-      ];
-      for (final size in sizes) {
-        tester.view.physicalSize = size;
-        await setLifecycleState(tester, AppLifecycleState.inactive);
-        await setLifecycleState(tester, AppLifecycleState.paused);
-        await setLifecycleState(tester, AppLifecycleState.resumed);
-        await tester.pump();
+  testWidgets('REQ-ROOM-018: several rapid background/foreground cycles across '
+      'multiple orientation flips never leave a stale or overflowed layout', (
+    tester,
+  ) async {
+    await pumpHarness(tester, const Size(360, 640));
+    final sizes = [
+      const Size(360, 640),
+      const Size(640, 360),
+      const Size(360, 640),
+      const Size(800, 400),
+    ];
+    for (final size in sizes) {
+      tester.view.physicalSize = size;
+      await setLifecycleState(tester, AppLifecycleState.inactive);
+      await setLifecycleState(tester, AppLifecycleState.paused);
+      await setLifecycleState(tester, AppLifecycleState.resumed);
+      await tester.pump();
 
-        expect(tester.takeException(), isNull);
-        expect(
-          tester.getSize(emptyStateBox()).height,
-          closeTo(size.height * 0.6, 0.5),
-          reason: 'stale/incorrect size after cycling through $size',
-        );
-        expect(tester.getSize(find.byType(Scaffold)), size);
-      }
-    },
-  );
-
-  testWidgets(
-    'REQ-ROOM-018 regression: a plain landscape phone-height screen '
-    '(640x360, no backgrounding involved) must not overflow — this exact '
-    'size overflowed by 4px before the SingleChildScrollView fix',
-    (tester) async {
-      await pumpHarness(tester, const Size(640, 360));
       expect(tester.takeException(), isNull);
-      expect(tester.getSize(emptyStateBox()).height, closeTo(216, 0.5));
-    },
-  );
+      expect(
+        tester.getSize(emptyStateBox()).height,
+        closeTo(size.height * 0.6, 0.5),
+        reason: 'stale/incorrect size after cycling through $size',
+      );
+      expect(tester.getSize(find.byType(Scaffold)), size);
+    }
+  });
+
+  testWidgets('REQ-ROOM-018 regression: a plain landscape phone-height screen '
+      '(640x360, no backgrounding involved) must not overflow — this exact '
+      'size overflowed by 4px before the SingleChildScrollView fix', (
+    tester,
+  ) async {
+    await pumpHarness(tester, const Size(640, 360));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(emptyStateBox()).height, closeTo(216, 0.5));
+  });
 }

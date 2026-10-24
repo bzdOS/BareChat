@@ -33,13 +33,13 @@ const _roomId = '!capped:localhost';
 final _wholeHistory = <String>[for (var i = 1; i <= 8; i++) '\$t$i'];
 
 BCEvent _event(String id) => BCEvent(
-      id,
-      senderId: '@bob:localhost',
-      body: 'message $id',
-      messageType: 'm.text',
-      eventType: 'm.room.message',
-      originServerTs: 1700000000000 + int.parse(id.substring(2)),
-    );
+  id,
+  senderId: '@bob:localhost',
+  body: 'message $id',
+  messageType: 'm.text',
+  eventType: 'm.room.message',
+  originServerTs: 1700000000000 + int.parse(id.substring(2)),
+);
 
 /// A homeserver that caps: the first page is the newest [tailSize] messages
 /// and hands back the token that points at the rest.
@@ -60,17 +60,20 @@ class _CappingBackend implements MatrixBackend {
   Future<BCSyncResult?> syncPoll() async => null;
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async {
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async {
     getMessagesFrom.add(from);
     if (from == null) {
       final tail = _wholeHistory.sublist(_wholeHistory.length - tailSize);
-      return BCMessagesResult(
-        tail.map(_event).toList(),
-        end: r'$t4',
-      );
+      return BCMessagesResult(tail.map(_event).toList(), end: r'$t4');
     }
     final older = _wholeHistory
-        .where((id) => int.parse(id.substring(2)) <= int.parse(from.substring(2)))
+        .where(
+          (id) => int.parse(id.substring(2)) <= int.parse(from.substring(2)),
+        )
         .toList();
     return BCMessagesResult(older.reversed.map(_event).toList(), end: '');
   }
@@ -93,9 +96,9 @@ void main() {
 
   tearDown(BareChatBackend.resetBackend);
 
-  testWidgets('a capped room completes itself, with no scroll from the user',
-      (tester) async {
-
+  testWidgets('a capped room completes itself, with no scroll from the user', (
+    tester,
+  ) async {
     // A tall window on purpose: four messages must NOT fill it, which is what
     // makes the timeline unscrollable and the scroll listener silent.
     tester.view.physicalSize = const Size(1000, 1600);
@@ -103,22 +106,28 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCChatView(roomId: _roomId),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCChatView(roomId: _roomId),
+      ),
+    );
     // No drag, no fling, no wheel: the user only opened the room.
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 120));
     }
 
     for (final id in _wholeHistory) {
-      expect(find.text('message $id'), findsOneWidget,
-          reason: '$id is in this room\'s history on the server. A room the '
-              'server capped shows the tail it was given and pages the rest '
-              'in on its own — waiting for a scroll that cannot happen is what '
-              'left four of eight messages on the device.');
+      expect(
+        find.text('message $id'),
+        findsOneWidget,
+        reason:
+            '$id is in this room\'s history on the server. A room the '
+            'server capped shows the tail it was given and pages the rest '
+            'in on its own — waiting for a scroll that cannot happen is what '
+            'left four of eight messages on the device.',
+      );
     }
   });
 }

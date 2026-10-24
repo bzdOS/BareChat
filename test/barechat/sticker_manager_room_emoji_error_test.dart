@@ -24,23 +24,29 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('a failure loading room emoji surfaces a real error, not a silent empty state', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(body: BCStickerManager()),
-    ));
-    // Nonzero-duration pump: L10n's generated delegate uses deferred
-    // (`loadLibrary()`) per-locale imports, whose completion is
-    // timer-based — a bare frame never lets that timer fire.
-    await tester.pump(const Duration(milliseconds: 100));
-    // Let _loadRoomEmoji's async catch path run and show its SnackBar.
-    await tester.pump();
+  testWidgets(
+    'a failure loading room emoji surfaces a real error, not a silent empty state',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(body: BCStickerManager()),
+        ),
+      );
+      // Nonzero-duration pump: L10n's generated delegate uses deferred
+      // (`loadLibrary()`) per-locale imports, whose completion is
+      // timer-based — a bare frame never lets that timer fire.
+      await tester.pump(const Duration(milliseconds: 100));
+      // Let _loadRoomEmoji's async catch path run and show its SnackBar.
+      await tester.pump();
 
-    expect(
-      find.textContaining("Couldn't load this room's stickers"),
-      findsOneWidget,
-      reason: 'a failed room-emoji load must tell the user, not just look like an empty room',
-    );
-  });
+      expect(
+        find.textContaining("Couldn't load this room's stickers"),
+        findsOneWidget,
+        reason:
+            'a failed room-emoji load must tell the user, not just look like an empty room',
+      );
+    },
+  );
 }

@@ -30,15 +30,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// avoid a domain→app import cycle (push_usecase.dart already imports
 /// barechat_backend.dart, which imports this file).
 const String _kMessageNotificationCategoryId = 'bc_message';
+
 /// Android/Darwin group key so all of BareChat's room notifications
 /// collapse/expand together in the tray (#61/#617/#242/#2763).
 const String _kNotificationGroupKey = 'chat.barechat.messages';
+
 /// Fixed id for the Android group-summary notification (never a valid
 /// `roomId.hashCode` collision target in practice — distinct id space).
 const int _kGroupSummaryId = 0x62435347; // 'bCSG'
 /// Cap on how many messages an expandable per-room notification shows before
 /// the oldest lines roll off (#61/#617/#242/#2763).
 const int _kMaxInboxLines = 8;
+
 /// SharedPreferences key for [SyncUseCase._knownLatestEvents]'s persisted
 /// form (REQ-PUSH-016, #1920/#1985/#2197). Without this, a full app restart
 /// forgets which events were already notified, so the very first poll after
@@ -53,7 +56,12 @@ const String _kKnownLatestEventsPrefsKey = 'known_latest_notified_events';
 /// real Android `Person` per message for MessagingStyle notifications,
 /// which is what Android renders inside a Priority Conversation/bubble's
 /// content view.
-typedef _PendingMessage = ({String senderId, String senderName, String text, DateTime timestamp});
+typedef _PendingMessage = ({
+  String senderId,
+  String senderName,
+  String text,
+  DateTime timestamp,
+});
 
 /// purpose: Sync lifecycle manager. Emits room updates and error events.
 /// Uses the non-blocking Rust-side background sync loop: syncStart() spawns a
@@ -64,6 +72,7 @@ typedef _PendingMessage = ({String senderId, String senderName, String text, Dat
 class SyncUseCase {
   final MatrixBackend _backend;
   final String Function(String mxc)? _resolveMxc;
+
   /// REQ-PLAT-034: the app's one real notification-response handler
   /// (Reply/Mark-as-read quick actions + taps, `PushUseCase.
   /// handleNotificationResponse`) — threaded in from [BareChatBackend]
@@ -72,6 +81,7 @@ class SyncUseCase {
   /// silently nulled out the reply callback) and why every `.initialize()`
   /// call on the shared plugin singleton must now pass the *same* value.
   final void Function(NotificationResponse)? _onNotificationResponse;
+
   /// REQ-AUTH-004/REQ-PUSH-008: non-null only for a background (non-active)
   /// account's SyncUseCase — see [BackgroundAccountSession]. The active
   /// account's own SyncUseCase (constructed by `BareChatBackend.init` with
@@ -87,6 +97,7 @@ class SyncUseCase {
   Timer? _pollTimer;
   bool _started = false;
   int _consecutiveErrors = 0;
+
   /// REQ-ROOM-032 (#2892): room ids this instance has already asked the
   /// backend to auto-join, so a slow in-flight `joinRoom` call isn't
   /// re-triggered by the very next poll tick before the membership actually
@@ -94,6 +105,7 @@ class SyncUseCase {
   final Set<String> _autoJoiningRoomIds = {};
   FlutterLocalNotificationsPlugin? _notifPlugin;
   final Map<String, String> _knownLatestEvents = {};
+
   /// Accumulated messages per room since it was last opened/read — feeds
   /// both the expandable notification and (REQ-PLAT-031) the Android
   /// MessagingStyle/Person data Priority Conversations and bubbles render
@@ -101,6 +113,7 @@ class SyncUseCase {
   /// text (rather than one pre-formatted "sender: body" string, as before)
   /// specifically so it can populate a real `Person` per message.
   final Map<String, List<_PendingMessage>> _pendingMessages = {};
+
   /// Downloaded room-avatar bytes, keyed by resolved URL (#664).
   final Map<String, Uint8List> _avatarCache = {};
 
@@ -138,13 +151,14 @@ class SyncUseCase {
   /// the narrower `MatrixBackend` interface. Null on platforms/tests that
   /// don't wire it; avatar-in-notification (#664) then just degrades to no
   /// large icon.
-  SyncUseCase(this._backend,
-      {String Function(String mxc)? resolveMxc,
-      void Function(NotificationResponse)? onNotificationResponse,
-      String? accountKey})
-      : _resolveMxc = resolveMxc,
-        _onNotificationResponse = onNotificationResponse,
-        _accountKey = accountKey;
+  SyncUseCase(
+    this._backend, {
+    String Function(String mxc)? resolveMxc,
+    void Function(NotificationResponse)? onNotificationResponse,
+    String? accountKey,
+  }) : _resolveMxc = resolveMxc,
+       _onNotificationResponse = onNotificationResponse,
+       _accountKey = accountKey;
 
   /// REQ-PLAT-034 regression coverage: exposes the callback
   /// [initNotifications] would hand to `.initialize()`, without needing to
@@ -155,18 +169,21 @@ class SyncUseCase {
   /// builds on every account switch) was handed the real handler rather
   /// than silently defaulting to null.
   @visibleForTesting
-  void Function(NotificationResponse)? get debugOnNotificationResponse => _onNotificationResponse;
+  void Function(NotificationResponse)? get debugOnNotificationResponse =>
+      _onNotificationResponse;
 
   /// Effective Android/iOS notification group key for this instance — see
   /// [_accountKey]'s doc comment.
-  String get _groupKey =>
-      _accountKey == null ? _kNotificationGroupKey : '$_kNotificationGroupKey:$_accountKey';
+  String get _groupKey => _accountKey == null
+      ? _kNotificationGroupKey
+      : '$_kNotificationGroupKey:$_accountKey';
 
   /// Effective Android group-summary notification id for this instance —
   /// distinct per account so two concurrently-syncing accounts' summaries
   /// never overwrite each other (see [_accountKey]'s doc comment).
-  int get _groupSummaryId =>
-      _accountKey == null ? _kGroupSummaryId : _kGroupSummaryId ^ _accountKey.hashCode;
+  int get _groupSummaryId => _accountKey == null
+      ? _kGroupSummaryId
+      : _kGroupSummaryId ^ _accountKey.hashCode;
 
   /// Only the active/foreground account's SyncUseCase (accountKey == null)
   /// updates the shared OS launcher badge. With multiple concurrent
@@ -184,10 +201,13 @@ class SyncUseCase {
   /// #228/#250/#294). Not `const` — `DarwinNotificationAction.text`/`.plain`
   /// are factories with computed bodies.
   static final List<DarwinNotificationCategory> _darwinCategories = [
-    DarwinNotificationCategory(_kMessageNotificationCategoryId, actions: [
-      DarwinNotificationAction.text('reply', 'Reply', buttonTitle: 'Send'),
-      DarwinNotificationAction.plain('mark_read', 'Mark as read'),
-    ]),
+    DarwinNotificationCategory(
+      _kMessageNotificationCategoryId,
+      actions: [
+        DarwinNotificationAction.text('reply', 'Reply', buttonTitle: 'Send'),
+        DarwinNotificationAction.plain('mark_read', 'Mark as read'),
+      ],
+    ),
   ];
 
   /// purpose: Initialize local notifications plugin.
@@ -227,7 +247,9 @@ class SyncUseCase {
       await _notifPlugin!.initialize(
         settings: InitializationSettings(
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
-          iOS: DarwinInitializationSettings(notificationCategories: _darwinCategories),
+          iOS: DarwinInitializationSettings(
+            notificationCategories: _darwinCategories,
+          ),
           linux: LinuxInitializationSettings(
             defaultActionName: 'Open BareChat',
           ),
@@ -235,7 +257,9 @@ class SyncUseCase {
           // macOS ("macOS settings must be set when targeting macOS
           // platform") and the catch below swallowed it silently — no local
           // notification of any kind could ever show on macOS.
-          macOS: DarwinInitializationSettings(notificationCategories: _darwinCategories),
+          macOS: DarwinInitializationSettings(
+            notificationCategories: _darwinCategories,
+          ),
         ),
         onDidReceiveNotificationResponse: _onNotificationResponse,
       );
@@ -284,7 +308,10 @@ class SyncUseCase {
   Future<void> _persistKnownLatestEvents() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_kKnownLatestEventsPrefsKey, jsonEncode(_knownLatestEvents));
+      await prefs.setString(
+        _kKnownLatestEventsPrefsKey,
+        jsonEncode(_knownLatestEvents),
+      );
     } catch (_) {
       // Best-effort — see doc comment above.
     }
@@ -343,7 +370,10 @@ class SyncUseCase {
   /// User-configurable "sync check interval" (default 1s, matching prior
   /// hardcoded behavior) — trades battery for notification latency (#2919).
   Duration _pollInterval() {
-    final secs = AppState().doubleOf('pollIntervalSeconds').round().clamp(1, 10);
+    final secs = AppState()
+        .doubleOf('pollIntervalSeconds')
+        .round()
+        .clamp(1, 10);
     return Duration(seconds: secs);
   }
 
@@ -377,7 +407,8 @@ class SyncUseCase {
             if (latestId != null && latestId != _knownLatestEvents[room.id]) {
               final app = AppState();
               final ev = room.latestEvent;
-              final previouslyUnread = store.byId(room.id)?.hasNewMessages ?? false;
+              final previouslyUnread =
+                  store.byId(room.id)?.hasNewMessages ?? false;
               // REQ-PUSH-012: only the room actually on screen right now is
               // suppressed while the app is foregrounded — `_isAppActive`
               // alone (with no room check) used to suppress every room's
@@ -385,9 +416,15 @@ class SyncUseCase {
               // message arriving in room B while room A was open produced
               // no notification either. `app.activeRoomId` is set/cleared
               // by BCChatView as rooms open/close (see its own doc comment).
-              final suppressed = (_isAppActive && app.activeRoomId == room.id) ||
+              final suppressed =
+                  (_isAppActive && app.activeRoomId == room.id) ||
                   ev?.senderId == _backend.userId ||
-                  !app.shouldNotify(room.id, ev?.body, ev?.senderId, myUserId: _backend.userId) ||
+                  !app.shouldNotify(
+                    room.id,
+                    ev?.body,
+                    ev?.senderId,
+                    myUserId: _backend.userId,
+                  ) ||
                   isEventTypeMuted(ev) ||
                   isRoomKindMuted(room) ||
                   (app.boolOf('notifyFirstUnreadOnly') && previouslyUnread);
@@ -419,6 +456,7 @@ class SyncUseCase {
       _schedulePoll(_backoff(_consecutiveErrors));
     }
   }
+
   /// purpose: When "Automatically accept room invitations" (REQ-ROOM-032,
   /// #2892) is on, silently join every room in this poll's [batch] that has
   /// [BCMembership.invite] — the same [MatrixBackend.joinRoom] call
@@ -461,7 +499,8 @@ class SyncUseCase {
   /// it isn't initialized, so fall back to showing notifications.
   bool get _isAppActive {
     try {
-      return WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      return WidgetsBinding.instance.lifecycleState ==
+          AppLifecycleState.resumed;
     } catch (_) {
       return false;
     }
@@ -503,7 +542,8 @@ class SyncUseCase {
     if (ev == null) return false;
     final app = AppState();
     if (ev.eventType == 'm.reaction') return !app.boolOf('notifyReactions');
-    if (ev.eventType == 'm.room.avatar') return !app.boolOf('notifyAvatarChanges');
+    if (ev.eventType == 'm.room.avatar')
+      return !app.boolOf('notifyAvatarChanges');
     if (ev.isRedaction) return !app.boolOf('notifyRedactions');
     if (ev.isEdited) return !app.boolOf('notifyEdits');
     return false;
@@ -522,14 +562,16 @@ class SyncUseCase {
       final content = ev.content;
       final callId = content?['call_id']?.toString();
       if (callId == null || callId.isEmpty) continue;
-      _callSignalController.add(BCCallSignal(
-        roomId: room.id,
-        callId: callId,
-        type: type.substring('m.call.'.length),
-        senderId: ev.senderId ?? '',
-        originServerTs: ev.originServerTs,
-        content: content ?? const {},
-      ));
+      _callSignalController.add(
+        BCCallSignal(
+          roomId: room.id,
+          callId: callId,
+          type: type.substring('m.call.'.length),
+          senderId: ev.senderId ?? '',
+          originServerTs: ev.originServerTs,
+          content: content ?? const {},
+        ),
+      );
     }
   }
 
@@ -538,7 +580,9 @@ class SyncUseCase {
   /// mute/mentions-only.
   bool isRoomKindMuted(BCRoom room) {
     final app = AppState();
-    return room.isDirectChat ? !app.boolOf('notifyDirectMessages') : !app.boolOf('notifyGroupRooms');
+    return room.isDirectChat
+        ? !app.boolOf('notifyDirectMessages')
+        : !app.boolOf('notifyGroupRooms');
   }
 
   /// purpose: Download+cache a room's avatar image, resolved via the
@@ -553,9 +597,12 @@ class SyncUseCase {
     final cached = _avatarCache[url];
     if (cached != null) return cached;
     try {
-      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
+      final res = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 5));
       if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
-      if (_avatarCache.length >= 30) _avatarCache.remove(_avatarCache.keys.first);
+      if (_avatarCache.length >= 30)
+        _avatarCache.remove(_avatarCache.keys.first);
       _avatarCache[url] = res.bodyBytes;
       return res.bodyBytes;
     } catch (_) {
@@ -613,16 +660,22 @@ class SyncUseCase {
   /// placeholder.
   @visibleForTesting
   ({String channelId, String channelName, AndroidNotificationSound? sound})
-      androidChannelFor(String soundName) {
+  androidChannelFor(String soundName) {
     switch (soundName) {
       case 'chime':
         return (
           channelId: 'messages_chime',
           channelName: 'Messages (Chime)',
-          sound: const RawResourceAndroidNotificationSound('notification_chime'),
+          sound: const RawResourceAndroidNotificationSound(
+            'notification_chime',
+          ),
         );
       case 'silent':
-        return (channelId: 'messages_silent', channelName: 'Messages (Silent)', sound: null);
+        return (
+          channelId: 'messages_silent',
+          channelName: 'Messages (Silent)',
+          sound: null,
+        );
       default:
         return (channelId: 'messages', channelName: 'Messages', sound: null);
     }
@@ -636,7 +689,8 @@ class SyncUseCase {
   /// 'notification_chime.ogg' above, so "chime" is the same real sound on
   /// every platform, not merely present on Android.
   @visibleForTesting
-  String? darwinSoundFor(String soundName) => soundName == 'chime' ? 'notification.caf' : null;
+  String? darwinSoundFor(String soundName) =>
+      soundName == 'chime' ? 'notification.caf' : null;
 
   /// purpose: Short sender display name for a room notification's `Person`
   /// object (REQ-PLAT-031) — prefers the resolved [BCEvent.senderName],
@@ -679,12 +733,14 @@ class SyncUseCase {
   @visibleForTesting
   static const List<AndroidNotificationAction> messageNotificationActions = [
     AndroidNotificationAction(
-      'reply', 'Reply',
+      'reply',
+      'Reply',
       inputs: [AndroidNotificationActionInput(label: 'Message')],
       semanticAction: SemanticAction.reply,
     ),
     AndroidNotificationAction(
-      'mark_read', 'Mark as read',
+      'mark_read',
+      'Mark as read',
       semanticAction: SemanticAction.markAsRead,
     ),
   ];
@@ -712,7 +768,11 @@ class SyncUseCase {
       groupConversation: isGroup,
       messages: [
         for (final m in pending)
-          Message(m.text, m.timestamp, Person(name: m.senderName, icon: icon, key: m.senderId)),
+          Message(
+            m.text,
+            m.timestamp,
+            Person(name: m.senderName, icon: icon, key: m.senderId),
+          ),
       ],
     );
   }
@@ -721,13 +781,13 @@ class SyncUseCase {
   /// notification for a room's new event, then refresh the cross-room group
   /// summary (#61/#617/#242/#2763, #664, #228/#250/#294, #515).
   Future<void> _showRoomNotification(BCRoom room, BCEvent? ev) async {
-    final pending = _pendingMessages.putIfAbsent(room.id, () => <_PendingMessage>[])
-      ..add((
-        senderId: ev?.senderId ?? room.id,
-        senderName: _shortSenderName(ev),
-        text: _bareMessageText(ev),
-        timestamp: DateTime.now(),
-      ));
+    final pending =
+        _pendingMessages.putIfAbsent(room.id, () => <_PendingMessage>[])..add((
+          senderId: ev?.senderId ?? room.id,
+          senderName: _shortSenderName(ev),
+          text: _bareMessageText(ev),
+          timestamp: DateTime.now(),
+        ));
     if (pending.length > _kMaxInboxLines) {
       pending.removeRange(0, pending.length - _kMaxInboxLines);
     }
@@ -738,7 +798,9 @@ class SyncUseCase {
     final androidChannel = androidChannelFor(effectiveSound);
     final darwinSound = darwinSoundFor(effectiveSound);
     final title = room.displayName;
-    final payload = ev?.id == null || ev!.id.isEmpty ? room.id : '${room.id}|${ev.id}';
+    final payload = ev?.id == null || ev!.id.isEmpty
+        ? room.id
+        : '${room.id}|${ev.id}';
     // REQ-PLAT-031: publish/refresh this room's dynamic conversation
     // shortcut *before* the notification below that references it via
     // `shortcutId` — Android needs a matching, already-published shortcut
@@ -761,11 +823,14 @@ class SyncUseCase {
         body: notificationBody(ev),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            androidChannel.channelId, androidChannel.channelName,
+            androidChannel.channelId,
+            androidChannel.channelName,
             importance: Importance.high,
             priority: Priority.high,
             groupKey: _groupKey,
-            largeIcon: avatarBytes == null ? null : ByteArrayAndroidBitmap(avatarBytes),
+            largeIcon: avatarBytes == null
+                ? null
+                : ByteArrayAndroidBitmap(avatarBytes),
             playSound: soundEnabled,
             sound: androidChannel.sound,
             // REQ-PLAT-031: shortcutId + a real MessagingStyle (Person per
@@ -787,7 +852,9 @@ class SyncUseCase {
               room.id,
               conversationTitle: title,
               isGroup: !room.isDirectChat,
-              icon: avatarBytes == null ? null : ByteArrayAndroidIcon(avatarBytes),
+              icon: avatarBytes == null
+                  ? null
+                  : ByteArrayAndroidIcon(avatarBytes),
             ),
             // REQ-PLAT-034: `NotificationCompat.CATEGORY_MESSAGE` is the
             // documented category for messaging notifications — Android
@@ -801,14 +868,18 @@ class SyncUseCase {
             presentSound: soundEnabled,
             sound: darwinSound,
             threadIdentifier: room.id,
-            attachments: attachmentPath == null ? null : [DarwinNotificationAttachment(attachmentPath)],
+            attachments: attachmentPath == null
+                ? null
+                : [DarwinNotificationAttachment(attachmentPath)],
           ),
           macOS: DarwinNotificationDetails(
             categoryIdentifier: _kMessageNotificationCategoryId,
             presentSound: soundEnabled,
             sound: darwinSound,
             threadIdentifier: room.id,
-            attachments: attachmentPath == null ? null : [DarwinNotificationAttachment(attachmentPath)],
+            attachments: attachmentPath == null
+                ? null
+                : [DarwinNotificationAttachment(attachmentPath)],
           ),
         ),
         payload: payload,
@@ -844,8 +915,9 @@ class SyncUseCase {
   /// unit-testable.
   @visibleForTesting
   List<String> get groupSummaryLines => [
-        for (final e in _roomsWithPending) '${store.byId(e.key)?.displayName ?? e.key}: ${e.value.last.text}',
-      ];
+    for (final e in _roomsWithPending)
+      '${store.byId(e.key)?.displayName ?? e.key}: ${e.value.last.text}',
+  ];
 
   /// purpose: Android group-summary notification so multiple rooms' unread
   /// messages collapse/expand together in the tray (#61/#617/#242/#2763).
@@ -865,7 +937,8 @@ class SyncUseCase {
         body: '$roomCount rooms with new messages',
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            'messages', 'Messages',
+            'messages',
+            'Messages',
             importance: Importance.high,
             priority: Priority.high,
             groupKey: _groupKey,
@@ -920,7 +993,8 @@ class SyncUseCase {
   /// MessagingStyle/Person content can be exercised (via [messagingStyleFor]
   /// afterward) without driving a full fake sync-poll round trip.
   @visibleForTesting
-  Future<void> debugShowRoomNotification(BCRoom room, BCEvent? ev) => _showRoomNotification(room, ev);
+  Future<void> debugShowRoomNotification(BCRoom room, BCEvent? ev) =>
+      _showRoomNotification(room, ev);
 
   /// Test-only read-only view of [_knownLatestEvents] (REQ-PUSH-016) — lets
   /// a test confirm the "already notified" cache survives a simulated
@@ -928,7 +1002,8 @@ class SyncUseCase {
   /// persisted) without depending on the separate mute/foreground
   /// suppression logic that also happens to touch this same map.
   @visibleForTesting
-  Map<String, String> get knownLatestEventsForTest => Map.unmodifiable(_knownLatestEvents);
+  Map<String, String> get knownLatestEventsForTest =>
+      Map.unmodifiable(_knownLatestEvents);
 
   void dispose() {
     stop();

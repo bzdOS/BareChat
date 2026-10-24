@@ -31,7 +31,9 @@ Map<String, dynamic> fakeAuthor({
 };
 
 Widget harness(Widget child, {List<NavigatorObserver> observers = const []}) =>
-    MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
+    MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
       navigatorObservers: observers,
       home: Scaffold(body: child),
     );

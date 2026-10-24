@@ -50,9 +50,6 @@ void main() {
     // the moment anyone adds a second entry to kLocaleReviewStatus without
     // updating this test to justify it, which is the point -- a status
     // upgrade should never slip in silently.
-    expect(
-      kLocaleReviewStatus,
-      {'en': LocaleReviewStatus.maintainerReviewed},
-    );
+    expect(kLocaleReviewStatus, {'en': LocaleReviewStatus.maintainerReviewed});
   });
 }

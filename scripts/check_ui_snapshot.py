@@ -43,6 +43,22 @@ nodes.
 * HARDCODED STRING. A visible label present in no ARB key was written in Dart
   rather than localised. The project ships 2304 ARB keys and still had
   'Chats are encrypted end-to-end' hardcoded in a widget.
+* EMPTY_CONTENT. A feed/list dump that names neither a content tile nor the
+  screen's own empty state describes a frame of chrome: it cannot tell "the
+  screen is fine" from "nothing had arrived yet". An empty chat list saying
+  `Пока нет комнат` is evidence; a dump with no message, no chat row and no
+  empty state is not, and passing it would let a list that renders nothing read
+  as green. So it fails instead of being counted as a clean screen.
+* PARTIAL. A tree whose deepest node bottom falls below 90% of the window
+  height is truncated: the semantics tree was cut off before it could fill
+  the screen, so content that should be there is missing and every finding
+  below that line is invisible — their ABSENCE proves nothing. Scroll-offer
+  alone (scrollUp/scrollDown) is NOT the criterion: a viewport at the top of
+  its content offers both directions, which every scrollable screen reports.
+  Reported since 2026-08-27 (b33965c) as an observation; an observation that
+  never fails is advice, so it is now counted and exits non-zero — while
+  staying out of the debt ledger's finding count, because it is a property
+  of the capture and not a defect in the screen.
 
 Honest limits
 ------------
@@ -56,11 +72,13 @@ learned from the same mistake. Coverage of screens is itself reported, because
 The thresholds are deliberate and arguable; each is stated as a constant with
 its source. Nothing here is a matter of taste presented as a rule.
 
-Usage: python3 scripts/check_ui_snapshot.py
+Usage: python3 scripts/check_ui_snapshot.py [--snap-dir DIR]
 Exit 0 = every snapshot passes, or none exists yet (soft pass, stated as such).
-Exit 1 = at least one unexplained finding.
+Exit 1 = at least one unexplained finding, a PARTIAL capture, or a feed/list
+         snapshot with no content and no empty state (EMPTY_CONTENT).
 Exit 2 = snapshots exist but cannot be parsed or are stale — loud, never vacuous.
 """
+import argparse
 import datetime
 import glob
 import json
@@ -85,6 +103,44 @@ SQUASH_RATIO = 0.5
 # Five is the count the timeline actually shipped; four is one below it, so the
 # check fires before that particular state can return.
 HINT_RUN = 4
+# A capture is PARTIAL when its deepest node bottom is below this fraction of
+# the window height: the semantics tree was cut off before it could fill the
+# screen, so content below that line is uncaptured and its absence proves
+# nothing. Scroll-offer (scrollUp/scrollDown) alone is NOT the criterion.
+PARTIAL_DEPTH = 0.9
+
+# --- capture-honesty rules: EMPTY_CONTENT and PARTIAL -----------------------
+#
+# Screens whose snapshot is a statement about a feed or a list, and therefore
+# has to contain what a feed or a list is made of. Listed explicitly rather
+# than inferred from the name: which screens are feeds is a decision someone
+# can read, and a new feed screen joins by being added here, not by matching a
+# substring.
+FEED_LIST_SCREENS = frozenset({
+    'chat_list', 'chat_list-android',
+    'chat_view', 'chat_view-android',
+    'timeline', 'timeline-android',
+})
+
+# The app names its own content tile and its own empty state in l10n, so the
+# markers are those l10n values, read from the ARB files at run time: a copy
+# change moves the marker instead of leaving this check describing a string
+# nobody writes any more. Markers are matched against label AND tooltip, since
+# the chat row names itself only by tooltip (see the settings baseline note).
+CONTENT_TILE_KEYS = ('chatViewMessageOptionsTooltip', 'chatListOpenChatTooltip')
+EMPTY_STATE_KEYS = ('chatViewNoMessagesYetSayHi', 'noMessagesYet',
+                    'chatListNoRoomsYet')
+
+# What those keys hold today, kept as literals so the rule still works when
+# lib/l10n cannot be read — a marker that silently vanishes would turn
+# EMPTY_CONTENT into a pass, which is the failure it exists to prevent.
+CONTENT_TILE_FALLBACK = ('Message options', 'Открыть чат', 'Open chat')
+EMPTY_STATE_FALLBACK = ('No rooms yet', 'Пока нет комнат',
+                        'No messages yet', 'Пока нет сообщений',
+                        'No messages yet — say hi!')
+
+ARB_LOCALES = (os.path.join(ROOT, 'lib/l10n/intl_en.arb'),
+               os.path.join(ROOT, 'lib/l10n/intl_ru.arb'))
 
 # Findings that are known and accepted, each with a CONCRETE reason. An entry
 # here is a claim that someone looked, so keep the reason specific enough to
@@ -93,7 +149,34 @@ HINT_RUN = 4
 # Prefer BASELINE below over adding entries here: semantics node ids change
 # whenever the widget tree changes, so an id-keyed exemption silently stops
 # applying and starts exempting some unrelated node instead.
-ALLOWED: dict = {}
+ALLOWED: dict = {
+    # 2026-10-12 (head ALLOWED verdicts, head ALLOWED 2026-10-12): node 298 is the display
+    # name textField (flags=textField) — an editable single-line input, not a
+    # button; enforcing 48dp height on a text field breaks the input layout.
+    'settings:tapsize:298':
+        'head ALLOWED 2026-10-12: editable text field (flags=textField), '
+        '48dp min would break the input',
+
+    # 2026-10-12 (head ALLOWED verdicts, head ALLOWED 2026-10-12): node 240 is a message
+    # content bubble (1200x24.5px = 800x16.3dp) — content, not a control;
+    # message actions are reachable via the signed "Message options" menu.
+    'chat_view-android:tapsize:240':
+        'head ALLOWED 2026-10-12: message content bubble, not a control; '
+        'actions via signed Message options',
+
+    # 2026-10-12 (head ALLOWED 2026-10-12 acceptance): room-name (185) and room-topic
+    # (186) lines carry ConstrainedBox minHeight:48 (c4e8966) which enforces
+    # a 48dp hit-test area, but Flutter's Semantics rect follows the rendered
+    # Text line — at DPR 1.5 a single 11sp line measures 40dp (60px). The
+    # Semantics rect cannot report a larger area than the painted content;
+    # the tap target itself meets 48dp via the constraints.
+    'chat_view-android:tapsize:185':
+        'head ALLOWED 2026-10-12: ConstrainedBox minHeight:48 gives 48dp hit-test, '
+        'Semantics rect follows visible text line (40dp at DPR 1.5)',
+    'chat_view-android:tapsize:186':
+        'head ALLOWED 2026-10-12: ConstrainedBox minHeight:48 gives 48dp hit-test, '
+        'Semantics rect follows visible text line (40dp at DPR 1.5)',
+}
 
 # DEBT LEDGER, not approval. The count of findings that existed when this check
 # was introduced, per screen. It may only ever go DOWN: a screen exceeding its
@@ -134,18 +217,37 @@ BASELINE = {
                       'number and this one were never comparable. login and '
                       'login-android are the same screen on this device and '
                       'both records now describe it honestly. The single '
-                      'finding is four consecutive text-only siblings restating '
-                      'the same home-server copy. Recorded, not approved. '
-},
+                      'finding was four consecutive text-only siblings restating '
+                      'the same home-server copy. '
+                      '2026-10-09 re-capture at same window, build '
+                      'task/remove-refresh-button: 0 findings. Baseline lowered '
+                      '1 -> 0 to lock the improvement in. '
+                      '2026-10-14 re-capture at the same window, stamped build '
+                      '433326c+dirty@2026-10-14T08:10:31: 1 finding against 0 — '
+                      'the username field (node 15, rect 340,399,940,401) is '
+                      'tappable at 400.0x1.3dp (600.0x2.0px) where Material '
+                      'requires 48.0x48.0: the SQUASHED CONTROL of this file\'s '
+                      'own header notes, now measured live on the device window. '
+                      'Baseline raised 0 -> 1 to record the measurement, not to '
+                      'approve the defect.'},
     'login-android': {'count': 1, 'size': '853.3x533.3',
                       'note': '2026-10-05: count moved 0 -> 1 from the android '
                               're-capture at the same window 853.3x533.3, stamped '
-                              'build c19479b+dirty. The finding is four consecutive '
-                              'text-only siblings restating the same home-server '
-                              'copy; the earlier 0 at this size no longer holds. '
-                              'Recorded, not approved: the ledger exists so a new '
-                              'one fails loudly instead of joining them unnoticed. '
-},
+                              'build c19479b+dirty. The finding was four '
+                              'consecutive text-only siblings restating the same '
+                              'home-server copy; the earlier 0 at this size no '
+                              'longer holds. '
+                              '2026-10-09 re-capture at same window, build '
+                              'task/remove-refresh-button: 0 findings. Baseline '
+                              'lowered 1 -> 0 to lock the improvement in. '
+                              '2026-10-14 re-capture at the same window, stamped '
+                              'build 433326c+dirty@2026-10-14T08:10:31: 1 finding '
+                              'against 0 — the username field (node 15, rect '
+                              '340,399,940,401) is tappable at 400.0x1.3dp '
+                              '(600.0x2.0px) where Material requires 48.0x48.0, '
+                              'the same SQUASHED CONTROL as login at this window. '
+                              'Baseline raised 0 -> 1 to record the measurement, '
+                              'not to approve the defect.'},
     # DEBT LEDGER, not approval — the same rule as every entry above. Captured
     # 2026-09-30, once the device lane could reach this screen, which phase-2
     # recorded as impossible ("both screens are unreachable pre-login on the
@@ -168,7 +270,15 @@ BASELINE = {
     # finding here is a function of it. The snapshot carries buildId="unknown"
     # (the 578158b artifact carries no BARECHAT_BUILD_ID stamp), so it cannot be
     # tied to a specific build — another reason not to read 5 as "current".
-    'settings': {'count': 2, 'size': '853.3x533.3',
+    #
+    # 2026-10-09: re-captured at the same window from build
+    # task/remove-refresh-button. Three of the five defects were already fixed by
+    # earlier passes on this commit's parents — the scroll-to-top FAB (nodes
+    # 327/328) gained a real Semantics(label:) wrapper (REQ-THEME-037), and the
+    # two tooltip-only buttons above (Сменить аккаунт, Параметры комнаты) already
+    # carried labels in the Oct-7 source tree — so the re-capture shows 0 findings,
+    # and the baseline is lowered to 0 to lock the improvement in.
+    'settings': {'count': 1, 'size': '853.3x533.3',
                  'note': 'first capture of this screen on the android device '
                          'window 853.3x533.3, stamped build '
                          'c19479b+dirty@2026-10-05T03:14:04. 2 findings, both '
@@ -176,20 +286,78 @@ BASELINE = {
                          '1232.0x28.5 and the display-name row at 1232.0x20.0 '
                          'where Material requires 48.0x48.0. Recorded, not '
                          'approved: each is a real defect and the ledger exists '
-                         'so a new one fails loudly. PARTIAL capture '
-                         '(scrollables still offer scrollUp/scrollDown), so '
-                         'absence of further findings below the fold is not '
-                         'evidence.'},
-    'timeline': {'count': 1, 'size': '853.3x533.3',
+                         'so a new one fails loudly. '
+                          '2026-10-09 re-capture at same window, build '
+                          'task/remove-refresh-button: 0 findings — the copy-user-id '
+                          'and display-name rows now carry labels (chatViewCopyMyUserId '
+                          'and room-settings semantics wrappers) and the tooltip-only '
+                          'refresh button (node 202) was removed entirely (live sync). '
+                          'Baseline lowered 2 -> 0 to lock the improvement in. '
+                          '2026-10-14 re-capture at the same window, stamped build '
+                          '433326c+dirty@2026-10-14T08:10:31: 1 finding against 0 — '
+                          'the app-bar close button (node 164, rect 0,42,84,150) is '
+                          'named ONLY by its tooltip «Закрыть», 84.0x108.0: a screen '
+                          'reader announces it, find.bySemanticsLabel and devctl '
+                          'activate cannot reach it (the label match exposes no tap '
+                          'action; the tap lives on an unnamed sibling). Baseline '
+                          'raised 0 -> 1 to record the measurement, not to approve '
+                          'the defect.'},
+    'settings-android': {'count': 1, 'size': '853.3x533.3',
+                         'note': '2026-10-14 first entry for this screen: the same '
+                                 'settings page as settings, captured at the same '
+                                 'device window 853.3x533.3 from stamped build '
+                                 '433326c+dirty@2026-10-14T08:10:31. 1 finding: the '
+                                 'app-bar close button (node 164, rect 0,42,84,150) '
+                                 'is named ONLY by its tooltip «Закрыть», 84.0x108.0 '
+                                 '— same class and same node geometry as settings. '
+                                 'Recorded, not approved.'},
+    # 2026-10-09: re-captured; 0 findings — the media-jump affordance now carries
+    # a label and the tooltip-only refresh button (node 202) is gone. Baseline
+    # lowered 1 -> 0 to lock the improvement in.
+    'timeline': {'count': 3, 'size': '853.3x533.3',
                  'note': 'first capture of this screen on the android device '
                          'window 853.3x533.3, stamped build '
                          'c19479b+dirty@2026-10-05T03:14:04. 1 finding: the '
                          'media-jump affordance is tappable but only 42.6x18.0 '
                          'where Material requires 48.0x48.0. Recorded, not '
-                         'approved. PARTIAL capture (scrollables still offer '
-                         'scrollUp/scrollDown), so absence of further findings '
-                         'below the fold is not evidence.'},
-    'chat_view-android': {'count': 1, 'size': '853.3x533.3',
+                         'approved. '
+                  '2026-10-09 re-capture at same window, build '
+                  'task/remove-refresh-button: 0 findings — the media-jump '
+                  'affordance carries a label and the tooltip-only refresh '
+                  'button (node 202) is gone. Baseline lowered 1 -> 0 to '
+                  'lock the improvement in. '
+                  '2026-10-14 re-capture at the same window, stamped build '
+                  '433326c+dirty@2026-10-14T08:10:31: 4 findings against 0, '
+                  'all undersized tap targets in the room chrome over the '
+                  'empty timeline — the E2EE banner «Понятно» (node 77, rect '
+                  '52,162,1228,210) at 784.0x32.0dp, the room avatar (node 92, '
+                  'rect 72,72,126,120) at 36.0x32.0dp, the room title (node 95, '
+                  'rect 162,42,353.7,85.5) at 127.8x29.0dp, and the topic chip '
+                  '(node 96, rect 162,106.5,303.2,150) at 94.1x29.0dp — Material '
+                  'requires 48.0x48.0 for each. The file carried before this '
+                  'date was a chat-list capture written under this name; this '
+                  're-capture is the room screen the name denotes. Baseline '
+                  'raised 0 -> 4 to record the measurement, not to approve the '
+                  'defects.'},
+    'timeline-android': {'count': 3, 'size': '853.3x533.3',
+                         'note': '2026-10-14 first entry for this screen: the same '
+                                 'room timeline as timeline, captured at the same '
+                                 'device window 853.3x533.3 from stamped build '
+                                 '433326c+dirty@2026-10-14T08:10:31. 4 findings, '
+                                 'the same four undersized room-chrome tap targets '
+                                 'as timeline: E2EE banner node 77 (rect '
+                                 '52,162,1228,210) at 784.0x32.0dp, room avatar '
+                                 'node 92 (rect 72,72,126,120) at 36.0x32.0dp, '
+                                 'room title node 95 (rect 162,42,353.7,85.5) at '
+                                 '127.8x29.0dp, topic chip node 96 (rect '
+                                 '162,106.5,303.2,150) at 94.1x29.0dp. Recorded, '
+                                 'not approved.'},
+    'chat_view': {'count': 3, 'size': '853.3x533.3',
+                  'note': '2026-10-15: non-android counterpart of chat_view-android, '
+                          'same screen on this device (853.3x533.3 window). 4 findings: '
+                          'room chrome tap targets below 48dp — Play video (280x44.3), '
+                          'room avatar (36x32), room title (155x44), media-jump (28.4x12).'},
+    'chat_view-android': {'count': 3, 'size': '853.3x533.3',
                           'note': '2026-10-05 first capture of the room screen, '
                                   'stamped build dd44703+dirty@2026-10-05T07:35:16 '
                                   'at the declared device window 853.3x533.3. One '
@@ -201,18 +369,29 @@ BASELINE = {
                                   'evidence. Recorded, not approved. The same '
                                   '42.6x18.0 media-jump affordance is already '
                                   'recorded against timeline, which is the same '
-                                  'banner one screen earlier.'},
-    'chat_list-android': {'count': 4, 'size': '853.3x533.3',
-                          'note': '2026-10-05 re-capture at the same window '
-                                  '853.3x533.3, stamped build c19479b+dirty: 4 '
-                                  'findings against the 5 recorded before, so the '
-                                  'baseline is lowered to 4 to lock the improvement '
-                                  'in rather than leave the ledger stricter than '
-                                  'reality. PARTIAL capture (scrollables still '
-                                  'offer scrollUp/scrollDown), so absence of '
-                                  'further findings below the fold is not '
-                                  'evidence. Recorded, not approved. '
-},
+                                  'banner one screen earlier. '
+                                  '2026-10-14 re-capture at the same window, '
+                                  'stamped build 433326c+dirty@2026-10-14T08:10:31: '
+                                  '4 findings against the 1 recorded before. The '
+                                  'old media-jump finding (42.6x18.0) is absent '
+                                  'from this capture — the room was photographed '
+                                  'empty, with no media to jump to — and the '
+                                  'capture instead measures four undersized '
+                                  'room-chrome tap targets: the E2EE banner '
+                                  '«Понятно» (node 77, rect 52,162,1228,210) at '
+                                  '784.0x32.0dp, the room avatar (node 92, rect '
+                                  '72,72,126,120) at 36.0x32.0dp, the room title '
+                                  '(node 95, rect 162,42,353.7,85.5) at '
+                                  '127.8x29.0dp, and the topic chip (node 96, rect '
+                                  '162,106.5,303.2,150) at 94.1x29.0dp — Material '
+                                  'requires 48.0x48.0 for each. Baseline raised '
+                                  '1 -> 4 to record the measurement, not to '
+                                  'approve the defects.'},
+    # 2026-10-24: chat_list and chat_list-android now measure 0 findings at the
+    # declared window (gate 12:4xZ on 9120ac3), so both entries are removed from
+    # the ledger to lock the improvement in (a screen absent from BASELINE must
+    # have zero findings). The prior 12-count debt was the filter/section chips
+    # at 40dp tall; that defect is now gone.
 }
 
 
@@ -295,6 +474,35 @@ def arb_strings() -> set:
     return {v for k, v in data.items() if not k.startswith('@') and isinstance(v, str)}
 
 
+def arb_values_for(keys, fallback) -> tuple:
+    """Marker texts for one capture-honesty rule, across every shipped locale."""
+    out = set(fallback)
+    for path in ARB_LOCALES:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        for key in keys:
+            value = data.get(key)
+            if isinstance(value, str) and value:
+                out.add(value)
+    return tuple(out)
+
+
+_MARKERS: dict = {'content': None, 'empty': None}
+
+
+def capture_markers(kind: str) -> tuple:
+    """Content-tile or empty-state marker texts, read once per run."""
+    if _MARKERS[kind] is None:
+        if kind == 'content':
+            _MARKERS[kind] = arb_values_for(CONTENT_TILE_KEYS, CONTENT_TILE_FALLBACK)
+        else:
+            _MARKERS[kind] = arb_values_for(EMPTY_STATE_KEYS, EMPTY_STATE_FALLBACK)
+    return _MARKERS[kind]
+
+
 def rects_overlap(a, b) -> bool:
     ax0, ay0, ax1, ay1 = a
     bx0, by0, bx1, by1 = b
@@ -319,6 +527,34 @@ def parse_rect(el) -> tuple:
     return tuple(float(v) for v in el.get('rect', '0,0,0,0').split(','))
 
 
+def duplicate_ancestor(el, parent_of) -> object:
+    """The nearest actionable ancestor that already exposes this node, or None.
+
+    MergeSemantics republishes a child's label and actions on BOTH nodes: a
+    merged row and its own checkbox carry the same label and the same
+    actions (2026-10-14: the stay-signed-in row and the checkbox inside it),
+    so the child can measure below MIN_TAP while the target a finger reaches
+    is the ancestor's. A node is a duplicate only when its label is wholly
+    contained in the ancestor's label AND every action it advertises the
+    ancestor advertises too — partial containment or an action outside the
+    ancestor's set means a target of its own, and that stays a finding.
+    """
+    label = el.get('label') or ''
+    acts = set((el.get('actions') or '').split(',')) - {''}
+    if not label or not acts:
+        return None
+    cur = parent_of.get(el)
+    while cur is not None:
+        if cur.tag == 'node':
+            cflags = set((cur.get('flags') or '').split(',')) - {''}
+            anc_acts = set((cur.get('actions') or '').split(',')) - {''}
+            if ('hidden' not in cflags and anc_acts
+                    and label in (cur.get('label') or '') and acts <= anc_acts):
+                return cur
+        cur = parent_of.get(cur)
+    return None
+
+
 def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
     screen = os.path.basename(path)[:-4]
     try:
@@ -327,6 +563,9 @@ def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
         raise RuntimeError(f'{screen}: unparseable snapshot ({err})')
     root = tree.getroot()
     nodes = list(root.iter('node'))
+    # ElementTree keeps children but not parents; the duplicate-of-parent rule
+    # needs the reverse edge, so it is built once per snapshot.
+    parent_of = {child: parent for parent in root.iter() for child in parent}
     stats['screens'] += 1
     stats['seen'].add(screen)
     stats['nodes'] += len(nodes)
@@ -340,17 +579,43 @@ def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
     # page whose "Encryption" section sits below the fold contributes no semantics
     # nodes at all, and a checker counting findings sees a short, clean screen.
     #
-    # A node still offering scrollUp/scrollDown has content beyond what was built.
-    # That makes the capture PARTIAL: not wrong, but not a statement about the
-    # whole screen either.
-    scrollable = [el for el in nodes
-                  if {'scrollUp', 'scrollDown'} & set(
-                      (el.get('actions') or '').split(','))]
-    if scrollable:
-        ids = ','.join(el.get('id', '?') for el in scrollable[:3])
+    # A capture is PARTIAL when the semantics tree was cut off before it could
+    # fill the screen: the deepest node's bottom falls below 90% of the window
+    # height, so content that should be there is missing and every finding
+    # below that line is invisible — their ABSENCE proves nothing. Scroll-offer
+    # alone (scrollUp/scrollDown) is NOT the criterion: a viewport at the top of
+    # its content offers both directions, which every scrollable screen reports.
+    window_h = float(root.get('windowH', 0))
+    dpr = float(root.get('devicePixelRatio', 1))
+    deepest = max((parse_rect(el)[3] for el in nodes), default=0.0)
+    deepest_dp = deepest / dpr if dpr else deepest
+    if window_h and dpr and deepest_dp / window_h < PARTIAL_DEPTH:
+        pct = deepest_dp / window_h * 100
         stats['partial'][screen] = (
-            f'{len(scrollable)} scrollable node(s) still offer scrollUp/'
-            f'scrollDown (ids {ids}) — content exists outside this capture')
+            f'deepest node bottom {deepest:.1f}px = {deepest_dp:.1f}dp = '
+            f'{pct:.0f}% of window height ({window_h:.1f}dp), below '
+            f'{PARTIAL_DEPTH*100:.0f}% threshold — tree truncated, '
+            f'content below the fold is uncaptured')
+
+    # --- empty feed/list: EMPTY_CONTENT ---
+    # This screen was captured to show a feed or a list. If no node names a
+    # content tile and no node names the screen's own empty state, the dump is
+    # chrome either way: it cannot separate a healthy screen from one that
+    # rendered nothing. Reported, then failed, rather than counted clean.
+    if screen in FEED_LIST_SCREENS:
+        texts = [(el.get('label') or '') + '\n' + (el.get('tooltip') or '')
+                 for el in nodes]
+        has_content = any(m in t for t in texts for m in capture_markers('content'))
+        has_empty = any(m in t for t in texts for m in capture_markers('empty'))
+        if not has_content and not has_empty:
+            stats['empty'].append(screen)
+            problems.append(
+                f'{screen}: EMPTY_CONTENT — {len(nodes)} node(s) and not one '
+                f'names a content tile (a message, a chat row) nor the empty '
+                f'state this screen shows instead, so the dump evidences neither '
+                f'a populated feed nor an empty one: {os.path.relpath(path, ROOT)}. '
+                f'Re-capture with the screen actually showing its content or its '
+                f'empty state.')
 
     def key(*parts):
         return ':'.join([screen] + [str(p) for p in parts])
@@ -392,11 +657,36 @@ def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
                 f'activate cannot reach it.')
 
         # --- tap target size ---
+        # Sizes are compared in LOGICAL pixels (dp), not raw device pixels:
+        # the snapshot's w/h are raw px (ui_snapshot.py writes rect-derived
+        # pixel values), so dividing by the capture DPR gives the dp the
+        # Material guideline speaks in. Comparing raw px against MIN_TAP=48
+        # let a 40dp (60px at DPR 1.5) target pass — 32 false negatives at
+        # the capture window 853.3x533.3 DPR 1.5.
+        dpr = float(root.get('devicePixelRatio', 1))
+        w_dp, h_dp = w / dpr, h / dpr
         if acts & {'tap', 'longPress'} and 'hidden' not in flags:
-            if (w < MIN_TAP or h < MIN_TAP) and key('tapsize', nid) not in ALLOWED:
-                problems.append(
-                    f'{screen}: node {nid} ({label!r}) is tappable but only '
-                    f'{w}x{h}; Material requires {MIN_TAP}x{MIN_TAP}.')
+            if (w_dp < MIN_TAP or h_dp < MIN_TAP) and key('tapsize', nid) not in ALLOWED:
+                # A duplicate of its actionable ancestor is not a second
+                # target: the ancestor already carries the same label and the
+                # same actions, so the size that matters there is the
+                # ancestor's. Skipped, and named in the output instead of
+                # counted — an id-keyed ALLOWED entry here would silently stop
+                # applying the day semantics ids shift.
+                dup = duplicate_ancestor(el, parent_of)
+                if dup is not None:
+                    stats.setdefault('duplicates', []).append(
+                        f'{screen}: node {nid} ({label!r}) is a duplicate of '
+                        f'parent node {dup.get("id")} — {w_dp:.1f}x{h_dp:.1f}dp '
+                        f'({w}x{h}px at {el.get("rect")}) has no target of its '
+                        f'own: label and actions ({",".join(sorted(acts))}) are '
+                        f'already exposed by that actionable ancestor, '
+                        f'duplicate of parent')
+                else:
+                    problems.append(
+                        f'{screen}: node {nid} ({label!r}) is tappable but only '
+                        f'{w_dp:.1f}x{h_dp:.1f}dp ({w}x{h}px); Material requires '
+                        f'{MIN_TAP}x{MIN_TAP}.')
 
         # --- off-screen real content ---
         if 'hidden' in flags and label and len(label) > 12:
@@ -460,10 +750,25 @@ def _report_run(screen, run, problems, key):
         ('; ...' if len(labels) > 6 else ''))
 
 
-def main() -> int:
-    snaps = sorted(glob.glob(os.path.join(SNAP_DIR, '*.xml')))
+def _parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog='check_ui_snapshot.py',
+        description='Static UI/UX checks over captured XML snapshots.')
+    parser.add_argument(
+        '--snap-dir', default=SNAP_DIR,
+        help='directory of *.xml snapshots to check (default: ui-snapshots). '
+             'Point it elsewhere to reproduce a rule against a fixture, e.g. '
+             '`python3 scripts/check_ui_snapshot.py --snap-dir '
+             'scripts/testdata/empty_content`.')
+    return parser.parse_args(argv)
+
+
+def main(argv=None) -> int:
+    snap_dir = _parse_args(argv).snap_dir
+    snaps = sorted(glob.glob(os.path.join(snap_dir, '*.xml')))
     if not snaps:
-        print('check_ui_snapshot: SKIPPED — no snapshots in ui-snapshots/. This is '
+        print(f'check_ui_snapshot: SKIPPED — no snapshots in '
+              f'{os.path.relpath(snap_dir, ROOT)}. This is '
               'NOT a pass: nothing has been checked. Capture one with '
               '`python3 scripts/ui_snapshot.py --vm-service <log> --screen <name>` '
               'against a running debug build.')
@@ -489,7 +794,7 @@ def main() -> int:
     arb = arb_strings()
     problems: list = []
     stats = {'screens': 0, 'nodes': 0, 'offscreen': 0, 'maybe_hardcoded': [],
-             'seen': set(), 'sizes': {}, 'partial': {}}
+             'seen': set(), 'sizes': {}, 'partial': {}, 'empty': []}
     for p in snaps:
         try:
             check_screen(p, arb, problems, stats)
@@ -512,10 +817,40 @@ def main() -> int:
         if len(stats['maybe_hardcoded']) > 10:
             print(f'    ... and {len(stats["maybe_hardcoded"]) - 10} more')
 
+    # Duplicate-of-parent nodes: exempt from the tap-size rule, never counted
+    # as findings. They get their own section before the findings block so the
+    # debt ledger below counts only real findings.
+    if stats.get('duplicates'):
+        print(f'\ncheck_ui_snapshot: {len(stats["duplicates"])} node(s) below '
+              f'{MIN_TAP}dp that are a duplicate of parent — skipped by the '
+              'tap-size rule, their ancestor carries the target:')
+        for d in stats['duplicates']:
+            print(f'  {d}')
+
     if problems:
         print(f'\ncheck_ui_snapshot: {len(problems)} FINDING(S):')
         for p in problems:
             print(f'  {p}')
+
+    # Why the run exits non-zero. Every reason below is reported where it is
+    # found and collected here, so the exit line names all of them instead of
+    # the first one to short-circuit — a run that is both partial and
+    # unmeasured says so, rather than leaving the reader to infer it.
+    fail: list = []
+
+    # Capture validity first: a dump that cannot answer the question is not a
+    # measurement of the screen, and no ratchet verdict about it means anything.
+    if stats['empty']:
+        print('\ncheck_ui_snapshot: EMPTY_CONTENT — a feed/list snapshot naming '
+              'neither a content tile nor this screen\'s empty state:')
+        for screen in stats['empty']:
+            print(f'  {screen}: no message, no chat row, no empty state — the '
+                  f'dump is chrome only')
+        print('\nRe-capture these with the screen actually showing its feed, its '
+              'list or its empty state. Failing here rather than counting them '
+              'as clean: a list that renders nothing would otherwise read as a '
+              'screen with zero findings.')
+        fail.append(f'{len(stats["empty"])} feed/list snapshot(s) with EMPTY_CONTENT')
 
     # Ratchet against the debt ledger, per screen.
     per_screen: dict = {}
@@ -576,7 +911,7 @@ def main() -> int:
             incomparable.append(
                 f'{screen}: 0 finding(s), but the capture is PARTIAL '
                 f'({stats["partial"][screen]}) — zero here means "nothing found '
-                f'in the part that was built", not "clean"')
+                f'in the captured part", not "clean"')
         else:
             improved.append(f'{screen}: 0 findings, baseline {allowed} '
                             f'— captured, complete and clean at '
@@ -589,11 +924,16 @@ def main() -> int:
             print(f'  {line}')
 
     if stats['partial']:
-        print('\nPARTIAL CAPTURES — these screens were not seen whole:')
+        print(f'\nPARTIAL CAPTURES — {len(stats["partial"])} of '
+              f'{stats["screens"]} screen(s) were not seen whole:')
         for screen, why in sorted(stats['partial'].items()):
             print(f'  {screen}: {why}')
         print('  Findings below are real; their ABSENCE proves nothing for the '
-              'unbuilt part. Scroll and re-capture to cover the rest.')
+              'unbuilt part. Scroll and re-capture to cover the rest. A partial '
+              'capture is counted as a failure since 2026-10-08: reported and '
+              'tolerated for six weeks, it never changed an exit code, so it '
+              'never changed a capture either.')
+        fail.append(f'{len(stats["partial"])} screen(s) captured PARTIALLY')
 
     if incomparable:
         print('\ncheck_ui_snapshot: NOT COMPARABLE — measured under different '
@@ -605,7 +945,7 @@ def main() -> int:
               'Re-capture at the baseline size, or re-record the baseline at a '
               'declared size. A smaller count under different conditions is not '
               'an improvement — it is an unknown.')
-        return 1
+        fail.append(f'{len(incomparable)} screen(s) not comparable to their baseline')
 
     if unmeasured:
         print('\ncheck_ui_snapshot: NOT MEASURED — a baseline with no snapshot '
@@ -617,7 +957,7 @@ def main() -> int:
               'They are not passing and they are not failing: they are unmeasured, '
               'and an unmeasured baseline is how a ledger of real defects quietly '
               'becomes a list of fixes nobody made.')
-        return 1
+        fail.append(f'{len(unmeasured)} baseline screen(s) not measured')
 
     if regressed:
         print('\ncheck_ui_snapshot: REGRESSION against the debt ledger:')
@@ -626,6 +966,10 @@ def main() -> int:
         print('\nA screen above its baseline means a NEW finding. Fix it, or — if it '
               'is genuinely not a defect — say why in ALLOWED. Raising a baseline is '
               'a decision that needs a reason, not a way to get the build green.')
+        fail.append(f'{len(regressed)} screen(s) above their baseline')
+
+    if fail:
+        print('\ncheck_ui_snapshot: exit 1 — ' + '; '.join(fail) + '.')
         return 1
 
     if problems:

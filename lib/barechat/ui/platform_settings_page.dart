@@ -50,16 +50,30 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
     final l10n = L10n.of(context);
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return Scaffold(
-      appBar: AppBar(title: Semantics(header: true, child: Tooltip(message: l10n.platformSettingsTooltip, child: Text(l10n.desktopSettings)))),
+      appBar: AppBar(
+        title: Semantics(
+          header: true,
+          child: Tooltip(
+            message: l10n.platformSettingsTooltip,
+            child: Text(l10n.desktopSettings),
+          ),
+        ),
+      ),
       body: ListView(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text(l10n.settingsSpecificToThisDevice, style: TextStyle(fontSize: 13, color: muted)),
+            child: Text(
+              l10n.settingsSpecificToThisDevice,
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(l10n.changesApplyImmediately, style: TextStyle(fontSize: 13, color: muted)),
+            child: Text(
+              l10n.changesApplyImmediately,
+              style: TextStyle(fontSize: 13, color: muted),
+            ),
           ),
           const Divider(),
           SwitchListTile(
@@ -80,7 +94,10 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
             trailing: DropdownButton<String>(
               value: _app.stringOf('windowTheme'),
               items: [
-                DropdownMenuItem(value: 'system', child: Text(l10n.systemTheme)),
+                DropdownMenuItem(
+                  value: 'system',
+                  child: Text(l10n.systemTheme),
+                ),
                 DropdownMenuItem(value: 'dark', child: Text(l10n.darkTheme)),
                 DropdownMenuItem(value: 'light', child: Text(l10n.lightTheme)),
               ],
@@ -126,7 +143,14 @@ class _BCPlatformSettingsState extends State<BCPlatformSettings> {
             message: l10n.aboutBareChatTooltip,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(l10n.about, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
+              child: Text(
+                l10n.about,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             ),
           ),
           Tooltip(

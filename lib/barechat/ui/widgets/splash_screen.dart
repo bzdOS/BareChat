@@ -27,12 +27,23 @@ class BCSplashScreen extends StatelessWidget {
           children: [
             Icon(Icons.chat_bubble, size: 64, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
-            Text('BareChat', style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w600)),
+            Text(
+              'BareChat',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 32),
             const CircularProgressIndicator(),
             if (message != null) ...[
               const SizedBox(height: 16),
-              Text(message!, style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
+              Text(
+                message!,
+                style: TextStyle(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontSize: 13,
+                ),
+              ),
             ],
           ],
         ),

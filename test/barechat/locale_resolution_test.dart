@@ -15,14 +15,20 @@ void main() {
   ];
 
   // covers: REQ-PLAT-002
-  test('REQ-PLAT-002: null device locale list falls back to first supported', () {
-    expect(resolveAppLocale(null, supported), const Locale('en'));
-  });
+  test(
+    'REQ-PLAT-002: null device locale list falls back to first supported',
+    () {
+      expect(resolveAppLocale(null, supported), const Locale('en'));
+    },
+  );
 
   // covers: REQ-PLAT-002
-  test('REQ-PLAT-002: empty device locale list falls back to first supported', () {
-    expect(resolveAppLocale(const [], supported), const Locale('en'));
-  });
+  test(
+    'REQ-PLAT-002: empty device locale list falls back to first supported',
+    () {
+      expect(resolveAppLocale(const [], supported), const Locale('en'));
+    },
+  );
 
   // covers: REQ-PLAT-002
   test('REQ-PLAT-002: uncommon FI+EO+EN combination (FC #89/#792) resolves to '
@@ -39,7 +45,10 @@ void main() {
     // 'pt_PT' has no exact match in supportedLocales, but 'pt_BR' does —
     // since it comes second in the device list, the language-only match on
     // 'pt_PT' must not shadow the later exact match.
-    expect(resolveAppLocale(deviceLocales, supported), const Locale('pt', 'BR'));
+    expect(
+      resolveAppLocale(deviceLocales, supported),
+      const Locale('pt', 'BR'),
+    );
   });
 
   test('language-only match is used when no exact match exists', () {
@@ -53,7 +62,10 @@ void main() {
   });
 
   test('an empty supportedLocales list still resolves without throwing', () {
-    expect(resolveAppLocale(const [Locale('en')], const []), const Locale('en'));
+    expect(
+      resolveAppLocale(const [Locale('en')], const []),
+      const Locale('en'),
+    );
   });
 
   // covers: REQ-L10N-001

@@ -47,7 +47,11 @@ class _ToggleAppLockHarnessState extends State<_ToggleAppLockHarness> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(scaffoldContext).showSnackBar(
-          SnackBar(content: Text('App lock disabled, but could not clear the old PIN: ${friendlyError(e)}')),
+          SnackBar(
+            content: Text(
+              'App lock disabled, but could not clear the old PIN: ${friendlyError(e)}',
+            ),
+          ),
         );
       }
     }
@@ -77,9 +81,14 @@ void main() {
     'and shows a SnackBar explaining the PIN could not be cleared, instead '
     'of silently swallowing the exception',
     (tester) async {
-      await tester.pumpWidget(_ToggleAppLockHarness(
-        clearPin: () async => throw PlatformException(code: 'KeyringLocked', message: 'KeyringLocked'),
-      ));
+      await tester.pumpWidget(
+        _ToggleAppLockHarness(
+          clearPin: () async => throw PlatformException(
+            code: 'KeyringLocked',
+            message: 'KeyringLocked',
+          ),
+        ),
+      );
 
       await tester.tap(find.text('disable app lock'));
       await tester.pump();
@@ -87,11 +96,16 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('disabled'), findsOneWidget);
-      expect(find.textContaining('could not clear the old PIN'), findsOneWidget);
+      expect(
+        find.textContaining('could not clear the old PIN'),
+        findsOneWidget,
+      );
     },
   );
 
-  testWidgets('a clean clearPin disables app lock with no SnackBar', (tester) async {
+  testWidgets('a clean clearPin disables app lock with no SnackBar', (
+    tester,
+  ) async {
     await tester.pumpWidget(_ToggleAppLockHarness(clearPin: () async {}));
 
     await tester.tap(find.text('disable app lock'));

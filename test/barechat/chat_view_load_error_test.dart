@@ -28,71 +28,115 @@ void main() {
   // Verbatim reproduction of the three-way branch added to chat_view.dart:
   // loading -> load-error -> generic-empty -> list. Only the first three
   // matter here since retrying/list rendering are covered elsewhere.
-  Widget messageArea({required bool loading, required String? loadError, required VoidCallback onRetry}) {
+  Widget messageArea({
+    required bool loading,
+    required String? loadError,
+    required VoidCallback onRetry,
+  }) {
     final empty = true; // events.isEmpty in all cases exercised by this test
-    return Builder(builder: (context) {
-      final theme = Theme.of(context);
-      if (empty && loading) {
-        return const Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('Loading messages...'),
-          ]),
-        );
-      }
-      if (empty && loadError != null) {
-        return Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(loadError, textAlign: TextAlign.center,
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        if (empty && loading) {
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('Loading messages...'),
+              ],
             ),
-            const SizedBox(height: 8),
-            TextButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh, size: 16), label: const Text('Retry')),
-          ]),
+          );
+        }
+        if (empty && loadError != null) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 48,
+                  color: theme.colorScheme.error,
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Text(
+                    loadError,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+        return const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.forum, size: 48),
+              SizedBox(height: 8),
+              Text('No messages yet — say hi!'),
+            ],
+          ),
         );
-      }
-      return const Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.forum, size: 48),
-          SizedBox(height: 8),
-          Text('No messages yet — say hi!'),
-        ]),
-      );
-    });
+      },
+    );
   }
 
   Future<void> pump(WidgetTester tester, Widget child) =>
       tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
 
-  testWidgets('shows the room-version explanation, not the generic empty state, when loadError is the room-version message', (tester) async {
-    var retried = false;
-    await pump(tester, messageArea(
-      loading: false,
-      loadError: "This room uses a version of the Matrix protocol that BareChat doesn't support, so its messages can't be loaded.",
-      onRetry: () => retried = true,
-    ));
-    expect(find.textContaining('protocol that BareChat'), findsOneWidget);
-    expect(find.text('No messages yet — say hi!'), findsNothing);
-    expect(find.text('Retry'), findsOneWidget);
+  testWidgets(
+    'shows the room-version explanation, not the generic empty state, when loadError is the room-version message',
+    (tester) async {
+      var retried = false;
+      await pump(
+        tester,
+        messageArea(
+          loading: false,
+          loadError:
+              "This room uses a version of the Matrix protocol that BareChat doesn't support, so its messages can't be loaded.",
+          onRetry: () => retried = true,
+        ),
+      );
+      expect(find.textContaining('protocol that BareChat'), findsOneWidget);
+      expect(find.text('No messages yet — say hi!'), findsNothing);
+      expect(find.text('Retry'), findsOneWidget);
 
-    await tester.tap(find.text('Retry'));
-    expect(retried, isTrue);
-  });
+      await tester.tap(find.text('Retry'));
+      expect(retried, isTrue);
+    },
+  );
 
-  testWidgets('shows the generic empty state when there is no load error', (tester) async {
-    await pump(tester, messageArea(loading: false, loadError: null, onRetry: () {}));
+  testWidgets('shows the generic empty state when there is no load error', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      messageArea(loading: false, loadError: null, onRetry: () {}),
+    );
     expect(find.text('No messages yet — say hi!'), findsOneWidget);
     expect(find.byIcon(Icons.error_outline), findsNothing);
   });
 
-  testWidgets('shows the loading spinner instead of the error, while still loading', (tester) async {
-    await pump(tester, messageArea(loading: true, loadError: 'some error', onRetry: () {}));
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byIcon(Icons.error_outline), findsNothing);
-  });
+  testWidgets(
+    'shows the loading spinner instead of the error, while still loading',
+    (tester) async {
+      await pump(
+        tester,
+        messageArea(loading: true, loadError: 'some error', onRetry: () {}),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
+    },
+  );
 }

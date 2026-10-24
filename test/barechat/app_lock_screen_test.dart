@@ -67,30 +67,51 @@ class _FaultyFlutterSecureStoragePlatform extends FlutterSecureStoragePlatform {
   bool throwOnDelete = false;
 
   @override
-  Future<bool> containsKey({required String key, required Map<String, String> options}) async =>
-      data.containsKey(key);
+  Future<bool> containsKey({
+    required String key,
+    required Map<String, String> options,
+  }) async => data.containsKey(key);
 
   @override
-  Future<void> delete({required String key, required Map<String, String> options}) async {
-    if (throwOnDelete) throw PlatformException(code: 'KeyringLocked', message: 'KeyringLocked');
+  Future<void> delete({
+    required String key,
+    required Map<String, String> options,
+  }) async {
+    if (throwOnDelete)
+      throw PlatformException(code: 'KeyringLocked', message: 'KeyringLocked');
     data.remove(key);
   }
 
   @override
-  Future<void> deleteAll({required Map<String, String> options}) async => data.clear();
+  Future<void> deleteAll({required Map<String, String> options}) async =>
+      data.clear();
 
   @override
-  Future<String?> read({required String key, required Map<String, String> options}) async {
-    if (throwOnRead) throw PlatformException(code: 'KeyringLocked', message: 'KeyringLocked');
+  Future<String?> read({
+    required String key,
+    required Map<String, String> options,
+  }) async {
+    if (throwOnRead)
+      throw PlatformException(code: 'KeyringLocked', message: 'KeyringLocked');
     return data[key];
   }
 
   @override
-  Future<Map<String, String>> readAll({required Map<String, String> options}) async => data;
+  Future<Map<String, String>> readAll({
+    required Map<String, String> options,
+  }) async => data;
 
   @override
-  Future<void> write({required String key, required String value, required Map<String, String> options}) async {
-    if (throwOnWrite) throw PlatformException(code: 'StorageError', message: 'json parse error');
+  Future<void> write({
+    required String key,
+    required String value,
+    required Map<String, String> options,
+  }) async {
+    if (throwOnWrite)
+      throw PlatformException(
+        code: 'StorageError',
+        message: 'json parse error',
+      );
     data[key] = value;
   }
 }
@@ -104,11 +125,13 @@ void main() {
 
   group('AppLockScreen', () {
     testWidgets('shows the PIN pad without throwing', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: AppLockScreen(onUnlocked: () {}),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: AppLockScreen(onUnlocked: () {}),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('BareChat is locked'), findsOneWidget);
@@ -118,22 +141,27 @@ void main() {
     // covers: REQ-PLAT-033
     group('REQ-PLAT-033: tablet-width layout', () {
       for (final size in const [Size(768, 1024), Size(1024, 600)]) {
-        testWidgets('renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}', (tester) async {
-          tester.view.physicalSize = size;
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
+        testWidgets(
+          'renders with no overflow at ${size.width.toInt()}x${size.height.toInt()}',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-          await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: AppLockScreen(onUnlocked: () {}),
-      ));
-          await tester.pumpAndSettle();
+            await tester.pumpWidget(
+              MaterialApp(
+                localizationsDelegates: L10n.localizationsDelegates,
+                supportedLocales: L10n.supportedLocales,
+                home: AppLockScreen(onUnlocked: () {}),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          expect(find.byType(AppLockScreen), findsOneWidget);
-          expect(tester.takeException(), isNull);
-        });
+            expect(find.byType(AppLockScreen), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
     });
 
@@ -144,16 +172,19 @@ void main() {
         'a visible error and re-enables the submit button, instead of '
         'hanging with the button silently unresponsive',
         (tester) async {
-          final platform = _FaultyFlutterSecureStoragePlatform({'barechat_app_lock_pin': '1234'})
-            ..throwOnRead = true;
+          final platform = _FaultyFlutterSecureStoragePlatform({
+            'barechat_app_lock_pin': '1234',
+          })..throwOnRead = true;
           FlutterSecureStoragePlatform.instance = platform;
 
           var unlocked = false;
-          await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: AppLockScreen(onUnlocked: () => unlocked = true),
-      ));
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: AppLockScreen(onUnlocked: () => unlocked = true),
+            ),
+          );
           await tester.pumpAndSettle();
 
           for (final d in ['1', '2', '3', '4']) {
@@ -167,7 +198,10 @@ void main() {
 
           expect(tester.takeException(), isNull);
           expect(unlocked, isFalse);
-          expect(find.textContaining("Couldn't check your PIN"), findsOneWidget);
+          expect(
+            find.textContaining("Couldn't check your PIN"),
+            findsOneWidget,
+          );
 
           // The submit button must be usable again (not left permanently
           // disabled by a `_checking` flag that never got reset) — the PIN
@@ -187,46 +221,58 @@ void main() {
 
   // covers: REQ-PLAT-025
   group('PinSetupScreen (REQ-PLAT-025)', () {
-    testWidgets('the AppBar close button has a VoiceOver-readable Tooltip', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: PinSetupScreen(onDone: (_) {}),
-      ));
+    testWidgets('the AppBar close button has a VoiceOver-readable Tooltip', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: PinSetupScreen(onDone: (_) {}),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Close'), findsOneWidget);
     });
 
-    testWidgets('tapping the tooltipped close button still calls onDone(false)', (tester) async {
-      var result = true;
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: PinSetupScreen(onDone: (v) => result = v),
-      ));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'tapping the tooltipped close button still calls onDone(false)',
+      (tester) async {
+        var result = true;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: PinSetupScreen(onDone: (v) => result = v),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pump();
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pump();
 
-      expect(result, isFalse);
-    });
+        expect(result, isFalse);
+      },
+    );
 
     testWidgets(
       'REQ-PLAT-007: a PlatformException from setPin (locked/corrupted '
       'keyring) shows a visible error instead of hanging with onDone never '
       'called',
       (tester) async {
-        final platform = _FaultyFlutterSecureStoragePlatform({})..throwOnWrite = true;
+        final platform = _FaultyFlutterSecureStoragePlatform({})
+          ..throwOnWrite = true;
         FlutterSecureStoragePlatform.instance = platform;
 
         bool? result;
-        await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: PinSetupScreen(onDone: (v) => result = v),
-      ));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: PinSetupScreen(onDone: (v) => result = v),
+          ),
+        );
         await tester.pumpAndSettle();
 
         for (final d in ['1', '2', '3', '4']) {
@@ -252,12 +298,16 @@ void main() {
 
   // covers: REQ-PLAT-025
   group('ForgotPinScreen (REQ-PLAT-025)', () {
-    testWidgets('the AppBar close button has a VoiceOver-readable Tooltip', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: ForgotPinScreen(onRecovered: () {}, onCancel: () {}),
-      ));
+    testWidgets('the AppBar close button has a VoiceOver-readable Tooltip', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: ForgotPinScreen(onRecovered: () {}, onCancel: () {}),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Close'), findsOneWidget);
@@ -267,24 +317,33 @@ void main() {
       'the password-visibility toggle has the same Tooltip as login.dart\'s '
       'own identical control',
       (tester) async {
-        await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-          home: ForgotPinScreen(onRecovered: () {}, onCancel: () {}),
-        ));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: ForgotPinScreen(onRecovered: () {}, onCancel: () {}),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byTooltip('Show/hide password'), findsOneWidget);
       },
     );
 
-    testWidgets('tapping the tooltipped close button still calls onCancel', (tester) async {
+    testWidgets('tapping the tooltipped close button still calls onCancel', (
+      tester,
+    ) async {
       var cancelled = false;
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: ForgotPinScreen(onRecovered: () {}, onCancel: () => cancelled = true),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: ForgotPinScreen(
+            onRecovered: () {},
+            onCancel: () => cancelled = true,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Close'));
@@ -325,31 +384,37 @@ void main() {
       return null; // success: proceeds to _needsNewPin, no error shown
     }
 
-    test('a failed login shows "Incorrect password", not a storage-error message', () async {
-      final error = await reauthenticate(
-        login: () async => throw Exception('M_FORBIDDEN'),
-        clearPin: () async {},
-      );
-      expect(error, 'Incorrect password. Try again.');
-    });
-
     test(
-      'a successful login followed by a clearPin failure (locked/corrupted '
-      'keyring) shows a distinct storage-error message, never the misleading '
-      '"Incorrect password"',
+      'a failed login shows "Incorrect password", not a storage-error message',
       () async {
         final error = await reauthenticate(
-          login: () async {},
-          clearPin: () async => throw PlatformException(code: 'KeyringLocked', message: 'KeyringLocked'),
+          login: () async => throw Exception('M_FORBIDDEN'),
+          clearPin: () async {},
         );
-        expect(error, isNot('Incorrect password. Try again.'));
-        expect(error, contains('Signed in'));
-        expect(error, contains('secure storage error'));
+        expect(error, 'Incorrect password. Try again.');
       },
     );
 
+    test('a successful login followed by a clearPin failure (locked/corrupted '
+        'keyring) shows a distinct storage-error message, never the misleading '
+        '"Incorrect password"', () async {
+      final error = await reauthenticate(
+        login: () async {},
+        clearPin: () async => throw PlatformException(
+          code: 'KeyringLocked',
+          message: 'KeyringLocked',
+        ),
+      );
+      expect(error, isNot('Incorrect password. Try again.'));
+      expect(error, contains('Signed in'));
+      expect(error, contains('secure storage error'));
+    });
+
     test('both succeeding shows no error', () async {
-      final error = await reauthenticate(login: () async {}, clearPin: () async {});
+      final error = await reauthenticate(
+        login: () async {},
+        clearPin: () async {},
+      );
       expect(error, isNull);
     });
   });

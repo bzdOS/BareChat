@@ -19,7 +19,11 @@ void main() {
 
     test('records a save, newest first', () async {
       await DownloadHistory.record('/downloads/a.jpg', 'a.jpg', 'image/jpeg');
-      await DownloadHistory.record('/downloads/b.pdf', 'b.pdf', 'application/pdf');
+      await DownloadHistory.record(
+        '/downloads/b.pdf',
+        'b.pdf',
+        'application/pdf',
+      );
 
       final entries = await DownloadHistory.list();
       expect(entries.length, 2);
@@ -50,7 +54,11 @@ void main() {
 
     test('caps the history length rather than growing unbounded', () async {
       for (var i = 0; i < 250; i++) {
-        await DownloadHistory.record('/downloads/f$i.jpg', 'f$i.jpg', 'image/jpeg');
+        await DownloadHistory.record(
+          '/downloads/f$i.jpg',
+          'f$i.jpg',
+          'image/jpeg',
+        );
       }
       final entries = await DownloadHistory.list();
       expect(entries.length, lessThanOrEqualTo(200));

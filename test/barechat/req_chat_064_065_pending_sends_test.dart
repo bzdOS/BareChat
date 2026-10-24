@@ -38,10 +38,12 @@ class _FakeBackend implements MatrixBackend {
   /// If set, `sendMessage` throws `MessageQueuedException(this)` instead of
   /// returning an event id.
   String? queueOnSend;
+
   /// If set (and [queueOnSend] is null), `sendMessage` throws this instead.
   Object? failOnSend;
   List<Map<String, dynamic>> pending = const [];
   List<BCEvent> historyEvents = <BCEvent>[];
+
   /// Scripted syncPoll() results, consumed one per call (same pattern as
   /// req_e2ee_020_chat_list_encryption_claim_test.dart's `_FakeBackend`).
   List<BCSyncResult?> pollResults = const [];
@@ -67,11 +69,15 @@ class _FakeBackend implements MatrixBackend {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async => pending;
+  Future<List<Map<String, dynamic>>> getPendingSends(String roomId) async =>
+      pending;
 
   @override
-  Future<BCMessagesResult> getMessages(String roomId, {String? from, int limit = 30}) async =>
-      BCMessagesResult(historyEvents, end: '');
+  Future<BCMessagesResult> getMessages(
+    String roomId, {
+    String? from,
+    int limit = 30,
+  }) async => BCMessagesResult(historyEvents, end: '');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -85,146 +91,188 @@ void main() {
   });
   tearDown(BareChatBackend.resetBackend);
 
-  group('REQ-CHAT-064/065: sendText renders a durably-queued send distinctly from a real failure', () {
-    test('MessageQueuedException marks the bubble queued, not error', () async {
-      final backend = _FakeBackend()..queueOnSend = 'txn-abc';
-      BareChatBackend.injectTestBackend(backend);
+  group(
+    'REQ-CHAT-064/065: sendText renders a durably-queued send distinctly from a real failure',
+    () {
+      test('MessageQueuedException marks the bubble queued, not error', () async {
+        final backend = _FakeBackend()..queueOnSend = 'txn-abc';
+        BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+        final ctrl = ChatController(roomId, BareChatBackend());
+        addTearDown(ctrl.dispose);
 
-      await ctrl.sendText('hello while offline');
+        await ctrl.sendText('hello while offline');
 
-      expect(ctrl.events, hasLength(1));
-      expect(ctrl.events.single.status, BCEventStatus.queued,
-          reason: 'REQ-CHAT-064/065: a durably-queued-but-unconfirmed send must not be '
+        expect(ctrl.events, hasLength(1));
+        expect(
+          ctrl.events.single.status,
+          BCEventStatus.queued,
+          reason:
+              'REQ-CHAT-064/065: a durably-queued-but-unconfirmed send must not be '
               'shown as BCEventStatus.error — that would say "given up", which is not '
-              'true, and is exactly the fact this fix stops conflating.');
-      expect(ctrl.events.single.body, 'hello while offline');
-    });
+              'true, and is exactly the fact this fix stops conflating.',
+        );
+        expect(ctrl.events.single.body, 'hello while offline');
+      });
 
-    test('a genuine (non-queued) failure still marks the bubble error, unchanged behavior', () async {
-      final backend = _FakeBackend()..failOnSend = Exception('kicked from room');
-      BareChatBackend.injectTestBackend(backend);
+      test(
+        'a genuine (non-queued) failure still marks the bubble error, unchanged behavior',
+        () async {
+          final backend = _FakeBackend()
+            ..failOnSend = Exception('kicked from room');
+          BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+          final ctrl = ChatController(roomId, BareChatBackend());
+          addTearDown(ctrl.dispose);
 
-      await ctrl.sendText('this really failed');
+          await ctrl.sendText('this really failed');
 
-      expect(ctrl.events, hasLength(1));
-      expect(ctrl.events.single.status, BCEventStatus.error,
-          reason: 'a genuine, non-recoverable failure (anything other than '
-              'MessageQueuedException) must keep behaving exactly as before this fix');
-    });
-  });
+          expect(ctrl.events, hasLength(1));
+          expect(
+            ctrl.events.single.status,
+            BCEventStatus.error,
+            reason:
+                'a genuine, non-recoverable failure (anything other than '
+                'MessageQueuedException) must keep behaving exactly as before this fix',
+          );
+        },
+      );
+    },
+  );
 
   group('REQ-CHAT-064/065: reopening a room restores a still-pending message', () {
-    test('loadMessages() re-renders a message the backend still has durably queued', () async {
-      final backend = _FakeBackend()
-        ..historyEvents = <BCEvent>[] // server history alone has nothing
-        ..pending = [
-          {
-            'transaction_id': 'txn-1',
-            'body': 'still trying to send this',
-            'msgtype': 'm.text',
-            'wedged': false,
-            'created_at_ms': 1000,
-          },
-        ];
-      BareChatBackend.injectTestBackend(backend);
+    test(
+      'loadMessages() re-renders a message the backend still has durably queued',
+      () async {
+        final backend = _FakeBackend()
+          ..historyEvents =
+              <BCEvent>[] // server history alone has nothing
+          ..pending = [
+            {
+              'transaction_id': 'txn-1',
+              'body': 'still trying to send this',
+              'msgtype': 'm.text',
+              'wedged': false,
+              'created_at_ms': 1000,
+            },
+          ];
+        BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+        final ctrl = ChatController(roomId, BareChatBackend());
+        addTearDown(ctrl.dispose);
 
-      await ctrl.loadMessages();
-      // getPendingSends() is awaited via an unawaited Future inside
-      // loadMessages(); give it one microtask turn to actually resolve
-      // (a fake backend's Future.value resolves on the next microtask, not
-      // synchronously).
-      await Future<void>.delayed(Duration.zero);
+        await ctrl.loadMessages();
+        // getPendingSends() is awaited via an unawaited Future inside
+        // loadMessages(); give it one microtask turn to actually resolve
+        // (a fake backend's Future.value resolves on the next microtask, not
+        // synchronously).
+        await Future<void>.delayed(Duration.zero);
 
-      expect(
-        ctrl.events.any((e) => e.body == 'still trying to send this' && e.status == BCEventStatus.queued),
-        isTrue,
-        reason: 'REQ-CHAT-064/065: before this fix, the ONLY place a pending/failed '
-            'send existed was this in-memory events list — reloading it from server '
-            'history (as loadMessages() just did above) silently dropped it, even '
-            'though the message itself was never actually lost.',
-      );
-    });
+        expect(
+          ctrl.events.any(
+            (e) =>
+                e.body == 'still trying to send this' &&
+                e.status == BCEventStatus.queued,
+          ),
+          isTrue,
+          reason:
+              'REQ-CHAT-064/065: before this fix, the ONLY place a pending/failed '
+              'send existed was this in-memory events list — reloading it from server '
+              'history (as loadMessages() just did above) silently dropped it, even '
+              'though the message itself was never actually lost.',
+        );
+      },
+    );
 
-    test('a wedged (non-recoverable) queued item renders as error, not queued — it will NOT auto-retry', () async {
-      final backend = _FakeBackend()
-        ..historyEvents = <BCEvent>[]
-        ..pending = [
-          {
-            'transaction_id': 'txn-2',
-            'body': 'this one gave up for real',
-            'msgtype': 'm.text',
-            'wedged': true,
-            'created_at_ms': 2000,
-          },
-        ];
-      BareChatBackend.injectTestBackend(backend);
+    test(
+      'a wedged (non-recoverable) queued item renders as error, not queued — it will NOT auto-retry',
+      () async {
+        final backend = _FakeBackend()
+          ..historyEvents = <BCEvent>[]
+          ..pending = [
+            {
+              'transaction_id': 'txn-2',
+              'body': 'this one gave up for real',
+              'msgtype': 'm.text',
+              'wedged': true,
+              'created_at_ms': 2000,
+            },
+          ];
+        BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+        final ctrl = ChatController(roomId, BareChatBackend());
+        addTearDown(ctrl.dispose);
 
-      await ctrl.loadMessages();
-      await Future<void>.delayed(Duration.zero);
+        await ctrl.loadMessages();
+        await Future<void>.delayed(Duration.zero);
 
-      final restored = ctrl.events.firstWhere((e) => e.body == 'this one gave up for real');
-      expect(restored.status, BCEventStatus.error,
-          reason: 'a wedged (non-recoverable) request will NOT be retried by the '
+        final restored = ctrl.events.firstWhere(
+          (e) => e.body == 'this one gave up for real',
+        );
+        expect(
+          restored.status,
+          BCEventStatus.error,
+          reason:
+              'a wedged (non-recoverable) request will NOT be retried by the '
               'backend — that is the one queued case that genuinely IS "given up", '
-              'so it must render (and offer retry) like any other failed send');
-    });
+              'so it must render (and offer retry) like any other failed send',
+        );
+      },
+    );
 
-    test('a bubble the backend no longer reports pending is removed by the next sync-tick reconciliation', () async {
-      final backend = _FakeBackend()
-        ..historyEvents = <BCEvent>[]
-        ..pending = [
-          {
-            'transaction_id': 'txn-3',
-            'body': 'will resolve soon',
-            'msgtype': 'm.text',
-            'wedged': false,
-            'created_at_ms': 3000,
-          },
-        ]
-        // One real sync tick, delivering nothing new for this room — proves
-        // the removal happens via ChatController's own onSync reconciliation
-        // (chat_controller.dart), NOT via loadMessages() wiping `events`
-        // wholesale (which would trivially "pass" this assertion for the
-        // wrong reason).
-        ..pollResults = [BCSyncResult('batch1', rooms: [BCRoom(roomId)])];
-      BareChatBackend.injectTestBackend(backend);
+    test(
+      'a bubble the backend no longer reports pending is removed by the next sync-tick reconciliation',
+      () async {
+        final backend = _FakeBackend()
+          ..historyEvents = <BCEvent>[]
+          ..pending = [
+            {
+              'transaction_id': 'txn-3',
+              'body': 'will resolve soon',
+              'msgtype': 'm.text',
+              'wedged': false,
+              'created_at_ms': 3000,
+            },
+          ]
+          // One real sync tick, delivering nothing new for this room — proves
+          // the removal happens via ChatController's own onSync reconciliation
+          // (chat_controller.dart), NOT via loadMessages() wiping `events`
+          // wholesale (which would trivially "pass" this assertion for the
+          // wrong reason).
+          ..pollResults = [
+            BCSyncResult('batch1', rooms: [BCRoom(roomId)]),
+          ];
+        BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+        final ctrl = ChatController(roomId, BareChatBackend());
+        addTearDown(ctrl.dispose);
 
-      await ctrl.loadMessages();
-      await Future<void>.delayed(Duration.zero);
-      expect(ctrl.events.any((e) => e.body == 'will resolve soon'), isTrue,
-          reason: 'precondition: the pending bubble is restored on room open');
+        await ctrl.loadMessages();
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          ctrl.events.any((e) => e.body == 'will resolve soon'),
+          isTrue,
+          reason: 'precondition: the pending bubble is restored on room open',
+        );
 
-      // The backend no longer has anything pending (it was actually sent,
-      // or aborted). Drive one real sync tick through the live `onSync`
-      // stream, exactly what happens continuously while the room stays
-      // open — no loadMessages()/reopen involved.
-      backend.pending = const [];
-      await BareChatBackend().startSync();
-      addTearDown(() => BareChatBackend().stopSync());
-      await Future.delayed(const Duration(milliseconds: 1300));
+        // The backend no longer has anything pending (it was actually sent,
+        // or aborted). Drive one real sync tick through the live `onSync`
+        // stream, exactly what happens continuously while the room stays
+        // open — no loadMessages()/reopen involved.
+        backend.pending = const [];
+        await BareChatBackend().startSync();
+        addTearDown(() => BareChatBackend().stopSync());
+        await Future.delayed(const Duration(milliseconds: 1300));
 
-      expect(
-        ctrl.events.any((e) => e.body == 'will resolve soon'),
-        isFalse,
-        reason: 'a queued placeholder must not linger once the backend no longer '
-            'reports it pending — the real event (if it was actually sent) arrives '
-            'separately via the normal timeline merge',
-      );
-    });
+        expect(
+          ctrl.events.any((e) => e.body == 'will resolve soon'),
+          isFalse,
+          reason:
+              'a queued placeholder must not linger once the backend no longer '
+              'reports it pending — the real event (if it was actually sent) arrives '
+              'separately via the normal timeline merge',
+        );
+      },
+    );
   });
 }

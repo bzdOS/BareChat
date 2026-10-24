@@ -38,7 +38,8 @@ class BCStickerManager extends StatefulWidget {
     this.roomId,
     this.busyBackgroundRemover = defaultBusyBackgroundRemover,
   });
-  @override State<BCStickerManager> createState() => _BCStickerManagerState();
+  @override
+  State<BCStickerManager> createState() => _BCStickerManagerState();
 }
 
 class _BCStickerManagerState extends State<BCStickerManager> {
@@ -57,7 +58,9 @@ class _BCStickerManagerState extends State<BCStickerManager> {
   List<String> _saved = [];
   bool _imported = false;
 
-  bool get _importing => _sm.state == ImportPackState.importing || _sm.state == ImportPackState.picking;
+  bool get _importing =>
+      _sm.state == ImportPackState.importing ||
+      _sm.state == ImportPackState.picking;
 
   @override
   void initState() {
@@ -86,7 +89,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
   /// just add to it).
   Future<void> _removeSaved(String url) async {
     final l10n = L10n.of(context);
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: l10n.removeSavedStickerTitle,
       message: l10n.removeSavedStickerMessage,
       confirmLabel: l10n.remove,
@@ -104,18 +108,27 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.send_outlined),
-            title: Text(l10n.send),
-            onTap: () => Navigator.pop(ctx, 'send'),
-          ),
-          ListTile(
-            leading: Icon(Icons.delete_outline, color: Theme.of(ctx).colorScheme.error),
-            title: Text(l10n.deleteFromPack, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
-            onTap: () => Navigator.pop(ctx, 'delete'),
-          ),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.send_outlined),
+              title: Text(l10n.send),
+              onTap: () => Navigator.pop(ctx, 'send'),
+            ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(ctx).colorScheme.error,
+              ),
+              title: Text(
+                l10n.deleteFromPack,
+                style: TextStyle(color: Theme.of(ctx).colorScheme.error),
+              ),
+              onTap: () => Navigator.pop(ctx, 'delete'),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted || choice == null) return;
@@ -133,7 +146,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
 
   Future<void> _deleteEmoji(Sticker emoji) async {
     final l10n = L10n.of(context);
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: l10n.deleteThisEmojiTitle,
       message: l10n.deleteThisEmojiMessage,
       confirmLabel: l10n.delete,
@@ -159,21 +173,36 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       // tool/e2e_server_check.dart's "bob's independent fresh sync"
       // check), which is what actually proves the deletion sticks.
       setState(() {
-        _roomEmoji = _roomEmoji.where((s) => !(s.roomId == emoji.roomId && s.id == emoji.id)).toList();
+        _roomEmoji = _roomEmoji
+            .where((s) => !(s.roomId == emoji.roomId && s.id == emoji.id))
+            .toList();
         _roomPacks = _roomPacks
-            .map((p) => p.id != emoji.roomId
-                ? p
-                : StickerPack(id: p.id, name: p.name, stickers: p.stickers.where((s) => s.id != emoji.id).toList()))
+            .map(
+              (p) => p.id != emoji.roomId
+                  ? p
+                  : StickerPack(
+                      id: p.id,
+                      name: p.name,
+                      stickers: p.stickers
+                          .where((s) => s.id != emoji.id)
+                          .toList(),
+                    ),
+            )
             .where((p) => p.stickers.isNotEmpty)
             .toList();
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).emojiDeletedFromPack), duration: const Duration(seconds: 2)),
+        SnackBar(
+          content: Text(L10n.of(context).emojiDeletedFromPack),
+          duration: const Duration(seconds: 2),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(L10n.of(context).failedToDeleteEmoji(e.toString()))),
+        SnackBar(
+          content: Text(L10n.of(context).failedToDeleteEmoji(e.toString())),
+        ),
       );
     }
   }
@@ -181,7 +210,8 @@ class _BCStickerManagerState extends State<BCStickerManager> {
   String _stickerName(String url) {
     for (final pack in AppState().importedPacks) {
       for (final st in pack.stickers) {
-        if (st['url'] == url && (st['name'] ?? '').isNotEmpty) return st['name']!;
+        if (st['url'] == url && (st['name'] ?? '').isNotEmpty)
+          return st['name']!;
       }
     }
     return '';
@@ -207,11 +237,7 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       label: label,
       child: Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: child,
-        ),
+        child: InkWell(onTap: onTap, onLongPress: onLongPress, child: child),
       ),
     );
   }
@@ -219,7 +245,12 @@ class _BCStickerManagerState extends State<BCStickerManager> {
   void _showSentSnack() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(L10n.of(context).stickerSent), duration: const Duration(milliseconds: 1500)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context).stickerSent),
+          duration: const Duration(milliseconds: 1500),
+        ),
+      );
   }
 
   @override
@@ -232,13 +263,17 @@ class _BCStickerManagerState extends State<BCStickerManager> {
   List<StickerPack> _roomPacks = [];
   String _query = '';
 
-  List<Sticker> get _filteredEmoji =>
-      _query.isEmpty ? _roomEmoji : _roomEmoji.where((e) => e.id.contains(_query)).toList();
+  List<Sticker> get _filteredEmoji => _query.isEmpty
+      ? _roomEmoji
+      : _roomEmoji.where((e) => e.id.contains(_query)).toList();
 
   Future<void> _loadRoomEmoji() async {
     try {
       final backend = BareChatBackend();
-      final rooms = backend.rooms.where((r) => r.membership == BCMembership.join).map((r) => r.id).toList();
+      final rooms = backend.rooms
+          .where((r) => r.membership == BCMembership.join)
+          .map((r) => r.id)
+          .toList();
       final service = StickerService(backend.backend);
       await service.loadPacks(rooms);
       if (mounted) {
@@ -261,7 +296,11 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(L10n.of(context).failedToLoadRoomStickersMessage(e.toString()))),
+          SnackBar(
+            content: Text(
+              L10n.of(context).failedToLoadRoomStickersMessage(e.toString()),
+            ),
+          ),
         );
       });
     }
@@ -279,8 +318,14 @@ class _BCStickerManagerState extends State<BCStickerManager> {
         title: Text(l10n.packNameAlreadyUsedTitle),
         content: Text(l10n.packNameAlreadyUsedMessage(name)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, 'skip'), child: Text(l10n.skipAll)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 'replace'), child: Text(l10n.replace)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'skip'),
+            child: Text(l10n.skipAll),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, 'replace'),
+            child: Text(l10n.replace),
+          ),
         ],
       ),
     );
@@ -309,7 +354,11 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     _sm.dispatch(ImportPackEvent.start);
     // REQ-MEDIA-051: same failure-vs-cancel handling as chat_view.dart's
     // file picker — see pickFilesOrShowError's doc comment (ui/utils.dart).
-    final result = await pickFilesOrShowError(context, type: FileType.custom, allowedExtensions: ['zip']);
+    final result = await pickFilesOrShowError(
+      context,
+      type: FileType.custom,
+      allowedExtensions: ['zip'],
+    );
     if (!mounted) return;
     if (result == null || result.files.isEmpty) {
       setState(() => _sm.dispatch(ImportPackEvent.cancel));
@@ -328,7 +377,10 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     // [_showManagePacks]) have a real, persisted identity to operate on —
     // previously imported stickers were never even grouped into named
     // packs at all.
-    final defaultName = file.name.replaceAll(RegExp(r'\.zip$', caseSensitive: false), '');
+    final defaultName = file.name.replaceAll(
+      RegExp(r'\.zip$', caseSensitive: false),
+      '',
+    );
     final l10n = L10n.of(context);
     final name = await showDialog<String>(
       context: context,
@@ -362,9 +414,16 @@ class _BCStickerManagerState extends State<BCStickerManager> {
       final backend = BareChatBackend();
       final newStickers = <Map<String, String>>[];
       for (final entry in archive) {
-        if (entry.isFile && (entry.name.endsWith('.png') || entry.name.endsWith('.gif') || entry.name.endsWith('.webp'))) {
+        if (entry.isFile &&
+            (entry.name.endsWith('.png') ||
+                entry.name.endsWith('.gif') ||
+                entry.name.endsWith('.webp'))) {
           var data = entry.content as List<int>;
-          var mime = entry.name.endsWith('.png') ? 'image/png' : entry.name.endsWith('.gif') ? 'image/gif' : 'image/webp';
+          var mime = entry.name.endsWith('.png')
+              ? 'image/png'
+              : entry.name.endsWith('.gif')
+              ? 'image/gif'
+              : 'image/webp';
           var filename = entry.name;
           // REQ-EMOJI-004/REQ-EMOJI-021: gif is animated — a per-frame
           // flood fill (or ML pass) would risk breaking the animation, so
@@ -378,14 +437,20 @@ class _BCStickerManagerState extends State<BCStickerManager> {
                 busyBackgroundRemover: widget.busyBackgroundRemover,
               );
               mime = 'image/png';
-              filename = '${entry.name.replaceAll(RegExp(r'\.(png|webp)$', caseSensitive: false), '')}.png';
+              filename =
+                  '${entry.name.replaceAll(RegExp(r'\.(png|webp)$', caseSensitive: false), '')}.png';
             } catch (_) {
               // A single image's decode/processing hiccup must never fail
               // the whole pack import — fall back to its original bytes.
             }
           }
-          final mxcUrl = await backend.uploadMedia(data, mime, filename: filename);
-          if (mxcUrl != null) newStickers.add({'name': filename, 'url': mxcUrl});
+          final mxcUrl = await backend.uploadMedia(
+            data,
+            mime,
+            filename: filename,
+          );
+          if (mxcUrl != null)
+            newStickers.add({'name': filename, 'url': mxcUrl});
         }
       }
       final imported = newStickers.length;
@@ -400,16 +465,26 @@ class _BCStickerManagerState extends State<BCStickerManager> {
         );
       }
       if (mounted) {
-        _sm.dispatch(imported > 0 ? ImportPackEvent.succeeded : ImportPackEvent.failed);
+        _sm.dispatch(
+          imported > 0 ? ImportPackEvent.succeeded : ImportPackEvent.failed,
+        );
         setState(() => _imported = imported > 0);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(imported > 0 ? l10n.importedStickersIntoPack(imported, packName) : l10n.noImportableFilesFound),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              imported > 0
+                  ? l10n.importedStickersIntoPack(imported, packName)
+                  : l10n.noImportableFilesFound,
+            ),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         _sm.dispatch(ImportPackEvent.failed);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.importFailedMessage(e.toString()))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.importFailedMessage(e.toString()))),
+        );
       }
     }
     setState(() => _sm.dispatch(ImportPackEvent.reset));
@@ -417,7 +492,10 @@ class _BCStickerManagerState extends State<BCStickerManager> {
 
   /// REQ-EMOJI-004: "Rearrange pack order in settings; changes persist".
   void _showManagePacks() {
-    showDialog<void>(context: context, builder: (ctx) => const BCManagePacksDialog());
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => const BCManagePacksDialog(),
+    );
   }
 
   @override
@@ -426,16 +504,26 @@ class _BCStickerManagerState extends State<BCStickerManager> {
     final l10n = L10n.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Text(_recent.length + _saved.length + _roomEmoji.length > 0
-            ? l10n.stickersTitleCount(_recent.length + _saved.length + _roomEmoji.length)
-            : l10n.stickers)),
+        title: Semantics(
+          header: true,
+          child: Text(
+            _recent.length + _saved.length + _roomEmoji.length > 0
+                ? l10n.stickersTitleCount(
+                    _recent.length + _saved.length + _roomEmoji.length,
+                  )
+                : l10n.stickers,
+          ),
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(32),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8, left: 16, right: 16),
             child: Text(
               l10n.importZipHint,
-              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 11,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
@@ -446,434 +534,791 @@ class _BCStickerManagerState extends State<BCStickerManager> {
               tooltip: l10n.manageImportedPacksTooltip,
               onPressed: _showManagePacks,
             ),
-          if (_importing) const Padding(padding: EdgeInsets.all(16), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
-          else IconButton(icon: const Icon(Icons.add), tooltip: l10n.importStickerPackTooltip, onPressed: _importPack),
+          if (_importing)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.add),
+              tooltip: l10n.importStickerPackTooltip,
+              onPressed: _importPack,
+            ),
         ],
       ),
-      body: Column(children: [
-        if (_sm.state == ImportPackState.importing)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 8),
-              Text(l10n.importingStickerPackEllipsis, style: const TextStyle(fontSize: 12)),
-            ]),
-          )
-        else if (_sm.state == ImportPackState.error)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(l10n.importFailedLabel, style: TextStyle(fontSize: 12, color: theme.colorScheme.error)),
-            ]),
-          )
-        else if (_imported)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.check_circle_outline, size: 16, color: Colors.green),
-              const SizedBox(width: 6),
-              Text(l10n.packImportedSuccessfully, style: const TextStyle(fontSize: 12, color: Colors.green)),
-            ]),
-          ),
-        // REQ-PLAT-033 (tablet layout follow-up sweep): this header block
-        // (the "no packs yet" card below, when shown, plus the search-field
-        // block further down) sits in a plain Column alongside an Expanded
-        // sticker grid, with no scrollable fallback of its own — so its
-        // total height is never allowed to shrink, only the grid is. With
-        // BCStickerManager shown at its real presentation size (a modal
-        // bottom sheet sized to 75% of the screen height — see
-        // sticker_picker_presentation_test.dart), that combination produced
-        // a real, reproducible vertical RenderFlex overflow in the
-        // all-empty state (no recents/saved/packs/room emoji) at a
-        // short-and-wide tablet-landscape viewport (1024x600 — the more
-        // cramped end of Android's own tablet size range this ID covers).
-        // Traced it to several near-duplicate caption lines independently
-        // added by separate commits with no awareness of each other (see
-        // git log -S on e.g. "Stickers are stored locally." / "Stickers are
-        // searchable." for the distinct commits each one came from) plus
-        // slightly generous padding — trimmed both below and in the
-        // search-field block further down, closing the overflow at normal
-        // (1.0x) text scale. Residual, honestly-disclosed gap: stacking a
-        // large accessibility text-scale factor (e.g. 1.3x) on top of the
-        // same short viewport can still reopen a smaller overflow here —
-        // confirmed empirically, not fixed this pass. A real structural fix
-        // (making this header degrade to scrolling internally, without
-        // permanently shrinking the grid's normal share the way a naive
-        // Flexible/SingleChildScrollView swap would) needs a bigger,
-        // sliver-based restructuring of this whole build() than this pass's
-        // scope covers safely — see this ID's audit gap for the fuller
-        // writeup.
-        if (_roomEmoji.isEmpty) ...[
-          Card(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(children: [
-                Icon(Icons.collections_bookmark_outlined, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(l10n.stickerPacksLabel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(l10n.noStickerPacksYet),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.importZipToCreateOne,
-                      style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-          // REQ-PLAT-033: used to also carry a near-duplicate "Stickers are
-          // stored locally." line right below this one — see the doc
-          // comment above this whole block for why it was removed.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-            child: Text(
-              l10n.stickerPacksStoredLocally,
-              style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ),
-        ],
-        Padding(
-          // REQ-PLAT-033: top inset tightened from 8 to 4 — see the doc
-          // comment above the "no packs yet" card above for why.
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Tooltip(
-                message: l10n.findAStickerTooltip,
-                child: TextField(
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: InputDecoration(
-                    hintText: l10n.searchStickersHint,
-                    isDense: true,
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: theme.colorScheme.outlineVariant)),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      body: Column(
+        children: [
+          if (_sm.state == ImportPackState.importing)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   ),
-                ),
+                  const SizedBox(width: 8),
+                  Text(
+                    l10n.importingStickerPackEllipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ],
               ),
-              const SizedBox(height: 2),
-              // REQ-PLAT-033: used to also carry a near-duplicate "Stickers
-              // are searchable." line right above this one, and (below) a
-              // third line, "Long-press a sticker to preview it." — see the
-              // doc comment above the "no packs yet" card above for why
-              // both were removed.
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(
-                  l10n.searchByEmojiOrName,
-                  style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                ),
+            )
+          else if (_sm.state == ImportPackState.error)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.importFailedLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: _query.isNotEmpty
-              ? _filteredEmoji.isEmpty
-                  ? Center(child: Text(l10n.noStickersFound, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)))
-                  : GridView.builder(
-                      padding: const EdgeInsets.all(8),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4),
-                      itemCount: _filteredEmoji.length,
-                      itemBuilder: (ctx, i) {
-                        final emoji = _filteredEmoji[i];
-                        final url = emoji.url;
-                        return _accessibleStickerTile(
-                          label: l10n.stickerLabelNamed(emoji.id),
-                          onTap: widget.onSend != null
-                              ? () {
-                                  _addRecent(url);
-                                  widget.onSend!(url);
-                                  _showSentSnack();
-                                  Navigator.pop(context);
-                                }
-                              : null,
-                          onLongPress: () => _showEmojiOptions(emoji),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: url.isNotEmpty
-                                ? Image.network(url, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Icon(Icons.broken_image))
-                                : const Icon(Icons.broken_image),
+            )
+          else if (_imported)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 16,
+                    color: Colors.green,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    l10n.packImportedSuccessfully,
+                    style: const TextStyle(fontSize: 12, color: Colors.green),
+                  ),
+                ],
+              ),
+            ),
+          // REQ-PLAT-033 (tablet layout follow-up sweep): this header block
+          // (the "no packs yet" card below, when shown, plus the search-field
+          // block further down) sits in a plain Column alongside an Expanded
+          // sticker grid, with no scrollable fallback of its own — so its
+          // total height is never allowed to shrink, only the grid is. With
+          // BCStickerManager shown at its real presentation size (a modal
+          // bottom sheet sized to 75% of the screen height — see
+          // sticker_picker_presentation_test.dart), that combination produced
+          // a real, reproducible vertical RenderFlex overflow in the
+          // all-empty state (no recents/saved/packs/room emoji) at a
+          // short-and-wide tablet-landscape viewport (1024x600 — the more
+          // cramped end of Android's own tablet size range this ID covers).
+          // Traced it to several near-duplicate caption lines independently
+          // added by separate commits with no awareness of each other (see
+          // git log -S on e.g. "Stickers are stored locally." / "Stickers are
+          // searchable." for the distinct commits each one came from) plus
+          // slightly generous padding — trimmed both below and in the
+          // search-field block further down, closing the overflow at normal
+          // (1.0x) text scale. Residual, honestly-disclosed gap: stacking a
+          // large accessibility text-scale factor (e.g. 1.3x) on top of the
+          // same short viewport can still reopen a smaller overflow here —
+          // confirmed empirically, not fixed this pass. A real structural fix
+          // (making this header degrade to scrolling internally, without
+          // permanently shrinking the grid's normal share the way a naive
+          // Flexible/SingleChildScrollView swap would) needs a bigger,
+          // sliver-based restructuring of this whole build() than this pass's
+          // scope covers safely — see this ID's audit gap for the fuller
+          // writeup.
+          if (_roomEmoji.isEmpty) ...[
+            Card(
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.collections_bookmark_outlined,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.stickerPacksLabel,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        );
-                      },
-                    )
-              : _recent.isEmpty && _saved.isEmpty && _roomEmoji.isEmpty && _stickers.isEmpty
-                  ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.auto_awesome, size: 64, color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(
-                      l10n.noStickersYetHint,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(height: 2),
+                          Text(l10n.noStickerPacksYet),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.importZipToCreateOne,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // REQ-PLAT-033: used to also carry a near-duplicate "Stickers are
+            // stored locally." line right below this one — see the doc
+            // comment above this whole block for why it was removed.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Text(
+                l10n.stickerPacksStoredLocally,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+          Padding(
+            // REQ-PLAT-033: top inset tightened from 8 to 4 — see the doc
+            // comment above the "no packs yet" card above for why.
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Tooltip(
+                  message: l10n.findAStickerTooltip,
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    decoration: InputDecoration(
+                      hintText: l10n.searchStickersHint,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(
+                          color: theme.colorScheme.outlineVariant,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
                   ),
-                  ...[
-                    const SizedBox(height: 8),
-                    Tooltip(
-                      message: l10n.addAStickerPackTooltip,
-                      child: FilledButton.tonal(
-                        onPressed: _importing ? null : _importPack,
-                        child: _importing
-                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(l10n.importFromZip),
-                      ),
+                ),
+                const SizedBox(height: 2),
+                // REQ-PLAT-033: used to also carry a near-duplicate "Stickers
+                // are searchable." line right above this one, and (below) a
+                // third line, "Long-press a sticker to preview it." — see the
+                // doc comment above the "no packs yet" card above for why
+                // both were removed.
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    l10n.searchByEmojiOrName,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ],
-                ]))
-              : Column(children: [
-                  if (_recent.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                      child: Row(children: [
-                        Icon(Icons.history, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(width: 4),
-                        Tooltip(
-                          message: l10n.recentlyUsedStickersTooltip,
-                          child: Text(l10n.recentlyUsedCount(_recent.length), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
-                        ),
-                        const Spacer(),
-                        if (_recent.length > 1)
-                          IconButton(icon: const Icon(Icons.delete_outline, size: 18), tooltip: l10n.clearRecentlyUsedStickersTooltip,
-                            onPressed: () async {
-                              final confirmed = await confirmDialog(context,
-                                title: l10n.clearRecentStickersTitle,
-                                message: l10n.clearRecentStickersMessage,
-                                confirmLabel: l10n.clear,
-                                destructive: true,
-                              );
-                              if (!confirmed || !mounted) return;
-                              await AppState().clearRecentStickers();
-                              setState(() => _recent = []);
-                            }),
-                      ]),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                      child: Text(l10n.swipeUpToSend, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                    ),
-                    if (_recent.length >= 24)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                        child: Text(l10n.showingMostRecent24, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                      child: Text(l10n.recentStickersPersist, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                    ),
-                    SizedBox(
-                      height: 64,
-                      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8),
-                        children: _recent.map((url) {
-                          final name = _stickerName(url);
-                          final message = name.isNotEmpty ? l10n.sendStickerNamed(name) : l10n.sendSticker;
-                          return Semantics(
-                            button: true,
-                            label: message,
-                            child: Tooltip(
-                              message: message,
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () { widget.onSend?.call(url); _showSentSnack(); Navigator.pop(context); },
-                                  // Incidental fix (REQ-THEME-019): this was
-                                  // the only one of the three sticker
-                                  // lists/grids in this file with no
-                                  // `errorBuilder` — a stale/expired recent-
-                                  // sticker URL would fall through to
-                                  // Flutter's default red error box (whose
-                                  // exception text also merges into the
-                                  // Semantics label above, corrupting the
-                                  // screen-reader announcement) instead of
-                                  // the same graceful broken-image icon the
-                                  // saved-stickers and room-emoji grids
-                                  // already show.
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(4),
-                                    child: Image.network(url, fit: BoxFit.contain,
-                                        errorBuilder: (_, _, _) => const Icon(Icons.broken_image)),
-                                  ),
-                                ),
-                              ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _query.isNotEmpty
+                ? _filteredEmoji.isEmpty
+                      ? Center(
+                          child: Text(
+                            l10n.noStickersFound,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                          );
-                        }).toList()),
-                    ),
-                    const Divider(height: 8),
-                  ],
-                  if (_saved.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                      child: Row(children: [
-                        Icon(Icons.bookmark_outline, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(width: 4),
-                        Tooltip(
-                          message: l10n.savedStickersTooltip,
-                          child: Text(l10n.savedCount(_saved.length), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
-                        ),
-                        const Spacer(),
-                        IconButton(icon: const Icon(Icons.delete_outline, size: 18), tooltip: l10n.clearSavedStickersTooltip,
-                          onPressed: () async {
-                            final confirmed = await confirmDialog(context,
-                              title: l10n.clearSavedStickersTitle,
-                              message: l10n.clearSavedStickersMessage,
-                              confirmLabel: l10n.clear,
-                              destructive: true,
+                          ),
+                        )
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(8),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 4,
+                              ),
+                          itemCount: _filteredEmoji.length,
+                          itemBuilder: (ctx, i) {
+                            final emoji = _filteredEmoji[i];
+                            final url = emoji.url;
+                            return _accessibleStickerTile(
+                              label: l10n.stickerLabelNamed(emoji.id),
+                              onTap: widget.onSend != null
+                                  ? () {
+                                      _addRecent(url);
+                                      widget.onSend!(url);
+                                      _showSentSnack();
+                                      Navigator.pop(context);
+                                    }
+                                  : null,
+                              onLongPress: () => _showEmojiOptions(emoji),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: url.isNotEmpty
+                                    ? Image.network(
+                                        url,
+                                        fit: BoxFit.contain,
+                                        errorBuilder: (_, _, _) =>
+                                            const Icon(Icons.broken_image),
+                                      )
+                                    : const Icon(Icons.broken_image),
+                              ),
                             );
-                            if (!confirmed || !mounted) return;
-                            await AppState().clearSavedStickers();
-                          }),
-                      ]),
+                          },
+                        )
+                : _recent.isEmpty &&
+                      _saved.isEmpty &&
+                      _roomEmoji.isEmpty &&
+                      _stickers.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.auto_awesome,
+                          size: 64,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 16),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Text(
+                            l10n.noStickersYetHint,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        ...[
+                          const SizedBox(height: 8),
+                          Tooltip(
+                            message: l10n.addAStickerPackTooltip,
+                            child: FilledButton.tonal(
+                              onPressed: _importing ? null : _importPack,
+                              child: _importing
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Text(l10n.importFromZip),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                      child: Text(l10n.longPressSavedToRemove, style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                    ),
-                    SizedBox(
-                      height: 64,
-                      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8),
-                        children: _saved.map((url) {
-                          return Semantics(
-                            button: true,
-                            label: l10n.sendSavedSticker,
-                            child: Tooltip(
-                              message: l10n.sendSavedSticker,
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () { _addRecent(url); widget.onSend?.call(url); _showSentSnack(); Navigator.pop(context); },
-                                  onLongPress: () => _removeSaved(url),
-                                  child: Padding(padding: const EdgeInsets.all(4), child: Image.network(url, fit: BoxFit.contain, errorBuilder: (_, _, _) => const Icon(Icons.broken_image))),
+                  )
+                : Column(
+                    children: [
+                      if (_recent.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.history,
+                                size: 14,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 4),
+                              Tooltip(
+                                message: l10n.recentlyUsedStickersTooltip,
+                                child: Text(
+                                  l10n.recentlyUsedCount(_recent.length),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
+                              const Spacer(),
+                              if (_recent.length > 1)
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline,
+                                    size: 18,
+                                  ),
+                                  tooltip:
+                                      l10n.clearRecentlyUsedStickersTooltip,
+                                  onPressed: () async {
+                                    final confirmed = await confirmDialog(
+                                      context,
+                                      title: l10n.clearRecentStickersTitle,
+                                      message: l10n.clearRecentStickersMessage,
+                                      confirmLabel: l10n.clear,
+                                      destructive: true,
+                                    );
+                                    if (!confirmed || !mounted) return;
+                                    await AppState().clearRecentStickers();
+                                    setState(() => _recent = []);
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                          child: Text(
+                            l10n.swipeUpToSend,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                          );
-                        }).toList()),
-                    ),
-                    const Divider(height: 8),
-                  ],
-                  Expanded(
-                    child: _roomEmoji.isNotEmpty || _stickers.isNotEmpty
-                        ? Column(children: [
-                            if (_roomEmoji.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Expanded(
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Row(children: [
-                                        Flexible(
-                                          child: Text('${_roomPacks.isNotEmpty ? _roomPacks.first.name : l10n.roomEmojiFallback} (${_roomEmoji.length})', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant)),
-                                        ),
-                                      ]),
-                                      if (_roomPacks.isNotEmpty)
-                                        Tooltip(
-                                          message: l10n.stickersInThisPackTooltip,
-                                          child: Text(l10n.stickerCountLabel(_roomPacks.fold<int>(0, (sum, p) => sum + p.stickers.length)), style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                                        ),
-                                      if (_roomPacks.isNotEmpty)
-                                        Text(l10n.packsHave1To20Stickers,
-                                          style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                                      if (_roomPacks.isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(top: 2),
-                                          child: Text(l10n.packsHaveUpTo20Stickers,
-                                            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                                        ),
-                                      const SizedBox(height: 2),
-                                      Text(l10n.stickersSendAtChatSize,
-                                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                                      Text(l10n.stickersSendAsImages,
-                                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                                      Text(l10n.changeStickerSizeInSettings,
-                                        style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant)),
-                                    ]),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.ios_share, size: 18),
-                                    tooltip: l10n.sharePackTooltip,
-                                    onPressed: () {
-                                      final name = _roomPacks.isNotEmpty ? _roomPacks.first.name : l10n.roomEmojiFallback;
-                                      ScaffoldMessenger.of(context)
-                                        ..hideCurrentSnackBar()
-                                        ..showSnackBar(SnackBar(content: Text(l10n.packColonName(name)), duration: const Duration(milliseconds: 1500)));
-                                    },
-                                  ),
-                                ]),
+                          ),
+                        ),
+                        if (_recent.length >= 24)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                            child: Text(
+                              l10n.showingMostRecent24,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
-                            if (_stickers.isNotEmpty && _roomEmoji.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                                child: Row(children: [
-                                  Icon(Icons.folder_outlined, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      l10n.importedPackCount(_stickers.length),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                          child: Text(
+                            l10n.recentStickersPersist,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 64,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            children: _recent.map((url) {
+                              final name = _stickerName(url);
+                              final message = name.isNotEmpty
+                                  ? l10n.sendStickerNamed(name)
+                                  : l10n.sendSticker;
+                              return Semantics(
+                                button: true,
+                                label: message,
+                                child: Tooltip(
+                                  message: message,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () {
+                                        widget.onSend?.call(url);
+                                        _showSentSnack();
+                                        Navigator.pop(context);
+                                      },
+                                      // Incidental fix (REQ-THEME-019): this was
+                                      // the only one of the three sticker
+                                      // lists/grids in this file with no
+                                      // `errorBuilder` — a stale/expired recent-
+                                      // sticker URL would fall through to
+                                      // Flutter's default red error box (whose
+                                      // exception text also merges into the
+                                      // Semantics label above, corrupting the
+                                      // screen-reader announcement) instead of
+                                      // the same graceful broken-image icon the
+                                      // saved-stickers and room-emoji grids
+                                      // already show.
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: Image.network(
+                                          url,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, _, _) =>
+                                              const Icon(Icons.broken_image),
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  Tooltip(
-                                    message: l10n.stickersImportedFromZipTooltip,
-                                    child: Text(
-                                      l10n.stickerCountLabel(_stickers.length),
-                                      style: TextStyle(fontSize: 11, color: theme.colorScheme.onSurfaceVariant),
-                                    ),
-                                  ),
-                                ]),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const Divider(height: 8),
+                      ],
+                      if (_saved.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.bookmark_outline,
+                                size: 14,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
-                            Expanded(
-                              child: GridView.builder(
-                                padding: const EdgeInsets.all(8),
-                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4),
-                                itemCount: _roomEmoji.length + _stickers.length,
-                                itemBuilder: (ctx, i) {
-                                  final st = i < _roomEmoji.length
-                                      ? null : _stickers[i - _roomEmoji.length];
-                                  final emoji = i < _roomEmoji.length ? _roomEmoji[i] : null;
-                                  final url = emoji?.url ?? st?['url'] ?? '';
-                                  final send = emoji?.url ?? st?['url'] ?? '';
-                                  final label = emoji != null
-                                      ? l10n.stickerLabelNamed(emoji.id)
-                                      : ((st?['name'] ?? '').isNotEmpty ? l10n.stickerLabelNamed(st!['name']!) : l10n.stickerLabel);
-                                  return _accessibleStickerTile(
-                                    label: label,
-                                    onTap: widget.onSend != null
-                                        ? () {
-                                            _addRecent(send);
-                                            widget.onSend!(send);
-                                            _showSentSnack();
-                                            Navigator.pop(context);
-                                          }
-                                        : null,
-                                    onLongPress: emoji != null ? () => _showEmojiOptions(emoji) : null,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(4),
-                                      child: url.isNotEmpty
-                                          ? Image.network(url, fit: BoxFit.contain,
-                                              errorBuilder: (_, _, _) => const Icon(Icons.broken_image))
-                                          : const Icon(Icons.broken_image),
-                                    ),
+                              const SizedBox(width: 4),
+                              Tooltip(
+                                message: l10n.savedStickersTooltip,
+                                child: Text(
+                                  l10n.savedCount(_saved.length),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  size: 18,
+                                ),
+                                tooltip: l10n.clearSavedStickersTooltip,
+                                onPressed: () async {
+                                  final confirmed = await confirmDialog(
+                                    context,
+                                    title: l10n.clearSavedStickersTitle,
+                                    message: l10n.clearSavedStickersMessage,
+                                    confirmLabel: l10n.clear,
+                                    destructive: true,
                                   );
+                                  if (!confirmed || !mounted) return;
+                                  await AppState().clearSavedStickers();
                                 },
                               ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+                          child: Text(
+                            l10n.longPressSavedToRemove,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
-                          ])
-                        : const SizedBox.shrink(),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 64,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            children: _saved.map((url) {
+                              return Semantics(
+                                button: true,
+                                label: l10n.sendSavedSticker,
+                                child: Tooltip(
+                                  message: l10n.sendSavedSticker,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: () {
+                                        _addRecent(url);
+                                        widget.onSend?.call(url);
+                                        _showSentSnack();
+                                        Navigator.pop(context);
+                                      },
+                                      onLongPress: () => _removeSaved(url),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(4),
+                                        child: Image.network(
+                                          url,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, _, _) =>
+                                              const Icon(Icons.broken_image),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const Divider(height: 8),
+                      ],
+                      Expanded(
+                        child: _roomEmoji.isNotEmpty || _stickers.isNotEmpty
+                            ? Column(
+                                children: [
+                                  if (_roomEmoji.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        8,
+                                        12,
+                                        0,
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Row(
+                                                  children: [
+                                                    Flexible(
+                                                      child: Text(
+                                                        '${_roomPacks.isNotEmpty ? _roomPacks.first.name : l10n.roomEmojiFallback} (${_roomEmoji.length})',
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: theme
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                                if (_roomPacks.isNotEmpty)
+                                                  Tooltip(
+                                                    message: l10n
+                                                        .stickersInThisPackTooltip,
+                                                    child: Text(
+                                                      l10n.stickerCountLabel(
+                                                        _roomPacks.fold<int>(
+                                                          0,
+                                                          (sum, p) =>
+                                                              sum +
+                                                              p.stickers.length,
+                                                        ),
+                                                      ),
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                if (_roomPacks.isNotEmpty)
+                                                  Text(
+                                                    l10n.packsHave1To20Stickers,
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      color: theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                if (_roomPacks.isNotEmpty)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                          top: 2,
+                                                        ),
+                                                    child: Text(
+                                                      l10n.packsHaveUpTo20Stickers,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  l10n.stickersSendAtChatSize,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  l10n.stickersSendAsImages,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  l10n.changeStickerSizeInSettings,
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.ios_share,
+                                              size: 18,
+                                            ),
+                                            tooltip: l10n.sharePackTooltip,
+                                            onPressed: () {
+                                              final name = _roomPacks.isNotEmpty
+                                                  ? _roomPacks.first.name
+                                                  : l10n.roomEmojiFallback;
+                                              ScaffoldMessenger.of(context)
+                                                ..hideCurrentSnackBar()
+                                                ..showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      l10n.packColonName(name),
+                                                    ),
+                                                    duration: const Duration(
+                                                      milliseconds: 1500,
+                                                    ),
+                                                  ),
+                                                );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (_stickers.isNotEmpty &&
+                                      _roomEmoji.isEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        8,
+                                        12,
+                                        0,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.folder_outlined,
+                                            size: 14,
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              l10n.importedPackCount(
+                                                _stickers.length,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          Tooltip(
+                                            message: l10n
+                                                .stickersImportedFromZipTooltip,
+                                            child: Text(
+                                              l10n.stickerCountLabel(
+                                                _stickers.length,
+                                              ),
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  Expanded(
+                                    child: GridView.builder(
+                                      padding: const EdgeInsets.all(8),
+                                      gridDelegate:
+                                          const SliverGridDelegateWithFixedCrossAxisCount(
+                                            crossAxisCount: 4,
+                                          ),
+                                      itemCount:
+                                          _roomEmoji.length + _stickers.length,
+                                      itemBuilder: (ctx, i) {
+                                        final st = i < _roomEmoji.length
+                                            ? null
+                                            : _stickers[i - _roomEmoji.length];
+                                        final emoji = i < _roomEmoji.length
+                                            ? _roomEmoji[i]
+                                            : null;
+                                        final url =
+                                            emoji?.url ?? st?['url'] ?? '';
+                                        final send =
+                                            emoji?.url ?? st?['url'] ?? '';
+                                        final label = emoji != null
+                                            ? l10n.stickerLabelNamed(emoji.id)
+                                            : ((st?['name'] ?? '').isNotEmpty
+                                                  ? l10n.stickerLabelNamed(
+                                                      st!['name']!,
+                                                    )
+                                                  : l10n.stickerLabel);
+                                        return _accessibleStickerTile(
+                                          label: label,
+                                          onTap: widget.onSend != null
+                                              ? () {
+                                                  _addRecent(send);
+                                                  widget.onSend!(send);
+                                                  _showSentSnack();
+                                                  Navigator.pop(context);
+                                                }
+                                              : null,
+                                          onLongPress: emoji != null
+                                              ? () => _showEmojiOptions(emoji)
+                                              : null,
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(4),
+                                            child: url.isNotEmpty
+                                                ? Image.network(
+                                                    url,
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder: (_, _, _) =>
+                                                        const Icon(
+                                                          Icons.broken_image,
+                                                        ),
+                                                  )
+                                                : const Icon(
+                                                    Icons.broken_image,
+                                                  ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
                   ),
-                ]),
-        ),
-      ]),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -897,8 +1342,14 @@ class BCBackgroundRemovalDialog extends StatelessWidget {
       title: Text(l10n.removeBackgroundsAutomaticallyTitle),
       content: Text(l10n.removeBackgroundsExplanation),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.skip)),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.removeBackgroundsAction)),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.skip),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.removeBackgroundsAction),
+        ),
       ],
     );
   }
@@ -923,7 +1374,8 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
 
   Future<void> _delete(String name) async {
     final l10n = L10n.of(context);
-    final confirmed = await confirmDialog(context,
+    final confirmed = await confirmDialog(
+      context,
       title: l10n.deletePackTitle,
       message: l10n.deletePackMessage(name),
       confirmLabel: l10n.delete,
@@ -954,15 +1406,23 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
                       final p = _packs.removeAt(oldIndex);
                       _packs.insert(newIndex, p);
                     });
-                    AppState().reorderImportedPacks(_packs.map((p) => p.name).toList());
+                    AppState().reorderImportedPacks(
+                      _packs.map((p) => p.name).toList(),
+                    );
                   },
                   children: [
                     for (final p in _packs)
                       ListTile(
                         key: ValueKey(p.name),
                         leading: const Icon(Icons.drag_handle),
-                        title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(l10n.stickerCountLabel(p.stickers.length)),
+                        title: Text(
+                          p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          l10n.stickerCountLabel(p.stickers.length),
+                        ),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline),
                           tooltip: l10n.deletePackTooltip,
@@ -974,7 +1434,10 @@ class _BCManagePacksDialogState extends State<BCManagePacksDialog> {
               ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.done)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.done),
+        ),
       ],
     );
   }

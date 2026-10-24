@@ -13,6 +13,7 @@
 // clipboard back with Clipboard.getData — in this sandbox (no display
 // server) that read never returns, hanging the test until its timeout.
 import 'package:barechat/barechat/ui/utils.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,11 +26,11 @@ void main() {
     clipboardWrites.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        clipboardWrites.add((call.arguments as Map)['text'] as String);
-      }
-      return null;
-    });
+          if (call.method == 'Clipboard.setData') {
+            clipboardWrites.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -59,25 +60,40 @@ void main() {
     const secret = 'syt_verysecrettoken_1234567890abcdef';
 
     Future<void> pump(WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(builder: (context) => Scaffold(
-          body: ElevatedButton(
-            onPressed: () => showRevealableSecretDialog(
-              context,
-              title: 'Your access token',
-              secret: secret,
-              warning: 'Treat this like a password.',
-              copiedMessage: 'Access token copied',
+      await tester.pumpWidget(
+        MaterialApp(
+          // showRevealableSecretDialog's button labels go through L10n.of(ctx);
+          // without the app's localizations delegate in scope every action
+          // throws "Null check operator used on a null value" while building.
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showRevealableSecretDialog(
+                  context,
+                  title: 'Your access token',
+                  secret: secret,
+                  warning: 'Treat this like a password.',
+                  copiedMessage: 'Access token copied',
+                ),
+                child: const Text('open'),
+              ),
             ),
-            child: const Text('open'),
           ),
-        )),
-      ));
+        ),
+      );
+      // The L10n delegate loads its locale through a deferred loadLibrary(),
+      // so the first frame after pumpWidget renders an empty Localizations
+      // scope; settle before looking for the button.
+      await tester.pumpAndSettle();
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('opens masked by default, not showing the raw secret', (tester) async {
+    testWidgets('opens masked by default, not showing the raw secret', (
+      tester,
+    ) async {
       await pump(tester);
 
       expect(find.text('Your access token'), findsOneWidget);
@@ -86,7 +102,9 @@ void main() {
       expect(find.text(maskSecret(secret)), findsOneWidget);
     });
 
-    testWidgets('Reveal shows the full secret, Hide masks it again', (tester) async {
+    testWidgets('Reveal shows the full secret, Hide masks it again', (
+      tester,
+    ) async {
       await pump(tester);
 
       await tester.tap(find.widgetWithText(TextButton, 'Reveal'));
@@ -100,16 +118,19 @@ void main() {
       expect(find.text(maskSecret(secret)), findsOneWidget);
     });
 
-    testWidgets('Copy puts the full, unmasked secret on the clipboard and closes the dialog', (tester) async {
-      await pump(tester);
+    testWidgets(
+      'Copy puts the full, unmasked secret on the clipboard and closes the dialog',
+      (tester) async {
+        await pump(tester);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Copy'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Copy'));
+        await tester.pumpAndSettle();
 
-      expect(clipboardWrites, [secret]);
-      expect(find.text('Your access token'), findsNothing); // dialog closed
-      expect(find.text('Access token copied'), findsOneWidget); // snackbar
-    });
+        expect(clipboardWrites, [secret]);
+        expect(find.text('Your access token'), findsNothing); // dialog closed
+        expect(find.text('Access token copied'), findsOneWidget); // snackbar
+      },
+    );
 
     testWidgets('Close dismisses without copying anything', (tester) async {
       await pump(tester);

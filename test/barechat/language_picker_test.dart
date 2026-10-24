@@ -45,11 +45,13 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCUserSettings(),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCUserSettings(),
+      ),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -180,11 +182,13 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCUserSettings(),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCUserSettings(),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<String>));
       await tester.pumpAndSettle();
@@ -210,7 +214,8 @@ void main() {
         expect(
           find.byType(LocaleReviewBadge).evaluate().length,
           totalLocales,
-          reason: 'expected one LocaleReviewBadge widget per supported '
+          reason:
+              'expected one LocaleReviewBadge widget per supported '
               'locale ($totalLocales total, including en); a lower count '
               "means the menu's virtualization culled some entries instead "
               'of the viewport being tall enough to hold them all',
@@ -218,13 +223,14 @@ void main() {
 
         // Of those, only the ones NOT overridden in kLocaleReviewStatus
         // (i.e. everything except 'en') should actually show the tag.
-        final unreviewedBadgeText =
-            L10n.of(tester.element(find.byType(BCUserSettings)))
-                .userSettingsLanguageUnreviewedBadge;
+        final unreviewedBadgeText = L10n.of(
+          tester.element(find.byType(BCUserSettings)),
+        ).userSettingsLanguageUnreviewedBadge;
         expect(
           find.text(unreviewedBadgeText).evaluate().length,
           totalLocales - 1,
-          reason: 'expected the visible "Unreviewed" tag on every locale '
+          reason:
+              'expected the visible "Unreviewed" tag on every locale '
               "except the maintainer-reviewed 'en' template",
         );
       },
@@ -239,10 +245,9 @@ void main() {
 
         // Kabyle ('kab') carries no override in kLocaleReviewStatus, so it
         // takes the default: unreviewed, badge visible.
-        final kabRow = find.ancestor(
-          of: find.text('Taqbaylit'),
-          matching: find.byType(Row),
-        ).first;
+        final kabRow = find
+            .ancestor(of: find.text('Taqbaylit'), matching: find.byType(Row))
+            .first;
         expect(
           find.descendant(of: kabRow, matching: find.byType(LocaleReviewBadge)),
           findsOneWidget,
@@ -250,7 +255,11 @@ void main() {
         expect(
           find.descendant(
             of: kabRow,
-            matching: find.text(L10n.of(tester.element(kabRow)).userSettingsLanguageUnreviewedBadge),
+            matching: find.text(
+              L10n.of(
+                tester.element(kabRow),
+              ).userSettingsLanguageUnreviewedBadge,
+            ),
           ),
           findsOneWidget,
         );
@@ -259,26 +268,32 @@ void main() {
         // the template every other locale translates from, not itself a
         // translation) -- its row must carry no badge and no "Unreviewed"
         // text at all.
-        final enRow = find.ancestor(
-          of: find.text('English'),
-          matching: find.byType(Row),
-        ).first;
+        final enRow = find
+            .ancestor(of: find.text('English'), matching: find.byType(Row))
+            .first;
         expect(
           find.descendant(of: enRow, matching: find.byType(LocaleReviewBadge)),
           findsOneWidget, // the widget is present (SizedBox.shrink build)...
         );
         expect(
-          (tester.widget(find.descendant(
-            of: enRow,
-            matching: find.byType(LocaleReviewBadge),
-          )) as LocaleReviewBadge)
+          (tester.widget(
+                    find.descendant(
+                      of: enRow,
+                      matching: find.byType(LocaleReviewBadge),
+                    ),
+                  )
+                  as LocaleReviewBadge)
               .locale,
           const Locale('en'),
         );
         expect(
           find.descendant(
             of: enRow,
-            matching: find.text(L10n.of(tester.element(enRow)).userSettingsLanguageUnreviewedBadge),
+            matching: find.text(
+              L10n.of(
+                tester.element(enRow),
+              ).userSettingsLanguageUnreviewedBadge,
+            ),
           ),
           findsNothing, // ...but it must render nothing for a reviewed locale.
         );

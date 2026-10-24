@@ -48,8 +48,11 @@ class _ScrollAnchorHarnessState extends State<_ScrollAnchorHarness> {
     // keep pinned to newest when at bottom
     if (_scrollController.hasClients &&
         _scrollController.position.pixels < 60) {
-      _scrollController.animateTo(0,
-          duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
     }
   }
 
@@ -69,10 +72,8 @@ class _ScrollAnchorHarnessState extends State<_ScrollAnchorHarness> {
             ListView.builder(
               controller: _scrollController,
               itemCount: _items.length,
-              itemBuilder: (_, i) => SizedBox(
-                height: 40,
-                child: Center(child: Text(_items[i])),
-              ),
+              itemBuilder: (_, i) =>
+                  SizedBox(height: 40, child: Center(child: Text(_items[i]))),
             ),
             if (_newBelow)
               Positioned(
@@ -82,8 +83,10 @@ class _ScrollAnchorHarnessState extends State<_ScrollAnchorHarness> {
                 child: Container(
                   color: Colors.blue,
                   padding: const EdgeInsets.all(8),
-                  child: const Text('new messages',
-                      style: TextStyle(color: Colors.white)),
+                  child: const Text(
+                    'new messages',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ),
               ),
           ],
@@ -95,59 +98,92 @@ class _ScrollAnchorHarnessState extends State<_ScrollAnchorHarness> {
 
 void main() {
   // covers: REQ-CHAT-028
-  group('REQ-CHAT-028: scroll anchor — timeline does not jump when scrolled up', () {
-    testWidgets(
+  group(
+    'REQ-CHAT-028: scroll anchor — timeline does not jump when scrolled up',
+    () {
+      testWidgets(
         'new message arriving while scrolled far from bottom does NOT auto-scroll to top',
         (tester) async {
-      final harness = _ScrollAnchorHarnessState();
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: _ScrollAnchorHarness()),
-      ));
+          final harness = _ScrollAnchorHarnessState();
+          await tester.pumpWidget(
+            const MaterialApp(home: Scaffold(body: _ScrollAnchorHarness())),
+          );
 
-      // Scroll far from the bottom (item 0 = newest at top, items grow
-      // downward). Drag up ~200 pixels so position.pixels >= 100.
-      final listView = find.byType(ListView);
-      await tester.drag(listView, const Offset(0, -200));
-      await tester.pumpAndSettle();
+          // Scroll far from the bottom (item 0 = newest at top, items grow
+          // downward). Drag up ~200 pixels so position.pixels >= 100.
+          final listView = find.byType(ListView);
+          await tester.drag(listView, const Offset(0, -200));
+          await tester.pumpAndSettle();
 
-      final posBefore = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
-      expect(posBefore, greaterThanOrEqualTo(100),
-          reason: 'should be scrolled far from the top');
+          final posBefore = tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .pixels;
+          expect(
+            posBefore,
+            greaterThanOrEqualTo(100),
+            reason: 'should be scrolled far from the top',
+          );
 
-      // Simulate a new message arriving.
-      tester.state<_ScrollAnchorHarnessState>(find.byType(_ScrollAnchorHarness))
-          .addNewMessage();
-      await tester.pumpAndSettle();
+          // Simulate a new message arriving.
+          tester
+              .state<_ScrollAnchorHarnessState>(
+                find.byType(_ScrollAnchorHarness),
+              )
+              .addNewMessage();
+          await tester.pumpAndSettle();
 
-      // The scroll position must NOT have jumped to the top.
-      final posAfter = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
-      expect(posAfter, greaterThanOrEqualTo(100),
-          reason: 'timeline must not jump to newest when user is reading older messages');
+          // The scroll position must NOT have jumped to the top.
+          final posAfter = tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .pixels;
+          expect(
+            posAfter,
+            greaterThanOrEqualTo(100),
+            reason:
+                'timeline must not jump to newest when user is reading older messages',
+          );
 
-      // The "new messages" indicator must appear.
-      expect(find.text('new messages'), findsOneWidget);
-    });
+          // The "new messages" indicator must appear.
+          expect(find.text('new messages'), findsOneWidget);
+        },
+      );
 
-    testWidgets(
+      testWidgets(
         'new message arriving near the bottom auto-scrolls to keep up',
         (tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: _ScrollAnchorHarness()),
-      ));
+          await tester.pumpWidget(
+            const MaterialApp(home: Scaffold(body: _ScrollAnchorHarness())),
+          );
 
-      // Start near the top (position < 60) — the default after pump.
-      final posBefore = tester.state<ScrollableState>(find.byType(Scrollable).first).position.pixels;
-      expect(posBefore, lessThan(60),
-          reason: 'should start near the top (newest messages)');
+          // Start near the top (position < 60) — the default after pump.
+          final posBefore = tester
+              .state<ScrollableState>(find.byType(Scrollable).first)
+              .position
+              .pixels;
+          expect(
+            posBefore,
+            lessThan(60),
+            reason: 'should start near the top (newest messages)',
+          );
 
-      // Simulate a new message arriving.
-      tester.state<_ScrollAnchorHarnessState>(find.byType(_ScrollAnchorHarness))
-          .addNewMessage();
-      await tester.pumpAndSettle();
+          // Simulate a new message arriving.
+          tester
+              .state<_ScrollAnchorHarnessState>(
+                find.byType(_ScrollAnchorHarness),
+              )
+              .addNewMessage();
+          await tester.pumpAndSettle();
 
-      // The "new messages" indicator must NOT appear.
-      expect(find.text('new messages'), findsNothing,
-          reason: 'should not show indicator when already near the bottom');
-    });
-  });
+          // The "new messages" indicator must NOT appear.
+          expect(
+            find.text('new messages'),
+            findsNothing,
+            reason: 'should not show indicator when already near the bottom',
+          );
+        },
+      );
+    },
+  );
 }

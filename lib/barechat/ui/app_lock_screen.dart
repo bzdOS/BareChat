@@ -55,7 +55,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
   }
 
   Future<void> _tryBiometric() async {
-    final ok = await _biometric.authenticate(reason: L10n.of(context).appLockBiometricReason);
+    final ok = await _biometric.authenticate(
+      reason: L10n.of(context).appLockBiometricReason,
+    );
     if (!mounted || !ok) return;
     widget.onUnlocked();
   }
@@ -117,17 +119,29 @@ class _AppLockScreenState extends State<AppLockScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 48, color: theme.colorScheme.primary),
+                Icon(
+                  Icons.lock_outline,
+                  size: 48,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(height: 12),
-                Text(L10n.of(context).appLockLockedTitle, style: theme.textTheme.titleLarge),
+                Text(
+                  L10n.of(context).appLockLockedTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
                 const SizedBox(height: 4),
                 Text(
                   L10n.of(context).appLockEnterPinPrompt,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 if (_error != null) ...[
-                  Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                   const SizedBox(height: 12),
                 ],
                 PinPad(
@@ -138,7 +152,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     _pin += d;
                   }),
                   onBackspace: () => setState(() {
-                    if (_pin.isNotEmpty) _pin = _pin.substring(0, _pin.length - 1);
+                    if (_pin.isNotEmpty)
+                      _pin = _pin.substring(0, _pin.length - 1);
                   }),
                   onSubmit: _pin.length >= 4 && !_checking ? _submit : null,
                 ),
@@ -228,7 +243,14 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Semantics(header: true, child: Text(_confirming ? L10n.of(context).appLockConfirmPinTitle : L10n.of(context).appLockSetPinTitle)),
+        title: Semantics(
+          header: true,
+          child: Text(
+            _confirming
+                ? L10n.of(context).appLockConfirmPinTitle
+                : L10n.of(context).appLockSetPinTitle,
+          ),
+        ),
         // REQ-PLAT-025: a bare icon-only close button with no Tooltip — a
         // VoiceOver user landing on it would hear only "button".
         leading: IconButton(
@@ -244,26 +266,40 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 40, color: theme.colorScheme.primary),
+                Icon(
+                  Icons.lock_outline,
+                  size: 40,
+                  color: theme.colorScheme.primary,
+                ),
                 const SizedBox(height: 12),
                 Text(
-                  _confirming ? L10n.of(context).appLockReenterPinPrompt : L10n.of(context).appLockChoosePinPrompt,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  _confirming
+                      ? L10n.of(context).appLockReenterPinPrompt
+                      : L10n.of(context).appLockChoosePinPrompt,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 if (_error != null) ...[
-                  Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(color: theme.colorScheme.error),
+                  ),
                   const SizedBox(height: 12),
                 ],
                 PinPad(
                   length: _entry.length,
-                  submitLabel: _confirming ? L10n.of(context).appLockConfirmButton : L10n.of(context).continueText,
+                  submitLabel: _confirming
+                      ? L10n.of(context).appLockConfirmButton
+                      : L10n.of(context).continueText,
                   onDigit: (d) => setState(() {
                     _error = null;
                     _entry += d;
                   }),
                   onBackspace: () => setState(() {
-                    if (_entry.isNotEmpty) _entry = _entry.substring(0, _entry.length - 1);
+                    if (_entry.isNotEmpty)
+                      _entry = _entry.substring(0, _entry.length - 1);
                   }),
                   onSubmit: _entry.length >= 4 ? _submit : null,
                 ),
@@ -283,7 +319,11 @@ class _PinSetupScreenState extends State<PinSetupScreen> {
 class ForgotPinScreen extends StatefulWidget {
   final VoidCallback onRecovered;
   final VoidCallback onCancel;
-  const ForgotPinScreen({required this.onRecovered, required this.onCancel, super.key});
+  const ForgotPinScreen({
+    required this.onRecovered,
+    required this.onCancel,
+    super.key,
+  });
 
   @override
   State<ForgotPinScreen> createState() => _ForgotPinScreenState();
@@ -360,7 +400,10 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
-        title: Semantics(header: true, child: Text(L10n.of(context).appLockForgotPinTitle)),
+        title: Semantics(
+          header: true,
+          child: Text(L10n.of(context).appLockForgotPinTitle),
+        ),
         // REQ-PLAT-025: same bare-icon-close gap as PinSetupScreen above.
         leading: IconButton(
           icon: const Icon(Icons.close),
@@ -380,11 +423,16 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                 children: [
                   Text(
                     L10n.of(context).appLockForgotPinDescription,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   if (_error != null) ...[
-                    Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                    Text(
+                      _error!,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   TextField(
@@ -400,7 +448,11 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                       // password'` — this identical control (same icons,
                       // same behavior, just a different screen) had none.
                       suffixIcon: IconButton(
-                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        icon: Icon(
+                          _obscure
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
                         tooltip: L10n.of(context).showHidePassword,
                         onPressed: () => setState(() => _obscure = !_obscure),
                       ),
@@ -413,7 +465,11 @@ class _ForgotPinScreenState extends State<ForgotPinScreen> {
                   FilledButton(
                     onPressed: _loading ? null : _reauthenticate,
                     child: _loading
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : Text(L10n.of(context).unlock),
                   ),
                 ],

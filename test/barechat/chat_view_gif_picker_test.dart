@@ -78,14 +78,17 @@ void main() {
       FilePicker.platform = fakePicker;
       RecordPlatform.instance = _NoopRecordPlatform();
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const BCChatView(roomId: '!doesnotexist:localhost'),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const BCChatView(roomId: '!doesnotexist:localhost'),
+        ),
+      );
       await tester.pump(); // let L10n's deferred load resolve
       await tester.pump(const Duration(milliseconds: 500));
-      tester.takeException(); // pre-existing AppBar leading overflow, not under test
+      tester
+          .takeException(); // pre-existing AppBar leading overflow, not under test
 
       final attach = find.byTooltip('Attach a file');
       await tester.tap(attach);
@@ -99,9 +102,16 @@ void main() {
 
       final browseButton = find.text('Pick a .gif file instead');
       expect(browseButton, findsWidgets);
-      tester.widget<TextButton>(
-        find.ancestor(of: browseButton.first, matching: find.byType(TextButton)).first,
-      ).onPressed!();
+      tester
+          .widget<TextButton>(
+            find
+                .ancestor(
+                  of: browseButton.first,
+                  matching: find.byType(TextButton),
+                )
+                .first,
+          )
+          .onPressed!();
       await tester.pump(const Duration(milliseconds: 300));
 
       // The fake picker returns null (as if the user backed out) so

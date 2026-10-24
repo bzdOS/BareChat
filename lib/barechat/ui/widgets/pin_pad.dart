@@ -55,8 +55,13 @@ class PinPad extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 5),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < length ? theme.colorScheme.primary : Colors.transparent,
-                  border: Border.all(color: theme.colorScheme.outline, width: 1.5),
+                  color: i < length
+                      ? theme.colorScheme.primary
+                      : Colors.transparent,
+                  border: Border.all(
+                    color: theme.colorScheme.outline,
+                    width: 1.5,
+                  ),
                 ),
               ),
           ],
@@ -117,7 +122,9 @@ class PinPad extends StatelessWidget {
             child: Center(
               child: Text(
                 digit,
-                style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.onSurface),
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                ),
               ),
             ),
           ),

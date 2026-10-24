@@ -4,16 +4,21 @@
 // Widget tests for BCMessageBubble covering the chat_timeline fixes:
 // REQ-CHAT-011 (m.notice/m.emote rendering), REQ-CHAT-017 (swipe-to-reply
 // gesture disambiguation) and REQ-CHAT-058 (thread reply indicator).
+import 'dart:math' show pow;
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
-import 'package:barechat/barechat/features/encrypted_media.dart' show BCMediaImage;
-import 'package:barechat/barechat/ui/chat_controller.dart' show kMediaEditMsgTypes;
+import 'package:barechat/barechat/features/encrypted_media.dart'
+    show BCMediaImage;
+import 'package:barechat/barechat/ui/chat_controller.dart'
+    show kMediaEditMsgTypes;
 import 'package:barechat/barechat/ui/image_preview.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/barechat/ui/widgets/url_preview.dart';
+import 'package:barechat/config/themes.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -189,7 +194,10 @@ void main() {
   Future<void> openBubbleMenu(WidgetTester tester, Finder target) async {
     final semantics = tester.ensureSemantics();
     final node = tester.getSemantics(target);
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.longPress);
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.longPress,
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.takeException(); // expected pre-existing overflow, not under test
@@ -206,103 +214,142 @@ void main() {
 
   // covers: REQ-CHAT-011
   group('REQ-CHAT-011: m.notice/m.emote rendering', () {
-    testWidgets('m.notice renders as a distinguished notice, not "Unsupported message type"', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'Bot says hi', msgType: 'm.notice')));
-      expect(richTextContaining('Bot says hi'), findsOneWidget);
-      expect(find.text('Unsupported message type'), findsNothing);
-      expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
-    });
+    testWidgets(
+      'm.notice renders as a distinguished notice, not "Unsupported message type"',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'Bot says hi', msgType: 'm.notice')),
+        );
+        expect(richTextContaining('Bot says hi'), findsOneWidget);
+        expect(find.text('Unsupported message type'), findsNothing);
+        expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
+      },
+    );
 
-    testWidgets('m.emote renders with a "* sender" prefix in italics', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'waves hello', msgType: 'm.emote')));
+    testWidgets('m.emote renders with a "* sender" prefix in italics', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'waves hello', msgType: 'm.emote')),
+      );
       // The "* Alice " prefix and the emote body render as separate spans of
       // the same RichText — check the full rendered text contains both.
       final richTextFinder = richTextContaining('waves hello');
       expect(richTextFinder, findsOneWidget);
-      final rendered = tester.widget<RichText>(richTextFinder).text.toPlainText();
+      final rendered = tester
+          .widget<RichText>(richTextFinder)
+          .text
+          .toPlainText();
       expect(rendered, contains('* alice'));
       expect(rendered, contains('waves hello'));
     });
   });
 
-  // covers: REQ-E2EE-016  #52)
-  group('REQ-E2EE-016: decrypt failure is distinguishable from unsupported type', () {
-    testWidgets('an undecryptable event renders "Unable to decrypt", not "Unsupported message type"', (tester) async {
-      // How the Rust core delivers an event it could not decrypt
-      // (message_bubble.dart's _isDecryptFailure doc comment): event_type
-      // stays m.room.encrypted and the megolm content carries no body and
-      // no msgtype that survives into BCEvent — both serialize empty.
-      final e = BCEvent(
-        '1',
-        senderId: '@alice:example.org',
-        senderName: 'Alice',
-        eventType: 'm.room.encrypted',
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
+  // covers: REQ-E2EE-016 (ux-finding)
+  group(
+    'REQ-E2EE-016: decrypt failure is distinguishable from unsupported type',
+    () {
+      testWidgets(
+        'an undecryptable event renders "Unable to decrypt", not "Unsupported message type"',
+        (tester) async {
+          // How the Rust core delivers an event it could not decrypt
+          // (message_bubble.dart's _isDecryptFailure doc comment): event_type
+          // stays m.room.encrypted and the megolm content carries no body and
+          // no msgtype that survives into BCEvent — both serialize empty.
+          final e = BCEvent(
+            '1',
+            senderId: '@alice:example.org',
+            senderName: 'Alice',
+            eventType: 'm.room.encrypted',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+          );
+          await tester.pumpWidget(bubbleOf(e, encrypted: true));
+          expect(find.text('Unable to decrypt'), findsOneWidget);
+          expect(find.text('Unsupported message type'), findsNothing);
+        },
       );
-      await tester.pumpWidget(bubbleOf(e, encrypted: true));
-      expect(find.text('Unable to decrypt'), findsOneWidget);
-      expect(find.text('Unsupported message type'), findsNothing);
-    });
 
-    testWidgets('a genuinely unknown msgtype/event type still renders "Unsupported message type"', (tester) async {
-      final e = BCEvent(
-        '2',
-        senderId: '@alice:example.org',
-        senderName: 'Alice',
-        body: 'weird payload',
-        messageType: 'com.example.custom',
-        eventType: 'com.example.custom.event',
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      testWidgets(
+        'a genuinely unknown msgtype/event type still renders "Unsupported message type"',
+        (tester) async {
+          final e = BCEvent(
+            '2',
+            senderId: '@alice:example.org',
+            senderName: 'Alice',
+            body: 'weird payload',
+            messageType: 'com.example.custom',
+            eventType: 'com.example.custom.event',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+          );
+          await tester.pumpWidget(bubbleOf(e));
+          expect(find.text('Unsupported message type'), findsOneWidget);
+          expect(find.text('Unable to decrypt'), findsNothing);
+        },
       );
-      await tester.pumpWidget(bubbleOf(e));
-      expect(find.text('Unsupported message type'), findsOneWidget);
-      expect(find.text('Unable to decrypt'), findsNothing);
-    });
-  });
+    },
+  );
 
   // covers: REQ-CHAT-010
-  group('REQ-CHAT-010: mention renders as a pill on a highlighted background', () {
-    testWidgets('an @mention token is wrapped in a colored, rounded container, not bare text', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hey @bob check this out')));
-      await tester.pump();
-      final mentionText = find.text('@bob');
-      expect(mentionText, findsOneWidget);
-      final containerFinder = find.ancestor(of: mentionText, matching: find.byType(Container));
-      expect(containerFinder, findsWidgets);
-      final container = tester.widget<Container>(containerFinder.first);
-      final decoration = container.decoration as BoxDecoration?;
-      expect(decoration, isNotNull);
-      expect(decoration!.borderRadius, isNotNull);
-      expect(decoration.color, isNot(Colors.transparent));
-    });
-
-    testWidgets('the pill still wires up the existing copy-to-clipboard tap handler', (tester) async {
-      // Invoked directly on the InkWell rather than via tester.tap(): the
-      // mention sits inside a WidgetSpan within a SelectionArea-wrapped
-      // RichText (REQ-CHAT-031), and synthetic taps in the widget-test
-      // harness land on SelectionArea's own recognizer rather than this
-      // nested one — a test-harness gesture-arena quirk, not something
-      // this change introduces or something worth chasing here. What
-      // actually matters for this fix is that wrapping the mention in a
-      // pill Container didn't drop/replace the pre-existing onTap handler
-      // it was already wired to.
-      //
-      // REQ-THEME-019: the pill's bare GestureDetector became a
-      // Material+InkWell (still focusable/keyboard-activatable, unlike
-      // GestureDetector — see message_bubble_keyboard_test.dart), so this
-      // now looks up InkWell instead of GestureDetector; the behavior being
-      // verified (wiring survived) is unchanged.
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hey @bob check this out')));
-      await tester.pump();
-      final inkWell = tester.widget<InkWell>(
-        find.ancestor(of: find.text('@bob'), matching: find.byType(InkWell)).first,
+  group(
+    'REQ-CHAT-010: mention renders as a pill on a highlighted background',
+    () {
+      testWidgets(
+        'an @mention token is wrapped in a colored, rounded container, not bare text',
+        (tester) async {
+          await tester.pumpWidget(
+            bubbleOf(event('1', body: 'hey @bob check this out')),
+          );
+          await tester.pump();
+          final mentionText = find.text('@bob');
+          expect(mentionText, findsOneWidget);
+          final containerFinder = find.ancestor(
+            of: mentionText,
+            matching: find.byType(Container),
+          );
+          expect(containerFinder, findsWidgets);
+          final container = tester.widget<Container>(containerFinder.first);
+          final decoration = container.decoration as BoxDecoration?;
+          expect(decoration, isNotNull);
+          expect(decoration!.borderRadius, isNotNull);
+          expect(decoration.color, isNot(Colors.transparent));
+        },
       );
-      expect(inkWell.onTap, isNotNull);
-      inkWell.onTap!();
-      await tester.pumpAndSettle();
-      expect(find.text('Copied @bob'), findsOneWidget);
-    });
-  });
+
+      testWidgets(
+        'the pill still wires up the existing copy-to-clipboard tap handler',
+        (tester) async {
+          // Invoked directly on the InkWell rather than via tester.tap(): the
+          // mention sits inside a WidgetSpan within a SelectionArea-wrapped
+          // RichText (REQ-CHAT-031), and synthetic taps in the widget-test
+          // harness land on SelectionArea's own recognizer rather than this
+          // nested one — a test-harness gesture-arena quirk, not something
+          // this change introduces or something worth chasing here. What
+          // actually matters for this fix is that wrapping the mention in a
+          // pill Container didn't drop/replace the pre-existing onTap handler
+          // it was already wired to.
+          //
+          // REQ-THEME-019: the pill's bare GestureDetector became a
+          // Material+InkWell (still focusable/keyboard-activatable, unlike
+          // GestureDetector — see message_bubble_keyboard_test.dart), so this
+          // now looks up InkWell instead of GestureDetector; the behavior being
+          // verified (wiring survived) is unchanged.
+          await tester.pumpWidget(
+            bubbleOf(event('1', body: 'hey @bob check this out')),
+          );
+          await tester.pump();
+          final inkWell = tester.widget<InkWell>(
+            find
+                .ancestor(of: find.text('@bob'), matching: find.byType(InkWell))
+                .first,
+          );
+          expect(inkWell.onTap, isNotNull);
+          inkWell.onTap!();
+          await tester.pumpAndSettle();
+          expect(find.text('Copied @bob'), findsOneWidget);
+        },
+      );
+    },
+  );
 
   // covers: REQ-CHAT-026
   group('REQ-CHAT-026: double-tapping the inline image thumbnail', () {
@@ -311,94 +358,123 @@ void main() {
     // actually reaches a real BCImagePreview with initialZoom threaded
     // through from the navigation `extra`.
     Widget routedBubble(BCEvent e) {
-      final router = GoRouter(routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => Scaffold(
-            body: BCMessageBubble(
-              event: e,
-              roomId: '!room:example.org',
-              outgoing: false,
-              reactions: const [],
-              resolveMxc: (s) => s,
-              isImage: true,
-              imageUrl: 'https://example.invalid/photo.jpg',
-              autoLoadImage: true,
-              onReact: (_) {},
-              onDelete: () {},
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Scaffold(
+              body: BCMessageBubble(
+                event: e,
+                roomId: '!room:example.org',
+                outgoing: false,
+                reactions: const [],
+                resolveMxc: (s) => s,
+                isImage: true,
+                imageUrl: 'https://example.invalid/photo.jpg',
+                autoLoadImage: true,
+                onReact: (_) {},
+                onDelete: () {},
+              ),
             ),
           ),
-        ),
-        GoRoute(
-          path: '/bc/image',
-          builder: (context, state) {
-            final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
-            return BCImagePreview(
-              imageUrl: extra['url'] as String?,
-              initialZoom: extra['zoom'] == true,
-            );
-          },
-        ),
-      ]);
+          GoRoute(
+            path: '/bc/image',
+            builder: (context, state) {
+              final extra = state.extra is Map
+                  ? state.extra! as Map
+                  : const <String, dynamic>{};
+              return BCImagePreview(
+                imageUrl: extra['url'] as String?,
+                initialZoom: extra['zoom'] == true,
+              );
+            },
+          ),
+        ],
+      );
       return MaterialApp.router(routerConfig: router);
     }
 
-    testWidgets('double-tapping the thumbnail opens the fullscreen viewer already zoomed in', (tester) async {
-      await tester.pumpWidget(routedBubble(event('img1', msgType: 'm.image')));
-      await tester.pump();
+    testWidgets(
+      'double-tapping the thumbnail opens the fullscreen viewer already zoomed in',
+      (tester) async {
+        await tester.pumpWidget(
+          routedBubble(event('img1', msgType: 'm.image')),
+        );
+        await tester.pump();
 
-      // REQ-THEME-019: the thumbnail's bare GestureDetector became a
-      // Material+InkWell (still focusable/keyboard-activatable, unlike
-      // GestureDetector — see message_bubble_keyboard_test.dart), so this
-      // now looks up InkWell instead of GestureDetector.
-      final inkWell = tester.widget<InkWell>(
-        find.descendant(
-          of: find.byTooltip('Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'),
-          matching: find.byType(InkWell),
-        ).first,
-      );
-      expect(inkWell.onDoubleTap, isNotNull,
-          reason: 'the thumbnail must offer a double-tap handler distinct from the single-tap onFullscreen');
-      inkWell.onDoubleTap!();
-      // Let the page-push transition finish, then the 200ms zoom tween
-      // BCImagePreview's initState kicks off (via addPostFrameCallback)
-      // once it's actually mounted.
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(milliseconds: 250));
+        // REQ-THEME-019: the thumbnail's bare GestureDetector became a
+        // Material+InkWell (still focusable/keyboard-activatable, unlike
+        // GestureDetector — see message_bubble_keyboard_test.dart), so this
+        // now looks up InkWell instead of GestureDetector.
+        final inkWell = tester.widget<InkWell>(
+          find
+              .descendant(
+                of: find.byTooltip(
+                  'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
+                ),
+                matching: find.byType(InkWell),
+              )
+              .first,
+        );
+        expect(
+          inkWell.onDoubleTap,
+          isNotNull,
+          reason:
+              'the thumbnail must offer a double-tap handler distinct from the single-tap onFullscreen',
+        );
+        inkWell.onDoubleTap!();
+        // Let the page-push transition finish, then the 200ms zoom tween
+        // BCImagePreview's initState kicks off (via addPostFrameCallback)
+        // once it's actually mounted.
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.byType(BCImagePreview), findsOneWidget);
-      final scale = tester
-          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
-          .transformationController!
-          .value
-          .getMaxScaleOnAxis();
-      expect(scale, greaterThan(1.5), reason: 'opening via double-tap must land already zoomed in');
-    });
+        expect(find.byType(BCImagePreview), findsOneWidget);
+        final scale = tester
+            .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+            .transformationController!
+            .value
+            .getMaxScaleOnAxis();
+        expect(
+          scale,
+          greaterThan(1.5),
+          reason: 'opening via double-tap must land already zoomed in',
+        );
+      },
+    );
 
-    testWidgets('a plain single tap still opens the viewer at the normal 1.0x (unaffected by the double-tap addition)',
-        (tester) async {
-      await tester.pumpWidget(routedBubble(event('img1', msgType: 'm.image')));
-      await tester.pump();
+    testWidgets(
+      'a plain single tap still opens the viewer at the normal 1.0x (unaffected by the double-tap addition)',
+      (tester) async {
+        await tester.pumpWidget(
+          routedBubble(event('img1', msgType: 'm.image')),
+        );
+        await tester.pump();
 
-      // REQ-THEME-019: see the double-tap test above — same InkWell swap.
-      final inkWell = tester.widget<InkWell>(
-        find.descendant(
-          of: find.byTooltip('Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'),
-          matching: find.byType(InkWell),
-        ).first,
-      );
-      expect(inkWell.onTap, isNotNull);
-      inkWell.onTap!();
-      await tester.pumpAndSettle();
+        // REQ-THEME-019: see the double-tap test above — same InkWell swap.
+        final inkWell = tester.widget<InkWell>(
+          find
+              .descendant(
+                of: find.byTooltip(
+                  'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
+                ),
+                matching: find.byType(InkWell),
+              )
+              .first,
+        );
+        expect(inkWell.onTap, isNotNull);
+        inkWell.onTap!();
+        await tester.pumpAndSettle();
 
-      expect(find.byType(BCImagePreview), findsOneWidget);
-      final scale = tester
-          .widget<InteractiveViewer>(find.byType(InteractiveViewer))
-          .transformationController!
-          .value
-          .getMaxScaleOnAxis();
-      expect(scale, 1.0);
-    });
+        expect(find.byType(BCImagePreview), findsOneWidget);
+        final scale = tester
+            .widget<InteractiveViewer>(find.byType(InteractiveViewer))
+            .transformationController!
+            .value
+            .getMaxScaleOnAxis();
+        expect(scale, 1.0);
+      },
+    );
   });
 
   // covers: REQ-CHAT-042
@@ -426,12 +502,14 @@ void main() {
       (tester) async {
         String? reacted;
         var edited = 0;
-        await tester.pumpWidget(bubbleOf(
-          event('1', body: 'hi'),
-          outgoing: true,
-          onReact: (r) => reacted = r,
-          onEdit: () => edited++,
-        ));
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi'),
+            outgoing: true,
+            onReact: (r) => reacted = r,
+            onEdit: () => edited++,
+          ),
+        );
         await tester.pump();
 
         doubleTap(tester)();
@@ -449,12 +527,14 @@ void main() {
 
         String? reacted;
         var edited = 0;
-        await tester.pumpWidget(bubbleOf(
-          event('1', body: 'hi'),
-          outgoing: true,
-          onReact: (r) => reacted = r,
-          onEdit: () => edited++,
-        ));
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi'),
+            outgoing: true,
+            onReact: (r) => reacted = r,
+            onEdit: () => edited++,
+          ),
+        );
         await tester.pump();
 
         doubleTap(tester)();
@@ -474,12 +554,14 @@ void main() {
 
         String? reacted;
         var edited = 0;
-        await tester.pumpWidget(bubbleOf(
-          event('1', body: 'hi'),
-          outgoing: false,
-          onReact: (r) => reacted = r,
-          onEdit: () => edited++,
-        ));
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi'),
+            outgoing: false,
+            onReact: (r) => reacted = r,
+            onEdit: () => edited++,
+          ),
+        );
         await tester.pump();
 
         doubleTap(tester)();
@@ -495,136 +577,169 @@ void main() {
   // covers: REQ-MISC-006
   // covers: REQ-CHAT-046
   // covers: REQ-MISC-006
-  group('REQ-CHAT-046/REQ-MISC-006: tapping a location/beacon bubble opens the in-app map', () {
-    // Minimal stand-in for config/routes.dart's real '/bc/map' route
-    // builder (same convention as the '/bc/image' stand-in above) — just
-    // enough to prove BCMessageBubble pushes there with the right `extra`
-    // payload, without needing the real BCLocationMapView/flutter_map
-    // rendering pipeline (that's covered on its own terms by
-    // location_map_view_test.dart).
-    Map? lastMapExtra;
+  group(
+    'REQ-CHAT-046/REQ-MISC-006: tapping a location/beacon bubble opens the in-app map',
+    () {
+      // Minimal stand-in for config/routes.dart's real '/bc/map' route
+      // builder (same convention as the '/bc/image' stand-in above) — just
+      // enough to prove BCMessageBubble pushes there with the right `extra`
+      // payload, without needing the real BCLocationMapView/flutter_map
+      // rendering pipeline (that's covered on its own terms by
+      // location_map_view_test.dart).
+      Map? lastMapExtra;
 
-    Widget routedBubble(BCEvent e) {
-      lastMapExtra = null;
-      final router = GoRouter(routes: [
-        GoRoute(
-          path: '/',
-          builder: (context, state) => Scaffold(
-            body: BCMessageBubble(
-              event: e,
-              roomId: '!room:example.org',
-              outgoing: false,
-              reactions: const [],
-              resolveMxc: (s) => s,
-              onReact: (_) {},
-              onDelete: () {},
+      Widget routedBubble(BCEvent e) {
+        lastMapExtra = null;
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) => Scaffold(
+                body: BCMessageBubble(
+                  event: e,
+                  roomId: '!room:example.org',
+                  outgoing: false,
+                  reactions: const [],
+                  resolveMxc: (s) => s,
+                  onReact: (_) {},
+                  onDelete: () {},
+                ),
+              ),
             ),
-          ),
-        ),
-        GoRoute(
-          path: '/bc/map',
-          builder: (context, state) {
-            lastMapExtra = state.extra is Map ? state.extra! as Map : const {};
-            return const Scaffold(body: Text('fake map screen'));
-          },
-        ),
-      ]);
-      return MaterialApp.router(routerConfig: router);
-    }
-
-    // Invoked directly on the InkWell (not via tester.tap()): same
-    // established workaround this file already uses elsewhere (see the
-    // "the pill still wires up..." mention test above) for widget-test
-    // gesture-arena/timing quirks around nested interactive widgets — what
-    // matters here is that the wired callback pushes the right route with
-    // the right payload, not the synthetic pointer-gesture plumbing.
-    InkWell viewMapInkWell(WidgetTester tester) => tester.widget<InkWell>(
-      find.descendant(of: find.byTooltip('View map'), matching: find.byType(InkWell)).first,
-    );
-
-    testWidgets('a one-shot m.location pin pushes /bc/map with live: false and its geo_uri', (tester) async {
-      await tester.pumpWidget(routedBubble(event('loc1', msgType: 'm.location', content: {
-        'geo_uri': 'geo:51.5,-0.12',
-      })));
-      await tester.pump();
-
-      viewMapInkWell(tester).onTap!();
-      await tester.pumpAndSettle();
-
-      expect(find.text('fake map screen'), findsOneWidget);
-      expect(lastMapExtra, isNotNull);
-      expect(lastMapExtra!['geoUri'], 'geo:51.5,-0.12');
-      expect(lastMapExtra!['live'], false);
-    });
-
-    testWidgets(
-      'a live m.beacon position update pushes /bc/map with live: true, the roomId, and the beacon_info relation',
-      (tester) async {
-        final e = BCEvent(
-          'beacon_update2',
-          senderId: '@alice:example.org',
-          senderName: 'Alice',
-          eventType: 'org.matrix.msc3672.beacon',
-          originServerTs: DateTime.now().millisecondsSinceEpoch,
-          content: {
-            'm.relates_to': {'rel_type': 'm.reference', 'event_id': r'$beaconInfo1'},
-            'org.matrix.msc3488.location': {'uri': 'geo:40.7,-74.0'},
-          },
+            GoRoute(
+              path: '/bc/map',
+              builder: (context, state) {
+                lastMapExtra = state.extra is Map
+                    ? state.extra! as Map
+                    : const {};
+                return const Scaffold(body: Text('fake map screen'));
+              },
+            ),
+          ],
         );
-        await tester.pumpWidget(routedBubble(e));
-        await tester.pump();
+        return MaterialApp.router(routerConfig: router);
+      }
 
-        viewMapInkWell(tester).onTap!();
-        await tester.pumpAndSettle();
+      // Invoked directly on the InkWell (not via tester.tap()): same
+      // established workaround this file already uses elsewhere (see the
+      // "the pill still wires up..." mention test above) for widget-test
+      // gesture-arena/timing quirks around nested interactive widgets — what
+      // matters here is that the wired callback pushes the right route with
+      // the right payload, not the synthetic pointer-gesture plumbing.
+      InkWell viewMapInkWell(WidgetTester tester) => tester.widget<InkWell>(
+        find
+            .descendant(
+              of: find.byTooltip('View map'),
+              matching: find.byType(InkWell),
+            )
+            .first,
+      );
 
-        expect(find.text('fake map screen'), findsOneWidget);
-        expect(lastMapExtra, isNotNull);
-        expect(lastMapExtra!['geoUri'], 'geo:40.7,-74.0');
-        expect(lastMapExtra!['live'], true);
-        expect(lastMapExtra!['roomId'], '!room:example.org');
-        expect(lastMapExtra!['beaconInfoEventId'], r'$beaconInfo1');
-        expect(lastMapExtra!['label'], 'Alice');
-      },
-    );
+      testWidgets(
+        'a one-shot m.location pin pushes /bc/map with live: false and its geo_uri',
+        (tester) async {
+          await tester.pumpWidget(
+            routedBubble(
+              event(
+                'loc1',
+                msgType: 'm.location',
+                content: {'geo_uri': 'geo:51.5,-0.12'},
+              ),
+            ),
+          );
+          await tester.pump();
 
-    testWidgets('the long-press menu still offers an explicit external "Open in Maps" action', (tester) async {
-      // A location message's own context-menu block adds 5 ListTiles
-      // (Copy geo URI/coordinates/location label/location URL, Open in
-      // Maps) — see openBubbleMenu's own doc comment on this sheet
-      // reliably overflowing its default test-surface height once several
-      // conditional items are present; the default surface would cut
-      // "Open in Maps" (the last of the five) off before it's ever laid
-      // out at all.
-      await withBigSurface(tester);
-      await tester.pumpWidget(bubbleOf(event('loc2', msgType: 'm.location', content: {
-        'geo_uri': 'geo:51.5,-0.12',
-      })));
-      // Neither openBubbleMenu's semantics-action trick nor a real
-      // tester.longPress() reach _showMenu here: _LocationContent's whole
-      // card is itself one InkWell (the tap-to-view-map target) wrapping a
-      // SelectableText coordinate label, and either the InkWell's own
-      // semantics node (only ever exposing `tap`, never `longPress`) or
-      // SelectableText's own built-in long-press-to-select-word gesture
-      // wins first, so the ancestor BCLongPress's onLongPress never fires.
-      // Invoked directly instead — same established workaround this file
-      // already uses for gesture-arena/semantics friction elsewhere (see
-      // the mention-pill and double-tap-image tests above): what matters
-      // is that _showMenu's own location-block builds "Open in Maps", not
-      // the pointer/semantics plumbing that would normally reach it.
-      tester.widget<BCLongPress>(find.byType(BCLongPress)).onLongPress!();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      // Same pre-existing, unrelated RenderFlex overflow openBubbleMenu's
-      // own doc comment describes (this sheet isn't scroll-controlled and
-      // overflows once several conditional items are present, on a plain
-      // "m.text" message too) — absorbed the same way, not something this
-      // change introduces or is about.
-      tester.takeException();
+          viewMapInkWell(tester).onTap!();
+          await tester.pumpAndSettle();
 
-      expect(find.text('Open in Maps'), findsOneWidget);
-      expect(find.text('Open in OpenStreetMap'), findsNothing);
-    });
-  });
+          expect(find.text('fake map screen'), findsOneWidget);
+          expect(lastMapExtra, isNotNull);
+          expect(lastMapExtra!['geoUri'], 'geo:51.5,-0.12');
+          expect(lastMapExtra!['live'], false);
+        },
+      );
+
+      testWidgets(
+        'a live m.beacon position update pushes /bc/map with live: true, the roomId, and the beacon_info relation',
+        (tester) async {
+          final e = BCEvent(
+            'beacon_update2',
+            senderId: '@alice:example.org',
+            senderName: 'Alice',
+            eventType: 'org.matrix.msc3672.beacon',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            content: {
+              'm.relates_to': {
+                'rel_type': 'm.reference',
+                'event_id': r'$beaconInfo1',
+              },
+              'org.matrix.msc3488.location': {'uri': 'geo:40.7,-74.0'},
+            },
+          );
+          await tester.pumpWidget(routedBubble(e));
+          await tester.pump();
+
+          viewMapInkWell(tester).onTap!();
+          await tester.pumpAndSettle();
+
+          expect(find.text('fake map screen'), findsOneWidget);
+          expect(lastMapExtra, isNotNull);
+          expect(lastMapExtra!['geoUri'], 'geo:40.7,-74.0');
+          expect(lastMapExtra!['live'], true);
+          expect(lastMapExtra!['roomId'], '!room:example.org');
+          expect(lastMapExtra!['beaconInfoEventId'], r'$beaconInfo1');
+          expect(lastMapExtra!['label'], 'Alice');
+        },
+      );
+
+      testWidgets(
+        'the long-press menu still offers an explicit external "Open in Maps" action',
+        (tester) async {
+          // A location message's own context-menu block adds 5 ListTiles
+          // (Copy geo URI/coordinates/location label/location URL, Open in
+          // Maps) — see openBubbleMenu's own doc comment on this sheet
+          // reliably overflowing its default test-surface height once several
+          // conditional items are present; the default surface would cut
+          // "Open in Maps" (the last of the five) off before it's ever laid
+          // out at all.
+          await withBigSurface(tester);
+          await tester.pumpWidget(
+            bubbleOf(
+              event(
+                'loc2',
+                msgType: 'm.location',
+                content: {'geo_uri': 'geo:51.5,-0.12'},
+              ),
+            ),
+          );
+          // Neither openBubbleMenu's semantics-action trick nor a real
+          // tester.longPress() reach _showMenu here: _LocationContent's whole
+          // card is itself one InkWell (the tap-to-view-map target) wrapping a
+          // SelectableText coordinate label, and either the InkWell's own
+          // semantics node (only ever exposing `tap`, never `longPress`) or
+          // SelectableText's own built-in long-press-to-select-word gesture
+          // wins first, so the ancestor BCLongPress's onLongPress never fires.
+          // Invoked directly instead — same established workaround this file
+          // already uses for gesture-arena/semantics friction elsewhere (see
+          // the mention-pill and double-tap-image tests above): what matters
+          // is that _showMenu's own location-block builds "Open in Maps", not
+          // the pointer/semantics plumbing that would normally reach it.
+          tester.widget<BCLongPress>(find.byType(BCLongPress)).onLongPress!();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          // Same pre-existing, unrelated RenderFlex overflow openBubbleMenu's
+          // own doc comment describes (this sheet isn't scroll-controlled and
+          // overflows once several conditional items are present, on a plain
+          // "m.text" message too) — absorbed the same way, not something this
+          // change introduces or is about.
+          tester.takeException();
+
+          expect(find.text('Open in Maps'), findsOneWidget);
+          expect(find.text('Open in OpenStreetMap'), findsNothing);
+        },
+      );
+    },
+  );
 
   // covers: REQ-CHAT-027
   group('REQ-CHAT-027: "Always show timestamps" setting (FC #1590)', () {
@@ -639,38 +754,47 @@ void main() {
       return find.ancestor(of: textFinder, matching: find.byType(Opacity));
     }
 
-    testWidgets('on (the default — matches every install\'s pre-existing always-visible behavior): fully visible',
-        (tester) async {
-      await AppState().setBool('showTimestamps', true);
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
-      await tester.pump();
-      final opacity = tester.widget<Opacity>(timestampOpacity(tester).first);
-      expect(opacity.opacity, 1.0);
-    });
+    testWidgets(
+      'on (the default — matches every install\'s pre-existing always-visible behavior): fully visible',
+      (tester) async {
+        await AppState().setBool('showTimestamps', true);
+        await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
+        await tester.pump();
+        final opacity = tester.widget<Opacity>(timestampOpacity(tester).first);
+        expect(opacity.opacity, 1.0);
+      },
+    );
 
-    testWidgets('off: the label is hidden (opacity 0), not removed — so its Tooltip hover region and '
-        'tap-to-reveal snackbar (and the surrounding layout) are unaffected', (tester) async {
-      await AppState().setBool('showTimestamps', false);
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
-      await tester.pump();
+    testWidgets(
+      'off: the label is hidden (opacity 0), not removed — so its Tooltip hover region and '
+      'tap-to-reveal snackbar (and the surrounding layout) are unaffected',
+      (tester) async {
+        await AppState().setBool('showTimestamps', false);
+        await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
+        await tester.pump();
 
-      final textFinder = find.byKey(const ValueKey('bc-timestamp-text'));
-      expect(textFinder, findsOneWidget, reason: 'hidden via opacity, still present in the tree');
-      final opacity = tester.widget<Opacity>(timestampOpacity(tester).first);
-      expect(opacity.opacity, 0.0);
+        final textFinder = find.byKey(const ValueKey('bc-timestamp-text'));
+        expect(
+          textFinder,
+          findsOneWidget,
+          reason: 'hidden via opacity, still present in the tree',
+        );
+        final opacity = tester.widget<Opacity>(timestampOpacity(tester).first);
+        expect(opacity.opacity, 0.0);
 
-      // The reveal-on-tap mechanism (an InkWell wrapping the whole
-      // timestamp column — a bare GestureDetector before REQ-THEME-019's
-      // keyboard-accessibility fix, see message_bubble_keyboard_test.dart)
-      // must still work while hidden.
-      final inkWell = tester.widget<InkWell>(
-        find.ancestor(of: textFinder, matching: find.byType(InkWell)).first,
-      );
-      expect(inkWell.onTap, isNotNull);
-      inkWell.onTap!();
-      await tester.pump();
-      expect(find.byType(SnackBar), findsOneWidget);
-    });
+        // The reveal-on-tap mechanism (an InkWell wrapping the whole
+        // timestamp column — a bare GestureDetector before REQ-THEME-019's
+        // keyboard-accessibility fix, see message_bubble_keyboard_test.dart)
+        // must still work while hidden.
+        final inkWell = tester.widget<InkWell>(
+          find.ancestor(of: textFinder, matching: find.byType(InkWell)).first,
+        );
+        expect(inkWell.onTap, isNotNull);
+        inkWell.onTap!();
+        await tester.pump();
+        expect(find.byType(SnackBar), findsOneWidget);
+      },
+    );
   });
 
   // covers: REQ-CHAT-036
@@ -691,21 +815,35 @@ void main() {
     /// message_bubble_keyboard_test.dart), hence InkWell here too.
     void tapSpoiler(WidgetTester tester) {
       final inkWell = tester.widget<InkWell>(
-        find.ancestor(of: find.text('secret content'), matching: find.byType(InkWell)).first,
+        find
+            .ancestor(
+              of: find.text('secret content'),
+              matching: find.byType(InkWell),
+            )
+            .first,
       );
       inkWell.onTap!();
     }
 
-    testWidgets('a ||spoiler|| starts masked (black-on-black), not visible plain text', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'look: ||secret content|| ok?')));
-      await tester.pump();
-      final style = spoilerText(tester).style!;
-      expect(style.color, Colors.transparent);
-      expect(style.backgroundColor, Colors.black);
-    });
+    testWidgets(
+      'a ||spoiler|| starts masked (black-on-black), not visible plain text',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'look: ||secret content|| ok?')),
+        );
+        await tester.pump();
+        final style = spoilerText(tester).style!;
+        expect(style.color, Colors.transparent);
+        expect(style.backgroundColor, Colors.black);
+      },
+    );
 
-    testWidgets('tapping the masked spoiler reveals the real text in place', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'look: ||secret content|| ok?')));
+    testWidgets('tapping the masked spoiler reveals the real text in place', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'look: ||secret content|| ok?')),
+      );
       await tester.pump();
       tapSpoiler(tester);
       await tester.pump();
@@ -716,7 +854,9 @@ void main() {
     });
 
     testWidgets('tapping a revealed spoiler again re-hides it', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'look: ||secret content|| ok?')));
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'look: ||secret content|| ok?')),
+      );
       await tester.pump();
       tapSpoiler(tester);
       await tester.pump();
@@ -727,37 +867,49 @@ void main() {
       expect(spoilerText(tester).style!.color, Colors.transparent);
     });
 
-    testWidgets('the surrounding plain text (outside the ||...||) renders normally, unaffected', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'look: ||secret content|| ok?')));
-      await tester.pump();
-      // The spoiler and the rest of the body share one RichText — find.text
-      // only sees discrete Text widgets, so check the RichText's own
-      // plain-text content instead (same approach as richTextContaining
-      // above, inlined here since this body isn't m.notice/m.emote).
-      final rendered = tester
-          .widgetList<RichText>(find.byType(RichText))
-          .map((w) => w.text.toPlainText())
-          .join('\n');
-      expect(rendered, contains('look:'));
-      expect(rendered, contains('ok?'));
-    });
+    testWidgets(
+      'the surrounding plain text (outside the ||...||) renders normally, unaffected',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'look: ||secret content|| ok?')),
+        );
+        await tester.pump();
+        // The spoiler and the rest of the body share one RichText — find.text
+        // only sees discrete Text widgets, so check the RichText's own
+        // plain-text content instead (same approach as richTextContaining
+        // above, inlined here since this body isn't m.notice/m.emote).
+        final rendered = tester
+            .widgetList<RichText>(find.byType(RichText))
+            .map((w) => w.text.toPlainText())
+            .join('\n');
+        expect(rendered, contains('look:'));
+        expect(rendered, contains('ok?'));
+      },
+    );
   });
 
   // covers: REQ-CHAT-023
   group('REQ-CHAT-023: per-message pinned badge', () {
-    testWidgets('a pinned message shows a "Pinned" badge with a pin icon', (tester) async {
+    testWidgets('a pinned message shows a "Pinned" badge with a pin icon', (
+      tester,
+    ) async {
       await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), isPinned: true));
       await tester.pump();
       expect(find.text('Pinned'), findsOneWidget);
       expect(find.byIcon(Icons.push_pin), findsOneWidget);
     });
 
-    testWidgets('a non-pinned message shows no "Pinned" badge (previously true for every message)', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), isPinned: false));
-      await tester.pump();
-      expect(find.text('Pinned'), findsNothing);
-      expect(find.byIcon(Icons.push_pin), findsNothing);
-    });
+    testWidgets(
+      'a non-pinned message shows no "Pinned" badge (previously true for every message)',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi'), isPinned: false),
+        );
+        await tester.pump();
+        expect(find.text('Pinned'), findsNothing);
+        expect(find.byIcon(Icons.push_pin), findsNothing);
+      },
+    );
   });
 
   // covers: REQ-CHAT-033
@@ -793,7 +945,9 @@ void main() {
       expect(find.byIcon(Icons.radio_button_unchecked), findsOneWidget);
     });
 
-    testWidgets('clicking the hover checkbox calls onHoverSelect', (tester) async {
+    testWidgets('clicking the hover checkbox calls onHoverSelect', (
+      tester,
+    ) async {
       var calls = 0;
       await tester.pumpWidget(hoverableBubble(onHoverSelect: () => calls++));
       await tester.pump();
@@ -821,26 +975,36 @@ void main() {
       // Material+InkWell (still focusable/keyboard-activatable — see
       // message_bubble_keyboard_test.dart), hence InkWell here too.
       final inkWell = tester.widget<InkWell>(
-        find.ancestor(of: find.byIcon(Icons.radio_button_unchecked), matching: find.byType(InkWell)).first,
+        find
+            .ancestor(
+              of: find.byIcon(Icons.radio_button_unchecked),
+              matching: find.byType(InkWell),
+            )
+            .first,
       );
       expect(inkWell.onTap, isNotNull);
       inkWell.onTap!();
       expect(calls, 1);
     });
 
-    testWidgets('no onHoverSelect wired (e.g. already in selection mode): hovering reveals nothing extra', (tester) async {
-      await tester.pumpWidget(hoverableBubble(onHoverSelect: null));
-      await tester.pump();
+    testWidgets(
+      'no onHoverSelect wired (e.g. already in selection mode): hovering reveals nothing extra',
+      (tester) async {
+        await tester.pumpWidget(hoverableBubble(onHoverSelect: null));
+        await tester.pump();
 
-      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
-      addTearDown(gesture.removePointer);
-      await gesture.addPointer(location: Offset.zero);
-      await tester.pump();
-      await gesture.moveTo(tester.getCenter(find.text('hi')));
-      await tester.pump();
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        addTearDown(gesture.removePointer);
+        await gesture.addPointer(location: Offset.zero);
+        await tester.pump();
+        await gesture.moveTo(tester.getCenter(find.text('hi')));
+        await tester.pump();
 
-      expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
-    });
+        expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+      },
+    );
   });
 
   // covers: REQ-CHAT-017
@@ -851,33 +1015,50 @@ void main() {
     // where it visually appears.
     Finder bubbleText() => find.text('hi');
 
-    testWidgets('a leftward drag past the threshold triggers onReply', (tester) async {
+    testWidgets('a leftward drag past the threshold triggers onReply', (
+      tester,
+    ) async {
       var replied = 0;
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), onReply: () => replied++));
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'hi'), onReply: () => replied++),
+      );
       await tester.drag(bubbleText(), const Offset(-120, 0));
       await tester.pumpAndSettle();
       expect(replied, 1);
     });
 
-    testWidgets('a short leftward drag under the threshold does not trigger onReply', (tester) async {
-      var replied = 0;
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), onReply: () => replied++));
-      await tester.drag(bubbleText(), const Offset(-20, 0));
-      await tester.pumpAndSettle();
-      expect(replied, 0);
-    });
+    testWidgets(
+      'a short leftward drag under the threshold does not trigger onReply',
+      (tester) async {
+        var replied = 0;
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi'), onReply: () => replied++),
+        );
+        await tester.drag(bubbleText(), const Offset(-20, 0));
+        await tester.pumpAndSettle();
+        expect(replied, 0);
+      },
+    );
 
-    testWidgets('a vertical drag (scrolling) never triggers onReply', (tester) async {
+    testWidgets('a vertical drag (scrolling) never triggers onReply', (
+      tester,
+    ) async {
       var replied = 0;
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), onReply: () => replied++));
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'hi'), onReply: () => replied++),
+      );
       await tester.drag(bubbleText(), const Offset(0, -150));
       await tester.pumpAndSettle();
       expect(replied, 0);
     });
 
-    testWidgets('a plain long-press (no movement) never triggers onReply', (tester) async {
+    testWidgets('a plain long-press (no movement) never triggers onReply', (
+      tester,
+    ) async {
       var replied = 0;
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), onReply: () => replied++));
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'hi'), onReply: () => replied++),
+      );
       await tester.longPress(bubbleText(), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(replied, 0);
@@ -913,10 +1094,14 @@ void main() {
     testWidgets(
       'motion enabled: releasing a swipe past the threshold snaps back over 150ms',
       (tester) async {
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () {}));
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () {}),
+        );
         await tester.drag(bubbleText(), const Offset(-70, 0));
         await tester.pump();
-        final container = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
+        final container = tester.widget<AnimatedContainer>(
+          find.byType(AnimatedContainer),
+        );
         expect(container.duration, const Duration(milliseconds: 150));
         await tester.pumpAndSettle();
       },
@@ -936,10 +1121,14 @@ void main() {
         await AppState().setBool('reduceAnimations', true);
         addTearDown(() => AppState().setBool('reduceAnimations', false));
 
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () {}));
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () {}),
+        );
         await tester.drag(bubbleText(), const Offset(-70, 0));
         await tester.pump();
-        final container = tester.widget<AnimatedContainer>(find.byType(AnimatedContainer));
+        final container = tester.widget<AnimatedContainer>(
+          find.byType(AnimatedContainer),
+        );
         expect(container.duration, Duration.zero);
         await tester.pumpAndSettle();
       },
@@ -953,7 +1142,11 @@ void main() {
 
         var replied = 0;
         await tester.pumpWidget(
-          bubbleOf(event('1', body: 'hi'), outgoing: true, onReply: () => replied++),
+          bubbleOf(
+            event('1', body: 'hi'),
+            outgoing: true,
+            onReply: () => replied++,
+          ),
         );
         await tester.drag(bubbleText(), const Offset(-120, 0));
         await tester.pumpAndSettle();
@@ -964,65 +1157,89 @@ void main() {
 
   // covers: REQ-CHAT-058
   group('REQ-CHAT-058: thread reply indicator', () {
-    testWidgets('shows "N replies" and opens the thread on tap when a thread exists', (tester) async {
-      var opened = 0;
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'root message'),
-        onOpenThread: () => opened++,
-        threadReplyCount: 3,
-      ));
-      expect(find.text('3 replies'), findsOneWidget);
-      // A plain pump() isn't enough: the bubble's own GestureDetector sets
-      // onDoubleTap (thumbs-up reaction, FC #3314), so any single tap
-      // anywhere on the bubble has to wait out the double-tap timeout
-      // before the arena resolves in its favor — advance fake time past it.
-      await tester.tap(find.byIcon(Icons.forum_outlined));
-      await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
-      expect(opened, 1);
-    });
+    testWidgets(
+      'shows "N replies" and opens the thread on tap when a thread exists',
+      (tester) async {
+        var opened = 0;
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'root message'),
+            onOpenThread: () => opened++,
+            threadReplyCount: 3,
+          ),
+        );
+        expect(find.text('3 replies'), findsOneWidget);
+        // A plain pump() isn't enough: the bubble's own GestureDetector sets
+        // onDoubleTap (thumbs-up reaction, FC #3314), so any single tap
+        // anywhere on the bubble has to wait out the double-tap timeout
+        // before the arena resolves in its favor — advance fake time past it.
+        await tester.tap(find.byIcon(Icons.forum_outlined));
+        await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 50));
+        expect(opened, 1);
+      },
+    );
 
-    testWidgets('shows nothing when there are no thread replies', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'root message'),
-        onOpenThread: () {},
-      ));
+    testWidgets('shows nothing when there are no thread replies', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'root message'), onOpenThread: () {}),
+      );
       expect(find.textContaining('replies'), findsNothing);
       expect(find.textContaining('reply'), findsNothing);
     });
   });
 
-  group('BCMessageBubble.selfDestructCountdownLabel (REQ-E2EE-010, pure function)', () {
-    test('formats remaining time in the coarsest whole unit', () {
-      final now = DateTime(2026, 1, 1, 12, 0, 0);
-      expect(
-        BCMessageBubble.selfDestructCountdownLabel(now.add(const Duration(seconds: 45)), now),
-        '45s',
-      );
-      expect(
-        BCMessageBubble.selfDestructCountdownLabel(now.add(const Duration(minutes: 3)), now),
-        '3m',
-      );
-      expect(
-        BCMessageBubble.selfDestructCountdownLabel(now.add(const Duration(hours: 2)), now),
-        '2h',
-      );
-      expect(
-        BCMessageBubble.selfDestructCountdownLabel(now.add(const Duration(days: 1)), now),
-        '1d',
-      );
-    });
+  group(
+    'BCMessageBubble.selfDestructCountdownLabel (REQ-E2EE-010, pure function)',
+    () {
+      test('formats remaining time in the coarsest whole unit', () {
+        final now = DateTime(2026, 1, 1, 12, 0, 0);
+        expect(
+          BCMessageBubble.selfDestructCountdownLabel(
+            now.add(const Duration(seconds: 45)),
+            now,
+          ),
+          '45s',
+        );
+        expect(
+          BCMessageBubble.selfDestructCountdownLabel(
+            now.add(const Duration(minutes: 3)),
+            now,
+          ),
+          '3m',
+        );
+        expect(
+          BCMessageBubble.selfDestructCountdownLabel(
+            now.add(const Duration(hours: 2)),
+            now,
+          ),
+          '2h',
+        );
+        expect(
+          BCMessageBubble.selfDestructCountdownLabel(
+            now.add(const Duration(days: 1)),
+            now,
+          ),
+          '1d',
+        );
+      });
 
-    test('never returns a negative countdown once past expiry', () {
-      final now = DateTime(2026, 1, 1, 12, 0, 0);
-      expect(
-        BCMessageBubble.selfDestructCountdownLabel(now.subtract(const Duration(minutes: 5)), now),
-        '0s',
-      );
-    });
-  });
+      test('never returns a negative countdown once past expiry', () {
+        final now = DateTime(2026, 1, 1, 12, 0, 0);
+        expect(
+          BCMessageBubble.selfDestructCountdownLabel(
+            now.subtract(const Duration(minutes: 5)),
+            now,
+          ),
+          '0s',
+        );
+      });
+    },
+  );
 
   group('BCMessageBubble.shouldFallbackForWebm (REQ-MEDIA-009, pure function)', () {
-  // covers: REQ-MEDIA-009
+    // covers: REQ-MEDIA-009
     BCEvent webmByMime() => event(
       '1',
       body: 'clip.mp4', // deliberately mismatched extension — mimetype wins
@@ -1048,36 +1265,66 @@ void main() {
       },
     );
 
-    test('falls back on an Apple backend (iOS/macOS) for a WebM video by mimetype', () {
-      expect(BCMessageBubble.shouldFallbackForWebm(true, webmByMime()), isTrue);
-    });
+    test(
+      'falls back on an Apple backend (iOS/macOS) for a WebM video by mimetype',
+      () {
+        expect(
+          BCMessageBubble.shouldFallbackForWebm(true, webmByMime()),
+          isTrue,
+        );
+      },
+    );
 
-    test('falls back on an Apple backend for a WebM video identified only by extension', () {
-      expect(BCMessageBubble.shouldFallbackForWebm(true, webmByExtension()), isTrue);
-    });
+    test(
+      'falls back on an Apple backend for a WebM video identified only by extension',
+      () {
+        expect(
+          BCMessageBubble.shouldFallbackForWebm(true, webmByExtension()),
+          isTrue,
+        );
+      },
+    );
 
     test('does not fall back on an Apple backend for a non-WebM video', () {
       expect(BCMessageBubble.shouldFallbackForWebm(true, mp4()), isFalse);
     });
 
-    test('never falls back on a non-Apple backend (Android/web already support WebM)', () {
-      expect(BCMessageBubble.shouldFallbackForWebm(false, webmByMime()), isFalse);
-      expect(BCMessageBubble.shouldFallbackForWebm(false, webmByExtension()), isFalse);
-    });
+    test(
+      'never falls back on a non-Apple backend (Android/web already support WebM)',
+      () {
+        expect(
+          BCMessageBubble.shouldFallbackForWebm(false, webmByMime()),
+          isFalse,
+        );
+        expect(
+          BCMessageBubble.shouldFallbackForWebm(false, webmByExtension()),
+          isFalse,
+        );
+      },
+    );
   });
 
   // covers: REQ-E2EE-010
   group('REQ-E2EE-010: self-destruct countdown badge', () {
-    testWidgets('shows a countdown badge for a message with an unexpired timer', (tester) async {
-      final expiresAt = DateTime.now().add(const Duration(minutes: 5));
-      final e = event('1', body: 'secret', content: {
-        BCEvent.selfDestructContentKey: {'expires_at': expiresAt.millisecondsSinceEpoch},
-      });
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
+    testWidgets(
+      'shows a countdown badge for a message with an unexpired timer',
+      (tester) async {
+        final expiresAt = DateTime.now().add(const Duration(minutes: 5));
+        final e = event(
+          '1',
+          body: 'secret',
+          content: {
+            BCEvent.selfDestructContentKey: {
+              'expires_at': expiresAt.millisecondsSinceEpoch,
+            },
+          },
+        );
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
 
-      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
-    });
+        expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+      },
+    );
 
     testWidgets('shows no countdown badge for a plain message', (tester) async {
       await tester.pumpWidget(bubbleOf(event('1', body: 'plain message')));
@@ -1086,11 +1333,19 @@ void main() {
       expect(find.byIcon(Icons.timer_outlined), findsNothing);
     });
 
-    testWidgets('shows no countdown badge once the timer has already elapsed', (tester) async {
+    testWidgets('shows no countdown badge once the timer has already elapsed', (
+      tester,
+    ) async {
       final expiresAt = DateTime.now().subtract(const Duration(minutes: 5));
-      final e = event('1', body: 'secret', content: {
-        BCEvent.selfDestructContentKey: {'expires_at': expiresAt.millisecondsSinceEpoch},
-      });
+      final e = event(
+        '1',
+        body: 'secret',
+        content: {
+          BCEvent.selfDestructContentKey: {
+            'expires_at': expiresAt.millisecondsSinceEpoch,
+          },
+        },
+      );
       // Note: BCMessageBubble itself only decides whether to *show the
       // countdown*; actually removing an expired message from the
       // timeline/redacting it is ChatController's job (see
@@ -1106,58 +1361,75 @@ void main() {
   });
 
   // covers: REQ-CHAT-007 C1
-  group('REQ-CHAT-007: outgoing message send-status icon ("delivery status")', () {
-    // Matrix has no separate server-ack "delivered" state distinct from the
-    // homeserver accepting the event, so this per-message status icon (the
-    // "sending"/"sent" distinction, plus the "Not sent" error state) is the
-    // whole of what "delivery status (sent/delivered)" can honestly mean
-    // here — see message_bubble.dart's `_MessageInfoSheet` doc comment.
-    testWidgets('shows a spinner and "Sending..." label while status is sending', (tester) async {
-      final e = event('1', body: 'hi')..status = BCEventStatus.sending;
-      await tester.pumpWidget(bubbleOf(e, outgoing: true));
-      await tester.pump();
+  group(
+    'REQ-CHAT-007: outgoing message send-status icon ("delivery status")',
+    () {
+      // Matrix has no separate server-ack "delivered" state distinct from the
+      // homeserver accepting the event, so this per-message status icon (the
+      // "sending"/"sent" distinction, plus the "Not sent" error state) is the
+      // whole of what "delivery status (sent/delivered)" can honestly mean
+      // here — see message_bubble.dart's `_MessageInfoSheet` doc comment.
+      testWidgets(
+        'shows a spinner and "Sending..." label while status is sending',
+        (tester) async {
+          final e = event('1', body: 'hi')..status = BCEventStatus.sending;
+          await tester.pumpWidget(bubbleOf(e, outgoing: true));
+          await tester.pump();
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Sending...'), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsNothing);
-    });
+          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+          expect(find.text('Sending...'), findsOneWidget);
+          expect(find.byIcon(Icons.check), findsNothing);
+        },
+      );
 
-    testWidgets('shows a check mark and no "Sending..." label once status is sent', (tester) async {
-      final e = event('1', body: 'hi')..status = BCEventStatus.sent;
-      await tester.pumpWidget(bubbleOf(e, outgoing: true));
-      await tester.pump();
+      testWidgets(
+        'shows a check mark and no "Sending..." label once status is sent',
+        (tester) async {
+          final e = event('1', body: 'hi')..status = BCEventStatus.sent;
+          await tester.pumpWidget(bubbleOf(e, outgoing: true));
+          await tester.pump();
 
-      expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.text('Sending...'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-    });
+          expect(find.byIcon(Icons.check), findsOneWidget);
+          expect(find.text('Sending...'), findsNothing);
+          expect(find.byType(CircularProgressIndicator), findsNothing);
+        },
+      );
 
-    // C2/C3 (the "Message Info" read-receipt sheet) were investigated but
-    // not added here: `_MessageInfoSheet` is a private class only reachable
-    // by long-pressing a bubble, tapping "Message Info", and letting a
-    // `showModalBottomSheet(isScrollControlled: true)` open — driving that
-    // is possible (BareChatBackend.injectTestBackend is a real
-    // @visibleForTesting seam that lets a mock MatrixBackend answer
-    // `getReceipts`), but doing so here reproducibly hit a genuine
-    // `RenderFlex overflowed` layout error inside the sheet's own Column
-    // regardless of surface size, unrelated to the receipt content being
-    // asserted. That is a real signal (worth a look — see this
-    // requirement's ESCALATE section) but not something to paper over by
-    // trimming assertions until the overflow stops firing. Left NONE.
-  });
+      // C2/C3 (the "Message Info" read-receipt sheet) were investigated but
+      // not added here: `_MessageInfoSheet` is a private class only reachable
+      // by long-pressing a bubble, tapping "Message Info", and letting a
+      // `showModalBottomSheet(isScrollControlled: true)` open — driving that
+      // is possible (BareChatBackend.injectTestBackend is a real
+      // @visibleForTesting seam that lets a mock MatrixBackend answer
+      // `getReceipts`), but doing so here reproducibly hit a genuine
+      // `RenderFlex overflowed` layout error inside the sheet's own Column
+      // regardless of surface size, unrelated to the receipt content being
+      // asserted. That is a real signal (worth a look — see this
+      // requirement's ESCALATE section) but not something to paper over by
+      // trimming assertions until the overflow stops firing. Left NONE.
+    },
+  );
 
   // covers: REQ-E2EE-004
   group('REQ-E2EE-004: per-message encryption indicator', () {
-    testWidgets('shows the lock icon + "Encrypted" label when encrypted:true', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'secret room msg'), encrypted: true));
+    testWidgets('shows the lock icon + "Encrypted" label when encrypted:true', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'secret room msg'), encrypted: true),
+      );
       await tester.pump();
 
       expect(find.byIcon(Icons.lock_outline), findsOneWidget);
       expect(find.text('Encrypted'), findsOneWidget);
     });
 
-    testWidgets('shows neither when encrypted:false (the default)', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'unencrypted room msg')));
+    testWidgets('shows neither when encrypted:false (the default)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'unencrypted room msg')),
+      );
       await tester.pump();
 
       expect(find.byIcon(Icons.lock_outline), findsNothing);
@@ -1176,46 +1448,72 @@ void main() {
         .widgetList<Tooltip>(find.byType(Tooltip))
         .firstWhere((t) => t.message?.contains('ID: ') ?? false);
 
-    testWidgets('en_US renders a 12h clock with AM/PM; de_DE renders 24h with no AM/PM', (tester) async {
-      // 14:30 — unambiguous between 12h/24h rendering either way.
-      final ts = DateTime(2026, 3, 15, 14, 30).millisecondsSinceEpoch;
+    testWidgets(
+      'en_US renders a 12h clock with AM/PM; de_DE renders 24h with no AM/PM',
+      (tester) async {
+        // 14:30 — unambiguous between 12h/24h rendering either way.
+        final ts = DateTime(2026, 3, 15, 14, 30).millisecondsSinceEpoch;
 
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi', ts: ts), locale: const Locale('en', 'US')));
-      await tester.pump();
-      final enMessage = fullTimestampTooltip(tester).message;
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi', ts: ts),
+            locale: const Locale('en', 'US'),
+          ),
+        );
+        await tester.pump();
+        final enMessage = fullTimestampTooltip(tester).message;
 
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi', ts: ts), locale: const Locale('de', 'DE')));
-      await tester.pump();
-      final deMessage = fullTimestampTooltip(tester).message;
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'hi', ts: ts),
+            locale: const Locale('de', 'DE'),
+          ),
+        );
+        await tester.pump();
+        final deMessage = fullTimestampTooltip(tester).message;
 
-      expect(enMessage, contains('PM'));
-      expect(deMessage, isNot(contains('PM')));
-      expect(deMessage, contains('14:30'));
-      // Different locales, same instant: the two renderings must actually
-      // differ, not just coincidentally both pass the checks above.
-      expect(enMessage, isNot(equals(deMessage)));
-    });
+        expect(enMessage, contains('PM'));
+        expect(deMessage, isNot(contains('PM')));
+        expect(deMessage, contains('14:30'));
+        // Different locales, same instant: the two renderings must actually
+        // differ, not just coincidentally both pass the checks above.
+        expect(enMessage, isNot(equals(deMessage)));
+      },
+    );
 
-    testWidgets('the >7-day-old relative-timestamp fallback also varies by locale', (tester) async {
-      // _relativeTime falls back to an absolute day/month once a message is
-      // more than a week old — assert that fallback goes through the
-      // locale too, rather than a hardcoded 'D/M'.
-      final old = DateTime.now().subtract(const Duration(days: 20));
-      final ts = old.millisecondsSinceEpoch;
-      final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
+    testWidgets(
+      'the >7-day-old relative-timestamp fallback also varies by locale',
+      (tester) async {
+        // _relativeTime falls back to an absolute day/month once a message is
+        // more than a week old — assert that fallback goes through the
+        // locale too, rather than a hardcoded 'D/M'.
+        final old = DateTime.now().subtract(const Duration(days: 20));
+        final ts = old.millisecondsSinceEpoch;
+        final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
 
-      await tester.pumpWidget(bubbleOf(event('1', body: 'old', ts: ts), locale: const Locale('en', 'US')));
-      await tester.pump();
-      final enLabel = tester.widget<Text>(timestampText).data;
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'old', ts: ts),
+            locale: const Locale('en', 'US'),
+          ),
+        );
+        await tester.pump();
+        final enLabel = tester.widget<Text>(timestampText).data;
 
-      await tester.pumpWidget(bubbleOf(event('1', body: 'old', ts: ts), locale: const Locale('de', 'DE')));
-      await tester.pump();
-      final deLabel = tester.widget<Text>(timestampText).data;
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'old', ts: ts),
+            locale: const Locale('de', 'DE'),
+          ),
+        );
+        await tester.pump();
+        final deLabel = tester.widget<Text>(timestampText).data;
 
-      expect(enLabel, isNotNull);
-      expect(deLabel, isNotNull);
-      expect(enLabel, isNot(equals(deLabel)));
-    });
+        expect(enLabel, isNotNull);
+        expect(deLabel, isNotNull);
+        expect(enLabel, isNot(equals(deLabel)));
+      },
+    );
 
     // REQ-L10N-003/REQ-SMALL-003: the relative-time *wording* itself
     // ('just now'/'Xm ago'/'Xh ago'/'Xd ago') used to be hardcoded English
@@ -1229,23 +1527,37 @@ void main() {
         final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
 
         await tester.pumpWidget(
-          bubbleOf(event('1', body: 'hi', ts: DateTime.now().millisecondsSinceEpoch)),
+          bubbleOf(
+            event('1', body: 'hi', ts: DateTime.now().millisecondsSinceEpoch),
+          ),
         );
         await tester.pump();
         expect(tester.widget<Text>(timestampText).data, 'just now');
 
-        final fiveMinAgo = DateTime.now().subtract(const Duration(minutes: 5)).millisecondsSinceEpoch;
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi', ts: fiveMinAgo)));
+        final fiveMinAgo = DateTime.now()
+            .subtract(const Duration(minutes: 5))
+            .millisecondsSinceEpoch;
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi', ts: fiveMinAgo)),
+        );
         await tester.pump();
         expect(tester.widget<Text>(timestampText).data, '5m ago');
 
-        final threeHoursAgo = DateTime.now().subtract(const Duration(hours: 3)).millisecondsSinceEpoch;
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi', ts: threeHoursAgo)));
+        final threeHoursAgo = DateTime.now()
+            .subtract(const Duration(hours: 3))
+            .millisecondsSinceEpoch;
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi', ts: threeHoursAgo)),
+        );
         await tester.pump();
         expect(tester.widget<Text>(timestampText).data, '3h ago');
 
-        final twoDaysAgo = DateTime.now().subtract(const Duration(days: 2)).millisecondsSinceEpoch;
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi', ts: twoDaysAgo)));
+        final twoDaysAgo = DateTime.now()
+            .subtract(const Duration(days: 2))
+            .millisecondsSinceEpoch;
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi', ts: twoDaysAgo)),
+        );
         await tester.pump();
         expect(tester.widget<Text>(timestampText).data, '2d ago');
       },
@@ -1282,18 +1594,24 @@ void main() {
       (tester) async {
         final timestampText = find.byKey(const ValueKey('bc-timestamp-text'));
 
-        await tester.pumpWidget(translatedBubbleOf(
-          event('1', body: 'hi', ts: DateTime.now().millisecondsSinceEpoch),
-          const Locale('de', 'DE'),
-        ));
+        await tester.pumpWidget(
+          translatedBubbleOf(
+            event('1', body: 'hi', ts: DateTime.now().millisecondsSinceEpoch),
+            const Locale('de', 'DE'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(timestampText).data, 'gerade eben');
 
-        final fiveMinAgo = DateTime.now().subtract(const Duration(minutes: 5)).millisecondsSinceEpoch;
-        await tester.pumpWidget(translatedBubbleOf(
-          event('1', body: 'hi', ts: fiveMinAgo),
-          const Locale('fr', 'FR'),
-        ));
+        final fiveMinAgo = DateTime.now()
+            .subtract(const Duration(minutes: 5))
+            .millisecondsSinceEpoch;
+        await tester.pumpWidget(
+          translatedBubbleOf(
+            event('1', body: 'hi', ts: fiveMinAgo),
+            const Locale('fr', 'FR'),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(tester.widget<Text>(timestampText).data, 'il y a 5 min');
       },
@@ -1336,7 +1654,11 @@ void main() {
     // full-viewport-width constraint — reproduced here with an explicit
     // `SizedBox(width: double.infinity)` around the bubble so this test
     // matches the real width context the widget actually renders in.
-    Widget wideBubbleOf(BCEvent e, {required bool outgoing, required Locale locale}) => MaterialApp(
+    Widget wideBubbleOf(
+      BCEvent e, {
+      required bool outgoing,
+      required Locale locale,
+    }) => MaterialApp(
       locale: locale,
       // REQ-L10N-003/REQ-SMALL-003: see bubbleOf's comment above — no
       // `L10n.localizationsDelegates` here either, same reason.
@@ -1377,7 +1699,12 @@ void main() {
     // "Delivered"/"Sending..." label, so the timestamp's own edge never
     // itself touches the screen edge even though the row as a whole does),
     // only that the whole picture reflects correctly left-to-right.
-    void expectMirrored(Rect ltrRect, Rect rtlRect, double width, {double tolerance = 12}) {
+    void expectMirrored(
+      Rect ltrRect,
+      Rect rtlRect,
+      double width, {
+      double tolerance = 12,
+    }) {
       expect(rtlRect.left, closeTo(width - ltrRect.right, tolerance));
       expect(rtlRect.right, closeTo(width - ltrRect.left, tolerance));
     }
@@ -1390,7 +1717,9 @@ void main() {
         final avatar = find.byType(BCAvatar);
         final timestamp = find.byKey(const ValueKey('bc-timestamp-text'));
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')),
+        );
         await tester.pump();
         final width = tester.getSize(find.byType(Scaffold)).width;
         final ltrAvatarRect = tester.getRect(avatar);
@@ -1402,7 +1731,9 @@ void main() {
         expect(ltrAvatarRect.left, lessThan(width * 0.1));
         expect(ltrTimestampRect.left, lessThan(width * 0.1));
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: false, locale: const Locale('ar')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: false, locale: const Locale('ar')),
+        );
         await tester.pump();
         final rtlAvatarRect = tester.getRect(avatar);
         final rtlTimestampRect = tester.getRect(timestamp);
@@ -1423,7 +1754,9 @@ void main() {
         final e = event('1', body: 'hello', ts: ts);
         final timestamp = find.byKey(const ValueKey('bc-timestamp-text'));
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')),
+        );
         await tester.pump();
         final width = tester.getSize(find.byType(Scaffold)).width;
         final ltrTimestampRect = tester.getRect(timestamp);
@@ -1431,7 +1764,9 @@ void main() {
         // the right half under LTR.
         expect(ltrTimestampRect.left, greaterThan(width * 0.5));
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: true, locale: const Locale('ar')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: true, locale: const Locale('ar')),
+        );
         await tester.pump();
         final rtlTimestampRect = tester.getRect(timestamp);
 
@@ -1468,12 +1803,18 @@ void main() {
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         );
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')),
+        );
         await tester.pump();
         final ltrAvatar = tester.getRect(find.byType(BCAvatar));
         final ltrName = tester.getRect(find.text('zara'));
-        expect(ltrName.left, greaterThan(ltrAvatar.right),
-            reason: 'LTR baseline: the name should sit to the right of the avatar');
+        expect(
+          ltrName.left,
+          greaterThan(ltrAvatar.right),
+          reason:
+              'LTR baseline: the name should sit to the right of the avatar',
+        );
         // The measured gap includes the fixed 6dp padding plus a little
         // font-metric slack from the text's own glyph bounds — assert
         // against the real LTR measurement itself (self-consistent) rather
@@ -1482,7 +1823,9 @@ void main() {
         final ltrGap = ltrName.left - ltrAvatar.right;
         expect(ltrGap, greaterThan(2), reason: 'sanity: a real gap, not ~0');
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: false, locale: const Locale('ar')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: false, locale: const Locale('ar')),
+        );
         await tester.pump();
         final rtlAvatar = tester.getRect(find.byType(BCAvatar));
         final rtlName = tester.getRect(find.text('zara'));
@@ -1491,8 +1834,11 @@ void main() {
         // this asserts is that the 6dp gap between them survives the flip
         // instead of collapsing to ~0 (the old physical `right: 6` staying
         // on the avatar's now-wrong side).
-        expect(rtlName.right, lessThan(rtlAvatar.left),
-            reason: 'RTL: the name should now sit to the left of the avatar');
+        expect(
+          rtlName.right,
+          lessThan(rtlAvatar.left),
+          reason: 'RTL: the name should now sit to the left of the avatar',
+        );
         expect(rtlAvatar.left - rtlName.right, closeTo(ltrGap, 2));
       },
     );
@@ -1511,7 +1857,9 @@ void main() {
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         );
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')),
+        );
         await tester.pump();
         final ltrYou = tester.getRect(find.text('You'));
         final ltrRedacted = tester.getRect(find.text('(redacted)'));
@@ -1519,7 +1867,9 @@ void main() {
         final ltrGap = ltrRedacted.left - ltrYou.right;
         expect(ltrGap, greaterThan(2), reason: 'sanity: a real gap, not ~0');
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: true, locale: const Locale('ar')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: true, locale: const Locale('ar')),
+        );
         await tester.pump();
         final rtlYou = tester.getRect(find.text('You'));
         final rtlRedacted = tester.getRect(find.text('(redacted)'));
@@ -1544,7 +1894,9 @@ void main() {
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         );
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')),
+        );
         await tester.pump();
         final ltrYou = tester.getRect(find.text('You'));
         final ltrTag = tester.getRect(find.text('via telegram'));
@@ -1552,7 +1904,9 @@ void main() {
         final ltrGap = ltrTag.left - ltrYou.right;
         expect(ltrGap, greaterThan(2), reason: 'sanity: a real gap, not ~0');
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: true, locale: const Locale('ar')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: true, locale: const Locale('ar')),
+        );
         await tester.pump();
         final rtlYou = tester.getRect(find.text('You'));
         final rtlTag = tester.getRect(find.text('via telegram'));
@@ -1576,7 +1930,9 @@ void main() {
         // of mirroring the LTR side's real 12dp gap.
         final e = event('1', body: 'hi');
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')),
+        );
         await tester.pump();
         final width = tester.getSize(find.byType(Scaffold)).width;
         final ltrAvatar = tester.getRect(find.byType(BCAvatar));
@@ -1585,7 +1941,9 @@ void main() {
         // 6dp margin + this row's 12dp), not ~0.
         expect(ltrInset, greaterThan(12));
 
-        await tester.pumpWidget(wideBubbleOf(e, outgoing: false, locale: const Locale('ar')));
+        await tester.pumpWidget(
+          wideBubbleOf(e, outgoing: false, locale: const Locale('ar')),
+        );
         await tester.pump();
         final rtlAvatar = tester.getRect(find.byType(BCAvatar));
         final rtlInset = width - rtlAvatar.right;
@@ -1596,26 +1954,39 @@ void main() {
   });
 
   // covers: REQ-PLAT-039
-  group('REQ-PLAT-039: geolocation message action buttons meet the 48dp minimum', () {
-    testWidgets('Open in maps / Copy coordinates / Copy location label', (tester) async {
-      final e = event('1', msgType: 'm.location', content: {
-        'geo_uri': 'geo:51.5,-0.12',
-        'label': 'Coffee shop',
-      });
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
-
-      for (final icon in [Icons.navigation, Icons.copy, Icons.edit_location_alt]) {
-        // find.byIcon locates the small glyph itself (deliberately kept
-        // small); the real tap target is its IconButton ancestor's box.
-        final size = tester.getSize(
-          find.ancestor(of: find.byIcon(icon), matching: find.byType(IconButton)),
+  group(
+    'REQ-PLAT-039: geolocation message action buttons meet the 48dp minimum',
+    () {
+      testWidgets('Open in maps / Copy coordinates / Copy location label', (
+        tester,
+      ) async {
+        final e = event(
+          '1',
+          msgType: 'm.location',
+          content: {'geo_uri': 'geo:51.5,-0.12', 'label': 'Coffee shop'},
         );
-        expect(size.width, greaterThanOrEqualTo(48), reason: '$icon width');
-        expect(size.height, greaterThanOrEqualTo(48), reason: '$icon height');
-      }
-    });
-  });
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
+
+        for (final icon in [
+          Icons.navigation,
+          Icons.copy,
+          Icons.edit_location_alt,
+        ]) {
+          // find.byIcon locates the small glyph itself (deliberately kept
+          // small); the real tap target is its IconButton ancestor's box.
+          final size = tester.getSize(
+            find.ancestor(
+              of: find.byIcon(icon),
+              matching: find.byType(IconButton),
+            ),
+          );
+          expect(size.width, greaterThanOrEqualTo(48), reason: '$icon width');
+          expect(size.height, greaterThanOrEqualTo(48), reason: '$icon height');
+        }
+      });
+    },
+  );
 
   // covers: REQ-EMOJI-014
   group('REQ-EMOJI-014: Save sticker', () {
@@ -1623,56 +1994,76 @@ void main() {
       await AppState().clearSavedStickers();
     });
 
-    testWidgets('long-pressing a received sticker offers "Save sticker", which saves its url', (tester) async {
-      await withBigSurface(tester);
-      await tester.pumpWidget(bubbleOf(
-        event('1', msgType: 'm.sticker', content: {'url': 'mxc://example.org/parrot'}),
-        isImage: true,
-        imageUrl: 'mxc://example.org/parrot',
-      ));
-      // A sticker has no body text to target, and its image content has
-      // its own separate long-press-to-save handler (see
-      // message_bubble.dart's _buildImage) that lives outside this menu —
-      // target the "Sticker" caption below the image instead.
-      await openBubbleMenu(tester, find.text('Sticker'));
+    testWidgets(
+      'long-pressing a received sticker offers "Save sticker", which saves its url',
+      (tester) async {
+        await withBigSurface(tester);
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              msgType: 'm.sticker',
+              content: {'url': 'mxc://example.org/parrot'},
+            ),
+            isImage: true,
+            imageUrl: 'mxc://example.org/parrot',
+          ),
+        );
+        // A sticker has no body text to target, and its image content has
+        // its own separate long-press-to-save handler (see
+        // message_bubble.dart's _buildImage) that lives outside this menu —
+        // target the "Sticker" caption below the image instead.
+        await openBubbleMenu(tester, find.text('Sticker'));
 
-      expect(find.text('Save sticker'), findsOneWidget);
-      // The sheet scrolls now, so an action near the end of a long list is
-      // genuinely below the fold rather than merely painted past the edge --
-      // which means it has to be scrolled to before it can be tapped. That
-      // is the fix working, not a flake.
-      await tester.ensureVisible(find.text('Save sticker'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save sticker'));
-      await tester.pump();
+        expect(find.text('Save sticker'), findsOneWidget);
+        // The sheet scrolls now, so an action near the end of a long list is
+        // genuinely below the fold rather than merely painted past the edge --
+        // which means it has to be scrolled to before it can be tapped. That
+        // is the fix working, not a flake.
+        await tester.ensureVisible(find.text('Save sticker'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save sticker'));
+        await tester.pump();
 
-      expect(AppState().savedStickers, ['mxc://example.org/parrot']);
-      expect(find.text('Sticker saved'), findsOneWidget);
-    });
+        expect(AppState().savedStickers, ['mxc://example.org/parrot']);
+        expect(find.text('Sticker saved'), findsOneWidget);
+      },
+    );
 
-    testWidgets('saving an already-saved sticker again says so instead of duplicating it', (tester) async {
-      await withBigSurface(tester);
-      await AppState().addSavedSticker('mxc://example.org/parrot');
-      await tester.pumpWidget(bubbleOf(
-        event('1', msgType: 'm.sticker', content: {'url': 'mxc://example.org/parrot'}),
-        isImage: true,
-        imageUrl: 'mxc://example.org/parrot',
-      ));
-      await openBubbleMenu(tester, find.text('Sticker'));
-      // The sheet scrolls now, so an action near the end of a long list is
-      // genuinely below the fold rather than merely painted past the edge --
-      // which means it has to be scrolled to before it can be tapped. That
-      // is the fix working, not a flake.
-      await tester.ensureVisible(find.text('Save sticker'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Save sticker'));
-      await tester.pump();
+    testWidgets(
+      'saving an already-saved sticker again says so instead of duplicating it',
+      (tester) async {
+        await withBigSurface(tester);
+        await AppState().addSavedSticker('mxc://example.org/parrot');
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              msgType: 'm.sticker',
+              content: {'url': 'mxc://example.org/parrot'},
+            ),
+            isImage: true,
+            imageUrl: 'mxc://example.org/parrot',
+          ),
+        );
+        await openBubbleMenu(tester, find.text('Sticker'));
+        // The sheet scrolls now, so an action near the end of a long list is
+        // genuinely below the fold rather than merely painted past the edge --
+        // which means it has to be scrolled to before it can be tapped. That
+        // is the fix working, not a flake.
+        await tester.ensureVisible(find.text('Save sticker'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Save sticker'));
+        await tester.pump();
 
-      expect(AppState().savedStickers, ['mxc://example.org/parrot']);
-      expect(find.text('Already in your saved stickers'), findsOneWidget);
-    });
+        expect(AppState().savedStickers, ['mxc://example.org/parrot']);
+        expect(find.text('Already in your saved stickers'), findsOneWidget);
+      },
+    );
 
-    testWidgets('a plain text message does not offer "Save sticker"', (tester) async {
+    testWidgets('a plain text message does not offer "Save sticker"', (
+      tester,
+    ) async {
       await withBigSurface(tester);
       await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
       await openBubbleMenu(tester, find.text('hi'));
@@ -1701,26 +2092,29 @@ void main() {
     });
 
     testWidgets(
-        'a non-default persisted setting is honored on first render — not '
-        'stuck at the old 14.5 default', (tester) async {
-      await AppState().setDouble('fontSize', 20);
-      await tester.pumpWidget(bubbleOf(event('2', body: 'hello')));
-      final text = tester.widget<Text>(find.text('hello'));
-      expect(text.style?.fontSize, 20);
-    });
+      'a non-default persisted setting is honored on first render — not '
+      'stuck at the old 14.5 default',
+      (tester) async {
+        await AppState().setDouble('fontSize', 20);
+        await tester.pumpWidget(bubbleOf(event('2', body: 'hello')));
+        final text = tester.widget<Text>(find.text('hello'));
+        expect(text.style?.fontSize, 20);
+      },
+    );
 
     testWidgets(
-        'changing the setting and rebuilding reflects the new size — not '
-        'frozen at whatever value was cached on the previous build',
-        (tester) async {
-      await AppState().setDouble('fontSize', 11);
-      await tester.pumpWidget(bubbleOf(event('3', body: 'resize me')));
-      expect(tester.widget<Text>(find.text('resize me')).style?.fontSize, 11);
+      'changing the setting and rebuilding reflects the new size — not '
+      'frozen at whatever value was cached on the previous build',
+      (tester) async {
+        await AppState().setDouble('fontSize', 11);
+        await tester.pumpWidget(bubbleOf(event('3', body: 'resize me')));
+        expect(tester.widget<Text>(find.text('resize me')).style?.fontSize, 11);
 
-      await AppState().setDouble('fontSize', 22);
-      await tester.pumpWidget(bubbleOf(event('3', body: 'resize me')));
-      expect(tester.widget<Text>(find.text('resize me')).style?.fontSize, 22);
-    });
+        await AppState().setDouble('fontSize', 22);
+        await tester.pumpWidget(bubbleOf(event('3', body: 'resize me')));
+        expect(tester.widget<Text>(find.text('resize me')).style?.fontSize, 22);
+      },
+    );
   });
 
   // covers: REQ-MOD-003
@@ -1731,10 +2125,14 @@ void main() {
     Future<void> openBubbleMenu(WidgetTester tester, Finder target) async {
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(target);
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.longPress);
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.longPress,
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      tester.takeException(); // pre-existing overflow, not under test (see above)
+      tester
+          .takeException(); // pre-existing overflow, not under test (see above)
       semantics.dispose();
     }
 
@@ -1760,7 +2158,9 @@ void main() {
       'REQ-MOD-003',
       (tester) async {
         await withBigSurface(tester);
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), outgoing: true));
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi'), outgoing: true),
+        );
         await openBubbleMenu(tester, find.text('hi'));
         expect(find.text('Edit'), findsOneWidget);
         expect(find.text('Delete'), findsOneWidget);
@@ -1800,10 +2200,14 @@ void main() {
     Future<void> openBubbleMenu(WidgetTester tester) async {
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(find.text('Delivered'));
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.longPress);
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.longPress,
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      tester.takeException(); // pre-existing overflow, not under test (see above)
+      tester
+          .takeException(); // pre-existing overflow, not under test (see above)
       semantics.dispose();
     }
 
@@ -1818,10 +2222,19 @@ void main() {
       'attachment (the REQ-MEDIA-044 fix)',
       (tester) async {
         await withBigSurface(tester);
-        await tester.pumpWidget(bubbleOf(
-          event('1', body: 'photo.jpg', msgType: 'm.image', content: {'url': 'mxc://example.org/photo'}),
-          outgoing: true, isImage: true, imageUrl: 'mxc://example.org/photo',
-        ));
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              body: 'photo.jpg',
+              msgType: 'm.image',
+              content: {'url': 'mxc://example.org/photo'},
+            ),
+            outgoing: true,
+            isImage: true,
+            imageUrl: 'mxc://example.org/photo',
+          ),
+        );
         await openBubbleMenu(tester);
         expect(find.text('Edit caption'), findsOneWidget);
         expect(find.text('Edit'), findsNothing);
@@ -1829,12 +2242,21 @@ void main() {
     );
 
     for (final t in kMediaEditMsgTypes) {
-      testWidgets('an outgoing $t message also offers "Edit caption"', (tester) async {
+      testWidgets('an outgoing $t message also offers "Edit caption"', (
+        tester,
+      ) async {
         await withBigSurface(tester);
-        await tester.pumpWidget(bubbleOf(
-          event('1', body: 'attachment', msgType: t, content: {'url': 'mxc://example.org/a'}),
-          outgoing: true,
-        ));
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              body: 'attachment',
+              msgType: t,
+              content: {'url': 'mxc://example.org/a'},
+            ),
+            outgoing: true,
+          ),
+        );
         await openBubbleMenu(tester);
         expect(find.text('Edit caption'), findsOneWidget);
         expect(find.text('Edit'), findsNothing);
@@ -1846,7 +2268,9 @@ void main() {
       'there is no caption/attachment distinction for it',
       (tester) async {
         await withBigSurface(tester);
-        await tester.pumpWidget(bubbleOf(event('1', body: 'hi'), outgoing: true));
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'hi'), outgoing: true),
+        );
         await openBubbleMenu(tester);
         expect(find.text('Edit'), findsOneWidget);
         expect(find.text('Edit caption'), findsNothing);
@@ -1890,7 +2314,9 @@ void main() {
     testWidgets(
       'a plain non-code message is NOT wrapped in a horizontal scroll view',
       (tester) async {
-        await tester.pumpWidget(bubbleOf(event('1', body: 'just a normal message')));
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'just a normal message')),
+        );
         await tester.pump();
 
         final scrollViews = tester
@@ -2007,175 +2433,256 @@ void main() {
       msgType: 'm.video',
       content: {
         'url': 'mxc://example.org/clip',
-        'info': {'w': 1280, 'h': 720, 'thumbnail_url': 'mxc://example.org/thumb'},
+        'info': {
+          'w': 1280,
+          'h': 720,
+          'thumbnail_url': 'mxc://example.org/thumb',
+        },
       },
     );
 
-    testWidgets('autoLoadImage: false shows a "Tap to load" placeholder instead of the poster frame', (tester) async {
-      await tester.pumpWidget(bubbleOf(videoEvent(), autoLoadImage: false));
-      expect(find.text('Tap to load video preview'), findsOneWidget);
-      // The play-icon overlay only appears once the poster frame area is
-      // actually shown — while gated, this must not render at all (that
-      // would defeat the point of the toggle).
-      expect(find.byIcon(Icons.play_circle_fill), findsNothing);
-    });
+    testWidgets(
+      'autoLoadImage: false shows a "Tap to load" placeholder instead of the poster frame',
+      (tester) async {
+        await tester.pumpWidget(bubbleOf(videoEvent(), autoLoadImage: false));
+        expect(find.text('Tap to load video preview'), findsOneWidget);
+        // The play-icon overlay only appears once the poster frame area is
+        // actually shown — while gated, this must not render at all (that
+        // would defeat the point of the toggle).
+        expect(find.byIcon(Icons.play_circle_fill), findsNothing);
+      },
+    );
 
-    testWidgets('autoLoadImage: true shows the poster frame area immediately', (tester) async {
+    testWidgets('autoLoadImage: true shows the poster frame area immediately', (
+      tester,
+    ) async {
       await tester.pumpWidget(bubbleOf(videoEvent(), autoLoadImage: true));
       expect(find.text('Tap to load video preview'), findsNothing);
       expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
     });
 
-    testWidgets('tapping the placeholder reveals the poster frame without opening the fullscreen player', (tester) async {
-      await tester.pumpWidget(bubbleOf(videoEvent(), autoLoadImage: false));
-      expect(find.text('Tap to load video preview'), findsOneWidget);
+    testWidgets(
+      'tapping the placeholder reveals the poster frame without opening the fullscreen player',
+      (tester) async {
+        await tester.pumpWidget(bubbleOf(videoEvent(), autoLoadImage: false));
+        expect(find.text('Tap to load video preview'), findsOneWidget);
 
-      // A GestureDetector further up the bubble handles onDoubleTap (the
-      // 👍 quick-reaction), so a single tap's gesture-arena resolution is
-      // held for kDoubleTapTimeout before committing — pumpAndSettle()
-      // doesn't wait for that (it's a Timer, not a scheduled frame), so an
-      // explicit duration-based pump is needed here.
-      await tester.tap(find.text('Tap to load video preview'));
-      await tester.pump(const Duration(milliseconds: 400));
+        // A GestureDetector further up the bubble handles onDoubleTap (the
+        // 👍 quick-reaction), so a single tap's gesture-arena resolution is
+        // held for kDoubleTapTimeout before committing — pumpAndSettle()
+        // doesn't wait for that (it's a Timer, not a scheduled frame), so an
+        // explicit duration-based pump is needed here.
+        await tester.tap(find.text('Tap to load video preview'));
+        await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.text('Tap to load video preview'), findsNothing);
-      expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
-      // Still on the same screen — tapping the placeholder only loaded the
-      // thumbnail, matching how a first tap on a gated image only loads it
-      // rather than opening the fullscreen viewer.
-      expect(find.byType(BCMessageBubble), findsOneWidget);
-    });
+        expect(find.text('Tap to load video preview'), findsNothing);
+        expect(find.byIcon(Icons.play_circle_fill), findsOneWidget);
+        // Still on the same screen — tapping the placeholder only loaded the
+        // thumbnail, matching how a first tap on a gated image only loads it
+        // rather than opening the fullscreen viewer.
+        expect(find.byType(BCMessageBubble), findsOneWidget);
+      },
+    );
   });
 
   // covers: REQ-MEDIA-011 C1, C2
   group('REQ-MEDIA-011: video sizing and theme integration', () {
-    testWidgets('the video card is sized from the video\'s own aspect ratio, not a fixed square', (tester) async {
-      // REQ-MEDIA-011 C1: "videos display at appropriate sizes" —
-      // _VideoContent computes `ratio` from widget.aspectRatio (itself
-      // derived from the event's info.w/info.h), not a hardcoded constant.
-      // A 4:3 clip must render at 4/3, not the 16/9 fallback used when no
-      // dimensions are known.
-      await tester.pumpWidget(bubbleOf(
-        event('1', msgType: 'm.video', content: {
-          'url': 'mxc://example.org/clip',
-          'info': {'w': 640, 'h': 480, 'thumbnail_url': 'mxc://example.org/thumb'},
-        }),
-        autoLoadImage: true,
-      ));
-      await tester.pump();
+    testWidgets(
+      'the video card is sized from the video\'s own aspect ratio, not a fixed square',
+      (tester) async {
+        // REQ-MEDIA-011 C1: "videos display at appropriate sizes" —
+        // _VideoContent computes `ratio` from widget.aspectRatio (itself
+        // derived from the event's info.w/info.h), not a hardcoded constant.
+        // A 4:3 clip must render at 4/3, not the 16/9 fallback used when no
+        // dimensions are known.
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              msgType: 'm.video',
+              content: {
+                'url': 'mxc://example.org/clip',
+                'info': {
+                  'w': 640,
+                  'h': 480,
+                  'thumbnail_url': 'mxc://example.org/thumb',
+                },
+              },
+            ),
+            autoLoadImage: true,
+          ),
+        );
+        await tester.pump();
 
-      final aspectRatio = tester.widget<AspectRatio>(find.byType(AspectRatio));
-      expect(aspectRatio.aspectRatio, closeTo(640 / 480, 0.001),
-          reason: 'a 4:3 video must size at its own 640x480 ratio, not the 16:9 fallback');
-    });
+        final aspectRatio = tester.widget<AspectRatio>(
+          find.byType(AspectRatio),
+        );
+        expect(
+          aspectRatio.aspectRatio,
+          closeTo(640 / 480, 0.001),
+          reason:
+              'a 4:3 video must size at its own 640x480 ratio, not the 16:9 fallback',
+        );
+      },
+    );
 
-    testWidgets('the video card background uses the theme\'s surfaceContainerHigh, not a hardcoded color', (tester) async {
-      // REQ-MEDIA-011 C2: "integrate visually ... without gaps or
-      // misalignment" — the card's background Container is themed
-      // (theme.colorScheme.surfaceContainerHigh) rather than a fixed color,
-      // so it matches the rest of the Material color scheme.
-      await tester.pumpWidget(bubbleOf(
-        event('1', msgType: 'm.video', content: {
-          'url': 'mxc://example.org/clip',
-          'info': {'w': 1280, 'h': 720},
-        }),
-        autoLoadImage: true,
-      ));
-      await tester.pump();
+    testWidgets(
+      'the video card background uses the theme\'s surfaceContainerHigh, not a hardcoded color',
+      (tester) async {
+        // REQ-MEDIA-011 C2: "integrate visually ... without gaps or
+        // misalignment" — the card's background Container is themed
+        // (theme.colorScheme.surfaceContainerHigh) rather than a fixed color,
+        // so it matches the rest of the Material color scheme.
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              msgType: 'm.video',
+              content: {
+                'url': 'mxc://example.org/clip',
+                'info': {'w': 1280, 'h': 720},
+              },
+            ),
+            autoLoadImage: true,
+          ),
+        );
+        await tester.pump();
 
-      final theme = Theme.of(tester.element(find.byType(BCMessageBubble)));
-      final backgroundContainers = tester.widgetList<Container>(
-        find.descendant(of: find.byType(AspectRatio), matching: find.byType(Container)),
-      );
-      expect(
-        backgroundContainers.any((c) => c.color == theme.colorScheme.surfaceContainerHigh),
-        isTrue,
-        reason: 'the video card must paint its background with '
-            "theme.colorScheme.surfaceContainerHigh, not a hardcoded color",
-      );
-    });
+        final theme = Theme.of(tester.element(find.byType(BCMessageBubble)));
+        final backgroundContainers = tester.widgetList<Container>(
+          find.descendant(
+            of: find.byType(AspectRatio),
+            matching: find.byType(Container),
+          ),
+        );
+        expect(
+          backgroundContainers.any(
+            (c) => c.color == theme.colorScheme.surfaceContainerHigh,
+          ),
+          isTrue,
+          reason:
+              'the video card must paint its background with '
+              "theme.colorScheme.surfaceContainerHigh, not a hardcoded color",
+        );
+      },
+    );
   });
 
   // covers: REQ-MEDIA-044
-  group('REQ-MEDIA-044: "Show image captions" setting actually controls the caption row', () {
-    BCEvent captionedImage() => event(
-      '1',
-      body: 'my_holiday_photo.jpg',
-      msgType: 'm.image',
-      content: {'url': 'mxc://example.org/photo'},
-    );
+  group(
+    'REQ-MEDIA-044: "Show image captions" setting actually controls the caption row',
+    () {
+      BCEvent captionedImage() => event(
+        '1',
+        body: 'my_holiday_photo.jpg',
+        msgType: 'm.image',
+        content: {'url': 'mxc://example.org/photo'},
+      );
 
-    testWidgets('showCaptions: true renders the caption text under the image', (tester) async {
-      await tester.pumpWidget(bubbleOf(captionedImage(), isImage: true, imageUrl: 'mxc://example.org/photo', showCaptions: true));
-      expect(find.text('my_holiday_photo.jpg'), findsOneWidget);
-    });
+      testWidgets(
+        'showCaptions: true renders the caption text under the image',
+        (tester) async {
+          await tester.pumpWidget(
+            bubbleOf(
+              captionedImage(),
+              isImage: true,
+              imageUrl: 'mxc://example.org/photo',
+              showCaptions: true,
+            ),
+          );
+          expect(find.text('my_holiday_photo.jpg'), findsOneWidget);
+        },
+      );
 
-    testWidgets('showCaptions: false hides the caption text (the toggle used to have no effect at all)', (tester) async {
-      await tester.pumpWidget(bubbleOf(captionedImage(), isImage: true, imageUrl: 'mxc://example.org/photo', showCaptions: false));
-      expect(find.text('my_holiday_photo.jpg'), findsNothing);
-    });
-  });
+      testWidgets(
+        'showCaptions: false hides the caption text (the toggle used to have no effect at all)',
+        (tester) async {
+          await tester.pumpWidget(
+            bubbleOf(
+              captionedImage(),
+              isImage: true,
+              imageUrl: 'mxc://example.org/photo',
+              showCaptions: false,
+            ),
+          );
+          expect(find.text('my_holiday_photo.jpg'), findsNothing);
+        },
+      );
+    },
+  );
 
   // covers: REQ-EMOJI-001
-  group('REQ-EMOJI-001: "Quick reactions" row in the long-press menu is usage-derived', () {
-    setUp(() async {
-      await AppState().clearReactionFrequency();
-    });
+  group(
+    'REQ-EMOJI-001: "Quick reactions" row in the long-press menu is usage-derived',
+    () {
+      setUp(() async {
+        await AppState().clearReactionFrequency();
+      });
 
-    testWidgets('a heavily-used emoji outside the old hardcoded list appears in the row', (tester) async {
-      await withBigSurface(tester);
-      // 🤯 is not in _quickReactionsFallback at all, so it can only show up
-      // here because the row is genuinely usage-derived.
-      await AppState().recordReactionUsed('🤯');
-      await AppState().recordReactionUsed('🤯');
+      testWidgets(
+        'a heavily-used emoji outside the old hardcoded list appears in the row',
+        (tester) async {
+          await withBigSurface(tester);
+          // 🤯 is not in _quickReactionsFallback at all, so it can only show up
+          // here because the row is genuinely usage-derived.
+          await AppState().recordReactionUsed('🤯');
+          await AppState().recordReactionUsed('🤯');
 
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
-      await openBubbleMenu(tester, find.text('hi'));
+          await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
+          await openBubbleMenu(tester, find.text('hi'));
 
-      expect(find.text('Quick reactions'), findsOneWidget);
-      expect(find.text('🤯'), findsOneWidget);
-    });
-
-    testWidgets('with no usage yet, the row falls back to the default reactions (not empty)', (tester) async {
-      await withBigSurface(tester);
-      await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
-      await openBubbleMenu(tester, find.text('hi'));
-
-      expect(find.text('Quick reactions'), findsOneWidget);
-      // From _quickReactionsFallback.
-      expect(find.text('👍'), findsOneWidget);
-      expect(find.text('❤️'), findsOneWidget);
-    });
-
-    testWidgets('tapping a quick reaction toggles it (REQ-EMOJI-005 wiring, not a raw send)', (tester) async {
-      await withBigSurface(tester);
-      await AppState().recordReactionUsed('🔥');
-      var reacted = '';
-      var calls = 0;
-      final bubble = BCMessageBubble(
-        event: event('1', body: 'hi'),
-        roomId: '!room:example.org',
-        outgoing: false,
-        reactions: const [],
-        resolveMxc: (s) => s,
-        autoLoadImage: false,
-        onReact: (e) {
-          reacted = e;
-          calls++;
+          expect(find.text('Quick reactions'), findsOneWidget);
+          expect(find.text('🤯'), findsOneWidget);
         },
-        onDelete: () {},
       );
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: bubble)));
-      await openBubbleMenu(tester, find.text('hi'));
 
-      expect(find.text('🔥'), findsOneWidget);
-      await tester.tap(find.text('🔥'));
-      await tester.pump();
+      testWidgets(
+        'with no usage yet, the row falls back to the default reactions (not empty)',
+        (tester) async {
+          await withBigSurface(tester);
+          await tester.pumpWidget(bubbleOf(event('1', body: 'hi')));
+          await openBubbleMenu(tester, find.text('hi'));
 
-      expect(calls, 1);
-      expect(reacted, '🔥');
-    });
-  });
+          expect(find.text('Quick reactions'), findsOneWidget);
+          // From _quickReactionsFallback.
+          expect(find.text('👍'), findsOneWidget);
+          expect(find.text('❤️'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'tapping a quick reaction toggles it (REQ-EMOJI-005 wiring, not a raw send)',
+        (tester) async {
+          await withBigSurface(tester);
+          await AppState().recordReactionUsed('🔥');
+          var reacted = '';
+          var calls = 0;
+          final bubble = BCMessageBubble(
+            event: event('1', body: 'hi'),
+            roomId: '!room:example.org',
+            outgoing: false,
+            reactions: const [],
+            resolveMxc: (s) => s,
+            autoLoadImage: false,
+            onReact: (e) {
+              reacted = e;
+              calls++;
+            },
+            onDelete: () {},
+          );
+          await tester.pumpWidget(MaterialApp(home: Scaffold(body: bubble)));
+          await openBubbleMenu(tester, find.text('hi'));
+
+          expect(find.text('🔥'), findsOneWidget);
+          await tester.tap(find.text('🔥'));
+          await tester.pump();
+
+          expect(calls, 1);
+          expect(reacted, '🔥');
+        },
+      );
+    },
+  );
 
   // covers: REQ-CHAT-037
   group('REQ-CHAT-037: links, geo: URIs and email addresses in message text', () {
@@ -2186,18 +2693,25 @@ void main() {
       UrlLauncherPlatform.instance = fakeLauncher;
     });
 
-    testWidgets('a bare email address is one tappable token, not split into a false @mention', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'contact foo@example.com now')));
+    testWidgets(
+      'a bare email address is one tappable token, not split into a false @mention',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'contact foo@example.com now')),
+        );
 
-      // The whole address renders as a single token...
-      expect(find.text('foo@example.com'), findsOneWidget);
-      // ...and the old bug — matching only the domain part as an @mention,
-      // e.g. rendering a standalone "@example.com" token — is gone.
-      expect(find.text('@example.com'), findsNothing);
-    });
+        // The whole address renders as a single token...
+        expect(find.text('foo@example.com'), findsOneWidget);
+        // ...and the old bug — matching only the domain part as an @mention,
+        // e.g. rendering a standalone "@example.com" token — is gone.
+        expect(find.text('@example.com'), findsNothing);
+      },
+    );
 
     testWidgets('tapping a bare email address opens mailto:', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'contact foo@example.com now')));
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'contact foo@example.com now')),
+      );
       // A raw `tester.tap` pointer event on this inline WidgetSpan token
       // competes in the same gesture arena as the bubble's own ancestor
       // long-press/swipe-to-reply recognizers and is unreliable in the
@@ -2208,79 +2722,131 @@ void main() {
       // use to activate the same GestureDetector.onTap.
       final semantics = tester.ensureSemantics();
       final node = tester.getSemantics(find.text('foo@example.com'));
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.tap,
+      );
       await tester.pumpAndSettle();
       semantics.dispose();
 
       expect(fakeLauncher.launchCalls, ['mailto:foo@example.com']);
     });
 
-    testWidgets('a genuine @user:server mention is unaffected by the email fix', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'ping @alice:example.org please')));
+    testWidgets(
+      'a genuine @user:server mention is unaffected by the email fix',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'ping @alice:example.org please')),
+        );
 
-      expect(find.text('@alice:example.org'), findsOneWidget);
-    });
+        expect(find.text('@alice:example.org'), findsOneWidget);
+      },
+    );
 
-    testWidgets('a bare geo: URI in plain text is linkified and opens OpenStreetMap', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: 'meet me at geo:52.5,13.4 ok')));
+    testWidgets(
+      'a bare geo: URI in plain text is linkified and opens OpenStreetMap',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(event('1', body: 'meet me at geo:52.5,13.4 ok')),
+        );
 
-      expect(find.text('geo:52.5,13.4'), findsOneWidget);
+        expect(find.text('geo:52.5,13.4'), findsOneWidget);
 
-      final semantics = tester.ensureSemantics();
-      final node = tester.getSemantics(find.text('geo:52.5,13.4'));
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.tap);
-      await tester.pumpAndSettle();
-      semantics.dispose();
+        final semantics = tester.ensureSemantics();
+        final node = tester.getSemantics(find.text('geo:52.5,13.4'));
+        tester.binding.pipelineOwner.semanticsOwner!.performAction(
+          node.id,
+          SemanticsAction.tap,
+        );
+        await tester.pumpAndSettle();
+        semantics.dispose();
 
-      expect(fakeLauncher.launchCalls, [
-        'https://www.openstreetmap.org/?mlat=52.5&mlon=13.4#map=15/52.5/13.4',
-      ]);
-    });
+        expect(fakeLauncher.launchCalls, [
+          'https://www.openstreetmap.org/?mlat=52.5&mlon=13.4#map=15/52.5/13.4',
+        ]);
+      },
+    );
 
-    testWidgets('an http link next to an email address is not mangled by the @ character', (tester) async {
-      await tester.pumpWidget(bubbleOf(event(
-        '1',
-        body: 'mail bob@example.com or see https://example.org/x',
-      )));
+    testWidgets(
+      'an http link next to an email address is not mangled by the @ character',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              body: 'mail bob@example.com or see https://example.org/x',
+            ),
+          ),
+        );
 
-      expect(find.text('bob@example.com'), findsOneWidget);
-      expect(find.text('https://example.org/x'), findsOneWidget);
-    });
+        expect(find.text('bob@example.com'), findsOneWidget);
+        expect(find.text('https://example.org/x'), findsOneWidget);
+      },
+    );
   });
 
   // covers: REQ-MEDIA-024 C1
   // covers: REQ-MEDIA-035 C1
-  group('REQ-MEDIA-024/REQ-MEDIA-035: tapping a file/PDF attachment opens it directly, no save prompt', () {
-    late _FakeUrlLauncher fakeLauncher;
+  group(
+    'REQ-MEDIA-024/REQ-MEDIA-035: tapping a file/PDF attachment opens it directly, no save prompt',
+    () {
+      late _FakeUrlLauncher fakeLauncher;
 
-    setUp(() {
-      fakeLauncher = _FakeUrlLauncher();
-      UrlLauncherPlatform.instance = fakeLauncher;
-    });
+      setUp(() {
+        fakeLauncher = _FakeUrlLauncher();
+        UrlLauncherPlatform.instance = fakeLauncher;
+      });
 
-    testWidgets('tapping an m.file attachment launches its resolved URL directly, with no save-prompt dialog', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'report.pdf', msgType: 'm.file', content: {'url': 'https://example.invalid/report.pdf'}),
-      ));
+      testWidgets(
+        'tapping an m.file attachment launches its resolved URL directly, with no save-prompt dialog',
+        (tester) async {
+          await tester.pumpWidget(
+            bubbleOf(
+              event(
+                '1',
+                body: 'report.pdf',
+                msgType: 'm.file',
+                content: {'url': 'https://example.invalid/report.pdf'},
+              ),
+            ),
+          );
 
-      final inkWell = tester.widget<InkWell>(
-        find.descendant(of: find.byTooltip('Open file'), matching: find.byType(InkWell)).first,
+          final inkWell = tester.widget<InkWell>(
+            find
+                .descendant(
+                  of: find.byTooltip('Open file'),
+                  matching: find.byType(InkWell),
+                )
+                .first,
+          );
+          expect(inkWell.onTap, isNotNull);
+          inkWell.onTap!();
+          await tester.pump();
+          await tester.pump();
+
+          // FC #2009: opens straight in the platform's default handler...
+          expect(
+            fakeLauncher.launchCalls,
+            ['https://example.invalid/report.pdf'],
+            reason:
+                'tapping the file must call launchUrl on the resolved URL directly',
+          );
+          // ...never through an intermediate "Save file?" dialog.
+          expect(
+            find.byType(AlertDialog),
+            findsNothing,
+            reason: 'no save-prompt dialog must appear before the file opens',
+          );
+          expect(
+            find.textContaining('Save'),
+            findsNothing,
+            reason:
+                'no save-prompt affordance must appear before the file opens',
+          );
+        },
       );
-      expect(inkWell.onTap, isNotNull);
-      inkWell.onTap!();
-      await tester.pump();
-      await tester.pump();
-
-      // FC #2009: opens straight in the platform's default handler...
-      expect(fakeLauncher.launchCalls, ['https://example.invalid/report.pdf'],
-          reason: 'tapping the file must call launchUrl on the resolved URL directly');
-      // ...never through an intermediate "Save file?" dialog.
-      expect(find.byType(AlertDialog), findsNothing,
-          reason: 'no save-prompt dialog must appear before the file opens');
-      expect(find.textContaining('Save'), findsNothing,
-          reason: 'no save-prompt affordance must appear before the file opens');
-    });
-  });
+    },
+  );
 
   // covers: REQ-CHAT-056 C1, C2
   // covers: REQ-MEDIA-001
@@ -2292,14 +2858,29 @@ void main() {
       await AppState().setBool('linkPreviews', false);
     });
 
-    testWidgets('two links each get their own distinct preview card', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org and https://b.example.org too'),
-        ogDataList: [
-          OGData(url: 'https://a.example.org', title: 'Title A', description: 'Desc A'),
-          OGData(url: 'https://b.example.org', title: 'Title B', description: 'Desc B'),
-        ],
-      ));
+    testWidgets('two links each get their own distinct preview card', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event(
+            '1',
+            body: 'see https://a.example.org and https://b.example.org too',
+          ),
+          ogDataList: [
+            OGData(
+              url: 'https://a.example.org',
+              title: 'Title A',
+              description: 'Desc A',
+            ),
+            OGData(
+              url: 'https://b.example.org',
+              title: 'Title B',
+              description: 'Desc B',
+            ),
+          ],
+        ),
+      );
 
       expect(find.text('Title A'), findsOneWidget);
       expect(find.text('Title B'), findsOneWidget);
@@ -2308,24 +2889,36 @@ void main() {
       expect(find.byType(BCUrlPreview), findsNWidgets(2));
     });
 
-    testWidgets('a link with no OG data yet shows no card for that link, without blocking the other', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org and https://b.example.org too'),
-        ogDataList: [
-          OGData(url: 'https://a.example.org', title: 'Title A'),
-          // b.example.org: no OGData yet (still loading/failed).
-        ],
-      ));
+    testWidgets(
+      'a link with no OG data yet shows no card for that link, without blocking the other',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '1',
+              body: 'see https://a.example.org and https://b.example.org too',
+            ),
+            ogDataList: [
+              OGData(url: 'https://a.example.org', title: 'Title A'),
+              // b.example.org: no OGData yet (still loading/failed).
+            ],
+          ),
+        );
 
-      expect(find.text('Title A'), findsOneWidget);
-      expect(find.byType(BCUrlPreview), findsOneWidget);
-    });
+        expect(find.text('Title A'), findsOneWidget);
+        expect(find.byType(BCUrlPreview), findsOneWidget);
+      },
+    );
 
-    testWidgets('a single link still gets exactly one card (no regression)', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org'),
-        ogDataList: [OGData(url: 'https://a.example.org', title: 'Title A')],
-      ));
+    testWidgets('a single link still gets exactly one card (no regression)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event('1', body: 'see https://a.example.org'),
+          ogDataList: [OGData(url: 'https://a.example.org', title: 'Title A')],
+        ),
+      );
 
       expect(find.byType(BCUrlPreview), findsOneWidget);
     });
@@ -2339,20 +2932,24 @@ void main() {
   // has to do its own fetch for that one URL, or the affordance is a lie.
   // covers: REQ-CHAT-056 C3, C4
   group('link previews off: the collapsed per-message hint', () {
-    testWidgets('a message with a link shows the hint, not a preview card', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org'),
-      ));
+    testWidgets('a message with a link shows the hint, not a preview card', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'see https://a.example.org')),
+      );
 
       expect(find.textContaining('Show preview'), findsOneWidget);
       expect(find.textContaining('a.example.org'), findsWidgets);
       expect(find.byType(BCUrlPreview), findsNothing);
     });
 
-    testWidgets('tapping the hint reveals a card for that one message', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org'),
-      ));
+    testWidgets('tapping the hint reveals a card for that one message', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'see https://a.example.org')),
+      );
 
       await tester.tap(find.textContaining('Show preview'));
       await tester.pumpAndSettle();
@@ -2365,27 +2962,38 @@ void main() {
       expect(find.text('Hide preview'), findsOneWidget);
     });
 
-    testWidgets('a card the timeline already had is shown as-is, without a refetch', (tester) async {
-      // The setting can be turned off while a previously-fetched card is
-      // still in ChatController.ogCache; that data is already local, so the
-      // reveal must use it instead of going back out to the network.
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org'),
-        ogDataList: [OGData(url: 'https://a.example.org', title: 'Cached Title')],
-      ));
+    testWidgets(
+      'a card the timeline already had is shown as-is, without a refetch',
+      (tester) async {
+        // The setting can be turned off while a previously-fetched card is
+        // still in ChatController.ogCache; that data is already local, so the
+        // reveal must use it instead of going back out to the network.
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: 'see https://a.example.org'),
+            ogDataList: [
+              OGData(url: 'https://a.example.org', title: 'Cached Title'),
+            ],
+          ),
+        );
 
-      await tester.tap(find.textContaining('Show preview'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Show preview'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Cached Title'), findsOneWidget);
-      expect(find.byType(BCUrlPreview), findsOneWidget);
-    });
+        expect(find.text('Cached Title'), findsOneWidget);
+        expect(find.byType(BCUrlPreview), findsOneWidget);
+      },
+    );
 
     testWidgets('hiding the preview again returns to the hint', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: 'see https://a.example.org'),
-        ogDataList: [OGData(url: 'https://a.example.org', title: 'Cached Title')],
-      ));
+      await tester.pumpWidget(
+        bubbleOf(
+          event('1', body: 'see https://a.example.org'),
+          ogDataList: [
+            OGData(url: 'https://a.example.org', title: 'Cached Title'),
+          ],
+        ),
+      );
 
       await tester.tap(find.textContaining('Show preview'));
       await tester.pumpAndSettle();
@@ -2398,67 +3006,88 @@ void main() {
   });
 
   // covers: REQ-CHAT-038
-  group('REQ-CHAT-038: long/Unicode sender names and DM bridge attribution', () {
-    testWidgets('a very long Unicode sender name renders in full, not ellipsized', (tester) async {
-      const longName = 'a_very_extremely_long_username_that_would_overflow_一二三四五六七八九十';
-      await tester.pumpWidget(bubbleOf(BCEvent(
-        '1',
-        senderId: '@$longName:example.org',
-        senderName: 'Alice',
-        body: 'hi',
-        messageType: 'm.text',
-        eventType: 'm.room.message',
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-      )));
+  group(
+    'REQ-CHAT-038: long/Unicode sender names and DM bridge attribution',
+    () {
+      testWidgets(
+        'a very long Unicode sender name renders in full, not ellipsized',
+        (tester) async {
+          const longName =
+              'a_very_extremely_long_username_that_would_overflow_一二三四五六七八九十';
+          await tester.pumpWidget(
+            bubbleOf(
+              BCEvent(
+                '1',
+                senderId: '@$longName:example.org',
+                senderName: 'Alice',
+                body: 'hi',
+                messageType: 'm.text',
+                eventType: 'm.room.message',
+                originServerTs: DateTime.now().millisecondsSinceEpoch,
+              ),
+            ),
+          );
 
-      // The full name is present as one uninterrupted Text widget, and
-      // that Text has no line cap that would let it collapse into "…".
-      final nameFinder = find.text(longName);
-      expect(nameFinder, findsOneWidget);
-      final nameWidget = tester.widget<Text>(nameFinder);
-      expect(nameWidget.maxLines, isNull);
-      expect(nameWidget.overflow, isNot(TextOverflow.ellipsis));
-    });
-
-    testWidgets('a bridged sender is attributed with "via <bridge>" in a group room', (tester) async {
-      await tester.pumpWidget(bubbleOf(BCEvent(
-        '1',
-        senderId: '@_telegram_12345:example.org',
-        senderName: 'Bridged User',
-        body: 'hi from telegram',
-        messageType: 'm.text',
-        eventType: 'm.room.message',
-        originServerTs: DateTime.now().millisecondsSinceEpoch,
-      ))); // isDirectRoom defaults to false in bubbleOf
-
-      expect(find.textContaining('via telegram'), findsOneWidget);
-    });
-
-    testWidgets('the same bridged sender is NOT attributed inside a direct chat', (tester) async {
-      final bubble = BCMessageBubble(
-        event: BCEvent(
-          '1',
-          senderId: '@_telegram_12345:example.org',
-          senderName: 'Bridged User',
-          body: 'hi from telegram',
-          messageType: 'm.text',
-          eventType: 'm.room.message',
-          originServerTs: DateTime.now().millisecondsSinceEpoch,
-        ),
-        roomId: '!room:example.org',
-        outgoing: false,
-        isDirectRoom: true,
-        reactions: const [],
-        resolveMxc: (s) => s,
-        autoLoadImage: false,
-        onReact: (_) {},
-        onDelete: () {},
+          // The full name is present as one uninterrupted Text widget, and
+          // that Text has no line cap that would let it collapse into "…".
+          final nameFinder = find.text(longName);
+          expect(nameFinder, findsOneWidget);
+          final nameWidget = tester.widget<Text>(nameFinder);
+          expect(nameWidget.maxLines, isNull);
+          expect(nameWidget.overflow, isNot(TextOverflow.ellipsis));
+        },
       );
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: bubble)));
 
-      expect(find.textContaining('via telegram'), findsNothing);
-    });
-  });
+      testWidgets(
+        'a bridged sender is attributed with "via <bridge>" in a group room',
+        (tester) async {
+          await tester.pumpWidget(
+            bubbleOf(
+              BCEvent(
+                '1',
+                senderId: '@_telegram_12345:example.org',
+                senderName: 'Bridged User',
+                body: 'hi from telegram',
+                messageType: 'm.text',
+                eventType: 'm.room.message',
+                originServerTs: DateTime.now().millisecondsSinceEpoch,
+              ),
+            ),
+          ); // isDirectRoom defaults to false in bubbleOf
+
+          expect(find.textContaining('via telegram'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'the same bridged sender is NOT attributed inside a direct chat',
+        (tester) async {
+          final bubble = BCMessageBubble(
+            event: BCEvent(
+              '1',
+              senderId: '@_telegram_12345:example.org',
+              senderName: 'Bridged User',
+              body: 'hi from telegram',
+              messageType: 'm.text',
+              eventType: 'm.room.message',
+              originServerTs: DateTime.now().millisecondsSinceEpoch,
+            ),
+            roomId: '!room:example.org',
+            outgoing: false,
+            isDirectRoom: true,
+            reactions: const [],
+            resolveMxc: (s) => s,
+            autoLoadImage: false,
+            onReact: (_) {},
+            onDelete: () {},
+          );
+          await tester.pumpWidget(MaterialApp(home: Scaffold(body: bubble)));
+
+          expect(find.textContaining('via telegram'), findsNothing);
+        },
+      );
+    },
+  );
 
   // covers: REQ-CHAT-040
   group('REQ-CHAT-040: HEIC image decode-failure messaging', () {
@@ -2466,50 +3095,71 @@ void main() {
     // resolution fails immediately with no real network access needed,
     // reliably driving Image.network's errorBuilder without flakiness.
     testWidgets('a HEIC image that fails to decode shows a specific '
-        '"not supported on this device" message, not a generic retry prompt',
-        (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event(
-          'img-heic',
-          msgType: 'm.image',
-          content: const {'info': {'mimetype': 'image/heic'}},
+        '"not supported on this device" message, not a generic retry prompt', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event(
+            'img-heic',
+            msgType: 'm.image',
+            content: const {
+              'info': {'mimetype': 'image/heic'},
+            },
+          ),
+          isImage: true,
+          imageUrl: 'https://example.invalid/photo.heic',
+          autoLoadImage: true,
         ),
-        isImage: true,
-        imageUrl: 'https://example.invalid/photo.heic',
-        autoLoadImage: true,
-      ));
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('HEIC photo not supported'), findsOneWidget);
       expect(find.text("This device can't decode HEIC images"), findsOneWidget);
-      expect(find.text('Tap to retry'), findsNothing,
-          reason: 'retrying can never fix a missing codec, so this message must not appear');
+      expect(
+        find.text('Tap to retry'),
+        findsNothing,
+        reason:
+            'retrying can never fix a missing codec, so this message must not appear',
+      );
 
       // The retry affordance itself must be disabled, not just relabeled.
       final inkWell = tester.widget<InkWell>(
-        find.ancestor(of: find.text('HEIC photo not supported'), matching: find.byType(InkWell)).first,
+        find
+            .ancestor(
+              of: find.text('HEIC photo not supported'),
+              matching: find.byType(InkWell),
+            )
+            .first,
       );
       expect(inkWell.onTap, isNull);
     });
 
     // covers: REQ-PLAT-023 C1
-    testWidgets('a JPEG that fails to load keeps the original generic retry message', (tester) async {
-      await tester.pumpWidget(bubbleOf(
-        event(
-          'img-jpeg',
-          msgType: 'm.image',
-          content: const {'info': {'mimetype': 'image/jpeg'}},
-        ),
-        isImage: true,
-        imageUrl: 'https://example.invalid/photo.jpg',
-        autoLoadImage: true,
-      ));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'a JPEG that fails to load keeps the original generic retry message',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              'img-jpeg',
+              msgType: 'm.image',
+              content: const {
+                'info': {'mimetype': 'image/jpeg'},
+              },
+            ),
+            isImage: true,
+            imageUrl: 'https://example.invalid/photo.jpg',
+            autoLoadImage: true,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Image failed to load'), findsOneWidget);
-      expect(find.text('Tap to retry'), findsOneWidget);
-      expect(find.text('HEIC photo not supported'), findsNothing);
-    });
+        expect(find.text('Image failed to load'), findsOneWidget);
+        expect(find.text('Tap to retry'), findsOneWidget);
+        expect(find.text('HEIC photo not supported'), findsNothing);
+      },
+    );
   });
 
   // covers: REQ-CHAT-048
@@ -2548,8 +3198,13 @@ void main() {
     );
 
     testWidgets('expanding a long message, scrolling it far off-screen, and '
-        'back keeps it expanded instead of silently re-collapsing', (tester) async {
-      final longBody = List.generate(20, (i) => 'Line number $i of a long message').join('\n');
+        'back keeps it expanded instead of silently re-collapsing', (
+      tester,
+    ) async {
+      final longBody = List.generate(
+        20,
+        (i) => 'Line number $i of a long message',
+      ).join('\n');
       final events = [
         event('long-msg', body: longBody),
         for (var i = 0; i < 30; i++) event('filler-$i', body: 'filler $i'),
@@ -2566,25 +3221,38 @@ void main() {
       // flutter_test harness, so a plain tester.tap() never actually
       // invokes the button's callback here.
       expect(find.text('Show more'), findsOneWidget);
-      tester.widget<TextButton>(find.widgetWithText(TextButton, 'Show more')).onPressed!();
+      tester
+          .widget<TextButton>(find.widgetWithText(TextButton, 'Show more'))
+          .onPressed!();
       await tester.pump();
-      expect(find.text('Show less'), findsOneWidget,
-          reason: 'tapping "Show more" must expand the message');
+      expect(
+        find.text('Show less'),
+        findsOneWidget,
+        reason: 'tapping "Show more" must expand the message',
+      );
 
       // Scroll far enough that the long message (the first item) is well
       // outside the viewport, with cacheExtent 0 disposing its Element.
       await tester.drag(find.byType(ListView), const Offset(0, -3000));
       await tester.pumpAndSettle();
-      expect(find.text('Show less'), findsNothing,
-          reason: 'sanity check: the expanded message really did scroll off-screen');
+      expect(
+        find.text('Show less'),
+        findsNothing,
+        reason:
+            'sanity check: the expanded message really did scroll off-screen',
+      );
 
       // Scroll back to the top.
       await tester.drag(find.byType(ListView), const Offset(0, 3000));
       await tester.pumpAndSettle();
 
-      expect(find.text('Show less'), findsOneWidget,
-          reason: 'the expanded state must survive scrolling off-screen and back, '
-              'not reset to "Show more"');
+      expect(
+        find.text('Show less'),
+        findsOneWidget,
+        reason:
+            'the expanded state must survive scrolling off-screen and back, '
+            'not reset to "Show more"',
+      );
     });
   });
 
@@ -2604,14 +3272,18 @@ void main() {
       await AppState().setNickname('@alice:example.org', null);
     });
 
-    testWidgets('no nickname set: header still shows the stable localpart', (tester) async {
+    testWidgets('no nickname set: header still shows the stable localpart', (
+      tester,
+    ) async {
       await tester.pumpWidget(bubbleOf(event('1')));
       await tester.pump();
 
       expect(find.text('alice'), findsOneWidget);
     });
 
-    testWidgets('a nickname set for the sender replaces the localpart header', (tester) async {
+    testWidgets('a nickname set for the sender replaces the localpart header', (
+      tester,
+    ) async {
       await AppState().setNickname('@alice:example.org', 'Ally');
 
       await tester.pumpWidget(bubbleOf(event('1')));
@@ -2621,16 +3293,19 @@ void main() {
       expect(find.text('alice'), findsNothing);
     });
 
-    testWidgets('a nickname for a DIFFERENT user does not affect this sender\'s header', (tester) async {
-      await AppState().setNickname('@bob:example.org', 'Bobby');
-      addTearDown(() => AppState().setNickname('@bob:example.org', null));
+    testWidgets(
+      'a nickname for a DIFFERENT user does not affect this sender\'s header',
+      (tester) async {
+        await AppState().setNickname('@bob:example.org', 'Bobby');
+        addTearDown(() => AppState().setNickname('@bob:example.org', null));
 
-      await tester.pumpWidget(bubbleOf(event('1')));
-      await tester.pump();
+        await tester.pumpWidget(bubbleOf(event('1')));
+        await tester.pump();
 
-      expect(find.text('alice'), findsOneWidget);
-      expect(find.text('Bobby'), findsNothing);
-    });
+        expect(find.text('alice'), findsOneWidget);
+        expect(find.text('Bobby'), findsNothing);
+      },
+    );
   });
 
   // REQ-CHAT-046/REQ-MISC-006 (MSC3489 live location beacon): unlike every
@@ -2643,209 +3318,335 @@ void main() {
   // covers: REQ-CHAT-046
   // covers: REQ-MISC-006
   group('REQ-CHAT-046/REQ-MISC-006: live location beacon rendering', () {
-    testWidgets('an active (live, not expired) beacon_info shows it is live, with its end time', (tester) async {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final e = BCEvent('beacon1',
-        senderId: '@alice:example.org', senderName: 'Alice',
-        eventType: 'org.matrix.msc3672.beacon_info', originServerTs: now,
-        content: {'live': true, 'org.matrix.msc3488.ts': now, 'timeout': 900000});
+    testWidgets(
+      'an active (live, not expired) beacon_info shows it is live, with its end time',
+      (tester) async {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final e = BCEvent(
+          'beacon1',
+          senderId: '@alice:example.org',
+          senderName: 'Alice',
+          eventType: 'org.matrix.msc3672.beacon_info',
+          originServerTs: now,
+          content: {
+            'live': true,
+            'org.matrix.msc3488.ts': now,
+            'timeout': 900000,
+          },
+        );
 
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
 
-      expect(find.textContaining('is sharing their live location'), findsOneWidget);
-    });
+        expect(
+          find.textContaining('is sharing their live location'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('a beacon_info with live:false shows the share as stopped, not as a stale pin', (tester) async {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final e = BCEvent('beacon2',
-        senderId: '@alice:example.org', senderName: 'Alice',
-        eventType: 'org.matrix.msc3672.beacon_info', originServerTs: now,
-        content: {'live': false, 'org.matrix.msc3488.ts': now, 'timeout': 900000});
+    testWidgets(
+      'a beacon_info with live:false shows the share as stopped, not as a stale pin',
+      (tester) async {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final e = BCEvent(
+          'beacon2',
+          senderId: '@alice:example.org',
+          senderName: 'Alice',
+          eventType: 'org.matrix.msc3672.beacon_info',
+          originServerTs: now,
+          content: {
+            'live': false,
+            'org.matrix.msc3488.ts': now,
+            'timeout': 900000,
+          },
+        );
 
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
 
-      expect(find.text('Alice stopped sharing their live location'), findsOneWidget);
-    });
+        expect(
+          find.text('Alice stopped sharing their live location'),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('a beacon_info whose timeout has already elapsed reads as ended, even though live is still true', (tester) async {
-      // MSC3489's own liveness rule (`live && ts + timeout > now`, mirrored
-      // by _BeaconInfoContent._isLive): a beacon whose sender's app died
-      // before it could send an explicit stop should still read as over
-      // once its announced duration has passed, not stay "live" forever.
-      final past = DateTime.now().subtract(const Duration(hours: 2)).millisecondsSinceEpoch;
-      final e = BCEvent('beacon3',
-        senderId: '@alice:example.org', senderName: 'Alice',
-        eventType: 'org.matrix.msc3672.beacon_info', originServerTs: past,
-        content: {'live': true, 'org.matrix.msc3488.ts': past, 'timeout': 900000}); // 15-min timeout, 2h old
+    testWidgets(
+      'a beacon_info whose timeout has already elapsed reads as ended, even though live is still true',
+      (tester) async {
+        // MSC3489's own liveness rule (`live && ts + timeout > now`, mirrored
+        // by _BeaconInfoContent._isLive): a beacon whose sender's app died
+        // before it could send an explicit stop should still read as over
+        // once its announced duration has passed, not stay "live" forever.
+        final past = DateTime.now()
+            .subtract(const Duration(hours: 2))
+            .millisecondsSinceEpoch;
+        final e = BCEvent(
+          'beacon3',
+          senderId: '@alice:example.org',
+          senderName: 'Alice',
+          eventType: 'org.matrix.msc3672.beacon_info',
+          originServerTs: past,
+          content: {
+            'live': true,
+            'org.matrix.msc3488.ts': past,
+            'timeout': 900000,
+          },
+        ); // 15-min timeout, 2h old
 
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
 
-      expect(find.textContaining('share has ended'), findsOneWidget);
-    });
+        expect(find.textContaining('share has ended'), findsOneWidget);
+      },
+    );
 
-    testWidgets('an m.beacon position update renders the location with a LIVE tag, not as a plain static pin', (tester) async {
-      final e = BCEvent('beacon_update1',
-        senderId: '@alice:example.org', senderName: 'Alice',
-        eventType: 'org.matrix.msc3672.beacon', originServerTs: DateTime.now().millisecondsSinceEpoch,
-        // ruma's LocationContent serializes the geo URI as `uri`, not
-        // `geo_uri` (that's the top-level m.location msgtype's own field
-        // name — a real, live-E2E-caught mixup, see message_bubble.dart's
-        // comment on this exact line).
-        content: {'org.matrix.msc3488.location': {'uri': 'geo:51.5,-0.12'}});
+    testWidgets(
+      'an m.beacon position update renders the location with a LIVE tag, not as a plain static pin',
+      (tester) async {
+        final e = BCEvent(
+          'beacon_update1',
+          senderId: '@alice:example.org',
+          senderName: 'Alice',
+          eventType: 'org.matrix.msc3672.beacon',
+          originServerTs: DateTime.now().millisecondsSinceEpoch,
+          // ruma's LocationContent serializes the geo URI as `uri`, not
+          // `geo_uri` (that's the top-level m.location msgtype's own field
+          // name — a real, live-E2E-caught mixup, see message_bubble.dart's
+          // comment on this exact line).
+          content: {
+            'org.matrix.msc3488.location': {'uri': 'geo:51.5,-0.12'},
+          },
+        );
 
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
 
-      expect(find.text('LIVE LOCATION'), findsOneWidget);
-      expect(find.textContaining('51.5'), findsOneWidget); // reuses _LocationContent's own OSM-link label
-    });
+        expect(find.text('LIVE LOCATION'), findsOneWidget);
+        expect(
+          find.textContaining('51.5'),
+          findsOneWidget,
+        ); // reuses _LocationContent's own OSM-link label
+      },
+    );
 
-    testWidgets('the eventually-stable m.beacon_info alias renders the same as the unstable wire type', (tester) async {
-      final now = DateTime.now().millisecondsSinceEpoch;
-      final e = BCEvent('beacon4',
-        senderId: '@alice:example.org', senderName: 'Alice',
-        eventType: 'm.beacon_info', originServerTs: now,
-        content: {'live': true, 'org.matrix.msc3488.ts': now, 'timeout': 900000});
+    testWidgets(
+      'the eventually-stable m.beacon_info alias renders the same as the unstable wire type',
+      (tester) async {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final e = BCEvent(
+          'beacon4',
+          senderId: '@alice:example.org',
+          senderName: 'Alice',
+          eventType: 'm.beacon_info',
+          originServerTs: now,
+          content: {
+            'live': true,
+            'org.matrix.msc3488.ts': now,
+            'timeout': 900000,
+          },
+        );
 
-      await tester.pumpWidget(bubbleOf(e));
-      await tester.pump();
+        await tester.pumpWidget(bubbleOf(e));
+        await tester.pump();
 
-      expect(find.textContaining('is sharing their live location'), findsOneWidget);
-    });
+        expect(
+          find.textContaining('is sharing their live location'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 
   // covers: REQ-MEDIA-021
-  testWidgets('auto-load disabled: image shows "Tap to load image" placeholder', (tester) async {
-    await tester.pumpWidget(bubbleOf(
-      event('1', body: ''),
-      isImage: true,
-      imageUrl: 'https://example.com/photo.jpg',
-      autoLoadImage: false,
-    ));
-    // REQ-MEDIA-021: images do NOT auto-load when setting is off
-    expect(find.text('Tap to load image'), findsOneWidget,
-        reason: 'with auto-load disabled, image must show tap-to-load placeholder');
-  });
+  testWidgets(
+    'auto-load disabled: image shows "Tap to load image" placeholder',
+    (tester) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event('1', body: ''),
+          isImage: true,
+          imageUrl: 'https://example.com/photo.jpg',
+          autoLoadImage: false,
+        ),
+      );
+      // REQ-MEDIA-021: images do NOT auto-load when setting is off
+      expect(
+        find.text('Tap to load image'),
+        findsOneWidget,
+        reason:
+            'with auto-load disabled, image must show tap-to-load placeholder',
+      );
+    },
+  );
 
   // covers: REQ-MEDIA-008 C1
-  testWidgets('desktop width: a loaded image expands to fill the bubble width, not a fixed thumbnail size', (tester) async {
-    // REQ-MEDIA-008: "the image expands to the full chat width, not
-    // constrained to a small thumbnail size." message_bubble.dart passes
-    // BCMediaImage(width: double.infinity) for image bubbles so the Image
-    // fills whatever width _constrainedBubble()/the outer 0.75*screenWidth
-    // Container gives it, instead of a fixed small size — verified here by
-    // checking the actual property BCMediaImage is built with, and that the
-    // rendered box really does grow when the available width grows (a
-    // regression back to a fixed maxWidth like the old 480 ConstrainedBox
-    // would keep the rendered width the same at both surface sizes).
-    Future<Size> renderedSizeAt(double surfaceWidth) async {
-      await tester.binding.setSurfaceSize(Size(surfaceWidth, 1200));
-      await tester.pumpWidget(bubbleOf(
-        event('1', body: ''),
-        isImage: true,
-        imageUrl: 'https://example.invalid/photo.jpg',
-        autoLoadImage: true,
-      ));
+  testWidgets(
+    'desktop width: a loaded image expands to fill the bubble width, not a fixed thumbnail size',
+    (tester) async {
+      // REQ-MEDIA-008: "the image expands to the full chat width, not
+      // constrained to a small thumbnail size." message_bubble.dart passes
+      // BCMediaImage(width: double.infinity) for image bubbles so the Image
+      // fills whatever width _constrainedBubble()/the outer 0.75*screenWidth
+      // Container gives it, instead of a fixed small size — verified here by
+      // checking the actual property BCMediaImage is built with, and that the
+      // rendered box really does grow when the available width grows (a
+      // regression back to a fixed maxWidth like the old 480 ConstrainedBox
+      // would keep the rendered width the same at both surface sizes).
+      Future<Size> renderedSizeAt(double surfaceWidth) async {
+        await tester.binding.setSurfaceSize(Size(surfaceWidth, 1200));
+        await tester.pumpWidget(
+          bubbleOf(
+            event('1', body: ''),
+            isImage: true,
+            imageUrl: 'https://example.invalid/photo.jpg',
+            autoLoadImage: true,
+          ),
+        );
+        await tester.pump();
+
+        final mediaImage = tester.widget<BCMediaImage>(
+          find.byType(BCMediaImage),
+        );
+        expect(
+          mediaImage.width,
+          double.infinity,
+          reason:
+              'the loaded image must be told to fill its available width, '
+              'not sized to a fixed thumbnail',
+        );
+
+        return tester.getSize(find.byType(BCMediaImage));
+      }
+
+      final narrow = await renderedSizeAt(500);
+      final wide = await renderedSizeAt(1400);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      expect(
+        wide.width,
+        greaterThan(narrow.width),
+        reason:
+            'the rendered image must grow with the available chat width, '
+            'not stay pinned to a fixed thumbnail size',
+      );
+    },
+  );
+
+  // covers: REQ-MEDIA-006 C1
+  testWidgets(
+    'once decoded, the image loadingBuilder keeps the same child instead of swapping in a placeholder',
+    (tester) async {
+      // REQ-MEDIA-006: "images appear without flashing or flickering" while
+      // scrolling. The actual mechanism (message_bubble.dart's loadingBuilder
+      // passed to BCMediaImage) is: once `progress == null` (decode done),
+      // return the already-built `child` unchanged; only while genuinely
+      // loading does it swap in the static placeholder Container. Calling the
+      // real closure directly (rather than trying to fake real network decode
+      // progress under flutter_test) proves that specific branch — if it
+      // regressed to always returning a fresh placeholder, every already-
+      // decoded image would flash back to a blank box on every rebuild
+      // (e.g. every scroll-triggered relayout), which is exactly the
+      // flicker this requirement is about.
+      await tester.pumpWidget(
+        bubbleOf(
+          event('1', body: ''),
+          isImage: true,
+          imageUrl: 'https://example.invalid/photo.jpg',
+          autoLoadImage: true,
+        ),
+      );
       await tester.pump();
 
       final mediaImage = tester.widget<BCMediaImage>(find.byType(BCMediaImage));
-      expect(mediaImage.width, double.infinity,
-          reason: 'the loaded image must be told to fill its available width, '
-              'not sized to a fixed thumbnail');
+      expect(mediaImage.loadingBuilder, isNotNull);
+      final context = tester.element(find.byType(BCMediaImage));
+      const decodedChild = SizedBox(key: ValueKey('decoded-child'));
 
-      return tester.getSize(find.byType(BCMediaImage));
-    }
-
-    final narrow = await renderedSizeAt(500);
-    final wide = await renderedSizeAt(1400);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-
-    expect(wide.width, greaterThan(narrow.width),
-        reason: 'the rendered image must grow with the available chat width, '
-            'not stay pinned to a fixed thumbnail size');
-  });
-
-  // covers: REQ-MEDIA-006 C1
-  testWidgets('once decoded, the image loadingBuilder keeps the same child instead of swapping in a placeholder', (tester) async {
-    // REQ-MEDIA-006: "images appear without flashing or flickering" while
-    // scrolling. The actual mechanism (message_bubble.dart's loadingBuilder
-    // passed to BCMediaImage) is: once `progress == null` (decode done),
-    // return the already-built `child` unchanged; only while genuinely
-    // loading does it swap in the static placeholder Container. Calling the
-    // real closure directly (rather than trying to fake real network decode
-    // progress under flutter_test) proves that specific branch — if it
-    // regressed to always returning a fresh placeholder, every already-
-    // decoded image would flash back to a blank box on every rebuild
-    // (e.g. every scroll-triggered relayout), which is exactly the
-    // flicker this requirement is about.
-    await tester.pumpWidget(bubbleOf(
-      event('1', body: ''),
-      isImage: true,
-      imageUrl: 'https://example.invalid/photo.jpg',
-      autoLoadImage: true,
-    ));
-    await tester.pump();
-
-    final mediaImage = tester.widget<BCMediaImage>(find.byType(BCMediaImage));
-    expect(mediaImage.loadingBuilder, isNotNull);
-    final context = tester.element(find.byType(BCMediaImage));
-    const decodedChild = SizedBox(key: ValueKey('decoded-child'));
-
-    final onceDecoded = mediaImage.loadingBuilder!(context, decodedChild, null);
-    expect(identical(onceDecoded, decodedChild), isTrue,
-        reason: 'once decode is complete (progress == null), the builder must '
+      final onceDecoded = mediaImage.loadingBuilder!(
+        context,
+        decodedChild,
+        null,
+      );
+      expect(
+        identical(onceDecoded, decodedChild),
+        isTrue,
+        reason:
+            'once decode is complete (progress == null), the builder must '
             'return the same already-built child, not a new placeholder — '
-            'otherwise every rebuild would flash the image away and back');
+            'otherwise every rebuild would flash the image away and back',
+      );
 
-    final stillLoading = mediaImage.loadingBuilder!(
-      context,
-      decodedChild,
-      const ImageChunkEvent(cumulativeBytesLoaded: 1, expectedTotalBytes: 2),
-    );
-    expect(identical(stillLoading, decodedChild), isFalse,
-        reason: 'while genuinely still loading, the builder must show its own '
-            'placeholder, not the (not yet real) child');
-  });
+      final stillLoading = mediaImage.loadingBuilder!(
+        context,
+        decodedChild,
+        const ImageChunkEvent(cumulativeBytesLoaded: 1, expectedTotalBytes: 2),
+      );
+      expect(
+        identical(stillLoading, decodedChild),
+        isFalse,
+        reason:
+            'while genuinely still loading, the builder must show its own '
+            'placeholder, not the (not yet real) child',
+      );
+    },
+  );
 
   // covers: REQ-CHAT-014
-  testWidgets('message font size setting is applied to rendered text', (tester) async {
+  testWidgets('message font size setting is applied to rendered text', (
+    tester,
+  ) async {
     // REQ-CHAT-014: "adjust message font size; verify text is larger or smaller"
     await AppState().setDouble('fontSize', 22.0);
     await tester.pumpWidget(bubbleOf(event('1', body: 'sized text')));
     final textWidget = tester.widget<Text>(find.text('sized text'));
-    expect(textWidget.style?.fontSize, 22.0,
-        reason: 'message text must use the fontSize from AppState');
+    expect(
+      textWidget.style?.fontSize,
+      22.0,
+      reason: 'message text must use the fontSize from AppState',
+    );
     await AppState().setDouble('fontSize', 11.0);
     await tester.pumpWidget(bubbleOf(event('2', body: 'small text')));
     final smallWidget = tester.widget<Text>(find.text('small text'));
-    expect(smallWidget.style?.fontSize, 11.0,
-        reason: 'changing fontSize must make text smaller');
+    expect(
+      smallWidget.style?.fontSize,
+      11.0,
+      reason: 'changing fontSize must make text smaller',
+    );
   });
 
   // covers: REQ-CHAT-032
-  testWidgets('options sheet closes and timeline remains visible', (tester) async {
+  testWidgets('options sheet closes and timeline remains visible', (
+    tester,
+  ) async {
     // REQ-CHAT-032: "Tap a message to open its options sheet.
     // Tap back/outside to close. Verify the sheet closes and the timeline
     // is visible again without errors."
     await tester.binding.setSurfaceSize(const Size(1200, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(bubbleOf(event('1', body: 'test message'), outgoing: true));
+    await tester.pumpWidget(
+      bubbleOf(event('1', body: 'test message'), outgoing: true),
+    );
     // Open the options sheet via long-press on the status text
     final semantics = tester.ensureSemantics();
     final node = tester.getSemantics(find.text('Delivered'));
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(node.id, SemanticsAction.longPress);
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      node.id,
+      SemanticsAction.longPress,
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester.takeException(); // pre-existing overflow
     semantics.dispose();
 
     // The sheet should be open — "Copy" option should be visible
-    expect(find.text('Copy'), findsOneWidget,
-        reason: 'options sheet must be open with Copy option visible');
+    expect(
+      find.text('Copy'),
+      findsOneWidget,
+      reason: 'options sheet must be open with Copy option visible',
+    );
 
     // Dismiss by Navigator.pop
     final nav = tester.firstState<NavigatorState>(find.byType(Navigator));
@@ -2853,10 +3654,16 @@ void main() {
     await tester.pumpAndSettle();
 
     // Sheet must be gone; original message must still be visible
-    expect(find.text('Copy'), findsNothing,
-        reason: 'options sheet must be dismissed');
-    expect(find.text('test message'), findsOneWidget,
-        reason: 'original message must remain visible after sheet closes');
+    expect(
+      find.text('Copy'),
+      findsNothing,
+      reason: 'options sheet must be dismissed',
+    );
+    expect(
+      find.text('test message'),
+      findsOneWidget,
+      reason: 'original message must remain visible after sheet closes',
+    );
   });
 
   // covers: REQ-MEDIA-028
@@ -2864,20 +3671,37 @@ void main() {
     // REQ-MEDIA-028: "Open an image in fullscreen, press back/close,
     // verify the chat timeline reappears."
     Widget routedBubble(BCEvent e) {
-      final router = GoRouter(routes: [
-        GoRoute(path: '/', builder: (_, __) => Scaffold(
-          body: BCMessageBubble(
-            event: e, roomId: '!room:example.org', outgoing: false,
-            reactions: const [], resolveMxc: (s) => s,
-            isImage: true, imageUrl: 'https://example.invalid/photo.jpg',
-            autoLoadImage: true, onReact: (_) {}, onDelete: () {},
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, __) => Scaffold(
+              body: BCMessageBubble(
+                event: e,
+                roomId: '!room:example.org',
+                outgoing: false,
+                reactions: const [],
+                resolveMxc: (s) => s,
+                isImage: true,
+                imageUrl: 'https://example.invalid/photo.jpg',
+                autoLoadImage: true,
+                onReact: (_) {},
+                onDelete: () {},
+              ),
+            ),
           ),
-        )),
-        GoRoute(path: '/bc/image', builder: (_, state) {
-          final extra = state.extra is Map ? state.extra! as Map : {};
-          return BCImagePreview(imageUrl: extra['url'] as String?, initialZoom: false);
-        }),
-      ]);
+          GoRoute(
+            path: '/bc/image',
+            builder: (_, state) {
+              final extra = state.extra is Map ? state.extra! as Map : {};
+              return BCImagePreview(
+                imageUrl: extra['url'] as String?,
+                initialZoom: false,
+              );
+            },
+          ),
+        ],
+      );
       return MaterialApp.router(routerConfig: router);
     }
 
@@ -2886,17 +3710,24 @@ void main() {
 
     // Tap to open fullscreen
     final inkWell = tester.widget<InkWell>(
-      find.descendant(
-        of: find.byTooltip('Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'),
-        matching: find.byType(InkWell),
-      ).first,
+      find
+          .descendant(
+            of: find.byTooltip(
+              'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image',
+            ),
+            matching: find.byType(InkWell),
+          )
+          .first,
     );
     inkWell.onTap!();
     await tester.pumpAndSettle();
 
     // Verify fullscreen is open
-    expect(find.byType(BCImagePreview), findsOneWidget,
-        reason: 'fullscreen viewer must be open');
+    expect(
+      find.byType(BCImagePreview),
+      findsOneWidget,
+      reason: 'fullscreen viewer must be open',
+    );
 
     // Press back
     final nav = tester.firstState<NavigatorState>(find.byType(Navigator));
@@ -2904,176 +3735,286 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify we're back to the chat timeline
-    expect(find.byType(BCImagePreview), findsNothing,
-        reason: 'fullscreen viewer must be closed');
-    expect(find.byType(BCMessageBubble), findsOneWidget,
-        reason: 'chat timeline (message bubble) must be visible again');
+    expect(
+      find.byType(BCImagePreview),
+      findsNothing,
+      reason: 'fullscreen viewer must be closed',
+    );
+    expect(
+      find.byType(BCMessageBubble),
+      findsOneWidget,
+      reason: 'chat timeline (message bubble) must be visible again',
+    );
   });
 
   // covers: REQ-THEME-027
   testWidgets('RTL message: text direction is rtl', (tester) async {
     await tester.pumpWidget(bubbleOf(event('1', body: 'مرحبا بالعالم')));
     final textWidget = tester.widget<Text>(find.text('مرحبا بالعالم'));
-    expect(textWidget.textDirection, TextDirection.rtl,
-        reason: 'Arabic text must render with RTL directionality');
+    expect(
+      textWidget.textDirection,
+      TextDirection.rtl,
+      reason: 'Arabic text must render with RTL directionality',
+    );
   });
 
   // covers: REQ-THEME-027
-  testWidgets('mixed RTL/LTR: both scripts render without artifacts', (tester) async {
+  testWidgets('mixed RTL/LTR: both scripts render without artifacts', (
+    tester,
+  ) async {
     await tester.pumpWidget(bubbleOf(event('2', body: 'hello مرحبا world')));
     // Both Latin and Arabic text must render in the same bubble
     expect(find.text('hello مرحبا world'), findsOneWidget);
     // No error widgets (red screen) means no rendering artifacts
-    expect(find.byType(ErrorWidget), findsNothing,
-        reason: 'mixed RTL/LTR must not cause rendering artifacts');
+    expect(
+      find.byType(ErrorWidget),
+      findsNothing,
+      reason: 'mixed RTL/LTR must not cause rendering artifacts',
+    );
   });
 
   // covers: REQ-EMOJI-008
-  testWidgets('multi-word reaction: full text appears, not truncated to first letter', (tester) async {
-    final reaction = BCEvent('r1',
+  testWidgets(
+    'multi-word reaction: full text appears, not truncated to first letter',
+    (tester) async {
+      final reaction = BCEvent(
+        'r1',
         senderId: '@bob:localhost',
         eventType: 'm.reaction',
-        content: {'m.relates_to': {'rel_type': 'm.annotation', 'event_id': '1', 'key': 'very nice'}});
-    await tester.pumpWidget(bubbleOf(
-      event('1', body: 'hello'),
-      reactions: [reaction],
-    ));
-    expect(find.text('very nice'), findsOneWidget,
-        reason: 'the full reaction text "very nice" must appear, not just "v"');
-  });
+        content: {
+          'm.relates_to': {
+            'rel_type': 'm.annotation',
+            'event_id': '1',
+            'key': 'very nice',
+          },
+        },
+      );
+      await tester.pumpWidget(
+        bubbleOf(event('1', body: 'hello'), reactions: [reaction]),
+      );
+      expect(
+        find.text('very nice'),
+        findsOneWidget,
+        reason: 'the full reaction text "very nice" must appear, not just "v"',
+      );
+    },
+  );
 
   // covers: REQ-CHAT-006
   // covers: REQ-CHAT-034
-  testWidgets('reply preview: quoted text visible in light mode', (tester) async {
+  testWidgets('reply preview: quoted text visible in light mode', (
+    tester,
+  ) async {
     final original = event('orig1', body: 'quoted text');
-    final reply = BCEvent('reply1',
-        senderId: '@alice:localhost',
-        body: 'my reply',
-        messageType: 'm.text',
-        content: {'m.relates_to': {'rel_type': 'm.thread', 'event_id': 'orig1', 'm.in_reply_to': {'event_id': 'orig1'}}});
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.light(),
-      home: Scaffold(
-        body: BCMessageBubble(
-          event: reply,
-          roomId: '!room:example.org',
-          outgoing: false,
-          reactions: const [],
-          resolveMxc: (s) => s,
-          lookupEvent: (id) => id == 'orig1' ? original : null,
-          onReact: (_) {},
-          onDelete: () {},
+    final reply = BCEvent(
+      'reply1',
+      senderId: '@alice:localhost',
+      body: 'my reply',
+      messageType: 'm.text',
+      content: {
+        'm.relates_to': {
+          'rel_type': 'm.thread',
+          'event_id': 'orig1',
+          'm.in_reply_to': {'event_id': 'orig1'},
+        },
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.light(),
+        home: Scaffold(
+          body: BCMessageBubble(
+            event: reply,
+            roomId: '!room:example.org',
+            outgoing: false,
+            reactions: const [],
+            resolveMxc: (s) => s,
+            lookupEvent: (id) => id == 'orig1' ? original : null,
+            onReact: (_) {},
+            onDelete: () {},
+          ),
         ),
       ),
-    ));
-    expect(find.textContaining('quoted text'), findsOneWidget,
-        reason: 'reply preview must be visible in light mode');
+    );
+    expect(
+      find.textContaining('quoted text'),
+      findsOneWidget,
+      reason: 'reply preview must be visible in light mode',
+    );
   });
 
   // covers: REQ-CHAT-006
   // covers: REQ-CHAT-034
-  testWidgets('reply preview: quoted text visible in dark mode', (tester) async {
+  testWidgets('reply preview: quoted text visible in dark mode', (
+    tester,
+  ) async {
     final original = event('orig2', body: 'dark quoted text');
-    final reply = BCEvent('reply2',
-        senderId: '@alice:localhost',
-        body: 'my reply',
-        messageType: 'm.text',
-        content: {'m.relates_to': {'rel_type': 'm.thread', 'event_id': 'orig2', 'm.in_reply_to': {'event_id': 'orig2'}}});
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
-      home: Scaffold(
-        body: BCMessageBubble(
-          event: reply,
-          roomId: '!room:example.org',
-          outgoing: false,
-          reactions: const [],
-          resolveMxc: (s) => s,
-          lookupEvent: (id) => id == 'orig2' ? original : null,
-          onReact: (_) {},
-          onDelete: () {},
+    final reply = BCEvent(
+      'reply2',
+      senderId: '@alice:localhost',
+      body: 'my reply',
+      messageType: 'm.text',
+      content: {
+        'm.relates_to': {
+          'rel_type': 'm.thread',
+          'event_id': 'orig2',
+          'm.in_reply_to': {'event_id': 'orig2'},
+        },
+      },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: Scaffold(
+          body: BCMessageBubble(
+            event: reply,
+            roomId: '!room:example.org',
+            outgoing: false,
+            reactions: const [],
+            resolveMxc: (s) => s,
+            lookupEvent: (id) => id == 'orig2' ? original : null,
+            onReact: (_) {},
+            onDelete: () {},
+          ),
         ),
       ),
-    ));
-    expect(find.textContaining('dark quoted text'), findsOneWidget,
-        reason: 'reply preview must be visible in dark mode');
+    );
+    expect(
+      find.textContaining('dark quoted text'),
+      findsOneWidget,
+      reason: 'reply preview must be visible in dark mode',
+    );
   });
 
   // covers: REQ-MEDIA-002
   group('REQ-MEDIA-002: audio message renders play controls', () {
-    testWidgets('an m.audio message renders the _AudioMessagePlayer widget', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1',
-        msgType: 'm.audio',
-        body: 'voice message',
-        content: {'url': 'mxc://example.org/voice.opus'},
-      )));
+    testWidgets('an m.audio message renders the _AudioMessagePlayer widget', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        bubbleOf(
+          event(
+            '1',
+            msgType: 'm.audio',
+            body: 'voice message',
+            content: {'url': 'mxc://example.org/voice.opus'},
+          ),
+        ),
+      );
       await tester.pump();
       // The audio player renders a Row containing play/pause, skip, mute,
       // loop, speed, and progress widgets. Before audio loads, _ready is
       // false so a CircularProgressIndicator shows instead of the play
       // icon. The key assertion is that the player widget mounted at all.
-      final bubble = tester.widget<BCMessageBubble>(find.byType(BCMessageBubble));
+      final bubble = tester.widget<BCMessageBubble>(
+        find.byType(BCMessageBubble),
+      );
       expect(bubble.event.messageType, 'm.audio');
       // The player always renders a Tooltip with 'Voice message'.
       expect(find.textContaining('Voice message'), findsWidgets);
     });
 
-    testWidgets('an m.audio message with encrypted file also mounts the player', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('2',
-        msgType: 'm.audio',
-        body: 'encrypted voice',
-        content: {
-          'file': {'url': 'mxc://e/file', 'key': 'k', 'hashes': {}, 'iv': 'aa', 'v': 'v1'},
-        },
-      )));
-      await tester.pump();
-      final bubble = tester.widget<BCMessageBubble>(find.byType(BCMessageBubble));
-      expect(bubble.event.messageType, 'm.audio');
-    });
+    testWidgets(
+      'an m.audio message with encrypted file also mounts the player',
+      (tester) async {
+        await tester.pumpWidget(
+          bubbleOf(
+            event(
+              '2',
+              msgType: 'm.audio',
+              body: 'encrypted voice',
+              content: {
+                'file': {
+                  'url': 'mxc://e/file',
+                  'key': 'k',
+                  'hashes': {},
+                  'iv': 'aa',
+                  'v': 'v1',
+                },
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        final bubble = tester.widget<BCMessageBubble>(
+          find.byType(BCMessageBubble),
+        );
+        expect(bubble.event.messageType, 'm.audio');
+      },
+    );
   });
 
   // covers: REQ-EMOJI-007
-  group('REQ-EMOJI-007: emoji-only messages render as large text, not image', () {
-    testWidgets('emoji-only body renders as SelectableText with 28px font', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('1', body: '🎉😀🔥')));
-      final selectText = tester.widget<SelectableText>(
-        find.descendant(of: find.byType(BCMessageBubble), matching: find.byType(SelectableText)).first,
-      );
-      expect(selectText.style?.fontSize, 28,
-          reason: 'emoji-only messages must use the sticker-like large font');
-    });
+  group(
+    'REQ-EMOJI-007: emoji-only messages render as large text, not image',
+    () {
+      testWidgets('emoji-only body renders as SelectableText with 28px font', (
+        tester,
+      ) async {
+        await tester.pumpWidget(bubbleOf(event('1', body: '🎉😀🔥')));
+        final selectText = tester.widget<SelectableText>(
+          find
+              .descendant(
+                of: find.byType(BCMessageBubble),
+                matching: find.byType(SelectableText),
+              )
+              .first,
+        );
+        expect(
+          selectText.style?.fontSize,
+          28,
+          reason: 'emoji-only messages must use the sticker-like large font',
+        );
+      });
 
-    testWidgets('mixed text+emoji body renders at normal font size, not 28px', (tester) async {
-      await tester.pumpWidget(bubbleOf(event('2', body: 'hello 🎉')));
-      final selectTexts = tester.widgetList<SelectableText>(
-        find.descendant(of: find.byType(BCMessageBubble), matching: find.byType(SelectableText)),
+      testWidgets(
+        'mixed text+emoji body renders at normal font size, not 28px',
+        (tester) async {
+          await tester.pumpWidget(bubbleOf(event('2', body: 'hello 🎉')));
+          final selectTexts = tester.widgetList<SelectableText>(
+            find.descendant(
+              of: find.byType(BCMessageBubble),
+              matching: find.byType(SelectableText),
+            ),
+          );
+          for (final st in selectTexts) {
+            if (st.data?.contains('hello') == true) {
+              expect(
+                st.style?.fontSize,
+                isNot(28),
+                reason:
+                    'mixed text+emoji must NOT use the emoji-only 28px size',
+              );
+            }
+          }
+        },
       );
-      for (final st in selectTexts) {
-        if (st.data?.contains('hello') == true) {
-          expect(st.style?.fontSize, isNot(28),
-              reason: 'mixed text+emoji must NOT use the emoji-only 28px size');
-        }
-      }
-    });
-  });
+    },
+  );
 
   group('an image event with no source at all', () {
     // m.image whose body is a filename, carrying neither content.url nor
     // content.file. Before the placeholder branch, this fell through to the text
     // branch and rendered "photo.png" as if that were the message.
     BCEvent sourcelessImage() => event(
-          'img-no-source',
-          body: 'photo.png',
-          msgType: 'm.image',
-          content: <String, dynamic>{'info': <String, dynamic>{'size': 4096}},
-        );
+      'img-no-source',
+      body: 'photo.png',
+      msgType: 'm.image',
+      content: <String, dynamic>{
+        'info': <String, dynamic>{'size': 4096},
+      },
+    );
 
     testWidgets('renders an unavailable placeholder instead of the filename as '
         'message text', (tester) async {
       await tester.pumpWidget(bubbleOf(sourcelessImage(), isImage: true));
       await tester.pump();
 
-      expect(find.text('Image unavailable'), findsOneWidget,
-          reason: 'an image with no url and no file must say so on screen');
+      expect(
+        find.text('Image unavailable'),
+        findsOneWidget,
+        reason: 'an image with no url and no file must say so on screen',
+      );
 
       // The body IS the filename for an image, and printing it is the defect.
       // Asserted on the message text specifically rather than "the string is
@@ -3087,12 +4028,16 @@ void main() {
             ),
           )
           .where((t) => t.data?.contains('photo.png') == true);
-      expect(bodyAsText, isEmpty,
-          reason: 'the filename must not be rendered as the message body');
+      expect(
+        bodyAsText,
+        isEmpty,
+        reason: 'the filename must not be rendered as the message body',
+      );
     });
 
-    testWidgets('the placeholder names itself to a screen reader as an image',
-        (tester) async {
+    testWidgets('the placeholder names itself to a screen reader as an image', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(bubbleOf(sourcelessImage(), isImage: true));
       await tester.pump();
@@ -3104,7 +4049,8 @@ void main() {
       expect(
         find.bySemanticsLabel(RegExp('Image unavailable')),
         findsWidgets,
-        reason: 'a row that replaces a picture must say what it is, not read as '
+        reason:
+            'a row that replaces a picture must say what it is, not read as '
             'an unlabelled gap where the picture was',
       );
       handle.dispose();
@@ -3121,7 +4067,9 @@ void main() {
     // with it -- chat_header_declutter_test.dart and
     // chat_selection_title_overflow_test.dart -- rather than from inside a bubble,
     // which has no header to show.
-    testWidgets('long press offers "Select messages" in the sheet', (tester) async {
+    testWidgets('long press offers "Select messages" in the sheet', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         bubbleOf(event('sel-1', body: 'hello'), onStartSelection: () {}),
       );
@@ -3137,11 +4085,16 @@ void main() {
       // about that sheet's height.
       tester.takeException();
 
-      expect(find.text('Select messages'), findsOneWidget,
-          reason: 'a touch user needs a way into selection mode from this sheet');
+      expect(
+        find.text('Select messages'),
+        findsOneWidget,
+        reason: 'a touch user needs a way into selection mode from this sheet',
+      );
     });
 
-    testWidgets('tapping it hands over through onStartSelection', (tester) async {
+    testWidgets('tapping it hands over through onStartSelection', (
+      tester,
+    ) async {
       var entered = 0;
       await tester.pumpWidget(
         bubbleOf(
@@ -3169,11 +4122,18 @@ void main() {
       // about that sheet's height.
       tester.takeException();
 
-      expect(entered, 1,
-          reason: 'the action must actually reach the selection entry point');
-      expect(find.text('Select messages'), findsNothing,
-          reason: 'and the sheet must close, or the user is left looking at a menu '
-              'that did nothing');
+      expect(
+        entered,
+        1,
+        reason: 'the action must actually reach the selection entry point',
+      );
+      expect(
+        find.text('Select messages'),
+        findsNothing,
+        reason:
+            'and the sheet must close, or the user is left looking at a menu '
+            'that did nothing',
+      );
     });
 
     testWidgets('no callback, no action -- a bubble with nowhere to go stays '
@@ -3189,8 +4149,11 @@ void main() {
       // about that sheet's height.
       tester.takeException();
 
-      expect(find.text('Select messages'), findsNothing,
-          reason: 'an action that cannot be taken must not be offered');
+      expect(
+        find.text('Select messages'),
+        findsNothing,
+        reason: 'an action that cannot be taken must not be offered',
+      );
     });
   });
 
@@ -3200,22 +4163,22 @@ void main() {
     // The preview gate used to look only at content.url, which sent every image
     // in an encrypted room to the text branch and printed the filename.
     Map<String, dynamic> encryptedAttachment() => <String, dynamic>{
-          'file': <String, dynamic>{
-            'url': 'mxc://example.org/enc-image',
-            'key': <String, dynamic>{
-              'alg': 'A256CTR',
-              'ext': true,
-              'k': <String, dynamic>{
-                'key': 'AAYLALXkLPlkb9/j8QM9YVLSG8uP2j1EMqSH6DC9NKI',
-              },
-              'key_ops': <String>['encrypt', 'decrypt'],
-            },
-            'iv': 'wUhepzL0G4vAWCkS9j9JUw',
-            'hashes': <String, dynamic>{'sha256': 'hash'},
-            'v': 'v2',
+      'file': <String, dynamic>{
+        'url': 'mxc://example.org/enc-image',
+        'key': <String, dynamic>{
+          'alg': 'A256CTR',
+          'ext': true,
+          'k': <String, dynamic>{
+            'key': 'AAYLALXkLPlkb9/j8QM9YVLSG8uP2j1EMqSH6DC9NKI',
           },
-          'info': <String, dynamic>{'mimetype': 'image/png', 'size': 2048},
-        };
+          'key_ops': <String>['encrypt', 'decrypt'],
+        },
+        'iv': 'wUhepzL0G4vAWCkS9j9JUw',
+        'hashes': <String, dynamic>{'sha256': 'hash'},
+        'v': 'v2',
+      },
+      'info': <String, dynamic>{'mimetype': 'image/png', 'size': 2048},
+    };
 
     testWidgets('shows the image, not the filename', (tester) async {
       await tester.pumpWidget(
@@ -3234,9 +4197,13 @@ void main() {
 
       // "Tap to load image" lives only inside _ImageContent, so finding it is
       // proof the image branch was taken rather than the text one.
-      expect(find.text('Tap to load image'), findsOneWidget,
-          reason: 'an encrypted attachment must reach the image branch, which '
-              'is the only place that label exists');
+      expect(
+        find.text('Tap to load image'),
+        findsOneWidget,
+        reason:
+            'an encrypted attachment must reach the image branch, which '
+            'is the only place that label exists',
+      );
 
       final bodyAsText = tester
           .widgetList<SelectableText>(
@@ -3246,11 +4213,16 @@ void main() {
             ),
           )
           .where((t) => t.data?.contains('secret.png') == true);
-      expect(bodyAsText, isEmpty,
-          reason: 'and the filename must not stand in for the picture');
+      expect(
+        bodyAsText,
+        isEmpty,
+        reason: 'and the filename must not stand in for the picture',
+      );
     });
 
-    testWidgets('an unencrypted image still previews as before', (tester) async {
+    testWidgets('an unencrypted image still previews as before', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         bubbleOf(
           event(
@@ -3268,8 +4240,11 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Tap to load image'), findsOneWidget,
-          reason: 'widening the gate must not change the plain case');
+      expect(
+        find.text('Tap to load image'),
+        findsOneWidget,
+        reason: 'widening the gate must not change the plain case',
+      );
     });
   });
 
@@ -3280,8 +4255,9 @@ void main() {
     // in this file drain that exception with takeException, which is right for what
     // they are about and wrong as the only record of it: with every drain in place
     // the defect could not be seen by anything. This asserts its absence instead.
-    testWidgets('a short surface raises no overflow when the sheet opens',
-        (tester) async {
+    testWidgets('a short surface raises no overflow when the sheet opens', (
+      tester,
+    ) async {
       // Deliberately small: this is the shape that overflowed.
       tester.view.physicalSize = const Size(400, 300);
       tester.view.devicePixelRatio = 1.0;
@@ -3294,14 +4270,137 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       // No drain: if the sheet overflows again, this fails on the exception.
-      expect(tester.takeException(), isNull,
-          reason: 'the sheet must scroll within its bound rather than overflow: '
-              'items past the bottom of the screen were unreachable, not hidden');
+      expect(
+        tester.takeException(),
+        isNull,
+        reason:
+            'the sheet must scroll within its bound rather than overflow: '
+            'items past the bottom of the screen were unreachable, not hidden',
+      );
 
       // And the content is still there -- scrollable, not truncated.
-      expect(find.byType(SingleChildScrollView), findsWidgets,
-          reason: 'the sheet is the scrollable thing, so the actions below the '
-              'fold are reachable by scrolling');
+      expect(
+        find.byType(SingleChildScrollView),
+        findsWidgets,
+        reason:
+            'the sheet is the scrollable thing, so the actions below the '
+            'fold are reachable by scrolling',
+      );
+    });
+  });
+
+  // covers: unsupported message bubble fill role + text contrast
+  group('unsupported message bubble fill role and contrast', () {
+    double relativeLuminance(Color color) {
+      final argb = color.toARGB32();
+      double channel(int value) {
+        final scaled = value / 255.0;
+        return scaled <= 0.04045
+            ? scaled / 12.92
+            : pow((scaled + 0.055) / 1.055, 2.4).toDouble();
+      }
+
+      return 0.2126 * channel((argb >> 16) & 0xff) +
+          0.7152 * channel((argb >> 8) & 0xff) +
+          0.0722 * channel(argb & 0xff);
+    }
+
+    double contrastRatio(Color a, Color b) {
+      final la = relativeLuminance(a);
+      final lb = relativeLuminance(b);
+      final lighter = la > lb ? la : lb;
+      final darker = la > lb ? lb : la;
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    ColorScheme darkScheme() => ColorScheme.fromSeed(
+      brightness: Brightness.dark,
+      seedColor: const Color(0xFF5625BA),
+      dynamicSchemeVariant: DynamicSchemeVariant.rainbow,
+    );
+
+    Widget bubbleWithTheme(BCEvent e, {required bool outgoing}) {
+      return MaterialApp(
+        theme: ThemeData(colorScheme: darkScheme(), useMaterial3: true),
+        home: Scaffold(
+          body: BCMessageBubble(
+            event: e,
+            roomId: '!room:example.org',
+            outgoing: outgoing,
+            reactions: const [],
+            resolveMxc: (s) => s,
+            onReact: (_) {},
+            onDelete: () {},
+          ),
+        ),
+      );
+    }
+
+    Color? bubbleDecorationColor(WidgetTester tester) {
+      final iconFinder = find.byIcon(Icons.help_outline);
+      expect(iconFinder, findsOneWidget);
+      final containerFinder = find.ancestor(
+        of: iconFinder,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).color != null,
+        ),
+      );
+      expect(containerFinder, findsWidgets);
+      final container = tester.widget<Container>(containerFinder.first);
+      return (container.decoration! as BoxDecoration).color;
+    }
+
+    testWidgets('incoming unsupported bubble fill is surfaceContainerHighest', (
+      tester,
+    ) async {
+      final e = BCEvent(
+        'inc-unsupported',
+        senderId: '@alice:example.org',
+        senderName: 'Alice',
+        body: 'weird payload',
+        messageType: 'com.example.custom',
+        eventType: 'com.example.custom.event',
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      );
+      await tester.pumpWidget(bubbleWithTheme(e, outgoing: false));
+      final scheme = darkScheme();
+      final fill = bubbleDecorationColor(tester);
+      expect(fill, scheme.surfaceContainerHighest);
+      expect(fill, isNot(scheme.primary));
+    });
+
+    testWidgets('outgoing unsupported bubble fill is surfaceContainerHighest', (
+      tester,
+    ) async {
+      final e = BCEvent(
+        'out-unsupported',
+        senderId: '@me:example.org',
+        senderName: 'Me',
+        body: 'weird payload',
+        messageType: 'com.example.custom',
+        eventType: 'com.example.custom.event',
+        originServerTs: DateTime.now().millisecondsSinceEpoch,
+      );
+      await tester.pumpWidget(bubbleWithTheme(e, outgoing: true));
+      final scheme = darkScheme();
+      final fill = bubbleDecorationColor(tester);
+      expect(fill, scheme.surfaceContainerHighest);
+      expect(fill, isNot(scheme.primary));
+    });
+
+    test('WCAG contrast onSurfaceVariant vs surfaceContainerHighest >= 4.5:1', () {
+      final scheme = darkScheme();
+      final ratio = contrastRatio(
+        scheme.onSurfaceVariant,
+        scheme.surfaceContainerHighest,
+      );
+      // ignore: avoid_print
+      print('WCAG contrast onSurfaceVariant/surfaceContainerHighest = '
+          '${ratio.toStringAsFixed(2)}:1');
+      expect(ratio, greaterThanOrEqualTo(4.5));
     });
   });
 }

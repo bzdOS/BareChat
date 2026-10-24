@@ -79,11 +79,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     RecordPlatform.instance = _NoopRecordPlatform();
 
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: '!doesnotexist:localhost'),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: '!doesnotexist:localhost'),
+      ),
+    );
     await tester.pump(); // let L10n's deferred load resolve
     await tester.pump(const Duration(milliseconds: 500));
     // Pre-existing, unrelated AppBar leading overflow (see
@@ -123,9 +125,15 @@ void main() {
     late _FakeFilePicker fakePicker;
 
     setUp(() {
-      fakePicker = _FakeFilePicker(FilePickerResult([
-        PlatformFile(name: 'report.pdf', size: 2048, bytes: Uint8List.fromList(List.filled(2048, 1))),
-      ]));
+      fakePicker = _FakeFilePicker(
+        FilePickerResult([
+          PlatformFile(
+            name: 'report.pdf',
+            size: 2048,
+            bytes: Uint8List.fromList(List.filled(2048, 1)),
+          ),
+        ]),
+      );
       FilePicker.platform = fakePicker;
     });
 
@@ -160,7 +168,9 @@ void main() {
       await pumpChatView(tester);
       await pickFilesViaAttachSheet(tester);
 
-      final sendButton = tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send));
+      final sendButton = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, Icons.send),
+      );
       expect(sendButton.onPressed, isNotNull);
     });
 
@@ -169,7 +179,9 @@ void main() {
       await pumpChatView(tester);
       await pickFilesViaAttachSheet(tester);
 
-      final bar = tester.widget<BCPendingFilesBar>(find.byType(BCPendingFilesBar));
+      final bar = tester.widget<BCPendingFilesBar>(
+        find.byType(BCPendingFilesBar),
+      );
       bar.onRemove(0);
       await tester.pump();
 
@@ -193,14 +205,26 @@ void main() {
   group('BCChatView multi-image attach (REQ-MEDIA-042)', () {
     testWidgets('a batch of 2+ files staged together are each listed with '
         'their own name/size', (tester) async {
-      FilePicker.platform = _FakeFilePicker(FilePickerResult([
-        PlatformFile(name: 'invoice.pdf', size: 512, bytes: Uint8List.fromList(List.filled(512, 1))),
-        PlatformFile(name: 'contract.pdf', size: 1500, bytes: Uint8List.fromList(List.filled(1500, 1))),
-      ]));
+      FilePicker.platform = _FakeFilePicker(
+        FilePickerResult([
+          PlatformFile(
+            name: 'invoice.pdf',
+            size: 512,
+            bytes: Uint8List.fromList(List.filled(512, 1)),
+          ),
+          PlatformFile(
+            name: 'contract.pdf',
+            size: 1500,
+            bytes: Uint8List.fromList(List.filled(1500, 1)),
+          ),
+        ]),
+      );
       await pumpChatView(tester);
       await pickFilesViaAttachSheet(tester);
 
-      final bar = tester.widget<BCPendingFilesBar>(find.byType(BCPendingFilesBar));
+      final bar = tester.widget<BCPendingFilesBar>(
+        find.byType(BCPendingFilesBar),
+      );
       expect(bar.files.map((f) => f.filename), ['invoice.pdf', 'contract.pdf']);
       expect(find.text('invoice.pdf'), findsOneWidget);
       expect(find.text('contract.pdf'), findsOneWidget);
@@ -208,19 +232,36 @@ void main() {
 
     testWidgets('a second pick appends to the already-staged batch instead of '
         'replacing it', (tester) async {
-      FilePicker.platform = _FakeFilePicker(FilePickerResult([
-        PlatformFile(name: 'first.pdf', size: 100, bytes: Uint8List.fromList(List.filled(100, 1))),
-      ]));
+      FilePicker.platform = _FakeFilePicker(
+        FilePickerResult([
+          PlatformFile(
+            name: 'first.pdf',
+            size: 100,
+            bytes: Uint8List.fromList(List.filled(100, 1)),
+          ),
+        ]),
+      );
       await pumpChatView(tester);
       await pickFilesViaAttachSheet(tester);
-      expect(tester.widget<BCPendingFilesBar>(find.byType(BCPendingFilesBar)).files, hasLength(1));
+      expect(
+        tester.widget<BCPendingFilesBar>(find.byType(BCPendingFilesBar)).files,
+        hasLength(1),
+      );
 
-      FilePicker.platform = _FakeFilePicker(FilePickerResult([
-        PlatformFile(name: 'second.pdf', size: 200, bytes: Uint8List.fromList(List.filled(200, 1))),
-      ]));
+      FilePicker.platform = _FakeFilePicker(
+        FilePickerResult([
+          PlatformFile(
+            name: 'second.pdf',
+            size: 200,
+            bytes: Uint8List.fromList(List.filled(200, 1)),
+          ),
+        ]),
+      );
       await pickFilesViaAttachSheet(tester);
 
-      final bar = tester.widget<BCPendingFilesBar>(find.byType(BCPendingFilesBar));
+      final bar = tester.widget<BCPendingFilesBar>(
+        find.byType(BCPendingFilesBar),
+      );
       expect(bar.files.map((f) => f.filename), ['first.pdf', 'second.pdf']);
     });
   });

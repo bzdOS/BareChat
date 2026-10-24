@@ -74,16 +74,19 @@ void main() {
       expect(
         ImagePickerPlatform.instance.supportsImageSource(ImageSource.camera),
         isFalse,
-        reason: 'sanity check: the real Linux backend with no cameraDelegate '
+        reason:
+            'sanity check: the real Linux backend with no cameraDelegate '
             'must report camera as unsupported — if this ever becomes true, '
             'this test needs revisiting',
       );
 
-      await tester.pumpWidget(MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: StoryComposerPage(poster: _UnusedStoryPoster()),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: StoryComposerPage(poster: _UnusedStoryPoster()),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
 
@@ -101,7 +104,9 @@ void main() {
       // and this file's chat_view sibling).
       final deadline = DateTime.now().add(const Duration(seconds: 5));
       while (DateTime.now().isBefore(deadline)) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
         await tester.pump();
         if (tester.takeException() != null) break;
       }
@@ -110,7 +115,8 @@ void main() {
       expect(
         unexpected,
         isNull,
-        reason: 'REQ-MEDIA-052: tapping "Take Photo" on a camera-delegate-'
+        reason:
+            'REQ-MEDIA-052: tapping "Take Photo" on a camera-delegate-'
             'less desktop backend must not let a StateError propagate as '
             'an unhandled exception. Got: $unexpected',
       );
@@ -120,14 +126,17 @@ void main() {
       // colorScheme.error, e.g. after a failed postStory) — checked
       // structurally (an error-colored Text exists) rather than pinned to
       // exact wording, since the fix's message text isn't dictated here.
-      final errorColor = Theme.of(tester.element(find.byType(StoryComposerPage))).colorScheme.error;
+      final errorColor = Theme.of(
+        tester.element(find.byType(StoryComposerPage)),
+      ).colorScheme.error;
       final errorTexts = find.byWidgetPredicate((widget) {
         return widget is Text && widget.style?.color == errorColor;
       });
       expect(
         errorTexts,
         findsWidgets,
-        reason: 'REQ-MEDIA-052: if "Take Photo" is kept, a failure must '
+        reason:
+            'REQ-MEDIA-052: if "Take Photo" is kept, a failure must '
             'produce a handled, user-visible message via this file\'s own '
             'existing _error/error-colored Text convention, not a silent '
             'failure.',

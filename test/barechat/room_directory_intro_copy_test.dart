@@ -23,22 +23,28 @@ void main() {
   // (room_directory.dart, just below the "Search rooms..." TextField).
   Widget searchDescription(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          'Search updates as you type, using results from the server.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Search updates as you type, using results from the server.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
-      ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          'Tip: search by name or alias, e.g. #matrix:matrix.org.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Tip: search by name or alias, e.g. #matrix:matrix.org.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 
   // Verbatim reproduction of the server-field description block
@@ -49,7 +55,9 @@ void main() {
       alignment: Alignment.centerLeft,
       child: Text(
         'Leave blank to search your homeserver, or enter another server to search there instead.',
-        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -64,31 +72,46 @@ void main() {
       children: [
         Text(
           'Rooms are public — anyone can join, and joining is instant.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         Text(
           'Tap a room to see more before joining.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         Text(
           'Joined rooms are marked with a check and appear in your chat list.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         Text(
           'Keep scrolling to load more rooms.',
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
   }
 
-  Future<void> pump(WidgetTester tester, Widget Function(BuildContext) builder) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: Builder(builder: builder)),
-    ));
+  Future<void> pump(
+    WidgetTester tester,
+    Widget Function(BuildContext) builder,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: Builder(builder: builder)),
+      ),
+    );
   }
 
-  testWidgets('consolidated search description renders once each', (tester) async {
+  testWidgets('consolidated search description renders once each', (
+    tester,
+  ) async {
     await pump(tester, searchDescription);
     expect(
       find.text('Search updates as you type, using results from the server.'),
@@ -103,39 +126,69 @@ void main() {
     expect(find.text('Search finds public rooms.'), findsNothing);
   });
 
-  testWidgets('consolidated server description renders and drops redundant lines', (tester) async {
-    await pump(tester, serverDescription);
-    expect(
-      find.text('Leave blank to search your homeserver, or enter another server to search there instead.'),
-      findsOneWidget,
-    );
-    expect(find.text('Directory covers your server.'), findsNothing);
-    expect(find.text('Directories cover your server.'), findsNothing);
-    expect(find.text('Searching another server lists only rooms hosted there.'), findsNothing);
-    expect(find.text('Search across servers to find more rooms.'), findsNothing);
-  });
+  testWidgets(
+    'consolidated server description renders and drops redundant lines',
+    (tester) async {
+      await pump(tester, serverDescription);
+      expect(
+        find.text(
+          'Leave blank to search your homeserver, or enter another server to search there instead.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Directory covers your server.'), findsNothing);
+      expect(find.text('Directories cover your server.'), findsNothing);
+      expect(
+        find.text('Searching another server lists only rooms hosted there.'),
+        findsNothing,
+      );
+      expect(
+        find.text('Search across servers to find more rooms.'),
+        findsNothing,
+      );
+    },
+  );
 
-  testWidgets('consolidated results description renders and drops redundant lines', (tester) async {
-    await pump(tester, resultsDescription);
-    expect(
-      find.text('Rooms are public — anyone can join, and joining is instant.'),
-      findsOneWidget,
-    );
-    expect(find.text('Tap a room to see more before joining.'), findsOneWidget);
-    expect(
-      find.text('Joined rooms are marked with a check and appear in your chat list.'),
-      findsOneWidget,
-    );
-    expect(find.text('Keep scrolling to load more rooms.'), findsOneWidget);
+  testWidgets(
+    'consolidated results description renders and drops redundant lines',
+    (tester) async {
+      await pump(tester, resultsDescription);
+      expect(
+        find.text(
+          'Rooms are public — anyone can join, and joining is instant.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Tap a room to see more before joining.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Joined rooms are marked with a check and appear in your chat list.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Keep scrolling to load more rooms.'), findsOneWidget);
 
-    expect(find.text('Anyone with the link can join public rooms.'), findsNothing);
-    expect(find.text('Rooms can be public or private.'), findsNothing);
-    expect(find.text('Rooms list their member counts.'), findsNothing);
-    expect(find.text('Rooms you join appear in your chat list.'), findsNothing);
-    expect(find.text('Joining is instant.'), findsNothing);
-    expect(find.text('Joined rooms are marked with a check.'), findsNothing);
-    expect(find.text('Search results are live.'), findsNothing);
-    expect(find.text('Results load from the directory server.'), findsNothing);
-    expect(find.text('Results refresh when you search again.'), findsNothing);
-  });
+      expect(
+        find.text('Anyone with the link can join public rooms.'),
+        findsNothing,
+      );
+      expect(find.text('Rooms can be public or private.'), findsNothing);
+      expect(find.text('Rooms list their member counts.'), findsNothing);
+      expect(
+        find.text('Rooms you join appear in your chat list.'),
+        findsNothing,
+      );
+      expect(find.text('Joining is instant.'), findsNothing);
+      expect(find.text('Joined rooms are marked with a check.'), findsNothing);
+      expect(find.text('Search results are live.'), findsNothing);
+      expect(
+        find.text('Results load from the directory server.'),
+        findsNothing,
+      );
+      expect(find.text('Results refresh when you search again.'), findsNothing);
+    },
+  );
 }

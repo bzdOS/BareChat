@@ -42,6 +42,7 @@ class BCLongPress extends StatelessWidget {
   final VoidCallback? onDoubleTap;
   final GestureTapDownCallback? onSecondaryTapDown;
   final HitTestBehavior behavior;
+
   /// REQ-THEME-037: this widget's own `Semantics` wrapper below carries
   /// whatever tap/longPress actions are wired up, but until this was added
   /// it never carried a `label` — so every real caller produced its own,
@@ -70,30 +71,32 @@ class BCLongPress extends StatelessWidget {
     final gestures = <Type, GestureRecognizerFactory>{};
 
     if (onTap != null || onSecondaryTapDown != null) {
-      gestures[TapGestureRecognizer] = GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-        TapGestureRecognizer.new,
-        (instance) {
-          instance
-            ..onTap = onTap
-            ..onSecondaryTapDown = onSecondaryTapDown;
-        },
-      );
+      gestures[TapGestureRecognizer] =
+          GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+            TapGestureRecognizer.new,
+            (instance) {
+              instance
+                ..onTap = onTap
+                ..onSecondaryTapDown = onSecondaryTapDown;
+            },
+          );
     }
 
     if (onDoubleTap != null) {
       gestures[DoubleTapGestureRecognizer] =
           GestureRecognizerFactoryWithHandlers<DoubleTapGestureRecognizer>(
-        DoubleTapGestureRecognizer.new,
-        (instance) => instance.onDoubleTap = onDoubleTap,
-      );
+            DoubleTapGestureRecognizer.new,
+            (instance) => instance.onDoubleTap = onDoubleTap,
+          );
     }
 
     if (onLongPress != null) {
       gestures[LongPressGestureRecognizer] =
           GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-        () => LongPressGestureRecognizer(duration: SystemLongPress.duration),
-        (instance) => instance.onLongPress = _onLongPress,
-      );
+            () =>
+                LongPressGestureRecognizer(duration: SystemLongPress.duration),
+            (instance) => instance.onLongPress = _onLongPress,
+          );
     }
 
     return Semantics(

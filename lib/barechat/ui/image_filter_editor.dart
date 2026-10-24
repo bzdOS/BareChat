@@ -44,7 +44,11 @@ enum _FilterPreset { none, grayscale, sepia, bright }
 class BCImageFilterEditor extends StatefulWidget {
   final Uint8List bytes;
   final String filename;
-  const BCImageFilterEditor({super.key, required this.bytes, required this.filename});
+  const BCImageFilterEditor({
+    super.key,
+    required this.bytes,
+    required this.filename,
+  });
 
   @override
   State<BCImageFilterEditor> createState() => _BCImageFilterEditorState();
@@ -52,7 +56,8 @@ class BCImageFilterEditor extends StatefulWidget {
 
 class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
   final GlobalKey _boundaryKey = GlobalKey();
-  final TransformationController _transformController = TransformationController();
+  final TransformationController _transformController =
+      TransformationController();
   int _quarterTurns = 0;
   _FilterPreset _filter = _FilterPreset.none;
   bool _saving = false;
@@ -129,9 +134,13 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
       // conceptually just a chat photo attachment.
       const targetMaxDimension = 1600.0;
       final boundarySize = boundary.size;
-      final longSide = boundarySize.width > boundarySize.height ? boundarySize.width : boundarySize.height;
+      final longSide = boundarySize.width > boundarySize.height
+          ? boundarySize.width
+          : boundarySize.height;
       final dpr = MediaQuery.of(context).devicePixelRatio;
-      final pixelRatio = longSide > 0 ? (targetMaxDimension / longSide).clamp(1.0, dpr) : dpr;
+      final pixelRatio = longSide > 0
+          ? (targetMaxDimension / longSide).clamp(1.0, dpr)
+          : dpr;
       final image = await boundary.toImage(pixelRatio: pixelRatio);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
@@ -141,7 +150,9 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
       }
       final bytes = byteData.buffer.asUint8List();
       if (mounted) {
-        Navigator.of(context).pop(EditedImage(bytes, 'image/png', _pngName(widget.filename)));
+        Navigator.of(
+          context,
+        ).pop(EditedImage(bytes, 'image/png', _pngName(widget.filename)));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -156,7 +167,9 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
 
   Widget _preview({required Widget child, required bool interactive}) {
     final composed = ColorFiltered(
-      colorFilter: _filterFor(_filter) ?? const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+      colorFilter:
+          _filterFor(_filter) ??
+          const ColorFilter.mode(Colors.transparent, BlendMode.dst),
       child: RotatedBox(quarterTurns: _quarterTurns, child: child),
     );
     return interactive
@@ -177,7 +190,13 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         iconTheme: const IconThemeData(color: Colors.white),
-        title: Semantics(header: true, child: Text(l10n.editImage, style: const TextStyle(color: Colors.white))),
+        title: Semantics(
+          header: true,
+          child: Text(
+            l10n.editImage,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: l10n.rotate,
@@ -190,7 +209,10 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.check, color: Colors.white),
             onPressed: _saving ? null : _done,
@@ -220,7 +242,10 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [for (final preset in _FilterPreset.values) _filterChip(preset, l10n)],
+              children: [
+                for (final preset in _FilterPreset.values)
+                  _filterChip(preset, l10n),
+              ],
             ),
           ),
         ],
@@ -257,11 +282,19 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                   height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: selected ? Colors.white : Colors.white38, width: 2),
+                    border: Border.all(
+                      color: selected ? Colors.white : Colors.white38,
+                      width: 2,
+                    ),
                   ),
                   child: ClipOval(
                     child: ColorFiltered(
-                      colorFilter: _filterFor(preset) ?? const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                      colorFilter:
+                          _filterFor(preset) ??
+                          const ColorFilter.mode(
+                            Colors.transparent,
+                            BlendMode.dst,
+                          ),
                       child: Image.memory(widget.bytes, fit: BoxFit.cover),
                     ),
                   ),
@@ -274,7 +307,10 @@ class _BCImageFilterEditorState extends State<BCImageFilterEditor> {
                 // reader announces into a duplicated "$label filter\n$label"
                 // — the caption is already fully covered by that label.
                 ExcludeSemantics(
-                  child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 11)),
+                  child: Text(
+                    label,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
                 ),
               ],
             ),

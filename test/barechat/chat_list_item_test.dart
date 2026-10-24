@@ -7,14 +7,26 @@
 // Tooltip(child: BCChatListItem(...)) composition chat_list.dart renders
 // every row with — that scrolling a long list of tooltip-wrapped rows isn't
 // blocked and rows stay tappable underneath (REQ-ROOM-021).
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/chat_list_item.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/l10n/l10n_en.dart';
+import 'package:barechat/l10n/l10n_ru.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// The message map of the Russian .arb: top-level keys, minus the `@@`
+/// metadata gen-l10n reads.
+Map<String, dynamic> _ruArb() => Map<String, dynamic>.from(
+  jsonDecode(File('lib/l10n/intl_ru.arb').readAsStringSync())
+      as Map<String, dynamic>,
+)..removeWhere((key, _) => key.startsWith('@@'));
 
 void main() {
   setUpAll(() async {
@@ -448,5 +460,59 @@ void main() {
 
       expect(find.byTooltip('Online'), findsNothing);
     });
+  });
+
+  // An `m.call.invite` event carries no body and no msgtype, so the room-list
+  // preview has nothing to show unless the widget names the event itself — and
+  // a name written into the widget would read as English under a Russian
+  // locale. The widget test below proves the row reads the l10n getter; the
+  // Russian half is pinned at the dictionary, because gen-l10n's deferred
+  // loading (on in l10n.yaml) makes mounting a second locale say nothing
+  // about the translation — see l10n_display_name_warning_ru_test.dart.
+  testWidgets('a call event\'s preview comes from the l10n getter, not a '
+      'literal written into the widget', (tester) async {
+    final room = BCRoom(
+      '!call:server.org',
+      name: 'Room',
+      latestEvent: BCEvent('\$call', eventType: 'm.call.invite'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: BCChatListItem(room: room, onTap: () {}),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(L10nEn().chatListCallInvitePreview), findsOneWidget);
+  });
+
+  test('the ru dictionary carries a real translation of the call preview', () {
+    final ru = L10nRu().chatListCallInvitePreview;
+
+    expect(
+      ru,
+      isNot(equals(L10nEn().chatListCallInvitePreview)),
+      reason:
+          'a locale equal to the source string is the fallback wearing a '
+          'locale name',
+    );
+    expect(
+      ru,
+      isNot(matches(RegExp('[A-Za-z]'))),
+      reason:
+          'Latin letters inside a Russian string mark the part nobody '
+          'translated',
+    );
+    expect(
+      _ruArb()['chatListCallInvitePreview'],
+      ru,
+      reason:
+          'lib/l10n/*.dart is generated from the .arb, so the key has to '
+          'live in the .arb for a regeneration to keep it',
+    );
   });
 }

@@ -16,12 +16,16 @@ void main() {
     testWidgets('ElevatedButton uses theme primaryColor', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final testColor = Colors.deepPurple;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.from(colorScheme: ColorScheme.fromSeed(seedColor: testColor)),
-        home: Scaffold(
-          body: ElevatedButton(onPressed: () {}, child: const Text('Test')),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.from(
+            colorScheme: ColorScheme.fromSeed(seedColor: testColor),
+          ),
+          home: Scaffold(
+            body: ElevatedButton(onPressed: () {}, child: const Text('Test')),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.byType(ElevatedButton), findsOneWidget);
       expect(find.text('Test'), findsOneWidget);
@@ -31,16 +35,18 @@ void main() {
   // covers: REQ-THEME-032
   group('REQ-THEME-032: leave room icon', () {
     testWidgets('Icons.exit_to_app exists for leave action', (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: ElevatedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.exit_to_app),
-            style: ElevatedButton.styleFrom(foregroundColor: Colors.red),
-            label: const Text('Leave Room'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ElevatedButton.icon(
+              onPressed: () {},
+              icon: const Icon(Icons.exit_to_app),
+              style: ElevatedButton.styleFrom(foregroundColor: Colors.red),
+              label: const Text('Leave Room'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.exit_to_app), findsOneWidget);
       expect(find.text('Leave Room'), findsOneWidget);

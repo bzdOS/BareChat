@@ -11,8 +11,10 @@ class Translator {
   final String apiUrl;
   final http.Client _client;
 
-  Translator({this.apiUrl = 'https://libretranslate.de/translate', http.Client? client})
-      : _client = client ?? http.Client();
+  Translator({
+    this.apiUrl = 'https://libretranslate.de/translate',
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
   /// Throws on any failure (non-200 response, network error, malformed
   /// body) instead of silently returning [text] unchanged. That used to be
@@ -29,7 +31,9 @@ class Translator {
       body: jsonEncode({'q': text, 'source': 'auto', 'target': to}),
     );
     if (resp.statusCode != 200) {
-      throw Exception('translate request failed with status ${resp.statusCode}');
+      throw Exception(
+        'translate request failed with status ${resp.statusCode}',
+      );
     }
     final data = jsonDecode(resp.body);
     final translated = data['translatedText'];

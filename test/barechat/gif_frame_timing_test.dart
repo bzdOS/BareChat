@@ -45,72 +45,69 @@ void main() {
   // pump a BCMessageBubble/GIF message, so it does not observe the
   // requirement's own rendering path.)
   group('GIF frame timing (REQ-EMOJI-011)', () {
-    test(
-      "dart:ui's built-in multi-frame codec (the same decoder BareChat "
-      'relies on for every Image.memory/Image.network GIF — see '
-      'message_bubble.dart, which does no custom frame-stepping of its '
-      'own) preserves each frame\'s encoded delay time instead of playing '
-      'them all back at a fixed/default speed',
-      () async {
-        final bytes = base64Decode(_animatedGif3Frames);
+    test("dart:ui's built-in multi-frame codec (the same decoder BareChat "
+        'relies on for every Image.memory/Image.network GIF — see '
+        'message_bubble.dart, which does no custom frame-stepping of its '
+        'own) preserves each frame\'s encoded delay time instead of playing '
+        'them all back at a fixed/default speed', () async {
+      final bytes = base64Decode(_animatedGif3Frames);
 
-        // Sanity-check the fixture itself still carries what this test
-        // thinks it does, independent of both Pillow and dart:ui: scan the
-        // raw bytes for the 3 Graphic Control Extension blocks and read
-        // their delay-time fields directly, the same way any GIF decoder
-        // (including Skia's, which dart:ui uses under the hood) must.
-        final rawDelaysCentiseconds = <int>[];
-        for (var i = 0; i < bytes.length - 7; i++) {
-          if (bytes[i] == 0x21 && bytes[i + 1] == 0xF9 && bytes[i + 2] == 0x04) {
-            rawDelaysCentiseconds.add(bytes[i + 4] | (bytes[i + 5] << 8));
-          }
+      // Sanity-check the fixture itself still carries what this test
+      // thinks it does, independent of both Pillow and dart:ui: scan the
+      // raw bytes for the 3 Graphic Control Extension blocks and read
+      // their delay-time fields directly, the same way any GIF decoder
+      // (including Skia's, which dart:ui uses under the hood) must.
+      final rawDelaysCentiseconds = <int>[];
+      for (var i = 0; i < bytes.length - 7; i++) {
+        if (bytes[i] == 0x21 && bytes[i + 1] == 0xF9 && bytes[i + 2] == 0x04) {
+          rawDelaysCentiseconds.add(bytes[i + 4] | (bytes[i + 5] << 8));
         }
-        expect(
-          rawDelaysCentiseconds,
-          [13, 37, 61],
-          reason:
-              'fixture sanity check failed — the embedded GIF no longer '
-              'encodes the delays this test assumes',
-        );
-        final expectedDurations = rawDelaysCentiseconds
-            .map((cs) => Duration(milliseconds: cs * 10))
-            .toList();
+      }
+      expect(
+        rawDelaysCentiseconds,
+        [13, 37, 61],
+        reason:
+            'fixture sanity check failed — the embedded GIF no longer '
+            'encodes the delays this test assumes',
+      );
+      final expectedDurations = rawDelaysCentiseconds
+          .map((cs) => Duration(milliseconds: cs * 10))
+          .toList();
 
-        final codec = await ui.instantiateImageCodec(bytes);
-        expect(
-          codec.frameCount,
-          3,
-          reason: "dart:ui didn't recognise this as a 3-frame animated GIF",
-        );
+      final codec = await ui.instantiateImageCodec(bytes);
+      expect(
+        codec.frameCount,
+        3,
+        reason: "dart:ui didn't recognise this as a 3-frame animated GIF",
+      );
 
-        final actualDurations = <Duration>[];
-        for (var i = 0; i < codec.frameCount; i++) {
-          final frame = await codec.getNextFrame();
-          actualDurations.add(frame.duration);
-          // Every frame really did decode to real pixel data (8x8), not a
-          // placeholder — otherwise a "no crash but blank/static" bug would
-          // slip past a duration-only check.
-          expect(frame.image.width, 8);
-          expect(frame.image.height, 8);
-          frame.image.dispose();
-        }
+      final actualDurations = <Duration>[];
+      for (var i = 0; i < codec.frameCount; i++) {
+        final frame = await codec.getNextFrame();
+        actualDurations.add(frame.duration);
+        // Every frame really did decode to real pixel data (8x8), not a
+        // placeholder — otherwise a "no crash but blank/static" bug would
+        // slip past a duration-only check.
+        expect(frame.image.width, 8);
+        expect(frame.image.height, 8);
+        frame.image.dispose();
+      }
 
-        expect(
-          actualDurations,
-          expectedDurations,
-          reason:
-              'dart:ui.instantiateImageCodec must report each frame\'s '
-              'ACTUAL encoded GIF delay (130ms/370ms/610ms), not a fixed '
-              'default and not a scaled/mis-unit value — this is the exact '
-              'mechanism (Flutter\'s built-in multi-frame codec) that '
-              'every animated GIF/sticker in BareChat plays back through, '
-              'since message_bubble.dart never overrides frame timing '
-              'itself. If this assertion ever fails on a given engine '
-              'build, that failure — not a code review — is the real '
-              'signal that issue #29/#22 ("GIFs play too fast") could '
-              'still reproduce.',
-        );
-      },
-    );
+      expect(
+        actualDurations,
+        expectedDurations,
+        reason:
+            'dart:ui.instantiateImageCodec must report each frame\'s '
+            'ACTUAL encoded GIF delay (130ms/370ms/610ms), not a fixed '
+            'default and not a scaled/mis-unit value — this is the exact '
+            'mechanism (Flutter\'s built-in multi-frame codec) that '
+            'every animated GIF/sticker in BareChat plays back through, '
+            'since message_bubble.dart never overrides frame timing '
+            'itself. If this assertion ever fails on a given engine '
+            'build, that failure — not a code review — is the real '
+            'signal that issue #29/#22 ("GIFs play too fast") could '
+            'still reproduce.',
+      );
+    });
   });
 }

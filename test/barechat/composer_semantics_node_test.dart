@@ -148,14 +148,16 @@ import 'package:flutter_test/flutter_test.dart';
 Widget _composerInProductionShape({required Widget composer}) {
   return MaterialApp(
     home: Scaffold(
-      body: Column(children: [
-        // Stand-ins for chat_view.dart's encryption banner / sync status
-        // rows: plain Text, no Semantics wrapper of their own, same as the
-        // real ones.
-        const Text('This chat is end-to-end encrypted'),
-        const Text('Synced'),
-        Tooltip(message: 'Message...', child: composer),
-      ]),
+      body: Column(
+        children: [
+          // Stand-ins for chat_view.dart's encryption banner / sync status
+          // rows: plain Text, no Semantics wrapper of their own, same as the
+          // real ones.
+          const Text('This chat is end-to-end encrypted'),
+          const Text('Synced'),
+          Tooltip(message: 'Message...', child: composer),
+        ],
+      ),
     ),
   );
 }
@@ -176,10 +178,14 @@ void main() {
     'see this file\'s header comment for what it does NOT prove)',
     (tester) async {
       final handle = tester.ensureSemantics();
-      await tester.pumpWidget(_composerInProductionShape(composer: _realComposer()));
+      await tester.pumpWidget(
+        _composerInProductionShape(composer: _realComposer()),
+      );
       await tester.pump();
 
-      final bannerNode = tester.getSemantics(find.text('This chat is end-to-end encrypted'));
+      final bannerNode = tester.getSemantics(
+        find.text('This chat is end-to-end encrypted'),
+      );
       final statusNode = tester.getSemantics(find.text('Synced'));
       // `find.byType(TextField)` resolves to the composer's own wrapping
       // `Focus(onKeyEvent: ...)` node (chat_input.dart's Expanded(child:
@@ -196,7 +202,11 @@ void main() {
       expect(fieldNode.id, isNot(equals(statusNode.id)));
 
       final data = fieldNode.getSemanticsData();
-      expect(data.hasFlag(SemanticsFlag.isTextField), isTrue, reason: 'composer field must carry the textField flag');
+      expect(
+        data.hasFlag(SemanticsFlag.isTextField),
+        isTrue,
+        reason: 'composer field must carry the textField flag',
+      );
       expect(data.hasAction(SemanticsAction.tap), isTrue);
       expect(data.hasAction(SemanticsAction.focus), isTrue);
 
@@ -220,14 +230,18 @@ void main() {
       // If BareChat ever regresses this way, test 1 above fails; this test
       // proves that failure is real and detectable, not a blind spot in the
       // assertions themselves.
-      await tester.pumpWidget(_composerInProductionShape(
-        composer: MergeSemantics(
-          child: Row(children: [
-            const Text('decoy chrome label'),
-            Expanded(child: _realComposer()),
-          ]),
+      await tester.pumpWidget(
+        _composerInProductionShape(
+          composer: MergeSemantics(
+            child: Row(
+              children: [
+                const Text('decoy chrome label'),
+                Expanded(child: _realComposer()),
+              ],
+            ),
+          ),
         ),
-      ));
+      );
       await tester.pump();
 
       final fieldNode = tester.getSemantics(find.byType(EditableText));

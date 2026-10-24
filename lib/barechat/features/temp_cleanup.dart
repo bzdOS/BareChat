@@ -34,7 +34,9 @@ class TempCleanup {
       final cutoff = DateTime.now().subtract(maxAge);
       await for (final entity in dir.list()) {
         if (entity is! File) continue;
-        final name = entity.uri.pathSegments.isEmpty ? '' : entity.uri.pathSegments.last;
+        final name = entity.uri.pathSegments.isEmpty
+            ? ''
+            : entity.uri.pathSegments.last;
         if (!_avatarFileName.hasMatch(name)) continue;
         try {
           final stat = await entity.stat();

@@ -34,18 +34,20 @@ class DownloadEntry {
   DateTime get savedAt => DateTime.fromMillisecondsSinceEpoch(savedAtMs);
 
   Map<String, dynamic> toJson() => {
-        'path': path,
-        'filename': filename,
-        'mimeType': mimeType,
-        'savedAtMs': savedAtMs,
-      };
+    'path': path,
+    'filename': filename,
+    'mimeType': mimeType,
+    'savedAtMs': savedAtMs,
+  };
 
   factory DownloadEntry.fromJson(Map<String, dynamic> json) => DownloadEntry(
-        path: json['path']?.toString() ?? '',
-        filename: json['filename']?.toString() ?? '',
-        mimeType: json['mimeType']?.toString() ?? '',
-        savedAtMs: json['savedAtMs'] is num ? (json['savedAtMs'] as num).toInt() : 0,
-      );
+    path: json['path']?.toString() ?? '',
+    filename: json['filename']?.toString() ?? '',
+    mimeType: json['mimeType']?.toString() ?? '',
+    savedAtMs: json['savedAtMs'] is num
+        ? (json['savedAtMs'] as num).toInt()
+        : 0,
+  );
 }
 
 class DownloadHistory {
@@ -63,7 +65,9 @@ class DownloadHistory {
     final entries = <DownloadEntry>[];
     for (final line in raw) {
       try {
-        entries.add(DownloadEntry.fromJson(jsonDecode(line) as Map<String, dynamic>));
+        entries.add(
+          DownloadEntry.fromJson(jsonDecode(line) as Map<String, dynamic>),
+        );
       } catch (_) {
         // Skip a corrupt line rather than losing the whole history.
       }
@@ -74,7 +78,11 @@ class DownloadHistory {
   /// Records a successful save. Best-effort: a failure to persist the
   /// record must never make the save itself look like it failed, so this
   /// never throws.
-  static Future<void> record(String path, String filename, String mimeType) async {
+  static Future<void> record(
+    String path,
+    String filename,
+    String mimeType,
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getStringList(_prefsKey) ?? const [];
@@ -84,7 +92,10 @@ class DownloadHistory {
         mimeType: mimeType,
         savedAtMs: DateTime.now().millisecondsSinceEpoch,
       );
-      final updated = [jsonEncode(entry.toJson()), ...raw].take(_maxEntries).toList();
+      final updated = [
+        jsonEncode(entry.toJson()),
+        ...raw,
+      ].take(_maxEntries).toList();
       await prefs.setStringList(_prefsKey, updated);
     } catch (_) {}
   }
@@ -99,7 +110,9 @@ class DownloadHistory {
     final raw = prefs.getStringList(_prefsKey) ?? const [];
     final updated = raw.where((line) {
       try {
-        final e = DownloadEntry.fromJson(jsonDecode(line) as Map<String, dynamic>);
+        final e = DownloadEntry.fromJson(
+          jsonDecode(line) as Map<String, dynamic>,
+        );
         return !(e.path == path && e.savedAtMs == savedAtMs);
       } catch (_) {
         return true;

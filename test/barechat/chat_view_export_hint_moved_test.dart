@@ -18,7 +18,6 @@
 // microphone): the test itself is about an action's location, not about a
 // RenderFlex overflow, and it is NOT skip:ped.
 
-
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -43,11 +42,13 @@ Future<void> _pump(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(
-    localizationsDelegates: L10n.localizationsDelegates,
-    supportedLocales: L10n.supportedLocales,
-    home: const BCChatView(roomId: _roomId),
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCChatView(roomId: _roomId),
+    ),
+  );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }
@@ -65,19 +66,21 @@ void main() {
     RecordPlatform.instance = _NoopRecordPlatform();
   });
 
-  testWidgets(
-    'the export-history line is gone from under the composer',
-    (tester) async {
-      await _pump(tester);
-      expect(
-        find.text(L10n.of(tester.element(find.byType(BCChatView))).chatViewExportChatHint),
-        findsNothing,
-        reason: 'the export action moved into the header overflow menu; a row '
-            'under the composer again would take height the owner asked to give '
-            'back to the feed.',
-      );
-    },
-  );
+  testWidgets('the export-history line is gone from under the composer', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(
+      find.text(
+        L10n.of(tester.element(find.byType(BCChatView))).chatViewExportChatHint,
+      ),
+      findsNothing,
+      reason:
+          'the export action moved into the header overflow menu; a row '
+          'under the composer again would take height the owner asked to give '
+          'back to the feed.',
+    );
+  });
 
   testWidgets(
     'the overflow menu carries export, and tapping it runs the export',
@@ -104,7 +107,8 @@ void main() {
       expect(
         find.byType(SnackBar),
         findsWidgets,
-        reason: 'tapping export must actually reach _exportChat, which reports '
+        reason:
+            'tapping export must actually reach _exportChat, which reports '
             'success or failure through a SnackBar.',
       );
     },

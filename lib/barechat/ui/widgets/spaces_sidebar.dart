@@ -113,12 +113,17 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
   /// locally). A failed/offline fetch is swallowed: the tree still renders,
   /// just in whatever order sync happened to return the ids.
   Future<void> _maybeFetchOrder(String spaceId) async {
-    if (_orderedChildIds.containsKey(spaceId) || _orderFetchInFlight.contains(spaceId)) return;
+    if (_orderedChildIds.containsKey(spaceId) ||
+        _orderFetchInFlight.contains(spaceId))
+      return;
     _orderFetchInFlight.add(spaceId);
     try {
       final children = await _fetchOrder(spaceId);
       if (!mounted) return;
-      setState(() => _orderedChildIds[spaceId] = children.map((c) => c.roomId).toList());
+      setState(
+        () =>
+            _orderedChildIds[spaceId] = children.map((c) => c.roomId).toList(),
+      );
     } catch (_) {
       // Network/backend failure: silently keep the sync-order fallback —
       // see this method's own doc comment.
@@ -200,8 +205,13 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     final rooms = _rooms;
     final byId = {for (final r in rooms) r.id: r};
     final childIds = spaceChildRoomIds(rooms);
-    final topLevel = rooms.where((r) => r.isSpace && !childIds.contains(r.id)).toList()
-      ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+    final topLevel =
+        rooms.where((r) => r.isSpace && !childIds.contains(r.id)).toList()
+          ..sort(
+            (a, b) => a.displayName.toLowerCase().compareTo(
+              b.displayName.toLowerCase(),
+            ),
+          );
 
     // Self-contained Material ancestor: this widget can be placed directly
     // beside another route's own Scaffold (see BCSpacesRailShell) rather
@@ -217,7 +227,11 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
               child: Text(
                 'Spaces',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
             Expanded(
@@ -226,14 +240,23 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
                         'No spaces yet',
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     )
                   : ListView(
                       key: const Key('spaces-sidebar-tree'),
                       children: [
                         for (final space in topLevel)
-                          ..._buildNode(space, byId, rooms, depth: 0, ancestry: const {}),
+                          ..._buildNode(
+                            space,
+                            byId,
+                            rooms,
+                            depth: 0,
+                            ancestry: const {},
+                          ),
                       ],
                     ),
             ),
@@ -261,7 +284,10 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     if (ancestry.contains(room.id)) return const [];
     final nextAncestry = {...ancestry, room.id};
     final expanded = _expanded.contains(room.id);
-    final children = room.spaceChildren.map((id) => byId[id]).whereType<BCRoom>().toList();
+    final children = room.spaceChildren
+        .map((id) => byId[id])
+        .whereType<BCRoom>()
+        .toList();
     // REQ-ROOM-036: reorder to the admin-set `m.space.child` `order`, once
     // known — a no-op until `_maybeFetchOrder(room.id)` resolves.
     _applyAdminOrder(room.id, children);
@@ -270,8 +296,12 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
     // as everywhere else in the app (chat_list.dart/space_browser.dart),
     // not just its own count — a message buried in a sub-room must still
     // surface as unread on the space row above it.
-    final unreadCount = room.isSpace ? aggregatedNotificationCount(room, allRooms) : room.notificationCount;
-    final hasUnread = room.isSpace ? aggregatedHasUnread(room, allRooms) : room.hasNewMessages;
+    final unreadCount = room.isSpace
+        ? aggregatedNotificationCount(room, allRooms)
+        : room.notificationCount;
+    final hasUnread = room.isSpace
+        ? aggregatedHasUnread(room, allRooms)
+        : room.hasNewMessages;
     return [
       _SpaceTreeRow(
         key: ValueKey('spaces-sidebar-row-${room.id}'),
@@ -287,7 +317,13 @@ class _BCSpacesSidebarState extends State<BCSpacesSidebar> {
       ),
       if (expanded)
         for (final child in children)
-          ..._buildNode(child, byId, allRooms, depth: depth + 1, ancestry: nextAncestry),
+          ..._buildNode(
+            child,
+            byId,
+            allRooms,
+            depth: depth + 1,
+            ancestry: nextAncestry,
+          ),
     ];
   }
 }
@@ -338,9 +374,14 @@ class _SpaceTreeRow extends StatelessWidget {
                         key: ValueKey('spaces-sidebar-toggle-${room.id}'),
                         padding: EdgeInsets.zero,
                         iconSize: 16,
-                        constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                        constraints: const BoxConstraints(
+                          minWidth: 22,
+                          minHeight: 22,
+                        ),
                         tooltip: expanded ? 'Collapse' : 'Expand',
-                        icon: Icon(expanded ? Icons.expand_more : Icons.chevron_right),
+                        icon: Icon(
+                          expanded ? Icons.expand_more : Icons.chevron_right,
+                        ),
                         onPressed: onToggle,
                       )
                     : null,
@@ -366,7 +407,9 @@ class _SpaceTreeRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: room.isSpace && hasUnread ? FontWeight.w700 : (room.isSpace ? FontWeight.w600 : FontWeight.normal),
+                    fontWeight: room.isSpace && hasUnread
+                        ? FontWeight.w700
+                        : (room.isSpace ? FontWeight.w600 : FontWeight.normal),
                   ),
                 ),
               ),
@@ -374,16 +417,24 @@ class _SpaceTreeRow extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: Tooltip(
-                    message: room.isSpace ? 'Includes unread messages from rooms in this space' : 'Unread messages',
+                    message: room.isSpace
+                        ? 'Includes unread messages from rooms in this space'
+                        : 'Unread messages',
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.primary,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         unreadCount > 99 ? '99+' : '$unreadCount',
-                        style: TextStyle(fontSize: 10, color: theme.colorScheme.onPrimary),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: theme.colorScheme.onPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -506,59 +557,70 @@ class _BCSpacesRailShellState extends State<BCSpacesRailShell> {
   @override
   Widget build(BuildContext context) {
     final enabled = AppState().boolOf('spacesSidebar');
-    final wide = MediaQuery.sizeOf(context).width >= BCSpacesRailShell.wideBreakpoint;
+    final wide =
+        MediaQuery.sizeOf(context).width >= BCSpacesRailShell.wideBreakpoint;
     if (!enabled || !wide) return widget.child;
     final width = (_dragWidth ?? _persistedWidth).clamp(
       BCSpacesRailShell.minRailWidth,
       BCSpacesRailShell.maxRailWidth,
     );
-    return Stack(children: [
-      Row(children: [
-        SizedBox(width: width, child: widget.rail ?? const BCSpacesSidebar()),
-        MouseRegion(
-          cursor: SystemMouseCursors.resizeColumn,
-          // Same deliberate omission as AdaptiveChatShell's own resize
-          // handle (see its doc comment / REQ-THEME-019's audit entry): no
-          // `onTap`, so nothing for keyboard Enter/Space to activate — the
-          // in-context collapse button below is the keyboard-reachable way
-          // to remove the rail entirely, so no keyboard user is stuck
-          // unable to reach [child] because of this handle.
-          child: GestureDetector(
-            key: const Key('spaces-rail-resize-handle'),
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragUpdate: _onDragUpdate,
-            onHorizontalDragEnd: _onDragEnd,
-            child: const SizedBox(width: dividerWidth, child: Center(child: VerticalDivider(width: 1))),
+    return Stack(
+      children: [
+        Row(
+          children: [
+            SizedBox(
+              width: width,
+              child: widget.rail ?? const BCSpacesSidebar(),
+            ),
+            MouseRegion(
+              cursor: SystemMouseCursors.resizeColumn,
+              // Same deliberate omission as AdaptiveChatShell's own resize
+              // handle (see its doc comment / REQ-THEME-019's audit entry): no
+              // `onTap`, so nothing for keyboard Enter/Space to activate — the
+              // in-context collapse button below is the keyboard-reachable way
+              // to remove the rail entirely, so no keyboard user is stuck
+              // unable to reach [child] because of this handle.
+              child: GestureDetector(
+                key: const Key('spaces-rail-resize-handle'),
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragUpdate: _onDragUpdate,
+                onHorizontalDragEnd: _onDragEnd,
+                child: const SizedBox(
+                  width: dividerWidth,
+                  child: Center(child: VerticalDivider(width: 1)),
+                ),
+              ),
+            ),
+            Expanded(child: widget.child),
+          ],
+        ),
+        // REQ-ROOM-036 (verify clause: "the sidebar can be resized or
+        // collapsed to icons-only" — see this class's own doc comment for why
+        // "collapsed to icons-only" specifically is not what this app's own
+        // established pattern actually does): immediate in-context affordance
+        // next to the divider, same placement/sizing as AdaptiveChatShell's.
+        Positioned(
+          top: 8,
+          left: width - 4,
+          child: Material(
+            color: Colors.transparent,
+            child: IconButton(
+              key: const Key('spaces-rail-collapse-button'),
+              tooltip: 'Hide spaces sidebar',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.first_page, size: 18),
+              onPressed: () {
+                AppState().setBool('spacesSidebar', false);
+                // This widget doesn't listen to AppState notifications (it
+                // only ever reads `boolOf` fresh inside `build`) — the
+                // `setState` is what actually forces that re-read, exactly
+                // as AdaptiveChatShell's own collapse button does.
+                setState(() {});
+              },
+            ),
           ),
         ),
-        Expanded(child: widget.child),
-      ]),
-      // REQ-ROOM-036 (verify clause: "the sidebar can be resized or
-      // collapsed to icons-only" — see this class's own doc comment for why
-      // "collapsed to icons-only" specifically is not what this app's own
-      // established pattern actually does): immediate in-context affordance
-      // next to the divider, same placement/sizing as AdaptiveChatShell's.
-      Positioned(
-        top: 8,
-        left: width - 4,
-        child: Material(
-          color: Colors.transparent,
-          child: IconButton(
-            key: const Key('spaces-rail-collapse-button'),
-            tooltip: 'Hide spaces sidebar',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.first_page, size: 18),
-            onPressed: () {
-              AppState().setBool('spacesSidebar', false);
-              // This widget doesn't listen to AppState notifications (it
-              // only ever reads `boolOf` fresh inside `build`) — the
-              // `setState` is what actually forces that re-read, exactly
-              // as AdaptiveChatShell's own collapse button does.
-              setState(() {});
-            },
-          ),
-        ),
-      ),
-    ]);
+      ],
+    );
   }
 }

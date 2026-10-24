@@ -23,7 +23,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 class BCBugReportPage extends StatefulWidget {
   const BCBugReportPage({super.key});
-  @override State<BCBugReportPage> createState() => _BCBugReportPageState();
+  @override
+  State<BCBugReportPage> createState() => _BCBugReportPageState();
 }
 
 class _BCBugReportPageState extends State<BCBugReportPage> {
@@ -51,7 +52,9 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
       final info = await PackageInfo.fromPlatform();
       if (!mounted) return;
       setState(() {
-        _appVersion = info.buildNumber.isEmpty ? info.version : '${info.version}+${info.buildNumber}';
+        _appVersion = info.buildNumber.isEmpty
+            ? info.version
+            : '${info.version}+${info.buildNumber}';
         _packageName = info.packageName;
       });
     } catch (_) {
@@ -92,27 +95,34 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
     return buffer.toString();
   }
 
-  String get _reportTitle => _titleCtrl.text.trim().isEmpty ? 'Bug report' : _titleCtrl.text.trim();
+  String get _reportTitle =>
+      _titleCtrl.text.trim().isEmpty ? 'Bug report' : _titleCtrl.text.trim();
 
-  Uri get _issueUri => AppConfig.newIssueUrl.replace(queryParameters: {
-    'title': _reportTitle,
-    'body': _reportBody,
-  });
+  Uri get _issueUri => AppConfig.newIssueUrl.replace(
+    queryParameters: {'title': _reportTitle, 'body': _reportBody},
+  );
 
   Future<void> _copyToClipboard() async {
-    await Clipboard.setData(ClipboardData(text: '$_reportTitle\n\n$_reportBody'));
+    await Clipboard.setData(
+      ClipboardData(text: '$_reportTitle\n\n$_reportBody'),
+    );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).bugReportCopiedToClipboard)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(L10n.of(context).bugReportCopiedToClipboard)),
+    );
   }
 
   Future<void> _browseExisting() async {
     final uri = Uri.parse(AppConfig.supportUrl);
-    if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (await canLaunchUrl(uri))
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _submit() async {
     if (_descCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).bugReportDescribeIssueFirst)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).bugReportDescribeIssueFirst)),
+      );
       return;
     }
     final uri = _issueUri;
@@ -122,21 +132,28 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
     // part of what the user wrote — copy the full report to the clipboard
     // and open a blank issue for them to paste into instead.
     if (uri.toString().length > _maxSafeUrlLength) {
-      await Clipboard.setData(ClipboardData(text: '$_reportTitle\n\n$_reportBody'));
+      await Clipboard.setData(
+        ClipboardData(text: '$_reportTitle\n\n$_reportBody'),
+      );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(L10n.of(context).bugReportLongCopiedFull),
-        duration: const Duration(seconds: 5),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context).bugReportLongCopiedFull),
+          duration: const Duration(seconds: 5),
+        ),
+      );
       final blank = AppConfig.newIssueUrl;
-      if (await canLaunchUrl(blank)) await launchUrl(blank, mode: LaunchMode.externalApplication);
+      if (await canLaunchUrl(blank))
+        await launchUrl(blank, mode: LaunchMode.externalApplication);
       return;
     }
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
     } else {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(L10n.of(context).bugReportCouldNotOpenBrowser)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).bugReportCouldNotOpenBrowser)),
+      );
       await _copyToClipboard();
     }
   }
@@ -161,7 +178,10 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
         children: [
           Text(
             l10n.bugReportIntro,
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -187,31 +207,42 @@ class _BCBugReportPageState extends State<BCBugReportPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            l10n.bugReportVersionAndPlatform(_appVersion.isEmpty ? '…' : _appVersion, _platformLabel),
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+            l10n.bugReportVersionAndPlatform(
+              _appVersion.isEmpty ? '…' : _appVersion,
+              _platformLabel,
+            ),
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _copyToClipboard,
-                icon: const Icon(Icons.copy),
-                label: Text(l10n.bugReportCopyReportButton),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _copyToClipboard,
+                  icon: const Icon(Icons.copy),
+                  label: Text(l10n.bugReportCopyReportButton),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: _submit,
-                icon: const Icon(Icons.open_in_new),
-                label: Text(l10n.bugReportOpenGithubIssueButton),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _submit,
+                  icon: const Icon(Icons.open_in_new),
+                  label: Text(l10n.bugReportOpenGithubIssueButton),
+                ),
               ),
-            ),
-          ]),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
             l10n.bugReportFooterNote,
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

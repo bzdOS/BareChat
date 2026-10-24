@@ -39,8 +39,10 @@ class _FakeBackend implements MatrixBackend {
   /// If set, `sendMedia` throws `MessageQueuedException(this)` instead of
   /// returning a result map.
   String? queueOnSend;
+
   /// If set (and [queueOnSend] is null), `sendMedia` throws this instead.
   Object? failOnSend;
+
   /// The `content` map a confirmed send returns, alongside a fixed event id.
   Map<String, dynamic>? contentOnSend;
 
@@ -93,95 +95,152 @@ void main() {
   });
   tearDown(BareChatBackend.resetBackend);
 
-  group('REQ-CHAT-064/065 (media): ChatController.sendMedia routes through the durable send queue', () {
-    test('a confirmed send attaches the real content (url/info) the backend reported, '
+  group(
+    'REQ-CHAT-064/065 (media): ChatController.sendMedia routes through the durable send queue',
+    () {
+      test(
+        'a confirmed send attaches the real content (url/info) the backend reported, '
         'not null — required so the bubble renders without waiting for a sync tick that '
-        'will never replace an event id already known', () async {
-      final backend = _FakeBackend()
-        ..contentOnSend = {'url': 'mxc://server/real', 'info': {'mimetype': 'image/png', 'size': 10}};
-      BareChatBackend.injectTestBackend(backend);
+        'will never replace an event id already known',
+        () async {
+          final backend = _FakeBackend()
+            ..contentOnSend = {
+              'url': 'mxc://server/real',
+              'info': {'mimetype': 'image/png', 'size': 10},
+            };
+          BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+          final ctrl = ChatController(roomId, BareChatBackend());
+          addTearDown(ctrl.dispose);
 
-      final eventId = await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
+          final eventId = await ctrl.sendMedia(
+            bytes,
+            'image/png',
+            'photo.png',
+            'm.image',
+          );
 
-      expect(eventId, '\$evt-real-id');
-      expect(ctrl.events, hasLength(1));
-      final sent = ctrl.events.single;
-      expect(sent.id, '\$evt-real-id');
-      expect(sent.messageType, 'm.image');
-      expect(sent.status, isNot(BCEventStatus.error));
-      expect(sent.status, isNot(BCEventStatus.queued));
-      expect(sent.content, backend.contentOnSend,
-          reason: 'without this, mergeIncomingEvents would never backfill it later — '
-              'see chat_controller.dart\'s own doc comment on why this can\'t just wait '
-              'for the next sync tick');
-    });
+          expect(eventId, '\$evt-real-id');
+          expect(ctrl.events, hasLength(1));
+          final sent = ctrl.events.single;
+          expect(sent.id, '\$evt-real-id');
+          expect(sent.messageType, 'm.image');
+          expect(sent.status, isNot(BCEventStatus.error));
+          expect(sent.status, isNot(BCEventStatus.queued));
+          expect(
+            sent.content,
+            backend.contentOnSend,
+            reason:
+                'without this, mergeIncomingEvents would never backfill it later — '
+                'see chat_controller.dart\'s own doc comment on why this can\'t just wait '
+                'for the next sync tick',
+          );
+        },
+      );
 
-    test('MessageQueuedException marks the bubble queued, not error — same distinction '
-        'sendText already makes for text', () async {
-      final backend = _FakeBackend()..queueOnSend = 'txn-media-1';
-      BareChatBackend.injectTestBackend(backend);
+      test('MessageQueuedException marks the bubble queued, not error — same distinction '
+          'sendText already makes for text', () async {
+        final backend = _FakeBackend()..queueOnSend = 'txn-media-1';
+        BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+        final ctrl = ChatController(roomId, BareChatBackend());
+        addTearDown(ctrl.dispose);
 
-      final result = await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
+        final result = await ctrl.sendMedia(
+          bytes,
+          'image/png',
+          'photo.png',
+          'm.image',
+        );
 
-      expect(result, isNull, reason: 'sendMedia returns null on anything but a confirmed send');
-      expect(ctrl.events, hasLength(1));
-      expect(ctrl.events.single.status, BCEventStatus.queued,
-          reason: 'REQ-CHAT-064/065: a durably-queued-but-unconfirmed media send must not '
+        expect(
+          result,
+          isNull,
+          reason: 'sendMedia returns null on anything but a confirmed send',
+        );
+        expect(ctrl.events, hasLength(1));
+        expect(
+          ctrl.events.single.status,
+          BCEventStatus.queued,
+          reason:
+              'REQ-CHAT-064/065: a durably-queued-but-unconfirmed media send must not '
               'be shown as BCEventStatus.error — that says "given up", which would not be '
-              'true here');
-    });
+              'true here',
+        );
+      });
 
-    test('a genuine (non-queued) failure still marks the bubble error, unchanged behavior', () async {
-      final backend = _FakeBackend()..failOnSend = Exception('rejected by server');
-      BareChatBackend.injectTestBackend(backend);
+      test(
+        'a genuine (non-queued) failure still marks the bubble error, unchanged behavior',
+        () async {
+          final backend = _FakeBackend()
+            ..failOnSend = Exception('rejected by server');
+          BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+          final ctrl = ChatController(roomId, BareChatBackend());
+          addTearDown(ctrl.dispose);
 
-      await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
+          await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
 
-      expect(ctrl.events, hasLength(1));
-      expect(ctrl.events.single.status, BCEventStatus.error);
-    });
+          expect(ctrl.events, hasLength(1));
+          expect(ctrl.events.single.status, BCEventStatus.error);
+        },
+      );
 
-    test('caption and the active reply target are forwarded to the backend call', () async {
-      final backend = _FakeBackend()..contentOnSend = {'url': 'mxc://server/x'};
-      BareChatBackend.injectTestBackend(backend);
+      test(
+        'caption and the active reply target are forwarded to the backend call',
+        () async {
+          final backend = _FakeBackend()
+            ..contentOnSend = {'url': 'mxc://server/x'};
+          BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
-      ctrl.replyTo = BCEvent('\$original-msg', senderId: '@other:s.org', body: 'hi');
+          final ctrl = ChatController(roomId, BareChatBackend());
+          addTearDown(ctrl.dispose);
+          ctrl.replyTo = BCEvent(
+            '\$original-msg',
+            senderId: '@other:s.org',
+            body: 'hi',
+          );
 
-      await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image', caption: 'a caption');
+          await ctrl.sendMedia(
+            bytes,
+            'image/png',
+            'photo.png',
+            'm.image',
+            caption: 'a caption',
+          );
 
-      expect(backend.calls, hasLength(1));
-      expect(backend.calls.single['caption'], 'a caption');
-      expect(backend.calls.single['replyEventId'], '\$original-msg');
-      expect(backend.calls.single['isVoice'], isFalse,
-          reason: 'ChatController.sendMedia never sends a voice message — voice notes go '
-              'through a separate path (VoiceUseCase/sendVoiceMessage), unaffected by this fix');
-      // A successful media send clears the active reply target, same as sendText.
-      expect(ctrl.replyTo, isNull);
-    });
+          expect(backend.calls, hasLength(1));
+          expect(backend.calls.single['caption'], 'a caption');
+          expect(backend.calls.single['replyEventId'], '\$original-msg');
+          expect(
+            backend.calls.single['isVoice'],
+            isFalse,
+            reason:
+                'ChatController.sendMedia never sends a voice message — voice notes go '
+                'through a separate path (VoiceUseCase/sendVoiceMessage), unaffected by this fix',
+          );
+          // A successful media send clears the active reply target, same as sendText.
+          expect(ctrl.replyTo, isNull);
+        },
+      );
 
-    test('the failure path leaves no content on the error bubble — an upload/send failure '
+      test(
+        'the failure path leaves no content on the error bubble — an upload/send failure '
         'now has no partially-completed state to distinguish (the send is atomic), matching '
-        'canRetrySend\'s existing "no content means not safe to retry" rule', () async {
-      final backend = _FakeBackend()..failOnSend = Exception('offline, gave up');
-      BareChatBackend.injectTestBackend(backend);
+        'canRetrySend\'s existing "no content means not safe to retry" rule',
+        () async {
+          final backend = _FakeBackend()
+            ..failOnSend = Exception('offline, gave up');
+          BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+          final ctrl = ChatController(roomId, BareChatBackend());
+          addTearDown(ctrl.dispose);
 
-      await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
+          await ctrl.sendMedia(bytes, 'image/png', 'photo.png', 'm.image');
 
-      expect(ctrl.events.single.content, isNull);
-    });
-  });
+          expect(ctrl.events.single.content, isNull);
+        },
+      );
+    },
+  );
 }

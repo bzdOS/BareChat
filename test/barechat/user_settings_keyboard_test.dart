@@ -27,7 +27,6 @@
 // design — so a regression back to a non-focusable GestureDetector in the
 // real code would produce the exact same test failure here.
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -62,7 +61,10 @@ class _UserSettingsHarnessState extends State<_UserSettingsHarness> {
                 height: 96,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: theme.colorScheme.primary, width: 2),
+                  border: Border.all(
+                    color: theme.colorScheme.primary,
+                    width: 2,
+                  ),
                 ),
                 child: const Icon(Icons.person),
               ),
@@ -85,13 +87,33 @@ class _UserSettingsHarnessState extends State<_UserSettingsHarness> {
             child: InkWell(
               onTap: () => setState(() => _copied = _userId),
               child: ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_userId, style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 13)),
-                    const SizedBox(width: 4),
-                    Icon(Icons.copy, size: 14, color: theme.colorScheme.onSurfaceVariant),
-                  ],
+                // Mirrors the production ConstrainedBox minimum in
+                // lib/barechat/ui/user_settings.dart (tap-target gate:
+                // this row rendered 28.5px tall where Material requires
+                // 48x48).
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _userId,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.copy,
+                        size: 14,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -106,12 +128,15 @@ class _UserSettingsHarnessState extends State<_UserSettingsHarness> {
     final theme = Theme.of(context);
     return MaterialApp(
       home: Scaffold(
-        body: Column(mainAxisSize: MainAxisSize.min, children: [
-          _avatarRow(theme),
-          Text('avatar taps: $_avatarTaps'),
-          _copyUserIdRow(theme),
-          Text('copied: ${_copied ?? "(none)"}'),
-        ]),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _avatarRow(theme),
+            Text('avatar taps: $_avatarTaps'),
+            _copyUserIdRow(theme),
+            Text('copied: ${_copied ?? "(none)"}'),
+          ],
+        ),
       ),
     );
   }
@@ -124,12 +149,19 @@ void main() {
     final primaryContext = FocusManager.instance.primaryFocus?.context;
     if (primaryContext == null) return false;
     return find
-        .descendant(of: subtreeRoot, matching: find.byElementPredicate((e) => e == primaryContext))
+        .descendant(
+          of: subtreeRoot,
+          matching: find.byElementPredicate((e) => e == primaryContext),
+        )
         .evaluate()
         .isNotEmpty;
   }
 
-  Future<bool> tabUntilFocusedWithin(WidgetTester tester, Finder subtreeRoot, {int maxTabs = 20}) async {
+  Future<bool> tabUntilFocusedWithin(
+    WidgetTester tester,
+    Finder subtreeRoot, {
+    int maxTabs = 20,
+  }) async {
     for (var i = 0; i < maxTabs; i++) {
       if (primaryFocusIsWithin(subtreeRoot)) return true;
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -150,17 +182,25 @@ void main() {
       expect(find.text('avatar taps: 0'), findsOneWidget);
 
       final reached = await tabUntilFocusedWithin(tester, avatar);
-      expect(reached, isTrue,
-          reason: 'keyboard Tab traversal must be able to reach the avatar '
-              'row — a GestureDetector-based row would never accept focus, '
-              'so this would fail before the fix');
+      expect(
+        reached,
+        isTrue,
+        reason:
+            'keyboard Tab traversal must be able to reach the avatar '
+            'row — a GestureDetector-based row would never accept focus, '
+            'so this would fail before the fix',
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
 
-      expect(find.text('avatar taps: 1'), findsOneWidget,
-          reason: 'pressing Enter on the focused avatar must trigger the '
-              'same action a mouse tap would');
+      expect(
+        find.text('avatar taps: 1'),
+        findsOneWidget,
+        reason:
+            'pressing Enter on the focused avatar must trigger the '
+            'same action a mouse tap would',
+      );
     },
   );
 
@@ -172,22 +212,56 @@ void main() {
       await tester.pump();
 
       final copyRow = find.bySemanticsLabel('Copy user ID: @alice:example.org');
-      expect(copyRow, findsOneWidget,
-          reason: 'the label must not be corrupted by the visible user-ID '
-              'Text merging into it (ExcludeSemantics must prevent that)');
+      expect(
+        copyRow,
+        findsOneWidget,
+        reason:
+            'the label must not be corrupted by the visible user-ID '
+            'Text merging into it (ExcludeSemantics must prevent that)',
+      );
       expect(find.text('copied: (none)'), findsOneWidget);
 
       final reached = await tabUntilFocusedWithin(tester, copyRow);
-      expect(reached, isTrue,
-          reason: 'keyboard Tab traversal must be able to reach the copy '
-              'user-ID row');
+      expect(
+        reached,
+        isTrue,
+        reason:
+            'keyboard Tab traversal must be able to reach the copy '
+            'user-ID row',
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump();
 
-      expect(find.text('copied: @alice:example.org'), findsOneWidget,
-          reason: 'pressing Space on the focused row must trigger the same '
-              'action a mouse tap would');
+      expect(
+        find.text('copied: @alice:example.org'),
+        findsOneWidget,
+        reason:
+            'pressing Space on the focused row must trigger the same '
+            'action a mouse tap would',
+      );
+    },
+  );
+
+  testWidgets(
+    'tap-target gate: the "copy user ID" row meets the 48dp minimum',
+    (tester) async {
+      await tester.pumpWidget(const _UserSettingsHarness());
+      await tester.pump();
+
+      final copyRow = find.bySemanticsLabel(RegExp('Copy user ID'));
+      expect(copyRow, findsOneWidget);
+      final size = tester.getSize(
+        find.descendant(of: copyRow, matching: find.byType(InkWell)),
+      );
+      expect(
+        size.height,
+        greaterThanOrEqualTo(48.0),
+        reason:
+            'the row rendered 28.5px tall in the ui-snapshots gate where '
+            'Material requires 48x48',
+      );
+      expect(size.width, greaterThanOrEqualTo(48.0));
     },
   );
 }

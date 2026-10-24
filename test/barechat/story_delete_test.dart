@@ -39,15 +39,16 @@ Map<String, dynamic> fakeFile() => {
   'v': 'v2',
 };
 
-Map<String, dynamic> fakeImageItem(String eventId, {String sender = '@a:x'}) => {
-  'event_id': eventId,
-  'sender': sender,
-  'ts': 1000,
-  'story_media_msgtype': 'm.image',
-  'file': fakeFile(),
-  'info': {'mimetype': 'image/png', 'w': 1080, 'h': 1920},
-  'redacted': false,
-};
+Map<String, dynamic> fakeImageItem(String eventId, {String sender = '@a:x'}) =>
+    {
+      'event_id': eventId,
+      'sender': sender,
+      'ts': 1000,
+      'story_media_msgtype': 'm.image',
+      'file': fakeFile(),
+      'info': {'mimetype': 'image/png', 'w': 1080, 'h': 1920},
+      'redacted': false,
+    };
 
 List<StoryAuthor> oneAuthor() => [
   const StoryAuthor(roomId: '!r1:x', userId: '@a:x', displayName: 'Alice'),
@@ -67,7 +68,9 @@ Future<void> settle(WidgetTester tester) async {
 
 void main() {
   group('REQ-MISC-025: delete gated to the story author', () {
-    testWidgets('no delete button when the viewer is not the author', (tester) async {
+    testWidgets('no delete button when the viewer is not the author', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
@@ -77,7 +80,9 @@ void main() {
             initialIndex: 0,
             imageDuration: const Duration(seconds: 30),
             currentUserId: '@someone-else:x',
-            itemsLoader: (roomId) async => [fakeImageItem('e1', sender: '@a:x')],
+            itemsLoader: (roomId) async => [
+              fakeImageItem('e1', sender: '@a:x'),
+            ],
             onMarkSeen: (roomId, eventId) async {},
           ),
         ),
@@ -90,7 +95,9 @@ void main() {
       expect(find.byKey(const Key('story-media-e1')), findsOneWidget);
     });
 
-    testWidgets('delete button appears when the viewer IS the author', (tester) async {
+    testWidgets('delete button appears when the viewer IS the author', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
@@ -100,7 +107,9 @@ void main() {
             initialIndex: 0,
             imageDuration: const Duration(seconds: 30),
             currentUserId: '@a:x',
-            itemsLoader: (roomId) async => [fakeImageItem('e1', sender: '@a:x')],
+            itemsLoader: (roomId) async => [
+              fakeImageItem('e1', sender: '@a:x'),
+            ],
             onMarkSeen: (roomId, eventId) async {},
           ),
         ),
@@ -123,7 +132,9 @@ void main() {
               initialIndex: 0,
               imageDuration: const Duration(seconds: 30),
               currentUserId: '@a:x',
-              itemsLoader: (roomId) async => [fakeImageItem('e1', sender: '@somebody-else:x')],
+              itemsLoader: (roomId) async => [
+                fakeImageItem('e1', sender: '@somebody-else:x'),
+              ],
               onMarkSeen: (roomId, eventId) async {},
             ),
           ),
@@ -136,37 +147,39 @@ void main() {
   });
 
   group('REQ-MISC-025: confirmation gate', () {
-    testWidgets('tapping delete then Cancel makes no backend call and leaves the story shown', (
-      tester,
-    ) async {
-      final calls = <List<String>>[];
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: StoryViewerScreen(
-            authors: oneAuthor(),
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            currentUserId: '@a:x',
-            itemsLoader: (roomId) async => [fakeImageItem('e1')],
-            onMarkSeen: (roomId, eventId) async {},
-            onDeleteStory: (roomId, eventId) async => calls.add([roomId, eventId]),
+    testWidgets(
+      'tapping delete then Cancel makes no backend call and leaves the story shown',
+      (tester) async {
+        final calls = <List<String>>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: StoryViewerScreen(
+              authors: oneAuthor(),
+              initialIndex: 0,
+              imageDuration: const Duration(seconds: 30),
+              currentUserId: '@a:x',
+              itemsLoader: (roomId) async => [fakeImageItem('e1')],
+              onMarkSeen: (roomId, eventId) async {},
+              onDeleteStory: (roomId, eventId) async =>
+                  calls.add([roomId, eventId]),
+            ),
           ),
-        ),
-      );
-      await settle(tester);
+        );
+        await settle(tester);
 
-      await tester.tap(find.byKey(const Key('story-delete-button')));
-      await settle(tester);
-      expect(find.text('Delete story?'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('story-delete-button')));
+        await settle(tester);
+        expect(find.text('Delete story?'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await settle(tester);
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await settle(tester);
 
-      expect(calls, isEmpty);
-      expect(find.byKey(const Key('story-media-e1')), findsOneWidget);
-    });
+        expect(calls, isEmpty);
+        expect(find.byKey(const Key('story-media-e1')), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'confirming calls deleteStory with the right room/event id and advances past the '
@@ -182,9 +195,13 @@ void main() {
               initialIndex: 0,
               imageDuration: const Duration(seconds: 30),
               currentUserId: '@a:x',
-              itemsLoader: (roomId) async => [fakeImageItem('e1'), fakeImageItem('e2')],
+              itemsLoader: (roomId) async => [
+                fakeImageItem('e1'),
+                fakeImageItem('e2'),
+              ],
               onMarkSeen: (roomId, eventId) async {},
-              onDeleteStory: (roomId, eventId) async => calls.add([roomId, eventId]),
+              onDeleteStory: (roomId, eventId) async =>
+                  calls.add([roomId, eventId]),
             ),
           ),
         );
@@ -206,7 +223,9 @@ void main() {
       },
     );
 
-    testWidgets('deleting the only remaining item closes the viewer', (tester) async {
+    testWidgets('deleting the only remaining item closes the viewer', (
+      tester,
+    ) async {
       final navKey = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         MaterialApp(
@@ -252,35 +271,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a failed delete call surfaces an error and leaves the item in place', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: StoryViewerScreen(
-            authors: oneAuthor(),
-            initialIndex: 0,
-            imageDuration: const Duration(seconds: 30),
-            currentUserId: '@a:x',
-            itemsLoader: (roomId) async => [fakeImageItem('e1')],
-            onMarkSeen: (roomId, eventId) async {},
-            onDeleteStory: (roomId, eventId) async => throw Exception('M_FORBIDDEN'),
+    testWidgets(
+      'a failed delete call surfaces an error and leaves the item in place',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: StoryViewerScreen(
+              authors: oneAuthor(),
+              initialIndex: 0,
+              imageDuration: const Duration(seconds: 30),
+              currentUserId: '@a:x',
+              itemsLoader: (roomId) async => [fakeImageItem('e1')],
+              onMarkSeen: (roomId, eventId) async {},
+              onDeleteStory: (roomId, eventId) async =>
+                  throw Exception('M_FORBIDDEN'),
+            ),
           ),
-        ),
-      );
-      await settle(tester);
+        );
+        await settle(tester);
 
-      await tester.tap(find.byKey(const Key('story-delete-button')));
-      await settle(tester);
-      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
-      await settle(tester);
+        await tester.tap(find.byKey(const Key('story-delete-button')));
+        await settle(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+        await settle(tester);
 
-      // The item survives the failed call — this is what proves the failure
-      // path doesn't optimistically remove it.
-      expect(find.byKey(const Key('story-media-e1')), findsOneWidget);
-      expect(find.textContaining('Delete failed'), findsOneWidget);
-    });
+        // The item survives the failed call — this is what proves the failure
+        // path doesn't optimistically remove it.
+        expect(find.byKey(const Key('story-media-e1')), findsOneWidget);
+        expect(find.textContaining('Delete failed'), findsOneWidget);
+      },
+    );
   });
 }

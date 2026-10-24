@@ -40,7 +40,10 @@ class _HarnessState extends State<_Harness> {
       body: Builder(
         builder: (context) => ElevatedButton(
           onPressed: () async {
-            final r = await showTypeRoomNameToConfirmDialog(context, widget.roomLabel);
+            final r = await showTypeRoomNameToConfirmDialog(
+              context,
+              widget.roomLabel,
+            );
             widget.onResult(r);
           },
           child: const Text('Open'),
@@ -67,7 +70,9 @@ void main() {
     testWidgets('the destructive button starts disabled', (tester) async {
       await _setSurface(tester);
       bool? result;
-      await tester.pumpWidget(_Harness(roomLabel: 'My Room', onResult: (r) => result = r));
+      await tester.pumpWidget(
+        _Harness(roomLabel: 'My Room', onResult: (r) => result = r),
+      );
       // L10n uses deferred loading (l10n.yaml's use-deferred-loading: true)
       // — a bare pumpWidget() isn't enough for that to finish, so the
       // "Open" button (built inside _Harness's MaterialApp) isn't findable
@@ -78,9 +83,19 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Clear this room's messages?"), findsOneWidget);
-      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Clear all messages'));
-      expect(button.onPressed, isNull, reason: 'must stay disabled until the room name is typed exactly');
-      expect(result, isNull, reason: 'nothing resolved yet — the dialog is still open');
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Clear all messages'),
+      );
+      expect(
+        button.onPressed,
+        isNull,
+        reason: 'must stay disabled until the room name is typed exactly',
+      );
+      expect(
+        result,
+        isNull,
+        reason: 'nothing resolved yet — the dialog is still open',
+      );
     });
 
     testWidgets('typing the wrong text keeps it disabled', (tester) async {
@@ -92,56 +107,89 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'My Roo');
       await tester.pump();
-      final button = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Clear all messages'));
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Clear all messages'),
+      );
       expect(button.onPressed, isNull);
     });
 
-    testWidgets('typing the exact room name enables it, and confirming resolves true', (tester) async {
+    testWidgets(
+      'typing the exact room name enables it, and confirming resolves true',
+      (tester) async {
+        await _setSurface(tester);
+        bool? result;
+        await tester.pumpWidget(
+          _Harness(roomLabel: 'My Room', onResult: (r) => result = r),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'My Room');
+        await tester.pump();
+        final enabledButton = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Clear all messages'),
+        );
+        expect(enabledButton.onPressed, isNotNull);
+
+        await tester.tap(
+          find.widgetWithText(FilledButton, 'Clear all messages'),
+        );
+        await tester.pumpAndSettle();
+        expect(result, true);
+        expect(
+          find.text("Clear this room's messages?"),
+          findsNothing,
+          reason: 'dialog must actually close',
+        );
+      },
+    );
+
+    testWidgets(
+      'a trailing-whitespace typo is forgiven (trimmed), but real typos are not',
+      (tester) async {
+        await _setSurface(tester);
+        await tester.pumpWidget(
+          _Harness(roomLabel: 'My Room', onResult: (_) {}),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField), 'My Room   ');
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Clear all messages'),
+              )
+              .onPressed,
+          isNotNull,
+        );
+
+        await tester.enterText(find.byType(TextField), 'my room');
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Clear all messages'),
+              )
+              .onPressed,
+          isNull,
+          reason:
+              'case must match exactly — this is meant to be hard to misclick, not case-insensitive',
+        );
+      },
+    );
+
+    testWidgets('Cancel resolves false without requiring any typed text', (
+      tester,
+    ) async {
       await _setSurface(tester);
       bool? result;
-      await tester.pumpWidget(_Harness(roomLabel: 'My Room', onResult: (r) => result = r));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), 'My Room');
-      await tester.pump();
-      final enabledButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Clear all messages'));
-      expect(enabledButton.onPressed, isNotNull);
-
-      await tester.tap(find.widgetWithText(FilledButton, 'Clear all messages'));
-      await tester.pumpAndSettle();
-      expect(result, true);
-      expect(find.text("Clear this room's messages?"), findsNothing, reason: 'dialog must actually close');
-    });
-
-    testWidgets('a trailing-whitespace typo is forgiven (trimmed), but real typos are not', (tester) async {
-      await _setSurface(tester);
-      await tester.pumpWidget(_Harness(roomLabel: 'My Room', onResult: (_) {}));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), 'My Room   ');
-      await tester.pump();
-      expect(
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Clear all messages')).onPressed,
-        isNotNull,
+      await tester.pumpWidget(
+        _Harness(roomLabel: 'My Room', onResult: (r) => result = r),
       );
-
-      await tester.enterText(find.byType(TextField), 'my room');
-      await tester.pump();
-      expect(
-        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Clear all messages')).onPressed,
-        isNull,
-        reason: 'case must match exactly — this is meant to be hard to misclick, not case-insensitive',
-      );
-    });
-
-    testWidgets('Cancel resolves false without requiring any typed text', (tester) async {
-      await _setSurface(tester);
-      bool? result;
-      await tester.pumpWidget(_Harness(roomLabel: 'My Room', onResult: (r) => result = r));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
@@ -168,10 +216,13 @@ void main() {
         await tester.binding.setSurfaceSize(size);
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        await tester.pumpWidget(_Harness(
-          roomLabel: 'A Genuinely Extremely Long Room Name That Keeps Going On And On',
-          onResult: (_) {},
-        ));
+        await tester.pumpWidget(
+          _Harness(
+            roomLabel:
+                'A Genuinely Extremely Long Room Name That Keeps Going On And On',
+            onResult: (_) {},
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Open'));
         await tester.pumpAndSettle();

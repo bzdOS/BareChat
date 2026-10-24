@@ -37,10 +37,9 @@ void main() {
         BCUser('@invited:example.org', membership: 'invite'),
         BCUser('@banned:example.org', membership: 'ban'),
       ];
-      expect(
-        pendingKnocks(members).map((m) => m.userId),
-        ['@knocker:example.org'],
-      );
+      expect(pendingKnocks(members).map((m) => m.userId), [
+        '@knocker:example.org',
+      ]);
     });
 
     test('empty member list returns empty', () {
@@ -61,10 +60,10 @@ void main() {
         BCUser('@b:example.org', membership: 'join'),
         BCUser('@c:example.org', membership: 'knock'),
       ];
-      expect(
-        pendingKnocks(members).map((m) => m.userId),
-        ['@a:example.org', '@c:example.org'],
-      );
+      expect(pendingKnocks(members).map((m) => m.userId), [
+        '@a:example.org',
+        '@c:example.org',
+      ]);
     });
   });
 

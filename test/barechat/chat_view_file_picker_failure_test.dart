@@ -66,8 +66,10 @@ class _FailingFilePicker extends FilePicker {
     bool lockParentWindow = false,
     bool readSequential = false,
   }) async {
-    throw Exception('org.freedesktop.portal.Error.Failed: '
-        'file chooser portal unavailable');
+    throw Exception(
+      'org.freedesktop.portal.Error.Failed: '
+      'file chooser portal unavailable',
+    );
   }
 }
 
@@ -119,11 +121,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     RecordPlatform.instance = _NoopRecordPlatform();
 
-    await tester.pumpWidget(MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: const BCChatView(roomId: _roomId),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const BCChatView(roomId: _roomId),
+      ),
+    );
     await tester.pump(); // let L10n's deferred load resolve
     await tester.pump(const Duration(milliseconds: 500));
     // Pre-existing, unrelated AppBar leading overflow (see
@@ -175,14 +179,16 @@ void main() {
         expect(
           unexpected,
           isNull,
-          reason: 'a file-picker failure must be caught and shown to the '
+          reason:
+              'a file-picker failure must be caught and shown to the '
               'user, not left to propagate as an unhandled exception: '
               '$unexpected',
         );
         expect(
           find.byType(SnackBar),
           findsOneWidget,
-          reason: 'REQ-MEDIA-051: a genuine picker failure must be visibly '
+          reason:
+              'REQ-MEDIA-051: a genuine picker failure must be visibly '
               'reported (e.g. via the same showError/SnackBar mechanism '
               'used elsewhere in chat_view.dart), never look identical to '
               'a user cancel.',

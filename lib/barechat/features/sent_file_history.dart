@@ -29,18 +29,18 @@ class SentFileEntry {
   DateTime get sentAt => DateTime.fromMillisecondsSinceEpoch(sentAtMs);
 
   Map<String, dynamic> toJson() => {
-        'path': path,
-        'filename': filename,
-        'mimeType': mimeType,
-        'sentAtMs': sentAtMs,
-      };
+    'path': path,
+    'filename': filename,
+    'mimeType': mimeType,
+    'sentAtMs': sentAtMs,
+  };
 
   factory SentFileEntry.fromJson(Map<String, dynamic> json) => SentFileEntry(
-        path: json['path']?.toString() ?? '',
-        filename: json['filename']?.toString() ?? '',
-        mimeType: json['mimeType']?.toString() ?? '',
-        sentAtMs: json['sentAtMs'] is num ? (json['sentAtMs'] as num).toInt() : 0,
-      );
+    path: json['path']?.toString() ?? '',
+    filename: json['filename']?.toString() ?? '',
+    mimeType: json['mimeType']?.toString() ?? '',
+    sentAtMs: json['sentAtMs'] is num ? (json['sentAtMs'] as num).toInt() : 0,
+  );
 }
 
 class SentFileHistory {
@@ -58,7 +58,9 @@ class SentFileHistory {
     final entries = <SentFileEntry>[];
     for (final line in raw) {
       try {
-        entries.add(SentFileEntry.fromJson(jsonDecode(line) as Map<String, dynamic>));
+        entries.add(
+          SentFileEntry.fromJson(jsonDecode(line) as Map<String, dynamic>),
+        );
       } catch (_) {
         // Skip a corrupt line rather than losing the whole history.
       }
@@ -71,14 +73,20 @@ class SentFileHistory {
   /// the same path replaces its old entry rather than duplicating it.
   /// Best-effort: a failure to persist the record must never make the
   /// attach itself look like it failed, so this never throws.
-  static Future<void> record(String path, String filename, String mimeType) async {
+  static Future<void> record(
+    String path,
+    String filename,
+    String mimeType,
+  ) async {
     if (path.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getStringList(_prefsKey) ?? const [];
       final deduped = raw.where((line) {
         try {
-          return (jsonDecode(line) as Map<String, dynamic>)['path']?.toString() != path;
+          return (jsonDecode(line) as Map<String, dynamic>)['path']
+                  ?.toString() !=
+              path;
         } catch (_) {
           // A corrupt line can't be compared, so play it safe and keep it
           // rather than guessing it's the duplicate being replaced — worst
@@ -93,7 +101,10 @@ class SentFileHistory {
         mimeType: mimeType,
         sentAtMs: DateTime.now().millisecondsSinceEpoch,
       );
-      final updated = [jsonEncode(entry.toJson()), ...deduped].take(_maxEntries).toList();
+      final updated = [
+        jsonEncode(entry.toJson()),
+        ...deduped,
+      ].take(_maxEntries).toList();
       await prefs.setStringList(_prefsKey, updated);
     } catch (_) {}
   }
@@ -108,7 +119,8 @@ class SentFileHistory {
     final raw = prefs.getStringList(_prefsKey) ?? const [];
     final updated = raw.where((line) {
       try {
-        return (jsonDecode(line) as Map<String, dynamic>)['path']?.toString() != path;
+        return (jsonDecode(line) as Map<String, dynamic>)['path']?.toString() !=
+            path;
       } catch (_) {
         // Same reasoning as record()'s dedup filter above: a corrupt line
         // can't be matched against [path], so it's kept rather than

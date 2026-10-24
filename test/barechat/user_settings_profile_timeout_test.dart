@@ -41,13 +41,19 @@ void main() {
   // is the one thing this test exists to catch.
   late Duration dartBound;
   setUpAll(() {
-    final source = File('lib/barechat/ui/user_settings.dart').readAsStringSync();
+    final source = File(
+      'lib/barechat/ui/user_settings.dart',
+    ).readAsStringSync();
     final match = RegExp(
       r'_profileFieldTimeout\s*=\s*Duration\(seconds:\s*(\d+)\)',
     ).firstMatch(source);
-    expect(match, isNotNull,
-        reason: '_profileFieldTimeout is gone from user_settings.dart — '
-            'this test is guarding that bound and must be rewritten with it');
+    expect(
+      match,
+      isNotNull,
+      reason:
+          '_profileFieldTimeout is gone from user_settings.dart — '
+          'this test is guarding that bound and must be rewritten with it',
+    );
     dartBound = Duration(seconds: int.parse(match!.group(1)!));
   });
 
@@ -59,8 +65,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     mock = MockMatrixBackend();
     mock.fakeLogin('alice', 'https://example.org');
-    when(() => mock.listCustomProfileFields())
-        .thenAnswer((_) async => <Map<String, String>>[]);
+    when(
+      () => mock.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
     BareChatBackend.injectTestBackend(mock);
   });
 
@@ -70,7 +77,10 @@ void main() {
   /// the connection and then said nothing.
   Future<String> neverAnswers() => Completer<String>().future;
 
-  Future<void> pumpSettings(WidgetTester tester, {Size size = const Size(800, 4000)}) async {
+  Future<void> pumpSettings(
+    WidgetTester tester, {
+    Size size = const Size(800, 4000),
+  }) async {
     // Tall viewport: the settings body is a long ListView and a sliver only
     // builds the elements inside its viewport.
     tester.view.physicalSize = size;
@@ -78,11 +88,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCUserSettings(),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCUserSettings(),
+      ),
+    );
     // gen-l10n uses deferred loading in this project (l10n.yaml:
     // use-deferred-loading: true), so one pump() is not enough.
     await tester.pump();
@@ -95,25 +107,35 @@ void main() {
       when(() => mock.getOwnAvatarUrl()).thenAnswer((_) => neverAnswers());
     });
 
-    testWidgets('the page stops loading and names the reason on the field',
-        (tester) async {
+    testWidgets('the page stops loading and names the reason on the field', (
+      tester,
+    ) async {
       await pumpSettings(tester);
 
       // Before the bound: the spinner is honest — the request is still in
       // flight, and nothing has failed yet.
-      expect(find.byType(CircularProgressIndicator), findsOneWidget,
-          reason: 'a request that is still in flight should still show a spinner');
+      expect(
+        find.byType(CircularProgressIndicator),
+        findsOneWidget,
+        reason: 'a request that is still in flight should still show a spinner',
+      );
 
       // Fake time, past the bound: the guards give up and the page settles.
       await tester.pump(dartBound + const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byType(CircularProgressIndicator), findsNothing,
-          reason: 'the load must end even though no response ever arrived');
-      expect(find.text(L10nEn().userSettingsDisplayNameFetchTimedOut),
-          findsOneWidget,
-          reason: 'a silent homeserver is not the same as a refused one, and '
-              'the field is the only place that sentence belongs');
+      expect(
+        find.byType(CircularProgressIndicator),
+        findsNothing,
+        reason: 'the load must end even though no response ever arrived',
+      );
+      expect(
+        find.text(L10nEn().userSettingsDisplayNameFetchTimedOut),
+        findsOneWidget,
+        reason:
+            'a silent homeserver is not the same as a refused one, and '
+            'the field is the only place that sentence belongs',
+      );
     });
 
     testWidgets('the rest of the Settings screen survives it', (tester) async {
@@ -126,17 +148,26 @@ void main() {
       // password change, devices and notifications disappeared with it. A
       // homeserver that is merely silent must not get that privilege: the
       // whole-page branch renders a bare Text and no ListView at all.
-      expect(find.byType(ListView), findsWidgets,
-          reason: 'a slow profile must not replace the settings body');
-      expect(find.byType(TextField), findsWidgets,
-          reason: 'the display-name field is still there to edit and retry');
-      expect(find.textContaining(L10nEn().userSettingsProfileLoadFailed),
-          findsNothing,
-          reason: 'the field-level sentence is the one that should be visible');
+      expect(
+        find.byType(ListView),
+        findsWidgets,
+        reason: 'a slow profile must not replace the settings body',
+      );
+      expect(
+        find.byType(TextField),
+        findsWidgets,
+        reason: 'the display-name field is still there to edit and retry',
+      );
+      expect(
+        find.textContaining(L10nEn().userSettingsProfileLoadFailed),
+        findsNothing,
+        reason: 'the field-level sentence is the one that should be visible',
+      );
     });
 
-    testWidgets('the field is editable and a retry is still possible',
-        (tester) async {
+    testWidgets('the field is editable and a retry is still possible', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       await tester.pump(dartBound + const Duration(seconds: 1));
       await tester.pump(const Duration(milliseconds: 100));
@@ -146,7 +177,10 @@ void main() {
       // sentence under the field, not a disabled control. Typing into it is
       // the check — a `enabled` flag would only say what a null flag means
       // about the theme, not whether the control takes input.
-      final field = find.widgetWithText(TextField, L10nEn().userSettingsDisplayNameLabel);
+      final field = find.widgetWithText(
+        TextField,
+        L10nEn().userSettingsDisplayNameLabel,
+      );
       expect(field, findsOneWidget);
       await tester.enterText(field, 'Alice B');
       expect(find.widgetWithText(TextField, 'Alice B'), findsOneWidget);
@@ -155,8 +189,9 @@ void main() {
 
   group('a profile request the server refuses', () {
     setUp(() {
-      when(() => mock.getOwnDisplayName())
-          .thenThrow(Exception('getOwnDisplayName failed: [404/M_UNRECOGNIZED]'));
+      when(
+        () => mock.getOwnDisplayName(),
+      ).thenThrow(Exception('getOwnDisplayName failed: [404/M_UNRECOGNIZED]'));
       when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
     });
 
@@ -164,14 +199,20 @@ void main() {
       await pumpSettings(tester);
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text(L10nEn().userSettingsDisplayNameFetchFailed), findsOneWidget,
-          reason: 'a refusal is not a timeout and must not borrow its wording');
-      expect(find.text(L10nEn().userSettingsDisplayNameFetchTimedOut),
-          findsNothing);
+      expect(
+        find.text(L10nEn().userSettingsDisplayNameFetchFailed),
+        findsOneWidget,
+        reason: 'a refusal is not a timeout and must not borrow its wording',
+      );
+      expect(
+        find.text(L10nEn().userSettingsDisplayNameFetchTimedOut),
+        findsNothing,
+      );
     });
 
-    testWidgets('settles immediately, with no wait for the timeout',
-        (tester) async {
+    testWidgets('settles immediately, with no wait for the timeout', (
+      tester,
+    ) async {
       await pumpSettings(tester);
       // One frame, no `dartBound` pumped: a refusal is known at once, so
       // waiting for the timeout would mean the user stares at a spinner for
@@ -185,21 +226,26 @@ void main() {
       await pumpSettings(tester);
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.textContaining('M_UNRECOGNIZED'), findsNothing,
-          reason: 'the endpoint error belongs in the log, not in the UI');
+      expect(
+        find.textContaining('M_UNRECOGNIZED'),
+        findsNothing,
+        reason: 'the endpoint error belongs in the log, not in the UI',
+      );
       expect(find.textContaining('Exception:'), findsNothing);
     });
   });
 
   group('the sentence under the field is readable to the end', () {
     setUp(() {
-      when(() => mock.getOwnDisplayName())
-          .thenThrow(Exception('refused by the endpoint'));
+      when(
+        () => mock.getOwnDisplayName(),
+      ).thenThrow(Exception('refused by the endpoint'));
       when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
     });
 
-    testWidgets('a narrow window wraps it instead of cutting it off',
-        (tester) async {
+    testWidgets('a narrow window wraps it instead of cutting it off', (
+      tester,
+    ) async {
       // A phone-width viewport: this is where the sentence has to earn its
       // length. `errorText` is rendered by InputDecorator with
       // `overflow: TextOverflow.ellipsis`, so "it looks like the whole
@@ -213,16 +259,24 @@ void main() {
       expect(sentence, findsOneWidget);
 
       final paragraph = tester.renderObject<RenderParagraph>(sentence);
-      expect(paragraph.didExceedMaxLines, isFalse,
-          reason: 'the error sentence was cut off instead of wrapped, which is '
-              'the finding this sentence came from');
+      expect(
+        paragraph.didExceedMaxLines,
+        isFalse,
+        reason:
+            'the error sentence was cut off instead of wrapped, which is '
+            'the finding this sentence came from',
+      );
       // And it really did have to wrap at this width — otherwise
       // didExceedMaxLines is false for the dull reason that it fitted. One
       // line of this style is `preferredLineHeight` tall; the paragraph is
       // taller than that, so it spans more than one.
-      expect(paragraph.size.height, greaterThan(paragraph.preferredLineHeight),
-          reason: 'at this width the sentence should span more than one line, '
-              'so the assertion above is about wrapping rather than fitting');
+      expect(
+        paragraph.size.height,
+        greaterThan(paragraph.preferredLineHeight),
+        reason:
+            'at this width the sentence should span more than one line, '
+            'so the assertion above is about wrapping rather than fitting',
+      );
     });
 
     testWidgets('and the timeout sentence too', (tester) async {

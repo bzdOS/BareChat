@@ -63,8 +63,11 @@ class HttpPusher {
   final String accessToken;
   final http.Client _client;
 
-  HttpPusher({required this.homeserver, required this.accessToken, http.Client? client})
-      : _client = client ?? http.Client();
+  HttpPusher({
+    required this.homeserver,
+    required this.accessToken,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
   /// purpose: Register or update an HTTP pusher.
   /// input:
@@ -92,21 +95,23 @@ class HttpPusher {
     required String deviceDisplayName,
     required String gatewayUrl,
   }) async {
-    final url = '${homeserver.replaceAll(RegExp(r'/$'), '')}/_matrix/client/v3/pushers/set';
+    final url =
+        '${homeserver.replaceAll(RegExp(r'/$'), '')}/_matrix/client/v3/pushers/set';
     final body = jsonEncode({
       'kind': 'http',
       'app_id': appId,
       'pushkey': pushKey,
-      'data': {
-        'url': gatewayUrl,
-      },
+      'data': {'url': gatewayUrl},
       'app_display_name': appDisplayName,
       'device_display_name': deviceDisplayName,
       'lang': 'en',
     });
     final response = await _client.post(
       Uri.parse(url),
-      headers: {'Authorization': 'Bearer $accessToken', 'Content-Type': 'application/json'},
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
       body: body,
     );
     if (response.statusCode != 200) {
@@ -116,7 +121,8 @@ class HttpPusher {
 
   /// purpose: Delete a pusher (e.g. on logout).
   Future<void> delete({required String pushKey, required String appId}) async {
-    final url = '${homeserver.replaceAll(RegExp(r'/$'), '')}/_matrix/client/v3/pushers/set';
+    final url =
+        '${homeserver.replaceAll(RegExp(r'/$'), '')}/_matrix/client/v3/pushers/set';
     final body = jsonEncode({
       'kind': 'http',
       'app_id': appId,
@@ -125,7 +131,10 @@ class HttpPusher {
     });
     final response = await _client.post(
       Uri.parse(url),
-      headers: {'Authorization': 'Bearer $accessToken', 'Content-Type': 'application/json'},
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      },
       body: body,
     );
     if (response.statusCode != 200) {
@@ -195,7 +204,11 @@ Future<void> registerPusherWithRefresh({
   Future<void> attempt() async {
     final token = await getToken();
     if (token == null) return;
-    await HttpPusher(homeserver: homeserver, accessToken: token, client: client).register(
+    await HttpPusher(
+      homeserver: homeserver,
+      accessToken: token,
+      client: client,
+    ).register(
       pushKey: endpoint,
       appId: appId,
       appDisplayName: appDisplayName,

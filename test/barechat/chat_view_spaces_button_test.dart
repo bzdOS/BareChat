@@ -51,13 +51,17 @@ void main() {
     );
   }
 
-  testWidgets('tapping the Spaces button requests a jump and navigates back', (tester) async {
+  testWidgets('tapping the Spaces button requests a jump and navigates back', (
+    tester,
+  ) async {
     var navigatedBack = false;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(leading: spacesButton(() => navigatedBack = true)),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(leading: spacesButton(() => navigatedBack = true)),
+        ),
       ),
-    ));
+    );
 
     expect(find.byTooltip('Spaces'), findsOneWidget);
     await tester.tap(find.byTooltip('Spaces'));
@@ -71,34 +75,42 @@ void main() {
     expect(AppState().consumePendingFilterJump(), isNull);
   });
 
-  testWidgets('an already-mounted room list reacts to the request via its AppState listener', (tester) async {
-    // Reproduces the shape of BCChatListController: a local filter field
-    // kept alive across navigation, synced from AppState only when a jump
-    // is explicitly pending (never on every unrelated AppState change —
-    // see app_state_test.dart's note on why this must be one-shot).
-    var localFilter = 'all';
-    void onAppState() {
-      final jump = AppState().consumePendingFilterJump();
-      if (jump != null) {
-        localFilter = jump;
-        AppState().setRoomListFilter(jump);
+  testWidgets(
+    'an already-mounted room list reacts to the request via its AppState listener',
+    (tester) async {
+      // Reproduces the shape of BCChatListController: a local filter field
+      // kept alive across navigation, synced from AppState only when a jump
+      // is explicitly pending (never on every unrelated AppState change —
+      // see app_state_test.dart's note on why this must be one-shot).
+      var localFilter = 'all';
+      void onAppState() {
+        final jump = AppState().consumePendingFilterJump();
+        if (jump != null) {
+          localFilter = jump;
+          AppState().setRoomListFilter(jump);
+        }
       }
-    }
 
-    AppState().addListener(onAppState);
-    addTearDown(() => AppState().removeListener(onAppState));
+      AppState().addListener(onAppState);
+      addTearDown(() => AppState().removeListener(onAppState));
 
-    expect(localFilter, 'all');
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(leading: spacesButton(() {})),
-      ),
-    ));
+      expect(localFilter, 'all');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(appBar: AppBar(leading: spacesButton(() {}))),
+        ),
+      );
 
-    await tester.tap(find.byTooltip('Spaces'));
-    await tester.pump();
+      await tester.tap(find.byTooltip('Spaces'));
+      await tester.pump();
 
-    expect(localFilter, 'spaces', reason: 'the already-mounted room list must react immediately, not just on a future cold start');
-    expect(AppState().roomListFilter, 'spaces');
-  });
+      expect(
+        localFilter,
+        'spaces',
+        reason:
+            'the already-mounted room list must react immediately, not just on a future cold start',
+      );
+      expect(AppState().roomListFilter, 'spaces');
+    },
+  );
 }

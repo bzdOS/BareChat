@@ -33,7 +33,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   // The exact shape a non-Synapse homeserver returned for this endpoint.
-  const unrecognised = 'getOwnDisplayName failed: [404/M_UNRECOGNIZED] '
+  const unrecognised =
+      'getOwnDisplayName failed: [404/M_UNRECOGNIZED] '
       'Unrecognized request';
 
   late MockMatrixBackend mock;
@@ -49,8 +50,9 @@ void main() {
     // Everything else the page's initState reaches answers normally, so a
     // failure here can only come from the display-name path.
     when(() => mock.getOwnAvatarUrl()).thenAnswer((_) async => '');
-    when(() => mock.listCustomProfileFields())
-        .thenAnswer((_) async => <Map<String, String>>[]);
+    when(
+      () => mock.listCustomProfileFields(),
+    ).thenAnswer((_) async => <Map<String, String>>[]);
     BareChatBackend.injectTestBackend(mock);
   });
 
@@ -65,55 +67,85 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: BCUserSettings(),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: BCUserSettings(),
+      ),
+    );
     // gen-l10n uses deferred loading in this project (l10n.yaml:
     // use-deferred-loading: true), so one pump() is not enough.
     await tester.pumpAndSettle();
   }
 
   // covers: REQ-MISC-028
-  group('REQ-MISC-028: a failing display-name fetch is not a whole-page error', () {
-    testWidgets('the settings body still renders its sections', (tester) async {
-      await pumpSettings(tester);
+  group(
+    'REQ-MISC-028: a failing display-name fetch is not a whole-page error',
+    () {
+      testWidgets('the settings body still renders its sections', (
+        tester,
+      ) async {
+        await pumpSettings(tester);
 
-      // The normal body, not the three-way ternary's error branch.
-      expect(find.byType(ListView), findsWidgets,
-          reason: 'the settings ListView should still be built');
-      expect(find.text(L10nEn().userSettingsYourPublicProfile), findsOneWidget,
-          reason: 'the profile section should still render');
-      expect(find.byType(CircularProgressIndicator), findsNothing,
-          reason: '_loading must be cleared even when the name fetch failed');
-    });
+        // The normal body, not the three-way ternary's error branch.
+        expect(
+          find.byType(ListView),
+          findsWidgets,
+          reason: 'the settings ListView should still be built',
+        );
+        expect(
+          find.text(L10nEn().userSettingsYourPublicProfile),
+          findsOneWidget,
+          reason: 'the profile section should still render',
+        );
+        expect(
+          find.byType(CircularProgressIndicator),
+          findsNothing,
+          reason: '_loading must be cleared even when the name fetch failed',
+        );
+      });
 
-    testWidgets('no whole-page error message replaces the body', (tester) async {
-      await pumpSettings(tester);
+      testWidgets('no whole-page error message replaces the body', (
+        tester,
+      ) async {
+        await pumpSettings(tester);
 
-      // The page-level error branch renders l10n.errorWithMessage(_error!)
-      // with the raw exception text in it. Assert on the message text the
-      // failing call produced, so this cannot be satisfied by a merely
-      // reworded error widget.
-      expect(find.textContaining('M_UNRECOGNIZED'), findsNothing,
-          reason: 'the raw endpoint failure must not surface as page content');
-      expect(find.text(L10nEn().errorWithMessage('Exception: $unrecognised')),
-          findsNothing);
-    });
+        // The page-level error branch renders l10n.errorWithMessage(_error!)
+        // with the raw exception text in it. Assert on the message text the
+        // failing call produced, so this cannot be satisfied by a merely
+        // reworded error widget.
+        expect(
+          find.textContaining('M_UNRECOGNIZED'),
+          findsNothing,
+          reason: 'the raw endpoint failure must not surface as page content',
+        );
+        expect(
+          find.text(L10nEn().errorWithMessage('Exception: $unrecognised')),
+          findsNothing,
+        );
+      });
 
-    testWidgets('a genuinely working display-name fetch still populates the field',
+      testWidgets(
+        'a genuinely working display-name fetch still populates the field',
         (tester) async {
-      // Negative control in the other direction: the non-fatal catch must
-      // not be swallowing the success path too. Without this, the two tests
-      // above would also pass against a `_load()` that simply never called
-      // getOwnDisplayName at all.
-      when(() => mock.getOwnDisplayName()).thenAnswer((_) async => 'Alice A');
+          // Negative control in the other direction: the non-fatal catch must
+          // not be swallowing the success path too. Without this, the two tests
+          // above would also pass against a `_load()` that simply never called
+          // getOwnDisplayName at all.
+          when(
+            () => mock.getOwnDisplayName(),
+          ).thenAnswer((_) async => 'Alice A');
 
-      await pumpSettings(tester);
+          await pumpSettings(tester);
 
-      expect(find.widgetWithText(TextField, 'Alice A'), findsOneWidget,
-          reason: 'the fetched display name should reach the name field');
-    });
-  });
+          expect(
+            find.widgetWithText(TextField, 'Alice A'),
+            findsOneWidget,
+            reason: 'the fetched display name should reach the name field',
+          );
+        },
+      );
+    },
+  );
 }

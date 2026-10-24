@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// REQ-E2EE-016 / #157: FFI roundtrip proof — two independent client
+/// REQ-E2EE-016 / e2ee-ffi: FFI roundtrip proof — two independent client
 /// handles (alice/bob) can coexist in one OS process, each with its own
 /// OlmMachine, crypto store, and device identity. This is the structural
 /// precondition for the /keys/claim fix: two separate OlmMachines means
@@ -21,7 +21,8 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const String kCorePath = 'native/barechat_core/target/debug/libbarechat_core.so';
+const String kCorePath =
+    'native/barechat_core/target/debug/libbarechat_core.so';
 
 // FFI typedefs — subset needed for this proof.
 typedef _InitN = Pointer<Void> Function(Pointer<Utf8>, Pointer<Utf8>);
@@ -41,10 +42,13 @@ void main() {
   final soFile = File(kCorePath);
   final soAvailable = soFile.existsSync() && soFile.lengthSync() > 0;
 
-  group('REQ-E2EE-016 / #157: FFI roundtrip proof', () {
+  group('REQ-E2EE-016 / e2ee-ffi: FFI roundtrip proof', () {
     test('native core is available', () {
-      expect(soAvailable, isTrue,
-          reason: '$kCorePath missing — run cargo build first');
+      expect(
+        soAvailable,
+        isTrue,
+        reason: '$kCorePath missing — run cargo build first',
+      );
     });
 
     test('two independent FFI handles can coexist (structural precondition '
@@ -53,9 +57,13 @@ void main() {
 
       final lib = DynamicLibrary.open(kCorePath);
       final init = lib.lookupFunction<_InitN, _InitD>('barechat_init');
-      final destroy = lib.lookupFunction<_DestroyN, _DestroyD>('barechat_destroy');
+      final destroy = lib.lookupFunction<_DestroyN, _DestroyD>(
+        'barechat_destroy',
+      );
       final userId = lib.lookupFunction<_UserIdN, _UserIdD>('barechat_user_id');
-      final isLoggedIn = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>('barechat_is_logged_in');
+      final isLoggedIn = lib.lookupFunction<_IsLoggedInN, _IsLoggedInD>(
+        'barechat_is_logged_in',
+      );
       final free = lib.lookupFunction<_FreeN, _FreeD>('barechat_free_string');
 
       // Two separate temp dirs = two separate on-disk stores.
@@ -74,12 +82,20 @@ void main() {
         expect(bob.address, isNot(0), reason: 'bob handle is null');
 
         // Both handles are distinct (not the same OlmMachine).
-        expect(alice.address, isNot(equals(bob.address)),
-            reason: 'alice and bob share the same handle — two-party '
-                'E2EE is structurally impossible');
+        expect(
+          alice.address,
+          isNot(equals(bob.address)),
+          reason:
+              'alice and bob share the same handle — two-party '
+              'E2EE is structurally impossible',
+        );
 
         // Neither is logged in yet (fresh stores).
-        expect(isLoggedIn(alice), 0, reason: 'fresh alice should not be logged in');
+        expect(
+          isLoggedIn(alice),
+          0,
+          reason: 'fresh alice should not be logged in',
+        );
         expect(isLoggedIn(bob), 0, reason: 'fresh bob should not be logged in');
 
         // userId returns null when not logged in.
@@ -127,11 +143,22 @@ void main() {
       for (final fn in sendFns) {
         try {
           // All FFI send functions return *mut c_char (Pointer<Utf8>).
-          final sym = lib.lookup<NativeFunction<Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>)>>(fn);
+          final sym = lib
+              .lookup<
+                NativeFunction<
+                  Pointer<Utf8> Function(
+                    Pointer<Void>,
+                    Pointer<Utf8>,
+                    Pointer<Utf8>,
+                  )
+                >
+              >(fn);
           expect(sym.address, isNot(0), reason: '$fn not found');
         } catch (e) {
-          fail('$fn not exported from libbarechat_core.so — '
-              'REQ-E2EE-016 regression: send path may have been removed');
+          fail(
+            '$fn not exported from libbarechat_core.so — '
+            'REQ-E2EE-016 regression: send path may have been removed',
+          );
         }
       }
     });

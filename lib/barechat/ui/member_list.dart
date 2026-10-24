@@ -31,7 +31,8 @@ class BCMemberList extends StatefulWidget {
   BCMemberListState createState() => BCMemberListState();
 }
 
-class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberList> {
+class BCMemberListState extends State<BCMemberList>
+    with ErrorHandler<BCMemberList> {
   final BareChatBackend _backend = BareChatBackend();
   List<BCUser> _members = [];
   bool _loading = true;
@@ -41,10 +42,13 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
   List<BCUser> get _filtered {
     if (_query.isEmpty) return _members;
     final q = _query.toLowerCase();
-    return _members.where((m) =>
-      m.userId.toLowerCase().contains(q) ||
-      (m.displayName?.toLowerCase().contains(q) ?? false)
-    ).toList();
+    return _members
+        .where(
+          (m) =>
+              m.userId.toLowerCase().contains(q) ||
+              (m.displayName?.toLowerCase().contains(q) ?? false),
+        )
+        .toList();
   }
 
   /// Surfaced as their own section below (see build()) so the room
@@ -86,12 +90,18 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
     // dialog for the same action — previously this screen said "Invite
     // User" while room_settings.dart said "Invite Member" for identical
     // behavior (invite-by-user-id into the current room).
-    final userId = await _inputDialog(l10n.memberListInviteMember, l10n.loginUserIdLabel, '@user:server.org');
+    final userId = await _inputDialog(
+      l10n.memberListInviteMember,
+      l10n.loginUserIdLabel,
+      '@user:server.org',
+    );
     if (userId == null || userId.isEmpty) return;
     try {
       await _backend.inviteUser(widget.roomId, userId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListInvited(userId))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.memberListInvited(userId))));
         _load();
       }
     } catch (e) {
@@ -106,9 +116,15 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
     try {
       await _backend.setPowerLevel(widget.roomId, userId, level);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          level >= 100 ? l10n.memberListMadeAdmin(userId) : l10n.memberListMadeModerator(userId),
-        )));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              level >= 100
+                  ? l10n.memberListMadeAdmin(userId)
+                  : l10n.memberListMadeModerator(userId),
+            ),
+          ),
+        );
         _load();
       }
     } catch (e) {
@@ -118,7 +134,8 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
 
   Future<void> _kickUser(String userId) async {
     final l10n = L10n.of(context);
-    final confirm = await confirmDialog(context,
+    final confirm = await confirmDialog(
+      context,
       title: l10n.chatViewKickUserTitle,
       message: l10n.memberListKickConfirm(userId),
       confirmLabel: l10n.memberListKick,
@@ -128,7 +145,9 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
     try {
       await _backend.kickUser(widget.roomId, userId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListKicked(userId))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.memberListKicked(userId))));
         _load();
       }
     } catch (e) {
@@ -140,12 +159,22 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
 
   Future<void> _banUser(String userId) async {
     final l10n = L10n.of(context);
-    final reason = await _inputDialog(l10n.memberListBanUser, l10n.chatViewReportReasonHint, '');
+    final reason = await _inputDialog(
+      l10n.memberListBanUser,
+      l10n.chatViewReportReasonHint,
+      '',
+    );
     if (reason == null) return;
     try {
-      await _backend.banUser(widget.roomId, userId, reason: reason.isNotEmpty ? reason : null);
+      await _backend.banUser(
+        widget.roomId,
+        userId,
+        reason: reason.isNotEmpty ? reason : null,
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListBanned(userId))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.memberListBanned(userId))));
         _load();
       }
     } catch (e) {
@@ -160,7 +189,9 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
     try {
       await _backend.unbanUser(widget.roomId, userId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListUnbanned(userId))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.memberListUnbanned(userId))),
+        );
         _load();
       }
     } catch (e) {
@@ -180,7 +211,9 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
     try {
       await _backend.inviteUser(widget.roomId, userId);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListApprovedRequestToJoin(userId))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.memberListApprovedRequestToJoin(userId))),
+        );
         _load();
       }
     } catch (e) {
@@ -195,9 +228,15 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
   Future<void> _rejectKnock(String userId) async {
     final l10n = L10n.of(context);
     try {
-      await _backend.kickUser(widget.roomId, userId, reason: l10n.memberListRequestToJoinDeclined);
+      await _backend.kickUser(
+        widget.roomId,
+        userId,
+        reason: l10n.memberListRequestToJoinDeclined,
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListRejectedRequestToJoin(userId))));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.memberListRejectedRequestToJoin(userId))),
+        );
         _load();
       }
     } catch (e) {
@@ -219,8 +258,14 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(l10n.ok)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+            child: Text(l10n.ok),
+          ),
         ],
       ),
     );
@@ -236,7 +281,10 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
 
     return Scaffold(
       appBar: AppBar(
-        title: Semantics(header: true, child: Text(l10n.memberListMembersCount(_members.length))),
+        title: Semantics(
+          header: true,
+          child: Text(l10n.memberListMembersCount(_members.length)),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.person_add),
@@ -248,179 +296,261 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(child: Text(l10n.errorWithMessage(_error!)))
-              : Column(children: [
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Tooltip(
-                      message: l10n.memberListFindAMember,
-                      child: TextField(
-                        decoration: InputDecoration(hintText: l10n.memberListSearchMembers, prefixIcon: const Icon(Icons.search, size: 20),
-                          isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(20))),
-                        onChanged: (v) => setState(() => _query = v),
+          ? Center(child: Text(l10n.errorWithMessage(_error!)))
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Tooltip(
+                    message: l10n.memberListFindAMember,
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: l10n.memberListSearchMembers,
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                       ),
+                      onChanged: (v) => setState(() => _query = v),
                     ),
                   ),
-                  // REQ-SMALL-002: "join requests list visible to the room
-                  // creator" (FC #152) — a moderator previously had no way
-                  // to even see a knock except a small trailing label on
-                  // that user's row in the full member list below (still
-                  // shown there too); this is the actual "list" the
-                  // requirement's verify step describes, with the
-                  // Approve/Reject actions right on it.
-                  if (_pendingKnocks.isNotEmpty)
-                    Container(
-                      width: double.infinity,
-                      color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: Text(
-                              l10n.memberListJoinRequestsCount(_pendingKnocks.length),
-                              style: theme.textTheme.labelLarge,
+                ),
+                // REQ-SMALL-002: "join requests list visible to the room
+                // creator" (FC #152) — a moderator previously had no way
+                // to even see a knock except a small trailing label on
+                // that user's row in the full member list below (still
+                // shown there too); this is the actual "list" the
+                // requirement's verify step describes, with the
+                // Approve/Reject actions right on it.
+                if (_pendingKnocks.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    color: theme.colorScheme.secondaryContainer.withValues(
+                      alpha: 0.4,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                          child: Text(
+                            l10n.memberListJoinRequestsCount(
+                              _pendingKnocks.length,
+                            ),
+                            style: theme.textTheme.labelLarge,
+                          ),
+                        ),
+                        for (final knocker in _pendingKnocks)
+                          ListTile(
+                            dense: true,
+                            leading: BCAvatar(
+                              avatarUrl: knocker.avatarUrl,
+                              name: knocker.displayName ?? knocker.userId,
+                            ),
+                            title: Text(
+                              knocker.displayName ?? knocker.userId,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              knocker.userId,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Tooltip(
+                                  message:
+                                      l10n.memberListApproveInvitesThemToJoin,
+                                  child: IconButton(
+                                    icon: const Icon(
+                                      Icons.check_circle_outline,
+                                    ),
+                                    onPressed: () =>
+                                        _approveKnock(knocker.userId),
+                                  ),
+                                ),
+                                Tooltip(
+                                  message: l10n.memberListRejectThisRequest,
+                                  child: IconButton(
+                                    icon: const Icon(Icons.cancel_outlined),
+                                    onPressed: () =>
+                                        _rejectKnock(knocker.userId),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          for (final knocker in _pendingKnocks)
-                            ListTile(
-                              dense: true,
-                              leading: BCAvatar(avatarUrl: knocker.avatarUrl, name: knocker.displayName ?? knocker.userId),
-                              title: Text(knocker.displayName ?? knocker.userId, overflow: TextOverflow.ellipsis),
-                              subtitle: Text(knocker.userId, overflow: TextOverflow.ellipsis),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  child: _filtered.isEmpty
+                      ? Center(
+                          child: Text(
+                            _query.isNotEmpty
+                                ? l10n.memberListNoMembersFound
+                                : l10n.memberListNoMembers,
+                            style: TextStyle(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _filtered.length,
+                          itemBuilder: (context, index) {
+                            final member = _filtered[index];
+                            final isMe = member.userId == myId;
+                            // REQ-MISC-010: a viewer-set local nickname (if
+                            // any) overrides the raw Matrix displayname here,
+                            // same as the message-bubble sender header.
+                            final displayName = resolveNickname(
+                              member.userId,
+                              AppState().nicknames,
+                              member.displayName ?? member.userId,
+                            );
+                            final membership =
+                                member.membership?.toString().split('.').last ??
+                                '';
+
+                            // roleKey is a stable, non-displayed marker used only
+                            // for the 'Admin'-vs-other styling below; role is the
+                            // localized short badge text actually shown.
+                            final roleKey = member.powerLevel != null
+                                ? (member.powerLevel! >= 100
+                                      ? 'Admin'
+                                      : member.powerLevel! >= 50
+                                      ? 'Mod'
+                                      : null)
+                                : null;
+                            final role = roleKey == 'Admin'
+                                ? l10n.admin
+                                : roleKey == 'Mod'
+                                ? l10n.memberListRoleMod
+                                : null;
+                            final powerLabel =
+                                member.powerLevel != null &&
+                                    member.powerLevel! >= 100
+                                ? l10n.admin
+                                : member.powerLevel != null &&
+                                      member.powerLevel! >= 50
+                                ? l10n.moderator
+                                : l10n.memberListRoleMember;
+                            final tile = ListTile(
+                              onTap: () => _showProfile(context, member),
+                              leading: BCAvatar(
+                                // REQ-THEME-030 (FC #618): "Hide my profile
+                                // picture" only ever affects how *this* client
+                                // renders *your own* avatar — it can't control
+                                // what other users' clients show, since that's
+                                // the actual account avatar on the homeserver.
+                                avatarUrl:
+                                    isMe && AppState().boolOf('hideMyAvatar')
+                                    ? null
+                                    : member.avatarUrl,
+                                name: displayName,
+                              ),
+                              title: Row(
                                 children: [
-                                  Tooltip(
-                                    message: l10n.memberListApproveInvitesThemToJoin,
-                                    child: IconButton(
-                                      icon: const Icon(Icons.check_circle_outline),
-                                      onPressed: () => _approveKnock(knocker.userId),
+                                  Flexible(
+                                    child: Text(
+                                      displayName,
+                                      overflow: TextOverflow.ellipsis,
+                                      // REQ-PLAT-037: the member/contact list's
+                                      // display-name text now honors the
+                                      // user-adjustable "Message font size"
+                                      // setting (AppState 'fontSize', default
+                                      // 14.5 — same setting/default
+                                      // message_bubble.dart's body text uses),
+                                      // instead of only ever rendering at
+                                      // ListTile's fixed default title size.
+                                      style: TextStyle(
+                                        fontSize: AppState().doubleOf(
+                                          'fontSize',
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  Tooltip(
-                                    message: l10n.memberListRejectThisRequest,
-                                    child: IconButton(
-                                      icon: const Icon(Icons.cancel_outlined),
-                                      onPressed: () => _rejectKnock(knocker.userId),
+                                  if (role != null) ...[
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: roleKey == 'Admin'
+                                            ? theme.colorScheme.tertiary
+                                            : theme
+                                                  .colorScheme
+                                                  .secondaryContainer,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        role,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: roleKey == 'Admin'
+                                              ? theme.colorScheme.onTertiary
+                                              : theme
+                                                    .colorScheme
+                                                    .onSecondaryContainer,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(member.userId),
+                                  Text(
+                                    l10n.memberListPowerLevel(powerLabel),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  Expanded(
-                    child: _filtered.isEmpty
-                  ? Center(
-                      child: Text(_query.isNotEmpty ? l10n.memberListNoMembersFound : l10n.memberListNoMembers, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-                    )
-                  : ListView.builder(
-                      itemCount: _filtered.length,
-                      itemBuilder: (context, index) {
-                        final member = _filtered[index];
-                        final isMe = member.userId == myId;
-                        // REQ-MISC-010: a viewer-set local nickname (if
-                        // any) overrides the raw Matrix displayname here,
-                        // same as the message-bubble sender header.
-                        final displayName = resolveNickname(
-                          member.userId,
-                          AppState().nicknames,
-                          member.displayName ?? member.userId,
-                        );
-                        final membership = member.membership?.toString().split('.').last ?? '';
-
-                        // roleKey is a stable, non-displayed marker used only
-                        // for the 'Admin'-vs-other styling below; role is the
-                        // localized short badge text actually shown.
-                        final roleKey = member.powerLevel != null
-                            ? (member.powerLevel! >= 100 ? 'Admin' : member.powerLevel! >= 50 ? 'Mod' : null)
-                            : null;
-                        final role = roleKey == 'Admin'
-                            ? l10n.admin
-                            : roleKey == 'Mod'
-                                ? l10n.memberListRoleMod
-                                : null;
-                        final powerLabel = member.powerLevel != null && member.powerLevel! >= 100
-                            ? l10n.admin
-                            : member.powerLevel != null && member.powerLevel! >= 50
-                                ? l10n.moderator
-                                : l10n.memberListRoleMember;
-                        final tile = ListTile(
-                          onTap: () => _showProfile(context, member),
-                          leading: BCAvatar(
-                            // REQ-THEME-030 (FC #618): "Hide my profile
-                            // picture" only ever affects how *this* client
-                            // renders *your own* avatar — it can't control
-                            // what other users' clients show, since that's
-                            // the actual account avatar on the homeserver.
-                            avatarUrl: isMe && AppState().boolOf('hideMyAvatar')
-                                ? null
-                                : member.avatarUrl,
-                            name: displayName,
-                          ),
-                          title: Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  displayName,
-                                  overflow: TextOverflow.ellipsis,
-                                  // REQ-PLAT-037: the member/contact list's
-                                  // display-name text now honors the
-                                  // user-adjustable "Message font size"
-                                  // setting (AppState 'fontSize', default
-                                  // 14.5 — same setting/default
-                                  // message_bubble.dart's body text uses),
-                                  // instead of only ever rendering at
-                                  // ListTile's fixed default title size.
-                                  style: TextStyle(
-                                    fontSize: AppState().doubleOf('fontSize'),
-                                  ),
-                                ),
-                              ),
-                              if (role != null) ...[
-                                const SizedBox(width: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                                  decoration: BoxDecoration(
-                                    color: roleKey == 'Admin' ? theme.colorScheme.tertiary : theme.colorScheme.secondaryContainer,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(role, style: TextStyle(
-                                    fontSize: 10, fontWeight: FontWeight.w600,
-                                    color: roleKey == 'Admin' ? theme.colorScheme.onTertiary : theme.colorScheme.onSecondaryContainer,
-                                  )),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(member.userId),
-                              Text(l10n.memberListPowerLevel(powerLabel), style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                            ],
-                          ),
-                          trailing: membership.isNotEmpty && membership != 'join'
-                              ? Text(membership, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant))
-                              : null,
-                          onLongPress: isMe
-                              ? null
-                              : () => _showMemberMenu(context, member),
-                        );
-                        return isMe
-                            ? Tooltip(message: l10n.memberListThisIsYou, child: tile)
-                            : tile;
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Text(l10n.memberListModeratedHere, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
-                  ),
-                ],
+                              trailing:
+                                  membership.isNotEmpty && membership != 'join'
+                                  ? Text(
+                                      membership,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    )
+                                  : null,
+                              onLongPress: isMe
+                                  ? null
+                                  : () => _showMemberMenu(context, member),
+                            );
+                            return isMe
+                                ? Tooltip(
+                                    message: l10n.memberListThisIsYou,
+                                    child: tile,
+                                  )
+                                : tile;
+                          },
+                        ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(
+                    l10n.memberListModeratedHere,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 
@@ -438,76 +568,120 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
       member.displayName ?? member.userId,
     );
     final hasNickname = AppState().nicknameFor(member.userId) != null;
-    showModalBottomSheet(context: context, builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          BCAvatar(radius: 32,
-            avatarUrl: hideThisAvatar ? null : member.avatarUrl,
-            name: displayName),
-          const SizedBox(height: 8),
-          Text(displayName, style: Theme.of(context).textTheme.titleLarge),
-          Text(member.userId, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
-          const SizedBox(height: 16),
-          ListTile(leading: const Icon(Icons.forum), title: Text(l10n.chatViewDirectMessage),
-            onTap: () async {
-              Navigator.pop(ctx);
-              final dmId = await _backend.createRoom(isDm: true, inviteUserIds: [member.userId]);
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              if (dmId != null) {
-                // ignore: use_build_context_synchronously
-                context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
-              }
-            }),
-          ListTile(leading: const Icon(Icons.copy), title: Text(l10n.memberListCopyUserId),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: member.userId));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListUserIdCopied)));
-            }),
-          ListTile(leading: const Icon(Icons.badge), title: Text(l10n.memberListCopyDisplayName),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: displayName));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.memberListDisplayNameCopied)));
-            }),
-          ListTile(leading: const Icon(Icons.alternate_email), title: Text(l10n.memberListCopyMention),
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: '@${member.userId}'));
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.chatViewMentionCopied)));
-            }),
-          // REQ-MISC-010 (FC #2827/#991): "Personalize how they appear in
-          // the app" — a purely local alias, never sent to the homeserver
-          // or seen by anyone else, shown wherever this user's name is
-          // rendered in this client (message-bubble sender header, this
-          // member list). Available for any member, including yourself
-          // (the requirement's own "for themselves or for another
-          // contact" wording).
-          ListTile(leading: const Icon(Icons.edit_outlined), title: Text(l10n.memberListSetNickname),
-            onTap: () {
-              Navigator.pop(ctx);
-              _editNickname(context, member);
-            }),
-          if (hasNickname)
-            ListTile(leading: const Icon(Icons.edit_off_outlined), title: Text(l10n.memberListRemoveNickname),
-              onTap: () async {
-                Navigator.pop(ctx);
-                await AppState().setNickname(member.userId, null);
-                if (mounted) setState(() {});
-              }),
-          Tooltip(
-            message: l10n.memberListRemoveFromTheRoom,
-            child: ListTile(
-              leading: const Icon(Icons.block),
-              title: Text(l10n.memberListKick),
-              onTap: () { Navigator.pop(ctx); _kickUser(member.userId); },
-            ),
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BCAvatar(
+                radius: 32,
+                avatarUrl: hideThisAvatar ? null : member.avatarUrl,
+                name: displayName,
+              ),
+              const SizedBox(height: 8),
+              Text(displayName, style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                member.userId,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                leading: const Icon(Icons.forum),
+                title: Text(l10n.chatViewDirectMessage),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final dmId = await _backend.createRoom(
+                    isDm: true,
+                    inviteUserIds: [member.userId],
+                  );
+                  if (!context.mounted) return;
+                  Navigator.pop(context);
+                  if (dmId != null) {
+                    // ignore: use_build_context_synchronously
+                    context.push('/bc/rooms/${Uri.encodeComponent(dmId)}');
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy),
+                title: Text(l10n.memberListCopyUserId),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: member.userId));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.memberListUserIdCopied)),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.badge),
+                title: Text(l10n.memberListCopyDisplayName),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: displayName));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.memberListDisplayNameCopied)),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.alternate_email),
+                title: Text(l10n.memberListCopyMention),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: '@${member.userId}'));
+                  Navigator.pop(ctx);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(l10n.chatViewMentionCopied)),
+                  );
+                },
+              ),
+              // REQ-MISC-010 (FC #2827/#991): "Personalize how they appear in
+              // the app" — a purely local alias, never sent to the homeserver
+              // or seen by anyone else, shown wherever this user's name is
+              // rendered in this client (message-bubble sender header, this
+              // member list). Available for any member, including yourself
+              // (the requirement's own "for themselves or for another
+              // contact" wording).
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(l10n.memberListSetNickname),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _editNickname(context, member);
+                },
+              ),
+              if (hasNickname)
+                ListTile(
+                  leading: const Icon(Icons.edit_off_outlined),
+                  title: Text(l10n.memberListRemoveNickname),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await AppState().setNickname(member.userId, null);
+                    if (mounted) setState(() {});
+                  },
+                ),
+              Tooltip(
+                message: l10n.memberListRemoveFromTheRoom,
+                child: ListTile(
+                  leading: const Icon(Icons.block),
+                  title: Text(l10n.memberListKick),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _kickUser(member.userId);
+                  },
+                ),
+              ),
+            ],
           ),
-        ]),
+        ),
       ),
-    ));
+    );
   }
 
   /// REQ-MISC-010: prompts for a new local nickname for [member] and
@@ -540,7 +714,10 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(member.displayName ?? member.userId, style: Theme.of(context).textTheme.titleMedium),
+              child: Text(
+                member.displayName ?? member.userId,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
             // REQ-E2EE-008: "look up and verify another Matrix user's
             // devices" — previously there was no UI for this at all (only
@@ -555,12 +732,14 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
               subtitle: Text(l10n.memberListCompareEmojiToEstablishTrust),
               onTap: () {
                 Navigator.pop(ctx);
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => BCDevicesPage(
-                    otherUserId: member.userId,
-                    otherDisplayName: member.displayName,
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BCDevicesPage(
+                      otherUserId: member.userId,
+                      otherDisplayName: member.displayName,
+                    ),
                   ),
-                ));
+                );
               },
             ),
             // REQ-SMALL-002: also reachable from here (same discoverable
@@ -570,30 +749,45 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
               ListTile(
                 leading: const Icon(Icons.check_circle_outline),
                 title: Text(l10n.memberListApproveRequestToJoin),
-                onTap: () { Navigator.pop(ctx); _approveKnock(member.userId); },
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _approveKnock(member.userId);
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.cancel_outlined),
                 title: Text(l10n.memberListRejectRequest),
-                onTap: () { Navigator.pop(ctx); _rejectKnock(member.userId); },
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _rejectKnock(member.userId);
+                },
               ),
             ],
             ListTile(
               leading: const Icon(Icons.admin_panel_settings),
               title: Text(l10n.makeAdmin),
-              onTap: () { Navigator.pop(ctx); _setPower(member.userId, 100); },
+              onTap: () {
+                Navigator.pop(ctx);
+                _setPower(member.userId, 100);
+              },
             ),
             ListTile(
               leading: const Icon(Icons.manage_accounts),
               title: Text(l10n.makeModerator),
-              onTap: () { Navigator.pop(ctx); _setPower(member.userId, 50); },
+              onTap: () {
+                Navigator.pop(ctx);
+                _setPower(member.userId, 50);
+              },
             ),
             Tooltip(
               message: l10n.memberListRemoveFromTheRoom,
               child: ListTile(
                 leading: const Icon(Icons.block),
                 title: Text(l10n.memberListKick),
-                onTap: () { Navigator.pop(ctx); _kickUser(member.userId); },
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _kickUser(member.userId);
+                },
               ),
             ),
             ListTile(
@@ -601,8 +795,11 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
               title: Text(l10n.devicesIgnoreButton),
               onTap: () async {
                 Navigator.pop(ctx);
-                try { await _backend.ignoreUser(member.userId); }
-                catch (e) { if (context.mounted) showError(e); }
+                try {
+                  await _backend.ignoreUser(member.userId);
+                } catch (e) {
+                  if (context.mounted) showError(e);
+                }
               },
             ),
             ListTile(
@@ -610,8 +807,11 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
               title: Text(l10n.memberListUnignore),
               onTap: () async {
                 Navigator.pop(ctx);
-                try { await _backend.unignoreUser(member.userId); }
-                catch (e) { if (context.mounted) showError(e); }
+                try {
+                  await _backend.unignoreUser(member.userId);
+                } catch (e) {
+                  if (context.mounted) showError(e);
+                }
               },
             ),
             Tooltip(
@@ -619,13 +819,19 @@ class BCMemberListState extends State<BCMemberList> with ErrorHandler<BCMemberLi
               child: ListTile(
                 leading: const Icon(Icons.gavel),
                 title: Text(l10n.memberListBan),
-                onTap: () { Navigator.pop(ctx); _banUser(member.userId); },
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _banUser(member.userId);
+                },
               ),
             ),
             ListTile(
               leading: const Icon(Icons.lock_open),
               title: Text(l10n.memberListUnban),
-              onTap: () { Navigator.pop(ctx); _unbanUser(member.userId); },
+              onTap: () {
+                Navigator.pop(ctx);
+                _unbanUser(member.userId);
+              },
             ),
             const SizedBox(height: 8),
           ],

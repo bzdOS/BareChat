@@ -24,7 +24,13 @@ class BCVideoPreview extends StatefulWidget {
   final Map<String, dynamic>? videoFile;
   final String? jobId;
   final double? aspectRatio;
-  const BCVideoPreview({super.key, this.videoUrl, this.videoFile, this.jobId, this.aspectRatio});
+  const BCVideoPreview({
+    super.key,
+    this.videoUrl,
+    this.videoFile,
+    this.jobId,
+    this.aspectRatio,
+  });
 
   @override
   State<BCVideoPreview> createState() => _BCVideoPreviewState();
@@ -53,7 +59,10 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
       // Encrypted attachment: decrypt to a local temp file first — there is
       // no plaintext to stream from the network the way an unencrypted
       // video's mxc URL provides one directly.
-      final path = await EncryptedMediaCache.resolve(widget.jobId ?? file['url']?.toString() ?? '', file);
+      final path = await EncryptedMediaCache.resolve(
+        widget.jobId ?? file['url']?.toString() ?? '',
+        file,
+      );
       source = path != null ? Uri.file(path) : null;
       isLocalFile = true;
     } else {
@@ -79,7 +88,9 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
           setState(() => _initializing = false);
           controller.play();
         })
-        .catchError((_) {
+        .catchError((Object error, StackTrace stackTrace) {
+          debugPrint('BCVideoPreview: initialize failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
           if (!mounted) return;
           setState(() {
             _initializing = false;
@@ -205,174 +216,215 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
       // affordance already uses for the identical reason, rather than
       // inventing a new color — which no longer depends on
       // `Theme.of(context)` at all, so it stays visible in both themes.
-      body: Semantics(button: true, label: l10n.showOrHideVideoPlaybackControls, child: Material(type: MaterialType.transparency, child: InkWell(
-        focusColor: Colors.white24,
-        onTap: _errored ? null : _toggleControls,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Center(
-              child: _errored
-                  ? _buildError()
-                  : AspectRatio(
-                      aspectRatio: ratio,
-                      child: _initializing || _controller == null
-                          ? _buildLoading()
-                          : VideoPlayer(_controller!),
-                    ),
-            ),
-            // Top bar: back button. Hidden until tapped (FC #1824), except
-            // while loading/errored so the user is never stuck with no way
-            // back.
-            AnimatedOpacity(
-              opacity: showChrome ? 1 : 0,
-              // REQ-PLAT-038: purely decorative — `IgnorePointer` below
-              // already gates the back button's actual hit-testing on the
-              // same `showChrome` boolean directly, not on this fade
-              // having finished, so an instant show/hide under
-              // reduce-motion changes only the paint, not the behavior.
-              duration: reduceMotionOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 200),
-              child: IgnorePointer(
-                ignoring: !showChrome,
-                child: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.black54, Colors.transparent],
-                    ),
-                  ),
-                  child: SafeArea(
-                    bottom: false,
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: l10n.back,
-                          icon: const Icon(Icons.arrow_back, color: Colors.white),
-                          onPressed: () => Navigator.of(context).maybePop(),
+      body: Semantics(
+        button: true,
+        label: l10n.showOrHideVideoPlaybackControls,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            focusColor: Colors.white24,
+            onTap: _errored ? null : _toggleControls,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: _errored
+                      ? _buildError()
+                      : AspectRatio(
+                          aspectRatio: ratio,
+                          child: _initializing || _controller == null
+                              ? _buildLoading()
+                              : VideoPlayer(_controller!),
                         ),
-                      ],
-                    ),
-                  ),
                 ),
-              ),
-            ),
-            // Bottom bar: play/pause, seek bar, speed. Hidden until tapped.
-            if (!_errored && !_initializing)
-              AnimatedOpacity(
-                opacity: _controlsVisible ? 1 : 0,
-                // REQ-PLAT-038: same reasoning as the top bar's
-                // AnimatedOpacity above — purely decorative, gated
-                // independently by `IgnorePointer`.
-                duration: reduceMotionOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                child: IgnorePointer(
-                  ignoring: !_controlsVisible,
-                  child: Align(
-                    alignment: Alignment.bottomCenter,
+                // Top bar: back button. Hidden until tapped (FC #1824), except
+                // while loading/errored so the user is never stuck with no way
+                // back.
+                AnimatedOpacity(
+                  opacity: showChrome ? 1 : 0,
+                  // REQ-PLAT-038: purely decorative — `IgnorePointer` below
+                  // already gates the back button's actual hit-testing on the
+                  // same `showChrome` boolean directly, not on this fade
+                  // having finished, so an instant show/hide under
+                  // reduce-motion changes only the paint, not the behavior.
+                  duration: reduceMotionOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  child: IgnorePointer(
+                    ignoring: !showChrome,
                     child: Container(
                       decoration: const BoxDecoration(
                         gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
                           colors: [Colors.black54, Colors.transparent],
                         ),
                       ),
                       child: SafeArea(
-                        top: false,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
+                        bottom: false,
+                        child: Row(
                           children: [
-                            Row(
-                              children: [
-                                const SizedBox(width: 12),
-                                Text(
-                                  _fmt(value.position),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                Expanded(
-                                  child: value.duration.inMilliseconds > 0
-                                      ? SliderTheme(
-                                          data: SliderTheme.of(context).copyWith(
-                                            trackHeight: 2,
-                                            thumbShape: const RoundSliderThumbShape(
-                                              enabledThumbRadius: 6,
-                                            ),
-                                          ),
-                                          child: Slider(
-                                            value: value.position.inMilliseconds
-                                                .clamp(0, value.duration.inMilliseconds)
-                                                .toDouble(),
-                                            max: value.duration.inMilliseconds.toDouble(),
-                                            activeColor: Colors.white,
-                                            inactiveColor: Colors.white24,
-                                            onChanged: (v) => _controller?.seekTo(
-                                              Duration(milliseconds: v.round()),
-                                            ),
-                                          ),
-                                        )
-                                      : const SizedBox(),
-                                ),
-                                Text(
-                                  _fmt(value.duration),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                              ],
+                            IconButton(
+                              tooltip: l10n.back,
+                              icon: const Icon(
+                                Icons.arrow_back,
+                                color: Colors.white,
+                              ),
+                              onPressed: () => Navigator.of(context).maybePop(),
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                IconButton(
-                                  tooltip: value.isPlaying ? l10n.pause : l10n.play,
-                                  icon: Icon(
-                                    value.isPlaying ? Icons.pause : Icons.play_arrow,
-                                    color: Colors.white,
-                                    size: 32,
-                                  ),
-                                  onPressed: _togglePlay,
-                                ),
-                                TextButton.icon(
-                                  onPressed: _pickSpeed,
-                                  icon: const Icon(Icons.speed, color: Colors.white),
-                                  label: Text(
-                                    _speedLabel(_speed),
-                                    style: const TextStyle(color: Colors.white),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            // Center play/pause affordance while controls are hidden and
-            // paused, so a paused video doesn't look stuck with no obvious
-            // way to resume it.
-            if (!_errored && !_initializing && !_controlsVisible && !value.isPlaying)
-              Center(
-                child: IconButton(
-                  tooltip: l10n.play,
-                  icon: const Icon(Icons.play_circle_fill, color: Colors.white70, size: 64),
-                  onPressed: _togglePlay,
-                ),
-              ),
-          ],
+                // Bottom bar: play/pause, seek bar, speed. Hidden until tapped.
+                if (!_errored && !_initializing)
+                  AnimatedOpacity(
+                    opacity: _controlsVisible ? 1 : 0,
+                    // REQ-PLAT-038: same reasoning as the top bar's
+                    // AnimatedOpacity above — purely decorative, gated
+                    // independently by `IgnorePointer`.
+                    duration: reduceMotionOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    child: IgnorePointer(
+                      ignoring: !_controlsVisible,
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.bottomCenter,
+                              end: Alignment.topCenter,
+                              colors: [Colors.black54, Colors.transparent],
+                            ),
+                          ),
+                          child: SafeArea(
+                            top: false,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _fmt(value.position),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: value.duration.inMilliseconds > 0
+                                          ? SliderTheme(
+                                              data: SliderTheme.of(context)
+                                                  .copyWith(
+                                                    trackHeight: 2,
+                                                    thumbShape:
+                                                        const RoundSliderThumbShape(
+                                                          enabledThumbRadius: 6,
+                                                        ),
+                                                  ),
+                                              child: Slider(
+                                                value: value
+                                                    .position
+                                                    .inMilliseconds
+                                                    .clamp(
+                                                      0,
+                                                      value
+                                                          .duration
+                                                          .inMilliseconds,
+                                                    )
+                                                    .toDouble(),
+                                                max: value
+                                                    .duration
+                                                    .inMilliseconds
+                                                    .toDouble(),
+                                                activeColor: Colors.white,
+                                                inactiveColor: Colors.white24,
+                                                onChanged: (v) =>
+                                                    _controller?.seekTo(
+                                                      Duration(
+                                                        milliseconds: v.round(),
+                                                      ),
+                                                    ),
+                                              ),
+                                            )
+                                          : const SizedBox(),
+                                    ),
+                                    Text(
+                                      _fmt(value.duration),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    IconButton(
+                                      tooltip: value.isPlaying
+                                          ? l10n.pause
+                                          : l10n.play,
+                                      icon: Icon(
+                                        value.isPlaying
+                                            ? Icons.pause
+                                            : Icons.play_arrow,
+                                        color: Colors.white,
+                                        size: 32,
+                                      ),
+                                      onPressed: _togglePlay,
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: _pickSpeed,
+                                      icon: const Icon(
+                                        Icons.speed,
+                                        color: Colors.white,
+                                      ),
+                                      label: Text(
+                                        _speedLabel(_speed),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                // Center play/pause affordance while controls are hidden and
+                // paused, so a paused video doesn't look stuck with no obvious
+                // way to resume it.
+                if (!_errored &&
+                    !_initializing &&
+                    !_controlsVisible &&
+                    !value.isPlaying)
+                  Center(
+                    child: IconButton(
+                      tooltip: l10n.play,
+                      icon: const Icon(
+                        Icons.play_circle_fill,
+                        color: Colors.white70,
+                        size: 64,
+                      ),
+                      onPressed: _togglePlay,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
-      ))),
+      ),
     );
   }
 
@@ -385,7 +437,10 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
       children: [
         const Icon(Icons.error_outline, size: 48, color: Colors.white54),
         const SizedBox(height: 8),
-        Text(L10n.of(context).failedToLoadVideo, style: const TextStyle(color: Colors.white54)),
+        Text(
+          L10n.of(context).failedToLoadVideo,
+          style: const TextStyle(color: Colors.white54),
+        ),
       ],
     ),
   );

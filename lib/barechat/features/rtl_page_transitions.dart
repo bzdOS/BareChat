@@ -78,7 +78,13 @@ class RtlAwarePageTransitionsBuilder extends PageTransitionsBuilder {
     if (route.popGestureInProgress) {
       return PredictiveBackPageTransitionsBuilder(
         fallbackColor: backgroundColor,
-      ).buildTransitions<T>(route, context, animation, secondaryAnimation, child);
+      ).buildTransitions<T>(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
     }
     return _RtlAwareFadeForwardsTransition(
       animation: animation,
@@ -142,34 +148,41 @@ class _RtlAwareFadeForwardsTransition extends StatelessWidget {
     final textDirection = Directionality.of(context);
     return DualTransitionBuilder(
       animation: animation,
-      forwardBuilder: (BuildContext context, Animation<double> animation, Widget? child) {
-        return FadeTransition(
-          opacity: _fadeInTransition.animate(animation),
-          child: SlideTransition(
-            position: _forwardTranslationTween.animate(animation),
-            textDirection: textDirection,
-            child: child,
-          ),
-        );
-      },
-      reverseBuilder: (BuildContext context, Animation<double> animation, Widget? child) {
-        return IgnorePointer(
-          ignoring: animation.status == AnimationStatus.forward,
-          child: FadeTransition(
-            opacity: _fadeOutTransition.animate(animation),
-            child: SlideTransition(
-              position: _backwardTranslationTween.animate(animation),
-              textDirection: textDirection,
-              child: child,
-            ),
-          ),
-        );
-      },
+      forwardBuilder:
+          (BuildContext context, Animation<double> animation, Widget? child) {
+            return FadeTransition(
+              opacity: _fadeInTransition.animate(animation),
+              child: SlideTransition(
+                position: _forwardTranslationTween.animate(animation),
+                textDirection: textDirection,
+                child: child,
+              ),
+            );
+          },
+      reverseBuilder:
+          (BuildContext context, Animation<double> animation, Widget? child) {
+            return IgnorePointer(
+              ignoring: animation.status == AnimationStatus.forward,
+              child: FadeTransition(
+                opacity: _fadeOutTransition.animate(animation),
+                child: SlideTransition(
+                  position: _backwardTranslationTween.animate(animation),
+                  textDirection: textDirection,
+                  child: child,
+                ),
+              ),
+            );
+          },
       // The covered route (this same route, while a new route is pushed on
       // top of it, or while returning from a pop) plays its own slide+fade
       // via `secondaryAnimation` — reimplemented below with the same
       // direction-aware fix.
-      child: _secondaryRouteTransition(context, secondaryAnimation, backgroundColor, child),
+      child: _secondaryRouteTransition(
+        context,
+        secondaryAnimation,
+        backgroundColor,
+        child,
+      ),
     );
   }
 }
@@ -199,26 +212,32 @@ Widget _secondaryRouteTransition(
 
   final Widget builder = DualTransitionBuilder(
     animation: ReverseAnimation(secondaryAnimation),
-    forwardBuilder: (BuildContext context, Animation<double> animation, Widget? child) {
-      return FadeTransition(
-        opacity: _RtlAwareFadeForwardsTransition._fadeInTransition.animate(animation),
-        child: SlideTransition(
-          position: secondaryForwardTranslationTween.animate(animation),
-          textDirection: textDirection,
-          child: child,
-        ),
-      );
-    },
-    reverseBuilder: (BuildContext context, Animation<double> animation, Widget? child) {
-      return FadeTransition(
-        opacity: _RtlAwareFadeForwardsTransition._fadeOutTransition.animate(animation),
-        child: SlideTransition(
-          position: secondaryBackwardTranslationTween.animate(animation),
-          textDirection: textDirection,
-          child: child,
-        ),
-      );
-    },
+    forwardBuilder:
+        (BuildContext context, Animation<double> animation, Widget? child) {
+          return FadeTransition(
+            opacity: _RtlAwareFadeForwardsTransition._fadeInTransition.animate(
+              animation,
+            ),
+            child: SlideTransition(
+              position: secondaryForwardTranslationTween.animate(animation),
+              textDirection: textDirection,
+              child: child,
+            ),
+          );
+        },
+    reverseBuilder:
+        (BuildContext context, Animation<double> animation, Widget? child) {
+          return FadeTransition(
+            opacity: _RtlAwareFadeForwardsTransition._fadeOutTransition.animate(
+              animation,
+            ),
+            child: SlideTransition(
+              position: secondaryBackwardTranslationTween.animate(animation),
+              textDirection: textDirection,
+              child: child,
+            ),
+          );
+        },
     child: child,
   );
 

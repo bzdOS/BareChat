@@ -70,89 +70,130 @@ void main() {
 
   tearDown(BareChatBackend.resetBackend);
 
-  test(
-    'a query the user typed is, after the debounce, answered by the real '
-    'searchMessages call, scoped to this room and excluding anything the '
-    'local (loaded-timeline) search already covers',
-    () async {
-      final loadedMatch = BCSearchResult(
-        roomId: roomId, eventId: 'already-loaded', sender: '@a:s.org', body: 'token in a loaded message', ts: 1,
-      );
-      final newMatch = BCSearchResult(
-        roomId: roomId, eventId: 'not-loaded-yet', sender: '@b:s.org', body: 'token in an OLDER message', ts: 2,
-      );
-      final wrongRoomMatch = BCSearchResult(
-        roomId: otherRoomId, eventId: 'wrong-room', sender: '@c:s.org', body: 'token in a different room', ts: 3,
-      );
+  test('a query the user typed is, after the debounce, answered by the real '
+      'searchMessages call, scoped to this room and excluding anything the '
+      'local (loaded-timeline) search already covers', () async {
+    final loadedMatch = BCSearchResult(
+      roomId: roomId,
+      eventId: 'already-loaded',
+      sender: '@a:s.org',
+      body: 'token in a loaded message',
+      ts: 1,
+    );
+    final newMatch = BCSearchResult(
+      roomId: roomId,
+      eventId: 'not-loaded-yet',
+      sender: '@b:s.org',
+      body: 'token in an OLDER message',
+      ts: 2,
+    );
+    final wrongRoomMatch = BCSearchResult(
+      roomId: otherRoomId,
+      eventId: 'wrong-room',
+      sender: '@c:s.org',
+      body: 'token in a different room',
+      ts: 3,
+    );
 
-      final backend = _FakeSearchBackend(
-        onSearch: (q) => [loadedMatch, newMatch, wrongRoomMatch],
-      );
-      BareChatBackend.injectTestBackend(backend);
+    final backend = _FakeSearchBackend(
+      onSearch: (q) => [loadedMatch, newMatch, wrongRoomMatch],
+    );
+    BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
-      // The loaded timeline already contains `already-loaded` — the pure
-      // local filterSearchResults pass over this already surfaces it, so
-      // the server-side merge must not duplicate it.
-      ctrl.events = [
-        BCEvent('already-loaded', senderId: '@a:s.org', body: 'token in a loaded message', messageType: 'm.text', eventType: 'm.room.message'),
-      ];
+    final ctrl = ChatController(roomId, BareChatBackend());
+    addTearDown(ctrl.dispose);
+    // The loaded timeline already contains `already-loaded` — the pure
+    // local filterSearchResults pass over this already surfaces it, so
+    // the server-side merge must not duplicate it.
+    ctrl.events = [
+      BCEvent(
+        'already-loaded',
+        senderId: '@a:s.org',
+        body: 'token in a loaded message',
+        messageType: 'm.text',
+        eventType: 'm.room.message',
+      ),
+    ];
 
-      ctrl.toggleSearch();
-      ctrl.setSearch('token');
+    ctrl.toggleSearch();
+    ctrl.setSearch('token');
 
-      // Immediately after setSearch: debounced, not yet fired.
-      expect(ctrl.historySearchLoading, isTrue, reason: 'a non-empty query in an unencrypted room must start the debounced history search');
-      expect(ctrl.historyMatches, isEmpty, reason: 'must not show anything until the debounce actually fires');
-      expect(backend.searchCallCount, 0, reason: 'must not call the backend before the debounce elapses');
+    // Immediately after setSearch: debounced, not yet fired.
+    expect(
+      ctrl.historySearchLoading,
+      isTrue,
+      reason:
+          'a non-empty query in an unencrypted room must start the debounced history search',
+    );
+    expect(
+      ctrl.historyMatches,
+      isEmpty,
+      reason: 'must not show anything until the debounce actually fires',
+    );
+    expect(
+      backend.searchCallCount,
+      0,
+      reason: 'must not call the backend before the debounce elapses',
+    );
 
-      await Future.delayed(const Duration(milliseconds: 600));
+    await Future.delayed(const Duration(milliseconds: 600));
 
-      expect(backend.searchCallCount, 1);
-      expect(backend.queriesSeen, ['token']);
-      expect(ctrl.historySearchLoading, isFalse);
-      expect(
-        ctrl.historyMatches.map((r) => r.eventId).toSet(),
-        {'not-loaded-yet'},
-        reason: 'REQ-FIND-016: only the genuinely new, same-room, '
-            'not-yet-loaded match should surface — the already-loaded '
-            'match is excluded (the local filter already shows it), and '
-            'the other room\'s match is excluded (this room\'s search '
-            'must not leak matches from a different room)',
-      );
-    },
-  );
+    expect(backend.searchCallCount, 1);
+    expect(backend.queriesSeen, ['token']);
+    expect(ctrl.historySearchLoading, isFalse);
+    expect(
+      ctrl.historyMatches.map((r) => r.eventId).toSet(),
+      {'not-loaded-yet'},
+      reason:
+          'REQ-FIND-016: only the genuinely new, same-room, '
+          'not-yet-loaded match should surface — the already-loaded '
+          'match is excluded (the local filter already shows it), and '
+          'the other room\'s match is excluded (this room\'s search '
+          'must not leak matches from a different room)',
+    );
+  });
 
-  test(
-    'an encrypted room never calls the server-side search at all',
-    () async {
-      final backend = _FakeSearchBackend(onSearch: (q) => [
-        BCSearchResult(roomId: roomId, eventId: 'e1', sender: '@a:s.org', body: 'token here', ts: 1),
-      ]);
-      BareChatBackend.injectTestBackend(backend);
+  test('an encrypted room never calls the server-side search at all', () async {
+    final backend = _FakeSearchBackend(
+      onSearch: (q) => [
+        BCSearchResult(
+          roomId: roomId,
+          eventId: 'e1',
+          sender: '@a:s.org',
+          body: 'token here',
+          ts: 1,
+        ),
+      ],
+    );
+    BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
-      ctrl.isEncrypted = true;
+    final ctrl = ChatController(roomId, BareChatBackend());
+    addTearDown(ctrl.dispose);
+    ctrl.isEncrypted = true;
 
-      ctrl.toggleSearch();
-      ctrl.setSearch('token');
-      await Future.delayed(const Duration(milliseconds: 600));
+    ctrl.toggleSearch();
+    ctrl.setSearch('token');
+    await Future.delayed(const Duration(milliseconds: 600));
 
-      expect(
-        backend.searchCallCount, 0,
-        reason: 'REQ-FIND-016: Matrix server-side search only ever sees '
-            'ciphertext in an encrypted room (confirmed live at the Rust '
-            'layer — see search_messages_ffi_e2e::does_not_find_content_in_'
-            'encrypted_rooms) — the UI must not even attempt the call there, '
-            'and must never claim to search full history it fundamentally '
-            'cannot search',
-      );
-      expect(ctrl.historyMatches, isEmpty);
-      expect(ctrl.historySearchLoading, isFalse, reason: 'must not show a perpetual loading state for a call that will never be made');
-    },
-  );
+    expect(
+      backend.searchCallCount,
+      0,
+      reason:
+          'REQ-FIND-016: Matrix server-side search only ever sees '
+          'ciphertext in an encrypted room (confirmed live at the Rust '
+          'layer — see search_messages_ffi_e2e::does_not_find_content_in_'
+          'encrypted_rooms) — the UI must not even attempt the call there, '
+          'and must never claim to search full history it fundamentally '
+          'cannot search',
+    );
+    expect(ctrl.historyMatches, isEmpty);
+    expect(
+      ctrl.historySearchLoading,
+      isFalse,
+      reason:
+          'must not show a perpetual loading state for a call that will never be made',
+    );
+  });
 
   test(
     'a homeserver that fails the search call (e.g. one that does not '
@@ -160,7 +201,9 @@ void main() {
     'real test homeserver, which returns M_UNRECOGNIZED) degrades to no '
     'extra matches instead of throwing or leaving the UI stuck loading',
     () async {
-      final backend = _FakeSearchBackend(throwOnSearch: Exception('search failed'));
+      final backend = _FakeSearchBackend(
+        throwOnSearch: Exception('search failed'),
+      );
       BareChatBackend.injectTestBackend(backend);
 
       final ctrl = ChatController(roomId, BareChatBackend());
@@ -170,62 +213,76 @@ void main() {
       ctrl.setSearch('token');
       await Future.delayed(const Duration(milliseconds: 600));
 
-      expect(backend.searchCallCount, 1, reason: 'the call must actually have been attempted');
+      expect(
+        backend.searchCallCount,
+        1,
+        reason: 'the call must actually have been attempted',
+      );
       expect(ctrl.historyMatches, isEmpty);
       expect(
-        ctrl.historySearchLoading, isFalse,
-        reason: 'a failed server call must resolve the loading state, not '
+        ctrl.historySearchLoading,
+        isFalse,
+        reason:
+            'a failed server call must resolve the loading state, not '
             'leave the UI showing "Searching full history…" forever',
       );
     },
   );
 
-  test(
-    'clearing the search after results are shown drops them and resets '
-    'the loading/search-mode state',
-    () async {
-      final backend = _FakeSearchBackend(onSearch: (q) => [
-        BCSearchResult(roomId: roomId, eventId: 'e1', sender: '@a:s.org', body: 'token here', ts: 1),
-      ]);
-      BareChatBackend.injectTestBackend(backend);
+  test('clearing the search after results are shown drops them and resets '
+      'the loading/search-mode state', () async {
+    final backend = _FakeSearchBackend(
+      onSearch: (q) => [
+        BCSearchResult(
+          roomId: roomId,
+          eventId: 'e1',
+          sender: '@a:s.org',
+          body: 'token here',
+          ts: 1,
+        ),
+      ],
+    );
+    BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+    final ctrl = ChatController(roomId, BareChatBackend());
+    addTearDown(ctrl.dispose);
 
-      ctrl.toggleSearch();
-      ctrl.setSearch('token');
-      await Future.delayed(const Duration(milliseconds: 600));
-      expect(ctrl.historyMatches, isNotEmpty, reason: 'precondition: a match is showing');
+    ctrl.toggleSearch();
+    ctrl.setSearch('token');
+    await Future.delayed(const Duration(milliseconds: 600));
+    expect(
+      ctrl.historyMatches,
+      isNotEmpty,
+      reason: 'precondition: a match is showing',
+    );
 
-      ctrl.clearSearch();
-      expect(ctrl.historyMatches, isEmpty);
-      expect(ctrl.historySearchLoading, isFalse);
-      expect(ctrl.searchMode, isFalse);
-    },
-  );
+    ctrl.clearSearch();
+    expect(ctrl.historyMatches, isEmpty);
+    expect(ctrl.historySearchLoading, isFalse);
+    expect(ctrl.searchMode, isFalse);
+  });
 
-  test(
-    'closing search before the debounce elapses cancels the pending call '
-    'entirely — it is never made at all, not merely ignored',
-    () async {
-      final backend = _FakeSearchBackend(onSearch: (q) => const []);
-      BareChatBackend.injectTestBackend(backend);
+  test('closing search before the debounce elapses cancels the pending call '
+      'entirely — it is never made at all, not merely ignored', () async {
+    final backend = _FakeSearchBackend(onSearch: (q) => const []);
+    BareChatBackend.injectTestBackend(backend);
 
-      final ctrl = ChatController(roomId, BareChatBackend());
-      addTearDown(ctrl.dispose);
+    final ctrl = ChatController(roomId, BareChatBackend());
+    addTearDown(ctrl.dispose);
 
-      ctrl.toggleSearch();
-      ctrl.setSearch('token');
-      // Well under the 400ms debounce — the timer has not fired yet.
-      ctrl.toggleSearch();
+    ctrl.toggleSearch();
+    ctrl.setSearch('token');
+    // Well under the 400ms debounce — the timer has not fired yet.
+    ctrl.toggleSearch();
 
-      await Future.delayed(const Duration(milliseconds: 600));
+    await Future.delayed(const Duration(milliseconds: 600));
 
-      expect(
-        backend.searchCallCount, 0,
-        reason: 'closing search before the debounce fires must cancel the '
-            'scheduled call outright, not let it fire into a closed search',
-      );
-    },
-  );
+    expect(
+      backend.searchCallCount,
+      0,
+      reason:
+          'closing search before the debounce fires must cancel the '
+          'scheduled call outright, not let it fire into a closed search',
+    );
+  });
 }

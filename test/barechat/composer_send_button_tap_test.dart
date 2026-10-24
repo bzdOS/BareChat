@@ -19,18 +19,24 @@ void main() {
     addTearDown(focusNode.dispose);
     var sends = 0;
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(
-      body: BCInputBar(
-        controller: controller,
-        focusNode: focusNode,
-        onSend: () => sends++,
-        onPickMedia: () {},
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BCInputBar(
+            controller: controller,
+            focusNode: focusNode,
+            onSend: () => sends++,
+            onPickMedia: () {},
+          ),
+        ),
       ),
-    )));
+    );
 
     // Disabled while empty, like on the device before typing.
     expect(
-      tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send)).onPressed,
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send))
+          .onPressed,
       isNull,
     );
 
@@ -39,12 +45,18 @@ void main() {
 
     // Typing rebuilds the button into the enabled state.
     expect(
-      tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send)).onPressed,
+      tester
+          .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.send))
+          .onPressed,
       isNotNull,
     );
 
     await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
     await tester.pump();
-    expect(sends, 1, reason: 'tap on the send button must commit like IME Enter does');
+    expect(
+      sends,
+      1,
+      reason: 'tap on the send button must commit like IME Enter does',
+    );
   });
 }

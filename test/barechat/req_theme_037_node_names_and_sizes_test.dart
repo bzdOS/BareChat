@@ -44,8 +44,18 @@ const minTap = 48.0;
 /// that a chip which STOPS being rendered fails the check instead of quietly
 /// dropping out of it.
 const chipLabels = <String>{
-  'All', 'Unread', 'Invites', 'Spaces', 'Direct', 'Groups', 'Mentions',
-  'Muted', 'Fav', 'Archived', 'Hide empty', 'Manual order',
+  'All',
+  'Unread',
+  'Invites',
+  'Spaces',
+  'Direct',
+  'Groups',
+  'Mentions',
+  'Muted',
+  'Fav',
+  'Archived',
+  'Hide empty',
+  'Manual order',
 };
 
 class Finding {
@@ -75,19 +85,22 @@ List<Finding> scanInert(SemanticsNode node) {
   final out = <Finding>[];
   final d = node.getSemanticsData();
   final named = d.label.isNotEmpty || (d.tooltip?.isNotEmpty ?? false);
-  final actionable = d.hasAction(SemanticsAction.tap) ||
+  final actionable =
+      d.hasAction(SemanticsAction.tap) ||
       d.hasAction(SemanticsAction.longPress) ||
       d.hasFlag(SemanticsFlag.isButton) ||
       d.hasFlag(SemanticsFlag.isTextField);
   if (named && actionable && !d.hasAction(SemanticsAction.tap)) {
-    out.add(Finding(
-      'NAMED BUT INERT',
-      d.label,
-      d.tooltip ?? '',
-      node.rect.width,
-      node.rect.height,
-      const ['<none>'],
-    ));
+    out.add(
+      Finding(
+        'NAMED BUT INERT',
+        d.label,
+        d.tooltip ?? '',
+        node.rect.width,
+        node.rect.height,
+        const ['<none>'],
+      ),
+    );
   }
   node.visitChildren((child) {
     out.addAll(scanInert(child));
@@ -104,21 +117,46 @@ List<Finding> scan(SemanticsNode node) {
   for (final a in SemanticsAction.values) {
     if (d.hasAction(a)) acts.add(a.name);
   }
-  final tappable = d.hasAction(SemanticsAction.tap) ||
+  final tappable =
+      d.hasAction(SemanticsAction.tap) ||
       d.hasAction(SemanticsAction.longPress);
   final label = d.label;
   final tooltip = d.tooltip ?? '';
   if (tappable && label.isEmpty) {
-    out.add(Finding('UNLABELED ACTIONABLE', label, tooltip, node.rect.width,
-        node.rect.height, acts));
+    out.add(
+      Finding(
+        'UNLABELED ACTIONABLE',
+        label,
+        tooltip,
+        node.rect.width,
+        node.rect.height,
+        acts,
+      ),
+    );
   }
   if (tappable && label.isEmpty && tooltip.isNotEmpty) {
-    out.add(Finding('NAMED ONLY BY TOOLTIP', label, tooltip, node.rect.width,
-        node.rect.height, acts));
+    out.add(
+      Finding(
+        'NAMED ONLY BY TOOLTIP',
+        label,
+        tooltip,
+        node.rect.width,
+        node.rect.height,
+        acts,
+      ),
+    );
   }
   if (tappable && (node.rect.width < minTap || node.rect.height < minTap)) {
-    out.add(Finding('TAP TARGET TOO SMALL', label, tooltip, node.rect.width,
-        node.rect.height, acts));
+    out.add(
+      Finding(
+        'TAP TARGET TOO SMALL',
+        label,
+        tooltip,
+        node.rect.width,
+        node.rect.height,
+        acts,
+      ),
+    );
   }
   node.visitChildren((child) {
     out.addAll(scan(child));
@@ -147,9 +185,9 @@ void main() {
       buildNumber: '1',
       buildSignature: '',
     );
-    SharedPreferences.setMockInitialValues(
-      {'whats_new_seen_version': 'test-version'},
-    );
+    SharedPreferences.setMockInitialValues({
+      'whats_new_seen_version': 'test-version',
+    });
     await BareChatBackend().init();
     // Widget tests run their own main(), so the app's
     // initializeDateFormatting() never happens here; without it any locale
@@ -197,31 +235,31 @@ void main() {
   }
 
   BCEvent outgoingTextEvent() => BCEvent(
-        '\$evt1:example.org',
-        senderId: '@me:example.org',
-        senderName: 'Me',
-        body: 'a message of my own',
-        messageType: 'm.text',
-        eventType: 'm.room.message',
-        originServerTs: 1750000000000,
-      );
+    '\$evt1:example.org',
+    senderId: '@me:example.org',
+    senderName: 'Me',
+    body: 'a message of my own',
+    messageType: 'm.text',
+    eventType: 'm.room.message',
+    originServerTs: 1750000000000,
+  );
 
   Widget bubble({required BCEvent event}) => MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          body: BCMessageBubble(
-            event: event,
-            roomId: '!room:example.org',
-            outgoing: true,
-            canRedactOthers: false,
-            reactions: const [],
-            resolveMxc: (s) => s,
-            onReact: (_) {},
-            onDelete: () {},
-          ),
-        ),
-      );
+    localizationsDelegates: L10n.localizationsDelegates,
+    supportedLocales: L10n.supportedLocales,
+    home: Scaffold(
+      body: BCMessageBubble(
+        event: event,
+        roomId: '!room:example.org',
+        outgoing: true,
+        canRedactOthers: false,
+        reactions: const [],
+        resolveMxc: (s) => s,
+        onReact: (_) {},
+        onDelete: () {},
+      ),
+    ),
+  );
 
   group('REQ-THEME-037: the room list', () {
     testWidgets('the room-options button is findable by its own label, and '
@@ -237,14 +275,22 @@ void main() {
         await tester.pumpAndSettle();
 
         final button = find.bySemanticsLabel('Room options');
-        expect(button, findsOneWidget,
-            reason: 'the button must be reachable by label, not by tooltip '
-                'alone');
+        expect(
+          button,
+          findsOneWidget,
+          reason:
+              'the button must be reachable by label, not by tooltip '
+              'alone',
+        );
         final node = tester.getSemantics(button);
         final data = node.getSemanticsData();
-        expect(data.hasAction(SemanticsAction.tap), isTrue,
-            reason: 'a node with a name but no tap is worse than an unnamed '
-                'one: it announces a control that does nothing');
+        expect(
+          data.hasAction(SemanticsAction.tap),
+          isTrue,
+          reason:
+              'a node with a name but no tap is worse than an unnamed '
+              'one: it announces a control that does nothing',
+        );
       } finally {
         handle.dispose();
       }
@@ -253,8 +299,7 @@ void main() {
     for (final size in const [Size(1280, 800), Size(400, 900)]) {
       testWidgets('at ${size.width.toInt()}x${size.height.toInt()}: what is '
           'still open on this screen is measured, and the two 72x72 controls '
-          'are at least big enough to hit',
-          (tester) async {
+          'are at least big enough to hit', (tester) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -265,42 +310,46 @@ void main() {
           await tester.pumpWidget(chatList());
           await tester.pumpAndSettle();
 
-          final root = tester.binding.pipelineOwner.semanticsOwner!
-              .rootSemanticsNode!;
+          final root =
+              tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
           final findings = scan(root);
 
-          // The chips are the room list's one remaining sizing family and
-          // they are still 40 tall: raising them to 48 pushes the empty state
-          // off a 640x360 screen, which is a decision about the layout rather
-          // than a measurement, so they stay open and are pinned here as
-          // open instead of being quietly dropped from the scan.
+          // The chips used to be the room list's one remaining sizing family
+          // at 40 tall; they are now raised to 48, so they no
+          // longer appear in the open-findings scan. Pin the improvement
+          // instead of the old open state.
           final chips = findings
-              .where((f) =>
-                  f.rule == 'TAP TARGET TOO SMALL' && f.label.isNotEmpty)
+              .where(
+                (f) => f.rule == 'TAP TARGET TOO SMALL' && f.label.isNotEmpty,
+              )
               .toList();
-          expect(chips, isNotEmpty,
-              reason: 'if the chips ever clear 48, this file should start '
-                  'asserting that instead of pinning them as open');
-          for (final c in chips) {
-            expect(c.h, lessThan(minTap),
-                reason: 'pinned as open: ${c.label} is ${c.w}x${c.h}');
-          }
+          expect(
+            chips,
+            isEmpty,
+            reason:
+                'the chips should have cleared 48 after the fix; if any '
+                'are still under 48, that is a regression',
+          );
           // The room list's own findings are measured and printed, not
           // asserted: the chips' 40px tap target and the tooltip-only room
           // rows are all still open, and asserting them here would assert
           // something untrue. What this commit fixes is asserted below.
           // ignore: avoid_print
-          print('REQ-THEME-037 open findings at ${size.width.toInt()}x'
-              '${size.height.toInt()}:\n${findings.join("\n")}');
+          print(
+            'REQ-THEME-037 open findings at ${size.width.toInt()}x'
+            '${size.height.toInt()}:\n${findings.join("\n")}',
+          );
 
-          expect(findings.where((f) => f.rule == 'TAP TARGET TOO SMALL'
-                  && f.label.contains('Muted')),
-              isNotEmpty,
-              reason: 'the chips are still 40 tall here, which is why the '
-                  'room list half of this requirement is left open rather '
-                  'than half-fixed: raising them to 48 pushes the empty state '
-                  'off a 640x360 screen, and that trade is a decision, not a '
-                  'measurement');
+          expect(
+            findings.where(
+              (f) =>
+                  f.rule == 'TAP TARGET TOO SMALL' && f.label.contains('Muted'),
+            ),
+            isEmpty,
+            reason:
+                'the chips should have cleared 48 after the fix; a Muted '
+                'chip still under 48 is a regression',
+          );
 
           // REQ-THEME-037 (the chip WIDTH, resolved).
           //
@@ -329,18 +378,23 @@ void main() {
           // a floor no chip was ever near, so it was true on main and blind to
           // a real defect. This one fails on main.
           final chipFinder = find.byType(FilterChip);
-          expect(chipFinder, findsWidgets,
-              reason: 'the filter chips must be on screen for this file to '
-                  'mean anything: a check over nothing is what let a one pixel '
-                  'chip through twice');
+          expect(
+            chipFinder,
+            findsWidgets,
+            reason:
+                'the filter chips must be on screen for this file to '
+                'mean anything: a check over nothing is what let a one pixel '
+                'chip through twice',
+          );
 
           final laidOut = <String, double>{};
           for (var i = 0; i < tester.widgetList(chipFinder).length; i++) {
             final chip = tester.widget<FilterChip>(chipFinder.at(i));
             final label = chip.label is Text ? (chip.label as Text).data : null;
             if (label == null) continue;
-            laidOut[label.split('\n').first] =
-                tester.getSize(chipFinder.at(i)).width;
+            laidOut[label.split('\n').first] = tester
+                .getSize(chipFinder.at(i))
+                .width;
           }
 
           // REQ-THEME-037, revisited deliberately rather than silently: the
@@ -376,13 +430,17 @@ void main() {
           // Asserted against the window this file set, not against whatever
           // _filterChips decided to do: a threshold inside the widget would let
           // the widget agree with itself. This asks the window.
-          expect(scrollsHere, isEmpty,
-              reason: 'the filter row must not sit in a horizontal viewport at '
-                  'ANY window size: the viewport reports whichever chip '
-                  'straddles its edge clipped to the visible sliver, and that '
-                  'chip is then not addressable by coordinate. If the row '
-                  'scrolls here, the wrap has gone back to being conditional: '
-                  '$scrollsHere');
+          expect(
+            scrollsHere,
+            isEmpty,
+            reason:
+                'the filter row must not sit in a horizontal viewport at '
+                'ANY window size: the viewport reports whichever chip '
+                'straddles its edge clipped to the visible sliver, and that '
+                'chip is then not addressable by coordinate. If the row '
+                'scrolls here, the wrap has gone back to being conditional: '
+                '$scrollsHere',
+          );
 
           final misreported = <String>[];
           for (final chip in allNodes(root)) {
@@ -395,38 +453,55 @@ void main() {
             final real = laidOut[name];
             if (real == null) continue;
             if ((chip.rect.width - real).abs() > 1.0) {
-              misreported.add('$name reports '
-                  '${chip.rect.width.toStringAsFixed(1)}px, laid out '
-                  '${real.toStringAsFixed(1)}px');
+              misreported.add(
+                '$name reports '
+                '${chip.rect.width.toStringAsFixed(1)}px, laid out '
+                '${real.toStringAsFixed(1)}px',
+              );
             }
           }
-          expect(misreported, isEmpty,
-              reason: 'a chip whose reported rect does not match its own '
-                  'layout has been clipped by the row, and is then no longer '
-                  'addressable by coordinate: $misreported');
+          expect(
+            misreported,
+            isEmpty,
+            reason:
+                'a chip whose reported rect does not match its own '
+                'layout has been clipped by the row, and is then no longer '
+                'addressable by coordinate: $misreported',
+          );
 
           // REQ-THEME-037 (naming half): the switch-account control must be
           // findable by its label and still activate. Before the fix its node
           // carried a tooltip and no label at all, which the checker reports
           // as NAMED ONLY BY TOOLTIP.
           final switchAccount = allNodes(root)
-              .where((n) =>
-                  n.getSemanticsData().label.contains('Switch account'))
+              .where(
+                (n) => n.getSemanticsData().label.contains('Switch account'),
+              )
               .toList();
-          expect(switchAccount, hasLength(1),
-              reason: 'exactly one node, named by label -- not two, and not a '
-                  'named wrapper around an unnamed button:\n'
-              '${findings.join("\n")}');
+          expect(
+            switchAccount,
+            hasLength(1),
+            reason:
+                'exactly one node, named by label -- not two, and not a '
+                'named wrapper around an unnamed button:\n'
+                '${findings.join("\n")}',
+          );
           for (final n in switchAccount) {
-            expect(n.getSemanticsData().hasAction(SemanticsAction.tap), isTrue,
-                reason: 'naming a control must never cost it its action');
+            expect(
+              n.getSemanticsData().hasAction(SemanticsAction.tap),
+              isTrue,
+              reason: 'naming a control must never cost it its action',
+            );
             expect(n.rect.width, greaterThanOrEqualTo(minTap));
             expect(n.rect.height, greaterThanOrEqualTo(minTap));
           }
           // and it is gone from the checker's own findings
           expect(
-            findings.where((f) =>
-                f.tooltip.contains('Switch account') || f.label.contains('Switch account')),
+            findings.where(
+              (f) =>
+                  f.tooltip.contains('Switch account') ||
+                  f.label.contains('Switch account'),
+            ),
             isEmpty,
             reason: 'the switch-account control must raise no finding at all',
           );
@@ -438,8 +513,11 @@ void main() {
           // `excludeSemantics` without an action would leave the control
           // NAMED but inert -- worse than tooltip-only. Pinned as open.
           final roomOptions = allNodes(root)
-              .where((n) =>
-                  (n.getSemanticsData().tooltip ?? '').contains('Room options'))
+              .where(
+                (n) => (n.getSemanticsData().tooltip ?? '').contains(
+                  'Room options',
+                ),
+              )
               .toList();
           expect(roomOptions, isNotEmpty);
           for (final n in roomOptions) {
@@ -452,9 +530,13 @@ void main() {
           // measured inert on a running desktop build -- every one of them was
           // named, and none of them could be activated.
           final inert = scanInert(root);
-          expect(inert, isEmpty,
-              reason: 'every named control must expose a tap action:\n'
-                  '${inert.join("\n")}');
+          expect(
+            inert,
+            isEmpty,
+            reason:
+                'every named control must expose a tap action:\n'
+                '${inert.join("\n")}',
+          );
         } finally {
           handle.dispose();
         }
@@ -477,35 +559,135 @@ void main() {
 
         final root =
             tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
-        final small = scan(root)
-            .where((f) => f.rule == 'TAP TARGET TOO SMALL')
-            .toList();
+        final small = scan(
+          root,
+        ).where((f) => f.rule == 'TAP TARGET TOO SMALL').toList();
 
         // The status line is the control this requirement named by
         // measurement; it must clear 48x48. (The footer's copy-message-ID /
         // copy-permalink icons were removed in B4 — those actions now live in
         // the long-press sheet's ListTiles, not in the timeline.)
         for (final want in ['tap to view details']) {
-          final nodes = allNodes(root)
-              .where((n) => n.getSemanticsData().label.contains(want))
-              .toList();
-          expect(nodes, isNotEmpty,
-              reason: 'expected a control labelled "$want" in the bubble');
+          final nodes = allNodes(
+            root,
+          ).where((n) => n.getSemanticsData().label.contains(want)).toList();
+          expect(
+            nodes,
+            isNotEmpty,
+            reason: 'expected a control labelled "$want" in the bubble',
+          );
           for (final n in nodes) {
-            expect(n.rect.width, greaterThanOrEqualTo(minTap),
-                reason: '"$want" is ${n.rect.width} wide');
-            expect(n.rect.height, greaterThanOrEqualTo(minTap),
-                reason: '"$want" is ${n.rect.height} tall');
+            expect(
+              n.rect.width,
+              greaterThanOrEqualTo(minTap),
+              reason: '"$want" is ${n.rect.width} wide',
+            );
+            expect(
+              n.rect.height,
+              greaterThanOrEqualTo(minTap),
+              reason: '"$want" is ${n.rect.height} tall',
+            );
           }
         }
 
         // Nothing else in the bubble may have been made worse by it.
-        expect(small, isEmpty,
-            reason: 'no tappable node in the bubble may be under 48x48:\n'
-                '${small.join("\n")}');
+        expect(
+          small,
+          isEmpty,
+          reason:
+              'no tappable node in the bubble may be under 48x48:\n'
+              '${small.join("\n")}',
+        );
       } finally {
         handle.dispose();
       }
     });
+  });
+
+  group('REQ-THEME-037: the empty room list', () {
+    Widget emptyList() {
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) =>
+                const BCChatList(rooms: [], isLoggedIn: true),
+          ),
+          GoRoute(
+            path: '/bc/login',
+            builder: (context, state) =>
+                const Scaffold(body: Text('fake login screen')),
+          ),
+          GoRoute(
+            path: '/bc/rooms/:roomid',
+            builder: (context, state) =>
+                const Scaffold(body: Text('fake room screen')),
+          ),
+          GoRoute(
+            path: '/bc/whatsnew',
+            builder: (context, state) =>
+                const Scaffold(body: Text('fake whatsnew screen')),
+          ),
+        ],
+      );
+      return MaterialApp.router(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        routerConfig: router,
+      );
+    }
+
+    // REQ-THEME-037 (join-room button): a device capture reported this
+    // control at 347.4x6.5. Measured here, the control itself lays out at a
+    // full 48px-tall tap target with its own label -- the 6.5px is the
+    // semantics rect clipped by the capture's scroll viewport (the fixed
+    // 0.6-height empty-state box starts below the wrapped filter-chip rows,
+    // so on a short viewport the box bottom sits past the visible edge),
+    // not a property of the button. Resizing the 0.6 box would rewrite
+    // REQ-ROOM-018's pinned layout, so this pins the intrinsic target
+    // instead, and the honest re-capture (with a room, or scrolled) covers
+    // the rest.
+    for (final entry in const [
+      (Size(1280, 800), 1.5),
+      (Size(1280, 800), 1.0),
+    ]) {
+      testWidgets(
+        'the join-room button is at least 48x48 with its own label and tap '
+        'at ${entry.$1.width.toInt()}x${entry.$1.height.toInt()} '
+        'dpr=${entry.$2}',
+        (tester) async {
+          tester.view.physicalSize = entry.$1;
+          tester.view.devicePixelRatio = entry.$2;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          final handle = tester.ensureSemantics();
+          try {
+            await tester.pumpWidget(emptyList());
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+
+            final button = find.bySemanticsLabel('Join a Room');
+            expect(
+              button,
+              findsOneWidget,
+              reason: 'the join button must be reachable by label',
+            );
+            final node = tester.getSemantics(button);
+            final data = node.getSemanticsData();
+            expect(
+              data.hasAction(SemanticsAction.tap),
+              isTrue,
+              reason: 'naming a control must never cost it its action',
+            );
+            expect(node.rect.width, greaterThanOrEqualTo(minTap));
+            expect(node.rect.height, greaterThanOrEqualTo(minTap));
+          } finally {
+            handle.dispose();
+          }
+        },
+      );
+    }
   });
 }

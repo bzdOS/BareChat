@@ -41,30 +41,44 @@ void main() {
       } catch (_) {}
     });
 
-    test('removes every file in the store directory and the marker file',
-        () async {
-      // The on-disk shape matrix-sdk writes: the state DB lives in
-      // [dbPath], and the at-rest-encryption marker sits INSIDE the
-      // store directory at barechat-store.json (see
-      // write_store_marker / store_marker_path / STORE_MARKER_FILE in
-      // lib.rs). Build a representative fixture and assert both go
-      // away.
-      final dir = Directory(dbPath)..createSync(recursive: true);
-      File('${dir.path}/matrix-sdk-state.sqlite').writeAsStringSync('mock state');
-      File('${dir.path}/crypto.sqlite').writeAsStringSync('mock crypto');
-      File('${dir.path}/barechat-store.json').writeAsStringSync('{"scheme":"store-cipher-key-v1"}');
+    test(
+      'removes every file in the store directory and the marker file',
+      () async {
+        // The on-disk shape matrix-sdk writes: the state DB lives in
+        // [dbPath], and the at-rest-encryption marker sits INSIDE the
+        // store directory at barechat-store.json (see
+        // write_store_marker / store_marker_path / STORE_MARKER_FILE in
+        // lib.rs). Build a representative fixture and assert both go
+        // away.
+        final dir = Directory(dbPath)..createSync(recursive: true);
+        File(
+          '${dir.path}/matrix-sdk-state.sqlite',
+        ).writeAsStringSync('mock state');
+        File('${dir.path}/crypto.sqlite').writeAsStringSync('mock crypto');
+        File(
+          '${dir.path}/barechat-store.json',
+        ).writeAsStringSync('{"scheme":"store-cipher-key-v1"}');
 
-      final probe = RustSdkBackend();
-      await probe.wipeStore(dbPath);
+        final probe = RustSdkBackend();
+        await probe.wipeStore(dbPath);
 
-      expect(Directory(dbPath).existsSync(), isFalse,
-          reason: 'wipe must remove the store directory so the next open '
-              're-creates it cleanly with the new account\'s identity');
-      expect(File('${dir.path}/barechat-store.json').existsSync(), isFalse,
-          reason: 'wipe must also remove the encryption marker; a stale '
+        expect(
+          Directory(dbPath).existsSync(),
+          isFalse,
+          reason:
+              'wipe must remove the store directory so the next open '
+              're-creates it cleanly with the new account\'s identity',
+        );
+        expect(
+          File('${dir.path}/barechat-store.json').existsSync(),
+          isFalse,
+          reason:
+              'wipe must also remove the encryption marker; a stale '
               'marker on an empty directory would make the next open '
-              'believe the store is encrypted and refuse to create it');
-    });
+              'believe the store is encrypted and refuse to create it',
+        );
+      },
+    );
 
     test('is a no-op on a path that does not exist', () async {
       // Mirrors first-cold-install: nothing on disk to wipe, but the
@@ -74,8 +88,10 @@ void main() {
       await probe.wipeStore('${tempDir.path}/never_existed.db');
       // No assertion needed beyond "did not throw" — the next
       // line is the only thing the test is actually pinning.
-      expect(Directory('${tempDir.path}/never_existed.db').existsSync(),
-          isFalse);
+      expect(
+        Directory('${tempDir.path}/never_existed.db').existsSync(),
+        isFalse,
+      );
     });
 
     test('kBuildId is not "unknown" on a real build (regression for the '

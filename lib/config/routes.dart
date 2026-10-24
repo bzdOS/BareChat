@@ -103,9 +103,8 @@ abstract class AppRoutes {
       // too, not just an open chat — see BCSpacesRailShell's own doc
       // comment for why this needs a dedicated shell rather than reusing
       // AdaptiveChatShell (which only ever wraps the `:roomid` route below).
-      pageBuilder: (context, state) => MaterialPage(
-        child: BCSpacesRailShell(child: const BCChatList()),
-      ),
+      pageBuilder: (context, state) =>
+          MaterialPage(child: BCSpacesRailShell(child: const BCChatList())),
       routes: [
         GoRoute(
           path: ':roomid',
@@ -141,7 +140,9 @@ abstract class AppRoutes {
                   chat: BCChatView(
                     roomId: roomIdFromRoute(state),
                     initialReplyTo: replyTo is BCEvent ? replyTo : null,
-                    initialEventId: eventId != null && eventId.isNotEmpty ? eventId : null,
+                    initialEventId: eventId != null && eventId.isNotEmpty
+                        ? eventId
+                        : null,
                   ),
                 ),
               ),
@@ -188,12 +189,15 @@ abstract class AppRoutes {
                 // whether it's audio or video (no `?video=` query param on
                 // that path).
                 final extra = state.extra;
-                final extraMap = extra is Map ? extra : const <String, dynamic>{};
+                final extraMap = extra is Map
+                    ? extra
+                    : const <String, dynamic>{};
                 final incoming = extraMap['incoming'] == true;
                 final video = incoming
                     ? extraMap['video'] == true
                     : state.uri.queryParameters['video'] == 'true';
-                final callId = extraMap['callId'] as String? ??
+                final callId =
+                    extraMap['callId'] as String? ??
                     'call_${DateTime.now().millisecondsSinceEpoch}';
                 final useCase = CallUseCase(BareChatBackend().backend);
                 return MaterialPage(
@@ -224,9 +228,8 @@ abstract class AppRoutes {
     // coverage already in place for several of these from REQ-PLAT-048).
     GoRoute(
       path: '/bc/settings',
-      pageBuilder: (context, state) => MaterialPage(
-        child: BCSpacesRailShell(child: const BCUserSettings()),
-      ),
+      pageBuilder: (context, state) =>
+          MaterialPage(child: BCSpacesRailShell(child: const BCUserSettings())),
       routes: [
         GoRoute(
           path: 'devices',
@@ -309,13 +312,16 @@ abstract class AppRoutes {
     ),
     GoRoute(
       path: '/bc/whatsnew',
-      pageBuilder: (context, state) => MaterialPage(child: const WhatsNewSheet()),
+      pageBuilder: (context, state) =>
+          MaterialPage(child: const WhatsNewSheet()),
     ),
     GoRoute(
       path: '/bc/share-target',
       pageBuilder: (context, state) {
         final extra = state.extra;
-        final files = extra is List<SharedMediaFile> ? extra : const <SharedMediaFile>[];
+        final files = extra is List<SharedMediaFile>
+            ? extra
+            : const <SharedMediaFile>[];
         return MaterialPage(child: BCShareTargetPage(files: files));
       },
     ),
@@ -341,7 +347,9 @@ abstract class AppRoutes {
     GoRoute(
       path: '/bc/image',
       pageBuilder: (context, state) {
-        final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
+        final extra = state.extra is Map
+            ? state.extra! as Map
+            : const <String, dynamic>{};
         final file = extra['file'];
         return MaterialPage(
           child: BCImagePreview(
@@ -360,7 +368,9 @@ abstract class AppRoutes {
     GoRoute(
       path: '/bc/video',
       pageBuilder: (context, state) {
-        final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
+        final extra = state.extra is Map
+            ? state.extra! as Map
+            : const <String, dynamic>{};
         final file = extra['file'];
         return MaterialPage(
           child: BCVideoPreview(
@@ -380,7 +390,9 @@ abstract class AppRoutes {
     GoRoute(
       path: '/bc/map',
       pageBuilder: (context, state) {
-        final extra = state.extra is Map ? state.extra! as Map : const <String, dynamic>{};
+        final extra = state.extra is Map
+            ? state.extra! as Map
+            : const <String, dynamic>{};
         final live = extra['live'] == true;
         final roomId = extra['roomId'] as String?;
         final beaconInfoEventId = extra['beaconInfoEventId'] as String?;
@@ -389,7 +401,8 @@ abstract class AppRoutes {
         // otherwise the map still opens, it just never moves after the
         // initial position (e.g. a historical/already-ended beacon bubble
         // reached via search or a permalink, not the live timeline).
-        final positionStream = (live && roomId != null && beaconInfoEventId != null)
+        final positionStream =
+            (live && roomId != null && beaconInfoEventId != null)
             ? beaconPositionStream(
                 BareChatBackend().onSync,
                 roomId: roomId,

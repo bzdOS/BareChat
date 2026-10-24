@@ -31,7 +31,10 @@ void main() {
     focusNode.dispose();
   });
 
-  Future<void> pumpComposer(WidgetTester tester, {Size size = const Size(1280, 800)}) async {
+  Future<void> pumpComposer(
+    WidgetTester tester, {
+    Size size = const Size(1280, 800),
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -67,22 +70,26 @@ void main() {
     await pumpComposer(tester);
 
     for (final emoji in ['👍', '❤️', '😂', '😮', '🙏']) {
-      expect(find.text(emoji), findsNothing,
-          reason: '$emoji belongs to the message (long-press), not to the '
-              'composer');
+      expect(
+        find.text(emoji),
+        findsNothing,
+        reason:
+            '$emoji belongs to the message (long-press), not to the '
+            'composer',
+      );
     }
   });
 
   testWidgets('one button stands in for the formatting row', (tester) async {
     await pumpComposer(tester);
 
-    expect(find.byIcon(Icons.text_fields),
-        findsOneWidget);
+    expect(find.byIcon(Icons.text_fields), findsOneWidget);
     expect(find.byIcon(Icons.text_fields), findsOneWidget);
   });
 
-  testWidgets('the menu still carries all six commands, by name',
-      (tester) async {
+  testWidgets('the menu still carries all six commands, by name', (
+    tester,
+  ) async {
     await pumpComposer(tester);
     await tester.tap(find.byIcon(Icons.text_fields));
     await tester.pumpAndSettle();
@@ -93,11 +100,15 @@ void main() {
       'Strikethrough',
       'Inline code',
       'Quote',
-      'Link'
+      'Link',
     ]) {
-      expect(find.text(command), findsOneWidget,
-          reason: '$command must survive the move — the commands did not '
-              'change, only where they live');
+      expect(
+        find.text(command),
+        findsOneWidget,
+        reason:
+            '$command must survive the move — the commands did not '
+            'change, only where they live',
+      );
     }
   });
 
@@ -113,8 +124,11 @@ void main() {
     await tester.tap(find.text('Bold'));
     await tester.pumpAndSettle();
 
-    expect(controller.text, '**hello**',
-        reason: 'the same two strings the old row passed to the wrapper');
+    expect(
+      controller.text,
+      '**hello**',
+      reason: 'the same two strings the old row passed to the wrapper',
+    );
   });
 
   testWidgets('nothing stands below the input row', (tester) async {
@@ -125,17 +139,20 @@ void main() {
     await pumpComposer(tester);
 
     final composer = tester.getRect(find.byType(BCInputBar));
-    final send = tester.getRect(
-      find.byKey(const ValueKey('chat_send_button')),
-    );
+    final send = tester.getRect(find.byKey(const ValueKey('chat_send_button')));
 
-    expect(composer.bottom - send.bottom, lessThan(24),
-        reason: 'anything taller than a row of padding under the send button '
-            'means a control came back below the input');
+    expect(
+      composer.bottom - send.bottom,
+      lessThan(24),
+      reason:
+          'anything taller than a row of padding under the send button '
+          'means a control came back below the input',
+    );
   });
 
-  testWidgets('nothing in the composer overflows at a phone width',
-      (tester) async {
+  testWidgets('nothing in the composer overflows at a phone width', (
+    tester,
+  ) async {
     // The overflow the audit recorded was a consequence of the rows; with one
     // row left, the narrow case must be clean on its own.
     await pumpComposer(tester, size: const Size(360, 640));

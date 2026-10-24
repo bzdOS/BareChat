@@ -9,10 +9,8 @@
   applied to the release variant, since src/debug is not merged into release.
 -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">192.0.2.1</domain>
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-        <domain includeSubdomains="false">10.0.2.2</domain>
-    </domain-config>
+    <!-- Debug-only: permit cleartext HTTP everywhere so a debug build can talk
+         to any homeserver (including plain-HTTP test stands) without listing
+         each host's address in the repo (privacy: no IPs in public git). -->
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

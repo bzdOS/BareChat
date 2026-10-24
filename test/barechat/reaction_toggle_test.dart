@@ -12,14 +12,19 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-BCEvent reaction(String id, {required String sender, required String key}) => BCEvent(
-  id,
-  senderId: sender,
-  eventType: 'm.reaction',
-  content: {
-    'm.relates_to': {'event_id': 'target-event', 'key': key, 'rel_type': 'm.annotation'},
-  },
-);
+BCEvent reaction(String id, {required String sender, required String key}) =>
+    BCEvent(
+      id,
+      senderId: sender,
+      eventType: 'm.reaction',
+      content: {
+        'm.relates_to': {
+          'event_id': 'target-event',
+          'key': key,
+          'rel_type': 'm.annotation',
+        },
+      },
+    );
 
 void main() {
   const me = '@alice:example.org';
@@ -79,31 +84,47 @@ void main() {
       }
 
       expect(tap('🔥'), isTrue);
-      expect(reactions.where((r) => r.senderId == me && r.content?['m.relates_to']?['key'] == '🔥'), hasLength(1));
+      expect(
+        reactions.where(
+          (r) => r.senderId == me && r.content?['m.relates_to']?['key'] == '🔥',
+        ),
+        hasLength(1),
+      );
 
       expect(tap('🔥'), isFalse);
       expect(reactions.where((r) => r.senderId == me), isEmpty);
 
       expect(tap('🔥'), isTrue);
-      expect(reactions.where((r) => r.senderId == me && r.content?['m.relates_to']?['key'] == '🔥'), hasLength(1));
+      expect(
+        reactions.where(
+          (r) => r.senderId == me && r.content?['m.relates_to']?['key'] == '🔥',
+        ),
+        hasLength(1),
+      );
     });
 
     test('reacting with a different emoji does not remove the first', () {
       final reactions = <BCEvent>[reaction('r1', sender: me, key: '👍')];
       final mineForFire = findOwnReaction(reactions, me, '🔥');
-      expect(mineForFire, isNull); // a different key -> this is an add, not a remove
+      expect(
+        mineForFire,
+        isNull,
+      ); // a different key -> this is an add, not a remove
       reactions.add(reaction('r2', sender: me, key: '🔥'));
       expect(reactions.where((r) => r.senderId == me), hasLength(2));
     });
 
-    test('another user reacting with the same key never affects my own reaction', () {
-      final reactions = <BCEvent>[reaction('r1', sender: me, key: '👍')];
-      // Bob reacting with the same key must resolve against Bob's identity,
-      // not mine — otherwise Bob's tap would incorrectly redact my reaction.
-      expect(findOwnReaction(reactions, other, '👍'), isNull);
-      reactions.add(reaction('r2', sender: other, key: '👍'));
-      expect(findOwnReaction(reactions, me, '👍')!.id, 'r1');
-      expect(findOwnReaction(reactions, other, '👍')!.id, 'r2');
-    });
+    test(
+      'another user reacting with the same key never affects my own reaction',
+      () {
+        final reactions = <BCEvent>[reaction('r1', sender: me, key: '👍')];
+        // Bob reacting with the same key must resolve against Bob's identity,
+        // not mine — otherwise Bob's tap would incorrectly redact my reaction.
+        expect(findOwnReaction(reactions, other, '👍'), isNull);
+        reactions.add(reaction('r2', sender: other, key: '👍'));
+        expect(findOwnReaction(reactions, me, '👍')!.id, 'r1');
+        expect(findOwnReaction(reactions, other, '👍')!.id, 'r2');
+      },
+    );
   });
 }

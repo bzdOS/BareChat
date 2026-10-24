@@ -27,12 +27,19 @@ void main() {
     final primaryContext = FocusManager.instance.primaryFocus?.context;
     if (primaryContext == null) return false;
     return find
-        .descendant(of: subtreeRoot, matching: find.byElementPredicate((e) => e == primaryContext))
+        .descendant(
+          of: subtreeRoot,
+          matching: find.byElementPredicate((e) => e == primaryContext),
+        )
         .evaluate()
         .isNotEmpty;
   }
 
-  Future<bool> tabUntilFocusedWithin(WidgetTester tester, Finder subtreeRoot, {int maxTabs = 30}) async {
+  Future<bool> tabUntilFocusedWithin(
+    WidgetTester tester,
+    Finder subtreeRoot, {
+    int maxTabs = 30,
+  }) async {
     for (var i = 0; i < maxTabs; i++) {
       if (primaryFocusIsWithin(subtreeRoot)) return true;
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -60,9 +67,13 @@ void main() {
     await AppState().addRecentSticker('mxc://example.org/one');
 
     String? sent;
-    await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-      home: Scaffold(body: BCStickerManager(onSend: (url) => sent = url)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: BCStickerManager(onSend: (url) => sent = url)),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 100));
     // The tile's Image.network has no real network in a widget test —
     // flutter_test's offline HttpClient always answers 400. Consume the
@@ -74,21 +85,32 @@ void main() {
     tester.takeException();
 
     final tile = find.bySemanticsLabel('Send sticker');
-    expect(tile, findsOneWidget,
-        reason: 'expected exactly one recent-sticker tile with no stored name');
+    expect(
+      tile,
+      findsOneWidget,
+      reason: 'expected exactly one recent-sticker tile with no stored name',
+    );
 
     final reached = await tabUntilFocusedWithin(tester, tile);
-    expect(reached, isTrue,
-        reason: 'keyboard Tab traversal must be able to reach the recent '
-            'sticker tile — a GestureDetector-based tile would never accept '
-            'focus, so this would fail before the fix');
+    expect(
+      reached,
+      isTrue,
+      reason:
+          'keyboard Tab traversal must be able to reach the recent '
+          'sticker tile — a GestureDetector-based tile would never accept '
+          'focus, so this would fail before the fix',
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
 
-    expect(sent, 'mxc://example.org/one',
-        reason: 'pressing Enter on the focused tile must send it, same as a '
-            'mouse tap would');
+    expect(
+      sent,
+      'mxc://example.org/one',
+      reason:
+          'pressing Enter on the focused tile must send it, same as a '
+          'mouse tap would',
+    );
   });
 
   // covers: REQ-THEME-019
@@ -97,9 +119,13 @@ void main() {
     await AppState().addSavedSticker('mxc://example.org/saved-one');
 
     String? sent;
-    await tester.pumpWidget(MaterialApp(localizationsDelegates: L10n.localizationsDelegates, supportedLocales: L10n.supportedLocales, 
-      home: Scaffold(body: BCStickerManager(onSend: (url) => sent = url)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(body: BCStickerManager(onSend: (url) => sent = url)),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 100));
     // See the recent-sticker test above: consume the expected offline-
     // harness NetworkImageLoadException.
@@ -109,15 +135,23 @@ void main() {
     expect(tile, findsOneWidget);
 
     final reached = await tabUntilFocusedWithin(tester, tile);
-    expect(reached, isTrue,
-        reason: 'keyboard Tab traversal must be able to reach the saved '
-            'sticker tile');
+    expect(
+      reached,
+      isTrue,
+      reason:
+          'keyboard Tab traversal must be able to reach the saved '
+          'sticker tile',
+    );
 
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
 
-    expect(sent, 'mxc://example.org/saved-one',
-        reason: 'pressing Space on the focused tile must send it, same as a '
-            'mouse tap would');
+    expect(
+      sent,
+      'mxc://example.org/saved-one',
+      reason:
+          'pressing Space on the focused tile must send it, same as a '
+          'mouse tap would',
+    );
   });
 }
