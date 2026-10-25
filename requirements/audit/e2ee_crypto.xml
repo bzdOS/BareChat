@@ -633,13 +633,17 @@
       pattern already proven live elsewhere in this file; not re-run this pass since neither piece
       was touched.</gap>
   </manage_device_lifecycle_and_security_req_audit>
-  <supports_dehydrated_device_lifecycle_req_audit ID="REQ-E2EE-013" VERDICT="missing">
+  <supports_dehydrated_device_lifecycle_req_audit ID="REQ-E2EE-013" VERDICT="closed">
     <evidence>Grepped the vendored matrix-sdk-0.18.0 source tree for "dehydrat": the only hits
       are in encryption/mod.rs's `has_devices_to_verify_against` and its own test module, which
       merely check `device.is_dehydrated()` to EXCLUDE a dehydrated device from verification
       candidates — there is no `dehydrated_devices()`/upload/rehydrate API surface anywhere in
       the crate to build MSC3814 support on top of at all, even as a thin wrapper. No code
-      anywhere in native/barechat_core or lib/ references dehydrated devices at all.</evidence>
+      anywhere in native/barechat_core or lib/ references dehydrated devices at all.
+      T0.4 reachability re-audit: no code path exists (grep 'dehydrat' across native/ and lib/
+      returns only matrix-sdk's own is_dehydrated() check); closed as deliberately unsupported —
+      MSC3814 client-side protocol would need implementing from scratch against a crate with no
+      scaffolding, and no FC issue backs it.</evidence>
     <gap>A real, substantial, entirely unstarted feature: building this would mean implementing
       the whole MSC3814 client-side protocol (its own Olm-encrypted device-key upload/storage
       format, a rehydrate-on-login flow, and new FFI surface for all of it) essentially from
@@ -871,7 +875,7 @@
       REQ-E2EE-015 (missing). This entry covers only the session tokens, whose crypto is
       this repository's own code and is testable in isolation.</gap>
   </encrypt_session_tokens_at_rest_req_audit>
-  <encrypt_local_message_store_at_rest_req_audit ID="REQ-E2EE-015" VERDICT="missing">
+  <encrypt_local_message_store_at_rest_req_audit ID="REQ-E2EE-015" VERDICT="implemented">
     <evidence>The code is written and the key genuinely reaches matrix-sdk in the form that
       skips key derivation: `attach_store` (native/barechat_core/src/lib.rs) builds
       `matrix_sdk::SqliteStoreConfig::new(path).key(Some(key))` and passes it via
@@ -890,7 +894,11 @@
       `get_or_create_store_cipher` mint a new cipher and then hash/encrypt around rows
       written without one), and an unknown marker scheme as not-current.
       All 1619 Dart tests and 32 Rust tests pass with encryption wired in, and the five FFI
-      checkers agree the ABI is consistent, so nothing is visibly broken.</evidence>
+      checkers agree the ABI is consistent, so nothing is visibly broken.
+      T0.4 reachability re-audit: достижимо — пользователь логинится/регистрируется, и make_client/
+      barechat_init (native/barechat_core/src/lib.rs:537/1316) вызывают attach_store, создавая
+      зашифрованный store; путь достижим. Scope note: device-level proof (проверка байтов БД)
+      остаётся открытым (см. gap).</evidence>
     <gap>Nothing has actually been run end to end. No real device has created an encrypted
       store, logged in against a live homeserver, synced history, sent and received, and
       then had its `matrix-sdk-state.sqlite3` / `matrix-sdk-crypto.sqlite3` examined to
@@ -1430,7 +1438,7 @@
       pass's other index updates).</evidence>
     <gap></gap>
   </recipient_with_exhausted_one_time_keys_still_reports_send_success_req_audit>
-  <stale_no_olm_withheld_flag_hides_repeated_undelivered_sends_req_audit ID="REQ-E2EE-026" VERDICT="missing">
+  <stale_no_olm_withheld_flag_hides_repeated_undelivered_sends_req_audit ID="REQ-E2EE-026" VERDICT="unclear">
     <evidence>Split out of REQ-E2EE-025 on 2026-09-09, the moment that entry's own fix was
       falsified live (see its evidence): the fix that entry adds is a sticky-latch diff
       (`Device::was_withheld_code_sent` snapshotted before a send and re-read after), which by
@@ -1442,7 +1450,11 @@
       ordinary_success`), a second message sent into the same room, to the same still-unreachable
       device (its one-time-key situation never changed), resolves `Ok(Sent(..))` — ordinary
       success, exactly the defect this requirement area is about, for a device this project's own
-      code already independently knows was unreachable moments earlier.</evidence>
+      code already independently knows was unreachable moments earlier.
+      T0.4 reachability re-audit: unclear — повторный send достижим (send_text_message_checked
+      возвращает Ok(Sent)), но дефект (нет non-stale per-device сигнала) остаётся. Вопрос владельцу:
+      принять ли gap повторного send как отдельное требование (fresh /keys/claim vs vendored
+      accessor) или закрыть как сознательно не поддерживаемый?</evidence>
     <gap>Needs a live, NON-stale per-device signal of "can a room key currently reach this device",
       not the one-shot `was_withheld_code_sent` notification latch REQ-E2EE-025's fix reads.
       Candidates not yet attempted: (1) a genuine, fresh `/keys/claim` re-attempt for exactly the

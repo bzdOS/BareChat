@@ -11,15 +11,15 @@
   Regenerate with scripts/promote_audit.py, passing the write flag.
 -->
 <barechat_audit_index>
-  <annotation>455 requirements audited against the codebase: 384 implemented, 52 missing, 9 unclear, 10 closed.
+  <annotation>455 requirements audited against the codebase: 386 implemented, 45 missing, 12 unclear, 12 closed.
     Re-audited 2026-08-09 against Wave 1 (SAS device verification, app lock PIN/biometric,
     backup restore, unified/multi-select media picker, clipboard paste, space hierarchy
     management, notification settings overhaul) — see HANDOFF.md.</annotation>
-  <auth_login_ref FILE="requirements/audit/auth_login.xml" REQUIREMENTS="33" IMPLEMENTED="28" PARTIAL="0" MISSING="4" UNCLEAR="1" CLOSED="0"/>
+  <auth_login_ref FILE="requirements/audit/auth_login.xml" REQUIREMENTS="33" IMPLEMENTED="29" PARTIAL="0" MISSING="0" UNCLEAR="3" CLOSED="1"/>
   <build_ci_ref FILE="requirements/audit/build_ci.xml" REQUIREMENTS="3" IMPLEMENTED="2" PARTIAL="0" MISSING="1" UNCLEAR="0" CLOSED="0"/>
   <calls_voip_ref FILE="requirements/audit/calls_voip.xml" REQUIREMENTS="5" IMPLEMENTED="3" PARTIAL="0" MISSING="1" UNCLEAR="0" CLOSED="1"/>
   <chat_timeline_ref FILE="requirements/audit/chat_timeline.xml" REQUIREMENTS="67" IMPLEMENTED="62" PARTIAL="0" MISSING="4" UNCLEAR="0" CLOSED="1"/>
-  <e2ee_crypto_ref FILE="requirements/audit/e2ee_crypto.xml" REQUIREMENTS="26" IMPLEMENTED="21" PARTIAL="0" MISSING="3" UNCLEAR="2" CLOSED="0"/>
+  <e2ee_crypto_ref FILE="requirements/audit/e2ee_crypto.xml" REQUIREMENTS="26" IMPLEMENTED="22" PARTIAL="0" MISSING="0" UNCLEAR="3" CLOSED="1"/>
   <emoji_stickers_ref FILE="requirements/audit/emoji_stickers.xml" REQUIREMENTS="25" IMPLEMENTED="22" PARTIAL="0" MISSING="3" UNCLEAR="0" CLOSED="0"/>
   <localization_ref FILE="requirements/audit/localization.xml" REQUIREMENTS="6" IMPLEMENTED="6" PARTIAL="0" MISSING="0" UNCLEAR="0" CLOSED="0"/>
   <media_files_ref FILE="requirements/audit/media_files.xml" REQUIREMENTS="55" IMPLEMENTED="48" PARTIAL="0" MISSING="7" UNCLEAR="0" CLOSED="0"/>

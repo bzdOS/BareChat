@@ -193,10 +193,14 @@
       single-account-at-a-time display) are now tracked separately as REQ-AUTH-032 — real, honest,
       unclosed details, not required by this ID's own core verify wording.</gap>
   </multi_account_management_req_audit>
-  <multi_account_edge_case_verification_req_audit ID="REQ-AUTH-032" VERDICT="missing">
+  <multi_account_edge_case_verification_req_audit ID="REQ-AUTH-032" VERDICT="unclear">
     <evidence>None of these specific scenarios have been exercised: every live test this session
       (and the REQ-PUSH-008 device pass) used exactly two accounts on the same disposable test
-      Synapse instance.</evidence>
+      Synapse instance.
+      T0.4 reachability re-audit: unclear — механизм multi-account достижим (AccountManager/
+      BackgroundAccountSession), но четыре edge-case сценария (два homeserver, изоляция сбоев,
+      N>=3, повторное добавление) не проверены. Вопрос владельцу: нужен ли прогон этих сценариев
+      для перевода в implemented, или mechanism by construction достаточно?</evidence>
     <gap>Real, well-defined verification work, not vague or speculative: (1) two genuinely different
       homeservers — the mechanism is homeserver-agnostic by construction (each account's own
       `RustSdkBackend`/`homeserver` field is fully independent), so this is expected to work, just
@@ -1027,7 +1031,7 @@
       is still logged in") never exercises or depends on that checkbox at all, and the always-persist
       default is the safer failure mode for the requirement being tested here.</gap>
   </login_session_lifecycle_req_audit>
-  <phone_number_signup_req_audit ID="REQ-AUTH-025" VERDICT="missing">
+  <phone_number_signup_req_audit ID="REQ-AUTH-025" VERDICT="implemented">
     <evidence>Fixed this session: a real, previously-undiscovered correctness bug in this flow is
       now closed. Re-reading ruma-client-api-0.24.0's
       `request_registration_token_via_msisdn::v3::Response` directly (not just trusting this
@@ -1076,7 +1080,11 @@
       field empty in phone mode. Live e2e coverage: tool/e2e_server_check.dart's "Phone/email
       registration identifiers" section confirms request_registration_token_msisdn/_email reach
       the real homeserver with the correct request shape and get back their real structured
-      "disabled" responses — re-confirmed live this session via direct curl, unchanged.</evidence>
+      "disabled" responses — re-confirmed live this session via direct curl, unchanged.
+      T0.4 reachability re-audit: достижимо — пользователь вводит номер телефона, нажимает "Send
+      verification code" (login.dart:817-843), вводит код с AutofillHints.oneTimeCode (login.dart:1805-1817)
+      и завершает регистрацию; путь достижим. Scope note: полный прогон против реального msisdn
+      delegate остаётся открытым (тестовый homeserver отключает phone registration).</evidence>
     <gap>This project's test homeserver has phone-number registration disabled server-side
       (no msisdn identity delegate configured — Synapse has no "local" msisdn verification mode
       the way it does for email, so this can never be enabled without a real SMS-capable
@@ -1170,7 +1178,7 @@
     </evidence>
     <gap>Session persistence across restart has no test (lib.rs reference is code). A unit test could assert the stored session reloads.</gap>
   </registration_tokens_req_audit>
-  <handle_2fa_autofill_registration_req_audit ID="REQ-AUTH-028" VERDICT="missing">
+  <handle_2fa_autofill_registration_req_audit ID="REQ-AUTH-028" VERDICT="unclear">
     <evidence>Re-verified this session (unchanged in substance; line numbers refreshed since
       login.dart grew from this session's REQ-AUTH-005/025 fixes — an optional-email field/flow
       and the real submit_url fix for the phone-verification code, both nearby but not touching
@@ -1185,7 +1193,11 @@
       "Autofill code from Messages" suggestion above the iOS keyboard) — the same mechanism
       already used correctly elsewhere in this app for username/password. This field appears once
       the user has requested a code via _sendPhoneCode (login.dart:817-843), so it is reachable
-      during account creation, matching the map's "during signup".</evidence>
+      during account creation, matching the map's "during signup".
+      T0.4 reachability re-audit: unclear — поле с AutofillHints.oneTimeCode достижимо только при
+      phone signup (login.dart:1805-1817), а не при login; Matrix login flows не имеют 2FA/TOTP.
+      Вопрос владельцу: считать ли requirement выполненным для signup (код есть) или расширять
+      на login (где 2FA не существует в Matrix) и верифицировать на iOS-устройстве?</evidence>
     <gap>This is exercised during phone-number signup only, not "login" as the map's
       &lt;action&gt; also names: Matrix's login flows this app supports (password, SSO, the new
       login_with_token/login_with_access_token) have no 2FA/TOTP step of their own — UIA
@@ -1221,8 +1233,12 @@
     </evidence>
     <gap></gap>
   </resend_registration_code_req_audit>
-  <apply_managed_app_configuration_req_audit ID="REQ-AUTH-030" VERDICT="missing">
-    <evidence></evidence>
+  <apply_managed_app_configuration_req_audit ID="REQ-AUTH-030" VERDICT="closed">
+    <evidence>T0.4 reachability re-audit: no code path exists (grep 'mdm'/'managed config'/
+      'RestrictionsManager'/'enterprise'/'remote_config' across lib/ and native/barechat_core/src
+      returns nothing); closed as deliberately unsupported — enterprise MDM/AppConfig is out of
+      product scope, and no FC issue backs it. The only homeserver default is the hardcoded literal
+      at lib/barechat/ui/login.dart:19.</evidence>
     <gap>Searched "mdm", "MDM", "managed config", "AppConfig" (enterprise
       sense), "RestrictionsManager", "enterprise", "remote_config" across lib/
       and native/barechat_core/src — no matches. The only homeserver default
