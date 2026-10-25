@@ -176,8 +176,12 @@ void main(List<String> args) async {
   // configured theme instead of Flutter's default light ThemeData. This is
   // a single plain SharedPreferences read — no network/config.json fetch
   // (that stays in AppSettings.init() below so it doesn't delay the splash
-  // on web) — so it adds a few ms at most, negligible next to the
-  // multi-minute backend init the splash exists to paper over (#3312).
+  // on web) — so it adds a few ms at most, negligible next to the backend
+  // init the splash exists to paper over (#3312). Measured 2026-10-25 on
+  // the Android test device (master f7e0a53, debug build, TEST_LOGIN auto-login):
+  // BAREMAIN 1->9 (main entered -> first frame) = 2.5-2.6 s across 3
+  // runs; AppSettings.init + AppState.init + AccountManager.load = ~0.4 s.
+  // Not "multi-minute" on this device.
   final prefs = await SharedPreferences.getInstance();
   final splashThemeMode =
       ThemeMode.values.singleWhereOrNull(
