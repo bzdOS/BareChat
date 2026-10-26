@@ -12,11 +12,10 @@ import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/features/deep_links.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/ui/utils.dart';
-import 'package:barechat/config/setting_keys.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -91,6 +90,25 @@ class BCLogin extends StatefulWidget {
   BCLoginController createState() => BCLoginController();
 }
 
+/// Parses a homeserver list JSON string into a list of hostnames.
+/// Returns null if the input is not a valid JSON array of strings.
+List<String>? parseHomeserverListJson(String text) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return <String>[];
+  try {
+    final decoded = jsonDecode(trimmed);
+    if (decoded is! List) return null;
+    final result = <String>[];
+    for (final e in decoded) {
+      if (e is! String) return null;
+      result.add(e);
+    }
+    return result;
+  } catch (_) {
+    return null;
+  }
+}
+
 class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   final _homeserverController = TextEditingController(
     text: 'https://matrix-client.matrix.org',
@@ -100,6 +118,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   final _userFocusNode = FocusNode(debugLabel: 'login_username_field');
   final _passwordController = TextEditingController();
   final _passwordFocusNode = FocusNode(debugLabel: 'login_password_field');
+  final _signInFocusNode = FocusNode(
+    debugLabel: 'login_sign_in_button',
+    canRequestFocus: true,
+  );
 
   // Each credential field gets a key that Flutter matches across the WHOLE
   // tree, not just one parent. The screen picks between three arrangements by
@@ -111,32 +133,25 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   // again — on a field that never lost focus. A global key makes the element
   // travel with the widget instead of being thrown away and built anew.
   final _hsFieldKey = GlobalKey();
+  final _signInButtonKey = GlobalKey();
   final _userFieldKey = GlobalKey();
   final _passwordFieldKey = GlobalKey();
-  final _signInButtonKey = GlobalKey();
   bool _obscurePassword = true;
   // ux-login: SSO / access token / session file live behind this disclosure
   // so the primary username/password path is not one of nine equal options.
   bool _showAdvancedSignIn = false;
   // Collapsed by default: the quick-server list is a convenience, and while it
   // was open the login fields fell off the bottom of a phone screen.
-  bool _showQuickServers = false;
   bool _rememberMe = true;
   bool _loading = false;
   bool _registering = false;
   bool _hasSavedHomeserver = false;
-  List<String> _recentServers = [];
   String? _error;
 
   // REQ-AUTH-011/018: a visible "Verifying homeserver…" step before login/
   // register actually runs — see _verifyHomeserver.
   bool _verifyingServer = false;
   String? _resolvedHomeserver;
-
-  // REQ-AUTH-019: servers fetched from a configured homeserver-list URL
-  // (AppSettings.homeserverListUrl), shown instead of/alongside the
-  // hardcoded _commonServers when configured.
-  List<String> _configuredServers = [];
 
   // REQ-ROOM-016: optional display name, set right at registration time —
   // BareChatBackend.register()/setDisplayName() already fully supported
@@ -178,15 +193,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   StreamSubscription<Uri>? _ssoSub;
 
   static const _lastHsKey = 'barechat_last_homeserver';
-  static const _recentServersKey = 'barechat_recent_servers';
-  static const _commonServers = <({String label, String server})>[
-    (label: 'matrix-client.matrix.org', server: 'matrix-client.matrix.org'),
-    (label: 'matrix.org', server: 'matrix.org'),
-    (label: 'envs.net', server: 'envs.net'),
-    (label: 'mozilla.org', server: 'chat.mozilla.org'),
-    (label: 'one.ems.host', server: 'one.ems.host'),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -208,13 +214,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _hasSavedHomeserver = true;
         _homeserverController.text = last;
       }
-      final recent = p.getStringList(_recentServersKey) ?? const [];
-      final unique = <String>{};
-      final filtered = recent
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty && unique.add(s))
-          .toList();
-      if (mounted) setState(() => _recentServers = filtered);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (_hsFocusNode.hasFocus ||
@@ -225,7 +224,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         (_hasSavedHomeserver ? _userFocusNode : _hsFocusNode).requestFocus();
       });
     });
-    _loadConfiguredServers();
     // while the password field is being typed in, keep the
     // sign-in button (now directly under it) inside the visible area — on a
     // short viewport the platform a11y tree publishes only what intersects
@@ -246,6 +244,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     _passwordController.dispose();
     _passwordFocusNode.removeListener(_ensureSignInButtonVisible);
     _passwordFocusNode.dispose();
+    _signInFocusNode.dispose();
     _displayNameController.dispose();
     _registrationTokenController.dispose();
     _phoneCountryController.dispose();
@@ -274,78 +273,234 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     });
   }
 
-  /// REQ-AUTH-019: load a custom homeserver list from
-  /// `AppSettings.homeserverListUrl` (configurable via config.json on web —
-  /// see lib/config/setting_keys.dart's `AppSettings.init` — or in-app via
-  /// [_showHomeserverListSettings]), applied to the "Quick servers" chips
-  /// below. Expected shape: a JSON array of server name strings, e.g.
-  /// `["matrix.org", "envs.net"]`, or `[{"server": "matrix.org"}, ...]`.
-  /// Best-effort: any failure just leaves the built-in list in place.
-  Future<void> _loadConfiguredServers() async {
-    final url = AppSettings.homeserverListUrl.value;
-    if (url.isEmpty) return;
-    try {
-      final resp = await http
-          .get(Uri.parse(url))
-          .timeout(const Duration(seconds: 8));
-      if (resp.statusCode != 200) return;
-      final decoded = jsonDecode(resp.body);
-      final servers = <String>[];
-      if (decoded is List) {
-        for (final entry in decoded) {
-          if (entry is String && entry.isNotEmpty) {
-            servers.add(entry);
-          } else if (entry is Map && entry['server'] is String) {
-            servers.add(entry['server'] as String);
-          }
-        }
-      }
-      if (mounted && servers.isNotEmpty)
-        setState(() => _configuredServers = servers);
-    } catch (_) {
-      // Best-effort — keep the built-in quick-server list.
-    }
-  }
+  Future<void> _showForgotPasswordDialog() async {
+    final emailCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    final confirmCtrl = TextEditingController();
+    var step = 0; // 0: request email, 1: set new password
+    String? error;
+    String? info;
+    var loading = false;
+    String? sid;
+    String? clientSecret;
+    var sendAttempt = 1;
 
-  Future<void> _showHomeserverListSettings() async {
-    final ctrl = TextEditingController(
-      text: AppSettings.homeserverListUrl.value,
-    );
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(L10n.of(context).loginCustomHomeserverListTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(L10n.of(context).loginCustomHomeserverListDescription),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              decoration: InputDecoration(
-                labelText: L10n.of(context).loginHomeserverListUrlLabel,
-                border: const OutlineInputBorder(),
-              ),
-              keyboardType: TextInputType.url,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (error != null) ...[
+                  Text(
+                    error!,
+                    style: TextStyle(
+                      color: Theme.of(dialogContext).colorScheme.error,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (info != null) ...[
+                  Text(
+                    info!,
+                    style: Theme.of(dialogContext).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (step == 0) ...[
+                  Text(L10n.of(context).loginForgotPasswordStep0Description),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: emailCtrl,
+                    enabled: !loading,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginEmailLabel,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ] else ...[
+                  Text(L10n.of(context).loginForgotPasswordStep1Description),
+                  const SizedBox(height: 8),
+                  hideValueFromSemantics(
+                    label: L10n.of(context).newPassword,
+                    child: TextField(
+                      controller: newPassCtrl,
+                      enabled: !loading,
+                      obscureText: true,
+                      autofillHints: const [AutofillHints.newPassword],
+                      decoration: InputDecoration(
+                        labelText: L10n.of(context).newPassword,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  hideValueFromSemantics(
+                    label: L10n.of(context).loginConfirmNewPasswordLabel,
+                    child: TextField(
+                      controller: confirmCtrl,
+                      enabled: !loading,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: L10n.of(
+                          context,
+                        ).loginConfirmNewPasswordLabel,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      // REQ-AUTH-029: resend if the first email never arrived.
+                      onPressed: loading
+                          ? null
+                          : () async {
+                              final hs = _homeserverController.text.trim();
+                              if (clientSecret == null) return;
+                              setDialogState(() {
+                                loading = true;
+                                error = null;
+                                sendAttempt++;
+                              });
+                              try {
+                                final result = await BareChatBackend()
+                                    .resendPasswordReset(
+                                      hs,
+                                      emailCtrl.text.trim(),
+                                      clientSecret!,
+                                      sendAttempt,
+                                    );
+                                sid = result['sid'];
+                                clientSecret = result['client_secret'];
+                                setDialogState(
+                                  () =>
+                                      info = L10n.of(context).loginEmailResent,
+                                );
+                              } catch (e) {
+                                setDialogState(
+                                  () => error = loginErrorText(
+                                    L10n.of(context),
+                                    e,
+                                  ),
+                                );
+                              } finally {
+                                setDialogState(() => loading = false);
+                              }
+                            },
+                      child: Text(L10n.of(context).loginResendEmail),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: loading
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
+              child: Text(L10n.of(context).cancel),
+            ),
+            FilledButton(
+              onPressed: loading
+                  ? null
+                  : () async {
+                      final hs = _homeserverController.text.trim();
+                      if (hs.isEmpty) {
+                        setDialogState(
+                          () => error = L10n.of(
+                            context,
+                          ).loginEnterHomeserverFirst,
+                        );
+                        return;
+                      }
+                      if (step == 0) {
+                        if (emailCtrl.text.trim().isEmpty) {
+                          setDialogState(
+                            () => error = L10n.of(context).loginEnterYourEmail,
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          loading = true;
+                          error = null;
+                        });
+                        try {
+                          final result = await BareChatBackend()
+                              .requestPasswordReset(hs, emailCtrl.text.trim());
+                          sid = result['sid'];
+                          clientSecret = result['client_secret'];
+                          setDialogState(() {
+                            step = 1;
+                            loading = false;
+                            info = L10n.of(context).loginCheckEmailForResetLink;
+                          });
+                        } catch (e) {
+                          setDialogState(() {
+                            loading = false;
+                            error = loginErrorText(L10n.of(context), e);
+                          });
+                        }
+                      } else {
+                        if (newPassCtrl.text.isEmpty ||
+                            newPassCtrl.text != confirmCtrl.text) {
+                          setDialogState(
+                            () => error = L10n.of(
+                              context,
+                            ).loginPasswordsDontMatch,
+                          );
+                          return;
+                        }
+                        setDialogState(() {
+                          loading = true;
+                          error = null;
+                        });
+                        try {
+                          await BareChatBackend().confirmPasswordReset(
+                            hs,
+                            sid ?? '',
+                            clientSecret ?? '',
+                            newPassCtrl.text,
+                          );
+                          if (dialogContext.mounted)
+                            Navigator.of(dialogContext).pop();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  L10n.of(context).loginPasswordResetSuccess,
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          setDialogState(() {
+                            loading = false;
+                            error = loginErrorText(L10n.of(context), e);
+                          });
+                        }
+                      }
+                    },
+              child: loading
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      step == 0
+                          ? L10n.of(context).loginSendResetEmail
+                          : L10n.of(context).loginSetNewPassword,
+                    ),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(L10n.of(context).cancel),
-          ),
-          FilledButton(
-            onPressed: () async {
-              await AppSettings.homeserverListUrl.setValue(ctrl.text.trim());
-              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-              setState(() => _configuredServers = []);
-              await _loadConfiguredServers();
-            },
-            child: Text(L10n.of(context).save),
-          ),
-        ],
       ),
     );
   }
@@ -862,262 +1017,6 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     );
   }
 
-  void _showHomeserverHelp() {
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(L10n.of(context).loginWhatsHomeserverTitle),
-        content: Text(L10n.of(context).loginHomeserverExplanation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(L10n.of(context).ok),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// REQ-AUTH-007: real password-recovery flow — request a reset email
-  /// (`POST /_matrix/client/v3/account/password/email/requestToken`), then
-  /// complete it with the new password once the user has clicked the link
-  /// (`POST /_matrix/client/v3/account/password` with the
-  /// `m.login.email.identity` UIA stage). Replaces the previous static
-  /// "contact your admin" dialog, which never took an email or made any
-  /// network request at all.
-  Future<void> _showForgotPasswordDialog() async {
-    final emailCtrl = TextEditingController();
-    final newPassCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    var step = 0; // 0: request email, 1: set new password
-    String? error;
-    String? info;
-    var loading = false;
-    String? sid;
-    String? clientSecret;
-    var sendAttempt = 1;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(L10n.of(context).loginForgotPasswordTitle),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (error != null) ...[
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                if (info != null) ...[
-                  Text(
-                    info!,
-                    style: Theme.of(dialogContext).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                if (step == 0) ...[
-                  Text(L10n.of(context).loginForgotPasswordStep0Description),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: emailCtrl,
-                    enabled: !loading,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: InputDecoration(
-                      labelText: L10n.of(context).loginEmailLabel,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                ] else ...[
-                  Text(L10n.of(context).loginForgotPasswordStep1Description),
-                  const SizedBox(height: 8),
-                  hideValueFromSemantics(
-                    label: L10n.of(context).newPassword,
-                    child: TextField(
-                      controller: newPassCtrl,
-                      enabled: !loading,
-                      obscureText: true,
-                      autofillHints: const [AutofillHints.newPassword],
-                      decoration: InputDecoration(
-                        labelText: L10n.of(context).newPassword,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  hideValueFromSemantics(
-                    label: L10n.of(context).loginConfirmNewPasswordLabel,
-                    child: TextField(
-                      controller: confirmCtrl,
-                      enabled: !loading,
-                      obscureText: true,
-                      decoration: InputDecoration(
-                        labelText: L10n.of(
-                          context,
-                        ).loginConfirmNewPasswordLabel,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      // REQ-AUTH-029: resend if the first email never arrived.
-                      onPressed: loading
-                          ? null
-                          : () async {
-                              final hs = _homeserverController.text.trim();
-                              if (clientSecret == null) return;
-                              setDialogState(() {
-                                loading = true;
-                                error = null;
-                                sendAttempt++;
-                              });
-                              try {
-                                final result = await BareChatBackend()
-                                    .resendPasswordReset(
-                                      hs,
-                                      emailCtrl.text.trim(),
-                                      clientSecret!,
-                                      sendAttempt,
-                                    );
-                                sid = result['sid'];
-                                clientSecret = result['client_secret'];
-                                setDialogState(
-                                  () =>
-                                      info = L10n.of(context).loginEmailResent,
-                                );
-                              } catch (e) {
-                                setDialogState(
-                                  () => error = loginErrorText(
-                                    L10n.of(context),
-                                    e,
-                                  ),
-                                );
-                              } finally {
-                                setDialogState(() => loading = false);
-                              }
-                            },
-                      child: Text(L10n.of(context).loginResendEmail),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: loading
-                  ? null
-                  : () => Navigator.of(dialogContext).pop(),
-              child: Text(L10n.of(context).cancel),
-            ),
-            FilledButton(
-              onPressed: loading
-                  ? null
-                  : () async {
-                      final hs = _homeserverController.text.trim();
-                      if (hs.isEmpty) {
-                        setDialogState(
-                          () => error = L10n.of(
-                            context,
-                          ).loginEnterHomeserverFirst,
-                        );
-                        return;
-                      }
-                      if (step == 0) {
-                        if (emailCtrl.text.trim().isEmpty) {
-                          setDialogState(
-                            () => error = L10n.of(context).loginEnterYourEmail,
-                          );
-                          return;
-                        }
-                        setDialogState(() {
-                          loading = true;
-                          error = null;
-                        });
-                        try {
-                          final result = await BareChatBackend()
-                              .requestPasswordReset(hs, emailCtrl.text.trim());
-                          sid = result['sid'];
-                          clientSecret = result['client_secret'];
-                          setDialogState(() {
-                            step = 1;
-                            loading = false;
-                            info = L10n.of(context).loginCheckEmailForResetLink;
-                          });
-                        } catch (e) {
-                          setDialogState(() {
-                            loading = false;
-                            error = loginErrorText(L10n.of(context), e);
-                          });
-                        }
-                      } else {
-                        if (newPassCtrl.text.isEmpty ||
-                            newPassCtrl.text != confirmCtrl.text) {
-                          setDialogState(
-                            () => error = L10n.of(
-                              context,
-                            ).loginPasswordsDontMatch,
-                          );
-                          return;
-                        }
-                        setDialogState(() {
-                          loading = true;
-                          error = null;
-                        });
-                        try {
-                          await BareChatBackend().confirmPasswordReset(
-                            hs,
-                            sid ?? '',
-                            clientSecret ?? '',
-                            newPassCtrl.text,
-                          );
-                          if (dialogContext.mounted)
-                            Navigator.of(dialogContext).pop();
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  L10n.of(context).loginPasswordResetSuccess,
-                                ),
-                              ),
-                            );
-                          }
-                        } catch (e) {
-                          setDialogState(() {
-                            loading = false;
-                            error = loginErrorText(L10n.of(context), e);
-                          });
-                        }
-                      }
-                    },
-              child: loading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      step == 0
-                          ? L10n.of(context).loginSendResetEmail
-                          : L10n.of(context).loginSetNewPassword,
-                    ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _submit() async {
     final rawHs = _homeserverController.text.trim();
     final hs = normalizeHomeserver(rawHs);
@@ -1162,7 +1061,9 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       // attempting login/register, so a bad address or an unreachable/
       // incompatible server surfaces its own distinct error here rather
       // than being folded into "login failed".
-      if (!await _verifyHomeserver(rawHs)) return;
+      if (!await _verifyHomeserver(rawHs)) {
+        return;
+      }
       final effectiveHs = _resolvedHomeserver ?? hs;
 
       // REQ-AUTH-004/REQ-PUSH-008: reaching this screen with at least one
@@ -1738,312 +1639,73 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   ),
                 ],
                 const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () =>
-                        setState(() => _showQuickServers = !_showQuickServers),
-                    // The username and password fields sit BELOW this block. On a
-                    // 400x800 phone the server list pushed them past the bottom edge
-                    // (password 222 logical px below it), which put both nodes behind
-                    // isHidden in the platform tree and made them unreachable by a
-                    // tap. The server field itself stays on screen and editable -
-                    // only the convenience list collapses, and it is a button, not a
-                    // gate: nothing about signing in changes.
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, 48),
+const SizedBox(height: 12),
+                KeyedSubtree(
+                  key: _userFieldKey,
+                  child: TextField(
+                    key: const ValueKey('login_username_field'),
+                    controller: _userController,
+                    focusNode: _userFocusNode,
+                    enabled: !_loading,
+                    decoration: InputDecoration(
+                      labelText: L10n.of(context).loginUsernameFieldLabel,
+                      hintText: L10n.of(context).loginMatrixIdHint,
+                      border: const OutlineInputBorder(),
+                      constraints: const BoxConstraints(minHeight: 48),
                     ),
-                    child: Text(
-                      L10n.of(context).loginQuickServersLabel,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                if (_showQuickServers) ...[
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Tooltip(
-                      message: L10n.of(context).loginCommonServersTooltip,
-                      child: Text(
-                        L10n.of(context).loginQuickServersLabel,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // REQ-AUTH-019: a configured custom homeserver list
-                      // (AppSettings.homeserverListUrl) replaces the
-                      // built-in quick-server list when set.
-                      //
-                      // login-chips: these were ActionChips in a Wrap. The
-                      // second Wrap run reported a ~24dp semantics node at
-                      // 1280x720 even after the chip's own box grew to 48dp,
-                      // so the quick servers are laid out one per row as
-                      // full-width OutlinedButtons with an explicit 48dp
-                      // minimum — the same widget shape already proven to
-                      // clear the minimum elsewhere on this screen.
-                      for (final server
-                          in _configuredServers.isNotEmpty
-                              ? _configuredServers.map(
-                                  (s) => (label: s, server: s),
-                                )
-                              : _commonServers)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Tooltip(
-                            message: L10n.of(context).loginUseThisServerTooltip,
-                            child: InkWell(
-                              onTap: () {
-                                _homeserverController.text =
-                                    server.server.startsWith('http')
-                                    ? server.server
-                                    : 'https://${server.server}';
-                                setState(() => _resolvedHomeserver = null);
-                              },
-                              borderRadius: BorderRadius.circular(24),
-                              child: Container(
-                                height: 48,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                ),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: theme.colorScheme.outline,
-                                  ),
-                                  borderRadius: BorderRadius.circular(24),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(server.label),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: _showHomeserverListSettings,
-                      // a11y-fix: TextButton's default min height is 40dp,
-                      // below Material's 48x48 tap target.
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(64, 48),
-                      ),
-                      child: Text(
-                        _configuredServers.isNotEmpty
-                            ? L10n.of(context).loginUsingCustomHomeserverList
-                            : L10n.of(context).loginUseCustomHomeserverList,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Tooltip(
-                      message: L10n.of(
-                        context,
-                      ).loginExploreDefaultServerTooltip,
-                      child: Text(
-                        L10n.of(context).loginTryMatrixOrg,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_recentServers.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Tooltip(
-                        message: L10n.of(context).loginRecentServersTooltip,
-                        child: Text(
-                          L10n.of(context).loginRecentServersLabel,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final server in _recentServers)
-                          Tooltip(
-                            message: L10n.of(context).loginUseThisServerTooltip,
-                            child: ActionChip(
-                              label: Text(server),
-                              onPressed: () {
-                                _homeserverController.text =
-                                    server.startsWith('http')
-                                    ? server
-                                    : 'https://$server';
-                                setState(() {});
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginReuseServerBefore,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 12,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    if (_recentServers.length >= 4)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            L10n.of(
-                              context,
-                            ).loginRecentServersCount(_recentServers.length),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: _showHomeserverHelp,
-                      // a11y-fix: 48dp minimum tap target, as above.
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(64, 48),
-                      ),
-                      child: Text(
-                        L10n.of(context).loginWhatsHomeserverTitle,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-                if (_hasSavedHomeserver)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        L10n.of(context).loginRememberLastServer,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Tooltip(
-                  message: L10n.of(context).loginMatrixIdTooltip,
-                  child: KeyedSubtree(
-                    key: _userFieldKey,
-                    child: TextField(
-                      key: const ValueKey('login_username_field'),
-                      controller: _userController,
-                      focusNode: _userFocusNode,
-                      enabled: !_loading,
-                      decoration: InputDecoration(
-                        labelText: L10n.of(context).loginUsernameFieldLabel,
-                        hintText: L10n.of(context).loginMatrixIdHint,
-                        border: const OutlineInputBorder(),
-                        // a11y-tap-target: see the homeserver field above —
-                        // 48dp floor on the credential fields.
-                        constraints: const BoxConstraints(minHeight: 48),
-                      ),
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted: (_) => _passwordFocusNode.requestFocus(),
-                    ),
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.username],
+                    onChanged: (_) => setState(() {}),
+                    onSubmitted: (_) => _passwordFocusNode.requestFocus(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 Tooltip(
                   message: L10n.of(context).loginPasswordSentTooltip,
-                  // REQ-SEC-PWD-001: hide the password field's
-                  // current value from the platform accessibility
-                  // tree. See `hideValueFromSemantics` in
-                  // ui/utils.dart for the full rationale and the
-                  // note about testers' own access to the rest of
-                  // the semantics tree. a11y-fix: the label and
-                  // the focus-forwarding keep the field findable and
-                  // activable despite the exclusion, and the
-                  // show/hide button lives OUTSIDE the excluded
-                  // subtree (Stack overlay) so its semantics label
-                  // survives — it was swallowed and became the
-                  // ledger's "unlabeled button inside the field".
                   child: Stack(
                     children: [
                       hideValueFromSemantics(
                         label: L10n.of(context).password,
                         tapFocuses: _passwordFocusNode,
-                        // A semantic setText (uiautomator, a screen reader,
-                        // devctl.py set-text) has to reach the field the same
-                        // way typing does, including the rebuild that keeps
-                        // the obscured/visible toggle in step.
                         setText: (text) => setState(() {
                           _passwordController.text = text;
                         }),
-                        child: KeyedSubtree(
-                          key: _passwordFieldKey,
-                          child: TextField(
-                            key: const ValueKey('login_password_field'),
-                            controller: _passwordController,
-                            focusNode: _passwordFocusNode,
-                            enabled: !_loading,
-                            decoration: InputDecoration(
-                              labelText: L10n.of(context).password,
-                              hintText: L10n.of(context).loginPasswordFieldHint,
-                              border: const OutlineInputBorder(),
-                              // a11y-fix: the password field was rendering at
-                              // 12dp tall (vs 48dp for username) on some layouts,
-                              // collapsing the show/hide button to 48x12 — below
-                              // Material's 48x48 minimum tap target. The constraint
-                              // ensures the field never shrinks below standard height.
-                              constraints: const BoxConstraints(minHeight: 48),
-                              // a11y-fix follow-up: the toggle used to be the
-                              // suffixIcon here; it moved to the Stack overlay
-                              // above (outside hideValueFromSemantics) so its
-                              // Semantics label is not dropped by the exclusion.
-                              // The padding keeps the text clear of it.
-                              contentPadding: const EdgeInsets.only(
-                                left: 12,
-                                right: 52,
-                                top: 16,
-                                bottom: 16,
+                        child: Focus(
+                          onKeyEvent: (node, event) {
+                            if (event is KeyDownEvent &&
+                                event.logicalKey == LogicalKeyboardKey.tab) {
+                              _signInFocusNode.requestFocus();
+                              return KeyEventResult.handled;
+                            }
+                            return KeyEventResult.ignored;
+                          },
+                          child: KeyedSubtree(
+                            key: _passwordFieldKey,
+                            child: TextField(
+                              key: const ValueKey('login_password_field'),
+                              controller: _passwordController,
+                              focusNode: _passwordFocusNode,
+                              enabled: !_loading,
+                              decoration: InputDecoration(
+                                labelText: L10n.of(context).password,
+                                hintText: L10n.of(context).loginPasswordFieldHint,
+                                border: const OutlineInputBorder(),
+                                constraints: const BoxConstraints(minHeight: 48),
+                                contentPadding: const EdgeInsets.only(
+                                  left: 12,
+                                  right: 52,
+                                  top: 16,
+                                  bottom: 16,
+                                ),
                               ),
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              onChanged: (_) => setState(() {}),
+                              onSubmitted: (_) {
+                                if (!_loading) _submit();
+                              },
                             ),
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            onChanged: (_) => setState(() {}),
-                            onSubmitted: (_) {
-                              if (!_loading) _submit();
-                            },
                           ),
                         ),
                       ),
@@ -2052,24 +1714,22 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                         top: 0,
                         bottom: 0,
                         child: Center(
-                          child: IconButton(
-                            tooltip: L10n.of(context).showHidePassword,
-                            // a11y-fix: the tooltip alone announces the
-                            // action but is not findable by label (the
-                            // snapshot checker's TOOLTIP_ONLY class) — a
-                            // Semantics label merges into the button's node
-                            // so screen readers AND find-by-label
-                            // automation both reach it.
-                            icon: Semantics(
-                              label: L10n.of(context).showHidePassword,
-                              child: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: IconButton(
+                              tooltip: L10n.of(context).showHidePassword,
+                              icon: Semantics(
+                                label: L10n.of(context).showHidePassword,
+                                child: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
                               ),
-                            ),
-                            onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword,
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
                             ),
                           ),
                         ),
@@ -2077,52 +1737,20 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      // a11y-fix: the password section previously stacked
-                      // nine hint lines, most restating each other or other
-                      // parts of the screen (the project's UX rule: copy
-                      // must not restate what is visible). Kept: the two
-                      // lines that each say something nothing else on this
-                      // screen says. "Encrypted in transit" is stated by
-                      // loginEncryptedConnectionDefault near the sign-in
-                      // button; "SSO available" by the SSO section itself.
-                      L10n.of(context).loginHomeserverVerifiesLogin,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                // the sign-in button sits directly under the
-                // password field, before the secondary options (remember
-                // me, advanced, forgot password, register). On a tablet
-                // with the keyboard up the viewport is ~250 logical px
-                // (measured on the track's 1280x800 device) and the
-                // platform a11y tree publishes only what intersects the
-                // viewport: the button used to sit at the very end of the
-                // form, a full scroll past the secondary options away, so
-                // on the device it was absent from the uiautomator dump
-                // even after scrolling. Next to the password it is one
-                // field-height below the field the user is typing in.
                 const SizedBox(height: 24),
                 Tooltip(
                   message: L10n.of(context).loginSignInAccountTooltip,
                   child: SizedBox(
                     key: _signInButtonKey,
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      key: const ValueKey('login_sign_in_button'),
-                      onPressed:
-                          _loading ||
-                              (!(_registering && _phoneSignup) &&
-                                  _userController.text.trim().isEmpty) ||
-                              _passwordController.text.isEmpty
-                          ? null
-                          : _submit,
+                    height: 48,
+                    child: Focus(
+                      canRequestFocus: true,
+                      child: FilledButton.icon(
+                        key: const ValueKey('login_sign_in_button'),
+                        focusNode: _signInFocusNode,
+                        style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+                      onPressed: _loading ? null : _submit,
                       icon: _loading
                           ? const SizedBox(
                               width: 20,
@@ -2136,6 +1764,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                             : L10n.of(context).signIn,
                       ),
                     ),
+                  ),
                   ),
                 ),
                 Tooltip(
@@ -2203,29 +1832,39 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                   alignment: Alignment.centerLeft,
                   child: Tooltip(
                     message: L10n.of(context).loginPasswordResetHelpTooltip,
-                    child: TextButton(
-                      onPressed: _showForgotPasswordDialog,
-                      // a11y-fix: 48dp minimum tap target, as above.
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(64, 48),
-                      ),
-                      child: Text(
-                        L10n.of(context).loginForgotPasswordTitle,
-                        style: TextStyle(
-                          color: theme.colorScheme.onSurfaceVariant,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: TextButton(
+                        onPressed: _showForgotPasswordDialog,
+                        // a11y-fix: 48dp minimum tap target, as above.
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(64, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                        ),
+                        child: Text(
+                          L10n.of(context).loginForgotPasswordTitle,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: () => setState(() => _registering = !_registering),
-                  // a11y-fix: 48dp minimum tap target, as above.
-                  style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
-                  child: Text(
-                    _registering
-                        ? L10n.of(context).loginAlreadyHaveAccount
-                        : L10n.of(context).loginNoAccountRegister,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: TextButton(
+                    onPressed: () => setState(() => _registering = !_registering),
+                    // a11y-fix: 48dp minimum tap target, as above.
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(64, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                    ),
+                    child: Text(
+                      _registering
+                          ? L10n.of(context).loginAlreadyHaveAccount
+                          : L10n.of(context).loginNoAccountRegister,
+                    ),
                   ),
                 ),
                 if (_registering) ...[
@@ -2409,25 +2048,29 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                 // tree while collapsed.
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: _loading
-                        ? null
-                        : () => setState(
-                            () => _showAdvancedSignIn = !_showAdvancedSignIn,
-                          ),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, 48),
-                    ),
-                    icon: Icon(
-                      _showAdvancedSignIn
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                      size: 18,
-                    ),
-                    label: Text(
-                      L10n.of(context).loginAdvancedSignInOptions,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: TextButton.icon(
+                      onPressed: _loading
+                          ? null
+                          : () => setState(
+                              () => _showAdvancedSignIn = !_showAdvancedSignIn,
+                            ),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(64, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      ),
+                      icon: Icon(
+                        _showAdvancedSignIn
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                        size: 18,
+                      ),
+                      label: Text(
+                        L10n.of(context).loginAdvancedSignInOptions,
+                        style: TextStyle(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),

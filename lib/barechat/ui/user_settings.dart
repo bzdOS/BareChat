@@ -398,12 +398,21 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ? Icons.check_circle
                       : Icons.circle_outlined,
                 ),
-                onTap: () => Navigator.pop(ctx, i),
-              ),
-          ],
-        ),
-      ),
-    );
+                 onTap: () => Navigator.pop(ctx, i),
+               ),
+             const Divider(),
+             ListTile(
+               leading: const Icon(Icons.logout),
+               title: Text(l10n.logout),
+               onTap: () {
+                 Navigator.pop(ctx);
+                 _logout();
+               },
+             ),
+           ],
+         ),
+       ),
+     );
     if (index == null || index == am.activeIndex) return;
     // REQ-MISC-008 (FC #1647, "Switch account cause null value problem"):
     // this used to `await` switchTo with no try/catch — a failure partway
@@ -1062,10 +1071,14 @@ class BCUserSettingsState extends State<BCUserSettings> {
         leading: Semantics(
           button: true,
           label: l10n.close,
-          child: IconButton(
-            tooltip: l10n.close,
-            icon: const Icon(Icons.close),
-            onPressed: () => Navigator.of(context).maybePop(),
+          tooltip: l10n.close,
+          onTap: () => Navigator.of(context).maybePop(),
+          child: ExcludeSemantics(
+            child: IconButton(
+              tooltip: l10n.close,
+              icon: const Icon(Icons.close),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
           ),
         ),
         title: Semantics(
@@ -1218,12 +1231,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _removeAvatar,
-                      icon: const Icon(Icons.remove_circle_outline),
-                      label: Text(l10n.userSettingsRemoveAvatar),
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.colorScheme.error,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: TextButton.icon(
+                        onPressed: _removeAvatar,
+                        icon: const Icon(Icons.remove_circle_outline),
+                        label: Text(l10n.userSettingsRemoveAvatar),
+                        style: TextButton.styleFrom(
+                          foregroundColor: theme.colorScheme.error,
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                        ),
                       ),
                     ),
                   ),
@@ -1496,15 +1514,22 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: FilledButton.tonal(
-                    onPressed: _saving ? null : _saveDisplayName,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(l10n.save),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: FilledButton.tonal(
+                      onPressed: _saving ? null : _saveDisplayName,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      ),
+                      child: _saving
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(l10n.save),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -1570,68 +1595,99 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _editCustomField,
-                      icon: const Icon(Icons.add),
-                      label: Text(l10n.userSettingsAddCustomField),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: TextButton.icon(
+                        onPressed: _editCustomField,
+                        icon: const Icon(Icons.add),
+                        label: Text(l10n.userSettingsAddCustomField),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                        ),
+                      ),
                     ),
                   ),
                 ],
                 const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/devices'),
-                  icon: const Icon(Icons.devices),
-                  label: Text(l10n.devices),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/devices'),
+                    icon: const Icon(Icons.devices),
+                    label: Text(l10n.devices),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/notifications'),
-                  icon: const Icon(Icons.notifications_outlined),
-                  label: Text(l10n.notifications),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/notifications'),
+                    icon: const Icon(Icons.notifications_outlined),
+                    label: Text(l10n.notifications),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/backup'),
-                  icon: const Icon(Icons.cloud_outlined),
-                  label: Text(l10n.chatBackup),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/backup'),
+                    icon: const Icon(Icons.cloud_outlined),
+                    label: Text(l10n.chatBackup),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/platform'),
-                  icon: const Icon(Icons.desktop_windows),
-                  label: Text(l10n.desktopSettings),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/platform'),
+                    icon: const Icon(Icons.desktop_windows),
+                    label: Text(l10n.desktopSettings),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/theme'),
-                  icon: const Icon(Icons.palette),
-                  label: Text(l10n.themeTitle),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/theme'),
+                    icon: const Icon(Icons.palette),
+                    label: Text(l10n.themeTitle),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/downloads'),
-                  icon: const Icon(Icons.download_outlined),
-                  label: Text(l10n.downloads),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/downloads'),
+                    icon: const Icon(Icons.download_outlined),
+                    label: Text(l10n.downloads),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // REQ-MEDIA-034: BCMediaSettings's "Auto-load images"
                 // toggle (and link previews, captions, sticker size,
                 // media cache) existed but had no way to reach it from
                 // the running app.
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/media'),
-                  icon: const Icon(Icons.perm_media_outlined),
-                  label: Text(l10n.mediaAndDisplay),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/media'),
+                    icon: const Icon(Icons.perm_media_outlined),
+                    label: Text(l10n.mediaAndDisplay),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // REQ-MISC-018/FC #265/#268/#272: explicit, manual
                 // invite-only story-viewer management — see
                 // story_visibility_settings.dart.
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      context.push('/bc/settings/story-visibility'),
-                  icon: const Icon(Icons.auto_stories_outlined),
-                  label: Text(l10n.whoCanViewMyStory),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        context.push('/bc/settings/story-visibility'),
+                    icon: const Icon(Icons.auto_stories_outlined),
+                    label: Text(l10n.whoCanViewMyStory),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // REQ-THEME-017/REQ-PLAT-033: BCAppSettings (every
@@ -1642,10 +1698,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 // running app — the same class of gap REQ-MEDIA-034
                 // already fixed once for the "Media & Display" button
                 // above, just missed for this second settings screen.
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/settings/app'),
-                  icon: const Icon(Icons.tune),
-                  label: Text(l10n.appSettingsTitle),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/app'),
+                    icon: const Icon(Icons.tune),
+                    label: Text(l10n.appSettingsTitle),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Padding(
@@ -1684,10 +1743,13 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: () => context.push('/bc/whatsnew'),
-                  icon: const Icon(Icons.new_releases),
-                  label: Text(l10n.userSettingsWhatsNew),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/whatsnew'),
+                    icon: const Icon(Icons.new_releases),
+                    label: Text(l10n.userSettingsWhatsNew),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Padding(
@@ -1823,20 +1885,26 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 // words rather than adding information, producing two
                 // near-identical accessible names for the same control
                 // (device accessibility-tree pass on ***REMOVED***).
-                OutlinedButton.icon(
-                  onPressed: () =>
-                      context.go('/bc/login'), // FC #169: second account
-                  icon: const Icon(Icons.person_add),
-                  label: Text(l10n.addAccount),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        context.go('/bc/login'), // FC #169: second account
+                    icon: const Icon(Icons.person_add),
+                    label: Text(l10n.addAccount),
+                  ),
                 ),
                 if (AccountManager().accounts.length > 1) ...[
                   const SizedBox(height: 8),
-                  Tooltip(
-                    message: l10n.userSettingsAddOrSwitchAccounts,
-                    child: OutlinedButton.icon(
-                      onPressed: _switchAccount,
-                      icon: const Icon(Icons.swap_horiz),
-                      label: Text(l10n.userSettingsSwitchAccount),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Tooltip(
+                      message: l10n.userSettingsAddOrSwitchAccounts,
+                      child: OutlinedButton.icon(
+                        onPressed: _switchAccount,
+                        icon: const Icon(Icons.swap_horiz),
+                        label: Text(l10n.userSettingsSwitchAccount),
+                      ),
                     ),
                   ),
                 ],
@@ -1868,18 +1936,21 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 // history or E2EE keys) so it can be moved to another
                 // device/reinstall without re-entering credentials. See
                 // login.dart's "Import session file" for the other half.
-                Tooltip(
-                  message: l10n.userSettingsSaveEncryptedCopyTooltip,
-                  child: OutlinedButton.icon(
-                    onPressed: _exportSessionBusy ? null : _exportSession,
-                    icon: _exportSessionBusy
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.file_upload_outlined),
-                    label: Text(l10n.userSettingsExportSessionTitle),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Tooltip(
+                    message: l10n.userSettingsSaveEncryptedCopyTooltip,
+                    child: OutlinedButton.icon(
+                      onPressed: _exportSessionBusy ? null : _exportSession,
+                      icon: _exportSessionBusy
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.file_upload_outlined),
+                      label: Text(l10n.userSettingsExportSessionTitle),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1887,12 +1958,15 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 // the visible 'Logout' label, producing a second,
                 // synonymous accessible name (see the Add Account fix
                 // above for the same pattern).
-                OutlinedButton.icon(
-                  onPressed: _logout,
-                  icon: const Icon(Icons.logout),
-                  label: Text(l10n.logout),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: _logout,
+                    icon: const Icon(Icons.logout),
+                    label: Text(l10n.logout),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -1920,15 +1994,18 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 const SizedBox(height: 16),
                 // REQ-AUTH-006: server-side account deletion, distinct
                 // from the client-only Logout above.
-                Tooltip(
-                  message: l10n.userSettingsPermanentlyDeleteTooltip,
-                  child: OutlinedButton.icon(
-                    onPressed: _showDeleteAccountDialog,
-                    icon: const Icon(Icons.delete_forever),
-                    label: Text(l10n.deleteAccount),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.colorScheme.error,
-                      side: BorderSide(color: theme.colorScheme.error),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Tooltip(
+                    message: l10n.userSettingsPermanentlyDeleteTooltip,
+                    child: OutlinedButton.icon(
+                      onPressed: _showDeleteAccountDialog,
+                      icon: const Icon(Icons.delete_forever),
+                      label: Text(l10n.deleteAccount),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.colorScheme.error,
+                        side: BorderSide(color: theme.colorScheme.error),
+                      ),
                     ),
                   ),
                 ),

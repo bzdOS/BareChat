@@ -218,8 +218,8 @@ class BCPendingFilesBar extends StatelessWidget {
                     // REQ-PLAT-039: see BCPendingAttachmentBar's own remove
                     // button above for why this is explicit.
                     constraints: const BoxConstraints(
-                      minWidth: 40,
-                      minHeight: 40,
+                      minWidth: 48,
+                      minHeight: 48,
                     ),
                   ),
                 ),
@@ -691,37 +691,15 @@ class _BCInputBarState extends State<BCInputBar> {
                                 'Emoji and stickers',
                             excludeSemantics: true,
                             onTap: widget.onEmoji,
-                            child: Tooltip(
-                              message:
-                                  l10n?.chatInputEmojiStickersTooltip ??
-                                  'Emoji and stickers',
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
                               child: IconButton(
                                 icon: const Icon(Icons.emoji_emotions_outlined),
                                 onPressed: widget.onEmoji,
                               ),
                             ),
                           ),
-                          if (widget.onSticker != null) ...[
-                            const SizedBox(width: 4),
-                            Semantics(
-                              button: true,
-                              label:
-                                  l10n?.chatInputStickersTooltip ?? 'Stickers',
-                              tooltip:
-                                  l10n?.chatInputStickersTooltip ?? 'Stickers',
-                              excludeSemantics: true,
-                              onTap: widget.onSticker,
-                              child: Tooltip(
-                                message:
-                                    l10n?.chatInputStickersTooltip ??
-                                    'Stickers',
-                                child: IconButton(
-                                  icon: const Icon(Icons.auto_awesome),
-                                  onPressed: widget.onSticker,
-                                ),
-                              ),
-                            ),
-                          ],
                           const SizedBox(width: 4),
                           Semantics(
                             button: true,
@@ -733,10 +711,9 @@ class _BCInputBarState extends State<BCInputBar> {
                                 'Attach a file',
                             excludeSemantics: true,
                             onTap: widget.onPickMedia,
-                            child: Tooltip(
-                              message:
-                                  l10n?.chatInputAttachFileTooltip ??
-                                  'Attach a file',
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
                               child: IconButton(
                                 key: const ValueKey(
                                   'chat_composer_attach_file',
@@ -746,101 +723,6 @@ class _BCInputBarState extends State<BCInputBar> {
                               ),
                             ),
                           ),
-                          if (widget.onVoice != null) ...[
-                            const SizedBox(width: 4),
-                            // REQ-CHAT-008: press-and-hold to record, release to send —
-                            // matching the requirement's own "hold-and-release gesture"
-                            // wording (and the static hint text below the composer, which
-                            // already said "Hold to record a voice message." even while
-                            // this control was still a tap-to-start/tap-to-stop
-                            // IconButton). Deliberately built on a bare GestureDetector
-                            // (not IconButton.onPressed) so a short tap does nothing at
-                            // all — only a genuine long-press start/end pair toggles
-                            // [widget.onVoice], which the caller (BCChatViewState's
-                            // _toggleRecording) already implements as a plain start/stop
-                            // toggle, so calling it once on press and once on release is
-                            // exactly the two calls it always expected.
-                            //
-                            // REQ-THEME-019: deliberately NOT converted — this
-                            // GestureDetector is onLongPressStart/onLongPressEnd-only with
-                            // no onTap at all (see the comment above: that's intentional,
-                            // not an oversight), the same shape as room_settings.dart's
-                            // _memberAvatar exception and message_bubble.dart's
-                            // sender-name long-press. InkWell's keyboard Enter/Space
-                            // activation only ever calls onTap, never onLongPress, so
-                            // swapping this for Material/InkWell would make it
-                            // Tab-focusable but activating it via keyboard would do
-                            // nothing at all -- worse than today's status quo. The outer
-                            // Semantics(button: true, label: ...) already gives a screen
-                            // reader a real label for this control; only the
-                            // keyboard-activation half of the gap remains, and closing it
-                            // would require redesigning the gesture (e.g. a toggle button
-                            // instead of hold-to-record), not just this
-                            // GestureDetector-to-InkWell swap. See
-                            // requirements/audit/ui_theme.xml's REQ-THEME-019 entry.
-                            Tooltip(
-                              message: widget.isRecording
-                                  ? (l10n?.chatInputRecordingReleaseTooltip ??
-                                        'Recording — release to send')
-                                  : (l10n?.chatInputHoldRecordTooltip ??
-                                        'Hold to record a voice message'),
-                              child: Semantics(
-                                button: true,
-                                label: widget.isRecording
-                                    ? (l10n?.chatInputRecordingReleaseTooltip ??
-                                          'Recording — release to send')
-                                    : (l10n?.chatInputRecordVoiceTooltip ??
-                                          'Record voice message'),
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onLongPressStart: widget.isRecording
-                                      ? null
-                                      : (_) => widget.onVoice?.call(),
-                                  onLongPressEnd: widget.isRecording
-                                      ? (_) => widget.onVoice?.call()
-                                      : null,
-                                  child: SizedBox(
-                                    width: 48,
-                                    height: 48,
-                                    child: Icon(
-                                      widget.isRecording
-                                          ? Icons.mic
-                                          : Icons.mic_outlined,
-                                      color: widget.isRecording
-                                          ? Theme.of(context).colorScheme.error
-                                          : null,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (widget.onPasteImage != null) ...[
-                            const SizedBox(width: 4),
-                            // REQ-MEDIA-014 (mobile): a visible affordance to paste a
-                            // clipboard image, since there's no physical Ctrl+V on a phone.
-                            Semantics(
-                              button: true,
-                              label:
-                                  l10n?.chatInputPasteImageTooltip ??
-                                  'Paste image from clipboard',
-                              tooltip:
-                                  l10n?.chatInputPasteImageTooltip ??
-                                  'Paste image from clipboard',
-                              excludeSemantics: true,
-                              onTap: widget.onPasteImage,
-                              child: Tooltip(
-                                message:
-                                    l10n?.chatInputPasteImageTooltip ??
-                                    'Paste image from clipboard',
-                                child: IconButton(
-                                  icon: const Icon(Icons.content_paste),
-                                  onPressed: widget.onPasteImage,
-                                ),
-                              ),
-                            ),
-                          ],
-                          const SizedBox(width: 4),
                         ],
                       );
                       // The composer's own Tab order: see the room screen's
@@ -1074,101 +956,6 @@ class _BCInputBarState extends State<BCInputBar> {
                               ],
                             ),
                           Expanded(flex: isNarrow ? 2 : 1, child: fieldCore),
-                          if (widget.onScheduleSend != null) ...[
-                            const SizedBox(width: 4),
-                            // REQ-CHAT-047: "Send Later" — schedule the currently-typed
-                            // message for a chosen future time instead of sending now.
-                            Semantics(
-                              button: true,
-                              label:
-                                  l10n?.chatInputScheduleSendTooltip ??
-                                  'Send later',
-                              tooltip:
-                                  l10n?.chatInputScheduleSendTooltip ??
-                                  'Send later',
-                              excludeSemantics: true,
-                              // REQ-PLAT-058: mirrors the IconButton's own onPressed
-                              // condition exactly, so the merged node's tap action is
-                              // enabled/disabled in lockstep with the visible control.
-                              onTap:
-                                  widget.controller.text.trim().isEmpty ||
-                                      widget.isRecording
-                                  ? null
-                                  : widget.onScheduleSend,
-                              child: Tooltip(
-                                message:
-                                    l10n?.chatInputScheduleSendTooltip ??
-                                    'Send later',
-                                child: IconButton(
-                                  icon: const Icon(
-                                    Icons.schedule_send_outlined,
-                                  ),
-                                  onPressed:
-                                      widget.controller.text.trim().isEmpty ||
-                                          widget.isRecording
-                                      ? null
-                                      : widget.onScheduleSend,
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (widget.onSelfDestructTimerChanged != null) ...[
-                            const SizedBox(width: 4),
-                            // REQ-E2EE-010: arm/disarm the self-destruct timer for
-                            // outgoing messages. Icon switches to a filled/error-colored
-                            // clock while armed so the state is visible even with the
-                            // composer collapsed.
-                            Semantics(
-                              button: true,
-                              label: widget.selfDestructTimer == null
-                                  ? (l10n?.chatInputSelfDestructOffTooltip ??
-                                        'Self-destruct timer (off)')
-                                  : (l10n?.chatInputSelfDestructOnTooltip(
-                                          selfDestructDurationLabel(
-                                            widget.selfDestructTimer!,
-                                          ),
-                                        ) ??
-                                        'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
-                              tooltip: widget.selfDestructTimer == null
-                                  ? (l10n?.chatInputSelfDestructOffTooltip ??
-                                        'Self-destruct timer (off)')
-                                  : (l10n?.chatInputSelfDestructOnTooltip(
-                                          selfDestructDurationLabel(
-                                            widget.selfDestructTimer!,
-                                          ),
-                                        ) ??
-                                        'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
-                              excludeSemantics: true,
-                              // REQ-PLAT-058: same onPressed condition as the IconButton below.
-                              onTap: widget.isRecording
-                                  ? null
-                                  : _pickSelfDestructTimer,
-                              child: Tooltip(
-                                message: widget.selfDestructTimer == null
-                                    ? (l10n?.chatInputSelfDestructOffTooltip ??
-                                          'Self-destruct timer (off)')
-                                    : (l10n?.chatInputSelfDestructOnTooltip(
-                                            selfDestructDurationLabel(
-                                              widget.selfDestructTimer!,
-                                            ),
-                                          ) ??
-                                          'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}'),
-                                child: IconButton(
-                                  icon: Icon(
-                                    widget.selfDestructTimer == null
-                                        ? Icons.timer_outlined
-                                        : Icons.timer,
-                                    color: widget.selfDestructTimer == null
-                                        ? null
-                                        : Theme.of(context).colorScheme.error,
-                                  ),
-                                  onPressed: widget.isRecording
-                                      ? null
-                                      : _pickSelfDestructTimer,
-                                ),
-                              ),
-                            ),
-                          ],
                           const SizedBox(width: 4),
                           Semantics(
                             button: true,
@@ -1179,7 +966,10 @@ class _BCInputBarState extends State<BCInputBar> {
                             tooltip: widget.isRecording
                                 ? (l10n?.chatInputStopRecordingTooltip ??
                                       'Stop recording')
-                                : (l10n?.send ?? 'Send'),
+                                : (widget.onScheduleSend != null
+                                    ? (l10n?.chatInputScheduleSendTooltip ??
+                                          'Send later')
+                                    : (l10n?.send ?? 'Send')),
                             excludeSemantics: true,
                             // REQ-PLAT-058: same onPressed condition as the IconButton below.
                             onTap:
@@ -1196,7 +986,12 @@ class _BCInputBarState extends State<BCInputBar> {
                               child: IconButton(
                                 key: const ValueKey('chat_send_button'),
                                 icon: Icon(
-                                  widget.isRecording ? Icons.mic : Icons.send,
+                                  widget.isRecording
+                                      ? Icons.mic
+                                      : (widget.controller.text.trim().isEmpty &&
+                                              widget.onVoice != null
+                                          ? Icons.mic
+                                          : Icons.send),
                                 ),
                                 color: widget.isRecording
                                     ? Colors.red
@@ -1204,11 +999,15 @@ class _BCInputBarState extends State<BCInputBar> {
                                 // A staged clipboard image (REQ-MEDIA-014/015/033) is enough to
                                 // send on its own, even with no typed text.
                                 onPressed:
-                                    (widget.controller.text.trim().isEmpty &&
-                                            !widget.hasPendingAttachment) ||
-                                        widget.isRecording
-                                    ? null
-                                    : widget.onSend,
+                                    widget.isRecording
+                                        ? widget.onVoice
+                                        : (widget.controller.text.trim().isEmpty &&
+                                                  widget.onVoice != null
+                                              ? widget.onVoice
+                                              : ((widget.controller.text.trim().isEmpty &&
+                                                      !widget.hasPendingAttachment)
+                                                  ? null
+                                                  : widget.onSend)),
                               ),
                             ),
                           ),
@@ -1272,24 +1071,49 @@ class _BCInputBarState extends State<BCInputBar> {
       tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
       excludeSemantics: true,
       onTap: () => _formatMenuKey.currentState?.showButtonMenu(),
-      child: PopupMenuButton<_FmtAction>(
-        key: _formatMenuKey,
-        tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
-        icon: const Icon(Icons.text_fields, size: 20),
-        onSelected: (action) => _wrapSelection(action.left, action.right),
-        itemBuilder: (context) => [
-          for (final action in _fmtActions(l10n))
-            PopupMenuItem(
-              value: action,
-              child: Row(
-                children: [
-                  Icon(action.icon, size: 18),
-                  const SizedBox(width: 12),
-                  Text(action.label),
-                ],
+      child: SizedBox(
+        width: 48,
+        height: 48,
+        child: PopupMenuButton<_FmtAction>(
+          key: _formatMenuKey,
+          tooltip: l10n?.chatInputFormatMenuTooltip ?? 'Formatting',
+          icon: const Icon(Icons.text_fields, size: 20),
+          onSelected: (action) => _wrapSelection(action.left, action.right),
+          itemBuilder: (context) => [
+            for (final action in _fmtActions(l10n))
+              PopupMenuItem(
+                value: action,
+                child: Row(
+                  children: [
+                    Icon(action.icon, size: 18),
+                    const SizedBox(width: 12),
+                    Text(action.label),
+                  ],
+                ),
               ),
-            ),
-        ],
+            if (widget.onSelfDestructTimerChanged != null)
+              PopupMenuItem(
+                value: null,
+                onTap: _pickSelfDestructTimer,
+                child: Row(
+                  children: [
+                    Icon(
+                      widget.selfDestructTimer == null
+                          ? Icons.timer_outlined
+                          : Icons.timer,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      widget.selfDestructTimer == null
+                          ? 'Self-destruct (off)'
+                          : 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}',
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

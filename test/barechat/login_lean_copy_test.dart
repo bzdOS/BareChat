@@ -23,7 +23,7 @@ void main() {
 
   const promise =
       'Encrypted connection by default — your login is protected in transit.';
-  const honest = 'Login is protected in transit only over https://.';
+  const honest = 'Connection is not encrypted — your login is sent in plaintext.';
 
   Future<void> pumpLogin(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});

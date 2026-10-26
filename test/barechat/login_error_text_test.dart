@@ -113,6 +113,13 @@ void main() {
         loginErrorText(en, Exception('M_FORBIDDEN cannot join room')),
         en.loginErrorUnknown,
       );
+      // A homeserver's generic "Invalid username or password" is identical
+      // for an unknown user and a wrong password, so it must not claim the
+      // password was the problem.
+      expect(
+        loginErrorText(en, Exception('403 Forbidden: M_FORBIDDEN Invalid username or password')),
+        en.loginErrorUnknown,
+      );
     });
 
     test('an expired session says so', () {

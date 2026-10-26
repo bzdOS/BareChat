@@ -550,8 +550,8 @@ class _BCBackupPageState extends State<BCBackupPage>
                         ),
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(
-                          minWidth: 32,
-                          minHeight: 32,
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
                         onPressed: _showBackupHelp,
                       ),

@@ -451,7 +451,10 @@ class BCMessageBubble extends StatelessWidget {
                       // order already mirrors for free) rather than always
                       // being a physical-right gap.
                       padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: Tooltip(
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Tooltip(
                         // FC: discoverability hint for the existing
                         // view-profile tap on the sender avatar. Only shown
                         // when a profile callback is wired up, so the hint is
@@ -565,6 +568,7 @@ class BCMessageBubble extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   outgoing
                       ? Tooltip(
@@ -707,8 +711,7 @@ class BCMessageBubble extends StatelessWidget {
                   : (outgoing && event.status == BCEventStatus.error
                         ? (l10n?.chatViewNotSentTapToRetry ??
                               'Not sent — tap to retry')
-                        : (l10n?.chatViewMessageOptionsTooltip ??
-                              'Message options')),
+                        : null),
               onTap: outgoing && event.status == BCEventStatus.error
                   ? (onRetry ?? onMessageTap)
                   : onMessageTap,
@@ -2675,13 +2678,27 @@ class BCMessageBubble extends StatelessWidget {
         child: result,
       );
     }
-    if (searchHighlight == null || searchHighlight!.isEmpty) return result;
-    return Tooltip(
-      message: searchMatches > 1
-          ? 'Matched search: $searchHighlight ($searchMatches matches)'
-          : 'Matched search: $searchHighlight',
-      triggerMode: TooltipTriggerMode.longPress,
-      child: result,
+    final wrapped = searchHighlight == null || searchHighlight!.isEmpty
+        ? result
+        : Tooltip(
+            message: searchMatches > 1
+                ? 'Matched search: $searchHighlight ($searchMatches matches)'
+                : 'Matched search: $searchHighlight',
+            triggerMode: TooltipTriggerMode.longPress,
+            child: result,
+          );
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.keyM &&
+            HardwareKeyboard.instance.isControlPressed) {
+          _showMenu(context);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: wrapped,
     );
   }
 
@@ -5839,6 +5856,14 @@ class BCMessageBubble extends StatelessWidget {
         ),
       ),
       PopupMenuItem(
+        value: 'react',
+        child: ListTile(
+          leading: Icon(Icons.emoji_emotions_outlined),
+          title: Text(l10n?.chatViewReactAction ?? 'React'),
+          dense: true,
+        ),
+      ),
+      PopupMenuItem(
         value: 'replyprivate',
         child: ListTile(
           leading: Icon(Icons.lock_outline),
@@ -5981,6 +6006,9 @@ class BCMessageBubble extends StatelessWidget {
     switch (choice) {
       case 'reply':
         onReply?.call();
+      case 'react':
+        _showReactionPicker(context);
+        break;
       case 'replyprivate':
         onReplyPrivate?.call();
       case 'copy':

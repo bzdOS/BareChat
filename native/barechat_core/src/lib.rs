@@ -4378,7 +4378,7 @@ pub extern "C" fn barechat_send_message(
 /// this reports the failure after the fact rather than blocking the send —
 /// same as any other real send failure this function already reports this
 /// way (a `SendError` from the queue below), not a new failure shape.
-async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> Result<SendOutcome, String> {
+pub async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> Result<SendOutcome, String> {
     // REQ-E2EE-016: make sure every recipient's device list is known
     // BEFORE the request is queued. Tracking a user is persistent, so
     // the queue still has the devices when it actually encrypts and
@@ -4488,7 +4488,7 @@ async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> Resul
 /// `barechat_send_message` resolves (or times out). See that function's own
 /// doc comment for the reasoning.
 #[derive(Debug)]
-enum SendOutcome {
+pub enum SendOutcome {
     /// Confirmed sent — carries the real server event id.
     Sent(String),
     /// Durably persisted to matrix-sdk's send-queue store, but not (yet)

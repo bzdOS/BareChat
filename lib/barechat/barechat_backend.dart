@@ -12,6 +12,8 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
 
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
@@ -24,6 +26,7 @@ import 'package:barechat/barechat/domain/space_usecase.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -77,11 +80,13 @@ class BareChatBackend extends ChangeNotifier {
   late RoomUseCase _room;
   late SpaceUseCase _space;
   static bool _testMode = false;
+  static MatrixBackend? _testBackend;
 
   /// Test-only: inject a mock backend. Resets singleton state.
   @visibleForTesting
   static void injectTestBackend(MatrixBackend mock) {
     _instance._backend = mock;
+    _testBackend = mock;
     _instance._dbPath = null;
     // Initialize use cases with the mock backend
     _instance._sync = SyncUseCase(
@@ -108,6 +113,7 @@ class BareChatBackend extends ChangeNotifier {
   static void resetBackend() {
     _instance._sync.stop();
     _instance._backend = null;
+    _testBackend = null;
   }
 
   /// REQ-PLAT-034: the app's one real local-notification response handler
@@ -169,6 +175,13 @@ class BareChatBackend extends ChangeNotifier {
   ///     installs — i.e. everyone, since no public release has shipped — get
   ///     encryption from the start.
   Future<String?> _resolveStoreKey(String dbPath) async {
+    if (storeKeys is StoreKeyService && Platform.isLinux) {
+      final bus = Platform.environment['DBUS_SESSION_BUS_ADDRESS'];
+      if (bus == null || bus.isEmpty) {
+        debugPrint('BareChat: no DBUS session bus on Linux; creating store at $dbPath UNENCRYPTED.');
+        return null;
+      }
+    }
     final state = await _backend!.storeState(dbPath);
 
     if (state.needsMigration) {
@@ -203,7 +216,19 @@ class BareChatBackend extends ChangeNotifier {
     // loudly and continue unencrypted rather than leaving the user with an app
     // that will not open at all.
     try {
-      return await _storeKeys.keyFor(dbPath);
+      String? key;
+      if (storeKeys is StoreKeyService) {
+        key = await _resolveStoreKeyInIsolate(dbPath, storeKeyTimeout);
+      } else {
+        key = await storeKeys.keyFor(dbPath).timeout(
+          storeKeyTimeout,
+          onTimeout: () => throw TimeoutException(
+            'store key resolution timed out',
+            storeKeyTimeout,
+          ),
+        );
+      }
+      return key;
     } catch (e) {
       debugPrint(
         'BareChat: could not obtain an at-rest key from the platform secure '
@@ -215,10 +240,53 @@ class BareChatBackend extends ChangeNotifier {
     }
   }
 
+  static Future<String?> _resolveStoreKeyInIsolate(String dbPath, Duration timeout) async {
+    final rootToken = ServicesBinding.rootIsolateToken;
+    final rp = ReceivePort();
+    Isolate? isolate;
+    try {
+      isolate = await Isolate.spawn(
+        _storeKeyEntry,
+        [rp.sendPort, dbPath, rootToken],
+        errorsAreFatal: true,
+      );
+      final result = await rp.first.timeout(timeout);
+      if (result is String?) return result;
+      if (result is Exception) throw result;
+      if (result is Error) throw result;
+      return null;
+    } on TimeoutException {
+      isolate?.kill(priority: Isolate.immediate);
+      throw TimeoutException('store key resolution timed out', timeout);
+    } finally {
+      rp.close();
+    }
+  }
+
+  @pragma('vm:entry-point')
+  static void _storeKeyEntry(List<dynamic> args) {
+    final sendPort = args[0] as SendPort;
+    final dbPath = args[1] as String;
+    final rootToken = args[2] as RootIsolateToken?;
+    if (rootToken != null) {
+      BackgroundIsolateBinaryMessenger.ensureInitialized(rootToken);
+    }
+    StoreKeyService().keyFor(dbPath).then((v) {
+      sendPort.send(v);
+    }).catchError((e, st) {
+      sendPort.send(e);
+    });
+  }
+
   /// Overridable so tests can supply a fake secure storage without reaching
   /// for a platform channel that does not exist in the test sandbox.
   @visibleForTesting
   StoreKeyService storeKeys = StoreKeyService();
+
+  /// Injectable timeout for store-key resolution. Defaults to 5s; tests may
+  /// set a short value to exercise the timeout path.
+  @visibleForTesting
+  Duration storeKeyTimeout = const Duration(seconds: 5);
 
   StoreKeyService get _storeKeys => storeKeys;
 
@@ -238,10 +306,12 @@ class BareChatBackend extends ChangeNotifier {
     _dbPath = dbPath;
     if (!_testMode) {
       _backend = RustSdkBackend();
+    } else if (_backend == null && _testBackend != null) {
+      _backend = _testBackend;
     }
     // An ephemeral (no dbPath) client has nothing on disk to protect, so
     // there is no key to resolve — tests rely on this path.
-    final storeKey = (dbPath != null && dbPath.isNotEmpty && !_testMode)
+    final storeKey = (dbPath != null && dbPath.isNotEmpty)
         ? await _resolveStoreKey(dbPath)
         : null;
     await _backend!.init(dbPath: dbPath, storeKey: storeKey);

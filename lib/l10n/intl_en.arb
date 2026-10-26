@@ -462,7 +462,7 @@
     },
     "backupVersionTooltip": "The current key backup version on the server",
     "backupViewKeyTooltip": "View your recovery key",
-    "backupWordCount": "{count} words",
+    "backupWordCount": "{count, plural, one {{count} word} other {{count} words}}",
     "@backupWordCount": {
         "placeholders": {
             "count": {
@@ -1132,17 +1132,17 @@
     "chatListSyncNowMenuItem": "Sync now",
     "chatListSyncedStatusAt": "Synced {relative} · {clock}",
     "@chatListSyncedStatusAt": {
-      "description": "The room list's one sync status line: when the last successful sync happened, relative and as a clock time. The room list used to print this in Dart (English 'Synced just now · 05:21' on every locale) next to a second, always-true static panel claiming rooms update live.",
-      "placeholders": {
-        "relative": {
-          "type": "String",
-          "example": "just now"
-        },
-        "clock": {
-          "type": "String",
-          "example": "05:21"
+        "description": "The room list's one sync status line: when the last successful sync happened, relative and as a clock time. The room list used to print this in Dart (English 'Synced just now · 05:21' on every locale) next to a second, always-true static panel claiming rooms update live.",
+        "placeholders": {
+            "relative": {
+                "type": "String",
+                "example": "just now"
+            },
+            "clock": {
+                "type": "String",
+                "example": "05:21"
+            }
         }
-      }
     },
     "chatListSyncingEllipsis": "Syncing...",
     "chatListSyncingTooltip": "Syncing",
@@ -1686,7 +1686,6 @@
     "chatViewMessageIdCopiedMessage": "Message ID copied",
     "chatViewMessageInfoTooltip": "When this message was sent and who has read it",
     "chatViewMessageLengthTooltip": "Message length",
-    "chatViewMessageOptionsTooltip": "Message options",
     "chatViewMessageRemovedLabel": "Message removed",
     "chatViewMessageReported": "Message reported",
     "chatViewMessageSent": "Message sent",
@@ -3952,14 +3951,11 @@
     "loginCheckInboxVerifyLink": "Check your inbox and click the verification link, then tap Register.",
     "loginChooseASessionFile": "Choose a session file",
     "loginChooseSessionFile": "Choose session file",
-    "loginCommonServersTooltip": "Common servers",
     "loginConfirmNewPasswordLabel": "Confirm new password",
-    "loginConnectionHttpsOnly": "Login is protected in transit only over https://.",
+    "loginConnectionHttpsOnly": "Connection is not encrypted — your login is sent in plaintext.",
     "loginCountryExampleHint": "US",
     "loginCountryLabel": "Country",
     "loginCreateAccountButton": "Create account",
-    "loginCustomHomeserverListDescription": "Point Quick servers at a JSON list of your organization's homeservers, e.g. [\"matrix.example.org\"]. Leave blank to use the built-in list.",
-    "loginCustomHomeserverListTitle": "Custom homeserver list",
     "loginDataStaysOnHomeserver": "Your data stays on your homeserver.",
     "loginDeviceIdOptionalLabel": "Device ID (optional)",
     "loginDismissErrorTooltip": "Dismiss error",
@@ -3982,18 +3978,14 @@
     "loginErrorUnknown": "Something went wrong. Check the address and try again.",
     "loginErrorUnreachable": "Could not reach the homeserver. Check the address and your connection.",
     "loginErrorWrongPassword": "Wrong password — please try again",
-    "loginExploreDefaultServerTooltip": "Explore with a default server",
     "loginFillAccessTokenFields": "Fill in homeserver, user ID and access token",
     "loginFillAllFields": "Fill all fields",
     "loginForgotPasswordStep0Description": "Enter your account email. Your homeserver will send a link to reset your password.",
     "loginForgotPasswordStep1Description": "Click the link in the email you were sent, then set a new password below.",
     "loginForgotPasswordTitle": "Forgot password?",
     "loginHomeserverExampleHint": "matrix.org",
-    "loginHomeserverExplanation": "A homeserver is the server that hosts your Matrix account (like an email provider). You can use any Matrix homeserver.",
     "loginHomeserverFieldLabel": "Homeserver",
     "loginHomeserverHostsAccount": "Your homeserver hosts your account — it's your Matrix server.",
-    "loginHomeserverListUrlLabel": "Homeserver list URL",
-    "loginHomeserverVerifiesLogin": "Your homeserver verifies your login.",
     "loginImportButton": "Import",
     "loginImportSessionFile": "Import session file",
     "loginKeepSessionTooltip": "Keep your session on this device",
@@ -4014,17 +4006,6 @@
     "loginPhoneNumberLabel": "Phone number",
     "loginPhoneSignupLabel": "Sign up with a phone number instead of a username",
     "loginPressEnterToSignIn": "Press Enter to sign in.",
-    "loginQuickServersLabel": "Quick servers",
-    "loginRecentServersCount": "{count} recent servers",
-    "@loginRecentServersCount": {
-        "placeholders": {
-            "count": {
-                "type": "int"
-            }
-        }
-    },
-    "loginRecentServersLabel": "Recent servers",
-    "loginRecentServersTooltip": "Homeservers you have signed in to before",
     "loginRegisterUnsupportedStage": "This homeserver needs more information to register than BareChat supports yet.",
     "loginRegistrationMayBeDisabled": "Registration may be disabled on some homeservers.",
     "loginRegistrationTokenLabel": "Registration token (if your server requires one)",
@@ -4035,7 +4016,6 @@
     "loginResendCode": "Resend code",
     "loginResendEmail": "Resend email",
     "loginRestoreSessionTooltip": "Restore a session exported from another device",
-    "loginReuseServerBefore": "Reuse a server you've used before.",
     "loginSendResetEmail": "Send reset email",
     "loginSendVerificationCode": "Send verification code",
     "loginServerAddressHint": "Server address is usually the domain, like matrix.org.",
@@ -4063,14 +4043,10 @@
     "loginStaySignedInKeepsSession": "Stay signed in keeps your session so you don't re-login.",
     "loginTagline": "Works with any Matrix account, signed in securely.",
     "loginTapServerToFill": "Tap a server to fill it.",
-    "loginTryMatrixOrg": "Try matrix.org to explore.",
-    "loginUseCustomHomeserverList": "Use a custom homeserver list",
-    "loginUseThisServerTooltip": "Use this server",
     "loginUserIdLabel": "User ID",
     "loginUsernameFieldLabel": "Username",
     "loginUsernameIsMatrixId": "Your username is your Matrix ID.",
     "loginUsernameNoSpaces": "Username can't contain spaces",
-    "loginUsingCustomHomeserverList": "Using a custom homeserver list",
     "loginVerificationCodeLabel": "Verification code",
     "loginVerificationNotCompleted": "Verification not completed.",
     "loginVerifiedHomeserver": "Verified: {homeserver}",
@@ -4085,7 +4061,6 @@
     "loginVerifyEmailButton": "Verify email",
     "loginVerifyingServer": "Verifying server…",
     "loginWelcomeTooltip": "Welcome to BareChat",
-    "loginWhatsHomeserverTitle": "What's a homeserver?",
     "loginWithMatrixId": "Login with Matrix-ID",
     "logout": "Logout",
     "@logout": {

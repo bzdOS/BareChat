@@ -134,8 +134,12 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     // send_text_message_checked делает перед постановкой в очередь).
     barechat_core::ensure_recipient_devices_fresh(&room).await;
     let content = RoomMessageEventContent::text_plain(body);
-    let sent = room.send(content).await.map_err(|e| e.to_string())?;
-    out(&serde_json::json!({"ok": true, "op": "send", "event_id": sent.response.event_id.to_string()}));
+    let val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
+    let result = barechat_core::send_text_message_checked(&room, val).await.map_err(|e| e.to_string())?;
+    match result {
+        barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send", "event_id": event_id})),
+        barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send", "queued": true, "local_id": txn_id})),
+    }
     Ok(())
 }
 
@@ -153,6 +157,14 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
 
 async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
+    let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // REQ-CHAT-065: a process that died mid-send left a durably queued
+    // request in the sqlite store. On this fresh login the client does not
+    // yet know about it, so re-enable + respawn the per-room send tasks
+    // now that sync has populated the room list, then give the queue a
+    // moment to retry over the (now restored) network before reading.
+    client.send_queue().respawn_tasks_for_rooms_with_unsent_requests().await;
+    tokio::time::sleep(Duration::from_secs(4)).await;
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
     let rid = RoomId::parse(room_id).map_err(|e| e.to_string())?;
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;

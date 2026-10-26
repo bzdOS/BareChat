@@ -952,6 +952,7 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                 Center(
                   child: TextButton.icon(
                     onPressed: _pickAvatar,
+                    style: TextButton.styleFrom(minimumSize: const Size(64, 48)),
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
                     label: Text(l10n.roomSettingsChangeAvatar),
                   ),

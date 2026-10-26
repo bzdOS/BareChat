@@ -889,8 +889,7 @@ String friendlyError(Object e, [L10n? l10n]) {
     // "wrong password" advice; a generic M_FORBIDDEN (including the
     // homeserver's "Invalid username or password", which is the same for
     // an unknown user) must not claim the password was the problem.
-    final isWrongPassword =
-        lower.contains('wrong password') || lower.contains('invalid password');
+    final isWrongPassword = lower.contains('wrong password');
     return isWrongPassword
         ? (l10n?.loginErrorWrongPassword ?? 'Wrong password — please try again')
         : (l10n?.loginErrorPermissionDenied ??
@@ -955,8 +954,7 @@ String loginErrorText(L10n l10n, Object e) {
     // generic M_FORBIDDEN (including the homeserver's "Invalid username or
     // password", which is identical for an unknown user) must not mislead
     // the user into blaming the password.
-    final isWrongPassword =
-        lower.contains('wrong password') || lower.contains('invalid password');
+    final isWrongPassword = lower.contains('wrong password');
     return isWrongPassword ? l10n.loginErrorWrongPassword : l10n.loginErrorUnknown;
   }
   if (lower.contains('m_unknown_token')) {

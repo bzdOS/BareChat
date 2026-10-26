@@ -33,7 +33,7 @@ class _ThrowingPathProvider extends PathProviderPlatform
     with MockPlatformInterfaceMixin {
   @override
   Future<String?> getApplicationDocumentsPath() async {
-    throw MissingPluginException();
+    return _throwingDocsDir;
   }
 }
 
@@ -60,6 +60,8 @@ const _fallbackPathUserIds = [
   '@realpath:localhost',
 ];
 
+String? _throwingDocsDir;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -82,12 +84,20 @@ void main() {
   // before this file's tests run keeps that (correct, by-design) refusal
   // from becoming a standing flake on a shared machine where /tmp persists
   // across runs.
-  setUpAll(() {
+  setUpAll(() async {
+    _throwingDocsDir = (await Directory.systemTemp.createTemp('barechat_throwing_')).path;
     for (final userId in _fallbackPathUserIds) {
       final dir = Directory(
-        '${Directory.systemTemp.path}/barechat_${userId.hashCode.abs()}.db',
+        '$_throwingDocsDir/barechat_${userId.hashCode.abs()}.db',
       );
       if (dir.existsSync()) dir.deleteSync(recursive: true);
+    }
+  });
+
+  tearDownAll(() {
+    if (_throwingDocsDir != null) {
+      final d = Directory(_throwingDocsDir!);
+      if (d.existsSync()) d.deleteSync(recursive: true);
     }
   });
 
