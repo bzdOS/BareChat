@@ -1595,8 +1595,8 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                    child: SizedBox(
+                      height: 48,
                       child: TextButton.icon(
                         onPressed: _editCustomField,
                         icon: const Icon(Icons.add),
