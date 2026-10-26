@@ -418,6 +418,11 @@ abstract class BCChatViewState extends State<BCChatView>
   StreamSubscription? _syncErrorSub;
   Timer? _offlineTimer;
   bool _syncOnline = false;
+  // True only after the first successful sync has landed. Gates the offline
+  // banner so a transient failure during the initial sync window is not
+  // reported as "connection lost" (which would flash "Sending disabled" on a
+  // healthy network).
+  bool _initialSyncDone = false;
   DateTime? _lastSyncAt;
   String? _lastSyncError;
   bool _joiningRoom = false;
@@ -1729,6 +1734,10 @@ class BCChatViewController extends BCChatViewState
     _backend.cancelRoomNotification(widget.roomId);
     _syncStatusSub = _backend.onSync.listen((_) => _markSyncOnline());
     _syncErrorSub = _backend.onSyncError.listen((err) {
+      // Ignore sync errors until the first successful sync has landed: a
+      // failure during the initial sync window is not a real loss of
+      // connection and must not flash the offline banner.
+      if (!_initialSyncDone) return;
       _offlineTimer?.cancel();
       if (mounted) {
         setState(() {
@@ -2060,6 +2069,7 @@ class BCChatViewController extends BCChatViewState
   void _markSyncOnline() {
     _offlineTimer?.cancel();
     _lastSyncAt = DateTime.now();
+    _initialSyncDone = true;
     _offlineTimer = Timer(const Duration(seconds: 45), () {
       if (mounted && _syncOnline) setState(() => _syncOnline = false);
     });
@@ -2336,13 +2346,14 @@ class BCChatViewController extends BCChatViewState
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Center(
         child: InkWell(
-          onTap: () => _scrollToEvent(event.id),
+          onTap: null,
           borderRadius: BorderRadius.circular(12),
           child: Tooltip(
             message: isToday
                 ? l10n.chatViewJumpFirstMessageTodayTooltip
                 : l10n.chatViewJumpFirstMessageOfDayTooltip(label),
             child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
               padding: EdgeInsets.symmetric(
                 horizontal: wide ? 12 : 10,
                 vertical: wide ? 4 : 3,
@@ -4936,7 +4947,7 @@ class BCChatViewController extends BCChatViewState
     // accepted no longer). Size the slot for what it actually holds; the
     // same arithmetic feeds the narrow-layout actions tray budget below.
     const roomHeaderLeadingWidth =
-        48 + 4 + 48 + 8.0;
+        48 + 4 + 48 + 8 + 48.0;
     // ux-finding: below this viewport width the room-header actions move
     // into a horizontally-scrollable tray (see the actions: site below).
     final roomHeaderNarrow = MediaQuery.sizeOf(context).width < 600;
@@ -4949,20 +4960,6 @@ class BCChatViewController extends BCChatViewState
     // layout can wrap the same list in a scrollable tray (actions: site
     // below) without duplicating it.
     final roomHeaderActions = <Widget>[
-      if (_isLeftRoom)
-        IconButton(
-          icon: _joiningRoom
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.login),
-          tooltip: _joiningRoom
-              ? l10n.chatViewJoiningEllipsis
-              : l10n.chatViewRejoinRoomTooltip,
-          onPressed: _joiningRoom ? null : _rejoinRoom,
-        ),
       // A2: selection mode is a TOOLBAR, not the room header with
       // extra buttons on it. Before this, entering selection left every
       // room action in place and stacked the selection actions on top —
@@ -5165,124 +5162,11 @@ class BCChatViewController extends BCChatViewState
             onPressed: _toggleMessageSearch,
           ),
         ),
-      if (!c.selectionMode)
-        Semantics(
-          button: true,
-          label: l10n.voiceCall,
-          tooltip: l10n.voiceCall,
-          excludeSemantics: true,
-          // REQ-PLAT-058: `excludeSemantics: true` above drops the
-          // descendant's OWN tap action along with its label, so without an
-          // explicit onTap this node is named and reachable but inert --
-          // worse than unnamed, and invisible to any check that only looks
-          // for missing names. Measured live: all nine of these controls
-          // reported actions=- in the semantics tree, and activating one
-          // by name failed with "exposes no tap/longPress action". The
-          // action below is the SAME closure the child runs, so the two
-          // cannot drift apart.
-          onTap: () => _confirmAndStartCall(video: false),
-          child: IconButton(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            icon: const Icon(Icons.phone),
-            tooltip: l10n.voiceCall,
-            onPressed: () {
-              _confirmAndStartCall(video: false);
-            },
-          ),
-        ),
-
       // A2: three controls left the bar. The refresh button: live sync
       // already does it, so the action is gone entirely. Copying your own
       // user ID was already an overflow item (`copy_user_id`), so the
       // header carried a second door to the same door — for a slot the
       // header does not have.
-      if (!c.selectionMode && _muted)
-        Semantics(
-          button: true,
-          label: l10n.chatViewMutedLabel,
-          excludeSemantics: true,
-          onTap: () {
-            AppState().setMuted(widget.roomId, false);
-            if (mounted) {
-              setState(() {});
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text(l10n.chatViewRoomUnmuted)));
-            }
-          },
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: () {
-                AppState().setMuted(widget.roomId, false);
-                if (mounted) {
-                  setState(() {});
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.chatViewRoomUnmuted)),
-                  );
-                }
-              },
-              child: ExcludeSemantics(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    l10n.chatViewMutedLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-
-      if (!c.selectionMode && AppState().unreadRooms.contains(widget.roomId))
-        Semantics(
-          button: true,
-          label: l10n.chatViewMarkedUnread,
-          excludeSemantics: true,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      l10n.chatViewMarkedUnread,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  InkWell(
-                    onTap: () {
-                      AppState().toggleUnread(widget.roomId);
-                      if (mounted) {
-                        setState(() {});
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(l10n.chatViewUnreadFlagCleared),
-                          ),
-                        );
-                      }
-                    },
-                    child: const Icon(Icons.close, size: 14),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
       if (!c.selectionMode)
         Semantics(
           button: true,
@@ -5306,9 +5190,25 @@ class BCChatViewController extends BCChatViewState
           onTap: () => _roomOptionsMenuKey.currentState?.showButtonMenu(),
           child: PopupMenuButton<String>(
             key: _roomOptionsMenuKey,
+            style: ButtonStyle(
+              minimumSize: WidgetStateProperty.all(const Size(48, 48)),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             tooltip: l10n.chatViewRoomOptionsTooltip,
             onSelected: (v) {
               switch (v) {
+                // Moved from the header row into the overflow menu
+                // (plan 512 p.4 regrouping).
+                case 'rejoin_room':
+                  if (!_joiningRoom) _rejoinRoom();
+                case 'voice_call':
+                  _confirmAndStartCall(video: false);
+                case 'unmute':
+                  AppState().setMuted(widget.roomId, false);
+                  if (mounted) setState(() {});
+                case 'clear_unread':
+                  AppState().toggleUnread(widget.roomId);
+                  if (mounted) setState(() {});
                 // A2: these four used to be their own buttons in the header.
                 // The audit measured a header with more icons than the row
                 // could hold, and each of them was reachable from exactly one
@@ -5686,6 +5586,43 @@ class BCChatViewController extends BCChatViewState
                   title: Text(l10n.chatViewLeaveRoomTitle),
                 ),
               ),
+              if (_isLeftRoom)
+                PopupMenuItem(
+                  value: 'rejoin_room',
+                  child: ListTile(
+                    leading: _joiningRoom
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.login),
+                    title: Text(l10n.chatViewRejoinRoomTooltip),
+                  ),
+                ),
+              PopupMenuItem(
+                value: 'voice_call',
+                child: ListTile(
+                  leading: const Icon(Icons.phone),
+                  title: Text(l10n.voiceCall),
+                ),
+              ),
+              if (_muted)
+                PopupMenuItem(
+                  value: 'unmute',
+                  child: ListTile(
+                    leading: const Icon(Icons.notifications),
+                    title: Text(l10n.chatViewRoomUnmuted),
+                  ),
+                ),
+              if (AppState().unreadRooms.contains(widget.roomId))
+                PopupMenuItem(
+                  value: 'clear_unread',
+                  child: ListTile(
+                    leading: const Icon(Icons.mark_chat_read),
+                    title: Text(l10n.chatViewMarkedUnread),
+                  ),
+                ),
               PopupMenuItem(
                 value: 'toggle_favourite',
                 child: ListTile(
@@ -6460,45 +6397,6 @@ class BCChatViewController extends BCChatViewState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Room name — tap for settings, long-press to copy room ID.
-                          Semantics(
-                            button: true,
-                            label: l10n.chatViewRoomSettingsLabel(
-                              c.roomName ?? widget.roomId,
-                            ),
-                            child: Material(
-                              type: MaterialType.transparency,
-                              child: InkWell(
-                                onTap: () => context.push(
-                                  '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
-                                ),
-                                onLongPress: () {
-                                  Clipboard.setData(
-                                    ClipboardData(text: widget.roomId),
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(l10n.chatViewRoomIdCopied),
-                                    ),
-                                  );
-                                },
-                                // Ensure the tap target meets 48dp minimum height.
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  child: ExcludeSemantics(
-                                    child: Text(
-                                      c.roomName ?? widget.roomId,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                           // One subtitle line: member count, message count, unread, encryption.
                           Text(
                             _subtitleSuffix,
@@ -6800,7 +6698,7 @@ class BCChatViewController extends BCChatViewState
             // controls (back, room avatar) ≈ 84dp at the default chatAvatarSize.
             leadingWidth: roomHeaderLeadingWidth,
             leading: Row(
-              mainAxisSize: MainAxisSize.min,
+              mainAxisSize: MainAxisSize.max,
               children: [
                 Semantics(
                   button: true,
@@ -6818,10 +6716,14 @@ class BCChatViewController extends BCChatViewState
                   // "exposes no tap/longPress action". The action below is the SAME
                   // call the child runs, so the two cannot drift apart.
                   onTap: () => context.go('/bc/rooms'),
-                  child: IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    tooltip: l10n.chatViewShortcutBackToRooms,
-                    onPressed: () => context.go('/bc/rooms'),
+                  child: SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      tooltip: l10n.chatViewShortcutBackToRooms,
+                      onPressed: () => context.go('/bc/rooms'),
+                    ),
                   ),
                 ),
                 Tooltip(
@@ -6862,6 +6764,35 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
+                  ),
+                ),
+                // Move room name into the leading row (next to avatar).
+                Flexible(
+                  child: Semantics(
+                    button: true,
+                    label: l10n.chatViewRoomSettingsLabel(
+                      c.roomName ?? widget.roomId,
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: () => context.push(
+                          '/bc/rooms/${Uri.encodeComponent(widget.roomId)}/settings',
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 0),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            child: Text(
+                              c.roomName ?? widget.roomId,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -7024,16 +6955,20 @@ class BCChatViewController extends BCChatViewState
                           ),
                         ),
                       if (!c.isEncrypted && !_unencryptedBannerDismissed)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                          child: Tooltip(
-                            message: l10n.chatViewUnencryptedBannerText,
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              ),
+                        Semantics(
+                          container: true,
+                          explicitChildNodes: true,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                            child: Tooltip(
+                              message: l10n.chatViewUnencryptedBannerText,
+                              child: Container(
+                                width: double.infinity,
+                                constraints: const BoxConstraints(minHeight: 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 12,
+                                ),
                               decoration: BoxDecoration(
                                 // REQ-THEME-037 (desktop audit): this banner's background
                                 // was half transparent, so the timeline scrolling
@@ -7063,7 +6998,9 @@ class BCChatViewController extends BCChatViewState
                                       ),
                                     ),
                                   ),
-                                  InkWell(
+                                  Semantics(
+                                    label: l10n.chatViewGotIt,
+                                    button: true,
                                     onTap: () {
                                       AppState().setBool(
                                         'dismiss_unencrypted_${widget.roomId}',
@@ -7082,27 +7019,46 @@ class BCChatViewController extends BCChatViewState
                                         );
                                       }
                                     },
-                                    borderRadius: BorderRadius.circular(8),
-                                    // The dismiss button measured 32dp tall (48px at
-                                    // DPR 1.5) where Material requires 48dp — the
-                                    // banner row's own height. Same remedy as the
-                                    // room name/topic lines: force the minimum.
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        minWidth: 48,
-                                        minHeight: 48,
-                                      ),
-                                      child: Center(
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                          ),
-                                          child: Text(
-                                            l10n.chatViewGotIt,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: theme.colorScheme.primary,
+                                    excludeSemantics: true,
+                                    child: InkWell(
+                                      onTap: () {
+                                        AppState().setBool(
+                                          'dismiss_unencrypted_${widget.roomId}',
+                                          true,
+                                        );
+                                        if (mounted) {
+                                          setState(() {});
+                                          ScaffoldMessenger.of(
+                                            context,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                l10n.chatViewUnencryptedWarningDismissed,
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: 48,
+                                          minHeight: 48,
+                                        ),
+                                        child: Center(
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                            ),
+                                            child: ExcludeSemantics(
+                                              child: Text(
+                                                l10n.chatViewGotIt,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: theme.colorScheme.primary,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -7114,6 +7070,7 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
+            ),
                       // REQ-THEME-037: the gap that makes "content starts below the
                       // banner" true regardless of where the timeline happens to be
                       // scrolled. Six pixels of nothing, no other layout effect.
@@ -8046,31 +8003,46 @@ class BCChatViewController extends BCChatViewState
                                 left: 0,
                                 right: 0,
                                 child: Center(
-                                  child: Material(
+                                  child: Semantics(
+                                    label: _scrollLabel,
+                                    button: true,
+                                    onTap: _jumpToLatest,
+                                    child: Material(
                                     color: theme.colorScheme.inverseSurface,
                                     borderRadius: BorderRadius.circular(14),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(14),
-                                      onTap: _jumpToLatest,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        child: Tooltip(
-                                          message: l10n
-                                              .chatViewUnreadMessagesBelowTooltip,
-                                          child: Text(
-                                            _scrollLabel,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: theme
-                                                  .colorScheme
-                                                  .onInverseSurface,
-                                              fontWeight: FontWeight.w600,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 48,
+                                        minWidth: 48,
+                                      ),
+                                      child: ExcludeSemantics(
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(14),
+                                          onTap: _jumpToLatest,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 6,
+                                            ),
+                                            child: Tooltip(
+                                              message: l10n
+                                                  .chatViewUnreadMessagesBelowTooltip,
+                                              child: ExcludeSemantics(
+                                                child: Text(
+                                                  _scrollLabel,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onInverseSurface,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
+                                      ),
                                       ),
                                     ),
                                   ),
@@ -8293,8 +8265,8 @@ class BCChatViewController extends BCChatViewState
                             horizontal: 16,
                             vertical: 2,
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -8309,17 +8281,24 @@ class BCChatViewController extends BCChatViewState
                                       fontStyle: FontStyle.italic,
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    l10n.chatViewEnterToSendHint,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontStyle: FontStyle.italic,
+                                  if (defaultTargetPlatform != TargetPlatform.android &&
+                                      defaultTargetPlatform != TargetPlatform.iOS) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      l10n.chatViewEnterToSendHint,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                        fontStyle: FontStyle.italic,
+                                      ),
                                     ),
-                                  ),
+                                  ],
                                 ],
                               ),
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -8391,7 +8370,9 @@ class BCChatViewController extends BCChatViewState
                               ),
                             ],
                           ),
-                        )
+                        ],
+                      ),
+                    )
                       else if (!c.selectionMode && !c.searchMode)
                         Column(
                           mainAxisSize: MainAxisSize.min,
@@ -8560,7 +8541,7 @@ class BCChatViewController extends BCChatViewState
                       // over the bottom of the message list, so without a
                       // substrate it renders directly over message bubbles.
                       // The Material below gives it a solid backdrop.
-                      if (!_syncOnline && !_ctrl.loading && _lastSyncAt != null)
+                      if (!_syncOnline && !_ctrl.loading && _initialSyncDone)
                         // REQ-THEME-040: sync status flips between this and the
                         // "synced" line below without the user re-requesting it.
                         Padding(

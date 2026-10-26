@@ -54,6 +54,18 @@ cd "$repo_root"
 export PATH="$FLUTTER_ROOT:$PATH"
 : "${ANDROID_HOME:?ANDROID_HOME is not set — point it at an SDK with an ndk/ directory}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
+# webcrypto native assets are built with CMake, whose cache keys on the source
+# path. The host keeps the pub cache under /home/agent/.pub-cache, so pin it
+# here to keep the recipe reproducible without a manual env.
+export PUB_CACHE="${PUB_CACHE:-/home/agent/.pub-cache}"
+# Regenerate package_config so webcrypto resolves under PUB_CACHE, then drop
+# any stale CMake build cache that disagrees with it.
+flutter pub get >/dev/null
+rm -rf .dart_tool/hooks_runner/shared/webcrypto/build
+# Stamp the APK with the base commit unless the caller overrides it, so
+# ui_snapshot.py / devctl build-id can tie a capture to a specific build.
+: "${BARECHAT_BUILD_ID:=$(git rev-parse --short HEAD)}"
+export BARECHAT_BUILD_ID
 
 hooks_root=".dart_tool/hooks_runner/shared/webcrypto/build"
 
@@ -102,5 +114,35 @@ log "building capture APK (this takes tens of minutes; heartbeat below)"
 heartbeat_pid=$!
 trap 'kill "$heartbeat_pid" 2>/dev/null || true' EXIT
 
-flutter build apk --debug -Pbarechat.screenCapture=true
+flutter build apk --debug -Pbarechat.screenCapture=true -Pbarechat.devOverlay=false --dart-define=BARECHAT_BUILD_ID="$BARECHAT_BUILD_ID"
 log "build finished"
+
+# Deliver the bundle to the artifact store and (if configured) to the remote.
+# Mirrors the `deliver` step in tool/linux/build.sh so android bundles land on
+# the remote target the same way linux bundles do.
+deliver_android() {
+  local apk="build/app/outputs/flutter-apk/app-debug.apk"
+  local sha short
+  sha="$(git rev-parse HEAD)"
+  short="$(git rev-parse --short HEAD)"
+  local store="${BARECHAT_BUNDLE_STORE:-}"
+  if [ -z "$store" ]; then
+    log "deliver: BARECHAT_BUNDLE_STORE not set -- skipping the artifact-store delivery (set it to deliver every build)"
+    return 0
+  fi
+  local dest="$store/android-$short"
+  mkdir -p "$dest"
+  cp "$apk" "$dest/app-debug.apk"
+  printf 'barechat android capture bundle\ncommit: %s\nshort: %s\nbuilt: %s\nbuild: bash scripts/build-android-capture-apk.sh\nbuild_result: RC=0\nartifact: app-debug.apk\nbytes: %s\nsha256: %s\n' \
+    "$sha" "$short" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    "$(stat -c%s "$dest/app-debug.apk")" \
+    "$(sha256sum "$dest/app-debug.apk" | cut -d' ' -f1)" \
+    > "$dest/BASE.txt"
+  log "delivered $apk -> $dest"
+  local remote="${BARECHAT_BUNDLE_REMOTE:-}"
+  if [ -n "$remote" ]; then
+    rsync -a --delete "$dest/" "$remote/android-$short/"
+    log "delivered $dest -> $remote/android-$short"
+  fi
+}
+deliver_android

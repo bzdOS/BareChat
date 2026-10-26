@@ -233,6 +233,18 @@ void main() {
             );
             expect(n.rect.width, greaterThanOrEqualTo(minTap));
             expect(n.rect.height, greaterThanOrEqualTo(minTap));
+             // Guard: the Semantics node must carry the FAB's own
+             // rect, not the whole screen (Flutter->Android bridge bug).
+             expect(
+               n.rect.width,
+               lessThan(tester.view.physicalSize.width),
+               reason: 'semantics node must not span the whole screen',
+             );
+             expect(
+               n.rect.height,
+               lessThan(tester.view.physicalSize.height),
+               reason: 'semantics node must not span the whole screen',
+             );
           }
 
           // node 328: the unlabeled actionable inner node must be gone

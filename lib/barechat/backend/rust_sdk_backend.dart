@@ -986,13 +986,7 @@ class RustSdkBackend implements MatrixBackend {
     final raw = await _ownProfileFieldOffIsolate(_kOwnProfileDisplayName, _handle);
     final name = raw[0];
     final err = _ownProfileError('getOwnDisplayName', raw[1]);
-    // A missing display name is a normal "no name set" outcome, not a fetch
-    // failure: the server answers 404 M_NOT_FOUND even though the account and
-    // endpoint exist. Treat that case (and an empty result with no detail) as
-    // success with an empty name; report M_UNRECOGNIZED / any other status
-    // (including failures on a homeserver without the endpoint) as a
-    // genuine error so REQ-MISC-030's indicator stays real.
-    if (name.isEmpty && err.contains('M_NOT_FOUND')) return name;
+    // An empty result only means "no name set" — throw only if Rust recorded a real error.
     if (name.isEmpty && err != 'getOwnDisplayName failed') throw Exception(err);
     return name;
   }

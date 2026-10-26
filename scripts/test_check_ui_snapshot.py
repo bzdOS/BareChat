@@ -64,7 +64,7 @@ SNAPSHOTS = REPO / 'ui-snapshots'
 # device and carry the same findings as their android counterparts.
 # Update only together with a re-capture that changes what the ledger counts,
 # and never to make a rule go quiet.
-RECORDED_FINDINGS = 44
+RECORDED_FINDINGS = 18
 
 sys.path.insert(0, str(HERE))
 import check_ui_snapshot as gate  # noqa: E402

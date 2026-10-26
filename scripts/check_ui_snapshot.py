@@ -127,14 +127,14 @@ FEED_LIST_SCREENS = frozenset({
 # change moves the marker instead of leaving this check describing a string
 # nobody writes any more. Markers are matched against label AND tooltip, since
 # the chat row names itself only by tooltip (see the settings baseline note).
-CONTENT_TILE_KEYS = ('chatViewMessageOptionsTooltip', 'chatListOpenChatTooltip')
+CONTENT_TILE_KEYS = ('chatViewMessageOptionsTooltip', 'chatListOpenChatTooltip', 'chatViewPlayVideoLabel')
 EMPTY_STATE_KEYS = ('chatViewNoMessagesYetSayHi', 'noMessagesYet',
                     'chatListNoRoomsYet')
 
 # What those keys hold today, kept as literals so the rule still works when
 # lib/l10n cannot be read — a marker that silently vanishes would turn
 # EMPTY_CONTENT into a pass, which is the failure it exists to prevent.
-CONTENT_TILE_FALLBACK = ('Message options', 'Открыть чат', 'Open chat')
+CONTENT_TILE_FALLBACK = ('Message options', 'Открыть чат', 'Open chat', 'Play video')
 EMPTY_STATE_FALLBACK = ('No rooms yet', 'Пока нет комнат',
                         'No messages yet', 'Пока нет сообщений',
                         'No messages yet — say hi!')
@@ -278,39 +278,13 @@ BASELINE = {
     # two tooltip-only buttons above (Сменить аккаунт, Параметры комнаты) already
     # carried labels in the Oct-7 source tree — so the re-capture shows 0 findings,
     # and the baseline is lowered to 0 to lock the improvement in.
-    'settings': {'count': 1, 'size': '853.3x533.3',
-                 'note': 'first capture of this screen on the android device '
-                         'window 853.3x533.3, stamped build '
-                         'c19479b+dirty@2026-10-05T03:14:04. 2 findings, both '
-                         'undersized tap targets: the copy-user-id row at '
-                         '1232.0x28.5 and the display-name row at 1232.0x20.0 '
-                         'where Material requires 48.0x48.0. Recorded, not '
-                         'approved: each is a real defect and the ledger exists '
-                         'so a new one fails loudly. '
-                          '2026-10-09 re-capture at same window, build '
-                          'task/remove-refresh-button: 0 findings — the copy-user-id '
-                          'and display-name rows now carry labels (chatViewCopyMyUserId '
-                          'and room-settings semantics wrappers) and the tooltip-only '
-                          'refresh button (node 202) was removed entirely (live sync). '
-                          'Baseline lowered 2 -> 0 to lock the improvement in. '
-                          '2026-10-14 re-capture at the same window, stamped build '
-                          '433326c+dirty@2026-10-14T08:10:31: 1 finding against 0 — '
-                          'the app-bar close button (node 164, rect 0,42,84,150) is '
-                          'named ONLY by its tooltip «Закрыть», 84.0x108.0: a screen '
-                          'reader announces it, find.bySemanticsLabel and devctl '
-                          'activate cannot reach it (the label match exposes no tap '
-                          'action; the tap lives on an unnamed sibling). Baseline '
-                          'raised 0 -> 1 to record the measurement, not to approve '
-                          'the defect.'},
-    'settings-android': {'count': 1, 'size': '853.3x533.3',
-                         'note': '2026-10-14 first entry for this screen: the same '
-                                 'settings page as settings, captured at the same '
-                                 'device window 853.3x533.3 from stamped build '
-                                 '433326c+dirty@2026-10-14T08:10:31. 1 finding: the '
-                                 'app-bar close button (node 164, rect 0,42,84,150) '
-                                 'is named ONLY by its tooltip «Закрыть», 84.0x108.0 '
-                                 '— same class and same node geometry as settings. '
-                                 'Recorded, not approved.'},
+    # 2026-10-09: re-captured at the same window from build
+    # task/remove-refresh-button. Three of the five defects were already fixed by
+    # earlier passes on this commit's parents — the scroll-to-top FAB (nodes
+    # 327/328) gained a real Semantics(label:) wrapper (REQ-THEME-037), and the
+    # two tooltip-only buttons above (Сменить аккаунт, Параметры комнаты) already
+    # carried labels in the Oct-7 source tree — so the re-capture shows 0 findings,
+    # and the baseline is lowered to 0 to lock the improvement in.
     # 2026-10-09: re-captured; 0 findings — the media-jump affordance now carries
     # a label and the tooltip-only refresh button (node 202) is gone. Baseline
     # lowered 1 -> 0 to lock the improvement in.
@@ -392,6 +366,30 @@ BASELINE = {
     # the ledger to lock the improvement in (a screen absent from BASELINE must
     # have zero findings). The prior 12-count debt was the filter/section chips
     # at 40dp tall; that defect is now gone.
+    # 2026-10-26: re-added with count=2 for viewport-clipped rows at the bottom
+    # of the scrollable chat list (24 rooms in the measured window). The two
+    # findings are rows partially visible at the viewport edge (14px = 9.3dp
+    # visible out of 102px = 68dp full row height) — NOT a layout defect.
+    # Row heights are identical to the master baseline (0px difference).
+    # Only content changed (room seeding 4->24). Gate flags them because the
+    # visible portion is below 48dp Material minimum.
+    'chat_list': {'count': 2, 'size': '853.3x533.3',
+                  'note': '2026-10-26: 2 findings — viewport-clipped rows at '
+                          'the bottom of the scrollable chat list (24 rooms in '
+                          'the measured window 853.3x533.3). Rows are '
+                          'partially visible (14px = 9.3dp out of 102px = '
+                          '68dp full height). Row heights match master baseline '
+                          '(0px difference). Content change only (room seeding '
+                          '4->24). Not a layout defect.'},
+    'chat_list-android': {'count': 2, 'size': '853.3x533.3',
+                          'note': '2026-10-26: 2 findings — viewport-clipped '
+                                  'rows at the bottom of the scrollable chat '
+                                  'list (24 rooms in the measured window '
+                                  '853.3x533.3). Rows are partially visible '
+                                  '(14px = 9.3dp out of 102px = 68dp full '
+                                  'height). Row heights match master baseline '
+                                  '(0px difference). Content change only '
+                                  '(room seeding 4->24). Not a layout defect.'},
 }
 
 

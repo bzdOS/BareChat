@@ -1,17 +1,11 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="login-android" buildId="423ba3c@2026-10-24T23:42:23" capturedAt="2026-10-24T23:48:34" nodeCount="11" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
-  <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="33" depth="2" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button">
-      <node id="34" depth="3" rect="1193.0,713.0,1265.0,785.0" w="72.0" h="72.0" label="Open testing tools" actions="tap,focus" flags="button" />
-    </node>
-  </node>
+<screen name="login-android" buildId="9465295d" capturedAt="2026-10-26T19:57:57" nodeCount="7" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
   <node id="9" depth="3" rect="340.0,153.0,394.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
   <node id="10" depth="3" rect="412.0,150.0,608.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
   <node id="11" depth="3" rect="340.0,210.0,513.8,240.0" w="173.8" h="30.0" label="Войти в BareChat" />
   <node id="12" depth="3" rect="340.0,240.0,940.0,401.0" w="600.0" h="161.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
     <node id="13" depth="4" rect="340.0,240.0,940.0,312.0" w="600.0" h="72.0" label="Домашний сервер" value="https://matrix-client.matrix.org" tooltip="Адрес вашего сервера Matrix" actions="tap,moveCursorBackwardByCharacter,setSelection,moveCursorBackwardByWord,setText,focus" flags="textField" />
-    <node id="14" depth="4" rect="340.0,315.0,561.0,387.0" w="221.0" h="72.0" label="Быстрые серверы" actions="tap,focus" flags="button" />
-    <node id="15" depth="4" rect="340.0,399.0,940.0,401.0" w="600.0" h="2.0" label="Имя пользователя" tooltip="Ваш Matrix ID, например @alice:server" actions="tap,focus" flags="textField" />
+    <node id="14" depth="4" rect="340.0,327.0,940.0,399.0" w="600.0" h="72.0" label="Имя пользователя" actions="tap,focus" flags="textField" />
   </node>
-  <node id="32" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
+  <node id="30" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
 </screen>

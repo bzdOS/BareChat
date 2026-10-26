@@ -87,7 +87,7 @@ SERVER_MASK = 'http://server.invalid'
 # Key = screen name prefix (login, chat_list, chat_view, timeline, settings).
 # Value = list of label/tooltip substrings that MUST appear on that screen.
 SCREEN_MARKERS = {
-    'login': ['Имя пользователя', 'Пароль', 'Username', 'Password'],
+    'login': ['Имя пользователя', 'Пароль', 'Username', 'Password', 'Войти в BareChat', 'Домашний сервер'],
     'chat_list': ['Поиск чатов', 'Синхронизировано', 'Все', 'Непрочитанные'],
     'chat_view': ['Понятно', 'Message options', 'Назад к комнатам', 'Сообщение...'],
     'timeline': ['Понятно', 'Message options', 'Назад к комнатам', 'Сообщение...'],

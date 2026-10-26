@@ -1593,6 +1593,15 @@ class BCChatListController extends BCChatListState
                       });
                 },
               ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: Text(l10n.logout),
+              onTap: () {
+                Navigator.pop(ctx);
+                _logout();
+              },
+            ),
           ],
         ),
       ),
@@ -2115,6 +2124,7 @@ class BCChatListController extends BCChatListState
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: _createDm,
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
               child: Text(L10n.of(context).chatListStartDirectChatButton),
             ),
           ],
@@ -2247,6 +2257,12 @@ class BCChatListController extends BCChatListState
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
+        if (event.logicalKey == LogicalKeyboardKey.enter &&
+            event is KeyDownEvent &&
+            _filteredRooms.isNotEmpty) {
+          onChatTap(_filteredRooms.first);
+          return KeyEventResult.handled;
+        }
         if (event.logicalKey == LogicalKeyboardKey.escape &&
             event is KeyDownEvent) {
           if (_searchQuery.isNotEmpty) {
@@ -2426,16 +2442,19 @@ class BCChatListController extends BCChatListState
             // first and measurably does NOT work on this widget: the
             // IconButton's node is a boundary, so the merge leaves two nodes
             // and the label lands on the one with no action.
-            Semantics(
-              button: true,
-              label: l10n.chatListSwitchAccountTooltip,
-              tooltip: l10n.chatListSwitchAccountTooltip,
-              excludeSemantics: true,
-              onTap: () => unawaited(_switchAccount()),
-              child: IconButton(
-                icon: const Icon(Icons.swap_horiz),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Semantics(
+                button: true,
+                label: l10n.chatListSwitchAccountTooltip,
                 tooltip: l10n.chatListSwitchAccountTooltip,
-                onPressed: _switchAccount,
+                excludeSemantics: true,
+                onTap: () => unawaited(_switchAccount()),
+                child: IconButton(
+                  icon: const Icon(Icons.swap_horiz),
+                  tooltip: l10n.chatListSwitchAccountTooltip,
+                  onPressed: _switchAccount,
+                ),
               ),
             ),
             if (_inviteCount > 0)
@@ -2449,8 +2468,10 @@ class BCChatListController extends BCChatListState
                   _filter = BCChatFilter.invites;
                 }),
               ),
-            PopupMenuButton<String>(
-              key: const ValueKey('chatlist_popup_room_options'),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: PopupMenuButton<String>(
+                key: const ValueKey('chatlist_popup_room_options'),
               tooltip: l10n.chatViewRoomOptionsTooltip,
               // REQ-THEME-037: the label goes INSIDE the button, on the icon it
               // already draws. Wrapping the whole PopupMenuButton instead gives the
@@ -2570,6 +2591,7 @@ class BCChatListController extends BCChatListState
                   ),
                 ),
               ],
+            ),
             ),
           ],
         ),
@@ -2852,16 +2874,13 @@ class BCChatListController extends BCChatListState
                 ),
         ),
         floatingActionButton: _showScrollTop
-            // REQ-THEME-037: the FAB was announced only through its tooltip
-            // (NAMED ONLY BY TOOLTIP, plus an unlabeled inner actionable in
-            // settings/timeline captures) -- same shape as the switch-account
-            // button: the name goes on this control's OWN node,
-            // `excludeSemantics: true` drops the FAB's nodes, and this wrapper
-            // is the only node -- named, and carrying the tap action itself.
-            ? Semantics(
+            ? ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Semantics(
                 button: true,
                 label: l10n.chatListScrollToTopTooltip,
                 tooltip: l10n.chatListScrollToTopTooltip,
+                container: true,
                 excludeSemantics: true,
                 onTap: () => scrollController.animateTo(
                   0,
@@ -2877,6 +2896,7 @@ class BCChatListController extends BCChatListState
                   ),
                   child: const Icon(Icons.keyboard_arrow_up),
                 ),
+              ),
               )
             : null,
       ),
