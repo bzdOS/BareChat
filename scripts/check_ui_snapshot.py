@@ -150,6 +150,13 @@ ARB_LOCALES = (os.path.join(ROOT, 'lib/l10n/intl_en.arb'),
 # whenever the widget tree changes, so an id-keyed exemption silently stops
 # applying and starts exempting some unrelated node instead.
 ALLOWED: dict = {
+    # 2026-10-26 (ratchet-846): settings info block (Сессия/Сервер/Статус/
+    # Синхронизация/Отображаемое имя) is a status panel, not restating copy.
+    # Five consecutive 17-21dp text lines trip HINT_RUN=4 but each line carries
+    # distinct facts (session, server URL, sync status, sync policy, display name).
+    'settings:hintrun:88':
+        'ratchet-846: settings status panel — distinct facts per line, not '
+        'restating copy; HINT_RUN false positive on a 5-line info block',
     # 2026-10-12 (head ALLOWED verdicts, head ALLOWED 2026-10-12): node 298 is the display
     # name textField (flags=textField) — an editable single-line input, not a
     # button; enforcing 48dp height on a text field breaks the input layout.
