@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="login" buildId="8d2e8f3f@2026-10-26T20:18:28" capturedAt="2026-10-26T20:47:13" nodeCount="21" windowW="1280.0" windowH="720.0" devicePixelRatio="1.0">
-  <node id="7" depth="1" rect="0.0,0.0,1280.0,720.0" w="1280.0" h="720.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="30" depth="2" rect="1222.0,662.0,1270.0,710.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
-      <node id="31" depth="3" rect="1222.0,662.0,1270.0,710.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
+<screen name="login" buildId="745cca30+dirty@2026-10-27T17:32:51" capturedAt="2026-10-27T17:33:32" nodeCount="21" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
+    <node id="30" depth="2" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
+      <node id="31" depth="3" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
     </node>
   </node>
   <node id="10" depth="4" rect="190.0,100.0,574.9,116.0" w="384.9" h="16.0" label="Encrypted connection by default — your login is protected in transit." />
@@ -12,7 +12,7 @@
   <node id="14" depth="4" rect="700.7,236.0,1090.0,284.0" w="389.3" h="48.0" label="Username" actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField" />
   <node id="15" depth="4" rect="700.7,296.0,1090.0,352.0" w="389.3" h="56.0" tooltip="Your password is only sent to your homeserver">
     <node id="16" depth="5" rect="700.7,296.0,1090.0,352.0" w="389.3" h="56.0" label="Password" actions="tap,setText" flags="textField" />
-    <node id="17" depth="5" rect="1046.0,304.0,1086.0,344.0" w="40.0" h="40.0" label="Show/hide password" tooltip="Show/hide password" actions="tap,focus" flags="button" />
+    <node id="17" depth="5" rect="1038.0,300.0,1086.0,348.0" w="48.0" h="48.0" label="Show/hide password" tooltip="Show/hide password" actions="tap,focus" flags="button" />
   </node>
   <node id="18" depth="4" rect="700.7,376.0,1090.0,424.0" w="389.3" h="48.0" tooltip="Sign in to your account" tooltipOnly="true" actions="focus">
     <node id="19" depth="5" rect="700.7,376.0,1090.0,424.0" w="389.3" h="48.0" label="Sign in" actions="tap,focus" flags="button" />
