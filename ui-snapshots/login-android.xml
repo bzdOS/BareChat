@@ -1,11 +1,18 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="login-android" buildId="5508dbae" capturedAt="2026-10-27T00:09:07" nodeCount="7" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
-  <node id="244" depth="3" rect="340.0,153.0,394.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
-  <node id="245" depth="3" rect="412.0,150.0,608.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
-  <node id="246" depth="3" rect="340.0,210.0,513.8,240.0" w="173.8" h="30.0" label="Войти в BareChat" />
-  <node id="247" depth="3" rect="340.0,240.0,940.0,401.0" w="600.0" h="161.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
-    <node id="248" depth="4" rect="340.0,240.0,940.0,312.0" w="600.0" h="72.0" label="Домашний сервер" value="https://matrix-client.matrix.org" tooltip="Адрес вашего сервера Matrix" actions="tap,moveCursorBackwardByCharacter,setSelection,moveCursorBackwardByWord,setText,focus" flags="textField" />
-    <node id="249" depth="4" rect="340.0,327.0,940.0,399.0" w="600.0" h="72.0" label="Имя пользователя" actions="tap,focus" flags="textField" />
+<screen name="login-android" buildId="745cca30" capturedAt="2026-10-27T18:00:31" nodeCount="11" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="221" depth="3" rect="340.0,153.0,394.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
+  <node id="222" depth="3" rect="412.0,150.0,608.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
+  <node id="223" depth="3" rect="340.0,210.0,513.8,240.0" w="173.8" h="30.0" label="Войти в BareChat" />
+  <node id="224" depth="3" rect="340.0,240.0,940.0,401.0" w="600.0" h="161.0" unlabeledActionable="true" actions="scrollUp,scrollDown,scrollToOffset">
+    <node id="232" depth="4" rect="340.0,240.0,940.0,264.6" w="600.0" h="24.6" tooltip="Сохранить сессию на этом устройстве">
+      <node id="233" depth="5" rect="340.0,240.0,940.0,264.6" w="600.0" h="24.6" label="Оставаться в системе&#10;Оставаться в системе" actions="tap,focus">
+        <node id="234" depth="6" rect="340.0,240.0,412.0,264.6" w="72.0" h="24.6" label="Оставаться в системе" actions="tap,focus" />
+      </node>
+    </node>
+    <node id="235" depth="4" rect="340.0,273.6,940.0,321.6" w="600.0" h="48.0" label="Шифрованное соединение по умолчанию — данные для входа защищены при передаче." />
+    <node id="236" depth="4" rect="340.0,333.6,541.1,401.0" w="201.1" h="67.4" tooltip="Помощь по сбросу пароля">
+      <node id="237" depth="5" rect="340.0,333.6,541.1,401.0" w="201.1" h="67.4" label="Забыли пароль?" actions="tap,focus" flags="button" />
+    </node>
   </node>
-  <node id="265" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
+  <node id="242" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
 </screen>

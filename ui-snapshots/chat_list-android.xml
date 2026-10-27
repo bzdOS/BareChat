@@ -1,10 +1,10 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="chat_list-android" buildId="5508dbae" capturedAt="2026-10-27T00:04:18" nodeCount="37" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+<screen name="chat_list-android" buildId="745cca30" capturedAt="2026-10-27T17:40:26" nodeCount="37" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
   <node id="9" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" unlabeledActionable="true" actions="focus" />
   <node id="49" depth="5" rect="40.0,150.0,1240.0,728.0" w="1200.0" h="578.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
     <node id="18" depth="6" rect="40.0,510.0,1240.0,547.5" w="1200.0" h="37.5" label="Новая активность" tooltip="Непрочитанные сообщения" />
     <node id="19" depth="6" rect="40.0,547.5,1240.0,649.5" w="1200.0" h="102.0" label="bcu2_883" tooltip="Открыть чат" actions="tap,longPress" flags="button">
-      <node id="20" depth="7" rect="40.0,547.5,1240.0,649.5" w="1200.0" h="102.0" label="17:02&#10;bcu2_883: unread badge test 2" tooltip="Открыть чат" actions="tap,focus" />
+      <node id="20" depth="7" rect="40.0,547.5,1240.0,649.5" w="1200.0" h="102.0" label="26.10&#10;bcu2_883: unread badge test 2" tooltip="Открыть чат" actions="tap,focus" />
     </node>
     <node id="21" depth="6" rect="40.0,649.5,1240.0,728.0" w="1200.0" h="78.5" label="bcu2_883" tooltip="Открыть чат" actions="tap,longPress" flags="button">
       <node id="22" depth="7" rect="40.0,649.5,1240.0,728.0" w="1200.0" h="78.5" label="Say hi! No messages yet" tooltip="Открыть чат" actions="tap,focus" />

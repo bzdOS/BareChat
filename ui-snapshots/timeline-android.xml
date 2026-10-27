@@ -1,21 +1,21 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="timeline-android" buildId="5508dbae" capturedAt="2026-10-27T00:20:58" nodeCount="17" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
-  <node id="71" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" label="Синхронизировано только что" tooltip="Введите сообщение" actions="scrollLeft,scrollRight,focus" />
-  <node id="73" depth="5" rect="52.0,162.0,1228.0,270.0" w="1176.0" h="108.0" label="Эта комната не защищена сквозным шифрованием&#10;Понятно" tooltip="Эта комната не защищена сквозным шифрованием" actions="tap" flags="button" />
-  <node id="86" depth="5" rect="40.0,279.0,1240.0,591.5" w="1200.0" h="312.5" unlabeledActionable="true" actions="scrollDown,scrollToOffset">
-    <node id="75" depth="6" rect="40.0,438.5,1240.0,579.5" w="1200.0" h="141.0" label="unread badge test 2&#10;Received 26 окт., 17:02&#10;ID: $okeyufi-PJ-Rx9_LpTizhYu8uopvw342cn3lLZnUouA — tap to view details" tooltip="4 words · 19 characters" actions="tap,longPress,focus" flags="button" />
+<screen name="chat_view-android" buildId="745cca30" capturedAt="2026-10-27T18:03:23" nodeCount="15" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="71" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" unlabeledActionable="true" actions="focus">
+    <node id="72" depth="4" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" label="Сообщений пока нет — поздоровайтесь!&#10;Введите сообщение ниже · Ctrl+F для поиска&#10;Эта комната содержит 1 участник · не защищено сквозным шифрованием&#10;Или попробуйте каталог комнат&#10;Синхронизировано только что" tooltip="Введите сообщение" actions="tap,scrollLeft,scrollRight,focus" flags="button">
+      <node id="89" depth="5" rect="212.5,633.5,1067.5,728.0" w="855.0" h="94.5" label="Предупреждение о незашифрованности скрыто" actions="scrollUp,scrollDown,dismiss">
+        <node id="90" depth="6" rect="993.5,641.0,1065.5,713.0" w="72.0" h="72.0" tooltip="Закрыть" tooltipOnly="true" actions="tap,focus" flags="button" />
+      </node>
+    </node>
   </node>
-  <node id="77" depth="7" rect="67.0,279.0,139.0,293.0" w="72.0" h="14.0" label="@bcu2_883:localhost — tap to view profile" tooltip="@bcu2_883:localhost — tap to view profile" actions="tap,focus" flags="button" />
-  <node id="79" depth="7" rect="49.0,296.0,284.2,437.0" w="235.2" h="141.0" label="unread badge test 1&#10;Received 26 окт., 17:02&#10;ID: $hGGUe93CYkCSeFwftUw-eYV4Puz4khYOQ0ozl3kxWkM — tap to view details" tooltip="4 words · 19 characters" actions="tap,longPress,focus" flags="button" />
-  <node id="88" depth="5" rect="65.5,645.5,137.5,717.5" w="72.0" h="72.0" label="Эмодзи и стикеры" tooltip="Эмодзи и стикеры" actions="tap" flags="button" />
-  <node id="89" depth="5" rect="143.5,645.5,215.5,717.5" w="72.0" h="72.0" label="Прикрепить файл" tooltip="Прикрепить файл" actions="tap" flags="button" />
-  <node id="90" depth="5" rect="215.5,645.5,287.5,717.5" w="72.0" h="72.0" label="Форматирование" tooltip="Форматирование" actions="tap" flags="button" />
-  <node id="91" depth="5" rect="287.5,645.5,1136.5,717.5" w="849.0" h="72.0" label="Сообщение...&#10;Сообщение..." actions="tap,focus" flags="textField,multiline" />
-  <node id="92" depth="5" rect="1142.5,645.5,1214.5,717.5" w="72.0" h="72.0" label="Прислать" tooltip="Send later" flags="button" />
-  <node id="94" depth="5" rect="0.0,60.0,72.0,132.0" w="72.0" h="72.0" label="Назад к комнатам" tooltip="Назад к комнатам" actions="tap" flags="button" />
-  <node id="95" depth="5" rect="72.0,42.0,144.0,150.0" w="72.0" h="108.0" label="Аватар комнаты — открыть настройки комнаты" tooltip="Открыть настройки комнаты" actions="tap,focus" flags="button" />
-  <node id="96" depth="5" rect="144.0,60.0,234.0,132.0" w="90.0" h="72.0" label="Настройки комнаты: bcu2_883&#10;bcu2_883" actions="tap,focus" flags="button" />
-  <node id="98" depth="6" rect="258.0,72.0,439.2,120.0" w="181.2" h="48.0" label="· 6 сообщ. · 2 участника&#10;1 фото — нажмите, чтобы перейти к новейшим медиа" tooltip="Заголовок комнаты — нажмите для меню" actions="tap,focus" flags="button,header" />
-  <node id="99" depth="5" rect="1112.0,60.0,1184.0,132.0" w="72.0" h="72.0" label="Поиск сообщений" tooltip="Поиск (Ctrl+F)" actions="tap" flags="button" />
-  <node id="100" depth="5" rect="1184.0,60.0,1256.0,132.0" w="72.0" h="72.0" label="Параметры комнаты" tooltip="Параметры комнаты" actions="tap" flags="button" />
+  <node id="76" depth="6" rect="65.5,645.5,137.5,717.5" w="72.0" h="72.0" label="Эмодзи и стикеры" tooltip="Эмодзи и стикеры" actions="tap" flags="button" />
+  <node id="77" depth="6" rect="143.5,645.5,215.5,717.5" w="72.0" h="72.0" label="Прикрепить файл" tooltip="Прикрепить файл" actions="tap" flags="button" />
+  <node id="78" depth="6" rect="215.5,645.5,287.5,717.5" w="72.0" h="72.0" label="Форматирование" tooltip="Форматирование" actions="tap" flags="button" />
+  <node id="79" depth="6" rect="287.5,645.5,1136.5,717.5" w="849.0" h="72.0" label="Сообщение...&#10;Сообщение..." actions="tap,focus" flags="textField,multiline" />
+  <node id="80" depth="6" rect="1142.5,645.5,1214.5,717.5" w="72.0" h="72.0" label="Прислать" tooltip="Send later" flags="button" />
+  <node id="82" depth="6" rect="0.0,60.0,72.0,132.0" w="72.0" h="72.0" label="Назад к комнатам" tooltip="Назад к комнатам" actions="tap" flags="button" />
+  <node id="83" depth="6" rect="72.0,42.0,144.0,150.0" w="72.0" h="108.0" label="Аватар комнаты — открыть настройки комнаты" tooltip="Открыть настройки комнаты" actions="tap,focus" flags="button" />
+  <node id="84" depth="6" rect="144.0,60.0,234.0,132.0" w="90.0" h="72.0" label="Настройки комнаты: bcu2_883&#10;bcu2_883" actions="tap,focus" flags="button" />
+  <node id="86" depth="7" rect="258.0,85.5,430.3,106.5" w="172.3" h="21.0" label="· 0 сообщ. · 1 участник" tooltip="Заголовок комнаты — нажмите для меню" flags="header" />
+  <node id="87" depth="6" rect="1112.0,60.0,1184.0,132.0" w="72.0" h="72.0" label="Поиск сообщений" tooltip="Поиск (Ctrl+F)" actions="tap" flags="button" />
+  <node id="88" depth="6" rect="1184.0,60.0,1256.0,132.0" w="72.0" h="72.0" label="Параметры комнаты" tooltip="Параметры комнаты" actions="tap" flags="button" />
 </screen>
