@@ -150,6 +150,27 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
         if !t.is_empty() { settings = settings.token(t.to_owned()); }
     }
     let resp = client.sync_once(settings).await.map_err(|e| e.to_string())?;
+    // Flush durable outbox (REQ-CHAT-065): resend each queued row with its
+    // original txn_id, delete on confirmed send.
+    if let Some(db) = db_path() {
+        if let Some(dbs) = db.to_str() {
+            if let Ok(rows) = barechat_core::outbox_list(dbs) {
+                for (room_id, txn_id, content) in rows {
+                    if let Ok(rid) = RoomId::parse(&room_id) {
+                        if let Some(room) = client.get_room(&rid) {
+                            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                                let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
+                                let res = barechat_core::send_text_message_checked(&room, val, Some(owned)).await;
+                                if matches!(res, Ok(barechat_core::SendOutcome::Sent(_))) {
+                                    let _ = barechat_core::outbox_delete(dbs, &txn_id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     let rooms: Vec<String> = client.joined_rooms().iter().map(|r| r.room_id().to_string()).collect();
     out(&serde_json::json!({"ok": true, "op": "sync", "next_batch": resp.next_batch, "joined_rooms": rooms}));
     Ok(())
