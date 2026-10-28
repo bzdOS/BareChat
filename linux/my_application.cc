@@ -44,6 +44,11 @@ struct _MyApplication {
   // auto_hide_titlebar_method_call_handler below. Same lifetime pattern as
   // window_theme_channel.
   FlMethodChannel* auto_hide_titlebar_channel;
+  // REQ-PLAT: exposes the top-level GtkWindow's X11 window id (or Wayland
+  // surface) so the Dart side can hand it to xdg-desktop-portal as
+  // parent_window, constraining the portal's file chooser dialog to the app
+  // window (see lib/barechat/ui/utils.dart pickFilesOrShowError).
+  FlMethodChannel* window_handle_channel;
 #ifdef HAVE_AYATANA_APPINDICATOR
   // REQ-PLAT-005 (#3319 remainder): the close-to-tray icon, only ever
   // created when BARECHAT_CLOSE_TO_TRAY is set — see
@@ -118,6 +123,41 @@ static void auto_hide_titlebar_method_call_handler(FlMethodChannel* channel,
   g_autoptr(GError) error = nullptr;
   if (!fl_method_call_respond(method_call, response, &error)) {
     g_warning("Failed to respond to auto_hide_titlebar method call: %s", error->message);
+  }
+}
+
+// REQ-PLAT: exposes the top-level window's X11 window id so the Dart side
+// can pass it to xdg-desktop-portal as parent_window, constraining the
+// portal's file chooser dialog to the app window.
+static void window_handle_method_call_handler(FlMethodChannel* channel,
+                                            FlMethodCall* method_call,
+                                            gpointer user_data) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "getXid") == 0) {
+    FlValue* result = nullptr;
+#ifdef GDK_WINDOWING_X11
+    if (app_window != nullptr) {
+      GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(app_window));
+      if (gdk_window != nullptr && GDK_IS_X11_WINDOW(gdk_window)) {
+        Window xid = gdk_x11_window_get_xid(gdk_window);
+        gchar buf[64];
+        g_snprintf(buf, sizeof(buf), "x11:%lx", (unsigned long) xid);
+        result = fl_value_new_string(buf);
+      }
+    }
+#endif
+    if (result != nullptr) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+    } else {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to window_handle method call: %s", error->message);
   }
 }
 
@@ -298,6 +338,13 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(
       self->auto_hide_titlebar_channel, auto_hide_titlebar_method_call_handler, nullptr, nullptr);
 
+  // REQ-PLAT: window handle channel for parent_window in xdg-desktop-portal.
+  self->window_handle_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "im.barechat/window_handle", FL_METHOD_CODEC(fl_standard_method_codec_new()));
+  fl_method_channel_set_method_call_handler(
+      self->window_handle_channel, window_handle_method_call_handler, nullptr, nullptr);
+
 #ifdef HAVE_AYATANA_APPINDICATOR
   // REQ-PLAT-005 (#3319 remainder): only when close-to-tray was actually
   // requested — an indicator with no way to have hidden the window in the
@@ -441,6 +488,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->window_theme_channel);
   g_clear_object(&self->auto_hide_titlebar_channel);
+  g_clear_object(&self->window_handle_channel);
 #ifdef HAVE_AYATANA_APPINDICATOR
   g_clear_object(&self->tray_indicator);
 #endif

@@ -13,6 +13,7 @@ import 'package:barechat/barechat/ui/utils.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/color_value.dart';
 import 'package:barechat/widgets/theme_builder.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -210,11 +211,17 @@ class _BCThemeSettingsState extends State<BCThemeSettings> {
   Future<void> _importTheme() async {
     setState(() => _importThemeBusy = true);
     try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        withData: true,
-      );
+      final result = Platform.isLinux
+          ? await LinuxFilePickerWithParent.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['json'],
+              withData: true,
+            )
+          : await FilePicker.platform.pickFiles(
+              type: FileType.custom,
+              allowedExtensions: ['json'],
+              withData: true,
+            );
       if (result == null || result.files.isEmpty) return;
       final bytes = result.files.first.bytes;
       if (bytes == null) {
