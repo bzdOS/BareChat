@@ -2,10 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import 'dart:io' show Platform;
+
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1045,13 +1049,25 @@ Future<FilePickerResult?> pickFilesOrShowError(
   bool withData = false,
 }) async {
   try {
-    return await FilePicker.platform.pickFiles(
-      dialogTitle: dialogTitle,
-      type: type,
-      allowedExtensions: allowedExtensions,
-      allowMultiple: allowMultiple,
-      withData: withData,
-    );
+    FilePickerResult? result;
+    if (!kIsWeb && Platform.isLinux) {
+      result = await LinuxFilePickerWithParent.pickFiles(
+        dialogTitle: dialogTitle,
+        type: type,
+        allowedExtensions: allowedExtensions,
+        allowMultiple: allowMultiple,
+        withData: withData,
+      );
+    } else {
+      result = await FilePicker.platform.pickFiles(
+        dialogTitle: dialogTitle,
+        type: type,
+        allowedExtensions: allowedExtensions,
+        allowMultiple: allowMultiple,
+        withData: withData,
+      );
+    }
+    return result;
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
