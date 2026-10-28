@@ -150,6 +150,10 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
         if !t.is_empty() { settings = settings.token(t.to_owned()); }
     }
     let resp = client.sync_once(settings).await.map_err(|e| e.to_string())?;
+    // Re-enable the send queue now that sync has populated the room list,
+    // so any request persisted (but not yet sent) before a crash is
+    // reloaded and retried (REQ-CHAT-064/065). Cheap and idempotent.
+    client.send_queue().set_enabled(true).await;
     // Flush durable outbox (REQ-CHAT-065): resend each queued row with its
     // original txn_id, delete on confirmed send.
     if let Some(db) = db_path() {
@@ -179,6 +183,8 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
 async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>, room_id: &str, limit: u64) -> Result<(), String> {
     let client = authed_client(hs, user, pass, device_id).await?;
     let _ = client.sync_once(SyncSettings::default().timeout(Duration::from_secs(5))).await;
+    // Re-enable the send queue now that sync has populated the room list.
+    client.send_queue().set_enabled(true).await;
     // REQ-CHAT-065: a process that died mid-send left a durably queued
     // request in the sqlite store. On this fresh login the client does not
     // yet know about it, so re-enable + respawn the per-room send tasks
