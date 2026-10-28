@@ -993,9 +993,17 @@ pub async fn make_client(
     db_path: Option<&str>,
     store_key: Option<&[u8; 32]>,
 ) -> Result<Client, String> {
-    let mut builder = Client::builder()
-        .user_agent(USER_AGENT)
-        .server_name_or_homeserver_url(hs)
+    let mut builder = Client::builder().user_agent(USER_AGENT);
+    if hs.starts_with("http://") || hs.starts_with("https://") {
+        // Full URL: skip .well-known discovery (matrix-sdk still probes it
+        // even for plain http:// URLs per lib.rs:1133-1136, which fails on
+        // HTTP-only self-hosted servers). Use homeserver_url directly.
+        builder = builder.homeserver_url(hs);
+    } else {
+        // Bare server name: keep discovery.
+        builder = builder.server_name(&ServerName::parse(hs).map_err(|e| e.to_string())?);
+    }
+    builder = builder
         .with_encryption_settings(encryption_settings())
         // REQ-AUTH-013: makes the Client transparently retry a request that
         // came back M_UNKNOWN_TOKEN by calling refresh_access_token() first
@@ -2065,7 +2073,7 @@ pub extern "C" fn barechat_init(
                     // real homeserver so build() doesn't have to discover one
                     // (the "localhost" fallback below isn't a real server).
                     Some(s) => builder.homeserver_url(&s.homeserver),
-                    None => builder.server_name(&ServerName::parse("localhost").unwrap()),
+                    None => return None, // no saved session; skip client build (avoids localhost well-known)
                 };
                 let client = builder.build().await.ok()?;
                 // REQ-E2EE-007: see make_client's doc comment on this same
