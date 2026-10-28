@@ -25,7 +25,11 @@ Future<void> main() async {
     onScreenshot: (String name, List<int> bytes, [Map<String, Object?>? args]) async {
       // The test writes the frames itself; this is the fallback path for any
       // screenshot the binding hands the driver instead.
-      final dir = Directory('C:\\bcwin\\frames')..createSync(recursive: true);
+      const String _framesOutEnv = String.fromEnvironment('FRAMES_OUT');
+      final dir = _framesOutEnv.isNotEmpty
+          ? Directory(_framesOutEnv)
+          : Directory.systemTemp;
+      dir.createSync(recursive: true);
       File('${dir.path}${Platform.pathSeparator}$name.png')
           .writeAsBytesSync(bytes);
       stderr.writeln('driver captured $name ${bytes.length} bytes');
