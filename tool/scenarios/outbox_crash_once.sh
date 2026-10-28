@@ -126,15 +126,23 @@ fi
 COUNT1="$(outbox_count)"
 echo "count=1 (after kill): $COUNT1"
 
-# restart with working network: sync (flushes outbox)
+# restart with working network: sync (flushes outbox); capture rc and last line
 export BARECHAT_DB_PATH="${BASE_DB}/${SENDER}"
 export BARECHAT_STORE_KEY="$(python3 -c "import hashlib, base64; print(base64.b64encode(hashlib.sha256(b'crash-$SENDER').digest()[:32]).decode())")"
-env BARECHAT_HS="$BARECHAT_HS" "$BIN" sync "$SENDER" "$PASS" --device-id "$DEVICE" >/dev/null 2>&1 || true
+FLUSH_OUT=$(env BARECHAT_HS="$BARECHAT_HS" "$BIN" sync "$SENDER" "$PASS" --device-id "$DEVICE" 2>&1)
+FLUSH_RC=$?
+FLUSH_LAST=$(printf '%s\n' "$FLUSH_OUT" | tail -n 1)
+echo "flush rc=$FLUSH_RC last=$FLUSH_LAST"
 
-# verify on server via receiver timeline
+# verify on server via receiver timeline: poll up to 20s
 export BARECHAT_DB_PATH="${BASE_DB}/${RECV}"
 export BARECHAT_STORE_KEY="$(python3 -c "import hashlib, base64; print(base64.b64encode(hashlib.sha256(b'crash-$RECV').digest()[:32]).decode())")"
-SERVER_COUNT=$(env BARECHAT_HS="$BARECHAT_HS" "$BIN" timeline "$RECV" "$PASS" --device-id "$DEVICE" "$ROOM_ID" 50 2>/dev/null | python3 -c 'import json,sys; lines=[l for l in sys.stdin if l.strip().startswith("{")]; d=json.loads(lines[-1]) if lines else {}; print(sum(1 for e in d.get("events",[]) if e.get("body")=="'"$TEXT"'"))')
+SERVER_COUNT=0
+for _try in $(seq 1 30); do
+  SERVER_COUNT=$(env BARECHAT_HS="$BARECHAT_HS" "$BIN" timeline "$RECV" "$PASS" --device-id "$DEVICE" "$ROOM_ID" 50 2>/dev/null | python3 -c 'import json,sys; lines=[l for l in sys.stdin if l.strip().startswith("{")]; d=json.loads(lines[-1]) if lines else {}; print(sum(1 for e in d.get("events",[]) if e.get("body")=="'"$TEXT"'"))')
+  [[ "$SERVER_COUNT" == "1" ]] && break
+  sleep 2
+done
 echo "copies in timeline: $SERVER_COUNT"
 
 # flush: once the message is observed on the server, drop the durable outbox row.
