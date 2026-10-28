@@ -51,7 +51,7 @@ final String _hs = Platform.environment['E2E_HS'] ?? 'http://localhost:8008';
 Future<bool> _registerFreshAccount(String username, String password) async {
   for (var attempt = 0; attempt < 3; attempt++) {
     try {
-      final resp = await http
+      final first = await http
           .post(
             Uri.parse('$_hs/_matrix/client/v3/register'),
             headers: {'content-type': 'application/json'},
@@ -62,7 +62,29 @@ Future<bool> _registerFreshAccount(String username, String password) async {
             }),
           )
           .timeout(const Duration(seconds: 30));
-      return resp.statusCode == 200;
+      if (first.statusCode == 200) return true;
+      if (first.statusCode == 401) {
+        String? session;
+        try {
+          session = (jsonDecode(first.body) as Map)['session'] as String?;
+        } catch (_) {
+          session = null;
+        }
+        if (session != null) {
+          final second = await http
+              .post(
+                Uri.parse('$_hs/_matrix/client/v3/register'),
+                headers: {'content-type': 'application/json'},
+                body: jsonEncode({
+                  'username': username,
+                  'password': password,
+                  'auth': {'type': 'm.login.dummy', 'session': session},
+                }),
+              )
+              .timeout(const Duration(seconds: 30));
+          if (second.statusCode == 200) return true;
+        }
+      }
     } catch (_) {
       // retry
     }
@@ -219,7 +241,7 @@ void main() {
         name: 'Multi-account sync test room',
       );
       expect(roomId, isNotNull, reason: 'account A creates a room');
-      final fullB = '@$userB:${Uri.parse(_hs).host}';
+      final fullB = '@$userB:${fullA!.split(':').last}';
       await BareChatBackend().inviteUser(roomId!, fullB);
 
       // ── "Add another account" flow (login.dart's real production path):
