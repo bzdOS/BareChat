@@ -532,7 +532,48 @@ impl RoomSendQueue {
         let content = SerializableEventContent::from_raw(content, event_type);
 
         let created_at = MilliSecondsSinceUnixEpoch::now();
-        let transaction_id = self.inner.queue.push(content.clone().into(), created_at).await?;
+        let transaction_id = self.inner.queue.push(content.clone().into(), created_at, None).await?;
+        trace!(%transaction_id, "manager sends a raw event to the background task");
+
+        self.inner.notifier.notify_one();
+
+        let send_handle = SendHandle {
+            room: self.clone(),
+            transaction_id: transaction_id.clone(),
+            media_handles: vec![],
+            created_at,
+        };
+
+        self.send_update(RoomSendQueueUpdate::NewLocalEvent(LocalEcho {
+            transaction_id,
+            content: LocalEchoContent::Event {
+                serialized_event: content,
+                send_handle: send_handle.clone(),
+                send_error: None,
+            },
+        }));
+
+        Ok(send_handle)
+    }
+
+    /// Queues a raw event with a caller-supplied transaction id.
+    pub async fn send_raw_with_txn(
+        &self,
+        content: Raw<AnyMessageLikeEventContent>,
+        event_type: String,
+        transaction_id: Option<OwnedTransactionId>,
+    ) -> Result<SendHandle, RoomSendQueueError> {
+        let Some(room) = self.inner.room.get() else {
+            return Err(RoomSendQueueError::RoomDisappeared);
+        };
+        if room.state() != RoomState::Joined {
+            return Err(RoomSendQueueError::RoomNotJoined);
+        }
+
+        let content = SerializableEventContent::from_raw(content, event_type);
+
+        let created_at = MilliSecondsSinceUnixEpoch::now();
+        let transaction_id = self.inner.queue.push(content.clone().into(), created_at, transaction_id).await?;
         trace!(%transaction_id, "manager sends a raw event to the background task");
 
         self.inner.notifier.notify_one();
@@ -613,7 +654,7 @@ impl RoomSendQueue {
         };
 
         let created_at = MilliSecondsSinceUnixEpoch::now();
-        let transaction_id = self.inner.queue.push(request, created_at).await?;
+        let transaction_id = self.inner.queue.push(request, created_at, None).await?;
         trace!(%transaction_id, "manager sends a redaction event to the background task");
 
         self.inner.notifier.notify_one();
@@ -1433,8 +1474,9 @@ impl QueueStorage {
         &self,
         request: QueuedRequestKind,
         created_at: MilliSecondsSinceUnixEpoch,
+        transaction_id: Option<OwnedTransactionId>,
     ) -> Result<OwnedTransactionId, RoomSendQueueStorageError> {
-        let transaction_id = TransactionId::new();
+        let transaction_id = transaction_id.unwrap_or_else(TransactionId::new);
 
         self.store
             .lock()

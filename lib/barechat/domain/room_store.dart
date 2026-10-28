@@ -83,17 +83,34 @@ class RoomStore {
       if (existing == null) {
         _rooms[room.id] = room;
       } else {
-        // Keep the existing room but refresh changed fields; preserve isMuted.
+        // UNREAD-COUNT FIX: matrix-sdk may report 0 unread on a
+        // tick that carries no new events (incremental sync). Keep the previous
+        // count monotonic until the read marker (fullyRead) advances, so a
+        // backlog of N doesn't collapse to the size of the last batch.
+        final bool readMarkerAdvanced =
+            existing.fullyRead != room.fullyRead;
+        final int mergedNotificationCount = readMarkerAdvanced
+            ? room.notificationCount
+            : (room.notificationCount > existing.notificationCount
+                ? room.notificationCount
+                : existing.notificationCount);
+        final bool mergedHasNewMessages = readMarkerAdvanced
+            ? room.hasNewMessages
+            : (room.hasNewMessages || mergedNotificationCount > 0);
         _rooms[room.id] = existing.copyWith(
           name: room.name,
           topic: room.topic,
           avatarUrl: room.avatarUrl,
           isEncrypted: room.isEncrypted,
           membership: room.membership,
-          notificationCount: room.notificationCount,
+          notificationCount: mergedNotificationCount,
           highlightCount: room.highlightCount,
-          unreadCount: room.unreadCount,
-          hasNewMessages: room.hasNewMessages,
+          unreadCount: readMarkerAdvanced
+              ? room.unreadCount
+              : (room.unreadCount > existing.unreadCount
+                  ? room.unreadCount
+                  : existing.unreadCount),
+          hasNewMessages: mergedHasNewMessages,
           isFavourite: room.isFavourite,
           isLowPriority: room.isLowPriority,
           isArchived: room.isArchived,

@@ -189,4 +189,20 @@ void main() {
       },
     );
   });
+
+
+test('unread count stays monotonic until read marker advances', () {
+  final store = RoomStore();
+  store.merge([
+    BCRoom.fromJson({'id': '!r:server.org', 'notification_count': 10, 'fully_read': null, 'has_new_messages': true}),
+  ]);
+  store.merge([
+    BCRoom.fromJson({'id': '!r:server.org', 'notification_count': 1, 'fully_read': null, 'has_new_messages': true}),
+  ]);
+  expect(store.byId('!r:server.org')!.notificationCount, 10);
+  store.merge([
+    BCRoom.fromJson({'id': '!r:server.org', 'notification_count': 0, 'fully_read': r'$e5', 'has_new_messages': false}),
+  ]);
+  expect(store.byId('!r:server.org')!.notificationCount, 0);
+});
 }

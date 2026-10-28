@@ -3487,6 +3487,22 @@ pub extern "C" fn barechat_sync(
                             // the timeline delta carried real messages. Use the
                             // last timeline event whenever it's at least as fresh
                             // as whatever room_to_json already supplied.
+                            // UNREAD-COUNT FIX: matrix-sdk returns 0
+                            // unread when no read receipt is present. Fall back to
+                            // counting this tick's timeline events from others.
+                            let self_id = client.user_id().map(|u| u.to_string()).unwrap_or_default();
+                            let current_notif = room_json.get("notification_count").and_then(|v| v.as_u64()).unwrap_or(0);
+                            let current_unread = room_json.get("unread_count").and_then(|v| v.as_u64()).unwrap_or(0);
+                            if current_notif == 0 && current_unread == 0 {
+                                let marker = room_json.get("fully_read").and_then(|v| v.as_str());
+                                let fallback = count_unread_from_events(&new_events_json, &self_id, marker);
+                                if fallback > 0 {
+                                    room_json["notification_count"] = serde_json::json!(fallback);
+                                    room_json["unread_count"] = serde_json::json!(fallback);
+                                    room_json["has_new_messages"] = serde_json::json!(true);
+                                }
+                            }
+
                             if let Some(last) = new_events_json.last() {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
@@ -4306,8 +4322,9 @@ pub extern "C" fn barechat_send_message(
 ) -> *mut c_char {
     let bc = unsafe { &mut *handle };
     let json = unsafe { cstr(json_content) };
+    let rid = unsafe { cstr(room_id) }.to_owned();
 
-    let room = match room_or_string(bc, unsafe { cstr(room_id) }) {
+    let room = match room_or_string(bc, &rid) {
         Ok(r) => r, Err(e) => return e,
     };
 
@@ -4348,7 +4365,22 @@ pub extern "C" fn barechat_send_message(
     // which is how a caller re-discovers a queued message after reopening
     // the room or restarting the app, since it's no longer relying on this
     // call's return value alone).
-    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked(&room, val));
+    // Outbox: persist intent before network send.
+    // Outbox step 4: persist intent before network send.
+    let outbox_txn_owned = ruma_common::TransactionId::new().to_owned();
+    let outbox_txn = outbox_txn_owned.to_string();
+    if let Some(db) = &bc.db_path {
+        let _ = outbox_insert(db, &rid, json, Some(&outbox_txn));
+    }
+    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked(&room, val, Some(outbox_txn_owned)));
+
+    // Delete outbox row after confirmed send.
+    if let Ok(SendOutcome::Sent(_)) = &result {
+        if let Some(db) = &bc.db_path {
+            let _ = outbox_delete(db, &outbox_txn);
+        }
+    }
+
 
     match result {
         Ok(SendOutcome::Sent(event_id)) => ok_json(&event_id),
@@ -4378,7 +4410,7 @@ pub extern "C" fn barechat_send_message(
 /// this reports the failure after the fact rather than blocking the send —
 /// same as any other real send failure this function already reports this
 /// way (a `SendError` from the queue below), not a new failure shape.
-pub async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> Result<SendOutcome, String> {
+pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_id: Option<ruma_common::OwnedTransactionId>) -> Result<SendOutcome, String> {
     // REQ-E2EE-016: make sure every recipient's device list is known
     // BEFORE the request is queued. Tracking a user is persistent, so
     // the queue still has the devices when it actually encrypts and
@@ -4409,7 +4441,7 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value) -> R
 
     let raw: ruma::serde::Raw<ruma::events::AnyMessageLikeEventContent> =
         ruma::serde::Raw::from_json_string(val.to_string()).map_err(|e| e.to_string())?;
-    let _send_handle = queue.send_raw(raw, "m.room.message".to_string()).await
+    let _send_handle = queue.send_raw_with_txn(raw, "m.room.message".to_string(), txn_id).await
         .map_err(|e| e.to_string())?;
     // `SendHandle` doesn't expose its own transaction id publicly; the
     // queue announces it via `NewLocalEvent` the moment `send_raw` pushes
@@ -10437,6 +10469,7 @@ mod e2ee_zero_recipient_send {
         let checked_result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "zero-recipient checked probe"}),
+        None,
         ).await;
         eprintln!("[zero-recipient] NEW BEHAVIOR (send_text_message_checked): {checked_result:?}");
         match &checked_result {
@@ -10491,6 +10524,7 @@ mod e2ee_zero_recipient_send {
         let result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "real recipient probe"}),
+        None,
         ).await;
         eprintln!("[zero-recipient] checked send with a real recipient: {result:?}");
         assert!(result.is_ok(), "a room with a real, device-bearing recipient must NOT be blocked by the zero-recipient guard: {result:?}");
@@ -10528,6 +10562,7 @@ mod e2ee_zero_recipient_send {
         let result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "solo room probe"}),
+        None,
         ).await;
         eprintln!("[zero-recipient] checked send, alone in the room: {result:?}");
         assert!(result.is_ok(), "a room where the sender is the only member must never be blocked as a zero-recipient failure: {result:?}");
@@ -10821,6 +10856,7 @@ mod e2ee_no_olm_withheld {
         let checked_result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #1"}),
+        None,
         ).await;
         eprintln!("[no-olm] NEW BEHAVIOR (send_text_message_checked), message #1: {checked_result:?}");
         match &checked_result {
@@ -10849,6 +10885,7 @@ mod e2ee_no_olm_withheld {
         let second_result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm checked probe #2 (repeated undelivered send)"}),
+        None,
         ).await;
         eprintln!("[no-olm] REQ-E2EE-026, message #2 (same still-unreachable device): {second_result:?}");
         match &second_result {
@@ -10908,6 +10945,7 @@ mod e2ee_no_olm_withheld {
         let first_result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm recovery probe #1"}),
+        None,
         ).await;
         match &first_result {
             Err(e) => assert_eq!(e, NO_OLM_WITHHELD_DEVICES_ERROR),
@@ -10962,6 +11000,7 @@ mod e2ee_no_olm_withheld {
         let second_result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "no-olm recovery probe #2 (bob recovered)"}),
+        None,
         ).await;
         assert!(matches!(second_result, Ok(SendOutcome::Sent(_))), "a send to a RECOVERED device must read as ordinary success — flagging it would be the false positive REQ-E2EE-026 exists to avoid: {second_result:?}");
 
@@ -11039,6 +11078,7 @@ mod e2ee_no_olm_withheld {
         let result = send_text_message_checked(
             &alice_room,
             serde_json::json!({"msgtype": "m.text", "body": "real recipient no-olm probe"}),
+        None,
         ).await;
         eprintln!("[no-olm] checked send with a real, claimable-keys recipient: {result:?}");
         assert!(matches!(result, Ok(SendOutcome::Sent(_))), "a room with a real recipient whose one-time keys are genuinely claimable must NOT be blocked by the no-olm-withheld guard: {result:?}");
@@ -12377,4 +12417,106 @@ mod sync_truncation_ffi_tests {
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
     }
+}
+
+/// Count unread events from a timeline slice.
+///
+/// Pure helper for the unread-count fallback: when matrix-sdk returns 0
+/// unread (no read receipt), count the events sent by anyone other than
+/// `self_id`. When a read receipt marker (event id) is present, count only
+/// the events that appear *after* that marker in the slice.
+pub fn count_unread_from_events(
+    events: &[serde_json::Value],
+    self_id: &str,
+    read_receipt: Option<&str>,
+) -> u64 {
+    let mut start = 0usize;
+    if let Some(marker) = read_receipt {
+        if let Some(pos) = events.iter().position(|e| {
+            e.get("event_id").and_then(|v| v.as_str()) == Some(marker)
+        }) {
+            start = pos + 1;
+        }
+    }
+    events[start..]
+        .iter()
+        .filter(|e| {
+            e.get("sender").and_then(|s| s.as_str()).map(|s| s != self_id).unwrap_or(true)
+        })
+        .count() as u64
+}
+
+/// Synchronous outbox for durable sends (step 1).
+/// Creates the outbox table in `<db_path>/outbox.sqlite3` and inserts a row
+/// before the network send is attempted.
+pub fn outbox_init(db_path: &str) -> Result<(), String> {
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);",
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn outbox_insert(db_path: &str, room: &str, content: &str, txn_id: Option<&str>) -> Result<String, String> {
+    outbox_init(db_path)?;
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    let txn_id = match txn_id {
+        Some(t) => t.to_string(),
+        None => format!(
+            "txn-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ),
+    };
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64;
+    conn.execute(
+        "INSERT INTO outbox (room, txn_id, content, created_at) VALUES (?1, ?2, ?3, ?4)",
+        rusqlite::params![room, txn_id, content, now],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(txn_id)
+}
+
+pub fn outbox_list(db_path: &str) -> Result<Vec<(String, String, String)>, String> {
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare("SELECT room, txn_id, content FROM outbox ORDER BY created_at")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+pub fn outbox_delete(db_path: &str, txn_id: &str) -> Result<(), String> {
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM outbox WHERE txn_id = ?1", rusqlite::params![txn_id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn outbox_count(db_path: &str) -> Result<i64, String> {
+    let path = std::path::Path::new(db_path).join("outbox.sqlite3");
+    let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS outbox (room TEXT NOT NULL, txn_id TEXT NOT NULL PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL);").map_err(|e| e.to_string())?;
+    let n: i64 = conn
+        .query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    Ok(n)
 }

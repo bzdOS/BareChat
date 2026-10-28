@@ -5170,6 +5170,23 @@ class BCChatViewController extends BCChatViewState
       if (!c.selectionMode)
         Semantics(
           button: true,
+          label: l10n.chatViewSelectMessagesTooltip,
+          tooltip: l10n.chatViewSelectMessagesTooltip,
+          excludeSemantics: true,
+          onTap: _toggleSelectionMode,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: IconButton(
+              icon: const Icon(Icons.checklist),
+              tooltip: l10n.chatViewSelectMessagesTooltip,
+              onPressed: _toggleSelectionMode,
+            ),
+          ),
+        ),
+      if (!c.selectionMode)
+        Semantics(
+          button: true,
           label: l10n.chatViewRoomOptionsTooltip,
           tooltip: l10n.chatViewRoomOptionsTooltip,
           excludeSemantics: true,
@@ -6513,21 +6530,23 @@ class BCChatViewController extends BCChatViewState
                                       // REQ-THEME-037: the topic line was tappable at ~20px tall
                                       // (TAP TARGET TOO SMALL in chat_view captures) -- same shape
                                       // as the room name above: force the 48dp minimum.
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minWidth: 48,
-                                          minHeight: 48,
-                                        ),
-                                        child: ExcludeSemantics(
-                                          child: Text(
-                                            '$_syncingPrefix$_sendingPrefix${c.roomTopic}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
+                                      child: SizedBox(
+                                        height: 48,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                          ),
+                                          child: ExcludeSemantics(
+                                            child: Text(
+                                              '$_syncingPrefix$_sendingPrefix${c.roomTopic}',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
+                                              ),
                                             ),
                                           ),
                                         ),
@@ -6744,11 +6763,9 @@ class BCChatViewController extends BCChatViewState
                             // circle — where Material requires 48dp. The
                             // hit-test area is forced to the minimum; the
                             // circle itself stays at the configured size.
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
                               child: Center(
                                 child: ExcludeSemantics(
                                   child: BCAvatar(
@@ -6781,13 +6798,16 @@ class BCChatViewController extends BCChatViewState
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 0),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            child: Text(
-                              c.roomName ?? widget.roomId,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w600),
+                          child: SizedBox(
+                            height: 48,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 48),
+                              child: Text(
+                                c.roomName ?? widget.roomId,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                         ),

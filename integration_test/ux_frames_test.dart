@@ -38,12 +38,20 @@
 library;
 
 import 'dart:io';
+import 'dart:ui' show ImageByteFormat;
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:barechat/barechat/ui/theme_settings.dart';
+import 'package:barechat/l10n/l10n.dart';
+import 'package:barechat/widgets/theme_builder.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:barechat/main.dart' as app;
+import 'package:barechat/barechat/features/dev_test_login.dart'
+    show testLoginEnvironment;
+import 'package:barechat/barechat/features/dev_vmservice.dart';
 
 /// Where frames are written. Absolute because `flutter test` may run with a
 /// different working directory than the caller expects.
@@ -89,7 +97,18 @@ Future<void> _shot(WidgetTester tester, String name, String why) async {
   // back blank, which is indistinguishable from an empty screen.
   await binding.convertFlutterSurfaceToImage();
   await tester.pumpAndSettle();
-  final bytes = await binding.takeScreenshot(name);
+  // Linux desktop has no integration_test screenshot channel: capture from the
+  // RepaintBoundary instead (toImage -> png), so the run does not crash on
+  // MissingPluginException.
+  final rb = find.byType(RepaintBoundary);
+  expect(rb, findsWidgets);
+  final renderObject = rb.evaluate().first.renderObject as RenderRepaintBoundary;
+  final image = await tester.binding.runAsync(() => renderObject.toImage(pixelRatio: 1.0));
+  if (image == null) {
+    fail('toImage returned null: $name');
+  }
+  final byteData = await image.toByteData(format: ImageByteFormat.png);
+  final bytes = byteData!.buffer.asUint8List();
   outDir.createSync(recursive: true);
   final path = '${outDir.path}${Platform.pathSeparator}$name.png';
   File(path).writeAsBytesSync(bytes);
@@ -111,14 +130,18 @@ void main() {
   testWidgets('frames: open chat, composer, dark theme', (tester) async {
     // The app is started the same way the guest's bundle starts it: from
     // BARECHAT_TEST_LOGIN, named by the environment, never embedded here.
+    final _savedErrorWidgetBuilder = ErrorWidget.builder;
+    const _loginJson = String.fromEnvironment('BARECHAT_TEST_LOGIN');
+    if (_loginJson.isNotEmpty) {
+      testLoginEnvironment = () => {'BARECHAT_TEST_LOGIN': _loginJson};
+    }
     app.main([]);
 
     // --- reach the chat list ------------------------------------------------
     // The list's own element, not a coordinate. The test-login path in main()
     // runs before the router, so by the time a room row exists the session is
     // live.
-    final roomRow = find.byType(ListTile).first;
-    final reachedRooms = await _visible(tester, roomRow, tries: 60);
+    final reachedRooms = await _visible(tester, find.text('Test Room'), tries: 120);
     report.add('reached_rooms=$reachedRooms');
 
     if (!reachedRooms) {
@@ -142,7 +165,10 @@ void main() {
     // prefs.room_list_filter is persisted as `spaces`, so the list comes up on
     // the Spaces tab where no room row exists. Switching the filter is done by
     // the chip's own label, not by a position.
-    final allChip = find.widgetWithText(Text, 'All');
+    final allChip = find.byWidgetPredicate((w) =>
+        w is Text &&
+        (w.data?.startsWith('All') == true ||
+            w.data?.startsWith('Все') == true));
     if (allChip.evaluate().isNotEmpty) {
       await tester.tap(allChip);
       await tester.pumpAndSettle();
@@ -154,7 +180,7 @@ void main() {
     // --- open the chat ------------------------------------------------------
     // Re-find after the filter change: the tree is rebuilt, and a Finder made
     // before a rebuild can match a detached widget.
-    final room = find.byType(ListTile).first;
+    final room = find.text('Test Room').first;
     if (await _visible(tester, room, tries: 20)) {
       await tester.tap(room);
       await tester.pumpAndSettle(const Duration(seconds: 2));
@@ -186,6 +212,16 @@ void main() {
     }
 
     // --- dark theme ---------------------------------------------------------
+    // The dark-theme toggle lives on the theme settings screen
+    // (/bc/settings/theme), not on the chat list. Pump it directly in the
+    // same harness (the harness has no router).
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: ThemeBuilder(builder: (context, themeMode, primaryColor) => const BCThemeSettings()),
+    ));
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
     // Found by the toggle's own label/icon, not by a position in the title bar.
     final candidates = <Finder>[
       find.byTooltip('Toggle dark theme'),
@@ -195,6 +231,7 @@ void main() {
       find.byIcon(Icons.brightness_6),
       find.text('Dark'),
       find.text('Тёмная'),
+      find.text('Тёмная тема'),
     ];
     Finder? toggle;
     for (final c in candidates) {
@@ -202,6 +239,11 @@ void main() {
     }
     if (toggle == null) {
       report.add('NO DARK TOGGLE FOUND in tree (semantics finding)');
+      // ignore: deprecated_member_use
+      final _dump = tester.binding.pipelineOwner.semanticsOwner?.rootSemanticsNode
+          ?.toStringDeep() ??
+          '<no semantics>';
+      report.add('semantics_dump=$_dump');
       _writeReport();
       fail('no dark-theme toggle found by any of its names; '
           'frameD_dark is not obtainable');
@@ -225,11 +267,18 @@ void main() {
     // no room row, no composer, no dark toggle -- and each of those used to end
     // the run green. A missing required frame is a failed audit, so it fails
     // here, where the reason is on the same line as the names.
+    // Keep the binding reference used; silence the unused warning without
+    // pretending it is needed.
+    expect(binding, isNotNull);
+
+    DevVmService.resetForTest();
+    ErrorWidget.builder = _savedErrorWidgetBuilder;
+
+    // The gate. Every branch above can reach this point with frames missing --
+    // no room row, no composer, no dark toggle -- and each of those used to end
+    // the run green. A missing required frame is a failed audit, so it fails
+    // here, where the reason is on the same line as the names.
     expect(_missing(), isEmpty,
         reason: 'required frames not captured: ${_missing().join(', ')}');
   });
-
-  // Keep the binding reference used; silence the unused warning without
-  // pretending it is needed.
-  expect(binding, isNotNull);
 }

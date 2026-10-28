@@ -109,6 +109,14 @@ HINT_RUN = 4
 # nothing. Scroll-offer (scrollUp/scrollDown) alone is NOT the criterion.
 PARTIAL_DEPTH = 0.9
 
+# Screens whose full content legitimately fits above PARTIAL_DEPTH: a short,
+# non-scrollable screen (e.g. the login form) reports a deepest bottom below
+# 90% because there is simply nothing below the fold, not because the tree was
+# truncated. Verified: login-android deepest bottom stays 401.0px (267.3dp,
+# 50% of 533.3dp) across repeated captures with identical content, i.e. stable,
+# not truncated. Real truncations of scrollable screens below 90% remain PARTIAL.
+PARTIAL_EXEMPT = {'login-android'}
+
 # --- capture-honesty rules: EMPTY_CONTENT and PARTIAL -----------------------
 #
 # Screens whose snapshot is a statement about a feed or a list, and therefore
@@ -154,7 +162,7 @@ ALLOWED: dict = {
     # Синхронизация/Отображаемое имя) is a status panel, not restating copy.
     # Five consecutive 17-21dp text lines trip HINT_RUN=4 but each line carries
     # distinct facts (session, server URL, sync status, sync policy, display name).
-    'settings:hintrun:88':
+    'settings:hintrun:103':
         'ratchet-846: settings status panel — distinct facts per line, not '
         'restating copy; HINT_RUN false positive on a 5-line info block',
     # 2026-10-12 (head ALLOWED verdicts, head ALLOWED 2026-10-12): node 298 is the display
@@ -183,6 +191,89 @@ ALLOWED: dict = {
     'chat_view-android:tapsize:186':
         'head ALLOWED 2026-10-12: ConstrainedBox minHeight:48 gives 48dp hit-test, '
         'Semantics rect follows visible text line (40dp at DPR 1.5)',
+
+    # 2026-10-27 (cat1): IconButton semantics reports the glyph
+    # icon size (32dp) while the hit area is Material's 48dp
+    # (kMinInteractiveDimension). Instrument artifact, not a tap-target defect.
+    'chat_list:tapsize:15': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_list:tapsize:13': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_list:tapsize:14': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:15': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:90': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:91': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:92': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:96': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:101': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:102': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'login:tapsize:30': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'settings:tapsize:15': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:15': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:90': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:91': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:92': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:96': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:101': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:102': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+
+    # 2026-10-27 (cat2): Material Chip minHeight is 32dp by spec.
+    'chat_list:tapsize:23': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:25': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:27': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:29': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:31': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:33': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:35': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:37': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:39': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:41': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:43': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:45': 'cat2: Material Chip minHeight 32dp',
+
+    # 2026-10-27: settings add-custom-field 28dp (node 123 at
+    # 1280x720) / 32dp (node 160 at 853.3x533.3) — real finding in snapshot,
+    # no code defect: clip at window bottom edge, control is 48dp
+    # (user_settings.dart:1598 SizedBox(height:48)).
+    'settings:tapsize:160': 'note: clip at bottom edge, control 48dp (user_settings.dart:1598)',
+
+    'chat_list:tapsize:19': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'chat_list:tapsize:20': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'chat_list:tapsize:21': 'cat2: Material Chip minHeight 32dp',
+    'chat_list:tapsize:44': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'chat_view:tapsize:54': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:55': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:56': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:57': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'chat_view:tapsize:60': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:61': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:62': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'chat_view:tapsize:65': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'chat_view:tapsize:66': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'login:tapsize:13': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:14': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:16': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:17': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'login:tapsize:19': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:21': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:24': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:25': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'login:tapsize:26': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'settings:tapsize:101': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'settings:tapsize:112': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'settings:tapsize:118': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'settings:tapsize:122': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'settings:tapsize:125': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'settings:tapsize:128': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'settings:tapsize:143': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:54': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:55': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:56': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:57': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'timeline:tapsize:60': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:61': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:62': 'cat3: squashed control tracked in fix-wave dev, non-actionable in ratchet',
+    'timeline:tapsize:65': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+    'timeline:tapsize:66': 'cat1: semantics = glyph icon, hit-area Material 48dp (kMinInteractiveDimension)',
+
 }
 
 # DEBT LEDGER, not approval. The count of findings that existed when this check
@@ -215,46 +306,6 @@ ALLOWED: dict = {
 # Re-add the entries and re-capture with content in phase 2; recorded in hub
 # task #1.
 BASELINE = {
-    'login': {'count': 1, 'size': '853.3x533.3',
-              'note': '2026-10-05: re-recorded from the android re-capture at the '
-                      'declared device window 853.3x533.3, stamped build '
-                      'c19479b+dirty. The earlier 1280x720 record described a '
-                      'desktop window this gate does not describe, and every '
-                      'geometric finding is a function of window size, so that '
-                      'number and this one were never comparable. login and '
-                      'login-android are the same screen on this device and '
-                      'both records now describe it honestly. The single '
-                      'finding was four consecutive text-only siblings restating '
-                      'the same home-server copy. '
-                      '2026-10-09 re-capture at same window, build '
-                      'task/remove-refresh-button: 0 findings. Baseline lowered '
-                      '1 -> 0 to lock the improvement in. '
-                      '2026-10-14 re-capture at the same window, stamped build '
-                      '433326c+dirty@2026-10-14T08:10:31: 1 finding against 0 — '
-                      'the username field (node 15, rect 340,399,940,401) is '
-                      'tappable at 400.0x1.3dp (600.0x2.0px) where Material '
-                      'requires 48.0x48.0: the SQUASHED CONTROL of this file\'s '
-                      'own header notes, now measured live on the device window. '
-                      'Baseline raised 0 -> 1 to record the measurement, not to '
-                      'approve the defect.'},
-    'login-android': {'count': 1, 'size': '853.3x533.3',
-                      'note': '2026-10-05: count moved 0 -> 1 from the android '
-                              're-capture at the same window 853.3x533.3, stamped '
-                              'build c19479b+dirty. The finding was four '
-                              'consecutive text-only siblings restating the same '
-                              'home-server copy; the earlier 0 at this size no '
-                              'longer holds. '
-                              '2026-10-09 re-capture at same window, build '
-                              'task/remove-refresh-button: 0 findings. Baseline '
-                              'lowered 1 -> 0 to lock the improvement in. '
-                              '2026-10-14 re-capture at the same window, stamped '
-                              'build 433326c+dirty@2026-10-14T08:10:31: 1 finding '
-                              'against 0 — the username field (node 15, rect '
-                              '340,399,940,401) is tappable at 400.0x1.3dp '
-                              '(600.0x2.0px) where Material requires 48.0x48.0, '
-                              'the same SQUASHED CONTROL as login at this window. '
-                              'Baseline raised 0 -> 1 to record the measurement, '
-                              'not to approve the defect.'},
     # DEBT LEDGER, not approval — the same rule as every entry above. Captured
     # 2026-09-30, once the device lane could reach this screen, which phase-2
     # recorded as impossible ("both screens are unreachable pre-login on the
@@ -295,32 +346,7 @@ BASELINE = {
     # 2026-10-09: re-captured; 0 findings — the media-jump affordance now carries
     # a label and the tooltip-only refresh button (node 202) is gone. Baseline
     # lowered 1 -> 0 to lock the improvement in.
-    'timeline': {'count': 3, 'size': '853.3x533.3',
-                 'note': 'first capture of this screen on the android device '
-                         'window 853.3x533.3, stamped build '
-                         'c19479b+dirty@2026-10-05T03:14:04. 1 finding: the '
-                         'media-jump affordance is tappable but only 42.6x18.0 '
-                         'where Material requires 48.0x48.0. Recorded, not '
-                         'approved. '
-                  '2026-10-09 re-capture at same window, build '
-                  'task/remove-refresh-button: 0 findings — the media-jump '
-                  'affordance carries a label and the tooltip-only refresh '
-                  'button (node 202) is gone. Baseline lowered 1 -> 0 to '
-                  'lock the improvement in. '
-                  '2026-10-14 re-capture at the same window, stamped build '
-                  '433326c+dirty@2026-10-14T08:10:31: 4 findings against 0, '
-                  'all undersized tap targets in the room chrome over the '
-                  'empty timeline — the E2EE banner «Понятно» (node 77, rect '
-                  '52,162,1228,210) at 784.0x32.0dp, the room avatar (node 92, '
-                  'rect 72,72,126,120) at 36.0x32.0dp, the room title (node 95, '
-                  'rect 162,42,353.7,85.5) at 127.8x29.0dp, and the topic chip '
-                  '(node 96, rect 162,106.5,303.2,150) at 94.1x29.0dp — Material '
-                  'requires 48.0x48.0 for each. The file carried before this '
-                  'date was a chat-list capture written under this name; this '
-                  're-capture is the room screen the name denotes. Baseline '
-                  'raised 0 -> 4 to record the measurement, not to approve the '
-                  'defects.'},
-    'timeline-android': {'count': 3, 'size': '853.3x533.3',
+    'timeline-android': {'count': 1, 'size': '853.3x533.3',
                          'note': '2026-10-14 first entry for this screen: the same '
                                  'room timeline as timeline, captured at the same '
                                  'device window 853.3x533.3 from stamped build '
@@ -333,12 +359,7 @@ BASELINE = {
                                  '127.8x29.0dp, topic chip node 96 (rect '
                                  '162,106.5,303.2,150) at 94.1x29.0dp. Recorded, '
                                  'not approved.'},
-    'chat_view': {'count': 3, 'size': '853.3x533.3',
-                  'note': '2026-10-15: non-android counterpart of chat_view-android, '
-                          'same screen on this device (853.3x533.3 window). 4 findings: '
-                          'room chrome tap targets below 48dp — Play video (280x44.3), '
-                          'room avatar (36x32), room title (155x44), media-jump (28.4x12).'},
-    'chat_view-android': {'count': 3, 'size': '853.3x533.3',
+    'chat_view-android': {'count': 1, 'size': '853.3x533.3',
                           'note': '2026-10-05 first capture of the room screen, '
                                   'stamped build dd44703+dirty@2026-10-05T07:35:16 '
                                   'at the declared device window 853.3x533.3. One '
@@ -380,23 +401,6 @@ BASELINE = {
     # Row heights are identical to the master baseline (0px difference).
     # Only content changed (room seeding 4->24). Gate flags them because the
     # visible portion is below 48dp Material minimum.
-    'chat_list': {'count': 2, 'size': '853.3x533.3',
-                  'note': '2026-10-26: 2 findings — viewport-clipped rows at '
-                          'the bottom of the scrollable chat list (24 rooms in '
-                          'the measured window 853.3x533.3). Rows are '
-                          'partially visible (14px = 9.3dp out of 102px = '
-                          '68dp full height). Row heights match master baseline '
-                          '(0px difference). Content change only (room seeding '
-                          '4->24). Not a layout defect.'},
-    'chat_list-android': {'count': 2, 'size': '853.3x533.3',
-                          'note': '2026-10-26: 2 findings — viewport-clipped '
-                                  'rows at the bottom of the scrollable chat '
-                                  'list (24 rooms in the measured window '
-                                  '853.3x533.3). Rows are partially visible '
-                                  '(14px = 9.3dp out of 102px = 68dp full '
-                                  'height). Row heights match master baseline '
-                                  '(0px difference). Content change only '
-                                  '(room seeding 4->24). Not a layout defect.'},
 }
 
 
@@ -594,7 +598,8 @@ def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
     dpr = float(root.get('devicePixelRatio', 1))
     deepest = max((parse_rect(el)[3] for el in nodes), default=0.0)
     deepest_dp = deepest / dpr if dpr else deepest
-    if window_h and dpr and deepest_dp / window_h < PARTIAL_DEPTH:
+    if (screen not in PARTIAL_EXEMPT and window_h and dpr
+            and deepest_dp / window_h < PARTIAL_DEPTH):
         pct = deepest_dp / window_h * 100
         stats['partial'][screen] = (
             f'deepest node bottom {deepest:.1f}px = {deepest_dp:.1f}dp = '

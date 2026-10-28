@@ -70,11 +70,16 @@ class BCUserSettingsState extends State<BCUserSettings> {
   List<Map<String, String>> _customFields = [];
   bool _fieldsLoading = true;
   bool _fieldsUnsupported = false;
+  bool _syncSucceeded = false;
+  StreamSubscription? _syncSub;
 
   @override
   void initState() {
     super.initState();
     _nameCtrl.addListener(_onNameChanged);
+    _syncSub = _backend.onSync.listen((_) {
+      if (mounted) setState(() => _syncSucceeded = true);
+    });
     _load();
     _loadCustomFields();
     _checkBiometricAvailability();
@@ -88,6 +93,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
 
   @override
   void dispose() {
+    _syncSub?.cancel();
     _nameCtrl.removeListener(_onNameChanged);
     _nameCtrl.dispose();
     super.dispose();
@@ -1053,7 +1059,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
     // load, which is a broken installation rather than a network condition — and
     // it used to render as "offline", the same word a genuine outage produces.
     // The two need different actions from the user, so they get different words.
-    final syncStatus = _backend.isInitialized
+    final syncStatus = _backend.isInitialized && _syncSucceeded
         ? 'ready'
         : !_backend.isAvailable
         ? 'noBackend'

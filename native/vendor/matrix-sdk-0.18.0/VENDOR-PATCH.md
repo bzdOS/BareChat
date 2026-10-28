@@ -47,3 +47,11 @@ directory. If a future matrix-sdk release makes `olm_machine` public (or this
 project lifts its `_for_testing` rejection), delete the `[patch.crates-io]`
 entry and this directory together; the registry copy will then be used
 unchanged.
+
+## Outbox patch
+
+`RoomSendQueue::push` and `RoomSendQueue::send_raw` now accept an optional
+caller-supplied transaction id (`Option<OwnedTransactionId>`). When `Some`,
+that id is used for the queued request instead of generating a new one;
+`None` keeps the previous behavior (`TransactionId::new()`). A new method
+`send_raw_with_txn` exposes this to callers. All other call sites pass `None`.
