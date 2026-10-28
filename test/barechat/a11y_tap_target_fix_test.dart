@@ -6,6 +6,8 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
+import 'package:barechat/barechat/ui/chat_list.dart';
+import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/login.dart';
 import 'package:barechat/barechat/ui/user_settings.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -90,4 +92,65 @@ void main() {
       expect(d.hasAction(SemanticsAction.tap), isTrue, reason: 'close button must be tappable');
     }
   });
+
+  testWidgets('chat list mark-all-read control is 48x48 and named', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: BCChatList(
+        rooms: [BCRoom('!r:localhost', name: 'Room', notificationCount: 3)],
+        isLoggedIn: true,
+      ),
+    ));
+    for (var i = 0; i < 10; i++) await tester.pump(const Duration(milliseconds: 120));
+
+    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final nodes = <SemanticsNode>[];
+    void walk(SemanticsNode n) {
+      final d = n.getSemanticsData();
+      if (d.label == 'Mark all read') nodes.add(n);
+      n.visitChildren((c) { walk(c); return true; });
+    }
+    walk(root);
+    expect(nodes, isNotEmpty, reason: 'mark-all-read semantics node must exist');
+    for (final n in nodes) {
+      final r = n.rect;
+      expect(r.width, greaterThanOrEqualTo(48.0));
+      expect(r.height, greaterThanOrEqualTo(48.0));
+      expect(n.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    }
+  });
+
+
+  testWidgets('login no-account-register control is 48x48 and named', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCLogin(),
+    ));
+    for (var i = 0; i < 10; i++) await tester.pump(const Duration(milliseconds: 120));
+
+    final root = tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!;
+    final nodes = <SemanticsNode>[];
+    void walk(SemanticsNode n) {
+      final d = n.getSemanticsData();
+      if (d.label == 'No account? Register' || d.label == 'Already have an account? Sign in') nodes.add(n);
+      n.visitChildren((c) { walk(c); return true; });
+    }
+    walk(root);
+    expect(nodes, isNotEmpty, reason: 'no-account-register semantics node must exist');
+    for (final n in nodes) {
+      final r = n.rect;
+      expect(r.height, greaterThanOrEqualTo(48.0));
+    }
+  });
+
 }

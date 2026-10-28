@@ -1,55 +1,54 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="chat_list" buildId="745cca30+dirty@2026-10-27T17:34:44" capturedAt="2026-10-27T17:35:57" nodeCount="37" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+<screen name="chat_list" buildId="d1506ed4+dirty@2026-10-27T19:03:10" capturedAt="2026-10-27T19:03:53" nodeCount="36" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
   <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
     <node id="15" depth="2" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
       <node id="16" depth="3" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
     </node>
   </node>
   <node id="9" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" unlabeledActionable="true" actions="focus" />
-  <node id="49" depth="5" rect="240.0,72.0,1040.0,800.0" w="800.0" h="728.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
-    <node id="23" depth="6" rect="252.0,156.0,390.2,204.0" w="138.2" h="48.0" label="Все (0 всего)" actions="tap,focus" flags="button" />
-    <node id="24" depth="6" rect="396.2,156.0,555.8,204.0" w="159.6" h="48.0" tooltip="Show chats with unread messages">
-      <node id="25" depth="7" rect="396.2,156.0,555.8,204.0" w="159.6" h="48.0" label="Непрочитанные" actions="tap,focus" flags="button" />
-    </node>
-    <node id="26" depth="6" rect="561.8,156.0,704.9,204.0" w="143.1" h="48.0" tooltip="Show pending invites">
-      <node id="27" depth="7" rect="561.8,156.0,704.9,204.0" w="143.1" h="48.0" label="Приглашения" tooltip="Комнаты, ожидающие вашего ответа" actions="tap,focus" flags="button" />
-    </node>
-    <node id="28" depth="6" rect="710.9,156.0,857.4,204.0" w="146.5" h="48.0" tooltip="Rooms grouped in a space">
-      <node id="29" depth="7" rect="710.9,156.0,857.4,204.0" w="146.5" h="48.0" label="Пространства" actions="tap,focus" flags="button" />
-    </node>
-    <node id="30" depth="6" rect="863.4,156.0,968.5,204.0" w="105.1" h="48.0" tooltip="Show only direct messages (1:1 chats)">
-      <node id="31" depth="7" rect="863.4,156.0,968.5,204.0" w="105.1" h="48.0" label="Личные" actions="tap,focus" flags="button" />
-    </node>
-    <node id="32" depth="6" rect="252.0,208.0,353.2,256.0" w="101.2" h="48.0" tooltip="Show only group rooms">
-      <node id="33" depth="7" rect="252.0,208.0,353.2,256.0" w="101.2" h="48.0" label="Группы" actions="tap,focus" flags="button" />
-    </node>
-    <node id="34" depth="6" rect="359.2,208.0,494.5,256.0" w="135.3" h="48.0" tooltip="Show chats where you were mentioned">
-      <node id="35" depth="7" rect="359.2,208.0,494.5,256.0" w="135.3" h="48.0" label="Упоминания" actions="tap,focus" flags="button" />
-    </node>
-    <node id="36" depth="6" rect="500.5,208.0,617.5,256.0" w="117.0" h="48.0" tooltip="Show muted chats">
-      <node id="37" depth="7" rect="500.5,208.0,617.5,256.0" w="117.0" h="48.0" label="Без звука" actions="tap,focus" flags="button" />
-    </node>
-    <node id="38" depth="6" rect="623.5,208.0,748.2,256.0" w="124.7" h="48.0" tooltip="Show favourite chats">
-      <node id="39" depth="7" rect="623.5,208.0,748.2,256.0" w="124.7" h="48.0" label="Избранное" actions="tap,focus" flags="button" />
-    </node>
-    <node id="40" depth="6" rect="754.2,208.0,902.7,256.0" w="148.5" h="48.0" tooltip="Show archived chats">
-      <node id="41" depth="7" rect="754.2,208.0,902.7,256.0" w="148.5" h="48.0" label="Архивировано" actions="tap,focus" flags="button" />
-    </node>
-    <node id="42" depth="6" rect="252.0,260.0,422.9,308.0" w="170.9" h="48.0" tooltip="Скрыть тихие пустые пространства">
-      <node id="43" depth="7" rect="252.0,260.0,422.9,308.0" w="170.9" h="48.0" label="Скрывать пустые" actions="tap,focus" flags="button" />
-    </node>
-    <node id="44" depth="6" rect="428.9,260.0,600.4,308.0" w="171.5" h="48.0" tooltip="Перетаскивайте комнаты, чтобы задать порядок вручную">
-      <node id="45" depth="7" rect="428.9,260.0,600.4,308.0" w="171.5" h="48.0" label="Порядок вручную" actions="tap,focus" flags="button" />
-    </node>
-    <node id="46" depth="6" rect="252.0,80.0,1028.0,148.0" w="776.0" h="68.0" label="Поиск чатов&#10;Поиск комнат…&#10;Здесь вы найдёте и откроете свои чаты." actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField">
-      <node id="48" depth="7" rect="256.0,132.0,499.8,148.0" w="243.8" h="16.0" label="Здесь вы найдёте и откроете свои чаты." />
-    </node>
-    <node id="47" depth="6" rect="252.0,80.0,300.0,128.0" w="48.0" h="48.0" tooltip="Поиск чатов (Ctrl+F)" />
+  <node id="18" depth="6" rect="269.0,388.0,489.2,405.0" w="220.2" h="17.0" label="Синхронизировано только что · 19:03" tooltip="Последняя успешная синхронизация" />
+  <node id="19" depth="6" rect="240.0,312.0,1040.0,380.0" w="800.0" h="68.0" label="Test Room" tooltip="Открыть чат" actions="tap,longPress" flags="button">
+    <node id="20" depth="7" rect="240.0,312.0,1040.0,380.0" w="800.0" h="68.0" label="Say hi! No messages yet" tooltip="Открыть чат" actions="tap,focus" />
   </node>
-  <node id="20" depth="7" rect="447.7,522.0,832.3,542.0" w="384.6" h="20.0" label="Пока нет комнат — присоединитесь к одной из каталога" />
-  <node id="21" depth="7" rect="524.2,558.0,755.8,606.0" w="231.6" h="48.0" label="Присоединиться к комнате" actions="tap" flags="button" />
-  <node id="22" depth="7" rect="551.4,614.0,728.6,662.0" w="177.2" h="48.0" label="Начать личный чат" actions="tap,focus" flags="button" />
-  <node id="12" depth="6" rect="252.0,22.0,339.5,50.0" w="87.5" h="28.0" label="Чаты (0)" tooltip="Ваши беседы" flags="header" />
+  <node id="21" depth="6" rect="252.0,156.0,390.2,204.0" w="138.2" h="48.0" label="Все (1 всего)" actions="tap,focus" flags="button" />
+  <node id="22" depth="6" rect="396.2,156.0,555.8,204.0" w="159.6" h="48.0" tooltip="Show chats with unread messages">
+    <node id="23" depth="7" rect="396.2,156.0,555.8,204.0" w="159.6" h="48.0" label="Непрочитанные" actions="tap,focus" flags="button" />
+  </node>
+  <node id="24" depth="6" rect="561.8,156.0,704.9,204.0" w="143.1" h="48.0" tooltip="Show pending invites">
+    <node id="25" depth="7" rect="561.8,156.0,704.9,204.0" w="143.1" h="48.0" label="Приглашения" tooltip="Комнаты, ожидающие вашего ответа" actions="tap,focus" flags="button" />
+  </node>
+  <node id="26" depth="6" rect="710.9,156.0,857.4,204.0" w="146.5" h="48.0" tooltip="Rooms grouped in a space">
+    <node id="27" depth="7" rect="710.9,156.0,857.4,204.0" w="146.5" h="48.0" label="Пространства" actions="tap,focus" flags="button" />
+  </node>
+  <node id="28" depth="6" rect="863.4,156.0,968.5,204.0" w="105.1" h="48.0" tooltip="Show only direct messages (1:1 chats)">
+    <node id="29" depth="7" rect="863.4,156.0,968.5,204.0" w="105.1" h="48.0" label="Личные" actions="tap,focus" flags="button" />
+  </node>
+  <node id="30" depth="6" rect="252.0,208.0,374.8,256.0" w="122.8" h="48.0" tooltip="Show only group rooms">
+    <node id="31" depth="7" rect="252.0,208.0,374.8,256.0" w="122.8" h="48.0" label="Группы (1)" actions="tap,focus" flags="button" />
+  </node>
+  <node id="32" depth="6" rect="380.8,208.0,516.1,256.0" w="135.3" h="48.0" tooltip="Show chats where you were mentioned">
+    <node id="33" depth="7" rect="380.8,208.0,516.1,256.0" w="135.3" h="48.0" label="Упоминания" actions="tap,focus" flags="button" />
+  </node>
+  <node id="34" depth="6" rect="522.1,208.0,639.2,256.0" w="117.1" h="48.0" tooltip="Show muted chats">
+    <node id="35" depth="7" rect="522.1,208.0,639.2,256.0" w="117.1" h="48.0" label="Без звука" actions="tap,focus" flags="button" />
+  </node>
+  <node id="36" depth="6" rect="645.2,208.0,769.9,256.0" w="124.7" h="48.0" tooltip="Show favourite chats">
+    <node id="37" depth="7" rect="645.2,208.0,769.9,256.0" w="124.7" h="48.0" label="Избранное" actions="tap,focus" flags="button" />
+  </node>
+  <node id="38" depth="6" rect="775.9,208.0,924.3,256.0" w="148.4" h="48.0" tooltip="Show archived chats">
+    <node id="39" depth="7" rect="775.9,208.0,924.3,256.0" w="148.4" h="48.0" label="Архивировано" actions="tap,focus" flags="button" />
+  </node>
+  <node id="40" depth="6" rect="252.0,260.0,422.9,308.0" w="170.9" h="48.0" tooltip="Скрыть тихие пустые пространства">
+    <node id="41" depth="7" rect="252.0,260.0,422.9,308.0" w="170.9" h="48.0" label="Скрывать пустые" actions="tap,focus" flags="button" />
+  </node>
+  <node id="42" depth="6" rect="428.9,260.0,600.4,308.0" w="171.5" h="48.0" tooltip="Перетаскивайте комнаты, чтобы задать порядок вручную">
+    <node id="43" depth="7" rect="428.9,260.0,600.4,308.0" w="171.5" h="48.0" label="Порядок вручную" actions="tap,focus" flags="button" />
+  </node>
+  <node id="44" depth="6" rect="252.0,80.0,1028.0,148.0" w="776.0" h="68.0" label="Поиск чатов&#10;Поиск комнат…&#10;Здесь вы найдёте и откроете свои чаты." actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField">
+    <node id="46" depth="7" rect="256.0,132.0,499.8,148.0" w="243.8" h="16.0" label="Здесь вы найдёте и откроете свои чаты." />
+  </node>
+  <node id="45" depth="6" rect="252.0,80.0,300.0,128.0" w="48.0" h="48.0" tooltip="Поиск чатов (Ctrl+F)" />
+  <node id="12" depth="6" rect="252.0,22.0,339.5,50.0" w="87.5" h="28.0" label="Чаты (1)" tooltip="Ваши беседы" flags="header" />
   <node id="13" depth="5" rect="1168.0,12.0,1216.0,60.0" w="48.0" h="48.0" label="Сменить аккаунт" tooltip="Сменить аккаунт" actions="tap" flags="button" />
   <node id="14" depth="5" rect="1216.0,12.0,1264.0,60.0" w="48.0" h="48.0" label="Параметры комнаты" tooltip="Параметры комнаты" actions="tap,focus" flags="button" />
 </screen>

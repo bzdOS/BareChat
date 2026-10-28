@@ -141,7 +141,7 @@ void main() {
     await typeInto(
       tester,
       'login_homeserver_field',
-      'http://stand.invalid:REDACTED',
+      'http://10.0.2.2:8008',
     );
     await typeInto(tester, 'login_username_field', 'auditlinux1');
     await typeInto(tester, 'login_password_field', 'irrelevant');
@@ -189,7 +189,7 @@ void main() {
     await typeInto(
       tester,
       'login_homeserver_field',
-      'http://stand.invalid:REDACTED',
+      'http://10.0.2.2:8008',
     );
     await scrollTo('login_username_field');
     await typeInto(tester, 'login_username_field', 'auditlinux1');

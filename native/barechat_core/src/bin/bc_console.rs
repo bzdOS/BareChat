@@ -135,7 +135,7 @@ async fn cmd_send(hs: &str, user: &str, pass: &str, device_id: Option<&str>, roo
     barechat_core::ensure_recipient_devices_fresh(&room).await;
     let content = RoomMessageEventContent::text_plain(body);
     let val = serde_json::to_value(&content).unwrap_or(serde_json::json!({}));
-    let result = barechat_core::send_text_message_checked(&room, val).await.map_err(|e| e.to_string())?;
+    let result = barechat_core::send_text_message_checked(&room, val, None).await.map_err(|e| e.to_string())?;
     match result {
         barechat_core::SendOutcome::Sent(event_id) => out(&serde_json::json!({"ok": true, "op": "send", "event_id": event_id})),
         barechat_core::SendOutcome::Queued(txn_id) => out(&serde_json::json!({"ok": true, "op": "send", "queued": true, "local_id": txn_id})),

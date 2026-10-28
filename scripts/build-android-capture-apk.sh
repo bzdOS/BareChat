@@ -55,9 +55,9 @@ export PATH="$FLUTTER_ROOT:$PATH"
 : "${ANDROID_HOME:?ANDROID_HOME is not set — point it at an SDK with an ndk/ directory}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 # webcrypto native assets are built with CMake, whose cache keys on the source
-# path. The host keeps the pub cache under /home/agent/.pub-cache, so pin it
+# path. The host keeps the pub cache under ${HOME}/.pub-cache, so pin it
 # here to keep the recipe reproducible without a manual env.
-export PUB_CACHE="${PUB_CACHE:-/home/agent/.pub-cache}"
+export PUB_CACHE="${PUB_CACHE:-${HOME}/.pub-cache}"
 # Regenerate package_config so webcrypto resolves under PUB_CACHE, then drop
 # any stale CMake build cache that disagrees with it.
 flutter pub get >/dev/null

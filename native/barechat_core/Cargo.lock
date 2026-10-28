@@ -238,6 +238,7 @@ dependencies = [
  "reqwest",
  "ruma",
  "ruma-client-api",
+ "ruma-common",
  "rusqlite",
  "serde",
  "serde_json",

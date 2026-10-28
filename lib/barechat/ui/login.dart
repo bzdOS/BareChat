@@ -1750,7 +1750,7 @@ const SizedBox(height: 12),
                         key: const ValueKey('login_sign_in_button'),
                         focusNode: _signInFocusNode,
                         style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-                      onPressed: _loading ? null : _submit,
+                      onPressed: (_loading || (!(_registering && _phoneSignup) && _userController.text.trim().isEmpty) || _passwordController.text.isEmpty) ? null : _submit,
                       icon: _loading
                           ? const SizedBox(
                               width: 20,
@@ -1853,17 +1853,25 @@ const SizedBox(height: 12),
                 ),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
-                  child: TextButton(
-                    onPressed: () => setState(() => _registering = !_registering),
-                    // a11y-fix: 48dp minimum tap target, as above.
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                    ),
-                    child: Text(
-                      _registering
-                          ? L10n.of(context).loginAlreadyHaveAccount
-                          : L10n.of(context).loginNoAccountRegister,
+                  child: Semantics(
+                    button: true,
+                    label: _registering
+                        ? L10n.of(context).loginAlreadyHaveAccount
+                        : L10n.of(context).loginNoAccountRegister,
+                    excludeSemantics: true,
+                    onTap: () => setState(() => _registering = !_registering),
+                    child: TextButton(
+                      onPressed: () => setState(() => _registering = !_registering),
+                      // a11y-fix: 48dp minimum tap target, as above.
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(64, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      ),
+                      child: Text(
+                        _registering
+                            ? L10n.of(context).loginAlreadyHaveAccount
+                            : L10n.of(context).loginNoAccountRegister,
+                      ),
                     ),
                   ),
                 ),

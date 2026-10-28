@@ -125,7 +125,16 @@ void main(List<String> args) async {
   // which already does this for --version.
   // Debug-only instrument: name each outgoing flutter/textinput method.
   debugPrint('BAREMAIN 2 before textinput probe');
-  installTextinputOutgoingProbe();
+  bool bindingInitialized = false;
+  try {
+    WidgetsBinding.instance;
+    bindingInitialized = true;
+  } catch (_) {
+    bindingInitialized = false;
+  }
+  if (!bindingInitialized) {
+    installTextinputOutgoingProbe();
+  }
   WidgetsFlutterBinding.ensureInitialized();
   debugPrint('BAREMAIN 3 binding ready');
   // REQ-MEDIA-039: opt into AndroidX's real Photo Picker contract for every

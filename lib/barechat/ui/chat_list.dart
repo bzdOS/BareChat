@@ -1517,9 +1517,9 @@ class BCChatListController extends BCChatListState
               ),
             )
           else
-            Tooltip(
-              message: l10n.chatListLastSuccessfulSyncTooltip,
-              child: Flexible(
+            Flexible(
+              child: Tooltip(
+                message: l10n.chatListLastSuccessfulSyncTooltip,
                 child: Text(
                   l10n.chatListSyncedStatusAt(
                     _relativeSyncTime(_lastSync!),
@@ -1681,8 +1681,8 @@ class BCChatListController extends BCChatListState
                 ? l10n.chatListFilterAllTotalUnread(rooms.length, unread)
                 : l10n.chatListFilterAllTotal(rooms.length))
           : filterLabel(f);
-      final chip = ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
+      final chip = SizedBox(
+        height: 48,
         child: FilterChip(
         label: Text(chipText),
         avatar: f == BCChatFilter.fav && fav > 0
@@ -1726,8 +1726,8 @@ class BCChatListController extends BCChatListState
         padding: const EdgeInsets.only(right: 6),
         child: Tooltip(
           message: L10n.of(context).chatListHideEmptyTooltip,
-          child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          child: SizedBox(
+          height: 48,
           child: FilterChip(
             label: Text(L10n.of(context).chatListHideEmptyLabel),
             avatar: const Icon(Icons.vertical_align_bottom, size: 16),
@@ -1747,8 +1747,8 @@ class BCChatListController extends BCChatListState
         padding: const EdgeInsets.only(right: 6),
         child: Tooltip(
           message: L10n.of(context).chatListManualOrderTooltip,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
+          child: SizedBox(
+            height: 48,
             child: FilterChip(
               label: Text(L10n.of(context).chatListManualOrderLabel),
               avatar: const Icon(Icons.drag_indicator, size: 16),
@@ -1772,8 +1772,8 @@ class BCChatListController extends BCChatListState
           padding: const EdgeInsets.only(right: 6),
           child: Tooltip(
             message: 'Show only rooms in "$folder"',
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+            child: SizedBox(
+              height: 48,
               child: FilterChip(
                 label: Text(folder),
                 avatar: const Icon(Icons.folder, size: 16),
@@ -2419,14 +2419,26 @@ class BCChatListController extends BCChatListState
           ),
           actions: [
             if (_hasUnreadRooms) ...[
-              IconButton(
-                icon: Badge(
-                  label: Text('$_totalUnread'),
-                  isLabelVisible: _totalUnread > 0,
-                  child: const Icon(Icons.done_all),
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+                child: Semantics(
+                  button: true,
+                  label: l10n.chatListMarkAllReadTooltip,
+                  tooltip: l10n.chatListMarkAllReadTooltip,
+                  excludeSemantics: true,
+                  onTap: _markAllReadButton == null
+                      ? null
+                      : () => unawaited(_markAllReadButton!()),
+                  child: IconButton(
+                    icon: Badge(
+                      label: Text('$_totalUnread'),
+                      isLabelVisible: _totalUnread > 0,
+                      child: const Icon(Icons.done_all),
+                    ),
+                    tooltip: l10n.chatListMarkAllReadTooltip,
+                    onPressed: _markAllReadButton,
+                  ),
                 ),
-                tooltip: l10n.chatListMarkAllReadTooltip,
-                onPressed: _markAllReadButton,
               ),
             ],
             // REQ-THEME-037: this control was announced only through its
@@ -2472,14 +2484,14 @@ class BCChatListController extends BCChatListState
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: PopupMenuButton<String>(
                 key: const ValueKey('chatlist_popup_room_options'),
-              tooltip: l10n.chatViewRoomOptionsTooltip,
+              tooltip: l10n.more,
               // REQ-THEME-037: the label goes INSIDE the button, on the icon it
               // already draws. Wrapping the whole PopupMenuButton instead gives the
               // node a name while leaving it without a tap action — named but inert,
               // which is worse than unnamed. Here the button keeps its own action and
               // gains the name; the tooltip above stays for sighted hover.
               icon: Semantics(
-                label: l10n.chatViewRoomOptionsTooltip,
+                label: l10n.more,
                 child: const Icon(Icons.more_vert),
               ),
               onSelected: (value) {

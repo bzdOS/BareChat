@@ -78,6 +78,18 @@ step() { # names the step for the guard's error messages
 
 say() { echo "### $*"; }
 
+# Extract a field from a bc_console JSON reply. The binary writes tracing to
+# stderr, and run_as merges stderr into stdout (2>&1), so a plain json.load on
+# the whole stream fails. Take the last line that starts with '{' and parse it.
+json_get() {  # usage: echo "$TEXT" | json_get "['room_id']"
+  python3 -c 'import json,sys
+lines=[l for l in sys.stdin if l.strip().startswith("{")]
+if not lines:
+    sys.exit(1)
+d=json.loads(lines[-1])
+print(d'"$1"')'
+}
+
 say "S0 versions: $BARECHAT_HS"
 run_as "$USER" versions
 
@@ -91,7 +103,7 @@ run_as "$USER" login "$USER" "$PASS" --device-id "$DEVICE"
 say "S3 create-room '$ROOM' (encrypted)"
 ROOM_JSON="$(run_as "$USER" create-room "$USER" "$PASS" --device-id "$DEVICE" "$ROOM" --encrypt)"
 echo "$ROOM_JSON"
-ROOM_ID="$(echo "$ROOM_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["room_id"])')"
+ROOM_ID="$(echo "$ROOM_JSON" | json_get '["room_id"]')"
 
 say "S4 send"
 run_as "$USER" send "$USER" "$PASS" --device-id "$DEVICE" "$ROOM_ID" "hello from bc-console $STAMP"
@@ -110,8 +122,10 @@ USERB="${USER}_b"
 run_as "$USERB" register "$USERB" "$PASS" --device-id "$DEVICE"
 BROOM_JSON="$(run_as "$USERB" create-room "$USERB" "$PASS" --device-id "$DEVICE" "plain $STAMP")"
 echo "$BROOM_JSON"
-BROOM_ID="$(echo "$BROOM_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["room_id"])')"
-USERA_ID="$(run_as "$USER" login "$USER" "$PASS" --device-id "$DEVICE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session"]["user_id"])')"
+BROOM_ID="$(echo "$BROOM_JSON" | json_get '["room_id"]')"
+USERA_JSON="$(run_as "$USER" login "$USER" "$PASS" --device-id "$DEVICE")"
+echo "$USERA_JSON"
+USERA_ID="$(echo "$USERA_JSON" | json_get "[\"session\"][\"user_id\"]")"
 run_as "$USERB" invite "$USERB" "$PASS" --device-id "$DEVICE" "$BROOM_ID" "$USERA_ID"
 run_as "$USER" join "$USER" "$PASS" --device-id "$DEVICE" "$BROOM_ID"
 run_as "$USER" send "$USER" "$PASS" --device-id "$DEVICE" "$BROOM_ID" "ping from A $STAMP"
@@ -124,8 +138,10 @@ run_as "$USEREA" register "$USEREA" "$PASS" --device-id "$DEVICE"
 run_as "$USEREB" register "$USEREB" "$PASS" --device-id "$DEVICE"
 EROOM_JSON="$(run_as "$USEREA" create-room "$USEREA" "$PASS" --device-id "$DEVICE" "secret $STAMP" --encrypt)"
 echo "$EROOM_JSON"
-EROOM_ID="$(echo "$EROOM_JSON" | python3 -c 'import json,sys; print(json.load(sys.stdin)["room_id"])')"
-EBA_ID="$(run_as "$USEREB" login "$USEREB" "$PASS" --device-id "$DEVICE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["session"]["user_id"])')"
+EROOM_ID="$(echo "$EROOM_JSON" | json_get '["room_id"]')"
+EBA_JSON="$(run_as "$USEREB" login "$USEREB" "$PASS" --device-id "$DEVICE")"
+echo "$EBA_JSON"
+EBA_ID="$(echo "$EBA_JSON" | json_get "[\"session\"][\"user_id\"]")"
 run_as "$USEREA" invite "$USEREA" "$PASS" --device-id "$DEVICE" "$EROOM_ID" "$EBA_ID"
 run_as "$USEREB" join "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID"
 say "S9a B sync (upload keys, learn room)"
