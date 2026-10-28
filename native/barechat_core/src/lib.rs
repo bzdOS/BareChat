@@ -3543,6 +3543,7 @@ pub extern "C" fn barechat_sync(
                         }
                     }
 
+                    flush_outbox(bc, &client).await;
                     to_c_string(&serde_json::json!({
                         "next_batch": next_batch,
                         "rooms": rooms,
@@ -4365,21 +4366,7 @@ pub extern "C" fn barechat_send_message(
     // which is how a caller re-discovers a queued message after reopening
     // the room or restarting the app, since it's no longer relying on this
     // call's return value alone).
-    // Outbox: persist intent before network send.
-    // Outbox step 4: persist intent before network send.
-    let outbox_txn_owned = ruma_common::TransactionId::new().to_owned();
-    let outbox_txn = outbox_txn_owned.to_string();
-    if let Some(db) = &bc.db_path {
-        let _ = outbox_insert(db, &rid, json, Some(&outbox_txn));
-    }
-    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked(&room, val, Some(outbox_txn_owned)));
-
-    // Delete outbox row after confirmed send.
-    if let Ok(SendOutcome::Sent(_)) = &result {
-        if let Some(db) = &bc.db_path {
-            let _ = outbox_delete(db, &outbox_txn);
-        }
-    }
+    let result: Result<SendOutcome, String> = bc.rt.block_on(send_text_message_checked_with_outbox(bc.db_path.as_deref(), &room, val));
 
 
     match result {
@@ -4515,6 +4502,27 @@ pub async fn send_text_message_checked(room: &Room, val: serde_json::Value, txn_
         }
     }
 }
+
+/// Send with a synchronous outbox record.
+pub async fn send_text_message_checked_with_outbox(
+    db_path: Option<&str>,
+    room: &Room,
+    val: serde_json::Value,
+) -> Result<SendOutcome, String> {
+    let txn_owned = ruma_common::TransactionId::new().to_owned();
+    let txn_str = txn_owned.to_string();
+    if let Some(db) = db_path {
+        let _ = outbox_insert(db, &room.room_id().to_string(), &val.to_string(), Some(&txn_str));
+    }
+    let res = send_text_message_checked(room, val, Some(txn_owned)).await;
+    if let Ok(SendOutcome::Sent(_)) = &res {
+        if let Some(db) = db_path {
+            let _ = outbox_delete(db, &txn_str);
+        }
+    }
+    res
+}
+
 
 /// Outcome of a durably-queued send, once the bounded wait in
 /// `barechat_send_message` resolves (or times out). See that function's own
@@ -12519,4 +12527,29 @@ pub fn outbox_count(db_path: &str) -> Result<i64, String> {
         .query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0))
         .map_err(|e| e.to_string())?;
     Ok(n)
+}
+
+/// Flush pending outbox rows: resend each with its original txn_id.
+pub async fn flush_outbox(bc: &BareChatClient, client: &Client) {
+    let db = match &bc.db_path {
+        Some(d) => d.clone(),
+        None => return,
+    };
+    let rows = match outbox_list(&db) {
+        Ok(r) => r,
+        Err(_) => return,
+    };
+    for (room_id, txn_id, content) in rows {
+        if let Ok(rid) = RoomId::parse(&room_id) {
+            if let Some(room) = client.get_room(&rid) {
+                if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
+                    let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
+                    let res = send_text_message_checked(&room, val, Some(owned)).await;
+                    if matches!(res, Ok(SendOutcome::Sent(_))) {
+                        let _ = outbox_delete(&db, &txn_id);
+                    }
+                }
+            }
+        }
+    }
 }
