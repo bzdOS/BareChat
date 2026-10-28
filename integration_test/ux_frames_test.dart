@@ -55,7 +55,15 @@ import 'package:barechat/barechat/features/dev_vmservice.dart';
 
 /// Where frames are written. Absolute because `flutter test` may run with a
 /// different working directory than the caller expects.
-final Directory outDir = Directory(r'C:\bcwin\frames');
+///
+/// Overridable via `--dart-define=FRAMES_OUT=<dir>` so the same test runs on
+/// platforms where `C:\bcwin\frames` is not writable (e.g. Android, EROFS).
+/// When the define is empty/unset, a fresh temp directory is created under the
+/// system temp dir instead, keeping the run portable.
+const String _framesOutEnv = String.fromEnvironment('FRAMES_OUT');
+final Directory outDir = _framesOutEnv.isNotEmpty
+    ? Directory(_framesOutEnv)
+    : Directory.systemTemp.createTempSync('bc_frames');
 
 /// Frames already written, with the reason each one is what it claims.
 final List<String> report = <String>[];
@@ -85,9 +93,9 @@ List<String> _missing() =>
 /// The report is written even when the run fails, so a failed run still says
 /// what was on screen instead of leaving nothing to read.
 void _writeReport() {
-  File(r'C:\bcwin\frames_report.txt')
-    ..createSync(recursive: true)
-    ..writeAsStringSync(report.join('\n'));
+  outDir.createSync(recursive: true);
+  File('${outDir.path}${Platform.pathSeparator}frames_report.txt')
+      .writeAsStringSync(report.join('\n'));
 }
 
 Future<void> _shot(WidgetTester tester, String name, String why) async {
@@ -126,6 +134,9 @@ Future<bool> _visible(WidgetTester tester, Finder f, {int tries = 20}) async {
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  const barechatHead = String.fromEnvironment('BARECHAT_HEAD');
+  report.add('BARECHAT_HEAD=${barechatHead.isNotEmpty ? barechatHead : 'unknown'}');
 
   testWidgets('frames: open chat, composer, dark theme', (tester) async {
     // The app is started the same way the guest's bundle starts it: from

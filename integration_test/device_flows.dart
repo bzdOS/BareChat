@@ -9,6 +9,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/config/setting_keys.dart';
 import 'package:barechat/barechat/ui/login.dart';
+import 'package:barechat/l10n/l10n.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(MaterialApp(home: const BCLogin()));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCLogin(),
+    ));
     await tester.pumpAndSettle();
 
     // Verify login form structure on real device
@@ -43,7 +48,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(MaterialApp(home: const BCLogin()));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCLogin(),
+    ));
     await tester.pumpAndSettle();
 
     // Enter credentials
@@ -65,7 +74,11 @@ void main() {
 
   // covers: REQ-CHAT-030
   testWidgets('REQ-CHAT-030: app starts without error', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: const BCLogin()));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const BCLogin(),
+    ));
     await tester.pumpAndSettle();
     expect(find.byType(Scaffold), findsWidgets);
   });
