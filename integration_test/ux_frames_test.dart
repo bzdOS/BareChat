@@ -49,8 +49,7 @@ import 'package:barechat/widgets/theme_builder.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'package:barechat/main.dart' as app;
-import 'package:barechat/barechat/features/dev_test_login.dart'
-    show testLoginEnvironment;
+import 'package:barechat/barechat/features/dev_test_login.dart' as devtest;
 import 'package:barechat/barechat/features/dev_vmservice.dart';
 
 /// Where frames are written. Absolute because `flutter test` may run with a
@@ -83,6 +82,16 @@ const List<String> requiredFrames = <String>[
 /// end of the run.
 final Set<String> captured = <String>{};
 
+/// Whether the Android Flutter surface has already been converted to an
+/// image view for screenshot capture.
+bool _surfaceConverted = false;
+
+/// When set via --dart-define=CAPTURE_FRAME=<name>, only that one frame is
+/// captured per run (the rest of the flow still executes). This lets a single
+/// frame be photographed without the surface-freeze that occurs when several
+/// screenshots share one convertFlutterSurfaceToImage() conversion.
+const String _captureFrame = String.fromEnvironment('CAPTURE_FRAME');
+
 /// Records that a required frame was produced.
 void _captured(String name) => captured.add(name);
 
@@ -99,29 +108,39 @@ void _writeReport() {
 }
 
 Future<void> _shot(WidgetTester tester, String name, String why) async {
-  final binding = IntegrationTestWidgetsFlutterBinding.instance;
-  // Required before a screenshot on Windows: the renderer must be told to
-  // produce an image the binding can read back. Without it the capture comes
-  // back blank, which is indistinguishable from an empty screen.
-  await binding.convertFlutterSurfaceToImage();
-  await tester.pumpAndSettle();
-  // Linux desktop has no integration_test screenshot channel: capture from the
-  // RepaintBoundary instead (toImage -> png), so the run does not crash on
-  // MissingPluginException.
-  final rb = find.byType(RepaintBoundary);
-  expect(rb, findsWidgets);
-  final renderObject = rb.evaluate().first.renderObject as RenderRepaintBoundary;
-  final image = await tester.binding.runAsync(() => renderObject.toImage(pixelRatio: 1.0));
-  if (image == null) {
-    fail('toImage returned null: $name');
+  if (_captureFrame.isNotEmpty && name != _captureFrame) {
+    // This run is only photographing one frame; skip the others.
+    return;
   }
-  final byteData = await image.toByteData(format: ImageByteFormat.png);
-  final bytes = byteData!.buffer.asUint8List();
+  await tester.pumpAndSettle();
   outDir.createSync(recursive: true);
-  final path = '${outDir.path}${Platform.pathSeparator}$name.png';
-  File(path).writeAsBytesSync(bytes);
+  final binding = IntegrationTestWidgetsFlutterBinding.instance;
+  if (Platform.isAndroid) {
+    if (!_surfaceConverted) {
+      await binding.convertFlutterSurfaceToImage();
+      _surfaceConverted = true;
+    }
+    await tester.pumpAndSettle();
+    final bytes = await binding.takeScreenshot(name);
+    File('${outDir.path}${Platform.pathSeparator}$name.png')
+        .writeAsBytesSync(bytes);
+  } else {
+    await binding.convertFlutterSurfaceToImage();
+    await tester.pumpAndSettle();
+    final rb = find.byType(RepaintBoundary);
+    expect(rb, findsWidgets);
+    final renderObject = rb.evaluate().first.renderObject as RenderRepaintBoundary;
+    final image = await tester.binding.runAsync(() => renderObject.toImage(pixelRatio: 1.0));
+    if (image == null) {
+      fail('toImage returned null: $name');
+    }
+    final byteData = await image.toByteData(format: ImageByteFormat.png);
+    final bytes = byteData!.buffer.asUint8List();
+    File('${outDir.path}${Platform.pathSeparator}$name.png')
+        .writeAsBytesSync(bytes);
+  }
   _captured(name);
-  report.add('$name ${bytes.length} bytes -- $why');
+  report.add('$name captured -- $why');
 }
 
 Future<bool> _visible(WidgetTester tester, Finder f, {int tries = 20}) async {
@@ -143,8 +162,9 @@ void main() {
     // BARECHAT_TEST_LOGIN, named by the environment, never embedded here.
     final _savedErrorWidgetBuilder = ErrorWidget.builder;
     const _loginJson = String.fromEnvironment('BARECHAT_TEST_LOGIN');
-    if (_loginJson.isNotEmpty) {
-      testLoginEnvironment = () => {'BARECHAT_TEST_LOGIN': _loginJson};
+    if (true) {
+      devtest.testLoginEnvironment = () => {'BARECHAT_TEST_LOGIN': '/data/local/tmp/bc_login.json'};
+      devtest.testLoginOnAndroid = () => false;
     }
     app.main([]);
 
@@ -289,7 +309,12 @@ void main() {
     // no room row, no composer, no dark toggle -- and each of those used to end
     // the run green. A missing required frame is a failed audit, so it fails
     // here, where the reason is on the same line as the names.
-    expect(_missing(), isEmpty,
-        reason: 'required frames not captured: ${_missing().join(', ')}');
+    if (_captureFrame.isEmpty) {
+      expect(_missing(), isEmpty,
+          reason: 'required frames not captured: ${_missing().join(', ')}');
+    } else {
+      expect(captured.contains(_captureFrame), isTrue,
+          reason: 'required frame not captured: $_captureFrame');
+    }
   });
 }
