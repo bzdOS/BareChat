@@ -7993,25 +7993,31 @@ class BCChatViewController extends BCChatViewState
                                         onTap: () => _scrollToEvent(
                                           _ctrl.events.first.id,
                                         ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 4,
-                                          ),
-                                          child: Text(
-                                            _stickyDayLabel(
-                                              _ctrl.events.first.originServerTs,
+                                        child: ConstrainedBox(
+                                            constraints: const BoxConstraints(
+                                              minWidth: 48,
+                                              minHeight: 48,
                                             ),
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                              fontWeight: FontWeight.w600,
-                                              letterSpacing: 0.2,
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 12,
+                                                vertical: 4,
+                                              ),
+                                              child: Text(
+                                                _stickyDayLabel(
+                                                  _ctrl.events.first.originServerTs,
+                                                ),
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                  fontWeight: FontWeight.w600,
+                                                  letterSpacing: 0.2,
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                        ),
                                       ),
                                     ),
                                   ),
