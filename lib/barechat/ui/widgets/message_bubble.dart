@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
+import 'package:barechat/barechat/features/dev_media_seek.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -455,120 +456,124 @@ class BCMessageBubble extends StatelessWidget {
                         width: 48,
                         height: 48,
                         child: Tooltip(
-                        // FC: discoverability hint for the existing
-                        // view-profile tap on the sender avatar. Only shown
-                        // when a profile callback is wired up, so the hint is
-                        // never misleading.
-                        // REQ-PLAT-025: the small "new" dot drawn over this
-                        // avatar (isNew, below) had no semantic label of its
-                        // own — folding its meaning into this Tooltip's
-                        // existing message (rather than nesting a second
-                        // Tooltip around just the dot) is the accessible
-                        // fix, since VoiceOver reads this whole tappable
-                        // avatar as one merged element regardless.
-                        message: _avatarSemanticsLabel(onViewProfile, isNew),
-                        // REQ-THEME-019: was a bare GestureDetector —
-                        // reachable by mouse/touch only, invisible to
-                        // keyboard focus traversal despite being the only
-                        // way to open a sender's profile. Same fix as
-                        // theme_settings.dart's swatches: Material + InkWell
-                        // is focusable and Enter/Space-activatable by
-                        // default. The avatar's own letter-fallback Text is
-                        // excluded from semantics so it doesn't duplicate
-                        // into this Semantics node's label (same reasoning
-                        // as image_filter_editor.dart's filter chips); the
-                        // presence dot keeps its own nested Tooltip label
-                        // since that's independent, not-always-present info.
-                        child: Semantics(
-                          button: onViewProfile != null,
-                          label: _avatarSemanticsLabel(onViewProfile, isNew),
-                          // REQ-THEME-019 (focus visibility, WCAG 2.1 SC
-                          // 2.4.7): was a plain Material/InkWell here.
-                          // Verified empirically (test/barechat/
-                          // focus_visibility_test.dart) that Tab-focusing
-                          // this InkWell repainted zero pixels within its
-                          // own bounds — this avatar's own content (border
-                          // ring + badges below) is fully opaque and
-                          // exactly fills the InkWell's ink-clip circle,
-                          // and Flutter's Material paints ink features
-                          // (splashes/hover/focus highlights) *underneath*
-                          // its child, not on top (see
-                          // `_RenderInkFeatures.paint` in the Flutter SDK's
-                          // material.dart: ink features paint first, then
-                          // `super.paint` paints the child) — so no
-                          // `focusColor` choice could ever make the
-                          // default highlight visible here, unlike the
-                          // color-only fixes elsewhere for this same
-                          // requirement. `_AvatarFocusRing` below paints an
-                          // explicit ring driven by `InkWell`'s own
-                          // `onFocusChange` instead.
-                          child: _AvatarFocusRing(
-                            onTap: () => onViewProfile?.call(),
-                            ringColor: theme.colorScheme.primary,
-                            child: Stack(
-                              clipBehavior: Clip.none,
-                              children: [
-                                ExcludeSemantics(
-                                  child: Container(
-                                    padding: const EdgeInsets.all(1),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: _senderColor(event.senderId),
-                                        width: 2,
-                                      ),
-                                    ),
-                                    child: BCAvatar(
-                                      radius: 8,
-                                      avatarUrl: senderAvatarUrl,
-                                      name: shortSenderId(event.senderId ?? ''),
-                                      resolveMxc: resolveMxc,
-                                    ),
-                                  ),
-                                ),
-                                if (isNew)
-                                  Positioned(
-                                    top: -2,
-                                    right: -2,
+                          // FC: discoverability hint for the existing
+                          // view-profile tap on the sender avatar. Only shown
+                          // when a profile callback is wired up, so the hint is
+                          // never misleading.
+                          // REQ-PLAT-025: the small "new" dot drawn over this
+                          // avatar (isNew, below) had no semantic label of its
+                          // own — folding its meaning into this Tooltip's
+                          // existing message (rather than nesting a second
+                          // Tooltip around just the dot) is the accessible
+                          // fix, since VoiceOver reads this whole tappable
+                          // avatar as one merged element regardless.
+                          message: _avatarSemanticsLabel(onViewProfile, isNew),
+                          // REQ-THEME-019: was a bare GestureDetector —
+                          // reachable by mouse/touch only, invisible to
+                          // keyboard focus traversal despite being the only
+                          // way to open a sender's profile. Same fix as
+                          // theme_settings.dart's swatches: Material + InkWell
+                          // is focusable and Enter/Space-activatable by
+                          // default. The avatar's own letter-fallback Text is
+                          // excluded from semantics so it doesn't duplicate
+                          // into this Semantics node's label (same reasoning
+                          // as image_filter_editor.dart's filter chips); the
+                          // presence dot keeps its own nested Tooltip label
+                          // since that's independent, not-always-present info.
+                          child: Semantics(
+                            button: onViewProfile != null,
+                            label: _avatarSemanticsLabel(onViewProfile, isNew),
+                            // REQ-THEME-019 (focus visibility, WCAG 2.1 SC
+                            // 2.4.7): was a plain Material/InkWell here.
+                            // Verified empirically (test/barechat/
+                            // focus_visibility_test.dart) that Tab-focusing
+                            // this InkWell repainted zero pixels within its
+                            // own bounds — this avatar's own content (border
+                            // ring + badges below) is fully opaque and
+                            // exactly fills the InkWell's ink-clip circle,
+                            // and Flutter's Material paints ink features
+                            // (splashes/hover/focus highlights) *underneath*
+                            // its child, not on top (see
+                            // `_RenderInkFeatures.paint` in the Flutter SDK's
+                            // material.dart: ink features paint first, then
+                            // `super.paint` paints the child) — so no
+                            // `focusColor` choice could ever make the
+                            // default highlight visible here, unlike the
+                            // color-only fixes elsewhere for this same
+                            // requirement. `_AvatarFocusRing` below paints an
+                            // explicit ring driven by `InkWell`'s own
+                            // `onFocusChange` instead.
+                            child: _AvatarFocusRing(
+                              onTap: () => onViewProfile?.call(),
+                              ringColor: theme.colorScheme.primary,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  ExcludeSemantics(
                                     child: Container(
-                                      width: 8,
-                                      height: 8,
+                                      padding: const EdgeInsets.all(1),
                                       decoration: BoxDecoration(
-                                        color: theme.colorScheme.primary,
                                         shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _senderColor(event.senderId),
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: BCAvatar(
+                                        radius: 8,
+                                        avatarUrl: senderAvatarUrl,
+                                        name: shortSenderId(
+                                          event.senderId ?? '',
+                                        ),
+                                        resolveMxc: resolveMxc,
                                       ),
                                     ),
                                   ),
-                                // REQ-CHAT-060: sender presence dot (online/
-                                // away/offline), bottom-right of the avatar so
-                                // it doesn't collide with the top-right "new
-                                // message" dot above.
-                                if (presenceColor(senderPresence) != null)
-                                  Positioned(
-                                    bottom: -1,
-                                    right: -1,
-                                    child: Tooltip(
-                                      message: presenceLabel(senderPresence),
+                                  if (isNew)
+                                    Positioned(
+                                      top: -2,
+                                      right: -2,
                                       child: Container(
                                         width: 8,
                                         height: 8,
                                         decoration: BoxDecoration(
-                                          color: presenceColor(senderPresence),
+                                          color: theme.colorScheme.primary,
                                           shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: theme.colorScheme.surface,
-                                            width: 1.5,
+                                        ),
+                                      ),
+                                    ),
+                                  // REQ-CHAT-060: sender presence dot (online/
+                                  // away/offline), bottom-right of the avatar so
+                                  // it doesn't collide with the top-right "new
+                                  // message" dot above.
+                                  if (presenceColor(senderPresence) != null)
+                                    Positioned(
+                                      bottom: -1,
+                                      right: -1,
+                                      child: Tooltip(
+                                        message: presenceLabel(senderPresence),
+                                        child: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: presenceColor(
+                                              senderPresence,
+                                            ),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: theme.colorScheme.surface,
+                                              width: 1.5,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     ),
                   outgoing
                       ? Tooltip(
@@ -7412,7 +7417,7 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   static const _rates = <double>[1.0, 1.5, 2.0];
   static const double _barWidth = 80;
 
-  final AudioPlayer _player = AudioPlayer();
+  AudioPlayer _player = AudioPlayer();
   bool _playing = false;
   bool _ready = false;
   bool _muted = false;
@@ -7423,47 +7428,66 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   double _rate = 1.0;
   Duration _position = Duration.zero;
   Duration? _total;
+  // Token identifying this bubble's ownership of DevMediaSeek's audio slots;
+  // see initState/dispose. Null until initState runs.
+  Object? _seekOwner;
+
+  static const Duration _seekTimeout = Duration(seconds: 5);
+  Future<void>? _seekInFlight;
+  String? _seekError;
 
   @override
   void initState() {
     super.initState();
-    _player.eventStream.listen(
+    _seekOwner = Object();
+    _attachPlayer(_player);
+  }
+
+  void _publishSeekRegistry() {
+    DevMediaSeek.audioOwner = _seekOwner;
+    DevMediaSeek.audioSeek = _safeSeek;
+    DevMediaSeek.audioPosition = () => _position;
+    DevMediaSeek.audioDuration = () => _total;
+  }
+
+  void _attachPlayer(AudioPlayer player) {
+    _publishSeekRegistry();
+    player.eventStream.listen(
       (_) {},
-      onError: (Object _, [StackTrace? _]) {
-        if (mounted) {
-          setState(() {
-            _loadError = true;
-            _playing = false;
-            _ready = false;
-          });
-        }
+      onError: (Object _, [StackTrace? __]) {
+        if (!mounted) return;
+        setState(() {
+          _loadError = true;
+          _playing = false;
+          _ready = false;
+        });
       },
     );
-    _player.onDurationChanged.listen((d) {
-      if (mounted)
-        setState(() {
-          _total = d;
-          _ready = true;
-        });
+    player.onDurationChanged.listen((d) {
+      if (!mounted) return;
+      setState(() {
+        _total = d;
+        _ready = true;
+      });
     });
-    _player.onPlayerStateChanged.listen((state) {
-      if (mounted && state != PlayerState.stopped) {
-        setState(() => _ready = true);
-      }
+    player.onPlayerStateChanged.listen((state) {
+      if (!mounted || state == PlayerState.stopped) return;
+      setState(() => _ready = true);
     });
-    _player.onPositionChanged.listen((p) {
-      if (mounted) setState(() => _position = p);
+    player.onPositionChanged.listen((p) {
+      if (!mounted) return;
+      setState(() => _position = p);
     });
-    _player.onPlayerComplete.listen((_) async {
-      // FC: when the track finishes, rewind to the start and return to the
-      // paused state so the play button starts again from 0, not the end.
-      // In loop mode the platform restarts the track itself; if a completion
-      // event still arrives, rewind without pausing so playback continues.
+    player.onPlayerComplete.listen((_) async {
       if (_loop) {
-        await _player.seek(Duration.zero);
+        try {
+          await _safeSeek(Duration.zero);
+        } catch (_) {}
         return;
       }
-      await _player.seek(Duration.zero);
+      try {
+        await _safeSeek(Duration.zero);
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _playing = false;
@@ -7471,6 +7495,72 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
         });
       }
     });
+  }
+
+  Future<void> _safeSeek(Duration position) async {
+    final seekFuture = _player.seek(position);
+    final wrapped = seekFuture.timeout(_seekTimeout);
+    _seekInFlight = wrapped;
+    try {
+      await wrapped;
+    } on TimeoutException {
+      // Prevent the underlying (possibly 30s) seek future from surfacing as an
+      // unhandled exception after we have already timed out and recovered.
+      unawaited(seekFuture.catchError((_) {}));
+      await _recoverAfterSeekTimeout(position);
+      throw AudioSeekTimeoutException(
+        'Audio seek timed out after ${_seekTimeout.inSeconds}s',
+        position: position,
+      );
+    } finally {
+      if (identical(_seekInFlight, wrapped)) _seekInFlight = null;
+    }
+  }
+
+  Future<void> _recoverAfterSeekTimeout(Duration position) async {
+    final wasPlaying = _playing;
+    final restore = position;
+    _seekInFlight = null;
+    try {
+      await _player.release();
+    } catch (_) {}
+    try {
+      await _player.dispose();
+    } catch (_) {}
+    _player = AudioPlayer();
+    _attachPlayer(_player);
+    await _applyPlayerConfig();
+    if (mounted) {
+      setState(() {
+        _seekError = 'Seek timed out, player recovered';
+        _loadError = false;
+        _playing = false;
+        _position = restore;
+      });
+    }
+    if (wasPlaying) {
+      final source = await _source();
+      if (source != null) {
+        try {
+          await _player.play(source);
+        } catch (_) {
+          if (mounted) setState(() => _loadError = true);
+          return;
+        }
+        try {
+          await _player.seek(restore).timeout(_seekTimeout);
+        } catch (_) {}
+        if (mounted) setState(() => _playing = true);
+      }
+    }
+  }
+
+  Future<void> _applyPlayerConfig() async {
+    try {
+      await _player.setVolume(_muted ? 0.0 : _volume);
+      await _player.setPlaybackRate(_rate);
+      await _player.setReleaseMode(_loop ? ReleaseMode.loop : ReleaseMode.stop);
+    } catch (_) {}
   }
 
   @override
@@ -7484,6 +7574,15 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
 
   @override
   void dispose() {
+    // Clear the registry slot only if this bubble still owns it (see the
+    // audioOwner comment in initState): a chat view can have several voice
+    // bars, and the newest registration is the seek target.
+    if (identical(DevMediaSeek.audioOwner, _seekOwner)) {
+      DevMediaSeek.audioSeek = null;
+      DevMediaSeek.audioPosition = null;
+      DevMediaSeek.audioDuration = null;
+      DevMediaSeek.audioOwner = null;
+    }
     _player.dispose();
     super.dispose();
   }
@@ -7568,9 +7667,13 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     final total = _total;
     if (total == null || total.inMilliseconds <= 0) return;
     final ratio = (localPosition.dx / _barWidth).clamp(0.0, 1.0);
-    await _player.seek(
-      Duration(milliseconds: (total.inMilliseconds * ratio).round()),
-    );
+    try {
+      await _safeSeek(
+        Duration(milliseconds: (total.inMilliseconds * ratio).round()),
+      );
+    } on AudioSeekTimeoutException {
+      if (mounted) setState(() => _playing = false);
+    } catch (_) {}
   }
 
   Future<void> _cycleRate() async {
@@ -7583,19 +7686,27 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
   /// Seek 10 seconds back from the current position, clamped at the start
   /// of the track so the seek never goes negative.
   Future<void> _skipBack10() async {
-    final currentMs = _position.inMilliseconds - 10000;
-    await _player.seek(Duration(milliseconds: currentMs < 0 ? 0 : currentMs));
+    try {
+      final currentMs = _position.inMilliseconds - 10000;
+      await _safeSeek(Duration(milliseconds: currentMs < 0 ? 0 : currentMs));
+    } on AudioSeekTimeoutException {
+      if (mounted) setState(() => _playing = false);
+    } catch (_) {}
   }
 
   /// Seek 10 seconds forward from the current position, clamped at the total
   /// duration when it is known so the seek never overshoots the track end.
   Future<void> _skipForward10() async {
-    final total = _total;
-    final targetMs = _position.inMilliseconds + 10000;
-    final maxMs = total != null ? total.inMilliseconds : targetMs;
-    await _player.seek(
-      Duration(milliseconds: targetMs < maxMs ? targetMs : maxMs),
-    );
+    try {
+      final total = _total;
+      final targetMs = _position.inMilliseconds + 10000;
+      final maxMs = total != null ? total.inMilliseconds : targetMs;
+      await _safeSeek(
+        Duration(milliseconds: targetMs < maxMs ? targetMs : maxMs),
+      );
+    } on AudioSeekTimeoutException {
+      if (mounted) setState(() => _playing = false);
+    } catch (_) {}
   }
 
   /// Remaining playback time as '−N s' while playing, clamped at zero.
@@ -8630,139 +8741,140 @@ class _ImageContentState extends State<_ImageContent> {
             l10n?.chatViewLongPressSaveImageLabel ?? 'Long-press to save image',
         onLongPress: showSaveImageSheet,
         child: GestureDetector(
-        onLongPress: showSaveImageSheet,
-        // REQ-THEME-037: this GestureDetector's own default Semantics
-        // contribution has never carried a label, so — left at its default —
-        // it is its own, separate, genuinely unlabeled actionable
-        // SemanticsNode (confirmed with a real semantics-tree dump: a
-        // duplicate of the outer Semantics above, not the same node as it, and
-        // not merged with "View full image" further down either). Excluding
-        // it loses nothing since the outer Semantics above already declares
-        // the same onLongPress explicitly; this does not add or remove a Tab
-        // stop or touch gesture wiring, so the tradeoff that ruled out full
-        // Material/InkWell conversion above does not apply to it.
-        excludeFromSemantics: true,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Tooltip(
-            message: widget.onDoubleTapZoom != null
-                ? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'
-                : 'Tap to view full image\nLong-press to save image',
-            // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
-            // touch only, invisible to keyboard focus traversal despite being
-            // the only way to open the fullscreen viewer. Material + InkWell
-            // is focusable and Enter/Space-activatable by default (firing
-            // `onTap`; `onDoubleTap`'s zoom-in shortcut stays mouse/touch-
-            // only, same tradeoff as the reaction chip/link span above).
-            child: Semantics(
-              button: true,
-              label: l10n?.chatViewViewFullImageLabel ?? 'View full image',
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  onTap: widget.onFullscreen,
-                  onDoubleTap: widget.onDoubleTapZoom,
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(_attempt),
-                    // B5: the SizedBox around the whole image widget (see
-                    // _buildImage) now fixes this block's width — the
-                    // image's declared size, capped by the feed — so
-                    // `width: double.infinity` below fills THAT box instead
-                    // of stretching the media bubble to the bubble
-                    // Container's full 0.75×-screen allowance (the old
-                    // REQ-MEDIA-008/FC #553 fill-the-bubble behavior,
-                    // superseded by the content-width media bubble).
-                    // Leaving `height` null makes Image compute it from the
-                    // image's natural aspect ratio once `width` is fixed, so
-                    // nothing is stretched or squeezed.
-                    child: BCMediaImage(
-                      url: widget.imageUrl,
-                      file: widget.imageFile,
-                      jobId: widget.jobId,
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      errorBuilder: (_, _, _) {
-                        final muted = Theme.of(
-                          context,
-                        ).colorScheme.onSurfaceVariant;
-                        // REQ-CHAT-040 (issues #2539/#3268): a HEIC/HEIF photo
-                        // sent from an iOS device has no built-in decoder in
-                        // Flutter's `Image` widget on Android/Linux — retrying
-                        // can never succeed there, so telling the user to "tap to
-                        // retry" is actively misleading. Name the real cause
-                        // instead once decoding has genuinely failed for one of
-                        // those two mimetypes.
-                        final isHeic =
-                            widget.mimeType == 'image/heic' ||
-                            widget.mimeType == 'image/heif';
-                        return Tooltip(
-                          message: isHeic
-                              ? "This device can't display HEIC photos"
-                              : 'Failed to load image — tap to retry',
-                          child: InkWell(
-                            onTap: isHeic
-                                ? null
-                                : () => setState(() => _attempt++),
-                            child: Container(
-                              width: double.infinity,
-                              height: 120,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    isHeic
-                                        ? Icons.image_not_supported_outlined
-                                        : Icons.refresh,
-                                    size: 24,
-                                    color: muted,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    isHeic
-                                        ? 'HEIC photo not supported'
-                                        : 'Image failed to load',
-                                    style: TextStyle(
-                                      fontSize: 12,
+          onLongPress: showSaveImageSheet,
+          // REQ-THEME-037: this GestureDetector's own default Semantics
+          // contribution has never carried a label, so — left at its default —
+          // it is its own, separate, genuinely unlabeled actionable
+          // SemanticsNode (confirmed with a real semantics-tree dump: a
+          // duplicate of the outer Semantics above, not the same node as it, and
+          // not merged with "View full image" further down either). Excluding
+          // it loses nothing since the outer Semantics above already declares
+          // the same onLongPress explicitly; this does not add or remove a Tab
+          // stop or touch gesture wiring, so the tradeoff that ruled out full
+          // Material/InkWell conversion above does not apply to it.
+          excludeFromSemantics: true,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Tooltip(
+              message: widget.onDoubleTapZoom != null
+                  ? 'Tap to view full image\nDouble-tap to zoom in\nLong-press to save image'
+                  : 'Tap to view full image\nLong-press to save image',
+              // REQ-THEME-019: was a bare GestureDetector — reachable by mouse/
+              // touch only, invisible to keyboard focus traversal despite being
+              // the only way to open the fullscreen viewer. Material + InkWell
+              // is focusable and Enter/Space-activatable by default (firing
+              // `onTap`; `onDoubleTap`'s zoom-in shortcut stays mouse/touch-
+              // only, same tradeoff as the reaction chip/link span above).
+              child: Semantics(
+                button: true,
+                label: l10n?.chatViewViewFullImageLabel ?? 'View full image',
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: widget.onFullscreen,
+                    onDoubleTap: widget.onDoubleTapZoom,
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(_attempt),
+                      // B5: the SizedBox around the whole image widget (see
+                      // _buildImage) now fixes this block's width — the
+                      // image's declared size, capped by the feed — so
+                      // `width: double.infinity` below fills THAT box instead
+                      // of stretching the media bubble to the bubble
+                      // Container's full 0.75×-screen allowance (the old
+                      // REQ-MEDIA-008/FC #553 fill-the-bubble behavior,
+                      // superseded by the content-width media bubble).
+                      // Leaving `height` null makes Image compute it from the
+                      // image's natural aspect ratio once `width` is fixed, so
+                      // nothing is stretched or squeezed.
+                      child: BCMediaImage(
+                        url: widget.imageUrl,
+                        file: widget.imageFile,
+                        jobId: widget.jobId,
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        errorBuilder: (_, _, _) {
+                          final muted = Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant;
+                          // REQ-CHAT-040 (issues #2539/#3268): a HEIC/HEIF photo
+                          // sent from an iOS device has no built-in decoder in
+                          // Flutter's `Image` widget on Android/Linux — retrying
+                          // can never succeed there, so telling the user to "tap to
+                          // retry" is actively misleading. Name the real cause
+                          // instead once decoding has genuinely failed for one of
+                          // those two mimetypes.
+                          final isHeic =
+                              widget.mimeType == 'image/heic' ||
+                              widget.mimeType == 'image/heif';
+                          return Tooltip(
+                            message: isHeic
+                                ? "This device can't display HEIC photos"
+                                : 'Failed to load image — tap to retry',
+                            child: InkWell(
+                              onTap: isHeic
+                                  ? null
+                                  : () => setState(() => _attempt++),
+                              child: Container(
+                                width: double.infinity,
+                                height: 120,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerHigh,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      isHeic
+                                          ? Icons.image_not_supported_outlined
+                                          : Icons.refresh,
+                                      size: 24,
                                       color: muted,
                                     ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    isHeic
-                                        ? "This device can't decode HEIC images"
-                                        : 'Tap to retry',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontStyle: FontStyle.italic,
-                                      color: muted.withValues(alpha: 0.8),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      isHeic
+                                          ? 'HEIC photo not supported'
+                                          : 'Image failed to load',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: muted,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isHeic
+                                          ? "This device can't decode HEIC images"
+                                          : 'Tap to retry',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontStyle: FontStyle.italic,
+                                        color: muted.withValues(alpha: 0.8),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                      loadingBuilder: (context, child, progress) {
-                        if (progress == null) return child;
-                        return Container(
-                          width: double.infinity,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        );
-                      },
+                          );
+                        },
+                        loadingBuilder: (context, child, progress) {
+                          if (progress == null) return child;
+                          return Container(
+                            width: double.infinity,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -8770,7 +8882,6 @@ class _ImageContentState extends State<_ImageContent> {
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -9226,4 +9337,15 @@ class _MinimalLinkCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Structured error surfaced when an audio seek does not complete within the
+/// bounded timeout. Keeps the failure explicit instead of leaving
+/// an unhandled 30s platform timeout hanging on the Dart side.
+class AudioSeekTimeoutException implements Exception {
+  final String message;
+  final Duration position;
+  const AudioSeekTimeoutException(this.message, {required this.position});
+  @override
+  String toString() => message;
 }

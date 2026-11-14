@@ -80,6 +80,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
+import 'package:barechat/barechat/features/dev_media_seek.dart';
 import 'package:barechat/config/build_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -698,6 +699,125 @@ class DevVmService {
       );
     });
 
+    developer.registerExtension('ext.barechat.seek', (method, params) async {
+      // `kind` names which player: "video" (fullscreen preview) or "audio"
+      // (voice-message bar). `fraction` (0.0–1.0) is preferred over an
+      // absolute `positionMs` because the caller usually knows "seek to the
+      // middle" and does not know the media duration ahead of time — and
+      // asking for a fraction when the duration is still unknown lets the
+      // extension report "not ready" instead of silently seeking to 0.
+      final kind = params['kind'] ?? '';
+      if (kind != 'video' && kind != 'audio') {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({
+            'error':
+                'missing/invalid required param "kind" ("video" or "audio"); '
+                'got "$kind"',
+            'available': DevMediaSeek.available(),
+          }),
+        );
+      }
+      final seek = kind == 'video'
+          ? DevMediaSeek.videoSeek
+          : DevMediaSeek.audioSeek;
+      final position = kind == 'video'
+          ? DevMediaSeek.videoPosition
+          : DevMediaSeek.audioPosition;
+      final duration = kind == 'video'
+          ? DevMediaSeek.videoDuration
+          : DevMediaSeek.audioDuration;
+      if (seek == null) {
+        // Distinct from "player present but not ready": a caller seeking the
+        // wrong kind, or seeking before opening the player, needs a
+        // different fix than one that raced an in-flight load.
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({
+            'error': 'no $kind player is currently mounted/registered',
+            'available': DevMediaSeek.available(),
+            'hint':
+                kind == 'video'
+                    ? 'open the fullscreen video player first '
+                        '(activate "Play video" / a video tile)'
+                    : 'start playing a voice message first '
+                        '(activate the play button on its bubble)',
+          }),
+        );
+      }
+      final total = duration?.call();
+      if (total == null || total.inMilliseconds <= 0) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.extensionError,
+          jsonEncode({
+            'error':
+                '$kind player is mounted but not ready (duration unknown — '
+                'still loading/initializing)',
+          }),
+        );
+      }
+      final Duration target;
+      final rawFraction = params['fraction'];
+      final rawMs = params['positionMs'];
+      if (rawFraction != null) {
+        final f = double.tryParse(rawFraction);
+        if (f == null || f < 0.0 || f > 1.0) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({
+              'error':
+                  'param "fraction" must be a number in [0.0, 1.0]; '
+                  'got "$rawFraction"',
+            }),
+          );
+        }
+        target = Duration(
+          milliseconds: (total.inMilliseconds * f).round(),
+        );
+      } else if (rawMs != null) {
+        final ms = int.tryParse(rawMs);
+        if (ms == null || ms < 0) {
+          return developer.ServiceExtensionResponse.error(
+            developer.ServiceExtensionResponse.invalidParams,
+            jsonEncode({
+              'error':
+                  'param "positionMs" must be a non-negative integer; '
+                  'got "$rawMs"',
+            }),
+          );
+        }
+        target = Duration(milliseconds: ms);
+      } else {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          jsonEncode({
+            'error':
+                'one of "fraction" (0.0–1.0 of total) or "positionMs" '
+                '(absolute) is required',
+          }),
+        );
+      }
+      final before = position?.call();
+      await seek(target);
+      // The position stream / controller listener updates asynchronously;
+      // wait a few frames so the reported "after" is the settled value, not
+      // the still-stale one the seek just enqueued.
+      for (var i = 0; i < 5; i++) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      final after = position?.call();
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
+          'seeked': true,
+          'kind': kind,
+          'positionBeforeMs': before?.inMilliseconds,
+          'positionAfterMs': after?.inMilliseconds,
+          'durationMs': total.inMilliseconds,
+          'buildId': DevCtl.instance.snapshot()['buildId'],
+        }),
+      );
+    });
+
     bcDebug('devctl', {
       'event': 'vmServiceExtensionsRegistered',
       'extensions': [
@@ -707,6 +827,7 @@ class DevVmService {
         'ext.barechat.scroll',
         'ext.barechat.setText',
         'ext.barechat.tap',
+        'ext.barechat.seek',
       ],
     });
   }
