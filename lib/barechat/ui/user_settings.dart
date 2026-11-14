@@ -404,21 +404,21 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       ? Icons.check_circle
                       : Icons.circle_outlined,
                 ),
-                 onTap: () => Navigator.pop(ctx, i),
-               ),
-             const Divider(),
-             ListTile(
-               leading: const Icon(Icons.logout),
-               title: Text(l10n.logout),
-               onTap: () {
-                 Navigator.pop(ctx);
-                 _logout();
-               },
-             ),
-           ],
-         ),
-       ),
-     );
+                onTap: () => Navigator.pop(ctx, i),
+              ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: Text(l10n.logout),
+              onTap: () {
+                Navigator.pop(ctx);
+                _logout();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
     if (index == null || index == am.activeIndex) return;
     // REQ-MISC-008 (FC #1647, "Switch account cause null value problem"):
     // this used to `await` switchTo with no try/catch — a failure partway
@@ -1246,7 +1246,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         style: TextButton.styleFrom(
                           foregroundColor: theme.colorScheme.error,
                           minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 0,
+                          ),
                         ),
                       ),
                     ),
@@ -1526,7 +1529,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                       onPressed: _saving ? null : _saveDisplayName,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 0,
+                        ),
                       ),
                       child: _saving
                           ? const SizedBox(
@@ -1609,7 +1615,10 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         label: Text(l10n.userSettingsAddCustomField),
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 0,
+                          ),
                         ),
                       ),
                     ),
@@ -1774,46 +1783,54 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 ListTile(
                   leading: const Icon(Icons.language),
                   title: Text(l10n.userSettingsLanguage),
-                  trailing: DropdownButton<String>(
-                    value: AppState().locale.isEmpty
-                        ? 'system'
-                        : AppState().locale,
-                    // REQ-L10N-001: offer every locale BareChat ships a
-                    // translation for, not just System/English/Russian —
-                    // labeled with each language's own native name so a
-                    // user can find it without already reading English.
-                    // REQ-L10N-005: every locale translates 100% of the
-                    // template's keys, but that was produced by
-                    // translation agents, not reviewed by a speaker —
-                    // LocaleReviewBadge marks the ones nobody has read
-                    // yet so the picker doesn't show them identically
-                    // to a genuinely reviewed one.
-                    items: [
-                      DropdownMenuItem(
-                        value: 'system',
-                        child: Text(l10n.systemTheme),
-                      ),
-                      for (final l in L10n.supportedLocales)
+                  // ListTile throws in layout (blanking the whole screen in
+                  // release) when the trailing widget takes the full tile
+                  // width, and the unbounded dropdown does on narrow or
+                  // large-text screens. Bound it and let it ellipsize.
+                  trailing: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    child: DropdownButton<String>(
+                      isExpanded: true,
+                      value: AppState().locale.isEmpty
+                          ? 'system'
+                          : AppState().locale,
+                      // REQ-L10N-001: offer every locale BareChat ships a
+                      // translation for, not just System/English/Russian —
+                      // labeled with each language's own native name so a
+                      // user can find it without already reading English.
+                      // REQ-L10N-005: every locale translates 100% of the
+                      // template's keys, but that was produced by
+                      // translation agents, not reviewed by a speaker —
+                      // LocaleReviewBadge marks the ones nobody has read
+                      // yet so the picker doesn't show them identically
+                      // to a genuinely reviewed one.
+                      items: [
                         DropdownMenuItem(
-                          value: l.toString(),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  localeNativeName(l),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              LocaleReviewBadge(locale: l),
-                            ],
-                          ),
+                          value: 'system',
+                          child: Text(l10n.systemTheme),
                         ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null)
-                        AppState().setLocale(v == 'system' ? '' : v);
-                    },
+                        for (final l in L10n.supportedLocales)
+                          DropdownMenuItem(
+                            value: l.toString(),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    localeNativeName(l),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                LocaleReviewBadge(locale: l),
+                              ],
+                            ),
+                          ),
+                      ],
+                      onChanged: (v) {
+                        if (v != null)
+                          AppState().setLocale(v == 'system' ? '' : v);
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
