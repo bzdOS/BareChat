@@ -2807,6 +2807,34 @@ class BCChatViewController extends BCChatViewState
   bool get _unencryptedBannerDismissed =>
       AppState().boolOf('dismiss_unencrypted_${widget.roomId}');
 
+  /// Dismisses the 'not end-to-end encrypted' notice for this room and
+  /// confirms it with a snackbar. Both doors into the action (the Semantics
+  /// node and the InkWell) run this one method: they used to hold identical
+  /// closures, so a fix applied to only one of them would leave the other
+  /// path announced by tooltip alone.
+  void _dismissUnencryptedBanner() {
+    AppState().setBool('dismiss_unencrypted_${widget.roomId}', true);
+    if (!mounted) return;
+    setState(() {});
+    final l10n = L10n.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        // The built-in close icon is a tooltip-only IconButton on a wide
+        // window (SnackBarThemeData.showCloseIcon): a screen reader announces
+        // it, but find.bySemanticsLabel and devctl activate cannot reach it.
+        // Off here, and replaced by a close button with its own label and
+        // bounds.
+        showCloseIcon: false,
+        content: Row(
+          children: [
+            Expanded(child: Text(l10n.chatViewUnencryptedWarningDismissed)),
+            _LabeledSnackBarCloseButton(label: l10n.close),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// Favourite state shown by the app-bar heart: the room list value unless
   /// overridden locally this session (the override is applied optimistically
   /// while the server round-trip runs).
@@ -6717,7 +6745,7 @@ class BCChatViewController extends BCChatViewState
             // controls (back, room avatar) ≈ 84dp at the default chatAvatarSize.
             leadingWidth: roomHeaderLeadingWidth,
             leading: Row(
-              mainAxisSize: MainAxisSize.max,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Semantics(
                   button: true,
@@ -7021,44 +7049,10 @@ class BCChatViewController extends BCChatViewState
                                   Semantics(
                                     label: l10n.chatViewGotIt,
                                     button: true,
-                                    onTap: () {
-                                      AppState().setBool(
-                                        'dismiss_unencrypted_${widget.roomId}',
-                                        true,
-                                      );
-                                      if (mounted) {
-                                        setState(() {});
-                                        ScaffoldMessenger.of(
-                                          context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              l10n.chatViewUnencryptedWarningDismissed,
-                                            ),
-                                          ),
-                                        );
-                                      }
-                                    },
+                                    onTap: _dismissUnencryptedBanner,
                                     excludeSemantics: true,
                                     child: InkWell(
-                                      onTap: () {
-                                        AppState().setBool(
-                                          'dismiss_unencrypted_${widget.roomId}',
-                                          true,
-                                        );
-                                        if (mounted) {
-                                          setState(() {});
-                                          ScaffoldMessenger.of(
-                                            context,
-                                          ).showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                l10n.chatViewUnencryptedWarningDismissed,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      },
+                                      onTap: _dismissUnencryptedBanner,
                                       borderRadius: BorderRadius.circular(8),
                                       child: ConstrainedBox(
                                         constraints: const BoxConstraints(
@@ -9432,6 +9426,36 @@ class BCTypingDotsState extends State<BCTypingDots>
         final dots = (_controller.value * 3).floor() % 3 + 1;
         return Text('.' * dots, style: widget.style);
       },
+    );
+  }
+}
+
+/// A snackbar close action named by its own semantics label rather than by a
+/// tooltip. `SnackBarThemeData.showCloseIcon` draws an IconButton whose only
+/// name is a tooltip, so on a wide window every snackbar exposed a control a
+/// screen reader could announce but no label-based finder could reach. The
+/// label sits on a container of its own with an explicit onTap; the child's
+/// semantics are excluded so the two cannot drift apart.
+class _LabeledSnackBarCloseButton extends StatelessWidget {
+  const _LabeledSnackBarCloseButton({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    void close() => ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: close,
+      child: IconButton(
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        icon: const Icon(Icons.close),
+        tooltip: label,
+        onPressed: close,
+      ),
     );
   }
 }
