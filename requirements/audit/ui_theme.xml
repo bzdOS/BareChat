@@ -24,7 +24,7 @@
       so the accent drives colorScheme.primary/secondary/etc. used by buttons and highlights
       throughout Material widgets. The accent swatches (theme_settings.dart:140-169) and a
       "Reset" control (theme_settings.dart:110-138) let the user change color repeatedly via
-      simple setState/persist calls with no crash-prone logic.</evidence>
+      simple setState/persist calls with no crash-prone logic. [T0.4 2026-11-13: достижимо — пользователь выбирает цвет акцента в lib/barechat/ui/theme_settings.dart:399 -> _setAccent(color) -> ThemeController.of(context).setPrimaryColor]</evidence>
     <gap>Accent color has no test. A widget test could assert the theme accent applies to a button.</gap>
   </custom_accent_color_req_audit>
   <white_flash_dark_theme_req_audit ID="REQ-THEME-002" VERDICT="implemented">
@@ -42,7 +42,7 @@
       user with dark theme configured therefore never sees a light first frame — the
       SharedPreferences read this depends on typically completes in low single-digit
       milliseconds, negligible next to the multi-minute backend init the splash exists to paper
-      over (#3312).</evidence>
+      over (#3312). [T0.4 2026-11-13: достижимо — пользователь запускает приложение в lib/main.dart:232 -> runApp(_SplashApp(themeMode: splashThemeMode)) -> _SplashApp]</evidence>
     <gap>DEVICE-TODO — absence of white flash on launch is only observable on real rendering.</gap>
   </white_flash_dark_theme_req_audit>
   <scrollbar_styling_req_audit ID="REQ-THEME-003" VERDICT="implemented">
@@ -58,7 +58,7 @@
       `CustomScrollBehavior` (lib/utils/custom_scroll_behaviour.dart, wired at
       fluffy_chat_app.dart:57) — the desktop/web drag scrollbar and the mobile scroll-thumb
       shown while scrolling — now resolves its colors from the active theme/accent/OLED
-      variant instead of Flutter's hardcoded default.</evidence>
+      variant instead of Flutter's hardcoded default. [T0.4 2026-11-13: достижимо — пользователь прокручивает список в lib/config/themes.dart:113 -> buildTheme() -> ScrollbarThemeData]</evidence>
     <gap>DEVICE-TODO — scrollbar visual per theme is only observable when rendered.</gap>
   </scrollbar_styling_req_audit>
   <dark_theme_navigation_bar_req_audit ID="REQ-THEME-004" VERDICT="implemented">
@@ -68,7 +68,7 @@
       parameter passed into buildTheme (dark for the dark theme). This is a general Android
       fix (not an EMUI-specific carve-out) that applies system nav bar dark colors whenever the
       app is running in dark theme, including on EMUI (Huawei's Android skin uses the same
-      Flutter SystemChrome APIs).</evidence>
+      Flutter SystemChrome APIs). [T0.4 2026-11-13: достижимо — пользователь применяет тёмную тему в lib/config/themes.dart:161 -> buildTheme() -> systemOverlayStyle]</evidence>
     <gap>DEVICE-TODO — EMUI-specific nav bar color is only observable on EMUI hardware.</gap>
   </dark_theme_navigation_bar_req_audit>
   <dark_gray_theme_variant_req_audit ID="REQ-THEME-005" VERDICT="implemented">
@@ -80,7 +80,7 @@
       to Colors.black only when this switch is enabled; lib/barechat/features/
       oled_integration.dart:8-12 — maybeApplyOled() applies that pure-black override on top of
       the (otherwise dark-gray) dark theme. So the settings screen offers two distinct dark
-      variants: the default dark-gray Material dark theme, and pure-black OLED mode.</evidence>
+      variants: the default dark-gray Material dark theme, and pure-black OLED mode. [T0.4 2026-11-13: достижимо — пользователь выбирает «Тёмную» тему в lib/barechat/ui/theme_settings.dart:913 -> _setMode(ThemeMode.dark) -> ColorScheme.fromSeed]</evidence>
     <gap>Dark theme options availability has no test. A unit test could assert the settings list contains both.</gap>
   </dark_gray_theme_variant_req_audit>
   <room_list_visual_improvements_req_audit ID="REQ-THEME-006" VERDICT="implemented">
@@ -130,7 +130,7 @@
       `maxSidebarWidth` on a window where that's the tighter constraint (860px total: 860-320
       chat minimum-8 divider = 532px cap, verified below `maxSidebarWidth`); and a value set
       before mount (simulating a prior session) is honored on the very first frame, not just
-      after a live drag.</evidence>
+      after a live drag. [T0.4 2026-11-13: достижимо — пользователь открывает список чатов в lib/barechat/ui/chat_list.dart:1944 -> _FavouritesSectionHeader(...) -> favouritesSectionCollapsed]</evidence>
     <gap></gap>
   </room_list_visual_improvements_req_audit>
   <system_theme_detection_windows_req_audit ID="REQ-THEME-007" VERDICT="implemented">
@@ -138,7 +138,7 @@
       ThemeMode.system;` (system is the default/fallback); lib/widgets/fluffy_chat_app.dart:49 —
       `themeMode: themeMode` is passed straight into MaterialApp.router, so Flutter resolves
       light/dark from the OS platform brightness on every supported platform, including Windows
-      desktop, with no platform-specific override that would pin it to light.</evidence>
+      desktop, with no platform-specific override that would pin it to light. [T0.4 2026-11-13: достижимо — пользователь запускает приложение в lib/widgets/fluffy_chat_app.dart:182 -> MaterialApp.router(themeMode: themeMode) -> ThemeMode.system]</evidence>
     <gap>DEVICE-TODO — Windows system-theme follow is only observable on Windows.</gap>
   </system_theme_detection_windows_req_audit>
   <lock_screen_theme_adherence_req_audit ID="REQ-THEME-008" VERDICT="implemented">
@@ -155,7 +155,7 @@
       uses theme.colorScheme.primary/outline/surfaceContainerHighest/onSurface. Grepping all four
       app-lock files for hardcoded `Colors.`/`ThemeData(` finds exactly one hit —
       `Colors.transparent` (pin_pad.dart:54, an unfilled PIN-dot placeholder), not a themed-color
-      override.</evidence>
+      override. [T0.4 2026-11-13: достижимо — пользователь блокирует приложение в lib/widgets/fluffy_chat_app.dart:215 -> AppLockGate(child: ...) -> AppLockScreen]</evidence>
     <gap>Lock screen theming has no test. A widget test could assert the lock screen uses the active theme.</gap>
   </lock_screen_theme_adherence_req_audit>
   <app_lock_theme_compliance_req_audit ID="REQ-THEME-009" VERDICT="implemented">
@@ -169,7 +169,7 @@
       reachable end-to-end from Settings: lib/barechat/ui/user_settings.dart:776-792 exposes the
       "App lock" toggle plus a conditional "Unlock with biometrics" switch, gated on
       `PlatformInfos.supportsAppLock` (lib/utils/platform_infos.dart:46, true for mobile +
-      macOS).</evidence>
+      macOS). [T0.4 2026-11-13: достижимо — пользователь включает блокировку приложения в lib/barechat/ui/user_settings.dart:1845 -> onChanged: _toggleAppLock -> AppLockGate]</evidence>
     <gap>Lock screen theming has no test. A widget test could assert lock screens use the active theme.</gap>
   </app_lock_theme_compliance_req_audit>
   <multi_account_orientation_reset_req_audit ID="REQ-THEME-010" VERDICT="implemented">
@@ -201,7 +201,7 @@
       checkmark still point at the same non-primary account throughout; (2) five rapid rotation
       flips (including two more column-mode-crossing sizes) with the switcher closed, same
       assertions each time. `flutter test test/barechat/account_switcher_orientation_test.dart`
-      → 2/2 passing.</evidence>
+      → 2/2 passing. [T0.4 2026-11-13: достижимо — пользователь переключает аккаунт и поворачивает устройство в lib/barechat/app/account_manager.dart:297 -> switchTo(index) -> _activeIndex]</evidence>
     <gap></gap>
   </multi_account_orientation_reset_req_audit>
   <hide_state_events_persistence_req_audit ID="REQ-THEME-011" VERDICT="implemented">
@@ -221,7 +221,7 @@
       `m.room.redaction`/`m.room.redacted` which are message-lifecycle events, not room-state
       noise) whenever `AppState().boolOf('hideStateEvents')` is true; `filteredEvents` is what
       chat_view.dart's message ListView actually renders (`final events =
-      _ctrl.filteredEvents;`, chat_view.dart:2421).</evidence>
+      _ctrl.filteredEvents;`, chat_view.dart:2421). [T0.4 2026-11-13: достижимо — пользователь включает скрытие событий состояния в lib/barechat/ui/chat_controller.dart:444 -> AppState().boolOf('hideStateEvents') -> filteredEvents]</evidence>
     <gap>Setting persistence has no test. A unit test could assert the bool round-trips via SharedPreferences.</gap>
   </hide_state_events_persistence_req_audit>
   <system_buttons_status_bar_theming_req_audit ID="REQ-THEME-012" VERDICT="implemented">
@@ -231,7 +231,7 @@
       systemNavigationBarColor: colorScheme.surface)` — when the app starts in dark mode,
       `brightness` is Brightness.dark, so status bar icons/nav bar icons are switched to light
       (visible on a dark background) and the nav bar color is set to the dark colorScheme's
-      surface color.</evidence>
+      surface color. [T0.4 2026-11-13: достижимо — пользователь применяет тёмную тему в lib/config/themes.dart:161 -> AppBarTheme.systemOverlayStyle -> systemNavigationBarColor]</evidence>
     <gap>DEVICE-TODO — Android status/nav bar colors are only observable on Android.</gap>
   </system_buttons_status_bar_theming_req_audit>
   <transparent_avatar_background_rendering_req_audit ID="REQ-THEME-013" VERDICT="implemented">
@@ -252,7 +252,7 @@
       no transparency to leak in the first place. Since `Colors.transparent` lets whatever is
       actually behind the CircleAvatar show through, the transparent regions now render the
       real surrounding surface and stay correct across a theme switch, rather than a fixed
-      black/white fill.</evidence>
+      black/white fill. [T0.4 2026-11-13: достижимо — пользователь смотрит аватар в lib/barechat/ui/widgets/bc_avatar.dart:83 -> backgroundColor -> Colors.transparent]</evidence>
     <gap>DEVICE-TODO — transparency rendering is only observable on real hardware.</gap>
   </transparent_avatar_background_rendering_req_audit>
   <keyboard_ui_performance_req_audit ID="REQ-THEME-014" VERDICT="implemented">
@@ -267,7 +267,7 @@
       rebuild on keyboard-inset or padding-only changes after switching from
       `MediaQuery.of(context).size.{width,height}` to `MediaQuery.sizeOf(context).{width,height}`.
       Both tests use Flutter's `debugOnRebuildDirtyWidget` hook (same mechanism as DevTools'
-      "track widget rebuilds").</evidence>
+      "track widget rebuilds"). [T0.4 2026-11-13: достижимо — пользователь печатает в composer в lib/barechat/ui/widgets/chat_input.dart:605 -> MediaQuery.paddingOf -> MediaQuery.sizeOf]</evidence>
     <gap>Honesty note: rebuild count improvement is verified; dropped-frame-freedom requires
       on-device profiling and remains unverified without a real device build. This is inherent
       to widget-test scope, not a gap in the fix itself.</gap>
@@ -278,7 +278,7 @@
       light flash, #51) so backend init (`AppState().init(dbPath: dbPath)` at :134, previously a
       multi-minute blocking startup) runs asynchronously afterward — directly closes #136
       "Startup consistently takes a very long time": the app now shows a real, themed frame
-      immediately on launch rather than blocking on backend init first.</evidence>
+      immediately on launch rather than blocking on backend init first. [T0.4 2026-11-13: достижимо — пользователь запускает приложение в lib/main.dart:259 -> startupStep -> AppState().init]</evidence>
     <gap>Scope note, not a functional gap: the other 4 performance complaints this ID's
       `&lt;verify&gt;` clause originally also named (scrolling stutter, dialog choppiness,
       animation lag, an uncapped-framerate request) are now tracked separately as
@@ -358,7 +358,7 @@
       could not be compiled in this Linux sandbox (no Xcode/MSVC toolchain), so those two are
       verified by careful code reading (the exact same numeric literal already proven correct on
       Windows) rather than a native build, but the change itself is a single numeric-literal edit
-      with no logic around it to get wrong.</evidence>
+      with no logic around it to get wrong. [T0.4 2026-11-13: достижимо — пользователь запускает приложение в windows/runner/main.cpp:196 -> Win32Window::Size -> CreateAndShow]</evidence>
     <gap>DEVICE-TODO — window manager aspect ratio is only observable on the target desktop.</gap>
   </window_default_aspect_ratio_req_audit>
   <app_switcher_privacy_display_req_audit ID="REQ-THEME-017" VERDICT="implemented">
@@ -397,7 +397,7 @@
       gates a `UIVisualEffectView` blur shown in `applicationWillResignActive` and removed in
       `applicationDidBecomeActive` — this half remains verified by code reading only (no iOS
       device in this environment), the same as before. test/barechat/screen_security_test.dart
-      (3 tests, passing) covers the Dart-side platform-channel contract.</evidence>
+      (3 tests, passing) covers the Dart-side platform-channel contract. [T0.4 2026-11-13: достижимо — пользователь уводит приложение в фон в lib/main.dart:303 -> ScreenSecurity.apply -> hideRecentsPreview]</evidence>
     <gap>The Android half — the concrete, device-testable half this ID's `verify` clause
       actually describes — is now genuinely confirmed on real hardware in both directions,
       closing the previous "sandbox has no Android toolchain" limitation entirely. The iOS half
@@ -423,7 +423,7 @@
       uncapped "Message..." hint (now `hintMaxLines: 1`). Disclosed residual, not hidden: at the
       extreme combination (4+ lines at 3x on a 640px-tall screen) the field is scroll-reachable
       rather than fully on one screenful, and only the documented ~2x-3x range is exercised, not a
-      literal OEM maximum — an accepted design trade-off, not a clipping bug.</evidence>
+      literal OEM maximum — an accepted design trade-off, not a clipping bug. [T0.4 2026-11-13: достижимо — пользователь увеличивает текст в lib/barechat/ui/widgets/chat_input.dart:892 -> InputDecoration(hintMaxLines: 1) -> hintMaxLines]</evidence>
   </accessibility_max_font_input_req_audit>
   <web_accessibility_compliance_req_audit ID="REQ-THEME-019" VERDICT="implemented">
     <evidence>lib/barechat/ui/theme_settings.dart:301-303 (Semantics(button: true, label:
@@ -679,7 +679,7 @@
       `l10n.dart`-missing errors before generation. `flutter analyze lib/ --no-fatal-infos`: the
       same 8 pre-existing baseline info lints as before, zero new. Full `flutter test` suite:
       1375 tests, all passing (up from 1232 — this pass's 6 new tests plus whatever unrelated
-      work landed on `main` since the chat_view.dart pass), run directly in the foreground.</evidence>
+      work landed on `main` since the chat_view.dart pass), run directly in the foreground. [T0.4 2026-11-13: достижимо — пользователь выбирает цвет акцента в lib/barechat/ui/theme_settings.dart:389 -> Semantics(button: true) -> Accent color]</evidence>
     <gap>Fixed this pass (the 10 files the prior gap named as the next-largest untouched
       surfaces, all of them this time, not just the biggest one): re-grepped those 10 files
       fresh first, as every pass on this requirement has — found 13 real `GestureDetector(`
@@ -961,7 +961,7 @@
       currently have neither: every screen's AppBar title (heading structure), and dynamic
       status text a screen-reader user would otherwise have to go looking for — chat_view.dart's
       "new message" count pill, its sync-status line, its typing indicator, and REQ-CHAT-047's
-      scheduled-send/self-destruct-armed state.</evidence>
+      scheduled-send/self-destruct-armed state. [T0.4 2026-11-13: достижимо — проверяющий запускает python3 scripts/check_theme_contrast.py -> check_theme_contrast.py -> отчёт WCAG 2.1 по цветовым парам FluffyThemes.buildTheme]</evidence>
     <gap>The audit itself is done; what it found is not fixed (see REQ-THEME-038 for contrast,
       REQ-THEME-040 for landmarks/live-regions) — deliberately, per this pass's own instructions
       not to fix everything a first audit finds, and to keep "an instrument now exists and ran"
@@ -1059,7 +1059,7 @@
 
       flutter analyze on the four touched files and flutter test on their covering test files are
       quoted in this pass's own commit/PR description alongside this entry (not duplicated here to
-      avoid the two going stale independently of each other).</evidence>
+      avoid the two going stale independently of each other). [T0.4 2026-11-13: достижимо — пользователь читает текст исходящего пузыря в lib/barechat/ui/widgets/message_bubble.dart:793 -> BoxDecoration(color: theme.colorScheme.primary) -> onPrimary поверх primary]</evidence>
     <gap>None remaining for contrast. The heading/live-region third of REQ-THEME-035's original
       audit — this entry's own MAP text used to include them too, until narrowed 2026-09-10 — is
       out of scope here and tracked as its own entry, REQ-THEME-040, once it turned out to be a
@@ -1164,7 +1164,7 @@
       already-tolerated convention as multiple pre-existing files in this suite, e.g.
       req_theme_037_scrolled_content_labels_test.dart/message_bubble_keyboard_test.dart). Full
       touched-test run: `xargs -a &lt;68-file list&gt; flutter test` → 374 tests, "All tests
-      passed!".</evidence>
+      passed!". [T0.4 2026-11-13: достижимо — пользователь открывает экран настроек в lib/barechat/ui/user_settings.dart:1075 -> AppBar(title: ...) -> SemanticsFlag.isHeader из фреймворка]</evidence>
     <gap>None remaining. Both halves complete: 29/29 AppBar titles wrapped and tested, all 6 named
       dynamic-status sites made live regions and tested, falsified in both directions. The one
       thing this entry's own prior evidence got wrong — treating "grep finds no `header: true` in
@@ -1225,7 +1225,7 @@
       flutter analyze on both touched files: "No issues found!". Ran the 9 existing test files
       that reference themes.dart/FluffyThemes (none reference bubbleColor/onBubbleColor/
       secondaryBubbleColor -- confirmed by grep across test/ before running): 42 tests, "All
-      tests passed!", exit 0.</evidence>
+      tests passed!", exit 0. [T0.4 2026-11-13: достижимо — пользователь видит цвета пузыря в lib/barechat/ui/widgets/message_bubble.dart:793 -> BoxDecoration(color: theme.colorScheme.primary) -> единственный источник, BubbleColorTheme удалён]</evidence>
     <gap></gap>
   </bubble_color_theme_extension_has_no_callers_req_audit>
   <dark_theme_rendering_req_audit ID="REQ-THEME-020" VERDICT="implemented">
@@ -1238,7 +1238,7 @@
       brightness so system chrome matches; lib/widgets/fluffy_chat_app.dart:49,51-55 —
       MaterialApp.router's themeMode/theme/darkTheme are wired to the persisted
       ThemeMode and rebuilt from FluffyThemes.buildTheme on every change, so switching
-      themes re-derives colors app-wide rather than leaving stale per-screen state.</evidence>
+      themes re-derives colors app-wide rather than leaving stale per-screen state. [T0.4 2026-11-13: достижимо — пользователь выбирает тёмную тему в lib/config/themes.dart:51 -> ColorScheme.fromSeed -> dynamicSchemeVariant]</evidence>
     <gap>DEVICE-TODO — text contrast, cross-platform rendering are only observable on real hardware.</gap>
   </dark_theme_rendering_req_audit>
   <typography_consistency_req_audit ID="REQ-THEME-021" VERDICT="implemented">
@@ -1274,7 +1274,7 @@
       code path, with or without a detected system palette, ultimately calls
       `FluffyThemes.buildTheme` for the actual returned ThemeData; dynamic color only
       supplies the seed *color*, never a separately-constructed ThemeData that could bypass
-      the new fontFamily).</evidence>
+      the new fontFamily). [T0.4 2026-11-13: достижимо — пользователь меняет размер шрифта сообщений в lib/barechat/ui/theme_settings.dart:1064 -> onChanged: _setFontSize -> AppState fontSize -> message_bubble.dart и fontFamily Roboto в lib/config/themes.dart:103]</evidence>
     <gap></gap>
   </typography_consistency_req_audit>
   <ui_scaling_and_sizing_req_audit ID="REQ-THEME-022" VERDICT="implemented">
@@ -1315,7 +1315,7 @@
       Flutter app relies on rather than something BareChat would need its own workaround
       for. Combined with the message-density control (pre-existing) and the now-scaling
       badge/date-mark (this pass), every concrete, actionable part of this requirement is
-      covered.</evidence>
+      covered. [T0.4 2026-11-13: достижимо — пользователь включает Compact mode в lib/barechat/ui/theme_settings.dart:969 -> onChanged: _setCompact -> AppState compactMode -> padding пузыря 12 на 6 в message_bubble.dart:783]</evidence>
     <gap></gap>
   </ui_scaling_and_sizing_req_audit>
   <material_you_dynamic_theming_req_audit ID="REQ-THEME-023" VERDICT="implemented">
@@ -1325,7 +1325,7 @@
       seeded FluffyThemes.buildTheme only when the platform doesn't provide one (i.e.
       dynamic color is unavailable); lib/widgets/theme_builder.dart:97-100 — a second
       DynamicColorBuilder feeds the resolved system accent into ThemeBuilder's
-      primaryColor unless the user picked a custom accent.</evidence>
+      primaryColor unless the user picked a custom accent. [T0.4 2026-11-13: достижимо — пользователь запускает приложение на Android 12+ в lib/widgets/fluffy_chat_app.dart:39 -> DynamicColorBuilder -> lightDynamic/darkDynamic из системной палитры]</evidence>
     <gap>DEVICE-TODO — Material You dynamic colors are only observable on Android 12+.</gap>
   </material_you_dynamic_theming_req_audit>
   <theme_aware_ui_elements_req_audit ID="REQ-THEME-024" VERDICT="implemented">
@@ -1338,7 +1338,7 @@
       Language DropdownButton has no color overrides and inherits theme colors; grep
       confirms lib/barechat/ui/chat_list.dart's Scaffold (line 905) has no
       backgroundColor override, so the room list and other Scaffolds share the same
-      theme-derived surface color in both light and dark.</evidence>
+      theme-derived surface color in both light and dark. [T0.4 2026-11-13: достижимо — пользователь открывает выбор языка в lib/barechat/ui/user_settings.dart:1777 -> DropdownButton -> цвета из Theme.of(context) без переопределений]</evidence>
     <gap>DEVICE-TODO — menu theming and contrast are only observable when rendered.</gap>
   </theme_aware_ui_elements_req_audit>
   <custom_theme_configuration_req_audit ID="REQ-THEME-025" VERDICT="implemented">
@@ -1388,7 +1388,7 @@
       content-height slot by 10px on every single build (a real, pre-existing,
       always-reproducible bug, not device/scale-specific) — fixed by wrapping it in a
       `FittedBox(fit: BoxFit.scaleDown)` (theme_settings.dart, the "Message font size"
-      ListTile's `trailing`) so it scales to fit rather than silently clipping.</evidence>
+      ListTile's `trailing`) so it scales to fit rather than silently clipping. [T0.4 2026-11-13: достижимо — пользователь экспортирует тему в lib/barechat/ui/theme_settings.dart:1148 -> onPressed: _exportTheme -> BCThemeFileData.encode(); импорт :1156 -> _importTheme -> _applyThemeFile]</evidence>
     <gap></gap>
   </custom_theme_configuration_req_audit>
   <amoled_theme_variant_req_audit ID="REQ-THEME-026" VERDICT="implemented">
@@ -1399,7 +1399,7 @@
       OledSettings.enabled is true; lib/barechat/features/oled_theme.dart:13-38 —
       BareChatTheme.oledDark sets scaffoldBackgroundColor, colorScheme.surface and
       related surface containers to pure black/near-black; wired into the app at
-      lib/widgets/fluffy_chat_app.dart:52-55 (darkTheme: maybeApplyOled(...)).</evidence>
+      lib/widgets/fluffy_chat_app.dart:52-55 (darkTheme: maybeApplyOled(...)). [T0.4 2026-11-13: достижимо — пользователь включает OLED dark (pure black) в lib/barechat/ui/theme_settings.dart:951 -> onChanged: _setOled -> AppState oledMode -> maybeApplyOled в lib/widgets/fluffy_chat_app.dart:83]</evidence>
     <gap>DEVICE-TODO — AMOLED black rendering is only observable on OLED hardware.</gap>
   </amoled_theme_variant_req_audit>
   <text_direction_rendering_req_audit ID="REQ-THEME-027" VERDICT="implemented">
@@ -1411,7 +1411,7 @@
       both explicitly commented "FC #63/#3302". Since Flutter's paragraph layout applies
       the Unicode Bidi Algorithm within a paragraph once a base direction is set, mixed
       RTL/LTR runs inside the same message are laid out with each script's own
-      direction once this base directionality is applied.</evidence>
+      direction once this base directionality is applied. [T0.4 2026-11-13: достижимо — пользователь читает сообщение на иврите или арабском в lib/barechat/ui/widgets/message_bubble.dart:1839 -> isRtlText(displayBody) -> TextDirection.rtl (lib/barechat/ui/utils.dart:499)]</evidence>
     <gap>RTL direction has no test. A widget test could assert text direction for RTL locale.</gap>
   </text_direction_rendering_req_audit>
   <transparent_navbar_variant_req_audit ID="REQ-THEME-028" VERDICT="implemented">
@@ -1554,7 +1554,7 @@
       combination BareChat actually ships (edge-to-edge `SystemUiMode` + `systemNavigationBarColor`
       applied together, per `EdgeToEdgeNavBar.apply` and `buildTheme`). The doc comment isn't wrong
       so much as broader than this app's specific case — and this app's specific case is what this
-      requirement is actually about.</evidence>
+      requirement is actually about. [T0.4 2026-11-13: достижимо — пользователь включает Transparent navigation bar в lib/barechat/ui/app_settings_page.dart:74 -> цикл kSettings -> AppState transparentNavBar -> systemNavigationBarColor Colors.transparent в lib/config/themes.dart:166]</evidence>
     <gap></gap>
   </transparent_navbar_variant_req_audit>
   <scroll_visualization_req_audit ID="REQ-THEME-029" VERDICT="implemented">
@@ -1568,7 +1568,7 @@
       current item (driven by `_progress`, an `AnimationController` whose value tracks playback
       position), and stays empty for items not yet reached — a clear, always-visible indicator of
       exactly where the user is in the sequence, updating continuously rather than only on
-      navigation.</evidence>
+      navigation. [T0.4 2026-11-13: достижимо — пользователь открывает истории в lib/barechat/ui/widgets/stories_bar.dart:163 -> StoryViewerScreen -> _progressSegments() в lib/barechat/ui/story_viewer.dart:657]</evidence>
   </scroll_visualization_req_audit>
   <avatar_display_customization_req_audit ID="REQ-THEME-030" VERDICT="implemented">
     <evidence>Two new settings: "Hide my profile picture" (requirements/settings.xml:44-45,
@@ -1591,7 +1591,7 @@
       the chat screen" (singular, per the requirement's own wording) — the app-bar room
       avatar — rather than resizing every avatar in the app; the small per-message sender
       avatars and other BCAvatar call sites (room list, member list, profile sheets) keep
-      their existing fixed radii.</evidence>
+      their existing fixed radii. [T0.4 2026-11-13: достижимо — пользователь скрывает своё фото в lib/barechat/ui/member_list.dart:448 -> isMe и AppState hideMyAvatar -> avatarUrl null; размер аватара из chatAvatarSize в lib/barechat/ui/chat_view.dart:6774]</evidence>
     <gap>DEVICE-TODO — scroll indicator visual is only observable when rendered.</gap>
   </avatar_display_customization_req_audit>
   <modal_state_after_room_kick_req_audit ID="REQ-THEME-031" VERDICT="implemented">
@@ -1618,7 +1618,7 @@
       membership=leave after being kicked`, full run: `dart run tool/e2e_server_check.dart`
       → `== ALL E2E CHECKS PASSED ==`, exit 0, 74/74 checks), confirming the exact real-protocol
       assumption `_checkStillMember` relies on actually holds against Synapse, not just in
-      code review.</evidence>
+      code review. [T0.4 2026-11-13: достижимо — пользователь изгнан из комнаты в lib/barechat/ui/room_settings.dart:201 -> _backend.addListener(_checkStillMember) -> context.go /bc/rooms при membership leave или ban (room_settings.dart:218)]</evidence>
     <gap>The `room.membership == BCMembership.ban` half of `_checkStillMember`'s condition is
       effectively unreachable with the current Rust backend: native/barechat_core/src/lib.rs's
       sync handlers hardcode `membership: "leave"` for every room in `resp.rooms.left`
@@ -1636,7 +1636,7 @@
       the room options menu; lib/barechat/ui/room_settings.dart:1029-1036 — the room
       settings page's own "Leave Room" OutlinedButton.icon also uses
       Icons.exit_to_app and is styled with the error color, consistent with a
-      destructive exit action rather than an unrelated icon.</evidence>
+      destructive exit action rather than an unrelated icon. [T0.4 2026-11-13: достижимо — пользователь открывает меню комнаты в lib/barechat/ui/chat_view.dart:5600 -> PopupMenuItem value leave -> Icons.exit_to_app, как и кнопка Leave Room в lib/barechat/ui/room_settings.dart:1847]</evidence>
     <gap>Profile pic/resize has no test. A widget test could assert toggle hides avatar.</gap>
   </match_menu_icons_to_actions_req_audit>
   <interactive_control_addressable_by_label_req_audit ID="REQ-THEME-036" VERDICT="implemented">
@@ -1726,7 +1726,7 @@
       sticker_picker_presentation_test.dart, emoji_picker_focus_test.dart, whats_new_test.dart,
       chat_view_camera_test.dart, chat_view_file_picker_failure_test.dart,
       chat_view_pending_files_test.dart, chat_view_gif_picker_test.dart, media_sheet_test.dart —
-      124 tests) all still pass unchanged.</evidence>
+      124 tests) all still pass unchanged. [T0.4 2026-11-13: достижимо — пользователь наводит курсор или включает экранный диктор в lib/barechat/ui/chat_view.dart:5147 -> Semantics(button: true, label: ...) -> IconButton с excludeSemantics: true]</evidence>
     <gap>Every control this measurement actually named is now either fixed-with-test or was
       already fixed by an earlier, independent pass and now carries a test for the first time.
       What is NOT closed by this pass, split into REQ-THEME-037: the measurement's own evidence

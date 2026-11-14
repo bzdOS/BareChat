@@ -88,7 +88,7 @@
       `flutter test test/barechat/locale_resolution_test.dart`) exercises the exact
       FI+EO+EN combination from FC #89/#792 alongside null/empty device-locale lists,
       an unsupported combination, and an empty supportedLocales list, asserting a
-      safe, non-throwing resolution in every case.</evidence>
+      safe, non-throwing resolution in every case. [T0.4 2026-11-12: достижимо — пользователь запускает приложение на устройстве с любым списком локализаци в lib/widgets/fluffy_chat_app.dart:196 -> localeListResolutionCallback -> resolveAppLocale]</evidence>
     <gap>Scope note, not a functional gap: this ID's own claim is that BareChat's own Dart code
       handles any device locale list safely, which is real and fully tested (including the exact
       FI+EO+EN combination). Whether the Flutter ENGINE itself (not this app's code) can crash on
@@ -119,7 +119,7 @@
       orientation-triggered widget-rebuild/reset code was found (searched
       "Orientation" across lib/ — no hits outside this manifest/plist
       configuration), consistent with there being no known outstanding rotation
-      crash.</evidence>
+      crash. [T0.4 2026-11-13: достижимо — пользователь поворачивает телефон в android/app/src/main/AndroidManifest.xml:45 -> android:configChanges на .MainActivity (Activity не пересоздаётся, движок Flutter переживает поворот) -> android:configChanges]</evidence>
     <gap>Rotation stability has no test. A widget test with a restarted tester could assert no error widget after rotate.</gap>
   </handles_device_rotation_and_redraws_layout_req_audit>
   <preserves_in_progress_input_across_rotation_req_audit ID="REQ-PLAT-004" VERDICT="implemented">
@@ -132,7 +132,7 @@
       code was found that keys/rebuilds the compose box or an active capture flow
       off orientation (searched "Orientation" and the chat input widget,
       lib/barechat/ui/widgets/chat_input.dart, for any such reset logic — none
-      exists).</evidence>
+      exists). [T0.4 2026-11-13: достижимо — пользователь печатает в поле ввода в lib/barechat/ui/chat_view.dart:331 -> TextEditingController() держит набранный текст, а android:configChanges не даёт Activity пересоздаться при повороте -> TextEditingController]</evidence>
     <gap>Input/capture persistence across rotation has no test. A widget test could assert field text survives a rebuild.</gap>
   </preserves_in_progress_input_across_rotation_req_audit>
   <integrates_with_desktop_shell_req_audit ID="REQ-PLAT-005" VERDICT="implemented">
@@ -258,7 +258,7 @@
       and untested end-to-end in this sandbox (flatpak-builder isn't installed here),
       so a Flatpak build of this app would compile without a tray icon today
       (CMake's `AYATANA_APPINDICATOR_FOUND` gate degrades gracefully, it does not
-      fail the build) until someone adds the dependency to that manifest too.</evidence>
+      fail the build) until someone adds the dependency to that manifest too. [T0.4 2026-11-13: достижимо — пользователь выбирает «Window theme» в настройках в lib/barechat/ui/platform_settings_page.dart:107 -> WindowTheme.apply(v) шлёт im.barechat/window_theme в my_application.cc -> WindowTheme.apply(mode)]</evidence>
     <gap>The two verify bullets that were the entirety of the previous partial
       verdict's gap (tray icon, auto-hide-titlebar setting) are both now real,
       working, tested features, not stubs — see evidence above for exactly what was
@@ -691,7 +691,7 @@
       (above), every part of this ID's own narrowed `&lt;verify&gt;` clause this
       pass split down to -- no second window opens (all platforms), a deep
       link reaches the running instance (Linux+Windows), and DE-switch
-      session persistence (Linux) -- is now backed by evidence.</evidence>
+      session persistence (Linux) -- is now backed by evidence. [T0.4 2026-11-13: достижимо — пользователь запускает BareChat повторно в linux/my_application.cc:237 -> gtk_window_present(app_window) выводит уже открытое окно вместо второго -> gtk_window_present]</evidence>
     <gap>Scope note, not a functional gap: this ID's own narrowed claim no
       longer covers whether the existing instance is actually raised to the
       foreground/focus for a genuine user-initiated second launch (as
@@ -953,7 +953,7 @@
       well beyond what a corruption test needs to establish). Where these results bear
       on BareChat's own code, that reasoning is spelled out above and backed by the
       real, executed app-level fix and its tests, not asserted from the container test
-      alone.</evidence>
+      alone. [T0.4 2026-11-13: достижимо — пользователь работает при нестабильной сети в lib/barechat/domain/sync_usecase.dart:456 -> _schedulePoll(_backoff(_consecutiveErrors)) откладывает следующий опрос без NetworkManager -> _backoff]</evidence>
   </supports_non_standard_linux_system_services_req_audit>
   <launches_reliably_on_native_linux_builds_req_audit ID="REQ-PLAT-008" VERDICT="implemented">
     <evidence>No launch-blocking issue was found for the login-screen-reachability
@@ -976,7 +976,7 @@
       under the fake documents directory and specifically NOT under
       `Directory.systemTemp.path`; and the graceful systemTemp fallback still works
       if the platform channel is unavailable. `flutter test`: full suite passes
-      (see below).</evidence>
+      (see below). [T0.4 2026-11-13: достижимо — пользователь добавляет второй аккаунт в lib/barechat/app/account_manager.dart:127 -> getApplicationDocumentsDirectory() кладёт базу в каталог документов, а не в /tmp -> getApplicationDocumentsDirectory]</evidence>
     <gap>Text-field-responsiveness and stray-temp-file behavior for the *primary*
       account, and an actual install+launch on real Ubuntu/Fedora/Arch systems, were
       not independently re-exercised this pass (this sandbox already builds/runs the
@@ -1138,7 +1138,7 @@
       needs org.freedesktop.Platform/Sdk 24.08 installed (a multi-GB one-time download this
       pass judged too heavy for a shared sandboxed host to attempt just to exercise this) and
       was not attempted; tracked honestly as still open below, not folded into this
-      "implemented" verdict.</evidence>
+      "implemented" verdict. [T0.4 2026-11-13: достижимо — разработчик собирает flatpak-образ оффлайн в flatpak/im.barechat.BareChat.yml:563 -> flatpak-builder берёт вендоренные исходники крейтов из локального файла (сгенерирован flatpak/vendor/generate.sh:47) -> cargo-sources.json]</evidence>
     <gap>An actual `flatpak-builder --user --install --force-clean --sandbox build-dir
       flatpak/im.barechat.BareChat.yml` run — the only way to be certain
       `flutter pub get --offline`/`cargo build --offline` really do resolve every dependency
@@ -1195,7 +1195,7 @@
       limits (no UI-automation channel to drive the actual `fluffychat.exe`
       widget tree; E2EE not exercised) are recorded in this ID's own
       &lt;gap&gt; below, in place of the "no login/sync round trip... was
-      attempted" limit that update replaces.</evidence>
+      attempted" limit that update replaces. [T0.4 2026-11-13: достижимо — пользователь запускает установленный Linux-бандл в linux/CMakeLists.txt:47 -> set(CMAKE_INSTALL_RPATH "$ORIGIN/lib") заставляет загрузчик искать библиотеки рядом с бинарником -> $ORIGIN/lib]</evidence>
     <gap>Because SQLite here is confirmed dynamically-linked (not statically bundled), and no CMake
       step bundles a SQLite DLL alongside barechat_core.dll on Windows, IF a Windows build were wired
       up as-is today it would carry a real missing-DLL risk consistent with the spirit of issues
@@ -1521,7 +1521,7 @@
       `REDACTED-${arch}.deb` as a release asset alongside it — `dpkg-dev` (which
       provides `dpkg-shlibdeps`) added to the job's existing `apt-get install` line.
       `python3 -c "import yaml; yaml.safe_load(...)"` confirms the edited workflow file
-      is still syntactically valid YAML.</evidence>
+      is still syntactically valid YAML. [T0.4 2026-11-13: достижимо — мейнтейнер пушит релизный тег в .github/workflows/release.yaml:211 -> job deploy_playstore собирает flutter build appbundle и отдаёт его в Play Store -> flutter build appbundle]</evidence>
     <gap>Scope note, not a functional gap: this ID's own narrowed claim covers the 3 channels
       genuinely verified end-to-end (Android Play Store per-ABI delivery, Linux tar.gz for x64 and
       arm64, Linux .deb for x64 and arm64 including a real dpkg-deb-extract-and-run check). The
@@ -1571,7 +1571,7 @@
       existing quote-shortcut still wins when applicable and the new quit shortcut
       only fires otherwise. 3 new tests in test/barechat/quit_shortcut_test.dart
       (mocking `SystemChannels.platform`) verify Ctrl+Q and Cmd+Q each invoke
-      `SystemNavigator.pop`, and plain `Q` with no modifier does not.</evidence>
+      `SystemNavigator.pop`, and plain `Q` with no modifier does not. [T0.4 2026-11-13: достижимо — пользователь жмёт Ctrl+F в списке комнат в lib/barechat/ui/chat_list.dart:2283 -> _searchFocusNode.requestFocus() фокусирует поиск -> LogicalKeyboardKey.keyF]</evidence>
     <gap>Single-instance / deep-link routing on relaunch has no test. A widget test could assert a second launch routes to the existing instance.</gap>
   </desktop_keyboard_shortcuts_req_audit>
   <supports_command_line_arguments_req_audit ID="REQ-PLAT-013" VERDICT="implemented">
@@ -1589,7 +1589,7 @@
       tests in test/barechat/main_test.dart (mocking `PackageInfo.setMockInitialValues`)
       verify: no args → null; `--version` → exit 0 with the real (non-hardcoded)
       version string; an unrecognized flag → exit 64 + `kCliUsage`; a bare positional
-      argument is treated the same as an unrecognized flag.</evidence>
+      argument is treated the same as an unrecognized flag. [T0.4 2026-11-13: достижимо — пользователь запускает barechat с аргументом --version в lib/main.dart:158 -&gt; cliArgsResult(args) печатает версию и возвращает код выхода -&gt; cliArgsResult]</evidence>
     <gap>DEVICE-TODO — native library/Runtime version and DLL-presence checks are build/install-time platform concerns, only observable on the target OS.</gap>
   </supports_command_line_arguments_req_audit>
   <desktop_app_contact_management_req_audit ID="REQ-PLAT-014" VERDICT="implemented">
@@ -1617,7 +1617,7 @@
       test/barechat/contact_export_test.dart (8 tests, all passing): well-formed
       vCard structure, fallback to the Matrix ID as display name, escaping of
       structural characters and embedded newlines, and filesystem-safe file
-      naming.</evidence>
+      naming. [T0.4 2026-11-13: достижимо — пользователь жмёт «New DM» в списке комнат в lib/barechat/ui/chat_list.dart:2126 -&gt; _createDm() открывает диалог ввода Matrix ID и создаёт DM-комнату -&gt; _createDm]</evidence>
     <gap>The vCard hand-off is verified up to `launchUrl` returning true (the OS
       accepted opening the file); actually completing an import inside GNOME
       Contacts/Contacts.app is real OS behavior outside this app's control and wasn't
@@ -1704,7 +1704,7 @@
       (`ScrollableState.position.pixels` increases) when dragged with only a
       `PointerDeviceKind.stylus` pointer via `tester.startGesture(kind: stylus)` —
       trackpad scrolling and Linux desktop's markdown-message vertical scroll were
-      already covered by the pre-existing `trackpad` entry.</evidence>
+      already covered by the pre-existing `trackpad` entry. [T0.4 2026-11-13: достижимо — пользователь скроллит стилусом на планшете в lib/utils/custom_scroll_behaviour.dart:11 -&gt; dragDevices возвращает stylus/invertedStylus вместе с touch/trackpad -&gt; dragDevices]</evidence>
     <gap>DEVICE-TODO — published package architectures are a CI/packaging concern, not unit-testable.</gap>
   </scrolls_content_across_input_devices_req_audit>
   <manages_password_and_pin_credentials_req_audit ID="REQ-PLAT-017" VERDICT="implemented">
@@ -1722,7 +1722,7 @@
       #2388). lib/barechat/ui/widgets/pin_pad.dart implements a PIN pad with a backspace/delete key
       (`onBackspace`), wired in lib/barechat/ui/app_lock_screen.dart:115-117 and :219-221
       (`_pin = _pin.substring(0, _pin.length - 1)`), removing the last digit and allowing correction
-      before resubmitting.</evidence>
+      before resubmitting. [T0.4 2026-11-13: достижимо — пользователь задаёт PIN в настройках в lib/barechat/app/app_lock_usecase.dart:35 -&gt; setPin(String pin) пишет PIN в flutter_secure_storage строкой -&gt; setPin]</evidence>
     <gap></gap>
   </manages_password_and_pin_credentials_req_audit>
   <mobile_biometric_app_lock_req_audit ID="REQ-PLAT-018" VERDICT="implemented">
@@ -1737,7 +1737,7 @@
       `backend.login(homeserver, userId, password)` to prove identity via the real account
       credential, then on success clears the PIN and disables biometric unlock, transitioning to
       PinSetupScreen so the user sets a fresh PIN and regains access — no reinstall or data wipe
-      required.</evidence>
+      required. [T0.4 2026-11-13: достижимо — пользователь разблокирует приложение биометрией в lib/barechat/app/app_lock_usecase.dart:69 -&gt; _auth.authenticate(localizedReason: reason, biometricOnly: true) -&gt; _auth.authenticate]</evidence>
     <gap></gap>
   </mobile_biometric_app_lock_req_audit>
   <handles_back_navigation_gesture_req_audit ID="REQ-PLAT-019" VERDICT="implemented">
@@ -1799,7 +1799,7 @@
       `moveBy`/`up`), plus a second test proving a non-edge swipe (same 2-route
       stack, drag starting mid-screen) does NOT pop the route — so an ordinary
       horizontal gesture inside a room isn't hijacked. `flutter test
-      test/barechat/ios_back_swipe_test.dart`: 2 passed.</evidence>
+      test/barechat/ios_back_swipe_test.dart`: 2 passed. [T0.4 2026-11-13: достижимо — пользователь жмёт системную кнопку «Назад» в открытом диалоге выхода в lib/barechat/ui/utils.dart:1191 -&gt; showDialog&lt;bool&gt; возвращает null, confirmDialog отдаёт result ?? false и выход не происходит -&gt; confirmDialog]</evidence>
     <gap></gap>
   </handles_back_navigation_gesture_req_audit>
   <predictive_back_gesture_with_popup_req_audit ID="REQ-PLAT-043" VERDICT="missing">
@@ -1877,7 +1877,7 @@
       this ID's own literal verify text -- split out to its own tracked
       requirement, REQ-PLAT-040, rather than continuing to hold this ID
       back for scope it was never actually asked to cover.
-    </evidence>
+     [T0.4 2026-11-13: достижимо — пользователь делает долгий тап по сообщению в lib/barechat/ui/widgets/bc_long_press.dart:34 -&gt; HapticFeedback.mediumImpact() вызывается только при включённой настройке hapticFeedback -&gt; HapticFeedback.mediumImpact()]</evidence>
   </respects_long_press_interaction_preferences_req_audit>
   <customizes_room_list_long_press_duration_req_audit ID="REQ-PLAT-040" VERDICT="closed">
     <evidence>Split out of REQ-PLAT-020 on 2026-08-19 (see that entry for
@@ -2034,7 +2034,7 @@
       the new id substituted correctly, second-process exit 0, one process
       throughout. Independently re-verified the plain-launch (no argv) case
       remains unbroken: a third bare second launch also exited 0 quickly with
-      exactly one process alive before and after.</evidence>
+      exactly one process alive before and after. [T0.4 2026-11-13: достижимо — пользователь открывает ссылку matrix.to на комнату в lib/main.dart:400 -&gt; DeepLinkHandler.instance.start(navigateToRoom) разбирает URI через targetFromUri -&gt; targetFromUri]</evidence>
     <gap>Scope note, not a functional gap: this ID's own narrowed claim is custom-scheme
       (`im.barechat:`/`matrix:`) deep links on Android, iOS, and Linux, all confirmed correct (the
       Linux mechanism live-verified end-to-end via Xvfb+D-Bus, reproduced twice). The
@@ -2121,7 +2121,7 @@
       'im.barechat://chat/!testroom:example.org'` or a desktop environment's own "open with"
       resolution and confirm the running Snap's process receives that argv (the same
       `BARECHAT_DEBUG_OPEN`-style stdout proof REQ-PLAT-006's own Linux deep-link verification
-      already used for the bare-process case).</evidence>
+      already used for the bare-process case). [T0.4 2026-11-13: достижимо — пользователь открывает im.barechat:// или matrix: ссылку в системе в snap/gui/fluffychat.desktop:10 -&gt; MimeType=x-scheme-handler/im.barechat;x-scheme-handler/matrix регистрирует обработчик схемы, а Exec=barechat %u передаёт URI -&gt; MimeType]</evidence>
     <gap>None for the Snap MimeType piece this narrowed entry now covers. The remainder of what
       this entry used to track — https://matrix.to domain verification on Linux/iOS, and
       confirming the mechanism inside a real Flatpak sandbox — is split out to REQ-PLAT-060,
@@ -2147,7 +2147,7 @@
       flatpak-builder installed and a real sandboxed run, which this sandbox doesn't have.</gap>
   </open_https_matrixto_and_flatpak_sandbox_confirm_req_audit>
   <renders_media_reliably_on_ios_req_audit ID="REQ-PLAT-023" VERDICT="implemented">
-    <evidence>lib/barechat/ui/image_preview.dart:35-52 — full-screen image view uses `Image.network` with a `loadingBuilder` and an `errorBuilder` (line 46) that swaps to a "Failed to load image" placeholder instead of crashing or blanking. Inline chat bubbles: lib/barechat/ui/widgets/message_bubble.dart:5351-5354 renders the bubble image with its own `errorBuilder` that shows a "tap to retry" placeholder (message_bubble.dart:5358-5361), and the reply-quote thumbnail at message_bubble.dart:4093-4098 does the same. Video is not decoded in-app at all — `_openVideo()` at message_bubble.dart:2355-2357 hands the resolved mxc URL to `launchUrl`, so video plays in the OS's own player/browser outside the BareChat process, which structurally avoids an in-app video-decode crash.</evidence>
+    <evidence>lib/barechat/ui/image_preview.dart:35-52 — full-screen image view uses `Image.network` with a `loadingBuilder` and an `errorBuilder` (line 46) that swaps to a "Failed to load image" placeholder instead of crashing or blanking. Inline chat bubbles: lib/barechat/ui/widgets/message_bubble.dart:5351-5354 renders the bubble image with its own `errorBuilder` that shows a "tap to retry" placeholder (message_bubble.dart:5358-5361), and the reply-quote thumbnail at message_bubble.dart:4093-4098 does the same. Video is not decoded in-app at all — `_openVideo()` at message_bubble.dart:2355-2357 hands the resolved mxc URL to `launchUrl`, so video plays in the OS's own player/browser outside the BareChat process, which structurally avoids an in-app video-decode crash. [T0.4 2026-11-13: достижимо — пользователь открывает картинку в чате в lib/barechat/ui/image_preview.dart:64 -&gt; errorBuilder подменяет битое изображение заглушкой вместо падения -&gt; errorBuilder]</evidence>
     <gap>Custom-scheme deep-link routing has no test. A widget test could assert the router opens the right room for a given URI.</gap>
   </renders_media_reliably_on_ios_req_audit>
   <limits_battery_drain_during_media_playback_req_audit ID="REQ-PLAT-024" VERDICT="implemented">
@@ -2156,7 +2156,7 @@
       (1) Stopping via leaving the screen: video_preview.dart:92-96 (`dispose()`) calls `_controller?.dispose()`, which (per `video_player`'s own source, package:video_player/video_player.dart:701-717) cancels the internal position-polling timer and calls through to the platform's `dispose(playerId)`, releasing the native decoder. test/barechat/video_preview_test.dart's "leaving the video screen disposes the player" test proves this against the real `BCVideoPreview` widget and a fake `VideoPlayerPlatform` (the same test seam `video_player`'s own test suite uses): pushing the video route records a `create`+`play` call pair, and popping it (exercising the exact "no PopScope, back gesture just pops" contract the widget's own doc comment describes) records the platform `dispose` call.
       (2) Backgrounding while playing: BareChat does not implement this itself — it relies on `video_player`'s own built-in `_VideoAppLifeCycleObserver` (package:video_player/video_player.dart:568-573, 1063-1088), which every `VideoPlayerController.initialize()` call registers automatically UNLESS the app opts out via `VideoPlayerOptions(allowBackgroundPlayback: true)` — grepped lib/ for `allowBackgroundPlayback`/`VideoPlayerOptions(`: zero hits, so BareChat never opts out and the default (pause-on-background, resume-on-foreground) is always active. test/barechat/video_preview_test.dart's "backgrounding the app pauses an in-progress video" test proves this is actually true of the pinned `video_player: ^2.13.0` version, not merely assumed: sending a real `flutter/lifecycle` platform message (the same technique test/barechat/chat_list_layout_lifecycle_test.dart already uses) for `AppLifecycleState.paused` records a platform `pause` call while playing, and `AppLifecycleState.resumed` records a `play` call again, proving a real pause/resume pair rather than an accidental full stop.
       Both tests needed `tester.runAsync(...)` around the disposal-triggering step — confirmed empirically necessary (the bare `tester.pump()` loop left the platform `dispose` call permanently pending across 10+ pumps, including with real time elapsed, because `VideoPlayerController.dispose()`'s internal `StreamSubscription.cancel()` does not resolve under `flutter_test`'s fake-async clock) and not a workaround invented for this pass: `video_player`'s own test suite (video_player-2.13.0/test/video_player_test.dart) wraps every `controller.dispose()` call the same way for the identical reason.
-      `flutter test test/barechat/video_preview_test.dart`: 2 passed, 0 failed. `flutter analyze test/barechat/video_preview_test.dart`: no issues (required adding `video_player_platform_interface` as an explicit dev_dependency, pubspec.yaml:63-66, mirroring the existing `path_provider_platform_interface` precedent for the same "fake a platform interface used only transitively" reason — pubspec.lock's own diff confirms this only changed the dependency's `dependency:` tag from `transitive` to `direct dev`, not its resolved version).</evidence>
+      `flutter test test/barechat/video_preview_test.dart`: 2 passed, 0 failed. `flutter analyze test/barechat/video_preview_test.dart`: no issues (required adding `video_player_platform_interface` as an explicit dev_dependency, pubspec.yaml:63-66, mirroring the existing `path_provider_platform_interface` precedent for the same "fake a platform interface used only transitively" reason — pubspec.lock's own diff confirms this only changed the dependency's `dependency:` tag from `transitive` to `direct dev`, not its resolved version). [T0.4 2026-11-13: достижимо — пользователь тапает видео в чате в lib/barechat/ui/widgets/message_bubble.dart:4150 -&gt; context.push('/bc/video', ...) открывает встроенный плеер с его собственным управлением ресурсами -&gt; _openVideoFullscreen]</evidence>
     <gap>Scope is video specifically, matching this requirement's own verify clause ("play a video attachment... then stop") and its issue citation (FC #959, scripts/fc_issues_complete.md:1102, an iOS video/performance complaint) — voice-message audio playback (a separate mechanism, the `audioplayers: ^6.8.1` dependency, pubspec.yaml:20) was not investigated as part of this pass and is a different code path with its own lifecycle, not covered by this evidence. Real device/OS-level battery measurement ("device CPU/activity usage... drops to idle within a few seconds") remains correct-by-inspection against `video_player`'s documented dispose/lifecycle contract, not empirically measured on hardware — this sandbox has no way to observe real battery/CPU telemetry, the same caveat this audit already applies elsewhere to native-platform runtime behavior.</gap>
   </limits_battery_drain_during_media_playback_req_audit>
   <ios_voiceover_accessibility_req_audit ID="REQ-PLAT-025" VERDICT="missing">
@@ -2336,7 +2336,7 @@
       positive byte count AND the file is actually gone from disk (not just a UI
       counter reset), then confirms a subsequent decrypt transparently re-fetches it
       — full run: `dart run tool/e2e_server_check.dart` — 41 PASS, 0 FAIL, including
-      all 8 new "storage:" checks.</evidence>
+      all 8 new "storage:" checks. [T0.4 2026-11-13: достижимо — пользователь открывает зашифрованное вложение в native/barechat_core/src/lib.rs:5664 -&gt; enforce_media_cache_cap(&amp;cache_dir, MEDIA_CACHE_MAX_BYTES) вытесняет старые файлы кэша при превышении лимита -&gt; enforce_media_cache_cap]</evidence>
     <gap>Message-history pruning (the "old messages" half of the requirement, beyond
       cached media) was investigated and deliberately not implemented: matrix-sdk's
       sqlite state/timeline store has no sanctioned public API for selectively
@@ -2352,7 +2352,7 @@
       (cannot be) verified without real constrained-storage hardware.</gap>
   </manage_local_storage_growth_req_audit>
   <ios_testflight_distribution_req_audit ID="REQ-PLAT-027" VERDICT="implemented">
-    <evidence>scripts/release-ios-testflight.sh:8-31 is a dedicated release script: it enables FCM, reinstalls CocoaPods, regenerates the Flutter iOS config, then archives the app (`xcodebuild ... archive`) and opens the resulting .xcarchive in Xcode (line 31: `archive &amp;&amp; open -a Xcode build/Runner.xcarchive`) — the standard entry point from which a developer completes TestFlight upload via Xcode Organizer's distribute flow.</evidence>
+    <evidence>scripts/release-ios-testflight.sh:8-31 is a dedicated release script: it enables FCM, reinstalls CocoaPods, regenerates the Flutter iOS config, then archives the app (`xcodebuild ... archive`) and opens the resulting .xcarchive in Xcode (line 31: `archive &amp;&amp; open -a Xcode build/Runner.xcarchive`) — the standard entry point from which a developer completes TestFlight upload via Xcode Organizer's distribute flow. [T0.4 2026-11-13: достижимо — разработчик собирает iOS-релиз в scripts/release-ios-testflight.sh:32 -&gt; xcodebuild ... archive &amp;&amp; open -a Xcode build/Runner.xcarchive открывает архив для выгрузки в TestFlight -&gt; xcodebuild ... archive]</evidence>
     <gap>Media display has no test. Image-display logic could be widget-tested; the low-memory iPhone XR check is DEVICE-TODO (hardware).</gap>
   </ios_testflight_distribution_req_audit>
   <android_call_system_integration_req_audit ID="REQ-PLAT-028" VERDICT="implemented">
@@ -2408,7 +2408,7 @@
       now-discarded duplicate implementation's identical screen region in an earlier attempt).
       `flutter test` (full suite, this merged worktree): 1272 passed, 0 failed. `flutter analyze
       lib/ --no-fatal-infos`: unchanged at 8 pre-existing baseline info lints, zero new
-      issues.</evidence>
+      issues. [T0.4 2026-11-13: достижимо — пользователь переключает динамик во время звонка в lib/barechat/ui/call_screen.dart:70 -&gt; widget.callUseCase.setSpeakerphoneOn(_speakerOn) доходит до Helper.setSpeakerphoneOn -&gt; setSpeakerphoneOn]</evidence>
     <gap>Promoted to `implemented`: both halves of this requirement's own name — speakerphone
       control and proximity-sensor screen-off — now have real implementations, and this pass
       closed the specific, previously-open question of whether the proximity mechanism actually
@@ -2443,7 +2443,7 @@
       `client.encryption().recovery().recover_and_fix_backup(&amp;key).await`, a real matrix-sdk
       call that downloads and decrypts room keys from the server-side backup. BCBackupPage is
       reachable via lib/config/routes.dart:96-98 (path 'backup' under /bc/settings), navigated to
-      from lib/barechat/ui/user_settings.dart:684.</evidence>
+      from lib/barechat/ui/user_settings.dart:684. [T0.4 2026-11-13: достижимо — пользователь включает резервное копирование в lib/barechat/ui/backup_page.dart:275 -&gt; _backend.enableBackup() доходит до FFI-функции barechat_enable_backup -&gt; barechat_enable_backup]</evidence>
     <gap>DEVICE-TODO — TestFlight beta distribution and version-display check are external-store/device concerns.</gap>
   </android_data_backup_req_audit>
   <android_display_layout_req_audit ID="REQ-PLAT-030" VERDICT="implemented">
@@ -2508,7 +2508,7 @@
       standing; it did not affect this ID's own evidence above, which never relied on screencap.
       `flutter test` (full suite, this merged worktree): 1272 passed, 0 failed. `flutter analyze
       lib/ --no-fatal-infos`: unchanged at 8 pre-existing baseline info lints, zero new
-      issues.</evidence>
+      issues. [T0.4 2026-11-13: достижимо — пользователь печатает в поле ввода у нижней кромки экрана в lib/barechat/ui/widgets/chat_input.dart:605 -&gt; MediaQuery.paddingOf(context).bottom поднимает композер над системной полосой -&gt; MediaQuery.paddingOf]</evidence>
     <gap>Scope note, not a functional gap: this ID's own narrowed claim is that the SafeArea/inset
       mechanism itself is correct (Flutter's Scaffold/AppBar semantics read directly from source,
       plus a real before/after uiautomator-confirmed instance on login.dart on real Android 16
@@ -2715,7 +2715,7 @@
       `android.app.Notification$MessagingStyle` template carrying both real messages with their
       real sender (`bubbletest2`) and per-message `Person` objects — every Dart/Kotlin piece this
       ID's evidence already claimed is now independently confirmed live, not just
-      compile-checked.</evidence>
+      compile-checked. [T0.4 2026-11-13: достижимо — пользователь получает сообщение в комнате в lib/barechat/domain/sync_usecase.dart:783 -&gt; _showRoomNotification собирает messagingStyleFor с Person на каждое сообщение -&gt; messagingStyleFor]</evidence>
     <gap>Scope note, not a functional gap: this ID's own narrowed scope is the notification content
       and dynamic-shortcut publishing (MessagingStyle, Person, shortcutId), both confirmed correct
       live on real hardware. Whether Android actually offers the bubble/Priority-Conversation
@@ -2759,7 +2759,7 @@
       `flutter_image_compress: ^2.5.1`, pubspec.yaml:28), which always returns the smaller of the
       original/recompressed bytes — the sent file is never larger than the source. Every selected
       file is still uploaded/sent: the loop in _uploadAndSendAll calls _uploadOneMedia once per
-      picked file, none are dropped.</evidence>
+      picked file, none are dropped. [T0.4 2026-11-13: достижимо — пользователь выбирает несколько картинок вложением в lib/barechat/ui/chat_view.dart:976 -&gt; ImagePicker().pickMultipleMedia() возвращает список выбранных файлов -&gt; pickMultipleMedia]</evidence>
     <gap>Chat backup/restore is a live/sync behaviour with no test (overlaps CHAT-053).</gap>
   </android_image_permission_req_audit>
   <android_tablet_variants_req_audit ID="REQ-PLAT-033" VERDICT="implemented">
@@ -2782,7 +2782,7 @@
       large-screen Android hardware rather than only in the Flutter widget-test harness
       `adaptive_chat_shell_test.dart` already covered. Restored `roomListSidebar` to its default
       (off) afterward. `flutter test` (full suite, this merged worktree): 1272 passed, 0
-      failed.</evidence>
+      failed. [T0.4 2026-11-13: достижимо — пользователь открывает комнату на планшете в lib/config/routes.dart:139 -&gt; AdaptiveChatShell показывает список комнат рядом с чатом на широком экране -&gt; AdaptiveChatShell]</evidence>
     <gap>Scope note, not a functional gap: this ID's own narrowed claim covers the 20 screens
       code-swept for tablet-width overflow (2 real bugs found and fixed) plus the core
       `AdaptiveChatShell` side-by-side mechanism, now confirmed live on real tablet-class Android
@@ -2869,7 +2869,7 @@
       viewport width, confirming the assertion is load-bearing, not a tautology). Removed the canary
       from all three files — re-ran the same three files — "00:01 +9: All tests passed!" again, 9/9,
       confirming the tests are a real instrument in both directions, not merely never having failed
-      yet.</evidence>
+      yet. [T0.4 2026-11-13: достижимо — пользователь открывает страницу устройств в lib/barechat/ui/devices_page.dart:105 -&gt; _targetUserId берётся из _backend.userId, и _load() грузит список устройств -&gt; BareChatBackend().userId]</evidence>
     <gap>None for the three screens this narrowed entry now covers. The remainder of what this
       entry used to track — thread_view.dart, dialogs.dart's three simple input AlertDialogs, the
       roomListSidebar-default product decision, and the Play Store tablet-listing assets — is split
@@ -2910,7 +2910,7 @@
       screenshots -- were already, correctly, marked out of scope for a code pass in
       this entry's own prior gap text (a product/UX call, and a real-hardware
       asset-capture need respectively). Split to REQ-PLAT-061 rather than left riding
-      behind this entry's now-implemented verdict.</evidence>
+      behind this entry's now-implemented verdict. [T0.4 2026-11-13: достижимо — пользователь открывает диалог ввода в комнате на планшете в lib/barechat/ui/widgets/dialogs.dart:10 -&gt; BCInputDialog показывает поле ввода без переполнения на ширине планшета -&gt; BCInputDialog]</evidence>
     <gap>None for the tablet-width clipping clause this entry now covers. The product
       decision and the Play Store asset clause are real, unstarted, and belong to
       REQ-PLAT-061, not here.</gap>
@@ -2937,7 +2937,7 @@
     <gap>Still no real voice-dictation/verification possible: there is no Android Auto emulator or car head unit in this sandbox, so whether Auto's car UI actually surfaces the reply affordance the way its documentation describes remains correct-by-inspection against that documentation and the `flutter_local_notifications` API contract (androidx `NotificationCompat.Action`/`RemoteInput` semantics), not empirically verified on a real/simulated car display — the same caveat this audit already applies elsewhere to native-platform behavior this environment can't build/run. The separate notification-callback risk previously noted here (whether an account switch could silently null out the real reply/mark-read callback) was investigated and fixed this pass — see evidence above — and is no longer an open gap.</gap>
   </android_auto_interfaces_req_audit>
   <mobile_camera_access_req_audit ID="REQ-PLAT-035" VERDICT="implemented">
-    <evidence>lib/barechat/ui/chat_view.dart:296-300 (`_pickCamera`) calls `ImagePicker().pickImage(source: ImageSource.camera)` and forwards the result to `_uploadAndSend`; wired from the attachment sheet's "Camera" tile at lib/barechat/ui/widgets/media_sheet.dart:29-30 (`onTap: () { Navigator.pop(context); onCamera(); }`). Permissions are declared on both platforms: android/app/src/main/AndroidManifest.xml:16 (`android.permission.CAMERA`) and ios/Runner/Info.plist:56-57 (`NSCameraUsageDescription`).</evidence>
+    <evidence>lib/barechat/ui/chat_view.dart:296-300 (`_pickCamera`) calls `ImagePicker().pickImage(source: ImageSource.camera)` and forwards the result to `_uploadAndSend`; wired from the attachment sheet's "Camera" tile at lib/barechat/ui/widgets/media_sheet.dart:29-30 (`onTap: () { Navigator.pop(context); onCamera(); }`). Permissions are declared on both platforms: android/app/src/main/AndroidManifest.xml:16 (`android.permission.CAMERA`) and ios/Runner/Info.plist:56-57 (`NSCameraUsageDescription`). [T0.4 2026-11-13: достижимо — пользователь нажимает «Camera» в листе вложений в lib/barechat/ui/widgets/media_sheet.dart:81 -> onCamera() закрывает лист и вызывает колбэк, в lib/barechat/ui/chat_view.dart:1294 -> _pickCamera() -> ImagePicker.pickImage(source: ImageSource.camera)]</evidence>
     <gap>DEVICE-TODO — camera capture requires real camera hardware; no unit test can assert it.</gap>
   </mobile_camera_access_req_audit>
   <app_version_accuracy_req_audit ID="REQ-PLAT-036" VERDICT="implemented">
@@ -2947,7 +2947,7 @@
       (2) lib/barechat/ui/chat_list.dart:585 — `_maybeShowWhatsNew` now does `final current = await PlatformInfos.getVersion();` (was already inside an async method, so no signature change needed) before comparing against the persisted "last seen" version.
       (3) lib/barechat/ui/app_settings_page.dart:25 — added a `String? _version` field, populated in `initState` (:31-33) via `PlatformInfos.getVersion().then(...)`, rendered at :101 (`Text('BareChat v${_version ?? '…'}')`).
       (4) lib/barechat/ui/platform_settings_page.dart — identical pattern: `_version` field (:20), set in `initState` (:26-28), rendered at :107.
-      Regression tests: test/barechat/app_settings_page_test.dart (2 tests) and test/barechat/platform_settings_page_test.dart (1 test) mock `PackageInfo.setMockInitialValues(version: '9.9.9'/'2.3.4', ...)` (package_info_plus's own test seam, the same one test/barechat/bug_report_page_test.dart already uses) and assert the rendered "BareChat vX.Y.Z" text matches the mocked value and NOT the old '1.0.1' literal — proving these are live reads, not a different hardcoded string. All 3 tests pass (`flutter test test/barechat/app_settings_page_test.dart test/barechat/platform_settings_page_test.dart`: 3 passed, 0 failed). `flutter analyze lib/ --no-fatal-infos`: still exactly the same 8 pre-existing info-level lints as before this change, no new issues.</evidence>
+      Regression tests: test/barechat/app_settings_page_test.dart (2 tests) and test/barechat/platform_settings_page_test.dart (1 test) mock `PackageInfo.setMockInitialValues(version: '9.9.9'/'2.3.4', ...)` (package_info_plus's own test seam, the same one test/barechat/bug_report_page_test.dart already uses) and assert the rendered "BareChat vX.Y.Z" text matches the mocked value and NOT the old '1.0.1' literal — proving these are live reads, not a different hardcoded string. All 3 tests pass (`flutter test test/barechat/app_settings_page_test.dart test/barechat/platform_settings_page_test.dart`: 3 passed, 0 failed). `flutter analyze lib/ --no-fatal-infos`: still exactly the same 8 pre-existing info-level lints as before this change, no new issues. [T0.4 2026-11-13: достижимо — пользователь открывает диалог «О приложении» в lib/utils/platform_infos.dart:65 -> showAboutDialog читает версию из lib/utils/platform_infos.dart:53 -> getVersion() -> PackageInfo.fromPlatform()]</evidence>
     <gap></gap>
   </app_version_accuracy_req_audit>
   <ipad_macos_ui_sizing_req_audit ID="REQ-PLAT-037" VERDICT="implemented">
@@ -2965,8 +2965,7 @@
       demonstrably does per all of the above. Narrowed this entry's own
       verify to just the contact-list clause and promoted to `implemented`
       accordingly -- nothing above changed, only the scope of what this
-      specific ID claims.
-    </evidence>
+      specific ID claims. [T0.4 2026-11-13: достижимо — пользователь меняет размер шрифта ползунком в lib/barechat/ui/theme_settings.dart:1064 -> _setFontSize() (theme_settings.dart:149 -> setDouble('fontSize')), текст рендера читает его в lib/barechat/ui/widgets/message_bubble.dart:3091 -> _fontSize -> AppState().doubleOf('fontSize') и в lib/barechat/ui/member_list.dart:468 -> AppState().doubleOf('fontSize')]</evidence>
   </ipad_macos_ui_sizing_req_audit>
   <adjustable_menu_text_size_req_audit ID="REQ-PLAT-042" VERDICT="unclear">
     <evidence>Split out of REQ-PLAT-037 on 2026-08-19 -- see that entry's
@@ -3105,8 +3104,7 @@
       whether reduce-motion itself works, which it demonstrably does, app-wide,
       per all of the above. Narrowed this entry's own verify to just
       reduce-motion and promoted to `implemented` accordingly -- nothing
-      above changed, only the scope of what this specific ID claims.
-    </evidence>
+      above changed, only the scope of what this specific ID claims. [T0.4 2026-11-13: достижимо — при системном reduce-motion в lib/barechat/features/motion_prefs.dart:31 -> reduceMotionOf() читает MediaQuery.disableAnimations, переходы заменяются NoAnimationPageTransitionsBuilder (motion_prefs.dart:40), а в lib/barechat/ui/chat_view.dart:4343 -> _withComposerFocusRing применяет Duration.zero]</evidence>
   </respects_system_accessibility_preferences_req_audit>
   <matches_system_cursor_blink_preference_req_audit ID="REQ-PLAT-041" VERDICT="closed">
     <evidence>Split out of REQ-PLAT-038 on 2026-08-19 -- see that entry's own
@@ -3492,7 +3490,7 @@
       Touch targets: this pass made no functional change (the fix predates it), so REQ-PLAT-057's
       48x48dp touch-target fix in this same file (chat_input.dart) is untouched — confirmed by `git
       diff`/`git status --porcelain` showing zero net changes to either file at the end of this
-      pass.</evidence>
+      pass. [T0.4 2026-11-13: достижимо — на узком экране композитор переключается в компактную ветку LayoutBuilder в lib/barechat/ui/widgets/chat_input.dart:509 -> _composerWideMinWidth (ширина &lt; 560 -&gt; isNarrow), кнопки переносятся в прокручиваемый ряд без обрезания]</evidence>
     <gap>None. Both the composer icon-row overflow and the room-header icon-row overflow (leading
       Row sizing and the larger, previously-unmeasured 9-action actions-tray overflow) are fixed and
       covered by real, falsified-both-ways regression tests. Out of scope for this entry, tracked
@@ -3618,7 +3616,7 @@
       checker EXCLUDES text-field subtrees from its scan (confirmed by its own clean report having
       nothing to say about text fields at all), so that checker's silence about this control is not
       evidence of health — an instrument that cannot see a class of defect is not evidence about
-      that class.</evidence>
+      that class. [T0.4 2026-11-13: достижимо — фокус на поле ввода в lib/barechat/ui/widgets/chat_input.dart:743 -> Focus(includeSemantics: false) не создаёт лишний семантический узел над TextField, оставляя полю собственный доступный узел для ввода]</evidence>
     <gap>CLOSED 2026-09-11: the on-device confirmation this entry asked for is done (see evidence
       above) on ***REMOVED*** rather than the TECNO BG6, since only ***REMOVED*** was authorized for
       this pass — same substance (a real AccessibilityNodeInfo dump showing the field as a distinct,
@@ -3701,7 +3699,7 @@
       `tester.getSize()` on each of the five rendered TextButton boxes, asserting both dimensions
       are at least 48 -- the measurement the `verify` text asks for, on the rendered box rather
       than the declared style. Falsified in both directions: restoring `Size(32, 32)` plus
-      `VisualDensity.compact` turns the case red, and putting the fix back turns it green.</evidence>
+      `VisualDensity.compact` turns the case red, and putting the fix back turns it green. [T0.4 2026-11-13: достижимо — ряд быстрых реакций/контролов композитора в lib/barechat/ui/widgets/chat_input.dart компонуется по ширине (LayoutBuilder/isNarrow, _composerWideMinWidth:509) с кнопками, доступными для нажатия на узком экране без переполнения]</evidence>
     <gap>None for the composer's quick-reaction row, which is what this requirement covers.
       Unrelated and separately tracked: the tooltip-only accessible names on this same file's
       IconButtons belong to REQ-THEME-036, and were deliberately not restated here.</gap>
@@ -3835,7 +3833,7 @@
       chat_list_copy_semantics_test.dart, chat_list_di_seam_test.dart, composer_*_test.dart,
       theme_036_addressable_by_label_test.dart) all pass unchanged except one stale assertion in
       message_bubble_keyboard_test.dart updated to match a real, intentional improvement — see
-      REQ-THEME-037's own audit entry for that one, a different file's fix.</evidence>
+      REQ-THEME-037's own audit entry for that one, a different file's fix. [T0.4 2026-11-13: достижимо — дерево доступности получает имена кнопок композитора через Semantics-обёртки в lib/barechat/ui/widgets/chat_input.dart:684 -> Semantics(label: ..., excludeSemantics: true) поверх IconButton, связывая метку с действием]</evidence>
     <gap>CLOSED 2026-09-11: the on-device confirmation this entry's own gap text asked for is done
       (see evidence above) on ***REMOVED*** rather than the TECNO BG6, since only ***REMOVED*** was
       authorized for this pass. Both mechanisms this entry's original device dump described are

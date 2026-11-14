@@ -61,6 +61,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:barechat/barechat/features/dev_diagnostics.dart';
 import 'package:barechat/config/build_info.dart';
@@ -140,6 +141,8 @@ class DevInspectServer {
           await _replyJson(req, DevCtl.instance.snapshot());
         case '/semantics':
           await _replyJson(req, _dumpSemantics());
+        case '/screenshot':
+          await _handleScreenshot(req);
         case '/activate':
           await _handleActivate(req);
         case '/scroll':
@@ -154,6 +157,7 @@ class DevInspectServer {
             'known': [
               '/state',
               '/semantics',
+              '/screenshot',
               '/activate',
               '/scroll',
               '/setText',
@@ -184,6 +188,58 @@ class DevInspectServer {
     resp.headers.contentType = ContentType.json;
     resp.write(jsonEncode(body));
     await resp.close();
+  }
+
+  // ------------------------------------------------------------- /screenshot
+
+  static Future<void> _handleScreenshot(HttpRequest req) async {
+    if (req.method != 'GET') {
+      await _replyJson(req, {
+        'error': 'GET required',
+      }, status: HttpStatus.methodNotAllowed);
+      return;
+    }
+    final boundary = _findScreenshotBoundary();
+    if (boundary == null) {
+      await _replyJson(req, {
+        'error': 'no render view/boundary available for screenshot',
+      }, status: HttpStatus.serviceUnavailable);
+      return;
+    }
+    final view = RendererBinding.instance.renderViews.isEmpty
+        ? null
+        : RendererBinding.instance.renderViews.first.flutterView;
+    final pixelRatio = view?.devicePixelRatio ?? 1.0;
+    final image = await boundary.toImage(pixelRatio: pixelRatio);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) {
+      await _replyJson(req, {
+        'error': 'failed to encode screenshot as PNG',
+      }, status: HttpStatus.internalServerError);
+      return;
+    }
+    final bytes = data.buffer.asUint8List();
+    final resp = req.response;
+    resp.statusCode = HttpStatus.ok;
+    resp.headers.contentType = ContentType('image', 'png');
+    resp.add(bytes);
+    await resp.close();
+  }
+
+  static RenderRepaintBoundary? _findScreenshotBoundary() {
+    final views = RendererBinding.instance.renderViews;
+    if (views.isEmpty) return null;
+    RenderRepaintBoundary? found;
+    void visit(RenderObject child) {
+      if (found != null) return;
+      if (child is RenderRepaintBoundary) {
+        found = child;
+        return;
+      }
+      child.visitChildren(visit);
+    }
+    visit(views.first);
+    return found;
   }
 
   static Future<Map<String, Object?>> _readBody(HttpRequest req) async {

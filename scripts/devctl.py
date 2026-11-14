@@ -653,6 +653,41 @@ def cmd_tap_id(target, args) -> int:
     return 0
 
 
+def cmd_seek(target, args) -> int:
+    """Seek the mounted media player (video or audio) by fraction or absolute
+    position, via `ext.barechat.seek`.
+
+    Exists because the player chrome cannot be driven by coordinates: the
+    fullscreen video controls auto-hide after a few seconds (so an
+    `adb input swipe` on the seek bar lands on an IgnorePointer'd widget),
+    and the voice-message bar is an 80 px GestureDetector whose only semantics
+    action is `tap` at an unaddressable local offset. The only deterministic
+    way to seek is to call the controller's own API from inside the isolate.
+    """
+    ws_uri = _require_vm_service(args)
+    params: dict[str, str] = {"kind": args.kind}
+    if args.fraction is not None:
+        params["fraction"] = str(args.fraction)
+    elif args.position_ms is not None:
+        params["positionMs"] = str(args.position_ms)
+    else:
+        raise DevCtlError("one of --fraction or --position-ms is required")
+    try:
+        result = vmservice.call(
+            ws_uri, "ext.barechat.seek", params, timeout=args.timeout
+        )
+    except vmservice.VmServiceError as e:
+        raise DevCtlError(str(e)) from e
+    before = result.get("positionBeforeMs")
+    after = result.get("positionAfterMs")
+    total = result.get("durationMs")
+    print(
+        f'  seeked {result["kind"]} player: {before}ms -> {after}ms '
+        f'(duration={total}ms)  (buildId={result["buildId"]})'
+    )
+    return 0
+
+
 def current_build_id() -> str:
     """`<short-sha>[+dirty]@<iso8601>` describing the working tree right now.
 
@@ -830,6 +865,34 @@ def main(argv: list[str]) -> int:
     )
     p_tap_id.set_defaults(func=cmd_tap_id)
 
+    p_seek = sub.add_parser(
+        "seek",
+        help=(
+            "seek the mounted media player (video fullscreen preview or "
+            "audio voice bar) by fraction or absolute position (needs "
+            "--vm-service). Open/start the player first: video = activate "
+            "'Play video' / a video tile; audio = activate the play button "
+            "on a voice-message bubble. Fraction is preferred when you know "
+            "the relative target ('middle of the clip') and not the duration."
+        ),
+    )
+    p_seek.add_argument(
+        "kind",
+        choices=["video", "audio"],
+        help="which player: 'video' (fullscreen) or 'audio' (voice bar)",
+    )
+    p_seek.add_argument(
+        "--fraction",
+        type=float,
+        help="seek to this fraction of the total duration, in [0.0, 1.0]",
+    )
+    p_seek.add_argument(
+        "--position-ms",
+        type=int,
+        help="seek to this absolute position in milliseconds",
+    )
+    p_seek.set_defaults(func=cmd_seek)
+
     args = parser.parse_args(argv)
 
     try:
@@ -847,6 +910,7 @@ def main(argv: list[str]) -> int:
             "scroll",
             "set-text",
             "tap-id",
+            "seek",
         ) or (
             args.command in ("state", "build-id") and args.vm_service
         )

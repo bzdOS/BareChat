@@ -10,6 +10,7 @@
 /// it is never stretched, cropped, or squeezed into a square (FC #1962).
 import 'dart:io';
 
+import 'package:barechat/barechat/features/dev_media_seek.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
 import 'package:barechat/barechat/features/motion_prefs.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -81,6 +82,17 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
         ? VideoPlayerController.file(File(source.toFilePath()))
         : VideoPlayerController.networkUrl(source);
     _controller = controller..addListener(_onTick);
+    // Publish to the debug seek registry so `ext.barechat.seek` (and
+    // `devctl.py seek`) can move playback without synthesising coordinates
+    // on a chrome that auto-hides (FC #1824). Empty in release builds: the
+    // extension that reads these slots is never registered without a VM
+    // Service connection. See dev_media_seek.dart for the full rationale.
+    DevMediaSeek.videoSeek = controller.seekTo;
+    DevMediaSeek.videoPosition = () => controller.value.position;
+    DevMediaSeek.videoDuration = () => controller.value.duration;
+    DevMediaSeek.videoShowControls = () {
+      if (mounted) setState(() => _controlsVisible = true);
+    };
     controller
         .initialize()
         .then((_) {
@@ -105,6 +117,13 @@ class _BCVideoPreviewState extends State<BCVideoPreview> {
 
   @override
   void dispose() {
+    // The fullscreen player is a pushed route: at most one exists at a time,
+    // so unconditionally clearing the registry slots is safe. (A second one
+    // that somehow mounted later would already have overwritten them.)
+    DevMediaSeek.videoSeek = null;
+    DevMediaSeek.videoPosition = null;
+    DevMediaSeek.videoDuration = null;
+    DevMediaSeek.videoShowControls = null;
     _controller?.removeListener(_onTick);
     _controller?.dispose();
     super.dispose();
