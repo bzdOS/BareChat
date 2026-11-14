@@ -47,6 +47,20 @@ targets) and that is expected, not a defect — checking them would produce a
 permanent, unfixable false failure. See HANDOFF.md's 2026-08-2x entries for
 the measurements this rests on.
 
+Per-ABI split APKs
+-------------------
+`flutter build apk --release --split-per-abi` writes one APK per ABI, so
+app-armeabi-v7a-release.apk legitimately holds only lib/armeabi-v7a/*.so and
+no 64-bit library at all. Such an APK is skipped, with an explicit
+"skipped: 32-bit-only split, not subject to the 16 KB rule" line. The skip
+needs BOTH signals: the file name is app-<32-bit-abi>-release.apk AND every
+native library inside sits under a 32-bit ABI directory. Nothing else is
+exempt: an AAB, a universal APK (app-release.apk), a split named for a
+64-bit ABI, or a 32-bit-named APK that also carries a 64-bit directory is
+still held to "found zero 64-bit .so files" being an error. The check also
+fails if, after skipping, no 64-bit .so was inspected anywhere, so a set made
+only of 32-bit splits cannot pass vacuously.
+
 Honest degradation
 -------------------
 This check inspects whatever release build output already exists
@@ -89,7 +103,15 @@ timestamp. In CI the point is moot: the build there is always fresh in a
 clean checkout, so this branch should never trigger, and if it does, that
 itself is worth investigating.
 
-Usage: python3 scripts/check_16kb_alignment.py
+Usage: python3 scripts/check_16kb_alignment.py [--no-provenance] [ARTIFACT ...]
+Without arguments the build/ output of this checkout is inspected. With
+arguments, exactly those .apk/.aab files are inspected instead (e.g. a
+delivered bundle directory's files); the provenance check still applies.
+A fresh checkout's governing files carry the checkout time, so a bundle built
+earlier from the same commit looks "stale". For that case only,
+--no-provenance (artifacts required) skips the mtime comparison and prints a
+loud line saying provenance was NOT verified; the caller must establish it
+some other way (e.g. the bundle's recorded commit).
 Exit 0 = every 64-bit .so found is aligned >= 16 KB, OR no build output
          exists yet, OR the build output is older than the config governing
          it (both soft passes — read the printed message, they are worded to
@@ -111,6 +133,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 MIN_ALIGN = 0x4000  # 16 KB
 SIXTY_FOUR_BIT_ABIS = {'arm64-v8a', 'x86_64'}
+THIRTY_TWO_BIT_ABIS = {'armeabi-v7a', 'armeabi', 'x86'}
+SPLIT_32BIT_APK_RE = re.compile(
+    r'^app-(?:' + '|'.join(sorted(THIRTY_TWO_BIT_ABIS)) + r')-release\.apk$')
+SKIP_32BIT_MSG = 'skipped: 32-bit-only split, not subject to the 16 KB rule'
 
 APK_GLOBS = [
     'build/app/outputs/flutter-apk/*-release.apk',
@@ -187,9 +213,20 @@ def readelf_load_aligns(so_path: str) -> list:
     return aligns
 
 
-def check_artifact(path: str, problems: list, checked: list) -> None:
-    is_apk = path.endswith('.apk')
+def is_32bit_only_split(path: str, zf: zipfile.ZipFile) -> bool:
+    """A per-ABI split APK for a 32-bit ABI (name AND content must agree)."""
+    if not SPLIT_32BIT_APK_RE.match(os.path.basename(path)):
+        return False
+    abis = {abi_of(n) for n in zf.namelist() if n.endswith('.so')}
+    return bool(abis) and abis <= THIRTY_TWO_BIT_ABIS
+
+
+def check_artifact(path: str, problems: list, checked: list,
+                   skipped: list = None) -> None:
     with zipfile.ZipFile(path) as zf:
+        if skipped is not None and is_32bit_only_split(path, zf):
+            skipped.append(os.path.relpath(path, ROOT))
+            return
         so_entries = [
             n for n in zf.namelist()
             if n.endswith('.so') and abi_of(n) in SIXTY_FOUR_BIT_ABIS
@@ -234,8 +271,23 @@ def stale_artifacts(artifacts: list) -> list:
     return out
 
 
-def main() -> int:
-    artifacts = find_artifacts()
+def main(argv: list = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    no_provenance = '--no-provenance' in argv
+    argv = [a for a in argv if a != '--no-provenance']
+    if no_provenance and not argv:
+        print('check_16kb_alignment: ERROR — --no-provenance needs explicit '
+              'artifact paths; it is not allowed for the default build/ scan.')
+        return 2
+    if argv:
+        artifacts = [os.path.abspath(a) for a in argv]
+        missing = [a for a in artifacts if not os.path.isfile(a)]
+        if missing:
+            print('check_16kb_alignment: ERROR — artifact(s) not found: '
+                  + ', '.join(missing))
+            return 2
+    else:
+        artifacts = find_artifacts()
     if not artifacts:
         print('check_16kb_alignment: SKIPPED — no release build output found '
               '(looked for build/app/outputs/flutter-apk/*-release.apk and '
@@ -244,7 +296,13 @@ def main() -> int:
               'or `flutter build appbundle --release` first for a real answer.')
         return 0
 
-    stale = stale_artifacts(artifacts)
+    if no_provenance:
+        print('check_16kb_alignment: NOTE — provenance NOT verified '
+              '(--no-provenance): the verdict below is only about these files, '
+              'not about this checkout\'s source.')
+        stale = []
+    else:
+        stale = stale_artifacts(artifacts)
     if stale is None:
         print('check_16kb_alignment: ERROR — none of the governing files exist '
               f'({", ".join(GOVERNING_FILES)}), so the build output\'s '
@@ -268,15 +326,22 @@ def main() -> int:
 
     problems: list = []
     checked: list = []
+    skipped: list = []
     for path in artifacts:
         try:
-            check_artifact(path, problems, checked)
-        except RuntimeError as err:
+            check_artifact(path, problems, checked, skipped)
+        except (RuntimeError, zipfile.BadZipFile) as err:
             print(f'check_16kb_alignment: ERROR — {err}')
             return 2
+    if not checked:
+        print('check_16kb_alignment: ERROR — every artifact was skipped, so '
+              'no 64-bit .so was inspected; that is not a pass.')
+        return 2
 
     print(f'check_16kb_alignment: inspected {len(checked)} 64-bit .so entries '
-          f'across {len(artifacts)} artifact(s):')
+          f'across {len(artifacts) - len(skipped)} artifact(s):')
+    for artifact in skipped:
+        print(f'  [SKIP] {artifact}  {SKIP_32BIT_MSG}')
     for artifact, entry, align in sorted(checked):
         verdict = 'OK' if align >= MIN_ALIGN else 'FAIL'
         print(f'  [{verdict}] {artifact}  {entry}  p_align={hex(align)}')
