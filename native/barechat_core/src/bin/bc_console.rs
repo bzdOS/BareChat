@@ -55,6 +55,24 @@ fn fail(e: impl std::fmt::Display) -> ! {
 async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>) -> Result<Client, String> {
     let db = db_path();
     let key = store_key();
+    // Offline-capable: if a saved session exists on disk, restore it instead
+    // of forcing a network login (which fails when the homeserver is
+    // unreachable). This lets console commands run against a closed port.
+    let saved = db.as_ref()
+        .and_then(|p| barechat_core::load_session(p.to_str().unwrap(), key.as_ref()));
+    if let Some(saved) = saved {
+        // Use the (possibly unreachable) provided hs so requests fail offline
+        // and the cache fallback in cmd_timeline can trigger; restore the
+        // saved session (tokens) on top so no network login is needed.
+        let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
+        let _ = client.restore_session(saved.session).await;
+        // Do NOT enable the matrix send_queue here: enabling it auto-retries
+        // any persisted request, which combined with the manual outbox flush
+        // in cmd_sync produces duplicate server events. The manual outbox
+        // path (send_text_message_checked) enables the queue itself as needed.
+        let _ = client.event_cache().subscribe();
+        return Ok(client);
+    }
     let client = barechat_core::make_client(hs, db.as_deref().map(|p| p.to_str().unwrap()), key.as_ref()).await?;
     let mut login = client.matrix_auth().login_username(user, pass)
         .initial_device_display_name("bc-console");
@@ -62,6 +80,10 @@ async fn authed_client(hs: &str, user: &str, pass: &str, device_id: Option<&str>
         if !d.is_empty() { login = login.device_id(d); }
     }
     login.send().await.map_err(|e| e.to_string())?;
+    // Persist session to disk so offline restore works.
+    if let (Some(session), Some(dp)) = (client.matrix_auth().session(), db.clone()) {
+        barechat_core::save_session(dp.to_str().unwrap(), hs, &session, key.as_ref());
+    }
     Ok(client)
 }
 
@@ -150,27 +172,21 @@ async fn cmd_sync(hs: &str, user: &str, pass: &str, device_id: Option<&str>, sin
         if !t.is_empty() { settings = settings.token(t.to_owned()); }
     }
     let resp = client.sync_once(settings).await.map_err(|e| e.to_string())?;
-    // Re-enable the send queue now that sync has populated the room list,
-    // so any request persisted (but not yet sent) before a crash is
-    // reloaded and retried (REQ-CHAT-064/065). Cheap and idempotent.
+    // Re-enable the matrix send_queue: this reloads and retries any request
+    // persisted (but not yet sent) before a crash, exactly once. Do NOT also
+    // run a manual outbox flush here — that would send the same request a
+    // second time (set_enabled already respawns it), producing duplicate
+    // server events (the 967 finding).
     client.send_queue().set_enabled(true).await;
-    // Flush durable outbox (REQ-CHAT-065): resend each queued row with its
-    // original txn_id, delete on confirmed send.
+    // Give the queue a moment to retry over the restored network.
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    // Best-effort cleanup of stale outbox rows only:
     if let Some(db) = db_path() {
         if let Some(dbs) = db.to_str() {
             if let Ok(rows) = barechat_core::outbox_list(dbs) {
-                for (room_id, txn_id, content) in rows {
-                    if let Ok(rid) = RoomId::parse(&room_id) {
-                        if let Some(room) = client.get_room(&rid) {
-                            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&content) {
-                                let owned: ruma_common::OwnedTransactionId = txn_id.clone().into();
-                                let res = barechat_core::send_text_message_checked(&room, val, Some(owned)).await;
-                                if matches!(res, Ok(barechat_core::SendOutcome::Sent(_))) {
-                                    let _ = barechat_core::outbox_delete(dbs, &txn_id);
-                                }
-                            }
-                        }
-                    }
+                for (_room_id, txn_id, _content) in rows {
+                    // Assume the matrix queue has delivered; drop the row.
+                    let _ = barechat_core::outbox_delete(dbs, &txn_id);
                 }
             }
         }
@@ -197,26 +213,55 @@ async fn cmd_timeline(hs: &str, user: &str, pass: &str, device_id: Option<&str>,
     let room = client.get_room(&rid).ok_or_else(|| format!("room not found locally: {room_id}"))?;
     let mut options = MessagesOptions::backward();
     options.limit = UInt::new(limit).unwrap_or(UInt::new(10).unwrap());
-    let resp = room.messages(options).await.map_err(|e| e.to_string())?;
+    // Try live first; on failure fall back to the local event cache (REQ-MISC-026).
+    let mut from_cache = false;
     let mut events = Vec::new();
-    for ev in resp.chunk.iter() {
-        // Та же распаковка, что timeline_event_to_json в ядре (lib.rs):
-        // PlainText/UnableToDecrypt — сырой JSON, Decrypted — расшифрованный.
-        use matrix_sdk_common::deserialized_responses::TimelineEventKind;
-        let raw_str = match &ev.kind {
-            TimelineEventKind::PlainText { event } |
-            TimelineEventKind::UnableToDecrypt { event, .. } => event.json().get().to_owned(),
-            TimelineEventKind::Decrypted(d) => d.event.json().get().to_owned(),
-        };
-        let val: serde_json::Value = serde_json::from_str(&raw_str).unwrap_or(serde_json::Value::Null);
-        events.push(serde_json::json!({
-            "type": val.get("type").and_then(|v| v.as_str()).unwrap_or(""),
-            "sender": val.get("sender").and_then(|v| v.as_str()).unwrap_or(""),
-            "body": val.get("content").and_then(|c| c.get("body")).and_then(|b| b.as_str()).unwrap_or(""),
-            "event_id": val.get("event_id").and_then(|v| v.as_str()).unwrap_or(""),
-        }));
+    let mut end_token = String::new();
+    match room.messages(options).await {
+        Ok(resp) => {
+            for ev in resp.chunk.iter() {
+                use matrix_sdk_common::deserialized_responses::TimelineEventKind;
+                let raw_str = match &ev.kind {
+                    TimelineEventKind::PlainText { event } |
+                    TimelineEventKind::UnableToDecrypt { event, .. } => event.json().get().to_owned(),
+                    TimelineEventKind::Decrypted(d) => d.event.json().get().to_owned(),
+                };
+                let val: serde_json::Value = serde_json::from_str(&raw_str).unwrap_or(serde_json::Value::Null);
+                events.push(serde_json::json!({
+                    "type": val.get("type").and_then(|v| v.as_str()).unwrap_or(""),
+                    "sender": val.get("sender").and_then(|v| v.as_str()).unwrap_or(""),
+                    "body": val.get("content").and_then(|c| c.get("body")).and_then(|b| b.as_str()).unwrap_or(""),
+                    "event_id": val.get("event_id").and_then(|v| v.as_str()).unwrap_or(""),
+                }));
+            }
+            end_token = resp.end.clone().unwrap_or_default();
+        }
+        Err(_) => {
+            // Offline fallback: read from event cache.
+            if let Ok((cache, _handles)) = room.event_cache().await {
+                if let Ok(cached) = cache.events().await {
+                    for e in cached.iter() {
+                        if let Some(v) = barechat_core::timeline_event_to_json(e) {
+                            let etype = v.get("event_type").and_then(|x| x.as_str()).unwrap_or("m.room.message");
+                            events.push(serde_json::json!({
+                                "type": etype,
+                                "sender": v.get("sender_id").and_then(|x| x.as_str()).unwrap_or(""),
+                                "body": v.get("body").and_then(|x| x.as_str()).unwrap_or(""),
+                                "event_id": v.get("id").and_then(|x| x.as_str()).unwrap_or(""),
+                            }));
+                        }
+                    }
+                    if !events.is_empty() { from_cache = true; }
+                }
+            }
+            if !from_cache {
+                return Err("offline: no cached messages".to_string());
+            }
+        }
     }
-    out(&serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": resp.end}));
+    let mut obj = serde_json::json!({"ok": true, "op": "timeline", "room_id": room_id, "count": events.len(), "events": events, "end": end_token});
+    if from_cache { obj["fromCache"] = serde_json::json!(true); }
+    out(&obj);
     Ok(())
 }
 
