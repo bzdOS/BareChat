@@ -1306,9 +1306,9 @@ fn is_certificate_error(msg: &str) -> bool {
 /// discovery, which barechat_init's placeholder "localhost" server_name
 /// can't do (there's no real server there — see below).
 #[derive(serde::Serialize, serde::Deserialize)]
-struct SavedSession {
-    homeserver: String,
-    session: MatrixSession,
+pub struct SavedSession {
+    pub homeserver: String,
+    pub session: MatrixSession,
 }
 
 fn session_file(db_path: &str) -> std::path::PathBuf {
@@ -1383,7 +1383,7 @@ fn decrypt_session_at_rest(text: &str, key: &[u8; 32]) -> Option<SavedSession> {
 /// and refresh tokens, i.e. everything needed to act as this device — so
 /// leaving it in plaintext beside an encrypted store would have made the
 /// encryption largely decorative.
-fn save_session(
+pub fn save_session(
     db_path: &str,
     homeserver: &str,
     session: &MatrixSession,
@@ -1405,7 +1405,7 @@ fn save_session(
 /// re-writes it encrypted. The reverse (an encrypted file, no key) returns
 /// None rather than pretending there is no session, so the caller surfaces a
 /// re-login instead of silently discarding a valid one.
-fn load_session(db_path: &str, key: Option<&[u8; 32]>) -> Option<SavedSession> {
+pub fn load_session(db_path: &str, key: Option<&[u8; 32]>) -> Option<SavedSession> {
     let data = std::fs::read_to_string(session_file(db_path)).ok()?;
     if let Some(key) = key {
         if let Some(saved) = decrypt_session_at_rest(&data, key) {
@@ -1690,7 +1690,7 @@ fn raw_timeline_to_json(raw: &str, event_id: &str, sender: &str) -> serde_json::
 /// in order — needed for real-time call signaling (REQ-CALL-002/003,
 /// REQ-E2EE-006) but generically useful for any consumer that cares about
 /// more than just the newest event.
-fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::TimelineEvent) -> Option<serde_json::Value> {
+pub fn timeline_event_to_json(ev: &matrix_sdk_common::deserialized_responses::TimelineEvent) -> Option<serde_json::Value> {
     let raw_str = match &ev.kind {
         matrix_sdk_common::deserialized_responses::TimelineEventKind::PlainText { event } |
         matrix_sdk_common::deserialized_responses::TimelineEventKind::UnableToDecrypt { event, .. } =>
