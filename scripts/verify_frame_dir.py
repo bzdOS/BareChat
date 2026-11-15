@@ -135,7 +135,7 @@ def pull(guest_dir: str, dest: Path) -> int:
                 "$f = Get-ChildItem $src -Filter '" + name.replace("'", "''") + "' | "
                 "Select-Object -First 1; if (-not $f) { exit 3 }; "
                 f"$s = [IO.File]::OpenRead($f.FullName); "
-                f"if ({offset} -ge $s.Length) {{ $s.Close(); Write-Output '***REMOVED***'; exit 0 }}; "
+                f"if ({offset} -ge $s.Length) {{ $s.Close(); Write-Output 'EOF'; exit 0 }}; "
                 f"$s.Position = {offset}; "
                 f"$n = [Math]::Min({CHUNK_BYTES}, $s.Length - {offset}); "
                 "$buf = New-Object byte[] $n; $read = $s.Read($buf, 0, $n); "
@@ -147,7 +147,7 @@ def pull(guest_dir: str, dest: Path) -> int:
                 for line in out.splitlines()
                 if line.strip() and not _is_wrapper_noise(line)
             )
-            if not body or "***REMOVED***" in body:
+            if not body or "EOF" in body:
                 break
             # Decode each chunk on its own and concatenate the bytes. Padding
             # makes the base64 length not a clean multiple of four's worth of

@@ -161,30 +161,30 @@ run_as "$USEREB" sync "$USEREB" "$PASS" --device-id "$DEVICE"
 say "S10c B reads (expect decrypted body from store, no new key exchange)"
 run_as "$USEREB" timeline "$USEREB" "$PASS" --device-id "$DEVICE" "$EROOM_ID" 10
 
-cat <<***REMOVED***
+cat <<EOF
 ---
 repeat: re-run this script (new user each run, STAMP-derived).
 cleanup: none needed server-side (light traffic); local state: none (in-memory store).
-***REMOVED***
+EOF
 
 # ------------------------------------------------------------------ verdict
 # Exit status is the part a CI job or an orchestrator actually reads, and until
 # this line existed it was ALWAYS 0. The step labels above are printed BEFORE
 # the command runs, so they cannot witness anything.
-cat <<***REMOVED***
+cat <<EOF
 === ИТОГ ПРОГОНА
 ok:true  = $_OK_COUNT
 шагов без ok:true = $_FAIL_COUNT
-***REMOVED***
+EOF
 
 if [ "$_OK_COUNT" -eq 0 ]; then
-  cat >&2 <<***REMOVED***
+  cat >&2 <<EOF
 ПРОГОН НЕ СОСТОЯЛСЯ: ни один вызов не вернул ok:true, поэтому паники/ошибки
 здесь НЕ измерены, а отсутствуют. Типичные причины, все дают именно эту
 картину: BARECHAT_HS не задан или пуст; $BIN не запускается (не тот путь/
 не executable); ключ стора не соответствует уже существующей папке
 (aead::Error). Проверь эти три, прежде чем читать нули как результат.
-***REMOVED***
+EOF
   exit 1
 fi
 

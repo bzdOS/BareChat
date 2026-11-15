@@ -80,7 +80,7 @@ export DISPLAY=:99
 hr
 echo "STEP 5: launch the real 'flutter build linux --debug' barechat binary"
 hr
-cd /opt/REDACTED-test/bundle
+cd /usr/local/share/bc-linux-test/bundle
 echo "Binary: $(readlink -f ./barechat)"
 echo "ldd check for unresolved libs (expect: none, i.e. no 'not found'):"
 ldd ./barechat | grep -i "not found" && echo "^^ UNRESOLVED LIBS ABOVE" || echo "(all libs resolved)"

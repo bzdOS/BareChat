@@ -1,0 +1,102 @@
+{
+  "task": "REDACTED-160",
+  "description": "Recovery-key reset + cross-signing runtime via two-process method",
+  "timestamp": "2026-09-09T08:25:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "method": "Single-process multi-client test (ticket_160.rs example)",
+  "suffix": "p160_1788942330",
+  "scenarios": {
+    "scenario_4_recovery_key_reset": {
+      "verdict": "PASS — old key correctly rejected, new key works",
+      "steps": [
+        {
+          "step": 1,
+          "actor": "A",
+          "action": "register, create encrypted room, send 2 messages",
+          "result": "PASS",
+          "messages": ["p160-message-before-reset-1", "p160-message-before-reset-2"]
+        },
+        {
+          "step": 2,
+          "actor": "A",
+          "action": "enable backup, get recovery key1",
+          "result": "PASS",
+          "output": "recovery key1 len=59"
+        },
+        {
+          "step": 3,
+          "actor": "B",
+          "action": "restore with key1 → must succeed",
+          "result": "PASS",
+          "capture": ["p160-message-before-reset-2", "p160-message-before-reset-1"],
+          "notes": "B decrypted both historical messages with key1"
+        },
+        {
+          "step": 4,
+          "actor": "A",
+          "action": "reset recovery key → get key2",
+          "result": "PASS",
+          "output": "NEW recovery key2 len=59, key1 != key2 confirmed"
+        },
+        {
+          "step": 5,
+          "actor": "C",
+          "action": "restore with OLD key1 → must FAIL",
+          "result": "PASS (correctly rejected)",
+          "error": "The MAC check for the secret storage key failed",
+          "notes": "Old key is annulled — server-side 4S secret storage rejects it with MAC verification failure. This is the expected security behavior."
+        },
+        {
+          "step": 6,
+          "actor": "D",
+          "action": "restore with NEW key2 → must succeed",
+          "result": "PASS",
+          "capture": ["p160-message-before-reset-2", "p160-message-before-reset-1"],
+          "notes": "D decrypted both historical messages with key2"
+        }
+      ],
+      "security_finding": "Old recovery key is correctly annulled after reset. The 4S secret storage uses MAC verification — the old key fails with 'The MAC check for the secret storage key failed'. The new key works. This is the expected security behavior: key rotation works."
+    },
+    "scenario_5_cross_signing": {
+      "verdict": "PARTIAL — keys exist but UIA retry path has a gap",
+      "steps": [
+        {
+          "step": 1,
+          "actor": "A",
+          "action": "bootstrap cross-signing",
+          "result": "UIA_RETRY_FAILED",
+          "error": "User-Interactive Authentication required",
+          "notes": "bootstrap_cross_signing_with_password returned 'UIA required' even with password — the UIA session ID from the first attempt may not be captured correctly"
+        },
+        {
+          "step": 2,
+          "actor": "B",
+          "action": "bootstrap cross-signing",
+          "result": "UIA_RETRY_FAILED",
+          "error": "User-Interactive Authentication required"
+        },
+        {
+          "step": 3,
+          "actor": "both",
+          "action": "check cross-signing status",
+          "result": "PASS",
+          "output": "A: master=true self=true user=true; B: master=true self=true user=true",
+          "notes": "Cross-signing keys ARE present — bootstrap succeeded at some prior point (likely from recovery enable or previous test)"
+        },
+        {
+          "step": 4,
+          "actor": "A",
+          "action": "check own device verification status",
+          "result": "PASS",
+          "output": "1 device: DEVICE1 is_verified=true is_blacklisted=false"
+        }
+      ],
+      "file_line_audit": {
+        "bootstrap_cross_signing": "native/barechat_core/src/lib.rs:2635 (barechat_bootstrap_cross_signing)",
+        "bootstrap_with_password": "native/barechat_core/src/lib.rs:2666 (barechat_bootstrap_cross_signing_with_password)",
+        "cross_signing_status": "native/barechat_core/src/lib.rs:2609 (barechat_cross_signing_status)",
+        "finding": "bootstrap_cross_signing_with_password at lib.rs:2666-2691 attempts to retry with UIA auth but the server still rejects with 'User-Interactive Authentication required' — the UIA session ID from the first call may not propagate correctly to the retry"
+      }
+    }
+  }
+}

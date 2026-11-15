@@ -20,7 +20,7 @@ void main() async {
   final storePath = '${Directory.current.path}/.testdata/barechat.db'.toNativeUtf8(allocator: malloc);
   final h = initFn(storePath, nullptr);
   
-  final u = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p = 'pw-123456'.toNativeUtf8(allocator: malloc);
   final rc = loginFn(h, hs, u, p);
   malloc.free(u); malloc.free(p);

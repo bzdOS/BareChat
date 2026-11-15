@@ -143,7 +143,7 @@ until the CI job below exists and has published at least one GitHub release.
 ## CI
 
 **There is no Windows job.** [`../.github/workflows/release.yaml`](../.github/workflows/release.yaml)
-defines `build_apk`, `build_linux`, `deploy_playstore`, and `deploy_docker`;
+defines `build_apk`, `build_linux`, and `deploy_playstore`;
 [`../.github/workflows/build.yml`](../.github/workflows/build.yml) runs on
 `ubuntu-latest` only. Windows builds have so far been produced by hand on a
 Windows VM.

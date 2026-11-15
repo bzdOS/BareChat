@@ -22,7 +22,7 @@ else
   DART="$FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart"
 fi
 
-cat << ***REMOVED*** > "pubspec.yaml"
+cat << EOF > "pubspec.yaml"
 name: build_tool_runner
 version: 1.0.0
 publish_to: none
@@ -33,16 +33,16 @@ environment:
 dependencies:
   build_tool:
     path: "$BUILD_TOOL_PKG_DIR"
-***REMOVED***
+EOF
 
 mkdir -p "bin"
 
-cat << ***REMOVED*** > "bin/build_tool_runner.dart"
+cat << EOF > "bin/build_tool_runner.dart"
 import 'package:build_tool/build_tool.dart' as build_tool;
 void main(List<String> args) {
   build_tool.runMain(args);
 }
-***REMOVED***
+EOF
 
 # Create alias for `shasum` if it does not exist and `sha1sum` exists
 if ! [ -x "$(command -v shasum)" ] && [ -x "$(command -v sha1sum)" ]; then

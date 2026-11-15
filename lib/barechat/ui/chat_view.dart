@@ -297,7 +297,7 @@ double? revealOffsetFor(
 // and its behavior mixins. Lives in the same library so mixins can access the
 // private fields while keeping the controller class small.
 abstract class BCChatViewState extends State<BCChatView>
-    with ErrorHandler<BCChatView> {
+    with ErrorHandler<BCChatView>, WidgetsBindingObserver {
   /// The message-search toggle, shared by the app bar's button and the
   /// accessibility wrapper around it: the wrapper owns the semantics node, so
   /// it has to be able to run the action itself (see its REQ-PLAT-058 note).
@@ -423,6 +423,13 @@ abstract class BCChatViewState extends State<BCChatView>
   // reported as "connection lost" (which would flash "Sending disabled" on a
   // healthy network).
   bool _initialSyncDone = false;
+  // True from the moment the app returns to the foreground until the first
+  // sync result (or a short grace period) after it. The process was frozen in
+  // the background, so the connection the sync was holding is dead and the
+  // first requests after the return fail — that is not evidence the network
+  // is down, so the "offline" banner must not flash during that window.
+  bool _resyncPending = false;
+  Timer? _resumeGraceTimer;
   DateTime? _lastSyncAt;
   String? _lastSyncError;
   bool _joiningRoom = false;
@@ -1707,6 +1714,7 @@ class BCChatViewController extends BCChatViewState
     // suppresses *its* notification while foregrounded — see
     // AppState.activeRoomId's own doc comment. Cleared in dispose().
     AppState().activeRoomId = widget.roomId;
+    WidgetsBinding.instance.addObserver(this);
     _ctrl = ChatController(widget.roomId, _backend);
     _ctrl.addListener(_onCtrl);
     _ctrl.loadRoomInfo().then((_) => _precacheCustomEmoji());
@@ -1737,7 +1745,7 @@ class BCChatViewController extends BCChatViewState
       // Ignore sync errors until the first successful sync has landed: a
       // failure during the initial sync window is not a real loss of
       // connection and must not flash the offline banner.
-      if (!_initialSyncDone) return;
+      if (!_initialSyncDone || _resyncPending) return;
       _offlineTimer?.cancel();
       if (mounted) {
         setState(() {
@@ -1755,6 +1763,18 @@ class BCChatViewController extends BCChatViewState
     _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) _loadMemberAvatars();
     });
+    // Desktop: opening a room puts the keyboard in the message field (it used
+    // to take 17 Tab presses). Never on a touch platform, where focusing the
+    // field would raise the on-screen keyboard unasked. Read from
+    // defaultTargetPlatform so a test can choose the platform.
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
   }
 
   /// REQ-EMOJI-006: once this room's custom-emoji pack is known (chained
@@ -2066,7 +2086,20 @@ class BCChatViewController extends BCChatViewState
     return true;
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    _offlineTimer?.cancel();
+    _resumeGraceTimer?.cancel();
+    setState(() => _resyncPending = true);
+    _resumeGraceTimer = Timer(const Duration(seconds: 20), () {
+      if (mounted) setState(() => _resyncPending = false);
+    });
+  }
+
   void _markSyncOnline() {
+    _resumeGraceTimer?.cancel();
+    _resyncPending = false;
     _offlineTimer?.cancel();
     _lastSyncAt = DateTime.now();
     _initialSyncDone = true;
@@ -2090,6 +2123,8 @@ class BCChatViewController extends BCChatViewState
     _typingTimer?.cancel();
     _highlightTimer?.cancel();
     _recordingTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _resumeGraceTimer?.cancel();
     _offlineTimer?.cancel();
     _presenceTimer?.cancel();
     _syncStatusSub?.cancel();
@@ -2493,6 +2528,8 @@ class BCChatViewController extends BCChatViewState
       final shape = r.isDirectChat
           ? l10n.chatViewDirectMessage
           : l10n.chatViewEmptyRoomShapeGroup(_participantCount);
+      // An unread encryption state must not read as "not encrypted".
+      if (!_ctrl.encryptionKnown) return shape;
       final crypto = _ctrl.isEncrypted
           ? l10n.roomSettingsEndToEndEncrypted
           : l10n.chatViewCryptoNotE2ee;
@@ -5492,7 +5529,7 @@ class BCChatViewController extends BCChatViewState
                   ),
                 ),
               ),
-              if (!c.isEncrypted && _unencryptedBannerDismissed)
+              if (c.isConfirmedUnencrypted && _unencryptedBannerDismissed)
                 PopupMenuItem(
                   value: 'show_unencrypted',
                   child: ListTile(
@@ -7002,7 +7039,7 @@ class BCChatViewController extends BCChatViewState
                             ),
                           ),
                         ),
-                      if (!c.isEncrypted && !_unencryptedBannerDismissed)
+                      if (c.isConfirmedUnencrypted && !_unencryptedBannerDismissed)
                         Semantics(
                           container: true,
                           explicitChildNodes: true,
@@ -7088,7 +7125,7 @@ class BCChatViewController extends BCChatViewState
                       // REQ-THEME-037: the gap that makes "content starts below the
                       // banner" true regardless of where the timeline happens to be
                       // scrolled. Six pixels of nothing, no other layout effect.
-                      if (!c.isEncrypted && !_unencryptedBannerDismissed)
+                      if (c.isConfirmedUnencrypted && !_unencryptedBannerDismissed)
                         const SizedBox(height: 6),
                       if (c.searchMode)
                         Padding(
@@ -7619,6 +7656,9 @@ class BCChatViewController extends BCChatViewState
                                                   _voice,
                                                   event,
                                                 )
+                                              : event.status ==
+                                                    BCEventStatus.error
+                                              ? () => c.discardFailedSend(event)
                                               : () => _deleteMessage(event),
                                           onReply: () => _startReply(event),
                                           onReplyPrivate: () =>
@@ -8561,7 +8601,10 @@ class BCChatViewController extends BCChatViewState
                       // over the bottom of the message list, so without a
                       // substrate it renders directly over message bubbles.
                       // The Material below gives it a solid backdrop.
-                      if (!_syncOnline && !_ctrl.loading && _initialSyncDone)
+                      if (!_syncOnline &&
+                          !_ctrl.loading &&
+                          _initialSyncDone &&
+                          !_resyncPending)
                         // REQ-THEME-040: sync status flips between this and the
                         // "synced" line below without the user re-requesting it.
                         Padding(

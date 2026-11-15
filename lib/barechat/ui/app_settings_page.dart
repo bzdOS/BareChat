@@ -9,6 +9,7 @@ import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/bug_report_page.dart';
 import 'package:barechat/barechat/ui/icon_map.dart';
+import 'package:barechat/barechat/ui/setting_labels.dart';
 import 'package:barechat/config/app_config.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/utils/platform_infos.dart';
@@ -75,13 +76,13 @@ class _BCAppSettingsState extends State<BCAppSettings> {
             if (row.page == 'settings')
               switch (row.type) {
                 'bool' => SwitchListTile(
-                  title: Text(row.label),
+                  title: Text(settingLabel(l10n, row)),
                   value: _app.boolOf(row.key),
                   onChanged: (v) => _app.setBool(row.key, v),
                   secondary: Icon(bcIcon(row.icon)),
                 ),
                 'string' => ListTile(
-                  title: Text(row.label),
+                  title: Text(settingLabel(l10n, row)),
                   subtitle: Text(
                     _app.stringOf(row.key).isEmpty
                         ? l10n.settingNotSet
@@ -89,10 +90,11 @@ class _BCAppSettingsState extends State<BCAppSettings> {
                   ),
                   leading: Icon(bcIcon(row.icon)),
                   trailing: const Icon(Icons.edit),
-                  onTap: () => _editStringSetting(row.key, row.label),
+                  onTap: () =>
+                      _editStringSetting(row.key, settingLabel(l10n, row)),
                 ),
                 _ => ListTile(
-                  title: Text(row.label),
+                  title: Text(settingLabel(l10n, row)),
                   leading: Icon(bcIcon(row.icon)),
                   trailing: SizedBox(
                     width: 150,

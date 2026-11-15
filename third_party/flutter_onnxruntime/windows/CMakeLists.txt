@@ -69,7 +69,7 @@ if(NOT USE_SYSTEM_ONNXRUNTIME)
   message(STATUS "ONNX Runtime version set to: ${ONNXRUNTIME_VERSION}")
 
   # Determine architecture for download URL
-  if(CMAKE_SIZ***REMOVED***_VOID_P EQUAL 8)
+  if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(ONNXRUNTIME_ARCH "x64")
   else()
     set(ONNXRUNTIME_ARCH "x86")

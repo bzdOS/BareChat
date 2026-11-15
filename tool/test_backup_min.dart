@@ -32,7 +32,7 @@ void main() async {
   print('=== STEP 1: Backup ===');
   final d1 = Directory('/tmp/bc_bk3'); if (d1.existsSync()) d1.deleteSync(recursive: true); d1.createSync(recursive: true);
   final h1 = initFn('${d1.path}/s'.toNativeUtf8(allocator: malloc), nullptr);
-  final u = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p = 'pw-123456'.toNativeUtf8(allocator: malloc);
   loginFn(h1, hs, u, p); malloc.free(u); malloc.free(p);
   for (var i = 0; i < 100; i++) { final pp = authPollFn(h1); final s = ps(pp); fp(pp); if (s != '{}' && !s.contains('error')) break; await Future.delayed(Duration(milliseconds: 100)); }
@@ -58,7 +58,7 @@ void main() async {
   print('\n=== STEP 2: Restore ===');
   final d2 = Directory('/tmp/bc_res3'); if (d2.existsSync()) d2.deleteSync(recursive: true); d2.createSync(recursive: true);
   final h2 = initFn('${d2.path}/s'.toNativeUtf8(allocator: malloc), nullptr);
-  final u2 = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u2 = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p2 = 'pw-123456'.toNativeUtf8(allocator: malloc);
   loginFn(h2, hs, u2, p2); malloc.free(u2); malloc.free(p2);
   for (var i = 0; i < 100; i++) { final pp = authPollFn(h2); final s = ps(pp); fp(pp); if (s != '{}' && !s.contains('error')) break; await Future.delayed(Duration(milliseconds: 100)); }

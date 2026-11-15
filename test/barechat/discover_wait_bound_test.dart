@@ -66,7 +66,7 @@ void main() {
       await tester.pump();
     }
 
-    await typeInto('login_homeserver_field', 'http://stand.invalid:REDACTED');
+    await typeInto('login_homeserver_field', 'http://stand.invalid:8448');
     await typeInto('login_username_field', 'auditlinux1');
     await typeInto('login_password_field', 'irrelevant');
     await tester.pumpAndSettle();

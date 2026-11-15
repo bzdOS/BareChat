@@ -32,7 +32,7 @@ async fn test_send_location_beacon() {
                 "rel_type": "m.reference"
             },
              "org.matrix.msc3488.location": {
-                "uri": "geo:48.858REDACTED,2.2943506"
+                "uri": "geo:48.8588448,2.2943506"
             }
         }))
         .ok(event_id!("$h29iv0s8:example.com"))
@@ -64,7 +64,7 @@ async fn test_send_location_beacon() {
 
     let room = client.get_room(&DEFAULT_TEST_ROOM_ID).unwrap();
 
-    let response = room.send_location_beacon("geo:48.858REDACTED,2.2943506".to_owned()).await.unwrap();
+    let response = room.send_location_beacon("geo:48.8588448,2.2943506".to_owned()).await.unwrap();
 
     assert_eq!(event_id!("$h29iv0s8:example.com"), response.event_id)
 }
@@ -75,7 +75,7 @@ async fn test_send_location_beacon_fails_without_starting_live_share() {
     let client = server.client_builder().build().await;
 
     let room = server.sync_joined_room(&client, *DEFAULT_TEST_ROOM_ID).await;
-    let response = room.send_location_beacon("geo:48.858REDACTED,2.2943506".to_owned()).await;
+    let response = room.send_location_beacon("geo:48.8588448,2.2943506".to_owned()).await;
 
     assert!(response.is_err());
 }
@@ -108,7 +108,7 @@ async fn test_send_location_beacon_with_expired_live_share() {
 
     let room = client.get_room(&DEFAULT_TEST_ROOM_ID).unwrap();
 
-    let response = room.send_location_beacon("geo:48.858REDACTED,2.2943506".to_owned()).await;
+    let response = room.send_location_beacon("geo:48.8588448,2.2943506".to_owned()).await;
 
     assert!(response.is_err());
 }

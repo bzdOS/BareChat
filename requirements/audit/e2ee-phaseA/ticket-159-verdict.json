@@ -1,0 +1,17 @@
+{
+  "requirement": "REQ-E2EE-002/017",
+  "verdict_change": "implemented (confirmed by two-device runtime test)",
+  "previous_verdict": "implemented (single-device only)",
+  "evidence_file": "requirements/audit/e2ee-phaseA/ticket-159-acceptance.json",
+  "timestamp": "2026-09-09T08:16:00Z",
+  "summary": "Two-device key backup/restore lifecycle verified end-to-end. Device A enables backup via client API (recovery key len=59), sends 3 real messages. Device B (genuinely separate process, fresh store, new device) logs in, syncs, CANNOT read history (negative control passes), then calls recover_and_fix_backup(recovery_key) and decrypts all 3 historical messages. Server raw copy confirmed genuine Megolm ciphertext. This closes the previously-unverified 'restore on a new device' half of REQ-E2EE-002/017.",
+  "acceptance_criteria_met": [
+    "Two genuinely independent processes (separate OlmMachines, separate stores)",
+    "Device A enables backup via client.encryption().recovery().enable()",
+    "Recovery key generated (59 chars, real key)",
+    "Device B logs in as new device (fresh store, never held A's sessions)",
+    "Negative control: B cannot read history before recovery",
+    "Device B decrypts ALL 3 historical messages after recovery",
+    "Server stores genuine Megolm ciphertext (not plaintext)"
+  ]
+}

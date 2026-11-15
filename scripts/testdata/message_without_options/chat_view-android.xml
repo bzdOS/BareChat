@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Fixture for the EMPTY_CONTENT rule (task 1049), NOT a capture of this tree.
+
+     An Android chat WITH messages whose rows carry no "Message options"
+     tooltip in the semantics tree: the only things that name a message are
+     its merged caption (text, encryption status line, Received/Sent line).
+     The gate must NOT call this chrome only. -->
+<screen name="chat_view-android" buildId="fixture" capturedAt="2026-10-08T03:15:00" nodeCount="6" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="4" depth="1" rect="0.0,0.0,1280.0,72.0" w="1280.0" h="72.0" label="Назад" actions="tap,focus" flags="button,header" />
+  <node id="5" depth="2" rect="0.0,72.0,960.0,160.0" w="960.0" h="88.0" label="Тестовая комната" flags="header" />
+  <node id="8" depth="2" rect="0.0,200.0,1280.0,600.0" w="1280.0" h="400.0" label="проверка 16:49:01&#10;Зашифровано&#10;Received 14 нояб., 13:49" />
+  <node id="9" depth="2" rect="0.0,610.0,1280.0,690.0" w="1280.0" h="80.0" label="ответ 16:50:12&#10;Encrypted&#10;Sent 14 Nov, 13:50" />
+  <node id="6" depth="2" rect="0.0,700.0,1120.0,800.0" w="1120.0" h="100.0" label="Сообщение" actions="tap,focus" flags="textField" />
+  <node id="7" depth="2" rect="1120.0,700.0,1280.0,800.0" w="160.0" h="100.0" label="Отправить" actions="tap,focus" flags="button" />
+</screen>

@@ -1,0 +1,60 @@
+{
+  "task": "REDACTED-161",
+  "description": "Fix cross-signing UIA retry gap in bootstrap_cross_signing_with_password",
+  "timestamp": "2026-09-09T08:38:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "method": "Single-process multi-client test (ticket_160.rs example with loop fix)",
+  "suffix": "p161_1788943021",
+  "fix": {
+    "file": "native/barechat_core/src/lib.rs",
+    "function": "barechat_bootstrap_cross_signing_with_password",
+    "lines": "2659-2705",
+    "change": "Single retry → loop up to 4 iterations, re-running bootstrap_cross_signing(None) on each pass to get a fresh UIA session from the server. Mirrors register_with_uia_loop's retry pattern.",
+    "root_cause": "The original code called bootstrap_cross_signing(None) once, captured the UIA session, then retried with password auth. But the session from the first call could expire or be superseded before the retry reached the server. The fix re-runs the initial call on each iteration, always getting a fresh session."
+  },
+  "scenarios": {
+    "scenario_4_recovery_key_reset": {
+      "verdict": "PASS (unchanged from REDACTED-160)",
+      "summary": "Old key rejected (MAC check failed), new key works"
+    },
+    "scenario_5_cross_signing": {
+      "verdict": "PASS (FIXED from REDACTED-160)",
+      "steps": [
+        {
+          "step": 1,
+          "actor": "A",
+          "action": "bootstrap cross-signing with password loop",
+          "result": "PASS",
+          "output": "[A] attempt 0: UIA required, session=Some(\"uia_33\"); [A] cross-signing bootstrap: OK",
+          "notes": "First attempt triggers UIA, retry with password succeeds"
+        },
+        {
+          "step": 2,
+          "actor": "B",
+          "action": "bootstrap cross-signing with password loop",
+          "result": "PASS",
+          "output": "[B] attempt 0: UIA required, session=Some(\"uia_34\"); [B] cross-signing bootstrap: OK"
+        },
+        {
+          "step": 3,
+          "actor": "both",
+          "action": "check cross-signing status",
+          "result": "PASS",
+          "output": "A: master=true self=true user=true; B: master=true self=true user=true"
+        },
+        {
+          "step": 4,
+          "actor": "A",
+          "action": "check own device verification status",
+          "result": "PASS",
+          "output": "1 device: DEVICE1 is_verified=true is_blacklisted=false"
+        }
+      ]
+    }
+  },
+  "verification": {
+    "cargo_test": "37 passed, 0 failed, 6 ignored",
+    "flutter_analyze": "1 pre-existing issue (avoid_print), no new issues",
+    "temp_stores_cleaned": true
+  }
+}

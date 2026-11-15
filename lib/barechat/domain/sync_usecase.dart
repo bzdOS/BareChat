@@ -97,6 +97,7 @@ class SyncUseCase {
   Timer? _pollTimer;
   bool _started = false;
   int _consecutiveErrors = 0;
+  _ResumeObserver? _resumeObserver;
 
   /// REQ-ROOM-032 (#2892): room ids this instance has already asked the
   /// backend to auto-join, so a slow in-flight `joinRoom` call isn't
@@ -331,6 +332,43 @@ class SyncUseCase {
     // by default, or at the user-configured interval (#2548/#2919).
     _backend.syncStart();
     _schedulePoll(_pollInterval());
+    _observeLifecycle();
+  }
+
+  /// Android freezes the process while the app is in the background, so the
+  /// sockets the native long-poll was holding die silently and every retry
+  /// after the freeze fails until the native loop's own backoff (up to a
+  /// minute) and the Dart backoff above have both run out. The network is
+  /// fine the moment the app is back, so on `resumed` drop the stale loop,
+  /// start a fresh native one and poll now instead of waiting.
+  void _observeLifecycle() {
+    if (_resumeObserver != null) return;
+    try {
+      final observer = _ResumeObserver(resumeNow);
+      WidgetsBinding.instance.addObserver(observer);
+      _resumeObserver = observer;
+    } catch (_) {
+      // No binding in a headless context: nothing can send lifecycle events.
+    }
+  }
+
+  void _stopObservingLifecycle() {
+    final observer = _resumeObserver;
+    _resumeObserver = null;
+    if (observer == null) return;
+    try {
+      WidgetsBinding.instance.removeObserver(observer);
+    } catch (_) {}
+  }
+
+  /// purpose: Resume syncing immediately after the app returns to the
+  /// foreground: reset the failure backoff, restart the native loop (which
+  /// aborts any request stuck on a dead socket) and poll without delay.
+  void resumeNow() {
+    if (!_started) return;
+    _consecutiveErrors = 0;
+    unawaited(_backend.syncStart().then((_) {}, onError: (_) {}));
+    _schedulePoll(Duration.zero);
   }
 
   /// REQ-MISC-024: restore the joined-room list from the on-disk store.
@@ -489,6 +527,7 @@ class SyncUseCase {
 
   /// purpose: Stop sync loop.
   void stop() {
+    _stopObservingLifecycle();
     _pollTimer?.cancel();
     _pollTimer = null;
     _started = false;
@@ -1010,5 +1049,15 @@ class SyncUseCase {
     _syncController.close();
     _errorController.close();
     _callSignalController.close();
+  }
+}
+
+class _ResumeObserver with WidgetsBindingObserver {
+  _ResumeObserver(this._onResumed);
+  final void Function() _onResumed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _onResumed();
   }
 }

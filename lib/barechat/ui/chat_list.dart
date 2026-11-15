@@ -851,7 +851,12 @@ mixin RoomJoining on BCChatListState {
       await _backend.joinRoom(room.id);
       await _refresh();
     } catch (e) {
-      if (mounted) showError(e);
+      // The cause goes to the log; the user gets words, never the raw text.
+      debugPrint('accept invite ${room.id} failed: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).inviteAcceptFailed)),
+      );
     }
   }
 
@@ -1892,11 +1897,12 @@ class BCChatListController extends BCChatListState
   }
 
   Future<void> _logout() async {
+    final l10n = L10n.of(context);
     final confirm = await confirmDialog(
       context,
-      title: 'Logout',
-      message: 'Are you sure?',
-      confirmLabel: 'Logout',
+      title: l10n.logout,
+      message: l10n.areYouSureYouWantToLogout,
+      confirmLabel: l10n.logout,
       destructive: true,
     );
     if (!confirm) return;

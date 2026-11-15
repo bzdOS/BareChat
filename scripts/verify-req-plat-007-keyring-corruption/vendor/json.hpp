@@ -6125,7 +6125,7 @@ beginning of input. Does not support changing the underlying std::streambuf
 in mid-input. Maintains underlying std::istream and std::streambuf to support
 subsequent use of standard std::istream operations to process any input
 characters following those used in parsing the JSON input.  Clears the
-std::istream flags; any input errors (e.g., ***REMOVED***) will be detected by the first
+std::istream flags; any input errors (e.g., EOF) will be detected by the first
 subsequent call for input from the std::istream.
 */
 class input_stream_adapter
@@ -7440,7 +7440,7 @@ class lexer : public lexer_base<BasicJsonType>
     conversion is done by subtracting the offset (0x30, 0x37, and 0x57)
     between the ASCII value of the character and the desired integer value.
 
-    @return codepoint (0x0000..0xFFFF) or -1 in case of an error (e.g. ***REMOVED*** or
+    @return codepoint (0x0000..0xFFFF) or -1 in case of an error (e.g. EOF or
             non-hex character)
     */
     int get_codepoint()
@@ -8122,7 +8122,7 @@ class lexer : public lexer_base<BasicJsonType>
     {
         switch (get())
         {
-            // single-line comments skip input until a newline or ***REMOVED*** is read
+            // single-line comments skip input until a newline or EOF is read
             case '/':
             {
                 while (true)
@@ -8228,7 +8228,7 @@ class lexer : public lexer_base<BasicJsonType>
 
     The state machine is realized with one label per state (prefixed with
     "scan_number_") and `goto` statements between them. The state machine
-    contains cycles, but any cycle can be left when ***REMOVED*** is read. Therefore,
+    contains cycles, but any cycle can be left when EOF is read. Therefore,
     the function is guaranteed to terminate.
 
     During scanning, the read bytes are stored in token_buffer. This string is
@@ -8605,7 +8605,7 @@ scan_number_done:
     @brief get next character from the input
 
     This function provides the interface to the used input adapter. It does
-    not throw in case the input reached ***REMOVED***, but returns a
+    not throw in case the input reached EOF, but returns a
     `std::char_traits<char>::eof()` in that case.  Stores the scanned characters
     for use in error messages.
 
@@ -8719,7 +8719,7 @@ scan_number_done:
         return position;
     }
 
-    /// return the last read token (for errors only).  Will never contain ***REMOVED***
+    /// return the last read token (for errors only).  Will never contain EOF
     /// (an arbitrary value that is not a valid char value, often -1), because
     /// 255 may legitimately occur.  May contain NUL, which should be escaped.
     std::string get_token_string() const
@@ -9183,7 +9183,7 @@ class binary_reader
                 JSON_ASSERT(false); // NOLINT(cert-dcl03-c,hicpp-static-assert,misc-static-assert) LCOV_EXCL_LINE
         }
 
-        // strict mode: next byte must be ***REMOVED***
+        // strict mode: next byte must be EOF
         if (result && strict)
         {
             if (input_format == input_format_t::ubjson || input_format == input_format_t::bjdata)
@@ -9237,7 +9237,7 @@ class binary_reader
     @param[in,out] result  A reference to the string variable where the read
                             string is to be stored.
     @return `true` if the \x00-byte indicating the end of the string was
-             encountered before the ***REMOVED***; false` indicates an unexpected ***REMOVED***.
+             encountered before the EOF; false` indicates an unexpected EOF.
     */
     bool get_bson_cstr(string_t& result)
     {
@@ -9471,7 +9471,7 @@ class binary_reader
     {
         switch (get_char ? get() : current)
         {
-            // ***REMOVED***
+            // EOF
             case std::char_traits<char_type>::eof():
                 return unexpect_eof(input_format_t::cbor, "value");
 
@@ -10246,7 +10246,7 @@ class binary_reader
     {
         switch (get())
         {
-            // ***REMOVED***
+            // EOF
             case std::char_traits<char_type>::eof():
                 return unexpect_eof(input_format_t::msgpack, "value");
 
@@ -11349,7 +11349,7 @@ class binary_reader
     {
         switch (prefix)
         {
-            case std::char_traits<char_type>::eof():  // ***REMOVED***
+            case std::char_traits<char_type>::eof():  // EOF
                 return unexpect_eof(input_format, "value");
 
             case 'T':  // true
@@ -11793,7 +11793,7 @@ class binary_reader
     @brief get next character from the input
 
     This function provides the interface to the used input adapter. It does
-    not throw in case the input reached ***REMOVED***, but returns a -'ve valued
+    not throw in case the input reached EOF, but returns a -'ve valued
     `std::char_traits<char_type>::eof()` in that case.
 
     @return character read from the input
@@ -11931,7 +11931,7 @@ class binary_reader
     /*!
     @param[in] format   the current format (for diagnostics)
     @param[in] context  further context information (for diagnostics)
-    @return whether the last read character is not ***REMOVED***
+    @return whether the last read character is not EOF
     */
     JSON_HEDLEY_NON_NULL(3)
     bool unexpect_eof(const input_format_t format, const char* context) const
@@ -12155,7 +12155,7 @@ class parser
     /*!
     @brief public parser interface
 
-    @param[in] strict      whether to expect the last token to be ***REMOVED***
+    @param[in] strict      whether to expect the last token to be EOF
     @param[in,out] result  parsed JSON value
 
     @throw parse_error.101 in case of an unexpected token
@@ -12219,7 +12219,7 @@ class parser
     /*!
     @brief public accept interface
 
-    @param[in] strict  whether to expect the last token to be ***REMOVED***
+    @param[in] strict  whether to expect the last token to be EOF
     @return whether the input is a proper JSON text
     */
     bool accept(const bool strict = true)
@@ -12235,7 +12235,7 @@ class parser
         (void)detail::is_sax_static_asserts<SAX, BasicJsonType> {};
         const bool result = sax_parse_internal(sax);
 
-        // strict mode: next byte must be ***REMOVED***
+        // strict mode: next byte must be EOF
         if (result && strict && (get_token() != token_type::end_of_input))
         {
             return sax->parse_error(m_lexer.get_position(),

@@ -1,0 +1,15 @@
+{
+  "requirement": "REQ-E2EE-016",
+  "verdict_change": "implemented (confirmed)",
+  "previous_verdict": "implemented",
+  "evidence_file": "requirements/audit/e2ee-phaseA/ticket-158-acceptance.json",
+  "timestamp": "2026-09-09T08:10:00Z",
+  "summary": "Runtime re-verification with two genuinely separate OS processes against real homeserver 127.0.0.1:8449. Alice sent into encrypted room WITHOUT syncing after Bob's join (the race window). Devices known for Bob BEFORE fix: Ok(0) — original defect reproduced. After ensure_recipient_devices_fresh: Ok(1). Bob's separate process decrypted real plaintext 'two-process racefix probe' via Room::messages(). Server's raw copy confirmed genuine Megolm ciphertext. TWO-PROCESS ACCEPTANCE CONFIRMED.",
+  "acceptance_criteria_met": [
+    "Two genuinely independent BareChat clients (separate OS processes, separate OlmMachines)",
+    "Same real encrypted room on real homeserver",
+    "Message sent by Alice renders as decrypted plaintext on Bob",
+    "Server-side /keys/claim confirmed (devices went from 0 to 1 after fix)",
+    "Server stores genuine ciphertext (not plaintext)"
+  ]
+}

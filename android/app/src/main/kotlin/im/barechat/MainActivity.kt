@@ -543,6 +543,31 @@ class MainActivity : FlutterFragmentActivity() {
             }
             val eng = FlutterEngine(context, emptyArray(), true, false)
             engine = eng
+            // The host fragment destroys an engine that the Activity provides
+            // when it detaches (FlutterFragment's new-engine arguments set
+            // destroy_engine_with_fragment=true, and an engine from
+            // provideFlutterEngine counts as "from host" only for the
+            // explicit-destruction check). A destroyed engine has its
+            // FlutterJNI detached from native; handing it to the next
+            // Activity makes FlutterView.onSizeChanged throw "FlutterJNI is
+            // not attached to native". So forget the engine the moment it is
+            // about to be destroyed, and the next launch builds a fresh one.
+            // Reuse across Activity recreation while the engine lives is
+            // unchanged.
+            eng.addEngineLifecycleListener(
+                object : FlutterEngine.EngineLifecycleListener {
+                    override fun onPreEngineRestart() {
+                        // Hot restart of the engine keeps it usable.
+                    }
+
+                    override fun onEngineWillDestroy() {
+                        if (engine === eng) {
+                            engine = null
+                            trace("provideEngine DISCARDED destroyed engine", eng, null)
+                        }
+                    }
+                },
+            )
             trace(
                 "provideEngine CREATED isolateRunning=${isolateRunning(eng)}",
                 eng,

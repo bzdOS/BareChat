@@ -147,6 +147,23 @@ EMPTY_STATE_FALLBACK = ('No rooms yet', 'Пока нет комнат',
                         'No messages yet', 'Пока нет сообщений',
                         'No messages yet — say hi!')
 
+# On Android the message row carries no 'Message options' tooltip in the
+# semantics tree, so a chat full of messages used to read as chrome only
+# (task 1049). What the row DOES carry is its own caption, merged into one
+# multi-line label: the text, the encryption status line
+# (`l10n.encrypted`, message_bubble.dart: the Text beside the lock icon) and
+# the timestamp line. A node is a message when a whole LINE of its label is
+# that status caption and the label has more than that one line — a bare
+# caption elsewhere (a settings row) is not a message.
+MESSAGE_STATUS_KEYS = ('encrypted',)
+MESSAGE_STATUS_FALLBACK = ('Encrypted', 'Зашифровано')
+# The timestamp line is NOT localised: message_bubble.dart builds it from the
+# Dart literals 'Sent'/'Received' (no ARB key exists). It is the only caption
+# a message in an UNENCRYPTED room carries, so it is the second signal. A
+# literal in source can change, hence it is only an alternative, never the
+# sole rule: either signal is enough, and both missing is still EMPTY_CONTENT.
+MESSAGE_TIME_LINE = re.compile(r'^(Sent|Received) \S')
+
 ARB_LOCALES = (os.path.join(ROOT, 'lib/l10n/intl_en.arb'),
                os.path.join(ROOT, 'lib/l10n/intl_ru.arb'))
 
@@ -499,7 +516,7 @@ def arb_values_for(keys, fallback) -> tuple:
     return tuple(out)
 
 
-_MARKERS: dict = {'content': None, 'empty': None}
+_MARKERS: dict = {'content': None, 'empty': None, 'status': None}
 
 
 def capture_markers(kind: str) -> tuple:
@@ -507,9 +524,20 @@ def capture_markers(kind: str) -> tuple:
     if _MARKERS[kind] is None:
         if kind == 'content':
             _MARKERS[kind] = arb_values_for(CONTENT_TILE_KEYS, CONTENT_TILE_FALLBACK)
+        elif kind == 'status':
+            _MARKERS[kind] = arb_values_for(MESSAGE_STATUS_KEYS, MESSAGE_STATUS_FALLBACK)
         else:
             _MARKERS[kind] = arb_values_for(EMPTY_STATE_KEYS, EMPTY_STATE_FALLBACK)
     return _MARKERS[kind]
+
+
+def is_message_node(label: str) -> bool:
+    """True when a label is a message row's merged caption (see MESSAGE_STATUS_KEYS)."""
+    lines = [l.strip() for l in label.splitlines()]
+    if len([l for l in lines if l]) < 2:
+        return False
+    status = capture_markers('status')
+    return any(l in status or MESSAGE_TIME_LINE.match(l) for l in lines)
 
 
 def rects_overlap(a, b) -> bool:
@@ -564,6 +592,46 @@ def duplicate_ancestor(el, parent_of) -> object:
     return None
 
 
+def clipped_axes(el, parent_of, win_w_px: float, win_h_px: float) -> set:
+    """Axes ('w'/'h') along which the node's rect is cut by a viewport edge.
+
+    The snapshot's rect is the VISIBLE rectangle: a field half under the
+    keyboard, or a row at the end of a scroll viewport, is written as the part
+    that shows (task 1050: login-android 'Нет аккаунта?' 261.6x7.3dp, a
+    full-height button whose rect ends exactly at its scrollable's bottom).
+    The snapshot has no keyboard field, so the evidence is geometric: the
+    node's far edge coincides with the bottom/right edge of the window or of a
+    scrollable ancestor (scrollUp/scrollDown/scrollLeft/scrollRight), which is
+    where a cut leaves it. Only the cut axis is unmeasurable; the other axis
+    still is. The window's top/left edge is NOT treated as a cut: layout
+    starts there, so a small control at the origin is a real one.
+    """
+    tol = 0.6
+    x0, y0, x1, y1 = parse_rect(el)
+    out = set()
+    if win_h_px and y1 >= win_h_px - tol:
+        out.add('h')
+    if win_w_px and x1 >= win_w_px - tol:
+        out.add('w')
+    cur = parent_of.get(el)
+    while cur is not None:
+        if cur.tag == 'node':
+            acts = set((cur.get('actions') or '').split(',')) - {''}
+            ax0, ay0, ax1, ay1 = parse_rect(cur)
+            if acts & {'scrollUp', 'scrollDown'}:
+                if abs(y1 - ay1) <= tol and y0 > ay0 + tol:
+                    out.add('h')
+                if abs(y0 - ay0) <= tol and y1 < ay1 - tol:
+                    out.add('h')
+            if acts & {'scrollLeft', 'scrollRight'}:
+                if abs(x1 - ax1) <= tol and x0 > ax0 + tol:
+                    out.add('w')
+                if abs(x0 - ax0) <= tol and x1 < ax1 - tol:
+                    out.add('w')
+        cur = parent_of.get(cur)
+    return out
+
+
 def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
     screen = os.path.basename(path)[:-4]
     try:
@@ -615,7 +683,8 @@ def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
     if screen in FEED_LIST_SCREENS:
         texts = [(el.get('label') or '') + '\n' + (el.get('tooltip') or '')
                  for el in nodes]
-        has_content = any(m in t for t in texts for m in capture_markers('content'))
+        has_content = (any(m in t for t in texts for m in capture_markers('content'))
+                       or any(is_message_node(el.get('label') or '') for el in nodes))
         has_empty = any(m in t for t in texts for m in capture_markers('empty'))
         if not has_content and not has_empty:
             stats['empty'].append(screen)
@@ -676,7 +745,21 @@ def check_screen(path: str, arb: set, problems: list, stats: dict) -> None:
         dpr = float(root.get('devicePixelRatio', 1))
         w_dp, h_dp = w / dpr, h / dpr
         if acts & {'tap', 'longPress'} and 'hidden' not in flags:
-            if (w_dp < MIN_TAP or h_dp < MIN_TAP) and key('tapsize', nid) not in ALLOWED:
+            # A cut axis is not measured: its size is the visible sliver, not
+            # the control. The other axis still is, and a node uncut on both
+            # axes is measured exactly as before. Reported, never silent.
+            cut = clipped_axes(el, parent_of,
+                               float(root.get('windowW', 0)) * dpr,
+                               float(root.get('windowH', 0)) * dpr)
+            small_w = w_dp < MIN_TAP and 'w' not in cut
+            small_h = h_dp < MIN_TAP and 'h' not in cut
+            if cut and (w_dp < MIN_TAP or h_dp < MIN_TAP) and not (small_w or small_h):
+                stats.setdefault('clipped', []).append(
+                    f'{screen}: node {nid} ({label!r}) {w_dp:.1f}x{h_dp:.1f}dp at '
+                    f'{el.get("rect")} is cut by a viewport edge on '
+                    f'{"/".join(sorted(cut))} — visible sliver, not the control; '
+                    f'not measured')
+            if (small_w or small_h) and key('tapsize', nid) not in ALLOWED:
                 # A duplicate of its actionable ancestor is not a second
                 # target: the ancestor already carries the same label and the
                 # same actions, so the size that matters there is the
@@ -836,6 +919,13 @@ def main(argv=None) -> int:
               'tap-size rule, their ancestor carries the target:')
         for d in stats['duplicates']:
             print(f'  {d}')
+
+    if stats.get('clipped'):
+        print(f'\ncheck_ui_snapshot: {len(stats["clipped"])} node(s) below '
+              f'{MIN_TAP}dp cut by a viewport edge — their rect is the visible '
+              'part, so the cut axis is not measured (not counted as findings):')
+        for c in stats['clipped']:
+            print(f'  {c}')
 
     if problems:
         print(f'\ncheck_ui_snapshot: {len(problems)} FINDING(S):')

@@ -126,6 +126,12 @@ class BCRoom {
   final bool isDirectChat;
   final bool isSpace;
   final bool isEncrypted;
+
+  /// Whether the source of this room actually carried an encryption state.
+  /// `false` means [isEncrypted] is only the default, not a reading: the
+  /// single-room lookup does not report the field at all, and a missing
+  /// field must not be read as "this room is not encrypted".
+  final bool encryptionReported;
   final List<String> spaceChildren;
 
   /// Matrix join rule: 'public' | 'invite' | 'private' | 'knock' |
@@ -222,6 +228,7 @@ class BCRoom {
     this.isDirectChat = false,
     this.isSpace = false,
     this.isEncrypted = false,
+    this.encryptionReported = true,
     this.spaceChildren = const [],
     this.joinRule,
     this.restrictedAllowRoomIds = const [],
@@ -256,6 +263,7 @@ class BCRoom {
       isDirectChat: json['is_direct_chat'] == true,
       isSpace: json['is_space'] == true,
       isEncrypted: json['is_encrypted'] == true,
+      encryptionReported: json['is_encrypted'] is bool,
       spaceChildren: (json['space_children'] as List?)?.cast<String>() ?? [],
       joinRule: json['join_rule']?.toString(),
       restrictedAllowRoomIds:
@@ -338,6 +346,7 @@ class BCRoom {
       isDirectChat: isDirectChat,
       isSpace: isSpace,
       isEncrypted: isEncrypted ?? this.isEncrypted,
+      encryptionReported: isEncrypted != null || encryptionReported,
       spaceChildren: spaceChildren ?? this.spaceChildren,
       joinRule: joinRule ?? this.joinRule,
       restrictedAllowRoomIds:

@@ -10,7 +10,6 @@ import 'package:file_picker/src/file_picker_result.dart';
 import 'package:file_picker/src/linux/filters.dart';
 import 'package:file_picker/src/linux/xdp_filechooser.dart';
 import 'package:file_picker/src/linux/xdp_request.dart';
-import 'package:file_picker/src/platform_file.dart';
 import 'package:file_picker/src/utils.dart';
 
 import 'window_handle.dart';

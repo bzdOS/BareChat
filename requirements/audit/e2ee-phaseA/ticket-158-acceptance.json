@@ -1,0 +1,98 @@
+{
+  "task": "REDACTED-158",
+  "requirement": "REQ-E2EE-016",
+  "description": "Runtime re-verification of REQ-E2EE-016 fix with two genuinely separate OS processes",
+  "timestamp": "2026-09-09T08:09:00Z",
+  "homeserver": "127.0.0.1:8449",
+  "method": "Two separate cargo run --example processes (racefix_alice + racefix_bob), each with own store, OlmMachine, device identity",
+  "suffix": "p158_1788941018",
+  "verdict": "PASS — TWO-PROCESS ACCEPTANCE CONFIRMED",
+  "steps": [
+    {
+      "step": 1,
+      "actor": "bob",
+      "action": "register as bc_2p_bob_p158_1788941018",
+      "result": "PASS",
+      "output": "[bob] registered as bc_2p_bob_p158_1788941018"
+    },
+    {
+      "step": 2,
+      "actor": "alice",
+      "action": "register as bc_2p_alice_p158_1788941018",
+      "result": "PASS",
+      "output": "[alice] registered as bc_2p_alice_p158_1788941018"
+    },
+    {
+      "step": 3,
+      "actor": "alice",
+      "action": "create encrypted room, invite bob",
+      "result": "PASS",
+      "output": "[alice] room !room_167_904525a3_node-edge-linux:localhost created, encryption enabled, bob invited"
+    },
+    {
+      "step": 4,
+      "actor": "bob",
+      "action": "join room, sync (upload device keys)",
+      "result": "PASS",
+      "output": "[bob] joined room; [bob] post-join sync 0: next_batch=s23513; [bob] post-join sync 1: next_batch=s23513"
+    },
+    {
+      "step": 5,
+      "actor": "bob",
+      "action": "signal bob_ready",
+      "result": "PASS",
+      "output": "[bob] signaled bob_ready; waiting for alice's message"
+    },
+    {
+      "step": 6,
+      "actor": "alice",
+      "action": "receive bob_ready (DO NOT SYNC AGAIN — this is the race window)",
+      "result": "PASS",
+      "output": "[alice] bob signaled ready (joined + synced in HIS OWN separate process) -- alice does NOT sync again before sending (this is the race window)"
+    },
+    {
+      "step": 7,
+      "actor": "alice",
+      "action": "check devices known for bob BEFORE fix",
+      "result": "DEFECT REPRODUCED",
+      "output": "[alice] devices known for bob BEFORE calling the fix: Ok(0)",
+      "notes": "This is the original REQ-E2EE-016 defect: share_room_key would succeed against zero known devices"
+    },
+    {
+      "step": 8,
+      "actor": "alice",
+      "action": "call ensure_recipient_devices_fresh (THE FIX)",
+      "result": "PASS",
+      "output": "[alice] devices known for bob AFTER calling the fix: Ok(1)",
+      "notes": "Fix forced /keys/query, device list now populated"
+    },
+    {
+      "step": 9,
+      "actor": "alice",
+      "action": "send message via Room::send_raw",
+      "result": "PASS",
+      "output": "[alice] send SUCCEEDED: event_id=$n7GVL0omXwG-ETmlaKmfwsi0xiDPh-3Pm-mE8Z5x_V8"
+    },
+    {
+      "step": 10,
+      "actor": "bob",
+      "action": "decrypt message via Room::messages()",
+      "result": "PASS — DECRYPTED",
+      "output": "[bob] DECRYPTED real plaintext via Room::messages(): \"two-process racefix probe\"",
+      "capture": "two-process racefix probe"
+    },
+    {
+      "step": 11,
+      "actor": "bob",
+      "action": "verify server raw copy is ciphertext",
+      "result": "PASS",
+      "output": "[bob] server's raw copy is genuine megolm ciphertext: true"
+    }
+  ],
+  "acceptance": {
+    "decrypted_text_on_side_b": "two-process racefix probe",
+    "server_stores_ciphertext": true,
+    "two_process_acceptance": "CONFIRMED",
+    "notes": "Bob's process is a genuinely separate OS process with its own OlmMachine, crypto store, and device identity. Decryption via Room::messages() recovered the exact plaintext body. Server's raw copy (GET /messages) confirmed genuine m.megolm.v1.aes-sha2 ciphertext — fix did not weaken encryption."
+  }
+}

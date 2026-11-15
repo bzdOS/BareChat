@@ -95,7 +95,7 @@ void main() async {
   dir1.createSync(recursive: true);
   
   final h1 = init('${dir1.path}/store'.toNativeUtf8(allocator: malloc), nullptr);
-  final u = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p = 'pw-123456'.toNativeUtf8(allocator: malloc);
   loginFn(h1, hsPtr, u, p);
   malloc.free(u); malloc.free(p);
@@ -148,7 +148,7 @@ void main() async {
   dir2.createSync(recursive: true);
   
   final h2 = init('${dir2.path}/store'.toNativeUtf8(allocator: malloc), nullptr);
-  final u2 = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u2 = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p2 = 'pw-123456'.toNativeUtf8(allocator: malloc);
   loginFn(h2, hsPtr, u2, p2);
   malloc.free(u2); malloc.free(p2);

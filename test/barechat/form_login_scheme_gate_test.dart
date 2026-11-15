@@ -5,7 +5,7 @@
 //
 // `_submit` checks the shape of the typed address before it does anything else,
 // and one of the shapes it refuses is exactly how a person writes a homeserver:
-// `203.0.113.7:REDACTED` (a documentation-range address standing in for a
+// `203.0.113.7:8448` (a documentation-range address standing in for a
 // stand). Recognised, it sets a message and returns — so no
 // request goes out, the password never matters, and the screen looks the same
 // whether it was right or wrong. That is the entire signature of a login whose
@@ -29,19 +29,19 @@ void main() {
     () {
       test('the shapes a person actually types', () {
         expect(
-          looksLikeSchemelessHostPort('203.0.113.7:REDACTED'),
+          looksLikeSchemelessHostPort('203.0.113.7:8448'),
           isTrue,
           reason: 'host:port, the way a stand address reads out loud',
         );
-        expect(looksLikeSchemelessHostPort('127.0.0.1:1REDACTED'), isTrue);
-        expect(looksLikeSchemelessHostPort('localhost:REDACTED'), isTrue);
+        expect(looksLikeSchemelessHostPort('127.0.0.1:18448'), isTrue);
+        expect(looksLikeSchemelessHostPort('localhost:8448'), isTrue);
         expect(
           looksLikeSchemelessHostPort('203.0.113.7'),
           isTrue,
           reason: 'a bare address is just as ambiguous as a port',
         );
         expect(
-          looksLikeSchemelessHostPort('//203.0.113.7:REDACTED'),
+          looksLikeSchemelessHostPort('//203.0.113.7:8448'),
           isTrue,
           reason:
               'a network-path reference looks like it has a host, and the '
@@ -51,7 +51,7 @@ void main() {
 
       test('what it lets through', () {
         expect(
-          looksLikeSchemelessHostPort('http://203.0.113.7:REDACTED'),
+          looksLikeSchemelessHostPort('http://203.0.113.7:8448'),
           isFalse,
           reason:
               'the form proceeds for this one, and this is the difference '

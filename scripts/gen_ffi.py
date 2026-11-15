@@ -97,7 +97,8 @@ def _auto_exclude(cfg: GenConfig) -> set:
     internal = {
         f'{p}init', f'{p}free_string', f'{p}last_error',
         f'{p}sync_start', f'{p}sync_poll', f'{p}job_poll',
-        f'{p}auth_poll',
+        f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
+        f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise
     }
     # snake_case → camelCase for interface lookup
     out = set(internal)
@@ -184,8 +185,17 @@ def _class_header(lines, cfg):
     lines.append('')
 
 
+def _isolate_only(fn, cfg):
+    """Functions whose hand-written override (ffi_overrides.tpl.dart) looks the
+    symbol up itself inside a background isolate, so a class field and an
+    init-time lookup for them would be written but never read."""
+    return fn['name'] in (f'{cfg.prefix}get_own_display_name',
+                          f'{cfg.prefix}get_own_avatar_url')
+
+
 def _fields(lines, funcs, cfg):
     for fn in funcs:
+        if _isolate_only(fn, cfg): continue
         lines.append(f'  late final _{to_pascal(fn["name"], cfg.prefix)}Dart _{to_camel(fn["name"], cfg.prefix)};')
     lines.append('')
 
@@ -199,6 +209,7 @@ def _constructor(lines, funcs, cfg):
     lines.append('    final lib = _tryLoadLibrary()!;')
     lines.append('    _lib = lib;')
     for fn in funcs:
+        if _isolate_only(fn, cfg): continue
         name = fn['name']
         pascal = to_pascal(name, cfg.prefix)
         lines.append(f"    _{to_camel(name, cfg.prefix)} = _lib!.lookupFunction<_{pascal}C, _{pascal}Dart>('{name}');")

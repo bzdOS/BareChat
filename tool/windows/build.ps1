@@ -42,7 +42,23 @@ param(
     # through the recipe rather than around it keeps the cargo/PATH setup below
     # -- calling `flutter build` directly is what produced MSB8066/exit 9009.
     # BC_EXTRA_BUILD_ARGS is the environment route, matching the others.
-    [string]$ExtraBuildArgs = $(if ($env:BC_EXTRA_BUILD_ARGS) { $env:BC_EXTRA_BUILD_ARGS } else { "" })
+    [string]$ExtraBuildArgs = $(if ($env:BC_EXTRA_BUILD_ARGS) { $env:BC_EXTRA_BUILD_ARGS } else { "" }),
+    # Caps cargo's parallel rustc processes. 0 means "not set", and then
+    # CARGO_BUILD_JOBS is left exactly as the environment had it, so existing
+    # invocations are unchanged. It exists because a build that dies with
+    # os error 1455 (the commit limit) is cured by running fewer rustc at once,
+    # and without a switch the only way to try that was editing the guest's
+    # environment by hand. BC_CARGO_BUILD_JOBS is the environment route.
+    [int]$CargoBuildJobs = $(if ($env:BC_CARGO_BUILD_JOBS) { [int]$env:BC_CARGO_BUILD_JOBS } else { 0 }),
+    # The store holding the prebuilt Rust core (barechat_core.dll). Empty means
+    # "not given", and then nothing is exported and windows/CMakeLists.txt uses
+    # its own default store, so existing invocations are unchanged. It exists
+    # because the core is cross-compiled on the host rather than by cargo in this
+    # guest, and the CMake step reads the store from the environment: without a
+    # switch here the only way to point a build at one was setting the variable
+    # in the guest by hand and hoping it survived into MSBuild's environment.
+    # BC_CORE_STORE is the environment route.
+    [string]$CoreStore = $(if ($env:BC_CORE_STORE) { $env:BC_CORE_STORE } else { "" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,7 +69,7 @@ $ErrorActionPreference = "Stop"
 $buildMode = $Configuration.ToLowerInvariant()
 $buildDirName = $Configuration
 
-$flutterPath = "C:\flutter\bin\flutter.bat"
+$flutterPath = Join-Path $FlutterRoot "bin\flutter.bat"
 $logFile = "C:\headbuild\pubbuild_$(Get-Date -Format 'yyyyMMdd_HHmmss').log"
 
 function Write-Log {
@@ -75,6 +91,84 @@ function Write-Tail {
     Write-Log "----- command output (last $Lines lines) -----"
     ($text -split "`r?`n" | Select-Object -Last $Lines) | ForEach-Object { Write-Log $_ }
     Write-Log "----- end of command output -----"
+}
+
+# A crate that rustc cannot map back in is reported as E0786 "found invalid
+# metadata files" with the real reason on the next line (rustc prints
+# "failed to mmap file '<path>': <OS text> (os error N)", and the word "file"
+# and the quotes are optional here). The OS text is localised, so only the
+# stable parts are matched: the error code, the fixed English prefix, and the
+# "(os error N)" suffix. The crate is the first name after "for crate", with
+# any trailing clause ("which `x` depends on") ignored. Kept free of logging so it can be
+# exercised on its own with canned lines.
+#
+# Returns one object per failure: Crate (cargo's name, underscores as printed),
+# Path, ErrorCode (a string, or $null when only the E0786 line was seen) and
+# Hint. The crate comes from the E0786 line when there is one and otherwise
+# from the artifact's file name, lib<crate>-<hash>.rlib or .rmeta.
+function Get-CargoMmapFailures {
+    param([string[]]$Lines)
+
+    $found = @()
+    $pendingCrate = $null
+    $pendingSeen = $false
+
+    function New-Failure($crate, $path, $code) {
+        $hint = if (-not $code) {
+            "The artifact is unreadable; run: cargo clean -p $($crate -replace '_', '-') (same CARGO_TARGET_DIR)."
+        } elseif ($code -eq '1455') {
+            "os error 1455 = commit limit / paging file too small. Retry with -CargoBuildJobs 1 or enlarge the pagefile."
+        } elseif ($code -eq '112') {
+            "os error 112 = no space left on the volume holding CARGO_TARGET_DIR; free space, then cargo clean -p $($crate -replace '_', '-')."
+        } else {
+            "Likely an incompletely written artifact; run: cargo clean -p $($crate -replace '_', '-') (same CARGO_TARGET_DIR)."
+        }
+        [pscustomobject]@{ Crate = $crate; Path = $path; ErrorCode = $code; Hint = $hint }
+    }
+
+    foreach ($line in $Lines) {
+        if ($null -eq $line) { continue }
+        if ($line -match 'E0786.*?for crate\s+`?([A-Za-z0-9_\-]+)`?') {
+            if ($pendingSeen) { $found += New-Failure $pendingCrate $null $null }
+            $pendingCrate = $Matches[1]
+            $pendingSeen = $true
+        } elseif ($line -match 'E0786') {
+            if ($pendingSeen) { $found += New-Failure $pendingCrate $null $null }
+            $pendingCrate = "unknown"
+            $pendingSeen = $true
+        } elseif ($line -match "failed to mmap\s+(?:file\s+)?'?(.+?)'?:\s.*\(os error (\d+)\)") {
+            $path = $Matches[1]
+            $code = $Matches[2]
+            $crate = $pendingCrate
+            if ((-not $crate -or $crate -eq "unknown") -and $path -match '[\\/]lib([A-Za-z0-9_]+)-[0-9a-f]+\.(?:rlib|rmeta)''?$') { $crate = $Matches[1] }
+            if (-not $crate) { $crate = "unknown" }
+            $found += New-Failure $crate $path $code
+            $pendingCrate = $null
+            $pendingSeen = $false
+        }
+    }
+    if ($pendingSeen) { $found += New-Failure $pendingCrate $null $null }
+    return $found
+}
+
+# Number of *.crate files under <cargo home>\registry\cache\<index>\, or -1 when
+# the directory cannot be read. -1 is distinct from 0 on purpose: a profile that
+# belongs to another account looks empty to the build user, and the log has to
+# say "could not look" rather than "nothing there".
+function Get-CargoCrateCount {
+    param([string]$CargoHomePath)
+
+    $cache = Join-Path $CargoHomePath "registry\cache"
+    try {
+        if (-not (Test-Path -LiteralPath $cache)) { return 0 }
+        $count = 0
+        foreach ($index in @(Get-ChildItem -LiteralPath $cache -Directory -ErrorAction Stop)) {
+            $count += @(Get-ChildItem -LiteralPath $index.FullName -Filter "*.crate" -File -ErrorAction Stop).Count
+        }
+        return $count
+    } catch {
+        return -1
+    }
 }
 
 # Captured before anything is built, and used at the end to prove the artifact
@@ -226,16 +320,36 @@ Write-Log "Setting CARGO_NET_OFFLINE=true (cargo reads the registry cache, not t
 # CARGO_NET_OFFLINE reports "no matching package named `base64` found" for a
 # crate that is sitting in the cache all along. So: locate the profile that
 # actually holds a populated registry\cache and put that on CARGO_HOME.
+#
+# "First candidate whose registry\cache directory exists" is not enough once the
+# same guest is built from two accounts (SYSTEM and an ordinary user): the user's
+# own profile can hold an empty or partial registry\cache that shadows the full
+# one, and the build then runs against a different crate set than the previous
+# run did. An explicit CARGO_HOME still wins as before; otherwise every
+# candidate is counted and logged, and the one holding the most .crate files is
+# taken, the earlier one on a tie.
 $registryRoot = $null
-foreach ($candidate in @(
-    $env:CARGO_HOME,
-    (Join-Path $env:USERPROFILE ".cargo"),
-    "C:\WINDOWS\system32\config\systemprofile\.cargo",
-    "C:\rust"
-)) {
-    if (-not $candidate) { continue }
-    $registry = Join-Path $candidate "registry\cache"
-    if (Test-Path $registry) { $registryRoot = $candidate; break }
+if ($env:CARGO_HOME -and (Test-Path (Join-Path $env:CARGO_HOME "registry\cache"))) {
+    $registryRoot = $env:CARGO_HOME
+    Write-Log ("CARGO_HOME is set and has a registry cache, keeping it: {0}" -f $registryRoot)
+} else {
+    $bestCount = 0
+    foreach ($candidate in @(
+        $env:CARGO_HOME,
+        (Join-Path $env:USERPROFILE ".cargo"),
+        "C:\WINDOWS\system32\config\systemprofile\.cargo",
+        "C:\rust\cargo",
+        "C:\rust"
+    )) {
+        if (-not $candidate) { continue }
+        $crateCount = Get-CargoCrateCount -CargoHomePath $candidate
+        if ($crateCount -lt 0) {
+            Write-Log ("Cargo home candidate {0}: registry cache not accessible (counted as unavailable)" -f $candidate)
+        } else {
+            Write-Log ("Cargo home candidate {0}: {1} .crate files" -f $candidate, $crateCount)
+        }
+        if ($crateCount -gt $bestCount) { $bestCount = $crateCount; $registryRoot = $candidate }
+    }
 }
 if ($registryRoot) {
     $env:CARGO_HOME = $registryRoot
@@ -267,6 +381,31 @@ if (-not $env:CARGO_TARGET_DIR -and (Test-Path $buildVolume)) {
     Write-Log ("Setting CARGO_TARGET_DIR to: {0}" -f $cargoTargetDir)
 } elseif ($env:CARGO_TARGET_DIR) {
     Write-Log ("CARGO_TARGET_DIR already set, leaving it alone: {0}" -f $env:CARGO_TARGET_DIR)
+}
+
+# The registry crates' fingerprints in the target dir include the path they were
+# read from, so building the same target dir against a different CARGO_HOME
+# invalidates and recompiles all of them -- silently, and for a build this big
+# that is the difference between minutes and hours (and a fresh chance to hit
+# the commit limit). The dir remembers which cargo home built it; a mismatch is
+# only reported, never fatal, since a deliberate move is legitimate.
+if ($env:CARGO_TARGET_DIR -and $env:CARGO_HOME) {
+    $homeMarker = Join-Path $env:CARGO_TARGET_DIR ".barechat-cargo-home"
+    try {
+        if (Test-Path -LiteralPath $homeMarker) {
+            $previousHome = ([System.IO.File]::ReadAllText($homeMarker)).Trim()
+            if ($previousHome -and ($previousHome -ne $env:CARGO_HOME.Trim())) {
+                Write-Log "WARNING: =================================================================="
+                Write-Log ("WARNING: the previous run built this target dir with CARGO_HOME={0}" -f $previousHome)
+                Write-Log ("WARNING: this run uses CARGO_HOME={0}" -f $env:CARGO_HOME)
+                Write-Log "WARNING: fingerprints of the registry crates will be invalidated and they will be rebuilt."
+                Write-Log "WARNING: =================================================================="
+            }
+        }
+        [System.IO.File]::WriteAllText($homeMarker, $env:CARGO_HOME, (New-Object System.Text.UTF8Encoding($false)))
+    } catch {
+        Write-Log ("Could not read or write the cargo-home marker {0}: {1}" -f $homeMarker, $_.Exception.Message)
+    }
 }
 
 # The build writes its CMake/Dart output under <work tree>\build, so a tree on
@@ -526,6 +665,40 @@ if ($ExtraBuildArgs.Trim()) { $extraArgs = $ExtraBuildArgs.Trim() -split '\s+' }
 $extraArgsSuffix = ""
 if ($extraArgs.Count) { $extraArgsSuffix = " " + ($extraArgs -join " ") }
 
+if ($CargoBuildJobs -gt 0) {
+    $env:CARGO_BUILD_JOBS = [string]$CargoBuildJobs
+    Write-Log ("Setting CARGO_BUILD_JOBS={0}" -f $CargoBuildJobs)
+}
+
+# The Rust target the prebuilt core is looked up under. It is a decision, not a
+# probe: the core for Windows is cross-compiled on the host for this target, so
+# the guest has to ask the store for exactly that one rather than guess from its
+# own toolchain.
+$coreWindowsTarget = "x86_64-pc-windows-gnu"
+if ($CoreStore) {
+    $env:BARECHAT_CORE_STORE = $CoreStore
+    $env:BARECHAT_CORE_WINDOWS_TARGET = $coreWindowsTarget
+    Write-Log ("Core: prebuilt from {0}" -f $CoreStore)
+} elseif ($env:BARECHAT_CORE_BUILD_FROM_SOURCE -eq "1") {
+    Write-Log "Core: BARECHAT_CORE_BUILD_FROM_SOURCE=1 (cargo in this build)"
+} else {
+    Write-Log "Core: no -CoreStore and no BARECHAT_CORE_BUILD_FROM_SOURCE -- windows/CMakeLists.txt will look in its default store and fail if absent"
+}
+
+# One line of memory state right before the build: os error 1455 is a commit
+# limit failure, and without these numbers in the log there is no telling a
+# too-small pagefile from a genuinely full machine afterwards. Informational
+# only, so a failing CIM query must not stop the build.
+try {
+    $osInfo = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+    $pageFiles = @(Get-CimInstance -ClassName Win32_PageFileUsage -ErrorAction Stop)
+    $pageFileMb = ($pageFiles | Measure-Object -Property AllocatedBaseSize -Sum).Sum
+    Write-Log ("Memory before build: free physical {0} MB, free virtual (commit) {1} MB, pagefile size {2} MB" -f `
+        [int]($osInfo.FreePhysicalMemory / 1024), [int]($osInfo.FreeVirtualMemory / 1024), [int]$pageFileMb)
+} catch {
+    Write-Log ("Memory state unavailable: {0}" -f $_.Exception.Message)
+}
+
 Write-Log ("Running flutter build windows --$buildMode --no-pub$extraArgsSuffix...")
 # --no-pub is load-bearing, not an optimisation. `flutter build` runs its own
 # pub get unless told not to, and THAT one goes to the network (it fetches
@@ -599,6 +772,12 @@ if ($buildExitCode -ne 0 -and (Test-Path $cargokitTool) -and (Test-Path (Join-Pa
 
 if ($buildExitCode -ne 0) {
     Write-Log ("FAIL: flutter build windows exited with code {0}" -f $buildExitCode)
+    # Before the tail: the cause of an E0786 is one line among thousands of -v
+    # output, and the tail keeps only the last 200.
+    foreach ($failure in @(Get-CargoMmapFailures -Lines (($buildResult | Out-String) -split "`r?`n"))) {
+        Write-Log ("Rust artifact failure: crate {0}, path {1}, os error {2}" -f $failure.Crate, $failure.Path, $failure.ErrorCode)
+        Write-Log ("  hint: {0}" -f $failure.Hint)
+    }
     Write-Tail -Output $buildResult
     Write-Log ("Log file: {0}" -f $logFile)
     exit $buildExitCode

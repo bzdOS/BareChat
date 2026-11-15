@@ -18,7 +18,7 @@ void main(List<String> args) async {
   void fp(Pointer<Utf8> p) { if (p != nullptr) malloc.free(p); }
 
   final hs = 'http://127.0.0.1:8449'.toNativeUtf8(allocator: malloc);
-  final user = 'bc_REDACTED_bob_0901'.toNativeUtf8(allocator: malloc);
+  final user = 'bc_sandbox_bob_0901'.toNativeUtf8(allocator: malloc);
   final pw = 'pw-123456'.toNativeUtf8(allocator: malloc);
 
   if (mode == 'send-and-exit') {

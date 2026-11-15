@@ -17,7 +17,7 @@ void main() async {
   final hs = 'http://127.0.0.1:8449'.toNativeUtf8(allocator: malloc);
   final h = init(dbPath, nullptr);
   
-  final u = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p = 'pw-123456'.toNativeUtf8(allocator: malloc);
   final rc = login(h, hs, u, p);
   malloc.free(u); malloc.free(p);

@@ -22,6 +22,15 @@ export no_proxy="127.0.0.1,localhost,${no_proxy:-}"
 echo "==> 1/32 worktree has no untracked files (a dozen live E2EE harnesses once existed on one machine and nowhere else)"
 python3 scripts/check_worktree_clean.py
 
+# Preparation, not a numbered gate: lib/l10n/*.dart is gitignored and generated,
+# so a clean checkout has none, and the l10n checks below (18 reads
+# L10n.supportedLocales out of l10n.dart) fail with "run flutter gen-l10n first".
+# Deliberately after step 1, which must see the tree before anything is generated.
+# gen-l10n is offline and needs no pub get. Steps 2-17 read none of its output,
+# so it can sit at the front, ahead of the first consumer.
+echo "==> prep: flutter gen-l10n (generated lib/l10n/*.dart is gitignored and absent on a clean checkout)"
+flutter gen-l10n 2>&1 | tail -3
+
 echo "==> 2/32 no host-local paths or literal credentials in tracked files (placed here, near the front, deliberately: it is a fast static check and the UI-snapshot gate below halts this script under set -euo pipefail whenever the committed snapshots predate the UI sources, which is a device-recapture task -- anything wired after that point is wired in name only)"
 python3 scripts/check_no_private.py
 

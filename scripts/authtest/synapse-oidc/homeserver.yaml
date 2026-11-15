@@ -68,7 +68,7 @@ public_baseurl: "http://localhost:8010/"
 # Uncomment the following to tell other servers to send federation traffic on
 # port 443.
 #
-# By default, other servers will try to reach our server on port REDACTED, which can
+# By default, other servers will try to reach our server on port 8448, which can
 # be inconvenient in some environments.
 #
 # Provided 'https://<server_name>/' on port 443 is routed to Synapse, this
@@ -287,7 +287,7 @@ listeners:
   # will also need to give Synapse a TLS key and certificate: see the TLS section
   # below.)
   #
-  #- port: REDACTED
+  #- port: 8448
   #  type: http
   #  tls: true
   #  resources:

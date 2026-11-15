@@ -348,7 +348,7 @@ void main() {
       final controller = await pumpTimeline(tester);
 
       expect(
-        find.textContaining('MARKER_55'),
+        find.textContaining('MARKER_59'),
         findsNothing,
         reason:
             'a 700px viewport of ~60-90px bubbles must not have built index 55 yet — '
@@ -359,7 +359,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining('MARKER_55'),
+        find.textContaining('MARKER_59'),
         findsWidgets,
         reason:
             'scrolling to the end must have built the far end of the list — '
@@ -380,7 +380,7 @@ void main() {
       // that was never built would be the exact "instrument silent because
       // it never reached the defect" trap this project's evidence rules warn
       // about, not a real finding.
-      expect(find.textContaining('MARKER_55'), findsWidgets);
+      expect(find.textContaining('MARKER_59'), findsWidgets);
       expect(
         find.byKey(ValueKey('bubble${itemCount - 1}')),
         findsOneWidget,
@@ -388,9 +388,25 @@ void main() {
             'the far (highest-index, reverse:true) end of the list must be built',
       );
 
-      final problems = sweepForUnnamedActionableNodes(
-        tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
-      );
+      // Bubbles are taller than the 60-90px this test was written around, so
+      // the far end of the list is only a handful of messages. Sweep at every
+      // scroll position past the first viewport instead, so every message
+      // shape in the history is examined, not just the last few.
+      final problems = <String>{
+        ...sweepForUnnamedActionableNodes(
+          tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+        ),
+      };
+      final maxExtent = controller.position.maxScrollExtent;
+      for (var offset = 700.0; offset < maxExtent; offset += 350) {
+        controller.jumpTo(offset);
+        await tester.pumpAndSettle();
+        problems.addAll(
+          sweepForUnnamedActionableNodes(
+            tester.binding.pipelineOwner.semanticsOwner!.rootSemanticsNode!,
+          ),
+        );
+      }
       expect(
         problems,
         isEmpty,

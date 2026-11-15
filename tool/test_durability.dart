@@ -18,7 +18,7 @@ void main(List<String> args) async {
     
     final client = BareChatClient(dbPath: '${dir.path}/store');
     await client.init();
-    final rc = await client.login(hs, 'bc_dev_alice_REDACTED', 'pw-123456');
+    final rc = await client.login(hs, 'bc_dev_alice_sandbox', 'pw-123456');
     print('LOGIN rc=$rc');
     
     // Sync to get keys
@@ -43,7 +43,7 @@ void main(List<String> args) async {
     
     final client = BareChatClient(dbPath: '${dir.path}/store');
     await client.init();
-    final rc = await client.login(hs, 'bc_REDACTED_bob_0901', 'pw-123456');
+    final rc = await client.login(hs, 'bc_sandbox_bob_0901', 'pw-123456');
     print('LOGIN rc=$rc');
     
     // Sync many times to get all messages
@@ -69,7 +69,7 @@ void main(List<String> args) async {
     
     final client = BareChatClient(dbPath: '${dir.path}/store');
     await client.init();
-    final rc = await client.login(hs, 'bc_dev_alice_REDACTED', 'pw-123456');
+    final rc = await client.login(hs, 'bc_dev_alice_sandbox', 'pw-123456');
     print('LOGIN rc=$rc');
     
     for (var i = 0; i < 3; i++) {

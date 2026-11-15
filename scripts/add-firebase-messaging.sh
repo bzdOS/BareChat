@@ -28,7 +28,7 @@
 #
 # This script therefore refuses to run rather than half-patching the tree.
 
-cat >&2 <<'***REMOVED***'
+cat >&2 <<'EOF'
 add-firebase-messaging.sh does nothing: the FCM opt-in path was removed when
 BareChat replaced the Dart Matrix SDK with matrix-rust-sdk.
 
@@ -37,5 +37,5 @@ required). See lib/barechat/app/push_usecase.dart, and the push notification
 section of PRIVACY.md.
 
 Nothing was changed.
-***REMOVED***
+EOF
 exit 1

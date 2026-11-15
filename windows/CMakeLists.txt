@@ -109,25 +109,63 @@ set(BARECHAT_CORE_DLL
 # absent and warning about it would be noise on every clean build. The check
 # lives on the install rule instead, where the file is genuinely required.
 
-# A custom target with no OUTPUT always re-runs on every build (there's no
-# output file for the build system to compare timestamps against) — cargo's
-# own incremental build cache is what actually makes repeat builds fast, the
-# same way `cargo build` behaves when invoked directly on Linux/CI.
-add_custom_target(barechat_core_rust ALL
-  COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
-  WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
-  COMMENT "cargo build: barechat_core (Rust Matrix backend, Windows)"
-  VERBATIM
-  # For Debug, BARECHAT_CORE_CARGO_RELEASE_FLAG evaluates to an empty string,
-  # not "no argument" — without COMMAND_EXPAND_LISTS that empty string still
-  # occupies its own command-line slot, so cargo receives a literal `""` and
-  # fails with `error: unexpected argument '' found` (hit for real against
-  # this repo's own Visual Studio 17 2022 generator). COMMAND_EXPAND_LISTS
-  # makes CMake treat a generator expression's result as a `;`-separated
-  # list, and an empty string splits into zero elements — cleanly dropping
-  # the argument on Debug instead of passing it through empty.
-  COMMAND_EXPAND_LISTS
-)
+# Default: CONSUMER of the core that scripts/build-core.sh already built into the
+# shared store (see native/core_prebuilt.cmake); this build does not compile Rust.
+# BARECHAT_CORE_BUILD_FROM_SOURCE=1 (environment) restores the in-tree
+# `cargo build` below, unchanged. The check runs at BUILD time (custom target),
+# so editing the Rust sources after configure fails the next build.
+#
+# Rust target of the prebuilt DLL: BARECHAT_CORE_WINDOWS_TARGET (cmake variable
+# or environment). The default x86_64-pc-windows-gnu is a PLACEHOLDER: which
+# Windows target the shared store builds is NOT DECIDED yet (the cargo comment
+# above still names the msvc toolchain). Whatever is chosen, the same triple
+# must be passed to scripts/build-core.sh.
+# Store default <repo>/../barechat-core/store matches build-core.sh; override
+# with the BARECHAT_CORE_STORE environment variable.
+if("$ENV{BARECHAT_CORE_BUILD_FROM_SOURCE}" STREQUAL "1")
+  # A custom target with no OUTPUT always re-runs on every build (there's no
+  # output file for the build system to compare timestamps against) — cargo's
+  # own incremental build cache is what actually makes repeat builds fast, the
+  # same way `cargo build` behaves when invoked directly on Linux/CI.
+  add_custom_target(barechat_core_rust ALL
+    COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
+    WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
+    COMMENT "cargo build: barechat_core (Rust Matrix backend, Windows)"
+    VERBATIM
+    # For Debug, BARECHAT_CORE_CARGO_RELEASE_FLAG evaluates to an empty string,
+    # not "no argument" — without COMMAND_EXPAND_LISTS that empty string still
+    # occupies its own command-line slot, so cargo receives a literal `""` and
+    # fails with `error: unexpected argument '' found` (hit for real against
+    # this repo's own Visual Studio 17 2022 generator). COMMAND_EXPAND_LISTS
+    # makes CMake treat a generator expression's result as a `;`-separated
+    # list, and an empty string splits into zero elements — cleanly dropping
+    # the argument on Debug instead of passing it through empty.
+    COMMAND_EXPAND_LISTS
+  )
+else()
+  if(NOT DEFINED BARECHAT_CORE_WINDOWS_TARGET)
+    if(DEFINED ENV{BARECHAT_CORE_WINDOWS_TARGET} AND NOT "$ENV{BARECHAT_CORE_WINDOWS_TARGET}" STREQUAL "")
+      set(BARECHAT_CORE_WINDOWS_TARGET "$ENV{BARECHAT_CORE_WINDOWS_TARGET}")
+    else()
+      set(BARECHAT_CORE_WINDOWS_TARGET "x86_64-pc-windows-gnu")
+    endif()
+  endif()
+  if(DEFINED ENV{BARECHAT_CORE_STORE} AND NOT "$ENV{BARECHAT_CORE_STORE}" STREQUAL "")
+    set(BARECHAT_CORE_STORE "$ENV{BARECHAT_CORE_STORE}")
+  else()
+    set(BARECHAT_CORE_STORE "${CMAKE_SOURCE_DIR}/../../barechat-core/store")
+  endif()
+  include("${CMAKE_SOURCE_DIR}/../native/core_prebuilt.cmake")
+  set(BARECHAT_CORE_PREBUILT_DIR "${CMAKE_BINARY_DIR}/barechat_core_prebuilt")
+  barechat_core_prebuilt(barechat_core_rust
+    ROOT "${CMAKE_SOURCE_DIR}/.."
+    STORE "${BARECHAT_CORE_STORE}"
+    RUST_TARGET "${BARECHAT_CORE_WINDOWS_TARGET}"
+    DEST "${BARECHAT_CORE_PREBUILT_DIR}")
+  # Plain path, not a per-config generator expression: the prebuilt DLL is the
+  # same for every configuration.
+  set(BARECHAT_CORE_DLL "${BARECHAT_CORE_PREBUILT_DIR}/barechat_core.dll")
+endif()
 add_dependencies(${BINARY_NAME} barechat_core_rust)
 # The actual copy-next-to-the-exe step is an install(FILES ...) rule further
 # down (search BARECHAT_CORE_DLL below), not an add_custom_command(TARGET

@@ -79,7 +79,29 @@
 # machine still has the build tree and the plugin download caches on disk. So a
 # check that only asks "does it run?" answers the wrong question here: it has to
 # ask "does every shared object it needs resolve INSIDE the bundle?".
+#
+# Where to build, and what is kept (scripts/build_guard.sh):
+#
+#   * Build only in the platform build tree: a checkout with a file named
+#     .barechat-build-tree in its root (create it deliberately with `touch`).
+#     Task worktrees carry sources and tests only; `build` refuses to run in
+#     one. BARECHAT_ALLOW_TASK_TREE_BUILD=1 is the explicit, loud exception.
+#   * `build` stops before compiling when the filesystem has less free space
+#     than BARECHAT_MIN_FREE_GB (default 25).
+#   * The artifact store keeps `latest` (symlink to the newest delivery) and the
+#     candidate, nothing else of this recipe's. BARECHAT_CANDIDATE names the
+#     candidate (full or short sha, may be empty). Pruning applies to
+#     BARECHAT_BUNDLE_STORE and, over BARECHAT_BUNDLE_REMOTE (host:/path, ssh
+#     command overridable with BARECHAT_SSH), to the remote side; only
+#     directories whose BASE.txt starts with the Linux provenance header go.
+#   * Pruning is by provenance header, not by directory name: a debug bundle
+#     that carries the same BASE.txt header and sits in the same store is
+#     removed by a release delivery. Keep debug bundles in a separate store
+#     (a different BARECHAT_BUNDLE_STORE).
+#   * `deliver-only <bundle-dir>` runs just the delivery step.
 set -euo pipefail
+
+. "$(dirname "${BASH_SOURCE[0]}")/../../scripts/build_guard.sh"
 
 die() { printf '%s\n' "$*" >&2; exit 1; }
 
@@ -360,17 +382,44 @@ deliver() {
     printf 'deliver: BARECHAT_BUNDLE_STORE not set -- skipping the\nartifact-store delivery (set it to deliver every build)\n' >&2
     return 0
   fi
-  local sha dest
+  local sha dest cand keep
   sha="$(git rev-parse --short HEAD)"
   dest="$store/$sha"
   mkdir -p "$dest"
   rsync -a --delete "$bundle/" "$dest/"
   write_provenance "$dest" "$bundle"
   printf 'delivered %s -> %s\n' "$bundle" "$dest"
+  # The store holds `latest` plus the candidate and nothing else of this
+  # recipe's: older bundles are removed here, not by whoever notices the disk.
+  cand="${BARECHAT_CANDIDATE:-}"
+  keep=("$sha")
+  if [ -n "$cand" ]; then
+    cand="$(git rev-parse --short "$cand" 2>/dev/null || printf '%s' "${cand:0:${#sha}}")"
+    [ "$cand" = "$sha" ] || keep+=("$cand")
+  fi
+  bg_set_latest "$store" "$sha"
+  bg_prune_store "$store" "${keep[@]}"
   local remote="${BARECHAT_BUNDLE_REMOTE:-}"
   if [ -n "$remote" ]; then
-    rsync -a --delete "$dest/" "$remote/$sha/"
+    local rhost="${remote%%:*}" rpath="${remote#*:}"
+    [ "$rhost" != "$remote" ] && [ -n "$rpath" ] \
+      || die "deliver: BARECHAT_BUNDLE_REMOTE must look like host:/path, got: $remote"
+    local -a ssh_cmd
+    read -r -a ssh_cmd <<<"${BARECHAT_SSH:-ssh}"
+    # The remote keeps the same rule. The pruning code is shipped as text over
+    # `ssh host bash -s`, not copied to the host as a file.
+    "${ssh_cmd[@]}" "$rhost" "mkdir -p -- $(printf '%q' "$rpath")"
+    rsync -a --delete -e "${ssh_cmd[*]}" "$dest/" "$remote/$sha/"
     printf 'delivered %s -> %s/%s\n' "$dest" "$remote" "$sha"
+    {
+      declare -f bg_prune_store bg_set_latest
+      printf 'export BG_BUNDLE_MARKER=%q BG_BUNDLE_HEADER=%q BG_LATEST_NAME=%q\n' \
+        "${BG_BUNDLE_MARKER:-BASE.txt}" "${BG_BUNDLE_HEADER:-$BG_LINUX_BUNDLE_HEADER}" \
+        "${BG_LATEST_NAME:-latest}"
+      printf 'set -e\nbg_set_latest %q %q\nbg_prune_store %q' "$rpath" "$sha" "$rpath"
+      printf ' %q' "${keep[@]}"
+      printf '\n'
+    } | "${ssh_cmd[@]}" "$rhost" bash -s
   fi
 }
 
@@ -433,6 +482,8 @@ case "${1:-build}" in
     else
       assert_bundle_clean "$out"
     fi
+    bg_require_build_tree "$(pwd)"
+    bg_require_free_space "$(pwd)"
     PUB_CACHE="${PUB_CACHE:?PUB_CACHE must point at ONE pub cache; see docs/LINUX-BUILD-QUIRKS.md}" \
       flutter build linux --release "$@"
     stage build/linux/x64/release "$out" "$(pwd)"
@@ -450,6 +501,11 @@ case "${1:-build}" in
     # destinations come from the environment; without the store the
     # build is still verified and the log says the delivery was skipped.
     deliver "$out"
+    ;;
+  deliver-only)
+    # Deliver an already built bundle (used by tests and for re-delivery).
+    [ "$#" -ge 2 ] || die "usage: $0 deliver-only <bundle-dir>"
+    deliver "$2"
     ;;
   *)
     # bundle-dir is the build's OWN bundle directory (default

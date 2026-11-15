@@ -23,8 +23,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _roomId = '!close-action:localhost';
 
-/// A room that loads one message and never yields a sync result, so the
-/// unencrypted notice (shown for a room with no room state) stays up.
+/// A room that loads one message and never yields a sync result. The room
+/// lookup reports is_encrypted:false, so the room is confirmed unencrypted
+/// and the notice stays up (an unreported state is unknown, not unencrypted).
 class _RoomBackend implements MatrixBackend {
   @override
   String? get userId => '@me:localhost';
@@ -34,6 +35,10 @@ class _RoomBackend implements MatrixBackend {
 
   @override
   Future<BCSyncResult?> syncPoll() async => null;
+
+  @override
+  Future<BCRoom?> getRoom(String roomId) async =>
+      BCRoom.fromJson({'id': roomId, 'is_encrypted': false});
 
   @override
   Future<BCMessagesResult> getMessages(

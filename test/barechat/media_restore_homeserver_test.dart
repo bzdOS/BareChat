@@ -21,7 +21,7 @@ String record(String userId, String homeserver, String dbPath) =>
     encodeAccountRecord(userId: userId, homeserver: homeserver, dbPath: dbPath);
 
 void main() {
-  const standHs = 'https://stand.example:REDACTED';
+  const standHs = 'https://stand.example:8448';
   const otherHs = 'https://other.example';
   const userA = '@t306_t2d:localhost';
   const userB = '@someone:other.example';

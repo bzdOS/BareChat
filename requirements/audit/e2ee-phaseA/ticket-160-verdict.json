@@ -1,0 +1,15 @@
+{
+  "requirement": "REQ-E2EE-002/017 (recovery key reset) + REQ-E2EE-008 (cross-signing)",
+  "verdict": {
+    "scenario_4_recovery_key_reset": "PASS — key rotation works correctly",
+    "scenario_5_cross_signing": "PARTIAL — keys exist but UIA retry path has a gap"
+  },
+  "evidence_file": "requirements/audit/e2ee-phaseA/ticket-160-acceptance.json",
+  "timestamp": "2026-09-09T08:26:00Z",
+  "summary": {
+    "scenario_4": "Device A enables backup (key1), B restores successfully. A resets recovery (key2). C with OLD key1 gets 'MAC check failed' — correctly rejected. D with NEW key2 restores successfully. Old key is annulled, new key works. Security behavior is correct.",
+    "scenario_5": "Cross-signing keys exist (master+self+user=true for both A and B), device is_verified=true. However, bootstrap_cross_signing_with_password (lib.rs:2666) fails with 'UIA required' even when providing password — the UIA session ID from the initial call may not propagate to the retry. This is a file:line finding: the retry path at lib.rs:2678-2691 needs investigation."
+  },
+  "security_finding": "Recovery key reset correctly annuls the old key via MAC verification on the 4S secret storage. The old key fails with 'The MAC check for the secret storage key failed'. This is the expected security behavior.",
+  "code_gap": "bootstrap_cross_signing_with_password (lib.rs:2666-2691) — UIA retry path fails to complete when the server requires UIA. The function captures the UIA session from the error response but the server still rejects the password auth. Needs investigation of the UIA session flow."
+}

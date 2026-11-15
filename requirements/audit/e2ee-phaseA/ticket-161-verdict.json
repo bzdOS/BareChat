@@ -1,0 +1,17 @@
+{
+  "requirement": "REQ-E2EE-008 (cross-signing)",
+  "verdict_change": "UIA retry path FIXED — scenario 5 now PASS",
+  "previous_verdict": "PARTIAL (UIA retry failed in REDACTED-160)",
+  "evidence_file": "requirements/audit/e2ee-phaseA/ticket-161-acceptance.json",
+  "timestamp": "2026-09-09T08:39:00Z",
+  "summary": "Fixed bootstrap_cross_signing_with_password (lib.rs:2659-2705) by adding a retry loop (up to 4 iterations) that re-runs bootstrap_cross_signing(None) on each pass to get a fresh UIA session. This mirrors register_with_uia_loop's pattern. Both A and B now successfully bootstrap cross-signing with password, cross-signing status shows master+self+user=true, device is_verified=true. Scenario 5 (cross-signing runtime) now PASS.",
+  "acceptance_criteria_met": [
+    "bootstrap_cross_signing_with_password UIA retry works (loop pattern)",
+    "A bootstraps cross-signing with password (UIA session fresh per attempt)",
+    "B bootstraps cross-signing with password",
+    "Cross-signing status: master=true, self=true, user=true for both",
+    "Device is_verified=true",
+    "cargo test: 37/37 pass",
+    "flutter analyze: no new issues"
+  ]
+}

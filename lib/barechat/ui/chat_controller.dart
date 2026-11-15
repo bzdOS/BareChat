@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart'
     show MessageQueuedException;
@@ -237,6 +238,14 @@ class ChatController extends ChangeNotifier {
   String? roomAvatar;
   String? fullyRead;
   bool isEncrypted = false;
+
+  /// Whether the room's encryption state has actually been read from the
+  /// backend. Until then [isEncrypted] is just a default, and "no data" must
+  /// not be shown as "not encrypted" (see [isConfirmedUnencrypted]).
+  bool encryptionKnown = false;
+
+  /// True only when the room is reliably known to be unencrypted.
+  bool get isConfirmedUnencrypted => encryptionKnown && !isEncrypted;
   // REQ-ROOM-010: whether the room this chat screen displays is itself a
   // space (a space has its own m.room.message-capable chat, distinct from
   // browsing its contents via BCSpaceBrowser) — lets the view render a
@@ -549,10 +558,39 @@ class ChatController extends ChangeNotifier {
   /// value actually changed, so callers can fold that into their own
   /// notifyListeners() gating instead of firing on every tick unconditionally.
   bool _applyEncryptionState(BCRoom? room) {
-    final next = room?.isEncrypted ?? false;
-    if (next == isEncrypted) return false;
+    // No room object (not loaded, or the load failed) says nothing about
+    // encryption: keep whatever is known instead of declaring "unencrypted".
+    if (room == null || !room.encryptionReported) return false;
+    // Matrix cannot switch a room's encryption off, so a room once seen
+    // encrypted stays encrypted here: a later "false" can only be a stale or
+    // incomplete reading (e.g. a partly restored local cache after a restart),
+    // and showing it would falsely tell the user the room is unprotected.
+    if (isEncrypted && !room.isEncrypted) return false;
+    final next = room.isEncrypted;
+    final wasKnown = encryptionKnown;
+    encryptionKnown = true;
+    if (next == isEncrypted) return !wasKnown;
     isEncrypted = next;
     return true;
+  }
+
+  /// The single-room lookup does not report encryption, so ask for the
+  /// room's `m.room.encryption` state directly. Only a positive answer (an
+  /// `algorithm` is set) is trusted: an empty answer cannot tell "no such
+  /// event" from "state not synced yet", so it leaves the state unknown
+  /// rather than claiming the room is unencrypted.
+  Future<void> _probeEncryptionState() async {
+    try {
+      final raw = await _backend.getStateEvent(roomId, 'm.room.encryption');
+      if (raw == null || raw.isEmpty) return;
+      final data = jsonDecode(raw);
+      if (data is Map && data['algorithm'] is String) {
+        encryptionKnown = true;
+        isEncrypted = true;
+      }
+    } catch (e) {
+      debugPrint('Encryption state probe failed: $e');
+    }
   }
 
   // ── loading ──────────────────────────────────────────────────────
@@ -564,6 +602,7 @@ class ChatController extends ChangeNotifier {
       roomAvatar = room?.avatarUrl;
       fullyRead = room?.fullyRead;
       _applyEncryptionState(room);
+      if (!encryptionKnown) await _probeEncryptionState();
       isSpace = room?.isSpace ?? false;
       pinnedEventIds = room?.pinnedEventIds ?? [];
       notifyListeners();
@@ -606,8 +645,19 @@ class ChatController extends ChangeNotifier {
     if (_backfillingFromSync || prevBatch == null || prevBatch.isEmpty) return;
     _backfillingFromSync = true;
     try {
-      nextToken = prevBatch;
-      await loadMessages();
+      // The page is merged by id and never touches [nextToken]/[hasMore]:
+      // those belong to the user's own scroll-back walk, which may already
+      // be well past this point (or still pending its first page).
+      final result = await _backend.getMessages(
+        roomId,
+        from: prevBatch,
+        limit: 30,
+      );
+      final before = events.length;
+      events = appendOlderPage(events, result.events);
+      if (events.length != before) notifyListeners();
+    } catch (e) {
+      debugPrint('Failed to backfill capped sync: $e');
     } finally {
       _backfillingFromSync = false;
     }
@@ -646,7 +696,10 @@ class ChatController extends ChangeNotifier {
       // above, which is exactly the moment that used to silently drop it.
       // Not run on a `loadMore()` older-history page: pending sends are
       // always "now", never part of older history.
-      if (isInitialLoad) unawaited(_reconcilePendingSends());
+      if (isInitialLoad) {
+        await _restoreFailedSends();
+        unawaited(_reconcilePendingSends());
+      }
       notifyListeners();
       if (events.isNotEmpty) {
         if (AppState().boolOf('sendReadReceipts')) {
@@ -966,7 +1019,13 @@ class ChatController extends ChangeNotifier {
       } else {
         eventId = await _backend.sendTextMessage(roomId, text);
       }
-      if (eventId != null) {
+      // A send that neither throws nor yields an event id has not been
+      // confirmed; leaving the bubble in `sending` for ever (the old
+      // behaviour) is a silent failure, so route it to the failure path.
+      if (eventId == null) {
+        throw StateError('send returned no event id');
+      }
+      {
         final replaced = replaceOutgoing(
           events,
           outgoing,
@@ -1009,9 +1068,73 @@ class ChatController extends ChangeNotifier {
           status: status,
         ),
       );
-      if (replaced) notifyListeners();
+      // The bubble can be gone from [events] by now (loadMessages() replaces
+      // the list wholesale while a send is in flight); a failed send must
+      // still be shown, so put it back instead of dropping it.
+      var shown = replaced;
+      if (!replaced && !events.any((x) => x.id == outgoing.id)) {
+        events.insert(
+          0,
+          BCEvent(
+            outgoing.id,
+            senderId: _backend.userId,
+            body: text,
+            messageType: 'm.text',
+            originServerTs: outgoing.originServerTs,
+            status: status,
+          ),
+        );
+        shown = true;
+      }
+      // A given-up send has no durable counterpart in the SDK queue, so keep
+      // the text on disk: it must survive reopening the room and restarting
+      // the app until the user retries or discards it.
+      if (status == BCEventStatus.error) {
+        await FailedSendStore.add(
+          _backend.userId,
+          roomId,
+          FailedSend(
+            id: outgoing.id,
+            body: text,
+            messageType: 'm.text',
+            createdAtMs: outgoing.originServerTs,
+          ),
+        );
+      }
+      if (shown) notifyListeners();
       debugPrint('Send failed: $e');
     }
+  }
+
+  /// Puts back the text sends that were given up on in an earlier session of
+  /// this room (see [FailedSendStore]) as `error` bubbles, so reopening the
+  /// room does not make an unsent message vanish. Skips ids already shown.
+  Future<void> _restoreFailedSends() async {
+    final saved = await FailedSendStore.load(_backend.userId, roomId);
+    if (saved.isEmpty) return;
+    saved.sort((a, b) => a.createdAtMs.compareTo(b.createdAtMs));
+    for (final f in saved) {
+      if (events.any((e) => e.id == f.id)) continue;
+      events.insert(
+        0,
+        BCEvent(
+          f.id,
+          senderId: _backend.userId,
+          body: f.body,
+          messageType: f.messageType,
+          originServerTs: f.createdAtMs,
+          status: BCEventStatus.error,
+        ),
+      );
+    }
+  }
+
+  /// Gives up on a failed text send: removes the bubble and its saved copy.
+  /// Not [deleteMessage]: a failed bubble's id was never a server event.
+  Future<void> discardFailedSend(BCEvent event) async {
+    events.remove(event);
+    notifyListeners();
+    await FailedSendStore.remove(_backend.userId, roomId, event.id);
   }
 
   /// REQ-CHAT-045: build the `m.mentions` field (the structured,
@@ -1452,11 +1575,17 @@ class ChatController extends ChangeNotifier {
         ...replyContent(),
       });
       final newId = await _backend.sendMessage(roomId, json);
-      if (newId != null) {
-        event.id = newId;
-        event.status = BCEventStatus.sent;
-        notifyListeners();
-      }
+      if (newId == null) throw StateError('send returned no event id');
+      event.id = newId;
+      event.status = BCEventStatus.sent;
+      await FailedSendStore.remove(_backend.userId, roomId, id);
+      notifyListeners();
+    } on MessageQueuedException {
+      // Durably queued by the SDK: it is retried (and re-discovered by
+      // _reconcilePendingSends) from there, so the local copy is redundant.
+      event.status = BCEventStatus.queued;
+      await FailedSendStore.remove(_backend.userId, roomId, id);
+      notifyListeners();
     } catch (e) {
       event.status = BCEventStatus.error;
       notifyListeners();
@@ -1967,9 +2096,31 @@ List<BCEvent> mergeIncomingEvents(
     if (knownIds.add(ev.id)) fresh.add(ev);
   }
   if (fresh.isEmpty) return current;
-  // `fresh` is oldest-first; reversing puts its newest entry first, so
-  // prepending it ahead of `current` keeps the whole list newest-first.
-  return [...fresh.reversed, ...current];
+  // `fresh` is oldest-first. Each event goes in front of everything older
+  // than it, NOT blindly at the head: a sync that was capped can deliver a
+  // tail that is OLDER than what the first `/messages` page already put in
+  // [current] (the room was joined while the sender was still typing), and
+  // prepending it would make those old messages the "newest" end of the list
+  // while the genuinely newest ones became unreachable history. Events with
+  // no usable timestamp (optimistic sends) keep the head position.
+  final out = [...current];
+  for (final ev in fresh) {
+    final ts = ev.originServerTs;
+    var at = 0;
+    if (ts > 0) {
+      final i = out.indexWhere((e) {
+        final t = e.originServerTs;
+        return t > 0 && t <= ts;
+      });
+      if (i >= 0) {
+        at = i;
+      } else if (out.any((e) => (e.originServerTs) > 0)) {
+        at = out.length;
+      }
+    }
+    out.insert(at, ev);
+  }
+  return out;
 }
 
 /// REQ-CHAT-009/019/039: appends [olderPage] — a backward `/messages` page
@@ -2005,7 +2156,12 @@ List<BCEvent> mergeIncomingEvents(
 /// which [mergeIncomingEvents] does not cover.
 List<BCEvent> appendOlderPage(List<BCEvent> current, List<BCEvent> olderPage) {
   if (olderPage.isEmpty) return current;
-  return [...current, ...olderPage];
+  // By id: a backfill and the user's own scroll-back can fetch overlapping
+  // pages, and the same message must not appear twice.
+  final known = current.map((e) => e.id).toSet();
+  final fresh = olderPage.where((e) => known.add(e.id)).toList();
+  if (fresh.isEmpty) return current;
+  return [...current, ...fresh];
 }
 
 /// REQ-CHAT-025 (issue #1691, "Fluffychat Hangs" — rapid-fire sends):

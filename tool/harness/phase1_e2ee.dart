@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /// Phase 1 E2EE evidence for the mrgd homeserver (127.0.0.1:8449), run from
-/// REDACTED. Two INDEPENDENT `barechat_core` FFI clients — own handle, own
+/// a dev machine. Two INDEPENDENT `barechat_core` FFI clients — own handle, own
 /// on-disk store, own device/keys — register fresh `bc_` accounts, build an
 /// encrypted room, and exchange messages BOTH directions, each side
 /// decrypting the other's plaintext. Two server-side proofs: the room's

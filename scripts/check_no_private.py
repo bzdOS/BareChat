@@ -98,8 +98,8 @@ FIXTURE_VALUES = (
     # check exists to catch.
     'e2ee-backup-race-pw-1!',
     'e2ee-sas-race-pw-1!',
-    # REDACTED-160's cross-signing/recovery-reset acceptance example
-    # (native/barechat_core/examples/REDACTED_160.rs) and the Phase A two-process
+    # ticket-160's cross-signing/recovery-reset acceptance example
+    # (native/barechat_core/examples/ticket_160.rs) and the Phase A two-process
     # harness (tool/harness/phase1_e2ee.dart). Same disposable homeserver and
     # same throwaway accounts as the entries above; both files were committed in
     # 8b4203c33 precisely so those results stop being reproducible on one

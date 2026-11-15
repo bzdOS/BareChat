@@ -70,7 +70,7 @@ void main() {
           '${DateTime.now().microsecondsSinceEpoch}_$user.json',
         )..writeAsStringSync(
           jsonEncode(<String, String>{
-            'homeserver': 'http://203.0.113.7:REDACTED',
+            'homeserver': 'http://203.0.113.7:8448',
             'user': user,
             'password': password,
           }),
@@ -96,7 +96,7 @@ void main() {
     };
 
     final backend = MockMatrixBackend();
-    backend.fakeLogin('auto-desktop', 'http://203.0.113.7:REDACTED');
+    backend.fakeLogin('auto-desktop', 'http://203.0.113.7:8448');
     when(() => backend.login(any(), any(), any())).thenAnswer((_) async {});
     when(
       () => backend.syncStart(since: any(named: 'since')),
@@ -108,7 +108,7 @@ void main() {
     expect(signedIn, isTrue);
     verify(
       () => backend.login(
-        'http://203.0.113.7:REDACTED',
+        'http://203.0.113.7:8448',
         'auto-desktop',
         'not-a-credential',
       ),
@@ -132,7 +132,7 @@ void main() {
     expect(signedIn, isTrue);
     verify(
       () =>
-          backend.login('http://203.0.113.7:REDACTED', 'auto', 'not-a-credential'),
+          backend.login('http://203.0.113.7:8448', 'auto', 'not-a-credential'),
     ).called(1);
     // The account registry is a singleton that lives for this whole
     // file's process, so the assertion is on membership, not count:
@@ -140,7 +140,7 @@ void main() {
     // restores it instead of showing the login screen.
     expect(
       AccountManager().accounts.any(
-        (a) => a.homeserver == 'http://203.0.113.7:REDACTED',
+        (a) => a.homeserver == 'http://203.0.113.7:8448',
       ),
       isTrue,
     );
@@ -176,7 +176,7 @@ void main() {
             '${Directory.systemTemp.path}/bc_test_login_'
             '${DateTime.now().microsecondsSinceEpoch}_bad.json',
           )..writeAsStringSync(
-            '{"homeserver": "http://203.0.113.7:REDACTED", '
+            '{"homeserver": "http://203.0.113.7:8448", '
             '"user": "auto"',
           ); // truncated: no closing brace, no password
       addTearDown(badFile.deleteSync);

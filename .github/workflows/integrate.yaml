@@ -62,6 +62,9 @@ jobs:
   build_debug_apk:
     needs: [ code_tests ]
     runs-on: ubuntu-latest
+    env:
+      # CI has no shared core store; build the Rust core from source.
+      BARECHAT_CORE_BUILD_FROM_SOURCE: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/free_up_space
@@ -98,6 +101,9 @@ jobs:
       matrix:
         arch: [ x64, arm64 ]
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest'}}
+    env:
+      # CI has no shared core store; build the Rust core from source.
+      BARECHAT_CORE_BUILD_FROM_SOURCE: "1"
     steps:
       - uses: actions/checkout@v7
       - name: Install dependencies
@@ -119,6 +125,9 @@ jobs:
   build_debug_ios:
     needs: [ code_tests ]
     runs-on: macos-15
+    env:
+      # CI has no shared core store; build the Rust core from source.
+      BARECHAT_CORE_BUILD_FROM_SOURCE: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -164,6 +173,8 @@ jobs:
       matrix:
         api-level: [34]
     env:
+      # CI has no shared core store; build the Rust core from source.
+      BARECHAT_CORE_BUILD_FROM_SOURCE: "1"
       ANDROID_USER_HOME: /home/runner/.android
       ANDROID_EMULATOR_HOME: /home/runner/.android
       ANDROID_AVD_HOME: /home/runner/.android/avd

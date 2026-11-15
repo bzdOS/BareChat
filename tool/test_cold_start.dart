@@ -18,7 +18,7 @@ void main() async {
   void fp(Pointer<Utf8> p) { if (p != nullptr) malloc.free(p); }
 
   final hs = 'http://127.0.0.1:8449'.toNativeUtf8(allocator: malloc);
-  final user = 'bc_REDACTED_bob_0901'.toNativeUtf8(allocator: malloc);
+  final user = 'bc_sandbox_bob_0901'.toNativeUtf8(allocator: malloc);
   final pw = 'pw-123456'.toNativeUtf8(allocator: malloc);
 
   // Phase 1: Login, send messages, get store state
@@ -70,7 +70,7 @@ void main() async {
   print('\n=== Phase 2: Cold start (restart with same store) ===');
   final storePath2 = '${dir.path}/store'.toNativeUtf8(allocator: malloc);
   final hs2 = 'http://127.0.0.1:8449'.toNativeUtf8(allocator: malloc);
-  final user2 = 'bc_REDACTED_bob_0901'.toNativeUtf8(allocator: malloc);
+  final user2 = 'bc_sandbox_bob_0901'.toNativeUtf8(allocator: malloc);
   final pw2 = 'pw-123456'.toNativeUtf8(allocator: malloc);
   final h2 = initFn(storePath2, nullptr);
   

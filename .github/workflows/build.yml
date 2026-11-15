@@ -50,6 +50,9 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
+    env:
+      # See release.yaml: CI has no shared core store, so the core is built from source.
+      BARECHAT_CORE_BUILD_FROM_SOURCE: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

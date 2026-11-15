@@ -66,7 +66,7 @@ RUN if dpkg -l | grep -qiE '^ii\s+(systemd|systemd-sysv|systemd-.*)\s'; then ech
     && echo "Confirmed: no systemd init package, no systemctl, no /run/systemd/system in this image (libsystemd0 client library, if present, is a separate, non-init-system thing -- see this RUN step's comment)." \
     && dpkg -l | grep -i systemd || echo "(no systemd-named packages at all)"
 
-WORKDIR /opt/REDACTED-test
+WORKDIR /usr/local/share/bc-linux-test
 COPY bundle/ ./bundle/
 # lib/barechat/backend/rust_sdk_backend.dart's _tryLoadLibrary() tries, in
 # order: a bare 'libbarechat_core.so' (resolved via the dynamic linker's

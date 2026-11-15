@@ -63,19 +63,40 @@ reject windows/runner/Runner.rc \
   'a #else arm defines a version literal; it must be an #error instead' \
   '^[[:space:]]*#define[[:space:]]+VERSION_AS_(NUMBER|STRING)[[:space:]]+[0-9]'
 
-for macro in FLUTTER_BUILD_NUMBER FLUTTER_BUILD_NAME; do
+# The conditions are the ones Flutter's own Windows template uses, because those
+# are the macros `flutter build windows` really hands to rc.exe: the four
+# FLUTTER_VERSION_* parts and FLUTTER_VERSION. FLUTTER_BUILD_NUMBER/NAME are
+# Xcode-only and never reach rc.exe, so an arm guarded by them is always the
+# #error arm. Each guard is looked up as a literal `#if defined(<macro>)`, and
+# the number guard must name all four parts, or it could pass with one missing.
+rc=windows/runner/Runner.rc
+for macro in FLUTTER_VERSION_MAJOR FLUTTER_VERSION; do
+  guard="$(grep -m1 -F "#if defined($macro)" "$rc" 2>/dev/null | tr -d '\r' || true)"
+  if [ -z "$guard" ]; then
+    note "FAIL $rc: no '#if defined($macro)' guard found"
+    fail=1
+    continue
+  fi
+  if [ "$macro" = FLUTTER_VERSION_MAJOR ]; then
+    for part in FLUTTER_VERSION_MINOR FLUTTER_VERSION_PATCH FLUTTER_VERSION_BUILD; do
+      case "$guard" in
+        *"defined($part)"*) ;;
+        *) note "FAIL $rc: the VERSION_AS_NUMBER guard does not test defined($part)"; fail=1 ;;
+      esac
+    done
+  fi
   # The whole #else arm, not its first line: an explanation belongs there and a
   # check that only reads one line would report the comment as the verdict.
   arm="$(awk -v m="$macro" '
-    $0 ~ "#ifdef "m {inarm=1; next}
+    index($0, "#if defined("m")") == 1 {inarm=1; next}
     inarm && /#else/ {else_=1; next}
     inarm && /#endif/ {exit}
     inarm && else_ {print}
-  ' windows/runner/Runner.rc 2>/dev/null | tr -d '\r' || true)"
+  ' "$rc" 2>/dev/null | tr -d '\r' || true)"
   case "$arm" in
     *'#error'*) ;;
     *)
-      note "FAIL windows/runner/Runner.rc: the #else arm of #ifdef $macro does not #error"
+      note "FAIL $rc: the #else arm of '#if defined($macro)' does not #error"
       note "  found: $(printf '%s' "${arm:-<nothing>}" | head -1)"
       fail=1
       ;;

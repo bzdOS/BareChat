@@ -28,7 +28,7 @@ void main() async {
   print('=== RESTORE TEST ===');
   final d = Directory('/tmp/bc_restore_only'); if (d.existsSync()) d.deleteSync(recursive: true); d.createSync(recursive: true);
   final h = initFn('${d.path}/s'.toNativeUtf8(allocator: malloc), nullptr);
-  final u = 'bc_dev_alice_REDACTED'.toNativeUtf8(allocator: malloc);
+  final u = 'bc_dev_alice_sandbox'.toNativeUtf8(allocator: malloc);
   final p = 'pw-123456'.toNativeUtf8(allocator: malloc);
   loginFn(h, hs, u, p); malloc.free(u); malloc.free(p);
   for (var i = 0; i < 100; i++) { final pp = authPollFn(h); final s = ps(pp); fp(pp); if (s != '{}' && !s.contains('error')) break; await Future.delayed(Duration(milliseconds: 100)); }

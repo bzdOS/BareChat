@@ -535,6 +535,9 @@ class _BCInputBarState extends State<BCInputBar> {
   /// very same menu the visible button opens.
   final _formatMenuKey = GlobalKey<PopupMenuButtonState<_FmtAction>>();
 
+  /// Same idea for the emoji/stickers menu, so its semantics node opens it.
+  final _emojiMenuKey = GlobalKey<PopupMenuButtonState<bool>>();
+
   void _wrapSelection(String left, String right) {
     final ctrl = widget.controller;
     final text = ctrl.text;
@@ -690,14 +693,76 @@ class _BCInputBarState extends State<BCInputBar> {
                                 l10n?.chatInputEmojiStickersTooltip ??
                                 'Emoji and stickers',
                             excludeSemantics: true,
-                            onTap: widget.onEmoji,
+                            onTap: widget.onSticker == null
+                                ? widget.onEmoji
+                                : () => _emojiMenuKey.currentState
+                                      ?.showButtonMenu(),
                             child: SizedBox(
                               width: 48,
                               height: 48,
-                              child: IconButton(
-                                icon: const Icon(Icons.emoji_emotions_outlined),
-                                onPressed: widget.onEmoji,
-                              ),
+                              // 9c09f7de dropped the dedicated sticker button
+                              // and left stickers with no way in. The button
+                              // is already named "Emoji and stickers", so it
+                              // now offers both as a two-entry menu instead
+                              // of growing the row back. Without an
+                              // onSticker it stays a plain emoji button.
+                              child: widget.onSticker == null
+                                  ? IconButton(
+                                      icon: const Icon(
+                                        Icons.emoji_emotions_outlined,
+                                      ),
+                                      onPressed: widget.onEmoji,
+                                    )
+                                  : PopupMenuButton<bool>(
+                                      key: _emojiMenuKey,
+                                      tooltip:
+                                          l10n?.chatInputEmojiStickersTooltip ??
+                                          'Emoji and stickers',
+                                      icon: const Icon(
+                                        Icons.emoji_emotions_outlined,
+                                      ),
+                                      onSelected: (sticker) => sticker
+                                          ? widget.onSticker?.call()
+                                          : widget.onEmoji?.call(),
+                                      itemBuilder: (context) => [
+                                        PopupMenuItem(
+                                          key: const ValueKey(
+                                            'chat_composer_emoji_entry',
+                                          ),
+                                          value: false,
+                                          enabled: widget.onEmoji != null,
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.emoji_emotions_outlined,
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Text(l10n?.emojis ?? 'Emojis'),
+                                            ],
+                                          ),
+                                        ),
+                                        PopupMenuItem(
+                                          key: const ValueKey(
+                                            'chat_composer_sticker_entry',
+                                          ),
+                                          value: true,
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.sticky_note_2_outlined,
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 12),
+                                              Text(
+                                                l10n?.chatInputStickersTooltip ??
+                                                    'Stickers',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -919,7 +984,12 @@ class _BCInputBarState extends State<BCInputBar> {
                                                     ContextMenuController.removeAny();
                                                     widget.onPasteImage!();
                                                   },
-                                                  label: 'Paste image',
+                                                  label:
+                                                      Localizations.of<L10n>(
+                                                        menuContext,
+                                                        L10n,
+                                                      )?.chatInputPasteImageTooltip ??
+                                                      'Paste image',
                                                 ),
                                               );
                                         return AdaptiveTextSelectionToolbar.buttonItems(
@@ -967,9 +1037,9 @@ class _BCInputBarState extends State<BCInputBar> {
                                 ? (l10n?.chatInputStopRecordingTooltip ??
                                       'Stop recording')
                                 : (widget.onScheduleSend != null
-                                    ? (l10n?.chatInputScheduleSendTooltip ??
-                                          'Send later')
-                                    : (l10n?.send ?? 'Send')),
+                                      ? (l10n?.chatInputScheduleSendTooltip ??
+                                            'Send later')
+                                      : (l10n?.send ?? 'Send')),
                             excludeSemantics: true,
                             // REQ-PLAT-058: same onPressed condition as the IconButton below.
                             onTap:
@@ -988,26 +1058,30 @@ class _BCInputBarState extends State<BCInputBar> {
                                 icon: Icon(
                                   widget.isRecording
                                       ? Icons.mic
-                                      : (widget.controller.text.trim().isEmpty &&
-                                              widget.onVoice != null
-                                          ? Icons.mic
-                                          : Icons.send),
+                                      : (widget.controller.text
+                                                    .trim()
+                                                    .isEmpty &&
+                                                widget.onVoice != null
+                                            ? Icons.mic
+                                            : Icons.send),
                                 ),
                                 color: widget.isRecording
                                     ? Colors.red
                                     : Theme.of(context).colorScheme.primary,
                                 // A staged clipboard image (REQ-MEDIA-014/015/033) is enough to
                                 // send on its own, even with no typed text.
-                                onPressed:
-                                    widget.isRecording
-                                        ? widget.onVoice
-                                        : (widget.controller.text.trim().isEmpty &&
-                                                  widget.onVoice != null
-                                              ? widget.onVoice
-                                              : ((widget.controller.text.trim().isEmpty &&
-                                                      !widget.hasPendingAttachment)
-                                                  ? null
-                                                  : widget.onSend)),
+                                onPressed: widget.isRecording
+                                    ? widget.onVoice
+                                    : (widget.controller.text.trim().isEmpty &&
+                                              widget.onVoice != null
+                                          ? widget.onVoice
+                                          : ((widget.controller.text
+                                                        .trim()
+                                                        .isEmpty &&
+                                                    !widget
+                                                        .hasPendingAttachment)
+                                                ? null
+                                                : widget.onSend)),
                               ),
                             ),
                           ),
