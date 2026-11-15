@@ -143,6 +143,13 @@ jobs:
       - run: flutter config --enable-windows-desktop
       - run: flutter pub get
       - run: flutter build windows --release
+      - name: Bundle the VC++ runtime
+        # Without vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll and
+        # msvcp140_1.dll next to the exe the bundle does not start on a Windows
+        # without the Redistributable. The same script build.ps1 uses, so the
+        # file list and its source are decided in one place; it fails when any
+        # of the four is missing instead of shipping a bundle that cannot start.
+        run: ./tool/windows/copy-vc-runtime.ps1 -DestDir build\windows\x64\runner\Release
       - name: Determine version
         id: ver
         run: |
@@ -152,9 +159,10 @@ jobs:
       - name: Create zip archive
         # Mirrors what build_linux does with tar.gz -- a plain, relocatable
         # copy of the release bundle directory, no installer required to run.
-        run: |
-          Compress-Archive -Path build\windows\x64\runner\Release\* `
-                            -DestinationPath "barechat-windows-x64-${{ steps.ver.outputs.version }}.zip"
+        # package.ps1 rather than Compress-Archive: one packaging path for CI and
+        # the guest, entry names with forward slashes regardless of PowerShell
+        # version, and a read-back check that the four runtime DLLs are inside.
+        run: ./tool/windows/package.ps1 -Version ${{ steps.ver.outputs.version }} -OutDir .
       - name: Upload zip to release
         uses: actions/upload-release-asset@v1
         env:

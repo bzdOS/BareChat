@@ -301,5 +301,50 @@ class CiEnv(unittest.TestCase):
             self.assertIn(known, names)
 
 
+def step_order(steps):
+    """Indexes of the three steps that matter in a Windows release job: the
+    Flutter build, the VC++ runtime copy, the packaging. None when absent."""
+    def find(pattern):
+        for i, step in enumerate(steps):
+            if re.search(pattern, step.get("run", "") or ""):
+                return i
+        return None
+    return (find(r"flutter\s+build\s+windows"),
+            find(r"copy-vc-runtime\.ps1"),
+            find(r"package\.ps1|Compress-Archive"))
+
+
+def runtime_copied_between(steps):
+    build, copy, package = step_order(steps)
+    return None not in (build, copy, package) and build < copy < package
+
+
+class WindowsRuntimeBundle(unittest.TestCase):
+    """The Windows zip must carry the VC++ runtime: the copy has to sit after
+    `flutter build windows` (it needs the Release directory) and before the
+    packaging step (or the zip is made without it). Text-level, like CiEnv."""
+
+    def steps(self):
+        doc = yaml.safe_load((REPO / ".github/workflows/release.yaml").read_text())
+        return doc["jobs"]["build_windows"]["steps"]
+
+    def test_copy_step_between_build_and_packaging(self):
+        self.assertTrue(runtime_copied_between(self.steps()))
+
+    def test_detector_rejects_wrong_orders(self):
+        # falsify the check itself, both ways it can be wrong
+        steps = self.steps()
+        build, copy, package = step_order(steps)
+        swapped = list(steps)
+        swapped[copy], swapped[package] = swapped[package], swapped[copy]
+        self.assertFalse(runtime_copied_between(swapped))
+        without = [s for i, s in enumerate(steps) if i != copy]
+        self.assertFalse(runtime_copied_between(without))
+
+    def test_build_recipe_copies_runtime_for_release_only(self):
+        text = (REPO / "tool/windows/build.ps1").read_text()
+        self.assertRegex(text, r'if \(\$Configuration -eq "Release"\) \{\s+\$copyRuntime = .*copy-vc-runtime\.ps1')
+
+
 if __name__ == "__main__":
     unittest.main()
