@@ -274,7 +274,7 @@ void main() {
         await tester.pumpWidget(chatList());
         await tester.pumpAndSettle();
 
-        final button = find.bySemanticsLabel('Room options');
+        final button = find.bySemanticsLabel('More');
         expect(
           button,
           findsOneWidget,
@@ -514,9 +514,9 @@ void main() {
           // NAMED but inert -- worse than tooltip-only. Pinned as open.
           final roomOptions = allNodes(root)
               .where(
-                (n) => (n.getSemanticsData().tooltip ?? '').contains(
-                  'Room options',
-                ),
+                // Labelled "More" since 075ae954: this menu opens global
+                // navigation/create actions, not room settings.
+                (n) => (n.getSemanticsData().tooltip ?? '').contains('More'),
               )
               .toList();
           expect(roomOptions, isNotEmpty);

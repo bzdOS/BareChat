@@ -286,11 +286,15 @@ void main() {
       );
       final dbPath = '${tmp.path}/barechat.db';
       await BareChatBackend().init(dbPath: dbPath);
+      // init() with no saved session deliberately builds no client (47fcd6e6),
+      // so no sqlite_store exists yet. A signed-in account's store IS this
+      // directory shape; create it ourselves so the property under test — the
+      // current db path being a directory — holds again.
+      Directory(dbPath).createSync(recursive: true);
       expect(
         FileSystemEntity.isDirectorySync(dbPath),
         isTrue,
-        reason:
-            'sanity check: sqlite_store should have created $dbPath as a directory',
+        reason: 'sanity check: $dbPath must be a directory for this case',
       );
 
       await expectLater(

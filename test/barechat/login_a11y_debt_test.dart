@@ -218,59 +218,39 @@ void main() {
     semantics.dispose();
   });
 
-  // The quick-server list is collapsed by default so the login form fits a
-  // phone screen; tests that measure what is INSIDE it open it first.
-  Future<void> openQuickServers(WidgetTester tester) async {
-    final trigger = find.widgetWithText(TextButton, 'Quick servers');
-    expect(trigger, findsOneWidget);
-    await tester.ensureVisible(trigger);
-    await tester.pumpAndSettle();
-    await tester.tap(trigger);
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('quick-server rows meet the 48dp tap target', (tester) async {
+  // The quick-server list (and its "Quick servers" disclosure) was removed
+  // from the login screen by 62ba424e / ff5ed894, so the old "rows meet 48dp"
+  // measurement has nothing left to measure. What stays worth pinning is that
+  // no sub-48dp stand-in crept back: neither the disclosure nor any row exists.
+  testWidgets('removed quick-server list stays gone', (tester) async {
     await pumpLogin(tester);
-    await openQuickServers(tester);
-    // login-chips: the quick servers are full-width 48dp InkWell rows now
-    // (previously ActionChips), so this locks the measured minimum on each
-    // row's own InkWell rather than a particular widget type.
-    const servers = [
-      'matrix-client.matrix.org',
+    expect(find.text('Quick servers'), findsNothing);
+    for (final server in const [
       'matrix.org',
       'envs.net',
       'mozilla.org',
       'one.ems.host',
-    ];
-    var checked = 0;
-    for (final server in servers) {
-      final label = find.text(server);
-      if (label.evaluate().isEmpty) {
-        continue; // built lazily below the fold at this surface size
-      }
-      final row = find.ancestor(of: label, matching: find.byType(InkWell));
-      expect(row, findsWidgets, reason: server);
-      expect(
-        tester.getSize(row.first).height,
-        greaterThanOrEqualTo(48),
-        reason: server,
-      );
-      checked += 1;
+    ]) {
+      // The homeserver field's own example hint is the text "matrix.org"
+      // (loginHomeserverExampleHint); it is a hint inside the field's
+      // InputDecorator, not a quick-server row, so it is not what this pins.
+      final outsideFields = find
+          .text(server)
+          .evaluate()
+          .where(
+            (e) => e.findAncestorWidgetOfExactType<InputDecorator>() == null,
+          );
+      expect(outsideFields, isEmpty, reason: server);
     }
-    expect(checked, greaterThanOrEqualTo(1));
   });
 
   testWidgets('login screen TextButtons meet the 48dp tap target', (
     tester,
   ) async {
     await pumpLogin(tester);
-    await openQuickServers(tester);
-    const labelled = [
-      'Use a custom homeserver list',
-      "What's a homeserver?",
-      'Forgot password?',
-      'No account? Register',
-    ];
+    // 'Use a custom homeserver list' and "What's a homeserver?" went with the
+    // homeserver-list block (ff5ed894); the two below are what remains.
+    const labelled = ['Forgot password?', 'No account? Register'];
     for (final label in labelled) {
       final button = find.ancestor(
         of: find.text(label),
@@ -343,12 +323,13 @@ void main() {
     for (final line in removed) {
       expect(find.text(line), findsNothing, reason: line);
     }
-    // The one line the earlier copy pass kept still renders once. The three it
-    // used to keep alongside it (the Caps Lock warning, the session-token note
-    // and the stay-signed-in note) were dropped by the later "one explanatory
-    // line per screen" trim, so they are asserted gone with the rest.
-    expect(find.text('Your homeserver verifies your login.'), findsOneWidget);
+    // The one line the earlier copy pass kept (the homeserver-verifies
+    // subtitle, dropped by 62ba424e) and the three it kept alongside it (the
+    // Caps Lock warning, the session-token note and the stay-signed-in note)
+    // were removed by the later "one explanatory line per screen" trim, so
+    // they are asserted gone with the rest.
     for (final line in const [
+      'Your homeserver verifies your login.',
       'Check that Caps Lock is off before signing in.',
       'Signing in stores a session token on this device.',
       'Stay signed in keeps your session so you don\'t re-login.',
@@ -411,7 +392,6 @@ void main() {
     tester,
   ) async {
     await pumpLogin(tester);
-    await openQuickServers(tester);
     await tester.ensureVisible(find.text('Advanced sign-in options'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Advanced sign-in options'));
@@ -422,5 +402,4 @@ void main() {
     expect(button, findsOneWidget);
     expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
   });
-
 }

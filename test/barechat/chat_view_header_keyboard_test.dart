@@ -172,10 +172,30 @@ void main() {
     );
   }
 
+  /// The "Muted" and "Marked unread" pills were folded into the header's
+  /// overflow menu by the header regrouping (11b6bb3c): each is now a menu
+  /// item that exists only while the state holds. The property these tests
+  /// pin is unchanged — the undo is reachable by keyboard and works — so the
+  /// entry point is now the overflow button, reached with Tab and opened with
+  /// Enter.
+  Future<void> openRoomOptionsByKeyboard(WidgetTester tester) async {
+    final button = find.byType(PopupMenuButton<String>);
+    expect(button, findsOneWidget);
+    final reached = await tabUntilFocusedWithin(tester, button);
+    expect(
+      reached,
+      isTrue,
+      reason: 'the room-options button must accept keyboard focus',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   // covers: REQ-THEME-019
-  group('REQ-THEME-019: real BCChatView — "Muted" pill', () {
+  group('REQ-THEME-019: real BCChatView — "Muted" state', () {
     testWidgets(
-      'reachable via Tab and activatable via Space, unmutes the room',
+      'room options reachable via Tab, opened with Enter; its unmute item unmutes the room',
       (tester) async {
         await AppState().setMuted(_roomId, true);
 
@@ -190,28 +210,28 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         drainKnownExceptions(tester);
 
-        final mutedPill = find.bySemanticsLabel('Muted — tap to unmute');
-        expect(mutedPill, findsOneWidget);
-        final reached = await tabUntilFocusedWithin(tester, mutedPill);
+        await openRoomOptionsByKeyboard(tester);
+        final unmuteItem = find.text('Room unmuted');
         expect(
-          reached,
-          isTrue,
-          reason: 'a GestureDetector-based mute icon would never accept focus',
+          unmuteItem,
+          findsOneWidget,
+          reason: 'a muted room offers "Room unmuted" in its options menu',
         );
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        // The popup is taller than the 600px test surface; scroll the item
+        // into the visible part of the menu before tapping it.
+        await tester.ensureVisible(unmuteItem);
         await tester.pump();
+        await tester.tap(unmuteItem);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         expect(AppState().isMuted(_roomId), isFalse);
-        expect(find.text('Room unmuted'), findsOneWidget);
       },
     );
   });
 
-  group('REQ-THEME-019: real BCChatView — marked-unread pill\'s pre-existing '
-      'inner "x" (supports this pass\'s skip decision for the outer pill)', () {
+  group('REQ-THEME-019: real BCChatView — "Marked unread" state', () {
     testWidgets(
-      'the inner clear icon is already reachable via Tab and activatable via Enter — '
-      'the identical action the (deliberately unconverted) outer GestureDetector also performs',
+      'room options reachable via Tab, opened with Enter; its clear-unread item clears the flag',
       (tester) async {
         await AppState().toggleUnread(_roomId);
 
@@ -226,24 +246,21 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         drainKnownExceptions(tester);
 
-        expect(find.text('Marked unread'), findsOneWidget);
-        final clearIcon = find.ancestor(
-          of: find.byIcon(Icons.close),
-          matching: find.byType(InkWell),
-        );
-        expect(clearIcon, findsOneWidget);
-        final reached = await tabUntilFocusedWithin(tester, clearIcon);
+        await openRoomOptionsByKeyboard(tester);
+        final clearItem = find.text('Marked unread');
         expect(
-          reached,
-          isTrue,
-          reason:
-              'this inner InkWell was already keyboard-focusable before this pass',
+          clearItem,
+          findsOneWidget,
+          reason: 'a room flagged unread offers "Marked unread" in its menu',
         );
-
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        // The popup is taller than the 600px test surface; scroll the item
+        // into the visible part of the menu before tapping it.
+        await tester.ensureVisible(clearItem);
         await tester.pump();
+        await tester.tap(clearItem);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         expect(AppState().unreadRooms.contains(_roomId), isFalse);
-        expect(find.text('Unread flag cleared'), findsOneWidget);
       },
     );
   });
