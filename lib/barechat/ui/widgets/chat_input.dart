@@ -1192,10 +1192,15 @@ class _BCInputBarState extends State<BCInputBar> {
                       size: 18,
                     ),
                     const SizedBox(width: 12),
-                    Text(
-                      widget.selfDestructTimer == null
-                          ? 'Self-destruct (off)'
-                          : 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}',
+                    // Flexible: the label grows with the armed duration and
+                    // must ellipsize inside the menu's width, not overflow it.
+                    Flexible(
+                      child: Text(
+                        widget.selfDestructTimer == null
+                            ? 'Self-destruct (off)'
+                            : 'Self-destruct: ${selfDestructDurationLabel(widget.selfDestructTimer!)}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),

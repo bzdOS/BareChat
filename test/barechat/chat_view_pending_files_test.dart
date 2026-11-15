@@ -12,6 +12,7 @@
 import 'dart:typed_data';
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -67,6 +68,7 @@ class _NoopRecordPlatform extends RecordPlatform {
 }
 
 void main() {
+  tearDown(() => LinuxFilePickerWithParent.debugPickerOverride = null);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await BareChatBackend().init();
@@ -134,7 +136,7 @@ void main() {
           ),
         ]),
       );
-      FilePicker.platform = fakePicker;
+      _PickerSeam.current = fakePicker;
     });
 
     testWidgets('stages the picked file instead of sending it immediately, '
@@ -205,7 +207,7 @@ void main() {
   group('BCChatView multi-image attach (REQ-MEDIA-042)', () {
     testWidgets('a batch of 2+ files staged together are each listed with '
         'their own name/size', (tester) async {
-      FilePicker.platform = _FakeFilePicker(
+      _PickerSeam.current = _FakeFilePicker(
         FilePickerResult([
           PlatformFile(
             name: 'invoice.pdf',
@@ -232,7 +234,7 @@ void main() {
 
     testWidgets('a second pick appends to the already-staged batch instead of '
         'replacing it', (tester) async {
-      FilePicker.platform = _FakeFilePicker(
+      _PickerSeam.current = _FakeFilePicker(
         FilePickerResult([
           PlatformFile(
             name: 'first.pdf',
@@ -248,7 +250,7 @@ void main() {
         hasLength(1),
       );
 
-      FilePicker.platform = _FakeFilePicker(
+      _PickerSeam.current = _FakeFilePicker(
         FilePickerResult([
           PlatformFile(
             name: 'second.pdf',
@@ -265,4 +267,13 @@ void main() {
       expect(bar.files.map((f) => f.filename), ['first.pdf', 'second.pdf']);
     });
   });
+}
+
+/// The app picks files through the Linux portal wrapper on Linux and
+/// FilePicker.platform elsewhere; install the fake at both seams.
+class _PickerSeam {
+  static set current(FilePicker p) {
+    FilePicker.platform = p;
+    LinuxFilePickerWithParent.debugPickerOverride = p;
+  }
 }
