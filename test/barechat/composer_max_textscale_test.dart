@@ -148,7 +148,10 @@ void main() {
         // TextField and hint labels — capped-height + scrollable composer
         // means "reachable", not necessarily "on the first unscrolled
         // screenful" at the most extreme end of this range.
-        final sendFinder = find.byIcon(Icons.send);
+        // With an empty field and a voice callback wired, the send control
+        // shows a mic (the same button turns into Send once text is typed),
+        // so it is found by its key rather than by the Send icon.
+        final sendFinder = find.byKey(const ValueKey('chat_send_button'));
         expect(sendFinder, findsOneWidget);
         await tester.ensureVisible(sendFinder);
         await tester.pump();
@@ -168,9 +171,12 @@ void main() {
         await tester.enterText(fieldFinder, 'hello');
         await tester.pump();
         expect(tester.takeException(), isNull);
-        final sendButton = tester.widget<IconButton>(
-          find.ancestor(of: sendFinder, matching: find.byType(IconButton)),
+        expect(
+          find.descendant(of: sendFinder, matching: find.byIcon(Icons.send)),
+          findsOneWidget,
+          reason: 'with text in the field the control must be Send, not mic',
         );
+        final sendButton = tester.widget<IconButton>(sendFinder);
         expect(
           sendButton.onPressed,
           isNotNull,

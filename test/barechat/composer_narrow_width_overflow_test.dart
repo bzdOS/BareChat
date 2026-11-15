@@ -84,13 +84,27 @@ void main() {
       // The remedy is scrollability: with all 8 fixed-48dp buttons off-screen
       // in a 360dp viewport, the ones not visible must still be reachable —
       // i.e. present in the tree and hittable after scrolling, never dropped.
-      expect(find.byIcon(Icons.send), findsOneWidget);
+      // The single-row composer (9c09f7de) no longer carries a dedicated
+      // Send-later, Paste-image or Self-destruct button: Send later is the
+      // send button's own tooltip, Paste image lives in the field's context
+      // menu and Self-destruct in the Formatting menu. The send control shows
+      // a mic while the field is empty and a voice callback is wired.
+      expect(find.byKey(const ValueKey('chat_send_button')), findsOneWidget);
+      expect(find.byIcon(Icons.mic), findsOneWidget);
       expect(find.byIcon(Icons.emoji_emotions_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.schedule_send_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.tooltip == 'Send later',
+        ),
+        findsOneWidget,
+        reason: 'Send later must stay reachable as the send button tooltip',
+      );
 
+      // The leading cluster (emoji, attach, Formatting) is what scrolls at
+      // this width; its last control must be reachable by scrolling.
       await tester.scrollUntilVisible(
-        find.byIcon(Icons.content_paste),
+        find.byIcon(Icons.text_fields),
         200,
         // The bar carries TWO horizontal Scrollables — the main-row cluster
         // AND the always-present quick-reactions row below it — and the main
@@ -101,7 +115,15 @@ void main() {
             )
             .first,
       );
-      expect(find.byIcon(Icons.content_paste), findsOneWidget);
+      expect(find.byIcon(Icons.text_fields), findsOneWidget);
+
+      // The self-destruct timer is the last entry of the Formatting menu.
+      await tester.tap(find.byIcon(Icons.text_fields));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.timer_outlined), findsOneWidget);
+      expect(find.text('Self-destruct (off)'), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
 
       // The text field must keep a usable share (the 2:1 flex split), not
       // the pre-fix squeeze-to-nothing.
@@ -132,14 +154,14 @@ void main() {
       // quick-reactions row's own horizontal Scrollable always exists, so
       // the branch is distinguished by position, not by scrollable count.
       expect(
-        tester.getRect(find.byIcon(Icons.content_paste)).right,
+        tester.getRect(find.byIcon(Icons.text_fields)).right,
         lessThan(900),
       );
       expect(
-        tester.getRect(find.byIcon(Icons.schedule_send_outlined)).right,
+        tester.getRect(find.byKey(const ValueKey('chat_send_button'))).right,
         lessThan(900),
       );
-      expect(find.byIcon(Icons.content_paste), findsOneWidget);
+      expect(find.byIcon(Icons.text_fields), findsOneWidget);
     },
   );
 }

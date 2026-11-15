@@ -127,7 +127,7 @@ void main() {
   });
 
   Future<void> tapCameraTile(WidgetTester tester) async {
-    final attach = find.byTooltip('Attach a file');
+    final attach = find.byKey(const ValueKey('chat_composer_attach_file'));
     expect(attach, findsOneWidget);
     await tester.tap(attach);
     await tester.pump(const Duration(milliseconds: 300));

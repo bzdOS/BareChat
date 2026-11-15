@@ -444,6 +444,11 @@ class BCSelfDestructBar extends StatelessWidget {
   }
 }
 
+/// What the composer's single primary control is right now. The icon, the
+/// onPressed/onTap action, the semantic label and tooltip and the hover tooltip
+/// are all derived from this one value, so they cannot disagree.
+enum _PrimaryAction { stopRecording, send, sendDisabled, recordVoice }
+
 class BCInputBar extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -509,6 +514,72 @@ class BCInputBar extends StatefulWidget {
 const double _composerWideMinWidth = 560;
 
 class _BCInputBarState extends State<BCInputBar> {
+  _PrimaryAction get _primaryAction {
+    if (widget.isRecording) return _PrimaryAction.stopRecording;
+    // A staged attachment is sent as is, with or without a caption.
+    if (widget.hasPendingAttachment) return _PrimaryAction.send;
+    if (widget.controller.text.trim().isEmpty) {
+      return widget.onVoice != null
+          ? _PrimaryAction.recordVoice
+          : _PrimaryAction.sendDisabled;
+    }
+    return _PrimaryAction.send;
+  }
+
+  Widget _buildPrimaryActionButton(BuildContext context, L10n? l10n) {
+    final action = _primaryAction;
+    final stop = l10n?.chatInputStopRecordingTooltip ?? 'Stop recording';
+    final record = l10n?.chatInputRecordVoiceTooltip ?? 'Record voice message';
+    final send = l10n?.send ?? 'Send';
+    final sendLater = widget.onScheduleSend != null
+        ? (l10n?.chatInputScheduleSendTooltip ?? 'Send later')
+        : send;
+    final VoidCallback? onTap;
+    final IconData icon;
+    final String label;
+    final String semanticTooltip;
+    final String hoverTooltip;
+    switch (action) {
+      case _PrimaryAction.stopRecording:
+        onTap = widget.onVoice;
+        icon = Icons.mic;
+        label = semanticTooltip = hoverTooltip = stop;
+      case _PrimaryAction.recordVoice:
+        onTap = widget.onVoice;
+        icon = Icons.mic;
+        label = semanticTooltip = hoverTooltip = record;
+      case _PrimaryAction.send:
+        onTap = widget.onSend;
+        icon = Icons.send;
+        label = hoverTooltip = send;
+        semanticTooltip = sendLater;
+      case _PrimaryAction.sendDisabled:
+        onTap = null;
+        icon = Icons.send;
+        label = hoverTooltip = send;
+        semanticTooltip = sendLater;
+    }
+    return Semantics(
+      button: true,
+      label: label,
+      tooltip: semanticTooltip,
+      excludeSemantics: true,
+      // REQ-PLAT-058: same action as the IconButton below.
+      onTap: onTap,
+      child: Tooltip(
+        message: hoverTooltip,
+        child: IconButton(
+          key: const ValueKey('chat_send_button'),
+          icon: Icon(icon),
+          color: action == _PrimaryAction.stopRecording
+              ? Colors.red
+              : Theme.of(context).colorScheme.primary,
+          onPressed: onTap,
+        ),
+      ),
+    );
+  }
+
   void _onText() {
     if (mounted) setState(() {});
   }
@@ -1027,64 +1098,7 @@ class _BCInputBarState extends State<BCInputBar> {
                             ),
                           Expanded(flex: isNarrow ? 2 : 1, child: fieldCore),
                           const SizedBox(width: 4),
-                          Semantics(
-                            button: true,
-                            label: widget.isRecording
-                                ? (l10n?.chatInputStopRecordingTooltip ??
-                                      'Stop recording')
-                                : (l10n?.send ?? 'Send'),
-                            tooltip: widget.isRecording
-                                ? (l10n?.chatInputStopRecordingTooltip ??
-                                      'Stop recording')
-                                : (widget.onScheduleSend != null
-                                      ? (l10n?.chatInputScheduleSendTooltip ??
-                                            'Send later')
-                                      : (l10n?.send ?? 'Send')),
-                            excludeSemantics: true,
-                            // REQ-PLAT-058: same onPressed condition as the IconButton below.
-                            onTap:
-                                (widget.controller.text.trim().isEmpty &&
-                                        !widget.hasPendingAttachment) ||
-                                    widget.isRecording
-                                ? null
-                                : widget.onSend,
-                            child: Tooltip(
-                              message: widget.isRecording
-                                  ? (l10n?.chatInputStopRecordingTooltip ??
-                                        'Stop recording')
-                                  : (l10n?.send ?? 'Send'),
-                              child: IconButton(
-                                key: const ValueKey('chat_send_button'),
-                                icon: Icon(
-                                  widget.isRecording
-                                      ? Icons.mic
-                                      : (widget.controller.text
-                                                    .trim()
-                                                    .isEmpty &&
-                                                widget.onVoice != null
-                                            ? Icons.mic
-                                            : Icons.send),
-                                ),
-                                color: widget.isRecording
-                                    ? Colors.red
-                                    : Theme.of(context).colorScheme.primary,
-                                // A staged clipboard image (REQ-MEDIA-014/015/033) is enough to
-                                // send on its own, even with no typed text.
-                                onPressed: widget.isRecording
-                                    ? widget.onVoice
-                                    : (widget.controller.text.trim().isEmpty &&
-                                              widget.onVoice != null
-                                          ? widget.onVoice
-                                          : ((widget.controller.text
-                                                        .trim()
-                                                        .isEmpty &&
-                                                    !widget
-                                                        .hasPendingAttachment)
-                                                ? null
-                                                : widget.onSend)),
-                              ),
-                            ),
-                          ),
+                          _buildPrimaryActionButton(context, l10n),
                         ],
                       );
                     },

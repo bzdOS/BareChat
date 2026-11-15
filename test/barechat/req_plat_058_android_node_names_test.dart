@@ -57,6 +57,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -349,68 +350,119 @@ void main() {
       );
     }
 
-    testWidgets(
-      'Emoji and stickers / Stickers / Attach a file / Paste image: '
-      'each is findable by label and its tap action invokes the real callback',
-      (tester) async {
-        var emojiTapped = false;
-        var stickerTapped = false;
-        var attachTapped = false;
-        var pasteTapped = false;
-        await tester.pumpWidget(
-          inputBarOf(
-            controller: TextEditingController(),
-            onEmoji: () => emojiTapped = true,
-            onSticker: () => stickerTapped = true,
-            onPickMedia: () => attachTapped = true,
-            onPasteImage: () => pasteTapped = true,
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        for (final entry in {
-          'Emoji and stickers': () => emojiTapped,
-          'Stickers': () => stickerTapped,
-          'Attach a file': () => attachTapped,
-          'Paste image from clipboard': () => pasteTapped,
-        }.entries) {
-          final node = tester.getSemantics(find.bySemanticsLabel(entry.key));
-          final data = node.getSemanticsData();
-          expect(
-            data.hasAction(SemanticsAction.tap),
-            isTrue,
-            reason:
-                '"${entry.key}" must carry a real tap action, not just a label',
-          );
-          tester.binding.pipelineOwner.semanticsOwner!.performAction(
-            node.id,
-            SemanticsAction.tap,
-          );
-          expect(
-            entry.value(),
-            isTrue,
-            reason:
-                'performing the semantics tap action on "${entry.key}" must invoke its real callback',
-          );
-        }
-      },
-    );
-
-    testWidgets('Self-destruct timer: labeled and actionable when enabled, '
-        'and its label reflects the armed/disarmed state', (tester) async {
+    // 9c09f7de made the composer a single row: the dedicated Stickers and
+    // Paste image buttons are gone. 5b49ef5b put Stickers back as an entry of
+    // the "Emoji and stickers" button's menu, and Paste image lives in the
+    // field's context menu. What this test guards is unchanged: each way in
+    // is named, and activating it reaches the real callback.
+    testWidgets('Emoji and stickers (menu: Emojis / Stickers) / Attach a file '
+        'are findable by label and their tap action reaches the real '
+        'callback; Paste image is reachable from the field context menu', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      var emojiTapped = false;
+      var stickerTapped = false;
+      var attachTapped = false;
+      var pasteTapped = false;
       await tester.pumpWidget(
         inputBarOf(
           controller: TextEditingController(),
-          onSelfDestructTimerChanged: (_) {},
-          selfDestructTimer: null,
+          onEmoji: () => emojiTapped = true,
+          onSticker: () => stickerTapped = true,
+          onPickMedia: () => attachTapped = true,
+          onPasteImage: () => pasteTapped = true,
         ),
       );
       await tester.pumpAndSettle();
 
-      final off = tester.getSemantics(
-        find.bySemanticsLabel('Self-destruct timer (off)'),
+      void semanticTap(String label) {
+        final node = tester.getSemantics(find.bySemanticsLabel(label));
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+          reason: '"$label" must carry a real tap action, not just a label',
+        );
+        tester.binding.pipelineOwner.semanticsOwner!.performAction(
+          node.id,
+          SemanticsAction.tap,
+        );
+      }
+
+      // Emoji and stickers: with onSticker wired the tap action opens the
+      // two-entry menu; each entry reaches its own callback.
+      semanticTap('Emoji and stickers');
+      await tester.pumpAndSettle();
+      expect(emojiTapped, isFalse, reason: 'opening the menu picks nothing');
+      await tester.tap(
+        find.byKey(const ValueKey('chat_composer_sticker_entry')),
       );
-      expect(off.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      await tester.pumpAndSettle();
+      expect(stickerTapped, isTrue);
+      expect(emojiTapped, isFalse);
+      semanticTap('Emoji and stickers');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat_composer_emoji_entry')));
+      await tester.pumpAndSettle();
+      expect(emojiTapped, isTrue);
+
+      // Attach a file: the tap action is the callback itself.
+      semanticTap('Attach a file');
+      expect(attachTapped, isTrue);
+
+      // Paste image: the field's context-menu item invokes the callback.
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(TextField)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Paste image from clipboard'), findsOneWidget);
+      await tester.tap(find.text('Paste image from clipboard'));
+      await tester.pumpAndSettle();
+      expect(pasteTapped, isTrue);
+    });
+
+    // The Self-destruct button left the row with 9c09f7de: it is the last
+    // entry of the Formatting menu, whose text reflects the armed/disarmed
+    // state, and choosing it opens the duration picker.
+    testWidgets('Self-destruct timer: reachable from the Formatting menu, its '
+        'text reflects the armed/disarmed state, and it reaches the callback', (
+      tester,
+    ) async {
+      Duration? chosen;
+      var changes = 0;
+      Future<void> openFormatMenu() async {
+        final node = tester.getSemantics(find.bySemanticsLabel('Formatting'));
+        tester.binding.pipelineOwner.semanticsOwner!.performAction(
+          node.id,
+          SemanticsAction.tap,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(
+        inputBarOf(
+          controller: TextEditingController(),
+          onSelfDestructTimerChanged: (d) {
+            chosen = d;
+            changes++;
+          },
+          selfDestructTimer: null,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openFormatMenu();
+      expect(find.text('Self-destruct (off)'), findsOneWidget);
+      await tester.tap(find.text('Self-destruct (off)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Disappears after 1 minute'));
+      await tester.pumpAndSettle();
+      expect(changes, 1);
+      expect(chosen, const Duration(minutes: 1));
 
       await tester.pumpWidget(
         inputBarOf(
@@ -420,11 +472,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Self-destruct timer (off)'), findsNothing);
-      final on = tester.getSemantics(
-        find.bySemanticsLabel('Self-destruct: 5 minutes'),
-      );
-      expect(on.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      await openFormatMenu();
+      expect(find.text('Self-destruct (off)'), findsNothing);
+      expect(find.text('Self-destruct: 5 minutes'), findsOneWidget);
     });
 
     // A1: the six formatting buttons are no longer always-visible nodes under
