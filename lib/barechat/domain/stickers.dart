@@ -5,6 +5,7 @@
 // START_STICKERS
 /// purpose: Sticker pack management — load, cache, send.
 /// Inline emoji-like stickers rendered from lottie .tgs URLs.
+// END_STICKERS
 import 'dart:convert';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:flutter/foundation.dart';

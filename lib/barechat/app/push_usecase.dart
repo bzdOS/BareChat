@@ -4,6 +4,7 @@
 
 // START_PUSH_USECASE
 /// purpose: Push notification for Matrix.
+// END_PUSH_USECASE
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

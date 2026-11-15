@@ -4423,5 +4423,21 @@
     "settingLabelTurnServerUrl": "Адрас сервера TURN (напрыклад, turn:example.org:3478)",
     "settingLabelTurnServerUsername": "Імя карыстальніка сервера TURN",
     "settingLabelTurnServerCredential": "Пароль сервера TURN",
-    "chatViewMessageOptionsLabel": "Параметры паведамлення"
+    "chatViewMessageOptionsLabel": "Параметры паведамлення",
+    "chatViewSentTimestampDetailsLabel": "Адпраўлена {timestamp}",
+    "chatViewReceivedTimestampDetailsLabel": "Атрымана {timestamp}",
+    "chatViewTimestampDetailsHint": "Націсніце, каб паглядзець падрабязнасці",
+    "chatViewSentTimestampTooltip": "Адпраўлена {timestamp}\nID: {id}",
+    "chatViewReceivedTimestampTooltip": "Атрымана {timestamp}\nID: {id}",
+    "chatViewMessageInfoSentAt": "Адпраўлена · {timestamp}",
+    "chatViewAvatarTapToViewProfile": "{name} — націсніце, каб адкрыць профіль",
+    "chatViewAvatarNewMessageLabel": "{label} — новае паведамленне",
+    "chatViewRelayedThroughBridgeTooltip": "Гэта паведамленне перасланае праз мост {bridge}",
+    "chatViewDisappearsAtTooltip": "Знікне {timestamp} — таймер на баку кліента, сервер яго не гарантуе",
+    "chatViewEditedAtTooltip": "Гэта паведамленне адрэдагавана {time}",
+    "chatViewEditedTooltip": "Гэта паведамленне адрэдагавана",
+    "chatViewThreadStartTooltip": "Гэта паведамленне — пачатак галіны",
+    "chatViewThreadPartTooltip": "Гэта паведамленне — частка галіны",
+    "chatViewRemovedWithReasonTooltip": "Гэта паведамленне выдалена: {reason}",
+    "chatViewRemovedTooltip": "Гэта паведамленне выдалена."
 }

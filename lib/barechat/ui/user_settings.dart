@@ -1334,89 +1334,102 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Tooltip(
-                    message: l10n.userSettingsSessionTooltip,
-                    child: Text(
-                      l10n.userSettingsSessionLabel,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Tooltip(
-                    message: l10n.userSettingsHomeserverTooltip,
-                    child: Text(
-                      l10n.userSettingsServerLabel(
-                        _backend.homeserver ?? l10n.userSettingsUnknown,
-                      ),
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Tooltip(
-                    message: l10n.userSettingsBackendConnectedTooltip,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Tooltip(
-                          message: l10n.userSettingsSyncStatusTooltip,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: syncStatus == 'ready'
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.error,
+                // The session facts (caption, server, sync status, sync
+                // policy) are one status panel; as separate siblings they
+                // were four stops and read as four lines of restating copy.
+                // One merged node reads them in order and stops once.
+                MergeSemantics(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Tooltip(
+                          message: l10n.userSettingsSessionTooltip,
+                          child: Text(
+                            l10n.userSettingsSessionLabel,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        // Flexible: the "unavailable — the app is missing its
-                        // native core" wording is ~760px wide at 12pt, so on a
-                        // phone-width window the unbounded Text overflowed the
-                        // Row and the end of the sentence was cut off.
-                        Flexible(
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Tooltip(
+                          message: l10n.userSettingsHomeserverTooltip,
                           child: Text(
-                            l10n.userSettingsSyncStatusLabel(syncStatusLabel),
+                            l10n.userSettingsServerLabel(
+                              _backend.homeserver ?? l10n.userSettingsUnknown,
+                            ),
                             style: TextStyle(
-                              color: syncStatus == 'ready'
-                                  ? theme.colorScheme.onSurfaceVariant
-                                  : theme.colorScheme.error,
+                              color: theme.colorScheme.onSurfaceVariant,
                               fontSize: 12,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
-                // MXID больше не дублируется: строки «Вы вошли как …»
-                // под копируемым идентификатором убраны — одно и то же
-                // дважды подряд, и копируемая строка выше уже несёт
-                // подпись-тултип этого поля.
-                const SizedBox(height: 4),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    l10n.userSettingsSyncAutomaticExplanation,
-                    style: TextStyle(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12,
-                    ),
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Tooltip(
+                          message: l10n.userSettingsBackendConnectedTooltip,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Tooltip(
+                                message: l10n.userSettingsSyncStatusTooltip,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: syncStatus == 'ready'
+                                        ? theme.colorScheme.primary
+                                        : theme.colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              // Flexible: the "unavailable — the app is missing its
+                              // native core" wording is ~760px wide at 12pt, so on a
+                              // phone-width window the unbounded Text overflowed the
+                              // Row and the end of the sentence was cut off.
+                              Flexible(
+                                child: Text(
+                                  l10n.userSettingsSyncStatusLabel(
+                                    syncStatusLabel,
+                                  ),
+                                  style: TextStyle(
+                                    color: syncStatus == 'ready'
+                                        ? theme.colorScheme.onSurfaceVariant
+                                        : theme.colorScheme.error,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // MXID больше не дублируется: строки «Вы вошли как …»
+                      // под копируемым идентификатором убраны — одно и то же
+                      // дважды подряд, и копируемая строка выше уже несёт
+                      // подпись-тултип этого поля.
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          l10n.userSettingsSyncAutomaticExplanation,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 24),

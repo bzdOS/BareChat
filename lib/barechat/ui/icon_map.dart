@@ -6,6 +6,7 @@
 /// purpose: Single mapping from codegen icon names (requirements XML) to
 ///   Material icons, used by What's New, App Settings and any UI that
 ///   renders kSettings / kFeatures rows. Prevents per-page switch drift.
+// END_ICON_MAP
 import 'package:flutter/material.dart';
 
 IconData bcIcon(String name) => switch (name) {

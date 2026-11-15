@@ -567,10 +567,10 @@ void main() {
         // measurement; it must clear 48x48. (The footer's copy-message-ID /
         // copy-permalink icons were removed in B4 — those actions now live in
         // the long-press sheet's ListTiles, not in the timeline.)
-        for (final want in ['tap to view details']) {
+        for (final want in ['Tap to view details']) {
           final nodes = allNodes(
             root,
-          ).where((n) => n.getSemanticsData().label.contains(want)).toList();
+          ).where((n) => n.getSemanticsData().hint.contains(want)).toList();
           expect(
             nodes,
             isNotEmpty,

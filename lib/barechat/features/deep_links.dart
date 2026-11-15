@@ -5,6 +5,7 @@
 // START_DEEP_LINKS
 /// purpose: Handle custom URI scheme (im.barechat://chat/`<roomId>`) so
 ///   rooms can be opened from outside the app (FC #427).
+// END_DEEP_LINKS
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:app_links/app_links.dart';

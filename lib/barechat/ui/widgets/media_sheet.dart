@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_MEDIA_SHEET
-/// Media attach bottom sheet for the chat composer.
+/// purpose: Media attach bottom sheet for the chat composer.
 ///
 /// REQ-FIND-008 (unified_media_picker_req): "Image from Gallery" and "Video"
 /// used to be two separate entries, each opening a different single-file
@@ -16,6 +16,7 @@
 /// entry (a single capture, not a browsable library) and File stays separate
 /// too (documents aren't part of the photo/video library the OS picker
 /// surfaces), but both now also support selecting more than one item.
+// END_MEDIA_SHEET
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 

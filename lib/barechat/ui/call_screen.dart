@@ -6,6 +6,7 @@
 /// purpose: VoIP call screen — accept, decline, end call, in-call controls.
 /// Uses CallUseCase for real Matrix signaling + flutter_webrtc for real
 /// audio/video media (REQ-CALL-001/002/003, REQ-E2EE-006).
+// END_CALL_SCREEN
 import 'dart:async';
 
 import 'package:barechat/barechat/barechat_backend.dart';

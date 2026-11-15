@@ -5,6 +5,7 @@
 // START_BC_AVATAR
 /// purpose: Shared avatar widget — resolves an mxc:// url and falls back
 ///   to the first letter of the name when there's no avatar.
+// END_BC_AVATAR
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:flutter/material.dart';
 

@@ -22,6 +22,7 @@
 /// Room/user avatars are NOT covered here and shouldn't be: avatars live in
 /// room/profile *state*, not the encrypted timeline, and are never
 /// encrypted attachments per spec — see bc_avatar.dart, left untouched.
+// END_ENCRYPTED_MEDIA
 import 'dart:convert';
 import 'dart:io';
 

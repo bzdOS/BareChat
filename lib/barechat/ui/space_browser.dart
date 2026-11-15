@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_SPACE_BROWSER
-/// Browse a space's real child hierarchy (`m.space.child`/`m.space.parent`
+/// purpose: Browse a space's real child hierarchy (`m.space.child`/`m.space.parent`
 /// state events, via barechat_get_space_children etc — REQ-ROOM-002/004/007/
 /// 008/009/013).
+// END_SPACE_BROWSER
 import 'dart:convert';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';

@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_BACKUP_PAGE
-/// Chat backup (SSSS) management — status, enable, recovery key.
+/// purpose: Chat backup (SSSS) management — status, enable, recovery key.
+// END_BACKUP_PAGE
 import 'dart:async';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';

@@ -4,6 +4,7 @@
 
 // START_DIALOGS
 /// purpose: Shared dialog widgets — input prompt, create room form.
+// END_DIALOGS
 import 'package:barechat/barechat/ui/utils.dart';
 import 'package:flutter/material.dart';
 

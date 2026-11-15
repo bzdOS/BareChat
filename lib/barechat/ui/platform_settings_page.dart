@@ -4,6 +4,7 @@
 
 // START_PLATFORM_SETTINGS
 /// purpose: Desktop platform settings — cursor blink, window appearance.
+// END_PLATFORM_SETTINGS
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/features/auto_hide_titlebar.dart';
 import 'package:barechat/barechat/features/window_theme.dart';

@@ -7,6 +7,7 @@
 /// noisy-event toggles (#2251/#3130/#566/#2914), and (Android) which
 /// UnifiedPush provider carries notifications (#2250/#2268/#2851/#3212/#3231).
 /// Complements the per-room override in room_settings.dart.
+// END_NOTIFICATION_SETTINGS
 import 'dart:io';
 
 import 'package:barechat/barechat/app/app_state.dart';

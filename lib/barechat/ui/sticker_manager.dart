@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_STICKER_MANAGER
-/// Sticker pack import/management (#3163, #3164, #2658, #1725)
+/// purpose: Sticker pack import/management (#3163, #3164, #2658, #1725)
+// END_STICKER_MANAGER
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';

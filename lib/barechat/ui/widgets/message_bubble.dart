@@ -5,6 +5,7 @@
 // START_MESSAGE_BUBBLE
 /// purpose: Message bubble widget with reactions, status, read marker, and context menu.
 /// Extracted from chat_view.dart to reduce file size.
+// END_MESSAGE_BUBBLE
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -467,7 +468,11 @@ class BCMessageBubble extends StatelessWidget {
                           // Tooltip around just the dot) is the accessible
                           // fix, since VoiceOver reads this whole tappable
                           // avatar as one merged element regardless.
-                          message: _avatarSemanticsLabel(onViewProfile, isNew),
+                          message: _avatarSemanticsLabel(
+                            onViewProfile,
+                            isNew,
+                            l10n,
+                          ),
                           // REQ-THEME-019: was a bare GestureDetector —
                           // reachable by mouse/touch only, invisible to
                           // keyboard focus traversal despite being the only
@@ -482,7 +487,11 @@ class BCMessageBubble extends StatelessWidget {
                           // since that's independent, not-always-present info.
                           child: Semantics(
                             button: onViewProfile != null,
-                            label: _avatarSemanticsLabel(onViewProfile, isNew),
+                            label: _avatarSemanticsLabel(
+                              onViewProfile,
+                              isNew,
+                              l10n,
+                            ),
                             // REQ-THEME-019 (focus visibility, WCAG 2.1 SC
                             // 2.4.7): was a plain Material/InkWell here.
                             // Verified empirically (test/barechat/
@@ -675,6 +684,9 @@ class BCMessageBubble extends StatelessWidget {
                       padding: const EdgeInsetsDirectional.only(start: 6),
                       child: Tooltip(
                         message:
+                            l10n?.chatViewRelayedThroughBridgeTooltip(
+                              bridgeName,
+                            ) ??
                             'This message was relayed through the $bridgeName bridge',
                         child: Text(
                           'via $bridgeName',
@@ -716,11 +728,25 @@ class BCMessageBubble extends StatelessWidget {
                   : (outgoing && event.status == BCEventStatus.error
                         ? (l10n?.chatViewNotSentTapToRetry ??
                               'Not sent — tap to retry')
-                        // Long-press / secondary-tap open the message menu
-                        // from this node, so a screen reader needs its name;
-                        // Ctrl+M reaches the same menu from a keyboard only.
-                        : (l10n?.chatViewMessageOptionsLabel ??
-                              'Message options')),
+                        // A text bubble has no label of its own: the message
+                        // text and the sent/received line merge into this
+                        // node, so it is named by what the message says. An
+                        // image or sticker bubble does not merge, because its
+                        // picture and its time line are actionable children
+                        // that stay separate nodes; its node is named by the
+                        // caption/file name instead. Never by the action,
+                        // which would be read first, ahead of the content.
+                        : ((isImage && (event.body?.trim().isNotEmpty ?? false))
+                              ? event.body!.trim()
+                              : null)),
+              // Long-press / secondary-tap open the message menu from this
+              // node; Ctrl+M reaches the same menu from a keyboard only. The
+              // action is announced after the content, as a hint.
+              semanticHint:
+                  onMessageTap == null &&
+                      !(outgoing && event.status == BCEventStatus.error)
+                  ? (l10n?.chatViewMessageOptionsLabel ?? 'Message options')
+                  : null,
               onTap: outgoing && event.status == BCEventStatus.error
                   ? (onRetry ?? onMessageTap)
                   : onMessageTap,
@@ -2089,9 +2115,7 @@ class BCMessageBubble extends StatelessWidget {
                                                   : theme
                                                         .colorScheme
                                                         .onSurfaceVariant
-                                                        .withValues(
-                                                          alpha: 0.6,
-                                                        ),
+                                                        .withValues(alpha: 0.6),
                                             ),
                                           ),
                                         ),
@@ -2198,8 +2222,29 @@ class BCMessageBubble extends StatelessWidget {
                                       // label.
                                       Semantics(
                                         button: true,
+                                        // The raw event ID is deliberately not
+                                        // part of the spoken label; it stays in
+                                        // the visual hover tooltip below.
                                         label:
-                                            '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id} — tap to view details',
+                                            (outgoing
+                                                ? l10n?.chatViewSentTimestampDetailsLabel(
+                                                    _fullTimestamp(
+                                                          fullTs,
+                                                          locale,
+                                                        ) +
+                                                        editedSuffix,
+                                                  )
+                                                : l10n?.chatViewReceivedTimestampDetailsLabel(
+                                                    _fullTimestamp(
+                                                          fullTs,
+                                                          locale,
+                                                        ) +
+                                                        editedSuffix,
+                                                  )) ??
+                                            '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}',
+                                        hint:
+                                            l10n?.chatViewTimestampDetailsHint ??
+                                            'Tap to view details',
                                         child: Material(
                                           type: MaterialType.transparency,
                                           child: InkWell(
@@ -2244,6 +2289,23 @@ class BCMessageBubble extends StatelessWidget {
                                                   children: [
                                                     Tooltip(
                                                       message:
+                                                          (outgoing
+                                                              ? l10n?.chatViewSentTimestampTooltip(
+                                                                  _fullTimestamp(
+                                                                        fullTs,
+                                                                        locale,
+                                                                      ) +
+                                                                      editedSuffix,
+                                                                  event.id,
+                                                                )
+                                                              : l10n?.chatViewReceivedTimestampTooltip(
+                                                                  _fullTimestamp(
+                                                                        fullTs,
+                                                                        locale,
+                                                                      ) +
+                                                                      editedSuffix,
+                                                                  event.id,
+                                                                )) ??
                                                           '${outgoing ? 'Sent' : 'Received'} ${_fullTimestamp(fullTs, locale) + editedSuffix}\nID: ${event.id}',
                                                       // REQ-CHAT-027: Opacity (not a conditional
                                                       // omission) so the layout footprint, the
@@ -2330,8 +2392,14 @@ class BCMessageBubble extends StatelessWidget {
                                         const SizedBox(width: 4),
                                         Tooltip(
                                           message:
+                                              l10n?.chatViewDisappearsAtTooltip(
+                                                _fullTimestamp(
+                                                  selfDestructAt,
+                                                  locale,
+                                                ),
+                                              ) ??
                                               'Disappears at ${_fullTimestamp(selfDestructAt, locale)} — '
-                                              'client-side timer, not a server-enforced guarantee',
+                                                  'client-side timer, not a server-enforced guarantee',
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
@@ -2361,8 +2429,12 @@ class BCMessageBubble extends StatelessWidget {
                                         const SizedBox(width: 4),
                                         Tooltip(
                                           message: editTimeTooltip != null
-                                              ? 'This message was edited at $editTimeTooltip'
-                                              : 'This message was edited',
+                                              ? (l10n?.chatViewEditedAtTooltip(
+                                                      editTimeTooltip,
+                                                    ) ??
+                                                    'This message was edited at $editTimeTooltip')
+                                              : (l10n?.chatViewEditedTooltip ??
+                                                    'This message was edited'),
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 6,
@@ -2690,8 +2762,10 @@ class BCMessageBubble extends StatelessWidget {
     if (event.threadRoot != null) {
       result = Tooltip(
         message: event.threadRoot == event.id
-            ? 'This message is the start of a thread'
-            : 'This message is part of a thread',
+            ? (l10n?.chatViewThreadStartTooltip ??
+                  'This message is the start of a thread')
+            : (l10n?.chatViewThreadPartTooltip ??
+                  'This message is part of a thread'),
         child: result,
       );
     }
@@ -3070,8 +3144,9 @@ class BCMessageBubble extends StatelessWidget {
         ? reason.trim()
         : null;
     final message = reasonText != null
-        ? 'This message was removed: $reasonText'
-        : 'This message was removed.';
+        ? (l10n?.chatViewRemovedWithReasonTooltip(reasonText) ??
+              'This message was removed: $reasonText')
+        : (l10n?.chatViewRemovedTooltip ?? 'This message was removed.');
     return Tooltip(
       message: message,
       child: Row(
@@ -3269,11 +3344,18 @@ class BCMessageBubble extends StatelessWidget {
   /// never misleading), plus a "new message" suffix when [isNew]. Factored
   /// out so the Tooltip (mouse hover) and Semantics (screen reader/keyboard)
   /// labels for REQ-THEME-019's InkWell fix stay identical by construction.
-  String _avatarSemanticsLabel(VoidCallback? onViewProfile, bool isNew) {
+  String _avatarSemanticsLabel(
+    VoidCallback? onViewProfile,
+    bool isNew,
+    L10n? l10n,
+  ) {
+    final name = event.senderName ?? event.senderId ?? '';
     final base = onViewProfile != null
-        ? '${event.senderName ?? event.senderId ?? ''} — tap to view profile'
-        : (event.senderName ?? event.senderId ?? '');
-    return base + (isNew ? ' — new message' : '');
+        ? (l10n?.chatViewAvatarTapToViewProfile(name) ??
+              '$name — tap to view profile')
+        : name;
+    if (!isNew) return base;
+    return l10n?.chatViewAvatarNewMessageLabel(base) ?? '$base — new message';
   }
 
   // presenceColor/presenceLabel (REQ-CHAT-060) moved to ui/utils.dart as
@@ -6751,7 +6833,10 @@ class _MessageInfoSheetState extends State<_MessageInfoSheet> {
                 Icon(Icons.send, size: 16, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
-                  'Sent · ${BCMessageBubble._fullTimestamp(sentTs, locale)}',
+                  l10n?.chatViewMessageInfoSentAt(
+                        BCMessageBubble._fullTimestamp(sentTs, locale),
+                      ) ??
+                      'Sent · ${BCMessageBubble._fullTimestamp(sentTs, locale)}',
                 ),
               ],
             ),

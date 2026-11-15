@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_CHAT_CONTROLLER
-/// State + operations for a single chat screen.
+/// purpose: State + operations for a single chat screen.
 ///
 /// Holds the message timeline, pagination, composer reply/edit targets,
 /// reactions, search filter and room metadata. The view (BCChatView) is a thin
@@ -11,6 +11,7 @@
 /// all data mutation and backend calls live here.
 ///
 /// Implements ChangeNotifier so the view rebuilds on any change.
+// END_CHAT_CONTROLLER
 import 'dart:async';
 import 'dart:convert';
 

@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_ROOM_DIRECTORY
-/// Public room directory (GET /_matrix/client/v3/publicRooms).
+/// purpose: Public room directory (GET /_matrix/client/v3/publicRooms).
+// END_ROOM_DIRECTORY
 import 'dart:async';
 import 'dart:convert';
 

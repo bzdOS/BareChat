@@ -4,6 +4,7 @@
 
 // START_CHAT_INPUT
 /// purpose: Input bar + reply preview bar for chat view.
+// END_CHAT_INPUT
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart';
@@ -568,13 +569,20 @@ class _BCInputBarState extends State<BCInputBar> {
       onTap: onTap,
       child: Tooltip(
         message: hoverTooltip,
-        child: IconButton(
-          key: const ValueKey('chat_send_button'),
-          icon: Icon(icon),
-          color: action == _PrimaryAction.stopRecording
-              ? Colors.red
-              : Theme.of(context).colorScheme.primary,
-          onPressed: onTap,
+        // Desktop's compact visual density shrinks a bare IconButton to
+        // 40x40, under the 48dp Material tap-target minimum; the neighbouring
+        // composer buttons pin 48x48 the same way.
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: IconButton(
+            key: const ValueKey('chat_send_button'),
+            icon: Icon(icon),
+            color: action == _PrimaryAction.stopRecording
+                ? Colors.red
+                : Theme.of(context).colorScheme.primary,
+            onPressed: onTap,
+          ),
         ),
       ),
     );

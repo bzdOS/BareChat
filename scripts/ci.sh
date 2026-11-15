@@ -34,6 +34,10 @@ flutter gen-l10n 2>&1 | tail -3
 echo "==> 2/32 no host-local paths or literal credentials in tracked files (placed here, near the front, deliberately: it is a fast static check and the UI-snapshot gate below halts this script under set -euo pipefail whenever the committed snapshots predate the UI sources, which is a device-recapture task -- anything wired after that point is wired in name only)"
 python3 scripts/check_no_private.py
 
+echo "==> 2b/32 semantic markup (sema): every START_X has its END_X in the same file, no crossing, no duplicate names; the checker's own tests run first"
+python3 scripts/test_sema_check.py
+tools/sema-check.sh .
+
 echo "==> 3/32 WCAG AA contrast of the theme role pairs the app actually paints (a color pair nothing renders is not a finding: this checker's first version modelled an unused theme helper and reported dark-mode bubble text at 1.41:1, which was false -- see its docstring)"
 python3 scripts/check_theme_contrast.py
 

@@ -37,6 +37,7 @@
 ///     actual audio/video I/O was NOT verified against real microphones/
 ///     cameras/speakers (no such hardware in this sandbox) — see the final
 ///     report for exactly what was and wasn't exercised.
+// END_CALL_USECASE
 import 'dart:async';
 import 'dart:convert';
 

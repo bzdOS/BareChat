@@ -7,6 +7,7 @@
 ///   Does NOT require FFI — uses direct HTTP POST to /pushers/set.
 ///   Uses the http package (already installed).
 ///   The access token comes from the Matrix backend.
+// END_HTTP_PUSHER
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 

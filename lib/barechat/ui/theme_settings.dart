@@ -4,6 +4,7 @@
 
 // START_THEME_SETTINGS
 /// purpose: Theme selection — OLED dark, light, system, custom accent.
+// END_THEME_SETTINGS
 import 'dart:convert';
 import 'dart:io';
 

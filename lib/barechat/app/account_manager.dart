@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_ACCOUNT_MANAGER
-/// Multi-account support (#3277).
+/// purpose: Multi-account support (#3277).
 ///
 /// Each account is backed by its own SQLite store (matrix-rust-sdk restores
 /// the session from the db on init). Exactly one account is "active" at a
@@ -22,6 +22,7 @@
 /// which disposed the previous account's backend entirely on every switch —
 /// see this file's git history for that design and why it left every
 /// account but the active one dark (no sync, no notifications).
+// END_ACCOUNT_MANAGER
 import 'dart:async';
 import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';

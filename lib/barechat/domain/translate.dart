@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_TRANSLATE
-/// Message translation via LibreTranslate API (#2603)
+/// purpose: Message translation via LibreTranslate API (#2603)
+// END_TRANSLATE
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
