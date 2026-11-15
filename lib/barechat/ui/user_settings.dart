@@ -1385,13 +1385,19 @@ class BCUserSettingsState extends State<BCUserSettings> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          l10n.userSettingsSyncStatusLabel(syncStatusLabel),
-                          style: TextStyle(
-                            color: syncStatus == 'ready'
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.error,
-                            fontSize: 12,
+                        // Flexible: the "unavailable — the app is missing its
+                        // native core" wording is ~760px wide at 12pt, so on a
+                        // phone-width window the unbounded Text overflowed the
+                        // Row and the end of the sentence was cut off.
+                        Flexible(
+                          child: Text(
+                            l10n.userSettingsSyncStatusLabel(syncStatusLabel),
+                            style: TextStyle(
+                              color: syncStatus == 'ready'
+                                  ? theme.colorScheme.onSurfaceVariant
+                                  : theme.colorScheme.error,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                       ],
