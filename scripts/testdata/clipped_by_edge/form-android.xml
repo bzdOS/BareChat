@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Fixture for the clipped-rect tap-size rule (task 1050), NOT a capture.
+     Window 853.3x533.3 dp at DPR 1.5 = 1280x800 px. The rect is the VISIBLE
+     part of a node, so a control cut by a viewport edge measures as a sliver.
+
+       node 4  full-width button whose rect ENDS at its scrollable's bottom
+               (728 = scroll bottom): cut on h — not a finding.
+       node 6  full-width button whose rect ends at the window bottom (800):
+               cut on h — not a finding.
+       node 8  11px-tall button wholly inside the window and inside the
+               scroll area, touching no edge: a real small target — finding.
+       node 10 small button at the window TOP edge: layout starts there, not a
+               cut — still a finding.
+       node 12 button cut at the scroll bottom AND 24px wide: the uncut width
+               axis is still measured — finding. -->
+<screen name="form-android" buildId="fixture" capturedAt="2026-10-08T03:15:00" nodeCount="8" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="2" depth="1" rect="340.0,240.0,940.0,728.0" w="600.0" h="488.0" actions="scrollUp,scrollDown">
+    <node id="4" depth="2" rect="340.0,717.0,732.4,728.0" w="392.4" h="11.0" label="Нет аккаунта? Зарегистрироваться" actions="tap" flags="button" />
+    <node id="8" depth="2" rect="340.0,400.0,732.4,411.0" w="392.4" h="11.0" label="Крошечная кнопка" actions="tap" flags="button" />
+    <node id="12" depth="2" rect="900.0,717.0,924.0,728.0" w="24.0" h="11.0" label="Узкая кнопка" actions="tap" flags="button" />
+  </node>
+  <node id="6" depth="1" rect="0.0,790.0,1280.0,800.0" w="1280.0" h="10.0" label="Нижняя кнопка" actions="tap" flags="button" />
+  <node id="10" depth="1" rect="0.0,0.0,400.0,11.0" w="400.0" h="11.0" label="Верхняя кнопка" actions="tap" flags="button" />
+</screen>

@@ -60,22 +60,23 @@ IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 // Version
 //
 
-#ifdef FLUTTER_BUILD_NUMBER
-#define VERSION_AS_NUMBER FLUTTER_BUILD_NUMBER
+#if defined(FLUTTER_VERSION_MAJOR) && defined(FLUTTER_VERSION_MINOR) && defined(FLUTTER_VERSION_PATCH) && defined(FLUTTER_VERSION_BUILD)
+#define VERSION_AS_NUMBER FLUTTER_VERSION_MAJOR,FLUTTER_VERSION_MINOR,FLUTTER_VERSION_PATCH,FLUTTER_VERSION_BUILD
 #else
 // rc.exe cannot read pubspec.yaml, so there is no version to fall back to that
 // is still true. A literal here used to say 1.0.0 while the package said 1.0.1,
 // and nothing noticed until someone compared Add/Remove Programs against the
 // release notes. Failing the build is the honest outcome: `flutter build
-// windows` always defines these, so a missing define means the defines were
-// dropped, which is worth knowing about.
-#error "FLUTTER_BUILD_NUMBER is undefined; build through `flutter build windows` so it is generated from pubspec.yaml"
+// windows` always defines these (FLUTTER_BUILD_NUMBER and FLUTTER_BUILD_NAME
+// exist only in the Xcode settings, never for rc.exe), so a missing define
+// means the defines were dropped, which is worth knowing about.
+#error "FLUTTER_VERSION_MAJOR/MINOR/PATCH/BUILD are undefined; build through `flutter build windows` so they are generated from pubspec.yaml"
 #endif
 
-#ifdef FLUTTER_BUILD_NAME
-#define VERSION_AS_STRING #FLUTTER_BUILD_NAME
+#if defined(FLUTTER_VERSION)
+#define VERSION_AS_STRING FLUTTER_VERSION
 #else
-#error "FLUTTER_BUILD_NAME is undefined; build through `flutter build windows` so it is generated from pubspec.yaml"
+#error "FLUTTER_VERSION is undefined; build through `flutter build windows` so it is generated from pubspec.yaml"
 #endif
 
 VS_VERSION_INFO VERSIONINFO

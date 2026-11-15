@@ -60,14 +60,14 @@ typedef _GetRoomsDart = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRoomC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 typedef _GetRoomDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>);
 
-typedef _SendMessageC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _SendMessageDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendMessageStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendMessageStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SendCallEventC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SendCallEventDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _SendReactionC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _SendReactionDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendReactionStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendReactionStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _SetTypingC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
 typedef _SetTypingDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>);
@@ -210,11 +210,11 @@ typedef _DecryptMediaDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<U
 typedef _PruneMediaCacheC = Int32 Function(Pointer<Void>, Int32, Int32);
 typedef _PruneMediaCacheDart = int Function(Pointer<Void>, int, int);
 
-typedef _SendEditC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _SendEditDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendEditStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendEditStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
-typedef _SendReplyC = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
-typedef _SendReplyDart = Pointer<Utf8> Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendReplyStartC = Int32 Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
+typedef _SendReplyStartDart = int Function(Pointer<Void>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>, Pointer<Utf8>);
 
 typedef _GetRecoveryKeyC = Pointer<Utf8> Function(Pointer<Void>);
 typedef _GetRecoveryKeyDart = Pointer<Utf8> Function(Pointer<Void>);
@@ -447,9 +447,9 @@ class RustSdkBackend implements MatrixBackend {
   late final _SyncDart _sync;
   late final _GetRoomsDart _getRooms;
   late final _GetRoomDart _getRoom;
-  late final _SendMessageDart _sendMessage;
+  late final _SendMessageStartDart _sendMessageStart;
   late final _SendCallEventDart _sendCallEvent;
-  late final _SendReactionDart _sendReaction;
+  late final _SendReactionStartDart _sendReactionStart;
   late final _SetTypingDart _setTyping;
   late final _MarkReadDart _markRead;
   late final _SetDisplayNameDart _setDisplayName;
@@ -458,8 +458,6 @@ class RustSdkBackend implements MatrixBackend {
   late final _DeactivateAccountUiaInfoDart _deactivateAccountUiaInfo;
   late final _DeactivateAccountWithAuthDart _deactivateAccountWithAuth;
   late final _RefreshAccessTokenDart _refreshAccessToken;
-  late final _GetOwnDisplayNameDart _getOwnDisplayName;
-  late final _GetOwnAvatarUrlDart _getOwnAvatarUrl;
   late final _SetOwnAvatarDart _setOwnAvatar;
   late final _SetProfileFieldDart _setProfileField;
   late final _GetProfileFieldDart _getProfileField;
@@ -497,8 +495,8 @@ class RustSdkBackend implements MatrixBackend {
   late final _PrepareStickerMediaDart _prepareStickerMedia;
   late final _DecryptMediaDart _decryptMedia;
   late final _PruneMediaCacheDart _pruneMediaCache;
-  late final _SendEditDart _sendEdit;
-  late final _SendReplyDart _sendReply;
+  late final _SendEditStartDart _sendEditStart;
+  late final _SendReplyStartDart _sendReplyStart;
   late final _GetRecoveryKeyDart _getRecoveryKey;
   late final _RecoverBackupDart _recoverBackup;
   late final _BootstrapCrossSigningWithPasswordDart _bootstrapCrossSigningWithPassword;
@@ -594,9 +592,9 @@ class RustSdkBackend implements MatrixBackend {
     _sync = _lib!.lookupFunction<_SyncC, _SyncDart>('barechat_sync');
     _getRooms = _lib!.lookupFunction<_GetRoomsC, _GetRoomsDart>('barechat_get_rooms');
     _getRoom = _lib!.lookupFunction<_GetRoomC, _GetRoomDart>('barechat_get_room');
-    _sendMessage = _lib!.lookupFunction<_SendMessageC, _SendMessageDart>('barechat_send_message');
+    _sendMessageStart = _lib!.lookupFunction<_SendMessageStartC, _SendMessageStartDart>('barechat_send_message_start');
     _sendCallEvent = _lib!.lookupFunction<_SendCallEventC, _SendCallEventDart>('barechat_send_call_event');
-    _sendReaction = _lib!.lookupFunction<_SendReactionC, _SendReactionDart>('barechat_send_reaction');
+    _sendReactionStart = _lib!.lookupFunction<_SendReactionStartC, _SendReactionStartDart>('barechat_send_reaction_start');
     _setTyping = _lib!.lookupFunction<_SetTypingC, _SetTypingDart>('barechat_set_typing');
     _markRead = _lib!.lookupFunction<_MarkReadC, _MarkReadDart>('barechat_mark_read');
     _setDisplayName = _lib!.lookupFunction<_SetDisplayNameC, _SetDisplayNameDart>('barechat_set_display_name');
@@ -605,8 +603,6 @@ class RustSdkBackend implements MatrixBackend {
     _deactivateAccountUiaInfo = _lib!.lookupFunction<_DeactivateAccountUiaInfoC, _DeactivateAccountUiaInfoDart>('barechat_deactivate_account_uia_info');
     _deactivateAccountWithAuth = _lib!.lookupFunction<_DeactivateAccountWithAuthC, _DeactivateAccountWithAuthDart>('barechat_deactivate_account_with_auth');
     _refreshAccessToken = _lib!.lookupFunction<_RefreshAccessTokenC, _RefreshAccessTokenDart>('barechat_refresh_access_token');
-    _getOwnDisplayName = _lib!.lookupFunction<_GetOwnDisplayNameC, _GetOwnDisplayNameDart>('barechat_get_own_display_name');
-    _getOwnAvatarUrl = _lib!.lookupFunction<_GetOwnAvatarUrlC, _GetOwnAvatarUrlDart>('barechat_get_own_avatar_url');
     _setOwnAvatar = _lib!.lookupFunction<_SetOwnAvatarC, _SetOwnAvatarDart>('barechat_set_own_avatar');
     _setProfileField = _lib!.lookupFunction<_SetProfileFieldC, _SetProfileFieldDart>('barechat_set_profile_field');
     _getProfileField = _lib!.lookupFunction<_GetProfileFieldC, _GetProfileFieldDart>('barechat_get_profile_field');
@@ -644,8 +640,8 @@ class RustSdkBackend implements MatrixBackend {
     _prepareStickerMedia = _lib!.lookupFunction<_PrepareStickerMediaC, _PrepareStickerMediaDart>('barechat_prepare_sticker_media');
     _decryptMedia = _lib!.lookupFunction<_DecryptMediaC, _DecryptMediaDart>('barechat_decrypt_media');
     _pruneMediaCache = _lib!.lookupFunction<_PruneMediaCacheC, _PruneMediaCacheDart>('barechat_prune_media_cache');
-    _sendEdit = _lib!.lookupFunction<_SendEditC, _SendEditDart>('barechat_send_edit');
-    _sendReply = _lib!.lookupFunction<_SendReplyC, _SendReplyDart>('barechat_send_reply');
+    _sendEditStart = _lib!.lookupFunction<_SendEditStartC, _SendEditStartDart>('barechat_send_edit_start');
+    _sendReplyStart = _lib!.lookupFunction<_SendReplyStartC, _SendReplyStartDart>('barechat_send_reply_start');
     _getRecoveryKey = _lib!.lookupFunction<_GetRecoveryKeyC, _GetRecoveryKeyDart>('barechat_get_recovery_key');
     _recoverBackup = _lib!.lookupFunction<_RecoverBackupC, _RecoverBackupDart>('barechat_recover_backup');
     _bootstrapCrossSigningWithPassword = _lib!.lookupFunction<_BootstrapCrossSigningWithPasswordC, _BootstrapCrossSigningWithPasswordDart>('barechat_bootstrap_cross_signing_with_password');
@@ -1805,25 +1801,48 @@ class RustSdkBackend implements MatrixBackend {
     _check();
     final r = _toUtf8(roomId);
     final j = _toUtf8(jsonContent);
+    // Off the UI isolate: barechat_send_message waits up to 20 s for the
+    // server's confirmation and parks the calling thread meanwhile, which on
+    // this isolate froze every frame (Choreographer "Skipped 1199 frames" on a
+    // slow homeserver). barechat_send_message_start returns at once and runs the
+    // same wait as a Rust job, polled here with the isolate free in between —
+    // the same start+poll pattern as createRoom/uploadMedia. The op name is
+    // unique per call because a job slot with the same name is replaced.
+    final op = 'send_message:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendMessage(_handle, r, j);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      // REQ-CHAT-064/065: barechat_send_message now routes through
-      // matrix-sdk's own persisted send queue (see its own doc comment in
-      // native/barechat_core/src/lib.rs). A message that's durably queued
-      // but not yet confirmed sent (still trying, or waiting to retry after
-      // a recoverable/offline error) comes back as `{"queued": true,
-      // "local_id": ...}` rather than a plain event id — distinct from a
-      // real failure so callers (chat_controller.dart's sendText) can tell
-      // "not confirmed yet, will keep trying" apart from "given up".
-      if (data['queued'] == true) {
-        throw MessageQueuedException(data['local_id']?.toString() ?? '');
+      final start = _sendMessageStart(_handle, r, j, o);
+      if (start != 0) throw Exception(_lastFfiError('SendMessage'));
+    } finally { malloc.free(r); malloc.free(j); malloc.free(o); }
+    // Same cap as _awaitJob (5 minutes); the Rust wait itself ends at 20 s.
+    final po = _toUtf8(op);
+    try {
+      for (var i = 0; i < 15000; i++) {
+        final ptr = _jobPoll(_handle, po);
+        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+        // Plain error text, as the blocking call gave: chat_controller matches on it.
+        if (data.containsKey('error')) throw Exception(data['error']);
+        if (data.isNotEmpty) {
+          // REQ-CHAT-064/065: barechat_send_message routes through
+          // matrix-sdk's own persisted send queue (see its own doc comment in
+          // native/barechat_core/src/lib.rs). A message that's durably queued
+          // but not yet confirmed sent (still trying, or waiting to retry after
+          // a recoverable/offline error) comes back as `{"queued": true,
+          // "local_id": ...}` rather than a plain event id — distinct from a
+          // real failure so callers (chat_controller.dart's sendText) can tell
+          // "not confirmed yet, will keep trying" apart from "given up".
+          if (data['queued'] == true) {
+            throw MessageQueuedException(data['local_id']?.toString() ?? '');
+          }
+          return data['event_id']?.toString();
+        }
+        await Future.delayed(const Duration(milliseconds: 20));
       }
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(j); }
+    } finally { malloc.free(po); }
+    throw Exception('SendMessage timed out');
   }
+
+  int _sendSeq = 0;
 
   /// REQ-CHAT-064/065: see [MatrixBackend.getPendingSends].
   @override
@@ -1845,10 +1864,32 @@ class RustSdkBackend implements MatrixBackend {
     final r = _toUtf8(roomId);
     final e = _toUtf8(eventId);
     final re = _toUtf8(reaction);
+    final op = 'send_reaction:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final result = _sendReaction(_handle, r, e, re);
-      if (result != 0) throw Exception('Reaction failed');
-    } finally { malloc.free(r); malloc.free(e); malloc.free(re); }
+      final start = _sendReactionStart(_handle, r, e, re, o);
+      if (start != 0) throw Exception('Reaction failed');
+    } finally { malloc.free(r); malloc.free(e); malloc.free(re); malloc.free(o); }
+    await _pollSendJob(op, 'Reaction');
+  }
+
+  /// Polls the job started by one of the `barechat_send_*_start` calls until
+  /// it has a result, with the isolate free in between, and returns the
+  /// decoded result. A job error is thrown as plain `Exception(text)`, the
+  /// text the blocking call's `{"error": ...}` carried. Same 5-minute cap as
+  /// _awaitJob.
+  Future<Map<String, dynamic>> _pollSendJob(String op, String what) async {
+    final po = _toUtf8(op);
+    try {
+      for (var i = 0; i < 15000; i++) {
+        final ptr = _jobPoll(_handle, po);
+        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+        if (data.containsKey('error')) throw Exception(data['error']);
+        if (data.isNotEmpty) return data;
+        await Future.delayed(const Duration(milliseconds: 20));
+      }
+    } finally { malloc.free(po); }
+    throw Exception('$what timed out');
   }
 
   @override
@@ -2199,13 +2240,14 @@ class RustSdkBackend implements MatrixBackend {
     // preserve" — only meaningful (and required) when msgtype is a media
     // type; see barechat_send_edit's own doc comment in lib.rs.
     final ocj = _toUtf8(originalContentJson ?? '');
+    final op = 'send_edit:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendEdit(_handle, r, e, t, mt, mj, ocj);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); }
+      final start = _sendEditStart(_handle, r, e, t, mt, mj, ocj, o);
+      if (start != 0) throw Exception(_lastFfiError('SendEdit'));
+    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); malloc.free(o); }
+    final data = await _pollSendJob(op, 'SendEdit');
+    return data['event_id']?.toString();
   }
 
   @override
@@ -2215,13 +2257,14 @@ class RustSdkBackend implements MatrixBackend {
     final e = _toUtf8(replyToEventId);
     final t = _toUtf8(text);
     final mj = _toUtf8(mentionsJson ?? '');
+    final op = 'send_reply:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendReply(_handle, r, e, t, mj);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); }
+      final start = _sendReplyStart(_handle, r, e, t, mj, o);
+      if (start != 0) throw Exception(_lastFfiError('SendReply'));
+    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); malloc.free(o); }
+    final data = await _pollSendJob(op, 'SendReply');
+    return data['event_id']?.toString();
   }
 
   @override

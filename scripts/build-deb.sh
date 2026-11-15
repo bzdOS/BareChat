@@ -82,7 +82,30 @@ if command -v dpkg-shlibdeps >/dev/null 2>&1; then
   # RPATH, not owned by any distro package), not missing system
   # dependencies — dpkg-shlibdeps still correctly resolves every *system*
   # library (GTK, cairo, pango, glib, atk, ...) into shlibs:Depends below.
-  SHLIBS_OUT="$(cd "$PKGROOT" && dpkg-shlibdeps -O --ignore-missing-info -e "usr/lib/barechat/barechat" 2>/dev/null || true)"
+  # Inspect the main binary AND every ELF shared object under lib/: the
+  # Flutter plugins (audioplayers -> libgstapp/libgstreamer, secure storage ->
+  # libsecret, ...) carry system dependencies the main binary does not name,
+  # and a package without them installs fine but dies at start-up with
+  # "error while loading shared libraries". `-l` points at the bundled lib/
+  # so libraries shipped inside the package itself (libflutter_linux_gtk.so,
+  # libonnxruntime.so, ...) are not turned into package requirements.
+  #
+  # libdartjni.so is deliberately NOT passed: it NEEDs libjvm.so (a JRE) and
+  # would add a JRE to Depends. It belongs to the transitive package:jni, and
+  # no BareChat Dart code imports package:jni, so nothing dlopens it at run
+  # time. It stays in the package (removing it needs proof nothing loads it);
+  # it is only left out of the dependency scan.
+  SHLIBS_ARGS=(-e "usr/lib/barechat/barechat")
+  while IFS= read -r so; do
+    case "$so" in
+      */libdartjni.so) continue ;;
+    esac
+    if head -c 4 "$so" 2>/dev/null | grep -q 'ELF'; then
+      SHLIBS_ARGS+=(-e "${so#"$PKGROOT"/}")
+    fi
+  done < <(find "$INSTALL_DIR/lib" -type f -name '*.so*' 2>/dev/null | sort)
+  SHLIBS_OUT="$(cd "$PKGROOT" && dpkg-shlibdeps -O --ignore-missing-info \
+    -l"usr/lib/barechat/lib" "${SHLIBS_ARGS[@]}" 2>/dev/null || true)"
   DEPENDS="$(printf '%s\n' "$SHLIBS_OUT" | sed -n 's/^shlibs:Depends=//p')"
   rm -rf "$PKGROOT/debian"
 fi

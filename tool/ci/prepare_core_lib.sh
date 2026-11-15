@@ -2,73 +2,80 @@
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Guarantee that the native core library exists before `flutter test` runs.
+# Guarantee that the native core library exists before `flutter test` runs,
+# and that it is the one built from THESE sources.
 #
-# Why this exists: the Dart test suite loads libbarechat_core.so through
-# cargokit. On a machine where the crate has never been built, the suite does
-# not fail with "missing library" — it fails one test at a time, far from the
-# cause, which reads like a test bug rather than a missing artefact. Building
-# the library first turns that into one loud, obvious precondition.
+# Why this exists: the Dart test suite loads libbarechat_core.so from
+# native/barechat_core/target/debug. Without it the suite does not fail with
+# "missing library" — it fails one test at a time, far from the cause, which
+# reads like a test bug rather than a missing artefact. Providing the library
+# first turns that into one loud, obvious precondition. A library that does not
+# match the sources is refused too, not reused.
 #
 # What this does NOT do: it never modifies the working tree beyond the build
 # output directory, and the library it produces is a build artefact — it is not
 # committed and must not be.
 #
 # Usage:
-#   bash tool/ci/prepare_core_lib.sh            # build if missing, else reuse
-#   FORCE_REBUILD=1 bash tool/ci/prepare_core_lib.sh
+#   bash tool/ci/prepare_core_lib.sh        # core from the shared store (default;
+#                                           # BARECHAT_CORE_STORE overrides the store)
+#   BARECHAT_CORE_BUILD_FROM_SOURCE=1 bash tool/ci/prepare_core_lib.sh   # cargo build
 #
 # Exit codes:
-#   0  the library is present and loadable
-#   1  the build failed, or cargo is unavailable, with the reason on stderr
+#   0  the library is present and matches the sources (store mode) / was built
+#   1  no matching core in the store, or the build failed, with the reason on stderr
 
 set -euo pipefail
 
-# Ensure cargo/rustup are discoverable on nodes where they live outside the
-# default PATH.
-export PATH="${HOME}/.cargo/bin:${PATH}"
-
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CRATE_DIR="$REPO_ROOT/native/barechat_core"
-LIB="$CRATE_DIR/target/debug/libbarechat_core.so"
+LIB_DIR="$CRATE_DIR/target/debug"
+LIB="$LIB_DIR/libbarechat_core.so"
+RUST_TARGET=x86_64-unknown-linux-gnu
 
 say() { printf '%s\n' "$*"; }
 
-if [ -f "$LIB" ] && [ -z "${FORCE_REBUILD:-}" ]; then
-    size=$(stat -c%s "$LIB" 2>/dev/null || echo 0)
-    say "core library already present: ${LIB#"$REPO_ROOT"/} (${size} bytes)"
-    say "set FORCE_REBUILD=1 to rebuild it anyway"
+if [ "${BARECHAT_CORE_BUILD_FROM_SOURCE:-}" = 1 ]; then
+    # Opt-in (GitHub CI sets it: it has no shared store). Always runs cargo, whose
+    # own incremental build decides what to recompile; an existing library is
+    # never taken as is, because nothing would tie it to the current sources.
+    export PATH="${HOME}/.cargo/bin:${PATH}"
+    if ! command -v cargo > /dev/null 2>&1; then
+        say "ERROR: cargo not found on PATH (BARECHAT_CORE_BUILD_FROM_SOURCE=1)." >&2
+        exit 1
+    fi
+    # A symlink left by the store mode must not be written through by cargo.
+    if [ -L "$LIB" ]; then rm -f "$LIB"; fi
+    say "building the native core library from source..."
+    if ! (cd "$CRATE_DIR" && cargo build); then
+        say "ERROR: cargo build failed in ${CRATE_DIR#"$REPO_ROOT"/}" >&2
+        exit 1
+    fi
+    if [ ! -f "$LIB" ]; then
+        say "ERROR: the build reported success but ${LIB#"$REPO_ROOT"/} is absent." >&2
+        say "That means the crate-type in Cargo.toml is no longer a cdylib." >&2
+        exit 1
+    fi
+    say "core library ready: ${LIB#"$REPO_ROOT"/} ($(stat -c%s "$LIB") bytes)"
+    say "now run: flutter test"
     exit 0
 fi
 
-if ! command -v cargo > /dev/null 2>&1; then
-    CACHE_LIB="${BARECHAT_CORE_CACHE:-}"
-    if [ -n "$CACHE_LIB" ] && [ -f "$CACHE_LIB" ]; then
-        mkdir -p "$(dirname "$LIB")"
-        cp "$CACHE_LIB" "$LIB"
-        say "copied core library from BARECHAT_CORE_CACHE"
-        say "now run: flutter test"
-        exit 0
-    fi
-    say "ERROR: cargo not found on PATH." >&2
-    say "The native crate is built by cargo; without it the Dart suite cannot" >&2
-    say "load the core library at all. Install rustup/cargo, or set" >&2
-    say "BARECHAT_CORE_CACHE to a pre-built libbarechat_core.so and run again." >&2
+# Default: the library scripts/build-core.sh already built into the shared store,
+# checked against the current sources by native/core_prebuilt.cmake (the one
+# place that does it; a mismatch stops here and names the build-core.sh command).
+# The Dart loader (RustSdkBackend._tryLoadLibrary) has no environment override,
+# so the library must sit at native/barechat_core/target/debug/ -- as ONE symlink
+# to the store file, not a 100+ MB copy, and no cargo target tree.
+STORE="${BARECHAT_CORE_STORE:-$REPO_ROOT/../barechat-core/store}"
+if ! command -v cmake > /dev/null 2>&1; then
+    say "ERROR: cmake not found on PATH (needed to check the prebuilt core)." >&2
     exit 1
 fi
-
-say "building the native core library (this is the slow part, once)..."
-if ! (cd "$CRATE_DIR" && cargo build); then
-    say "ERROR: cargo build failed in ${CRATE_DIR#"$REPO_ROOT"/}" >&2
+if ! cmake -DROOT="$REPO_ROOT" -DSTORE="$STORE" -DTARGET="$RUST_TARGET" -DDEST="$LIB_DIR" -DLINK=1 \
+        -P "$REPO_ROOT/native/core_prebuilt.cmake"; then
+    say "ERROR: no usable prebuilt core in $STORE; build it with scripts/build-core.sh $RUST_TARGET," >&2
+    say "or set BARECHAT_CORE_BUILD_FROM_SOURCE=1 to compile it here." >&2
     exit 1
 fi
-
-if [ ! -f "$LIB" ]; then
-    say "ERROR: the build reported success but ${LIB#"$REPO_ROOT"/} is absent." >&2
-    say "That means the crate-type in Cargo.toml is no longer a cdylib." >&2
-    exit 1
-fi
-
-size=$(stat -c%s "$LIB")
-say "core library ready: ${LIB#"$REPO_ROOT"/} (${size} bytes)"
 say "now run: flutter test"

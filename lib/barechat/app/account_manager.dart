@@ -26,6 +26,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/app_state.dart';
+import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/app/background_account_session.dart';
 import 'package:barechat/barechat/backend/rust_sdk_backend.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -324,6 +325,8 @@ class AccountManager extends ChangeNotifier {
     // registration for the account that's no longer signed in — best-effort,
     // never blocks removal on it.
     unawaited(AppState().push.unregisterAccountInstance(removed.userId));
+    // Unsent message text saved for this account must not outlive it.
+    await FailedSendStore.clearForUser(removed.userId);
     if (_activeIndex >= _accounts.length) _activeIndex = _accounts.length - 1;
     await _persist();
     notifyListeners();

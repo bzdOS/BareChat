@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/barechat/ui/icon_map.dart';
+import 'package:barechat/barechat/ui/setting_labels.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -108,14 +109,14 @@ class _BCNotificationSettingsState extends State<BCNotificationSettings> {
             if (row.page == 'notifications')
               switch (row.type) {
                 'bool' => SwitchListTile(
-                  title: Text(row.label),
+                  title: Text(settingLabel(l10n, row)),
                   value: _app.boolOf(row.key),
                   onChanged: (v) => _app.setBool(row.key, v),
                   secondary: Icon(bcIcon(row.icon)),
                 ),
                 _ => ListTile(
                   leading: Icon(bcIcon(row.icon)),
-                  title: Text(row.label),
+                  title: Text(settingLabel(l10n, row)),
                   subtitle: Slider(
                     value: _app.doubleOf(row.key),
                     min: row.min,

@@ -716,7 +716,11 @@ class BCMessageBubble extends StatelessWidget {
                   : (outgoing && event.status == BCEventStatus.error
                         ? (l10n?.chatViewNotSentTapToRetry ??
                               'Not sent — tap to retry')
-                        : null),
+                        // Long-press / secondary-tap open the message menu
+                        // from this node, so a screen reader needs its name;
+                        // Ctrl+M reaches the same menu from a keyboard only.
+                        : (l10n?.chatViewMessageOptionsLabel ??
+                              'Message options')),
               onTap: outgoing && event.status == BCEventStatus.error
                   ? (onRetry ?? onMessageTap)
                   : onMessageTap,
@@ -2062,9 +2066,13 @@ class BCMessageBubble extends StatelessWidget {
                                           child: Icon(
                                             Icons.lock_outline,
                                             size: 10,
-                                            color: theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
+                                            // On an outgoing bubble the fill is
+                                            // `primary`; content there uses `onPrimary`.
+                                            color: outgoing
+                                                ? theme.colorScheme.onPrimary
+                                                : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                           ),
                                         ),
                                         const SizedBox(width: 3),
@@ -2076,10 +2084,14 @@ class BCMessageBubble extends StatelessWidget {
                                             l10n?.encrypted ?? 'Encrypted',
                                             style: TextStyle(
                                               fontSize: 9,
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: 0.6),
+                                              color: outgoing
+                                                  ? theme.colorScheme.onPrimary
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant
+                                                        .withValues(
+                                                          alpha: 0.6,
+                                                        ),
                                             ),
                                           ),
                                         ),
@@ -7434,7 +7446,6 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
 
   static const Duration _seekTimeout = Duration(seconds: 5);
   Future<void>? _seekInFlight;
-  String? _seekError;
 
   @override
   void initState() {
@@ -7532,7 +7543,6 @@ class _AudioMessagePlayerState extends State<_AudioMessagePlayer> {
     await _applyPlayerConfig();
     if (mounted) {
       setState(() {
-        _seekError = 'Seek timed out, player recovered';
         _loadError = false;
         _playing = false;
         _position = restore;

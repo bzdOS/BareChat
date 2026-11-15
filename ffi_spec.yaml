@@ -86,12 +86,18 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: string
-  - name: barechat_send_message
+  # barechat_send_message (blocking) is deliberately not bound here: it parks
+  # the calling thread for up to 20 s. Dart uses the _start job twin below.
+  # Job twin of barechat_send_message: returns 0 at once, result via
+  # barechat_job_poll(handle, op). Used by sendMessage so the up-to-20 s
+  # confirmation wait never parks the Dart UI isolate.
+  - name: barechat_send_message_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: json_content, type: string}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   # REQ-CALL-001/002/003, REQ-E2EE-006: real Matrix call-signaling events
   # (m.call.invite/answer/candidates/hangup) via Room::send_raw — encrypted
   # like any other message-like event when the room is encrypted. See the
@@ -104,12 +110,16 @@ functions:
       - {name: event_type, type: string}
       - {name: content_json, type: string}
     ret: string
-  - name: barechat_send_reaction
+  # barechat_send_reaction / _edit / _reply (blocking) are deliberately not
+  # bound: each parks the calling thread for the server round trip (up to the
+  # 30 s HTTP timeout). Dart uses the _start job twins; result via job_poll.
+  - name: barechat_send_reaction_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_id, type: string}
       - {name: reaction, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_set_typing
     params:
@@ -419,7 +429,7 @@ functions:
       - {name: max_age_secs, type: i32}
       - {name: max_total_mb, type: i32}
     ret: i32
-  - name: barechat_send_edit
+  - name: barechat_send_edit_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
@@ -435,15 +445,17 @@ functions:
       # content can preserve the attachment instead of silently becoming a
       # text-only message. Empty string for a text/emote/notice edit.
       - {name: original_content_json, type: string}
-    ret: string
-  - name: barechat_send_reply
+      - {name: op, type: string}
+    ret: i32
+  - name: barechat_send_reply_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: reply_to_event_id, type: string}
       - {name: text, type: string}
       - {name: mentions_json, type: string}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_get_recovery_key
     params:
       - {name: handle, type: pointer}

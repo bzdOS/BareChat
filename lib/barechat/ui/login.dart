@@ -118,6 +118,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   final _userFocusNode = FocusNode(debugLabel: 'login_username_field');
   final _passwordController = TextEditingController();
   final _passwordFocusNode = FocusNode(debugLabel: 'login_password_field');
+  final _revealFocusNode = FocusNode(
+    debugLabel: 'login_reveal_password_button',
+    skipTraversal: true,
+  );
   final _signInFocusNode = FocusNode(
     debugLabel: 'login_sign_in_button',
     canRequestFocus: true,
@@ -244,6 +248,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     _passwordController.dispose();
     _passwordFocusNode.removeListener(_ensureSignInButtonVisible);
     _passwordFocusNode.dispose();
+    _revealFocusNode.dispose();
     _signInFocusNode.dispose();
     _displayNameController.dispose();
     _registrationTokenController.dispose();
@@ -1096,8 +1101,29 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       if (!mounted) return;
       setState(() => _error = loginErrorText(L10n.of(context), e));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+        _refocusPasswordAfterFailure();
+      }
     }
+  }
+
+  /// The fields are disabled while a sign-in runs, and a disabled field drops
+  /// the keyboard focus; nothing gave it back, so after a failed sign-in
+  /// the user had to Tab to get anywhere. Hand it back to the password once
+  /// the fields are enabled again (next frame), with the text selected so the
+  /// retry replaces it. Only when an error is showing: on success this screen
+  /// is on its way out.
+  void _refocusPasswordAfterFailure() {
+    if (_error == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _loading) return;
+      _passwordFocusNode.requestFocus();
+      _passwordController.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _passwordController.text.length,
+      );
+    });
   }
 
   /// REQ-AUTH-025/REQ-AUTH-027/REQ-AUTH-009: register, resolving whatever
@@ -1670,16 +1696,7 @@ const SizedBox(height: 12),
                         setText: (text) => setState(() {
                           _passwordController.text = text;
                         }),
-                        child: Focus(
-                          onKeyEvent: (node, event) {
-                            if (event is KeyDownEvent &&
-                                event.logicalKey == LogicalKeyboardKey.tab) {
-                              _signInFocusNode.requestFocus();
-                              return KeyEventResult.handled;
-                            }
-                            return KeyEventResult.ignored;
-                          },
-                          child: KeyedSubtree(
+                        child: KeyedSubtree(
                             key: _passwordFieldKey,
                             child: TextField(
                               key: const ValueKey('login_password_field'),
@@ -1707,7 +1724,6 @@ const SizedBox(height: 12),
                               },
                             ),
                           ),
-                        ),
                       ),
                       Positioned(
                         right: 4,
@@ -1718,6 +1734,10 @@ const SizedBox(height: 12),
                             width: 48,
                             height: 48,
                             child: IconButton(
+                              // Reachable by pointer, touch and assistive
+                              // technology, but not a Tab stop: Tab from the
+                              // password field goes straight to Sign in.
+                              focusNode: _revealFocusNode,
                               tooltip: L10n.of(context).showHidePassword,
                               icon: Semantics(
                                 label: L10n.of(context).showHidePassword,
@@ -1744,9 +1764,7 @@ const SizedBox(height: 12),
                     key: _signInButtonKey,
                     width: double.infinity,
                     height: 48,
-                    child: Focus(
-                      canRequestFocus: true,
-                      child: FilledButton.icon(
+                    child: FilledButton.icon(
                         key: const ValueKey('login_sign_in_button'),
                         focusNode: _signInFocusNode,
                         style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
@@ -1764,7 +1782,6 @@ const SizedBox(height: 12),
                             : L10n.of(context).signIn,
                       ),
                     ),
-                  ),
                   ),
                 ),
                 Tooltip(

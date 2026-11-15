@@ -175,7 +175,7 @@ class BareChatBackend extends ChangeNotifier {
   ///     installs — i.e. everyone, since no public release has shipped — get
   ///     encryption from the start.
   Future<String?> _resolveStoreKey(String dbPath) async {
-    if (storeKeys is StoreKeyService && Platform.isLinux) {
+    if (Platform.isLinux) {
       final bus = Platform.environment['DBUS_SESSION_BUS_ADDRESS'];
       if (bus == null || bus.isEmpty) {
         debugPrint('BareChat: no DBUS session bus on Linux; creating store at $dbPath UNENCRYPTED.');
@@ -216,18 +216,7 @@ class BareChatBackend extends ChangeNotifier {
     // loudly and continue unencrypted rather than leaving the user with an app
     // that will not open at all.
     try {
-      String? key;
-      if (storeKeys is StoreKeyService) {
-        key = await _resolveStoreKeyInIsolate(dbPath, storeKeyTimeout);
-      } else {
-        key = await storeKeys.keyFor(dbPath).timeout(
-          storeKeyTimeout,
-          onTimeout: () => throw TimeoutException(
-            'store key resolution timed out',
-            storeKeyTimeout,
-          ),
-        );
-      }
+      final key = await _resolveStoreKeyInIsolate(dbPath, storeKeyTimeout);
       return key;
     } catch (e) {
       debugPrint(

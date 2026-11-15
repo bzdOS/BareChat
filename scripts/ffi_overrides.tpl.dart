@@ -909,25 +909,48 @@
     _check();
     final r = _toUtf8(roomId);
     final j = _toUtf8(jsonContent);
+    // Off the UI isolate: barechat_send_message waits up to 20 s for the
+    // server's confirmation and parks the calling thread meanwhile, which on
+    // this isolate froze every frame (Choreographer "Skipped 1199 frames" on a
+    // slow homeserver). barechat_send_message_start returns at once and runs the
+    // same wait as a Rust job, polled here with the isolate free in between —
+    // the same start+poll pattern as createRoom/uploadMedia. The op name is
+    // unique per call because a job slot with the same name is replaced.
+    final op = 'send_message:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendMessage(_handle, r, j);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      // REQ-CHAT-064/065: barechat_send_message now routes through
-      // matrix-sdk's own persisted send queue (see its own doc comment in
-      // native/barechat_core/src/lib.rs). A message that's durably queued
-      // but not yet confirmed sent (still trying, or waiting to retry after
-      // a recoverable/offline error) comes back as `{"queued": true,
-      // "local_id": ...}` rather than a plain event id — distinct from a
-      // real failure so callers (chat_controller.dart's sendText) can tell
-      // "not confirmed yet, will keep trying" apart from "given up".
-      if (data['queued'] == true) {
-        throw MessageQueuedException(data['local_id']?.toString() ?? '');
+      final start = _sendMessageStart(_handle, r, j, o);
+      if (start != 0) throw Exception(_lastFfiError('SendMessage'));
+    } finally { malloc.free(r); malloc.free(j); malloc.free(o); }
+    // Same cap as _awaitJob (5 minutes); the Rust wait itself ends at 20 s.
+    final po = _toUtf8(op);
+    try {
+      for (var i = 0; i < 15000; i++) {
+        final ptr = _jobPoll(_handle, po);
+        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+        // Plain error text, as the blocking call gave: chat_controller matches on it.
+        if (data.containsKey('error')) throw Exception(data['error']);
+        if (data.isNotEmpty) {
+          // REQ-CHAT-064/065: barechat_send_message routes through
+          // matrix-sdk's own persisted send queue (see its own doc comment in
+          // native/barechat_core/src/lib.rs). A message that's durably queued
+          // but not yet confirmed sent (still trying, or waiting to retry after
+          // a recoverable/offline error) comes back as `{"queued": true,
+          // "local_id": ...}` rather than a plain event id — distinct from a
+          // real failure so callers (chat_controller.dart's sendText) can tell
+          // "not confirmed yet, will keep trying" apart from "given up".
+          if (data['queued'] == true) {
+            throw MessageQueuedException(data['local_id']?.toString() ?? '');
+          }
+          return data['event_id']?.toString();
+        }
+        await Future.delayed(const Duration(milliseconds: 20));
       }
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(j); }
+    } finally { malloc.free(po); }
+    throw Exception('SendMessage timed out');
   }
+
+  int _sendSeq = 0;
 
   /// REQ-CHAT-064/065: see [MatrixBackend.getPendingSends].
   @override
@@ -949,10 +972,32 @@
     final r = _toUtf8(roomId);
     final e = _toUtf8(eventId);
     final re = _toUtf8(reaction);
+    final op = 'send_reaction:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final result = _sendReaction(_handle, r, e, re);
-      if (result != 0) throw Exception('Reaction failed');
-    } finally { malloc.free(r); malloc.free(e); malloc.free(re); }
+      final start = _sendReactionStart(_handle, r, e, re, o);
+      if (start != 0) throw Exception('Reaction failed');
+    } finally { malloc.free(r); malloc.free(e); malloc.free(re); malloc.free(o); }
+    await _pollSendJob(op, 'Reaction');
+  }
+
+  /// Polls the job started by one of the `barechat_send_*_start` calls until
+  /// it has a result, with the isolate free in between, and returns the
+  /// decoded result. A job error is thrown as plain `Exception(text)`, the
+  /// text the blocking call's `{"error": ...}` carried. Same 5-minute cap as
+  /// _awaitJob.
+  Future<Map<String, dynamic>> _pollSendJob(String op, String what) async {
+    final po = _toUtf8(op);
+    try {
+      for (var i = 0; i < 15000; i++) {
+        final ptr = _jobPoll(_handle, po);
+        final data = jsonDecode(_fromUtf8(ptr)) as Map<String, dynamic>;
+        if (data.containsKey('error')) throw Exception(data['error']);
+        if (data.isNotEmpty) return data;
+        await Future.delayed(const Duration(milliseconds: 20));
+      }
+    } finally { malloc.free(po); }
+    throw Exception('$what timed out');
   }
 
   @override
@@ -1303,13 +1348,14 @@
     // preserve" — only meaningful (and required) when msgtype is a media
     // type; see barechat_send_edit's own doc comment in lib.rs.
     final ocj = _toUtf8(originalContentJson ?? '');
+    final op = 'send_edit:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendEdit(_handle, r, e, t, mt, mj, ocj);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); }
+      final start = _sendEditStart(_handle, r, e, t, mt, mj, ocj, o);
+      if (start != 0) throw Exception(_lastFfiError('SendEdit'));
+    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mt); malloc.free(mj); malloc.free(ocj); malloc.free(o); }
+    final data = await _pollSendJob(op, 'SendEdit');
+    return data['event_id']?.toString();
   }
 
   @override
@@ -1319,13 +1365,14 @@
     final e = _toUtf8(replyToEventId);
     final t = _toUtf8(text);
     final mj = _toUtf8(mentionsJson ?? '');
+    final op = 'send_reply:${_sendSeq++}';
+    final o = _toUtf8(op);
     try {
-      final ptr = _sendReply(_handle, r, e, t, mj);
-      final json = _fromUtf8(ptr);
-      final data = jsonDecode(json) as Map<String, dynamic>;
-      if (data.containsKey('error')) throw Exception(data['error']);
-      return data['event_id']?.toString();
-    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); }
+      final start = _sendReplyStart(_handle, r, e, t, mj, o);
+      if (start != 0) throw Exception(_lastFfiError('SendReply'));
+    } finally { malloc.free(r); malloc.free(e); malloc.free(t); malloc.free(mj); malloc.free(o); }
+    final data = await _pollSendJob(op, 'SendReply');
+    return data['event_id']?.toString();
   }
 
   @override

@@ -57,6 +57,9 @@ TESTDATA = HERE / 'testdata'
 EMPTY_DIR = TESTDATA / 'empty_content'
 PARTIAL_DIR = TESTDATA / 'partial_capture'
 DUP_DIR = TESTDATA / 'duplicate_of_parent'
+MSG_DIR = TESTDATA / 'message_without_options'
+CAPTION_DIR = TESTDATA / 'chrome_with_caption'
+CLIP_DIR = TESTDATA / 'clipped_by_edge'
 SNAPSHOTS = REPO / 'ui-snapshots'
 
 # Findings on the committed snapshots (2026-10-15 re-capture from the android
@@ -134,6 +137,49 @@ class EmptyFeedListIsRejected(unittest.TestCase):
     def _exit_line(output: str) -> str:
         return next((l for l in output.splitlines()
                      if l.startswith('check_ui_snapshot: exit ')), '')
+
+
+class MessageRowsWithoutOptionsButtonAreContent(unittest.TestCase):
+    """task 1049: an Android chat with messages is not 'chrome only'."""
+
+    def test_messages_without_options_tooltip_are_content(self):
+        problems, stats = check(MSG_DIR, 'chat_view-android')
+        self.assertEqual(stats['empty'], [], f'a populated chat read as empty: {problems}')
+        self.assertFalse(any('EMPTY_CONTENT' in p for p in problems))
+
+    def test_gate_does_not_report_empty_content(self):
+        _, out = gate_run(Path(restamped_copy(MSG_DIR)))
+        self.assertNotIn('EMPTY_CONTENT', out)
+
+    def test_lone_caption_is_still_chrome(self):
+        problems, stats = check(CAPTION_DIR, 'chat_view-android')
+        self.assertEqual(stats['empty'], ['chat_view-android'])
+        self.assertTrue(any('EMPTY_CONTENT' in p for p in problems))
+
+
+class ClippedRectIsNotMeasuredAsATarget(unittest.TestCase):
+    """task 1050: a node cut by a viewport edge is a sliver, not a control."""
+
+    def _flagged(self):
+        problems, stats = check(CLIP_DIR, 'form-android')
+        return problems, stats
+
+    def test_cut_nodes_are_not_findings_and_are_reported(self):
+        problems, stats = self._flagged()
+        for nid in (4, 6):
+            self.assertFalse(any(f'node {nid} ' in p for p in problems),
+                             f'node {nid} (cut by an edge) became a finding: {problems}')
+        clipped = ' | '.join(stats.get('clipped', []))
+        self.assertIn('node 4 ', clipped)
+        self.assertIn('node 6 ', clipped)
+
+    def test_small_nodes_not_cut_stay_findings(self):
+        problems, _ = self._flagged()
+        for nid, why in ((8, 'wholly inside the window'),
+                         (10, 'at the window top: layout origin, not a cut'),
+                         (12, 'cut on h but its uncut width is 16dp')):
+            self.assertTrue(any(f'node {nid} ' in p for p in problems),
+                            f'node {nid} ({why}) was dropped: {problems}')
 
 
 class PartialCaptureIsRejected(unittest.TestCase):

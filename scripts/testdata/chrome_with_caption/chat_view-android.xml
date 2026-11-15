@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Fixture for the EMPTY_CONTENT rule (task 1049), NOT a capture of this tree.
+
+     Chrome only, but one lone single-line "Зашифровано" label (a bare status
+     caption is not a message: a message label has more lines than that) and a
+     one-line label that merely starts with "Received". The gate must still
+     report EMPTY_CONTENT. -->
+<screen name="chat_view-android" buildId="fixture" capturedAt="2026-10-08T03:15:00" nodeCount="5" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="4" depth="1" rect="0.0,0.0,1280.0,72.0" w="1280.0" h="72.0" label="Назад" actions="tap,focus" flags="button,header" />
+  <node id="5" depth="2" rect="0.0,72.0,960.0,160.0" w="960.0" h="88.0" label="Тестовая комната" flags="header" />
+  <node id="8" depth="2" rect="0.0,170.0,960.0,200.0" w="960.0" h="30.0" label="Зашифровано" />
+  <node id="9" depth="2" rect="0.0,210.0,960.0,240.0" w="960.0" h="30.0" label="Received" />
+  <node id="6" depth="2" rect="0.0,700.0,1120.0,800.0" w="1120.0" h="100.0" label="Сообщение" actions="tap,focus" flags="textField" />
+</screen>

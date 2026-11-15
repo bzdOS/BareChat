@@ -191,19 +191,45 @@ set(BARECHAT_CORE_CARGO_RELEASE_FLAG "$<$<NOT:$<CONFIG:Debug>>:--release>")
 set(BARECHAT_CORE_SO
   "$<IF:$<CONFIG:Debug>,${BARECHAT_CORE_DIR}/target/debug/libbarechat_core.so,${BARECHAT_CORE_DIR}/target/release/libbarechat_core.so>")
 
-# No OUTPUT, so this re-runs every build; cargo's own incremental cache is what
-# keeps that cheap, exactly as when `cargo build` is invoked directly in CI.
-add_custom_target(barechat_core_rust ALL
-  COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
-  WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
-  COMMENT "cargo build: barechat_core (Rust Matrix backend, Linux)"
-  VERBATIM
-  # On Debug the release flag expands to an EMPTY STRING rather than to no
-  # argument, and without COMMAND_EXPAND_LISTS that empty string still occupies
-  # its own slot — cargo then receives a literal `""` and fails with
-  # "unexpected argument '' found". The Windows build hit exactly this.
-  COMMAND_EXPAND_LISTS
-)
+# Default: CONSUMER of the core that scripts/build-core.sh already built into the
+# shared store (see native/core_prebuilt.cmake); this build does not compile Rust.
+# BARECHAT_CORE_BUILD_FROM_SOURCE=1 (environment) restores the old in-tree
+# `cargo build`.
+#
+# The check is a build-time custom target, not a configure-time if(): the
+# source id is recomputed on EVERY build, so changing the Rust sources after
+# configure fails the next build instead of silently shipping a stale core.
+# Store default <repo>/../barechat-core/store is the same one build-core.sh
+# uses (<repo>/../barechat-core); CMAKE_SOURCE_DIR here is <repo>/linux.
+if("$ENV{BARECHAT_CORE_BUILD_FROM_SOURCE}" STREQUAL "1")
+  # No OUTPUT, so this re-runs every build; cargo's own incremental cache is what
+  # keeps that cheap, exactly as when `cargo build` is invoked directly in CI.
+  add_custom_target(barechat_core_rust ALL
+    COMMAND cargo build ${BARECHAT_CORE_CARGO_RELEASE_FLAG} --manifest-path "${BARECHAT_CORE_DIR}/Cargo.toml"
+    WORKING_DIRECTORY "${BARECHAT_CORE_DIR}"
+    COMMENT "cargo build: barechat_core (Rust Matrix backend, Linux)"
+    VERBATIM
+    # On Debug the release flag expands to an EMPTY STRING rather than to no
+    # argument, and without COMMAND_EXPAND_LISTS that empty string still occupies
+    # its own slot — cargo then receives a literal `""` and fails with
+    # "unexpected argument '' found". The Windows build hit exactly this.
+    COMMAND_EXPAND_LISTS
+  )
+else()
+  if(DEFINED ENV{BARECHAT_CORE_STORE} AND NOT "$ENV{BARECHAT_CORE_STORE}" STREQUAL "")
+    set(BARECHAT_CORE_STORE "$ENV{BARECHAT_CORE_STORE}")
+  else()
+    set(BARECHAT_CORE_STORE "${CMAKE_SOURCE_DIR}/../../barechat-core/store")
+  endif()
+  include("${CMAKE_SOURCE_DIR}/../native/core_prebuilt.cmake")
+  set(BARECHAT_CORE_PREBUILT_DIR "${CMAKE_BINARY_DIR}/barechat_core_prebuilt")
+  barechat_core_prebuilt(barechat_core_rust
+    ROOT "${CMAKE_SOURCE_DIR}/.."
+    STORE "${BARECHAT_CORE_STORE}"
+    RUST_TARGET x86_64-unknown-linux-gnu
+    DEST "${BARECHAT_CORE_PREBUILT_DIR}")
+  set(BARECHAT_CORE_SO "${BARECHAT_CORE_PREBUILT_DIR}/libbarechat_core.so")
+endif()
 add_dependencies(${BINARY_NAME} barechat_core_rust)
 
 install(FILES "${BARECHAT_CORE_SO}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

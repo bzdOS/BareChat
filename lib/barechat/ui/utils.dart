@@ -959,7 +959,17 @@ String loginErrorText(L10n l10n, Object e) {
     // password", which is identical for an unknown user) must not mislead
     // the user into blaming the password.
     final isWrongPassword = lower.contains('wrong password');
-    return isWrongPassword ? l10n.loginErrorWrongPassword : l10n.loginErrorUnknown;
+    if (isWrongPassword) return l10n.loginErrorWrongPassword;
+    // The homeserver's own credential refusals ("Invalid username or
+    // password", or the bare "invalid password" some servers send) are the
+    // same answer for an unknown user and a wrong password, so the text names
+    // both and blames neither alone.
+    if (lower.contains('invalid password') ||
+        lower.contains('invalid username or password') ||
+        lower.contains('invalid credentials')) {
+      return l10n.loginErrorBadCredentials;
+    }
+    return l10n.loginErrorUnknown;
   }
   if (lower.contains('m_unknown_token')) {
     return l10n.loginErrorSessionExpired;

@@ -18,8 +18,14 @@ import 'package:flutter/material.dart';
 /// screen height, both read from a `MediaQuery` ABOVE the Scaffold: the
 /// Scaffold strips the inset it consumed from its body's `MediaQuery`,
 /// so reading them here, inside the body, would always see zero.
-/// Keyboard closed (`inset <= 0`): the child is returned unchanged — no
-/// extra constraint and no behavior change.
+/// Keyboard closed (`inset <= 0`): the constraint is unbounded, so the
+/// child is laid out exactly as without the wrapper. The ConstrainedBox
+/// stays in the tree in BOTH states on purpose: returning the bare child
+/// when the keyboard is closed and wrapping it when open changes the
+/// child's position in the element tree, so Flutter disposes the composer's
+/// TextField and builds a new one the moment the keyboard starts to show.
+/// The text input connection of the old field is closed, which hides the
+/// keyboard it just opened (the field then reads as untypeable).
 class KeyboardCappedComposer extends StatelessWidget {
   final double keyboardInset;
   final double screenHeight;
@@ -34,11 +40,13 @@ class KeyboardCappedComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (keyboardInset <= 0) return child;
-    final cap = (screenHeight - keyboardInset) * 0.5;
-    if (cap <= 0 || !cap.isFinite) return child;
+    var maxHeight = double.infinity;
+    if (keyboardInset > 0) {
+      final cap = (screenHeight - keyboardInset) * 0.5;
+      if (cap > 0 && cap.isFinite) maxHeight = cap;
+    }
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: cap),
+      constraints: BoxConstraints(maxHeight: maxHeight),
       child: child,
     );
   }

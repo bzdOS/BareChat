@@ -253,3 +253,6 @@ check_tool*.json
 extract_*.json
 transfer_*.py
 tools/win-qga.sh
+
+# Marker that makes a checkout the platform build tree (scripts/build_guard.sh)
+.barechat-build-tree

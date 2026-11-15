@@ -55,83 +55,34 @@
 #   FLUTTER_ROOT       the Flutter SDK's bin directory (required, no default:
 #                      a machine-specific path does not belong in this repo)
 #   ANDROID_HOME       Android SDK root; must contain an ndk/ directory
+#   BARECHAT_BUNDLE_STORE   artifact store; after delivery only android-latest,
+#                      android-release-latest and the candidate stay in it
+#   BARECHAT_CANDIDATE_SHA  short sha of the candidate to keep as
+#                      android-<sha> (and android-<sha>-release); unset means
+#                      no candidate is kept
+#   BARECHAT_BUNDLE_REMOTE  rsync target receiving the same layout
+#   BARECHAT_MIN_FREE_GB    minimum free space before building (default 25)
+#   BARECHAT_ALLOW_WORKTREE_BUILD=1  allow building in a linked task worktree
+#                      (refused by default; --guard-only is always allowed)
+#
+# The shared steps live in scripts/lib/android_build_common.sh.
 
 set -euo pipefail
 
-# Progress goes to stderr on purpose: the guard prints its verdict on stdout so
-# it can be captured in a variable without the log lines riding along.
-log() { printf '%s [capture-apk] %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
-
+LOG_TAG=capture-apk
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
-
-hooks_root=".dart_tool/hooks_runner/shared/webcrypto/build"
-records_root=".dart_tool/hooks_runner/webcrypto"
-
-# Deletes every hook-runner record of the webcrypto asset whose staged file no
-# longer exists. Prints the number of records removed. A record that cannot be
-# parsed is treated as dangling: the runner cannot trust it either.
-sweep_hook_records() {
-  python3 - "$records_root" <<'PY'
-import json, os, shutil, sys
-root = sys.argv[1]
-removed = 0
-if os.path.isdir(root):
-    for name in sorted(os.listdir(root)):
-        rec = os.path.join(root, name)
-        out = os.path.join(rec, 'output.json')
-        if not os.path.isfile(out):
-            continue
-        try:
-            with open(out) as fh:
-                data = json.load(fh)
-            files = [a['encoding']['file'] for a in data.get('assets', [])
-                     if isinstance(a, dict)
-                     and isinstance(a.get('encoding'), dict)
-                     and 'file' in a['encoding']]
-            dangling = any(not os.path.exists(f) for f in files)
-        except (OSError, ValueError, KeyError, TypeError):
-            dangling = True
-        if dangling:
-            shutil.rmtree(rec)
-            print('dropped hook record %s (its staged file is gone)' % rec,
-                  file=sys.stderr)
-            removed += 1
-print(removed)
-PY
-}
-
-# Guards the staging directory of the webcrypto native asset. Returns the
-# number of targets it had to invalidate, and prints each one, so a build log
-# says why it rebuilt rather than silently doing extra work.
-guard_hook_install_dirs() {
-  local repaired=0
-  local target_dir install_dir
-  shopt -s nullglob
-  for target_dir in "$hooks_root"/*/; do
-    install_dir="$target_dir/install"
-    if [ ! -d "$install_dir" ]; then
-      continue
-    fi
-    if [ -e "$install_dir/libwebcrypto.so" ]; then
-      continue
-    fi
-    log "stale staging dir: $install_dir has no libwebcrypto.so — dropping $target_dir so the hook rebuilds it"
-    rm -rf "$target_dir"
-    repaired=$((repaired + 1))
-  done
-  shopt -u nullglob
-  # Whatever was removed above (or earlier, by a clean) must not leave records
-  # behind that point into it.
-  sweep_hook_records >/dev/null
-  printf '%s' "$repaired"
-}
+# shellcheck source=lib/android_build_common.sh
+. "$repo_root/scripts/lib/android_build_common.sh"
 
 if [ "${1:-}" = "--guard-only" ]; then
   repaired="$(guard_hook_install_dirs)"
   log "guard-only: invalidated ${repaired:-0} target(s)"
   exit 0
 fi
+
+refuse_task_worktree
+check_free_space
 
 : "${FLUTTER_ROOT:?FLUTTER_ROOT is not set — point it at the Flutter SDK bin directory}"
 export PATH="$FLUTTER_ROOT:$PATH"
@@ -144,8 +95,9 @@ export PUB_CACHE="${PUB_CACHE:-${HOME}/.pub-cache}"
 # Regenerate package_config so webcrypto resolves under PUB_CACHE, then drop
 # any stale CMake build cache that disagrees with it.
 flutter pub get >/dev/null
-rm -rf "$hooks_root"
+rm -rf "${hooks_root:?}"
 sweep_hook_records >/dev/null
+prune_build_targets
 # Stamp the APK with the base commit unless the caller overrides it, so
 # ui_snapshot.py / devctl build-id can tie a capture to a specific build.
 : "${BARECHAT_BUILD_ID:=$(git rev-parse --short HEAD)}"
@@ -167,35 +119,29 @@ log "building capture APK (this takes tens of minutes; heartbeat below)"
 heartbeat_pid=$!
 trap 'kill "$heartbeat_pid" 2>/dev/null || true' EXIT
 
-flutter build apk --debug -Pbarechat.screenCapture=true -Pbarechat.devOverlay=false --dart-define=BARECHAT_BUILD_ID="$BARECHAT_BUILD_ID"
+heavy flutter build apk --debug -Pbarechat.screenCapture=true -Pbarechat.devOverlay=false --dart-define=BARECHAT_BUILD_ID="$BARECHAT_BUILD_ID"
 log "build finished"
+prune_duplicate_apks
 
-# Deliver the bundle to the artifact store and (if configured) to the remote.
-# Mirrors the `deliver` step in tool/linux/build.sh so android bundles land on
-# the remote target the same way linux bundles do.
+# Deliver the bundle to the artifact store (and, if configured, the remote):
+# android-latest plus the explicitly named candidate; everything else goes.
 deliver_android() {
   local apk="build/app/outputs/flutter-apk/app-debug.apk"
-  local sha short
+  local sha short stage
   sha="$(git rev-parse HEAD)"
   short="$(git rev-parse --short HEAD)"
-  local store="${BARECHAT_BUNDLE_STORE:-}"
-  if [ -z "$store" ]; then
-    log "deliver: BARECHAT_BUNDLE_STORE not set -- skipping the artifact-store delivery (set it to deliver every build)"
+  if [ -z "${BARECHAT_BUNDLE_STORE:-}" ]; then
+    deliver_to_store android-latest "android-${BARECHAT_CANDIDATE_SHA:-none}" /nonexistent
     return 0
   fi
-  local dest="$store/android-$short"
-  mkdir -p "$dest"
-  cp "$apk" "$dest/app-debug.apk"
+  stage="$(mktemp -d)"
+  cp "$apk" "$stage/app-debug.apk"
   printf 'barechat android capture bundle\ncommit: %s\nshort: %s\nbuilt: %s\nbuild: bash scripts/build-android-capture-apk.sh\nbuild_result: RC=0\nartifact: app-debug.apk\nbytes: %s\nsha256: %s\n' \
     "$sha" "$short" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    "$(stat -c%s "$dest/app-debug.apk")" \
-    "$(sha256sum "$dest/app-debug.apk" | cut -d' ' -f1)" \
-    > "$dest/BASE.txt"
-  log "delivered $apk -> $dest"
-  local remote="${BARECHAT_BUNDLE_REMOTE:-}"
-  if [ -n "$remote" ]; then
-    rsync -a --delete "$dest/" "$remote/android-$short/"
-    log "delivered $dest -> $remote/android-$short"
-  fi
+    "$(stat -c%s "$stage/app-debug.apk")" \
+    "$(sha256sum "$stage/app-debug.apk" | cut -d' ' -f1)" \
+    > "$stage/BASE.txt"
+  deliver_to_store android-latest "android-${BARECHAT_CANDIDATE_SHA:-none}" "$stage"
+  rm -rf "${stage:?}"
 }
 deliver_android

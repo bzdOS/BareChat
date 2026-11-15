@@ -101,7 +101,14 @@ class RoomStore {
           name: room.name,
           topic: room.topic,
           avatarUrl: room.avatarUrl,
-          isEncrypted: room.isEncrypted,
+          // A batch entry without the field says nothing (null keeps what is
+          // known), and a room once seen encrypted never reverts: Matrix has
+          // no way to switch encryption off, so a later "false" is a stale
+          // or incomplete reading.
+          isEncrypted:
+              room.encryptionReported
+                  ? (existing.isEncrypted || room.isEncrypted)
+                  : null,
           membership: room.membership,
           notificationCount: mergedNotificationCount,
           highlightCount: room.highlightCount,

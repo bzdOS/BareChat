@@ -51,14 +51,64 @@ android {
     }
 }
 
-// This module exists to build the project's own native/barechat_core Rust
-// crate for Android via Cargokit (vendored at ../../native/cargokit; see
-// native/cargokit/README for provenance) and expose the resulting
-// libbarechat_core.so as this module's jniLibs, so app/build.gradle.kts can
-// depend on it like any other Android library dependency.
-apply from: "../../native/cargokit/gradle/plugin.gradle"
+// This module exposes the project's own native/barechat_core Rust crate for
+// Android as this module's jniLibs (libbarechat_core.so), so
+// app/build.gradle.kts can depend on it like any other Android library
+// dependency.
+//
+// Default: the library is NOT compiled here. It is taken ready from the shared
+// store that scripts/build-core.sh fills, by native/core_prebuilt.cmake, which is
+// the one place that checks the store against the current Rust sources and
+// fails (naming the build-core.sh command) when they differ. The check is an
+// Exec task wired before preBuild, so it runs on every build: a Rust change
+// made after the last build fails the next one, and a cmake failure is a gradle
+// failure.
+//
+// BARECHAT_CORE_BUILD_FROM_SOURCE=1 (environment) restores the old path:
+// Cargokit (vendored at ../../native/cargokit; see native/cargokit/README for
+// provenance) compiles the crate. Cargokit's own precompiled_binaries feature is
+// deliberately not used: it silently builds from source when a binary is
+// missing and its CrateHash ignores the path dependencies under native/vendor
+// and native/ffi-core.
+if (System.getenv("BARECHAT_CORE_BUILD_FROM_SOURCE") == "1") {
+    apply from: "../../native/cargokit/gradle/plugin.gradle"
 
-cargokit {
-    manifestDir = "../../native/barechat_core"
-    libname = "barechat_core"
+    cargokit {
+        manifestDir = "../../native/barechat_core"
+        libname = "barechat_core"
+    }
+} else {
+    def repoRoot = projectDir.parentFile.parentFile
+    def storeEnv = System.getenv("BARECHAT_CORE_STORE")
+    // Same default as scripts/build-core.sh: <repo>/../barechat-core/store.
+    def storeDir = (storeEnv != null && !storeEnv.isEmpty()) ? new File(storeEnv)
+                                                              : new File(repoRoot, "../barechat-core/store")
+    // cmake choice: BARECHAT_CMAKE if set, else `cmake` from PATH. Not the
+    // Android SDK's cmake: core_prebuilt.cmake needs cmake >= 3.17 and the SDK
+    // ships old versions (3.10.2) beside new ones, so "the SDK cmake" is not a
+    // version the script can rely on; every host that builds this app already
+    // has a current cmake for the Linux and Windows builds.
+    def cmakeEnv = System.getenv("BARECHAT_CMAKE")
+    def cmakeExe = (cmakeEnv != null && !cmakeEnv.isEmpty()) ? cmakeEnv : "cmake"
+    def jniDir = layout.buildDirectory.dir("barechat_core_prebuilt/jniLibs").get().asFile
+    // abi -> rust target (native/cargokit/build_tool/lib/src/target.dart)
+    def abis = [
+        "arm64-v8a"  : "aarch64-linux-android",
+        "armeabi-v7a": "armv7-linux-androideabi",
+        "x86_64"     : "x86_64-linux-android",
+    ]
+    def prebuiltTasks = abis.collect { abi, rustTarget ->
+        tasks.register("prebuiltBarechatCore_${abi.replace('-', '_')}", Exec) {
+            // No outputs declared on purpose: it must run every build, because
+            // the source id is recomputed each time.
+            commandLine cmakeExe,
+                "-DROOT=${repoRoot.canonicalPath}",
+                "-DSTORE=${storeDir.absolutePath}",
+                "-DTARGET=${rustTarget}",
+                "-DDEST=${new File(jniDir, abi).absolutePath}",
+                "-P", "${repoRoot.canonicalPath}/native/core_prebuilt.cmake"
+        }
+    }
+    android.sourceSets.main.jniLibs.srcDir(jniDir)
+    tasks.matching { it.name == "preBuild" }.configureEach { dependsOn prebuiltTasks }
 }

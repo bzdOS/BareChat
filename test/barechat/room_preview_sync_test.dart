@@ -31,6 +31,9 @@ void main() {
   Future<void> pumpItem(WidgetTester tester, BCRoom room) {
     return tester.pumpWidget(
       MaterialApp(
+        // Explicit locale: the placeholder is localized, so the expected
+        // text must come from L10n for this locale, not a literal.
+        locale: const Locale('en'),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         home: Scaffold(
@@ -45,7 +48,7 @@ void main() {
   }
 
   testWidgets('BCChatListItem shows latest_event body from sync timeline, '
-      'not the "Say hi! No messages yet" placeholder', (tester) async {
+      'not the "no messages yet" placeholder', (tester) async {
     // Simulates a room whose latest_event was populated from a real sync
     // timeline delta (e.g. "Hello from sync timeline").
     final room = BCRoom.fromJson({
@@ -68,7 +71,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('bob: Hello from sync timeline'), findsOneWidget);
-    expect(find.text('Say hi! No messages yet'), findsNothing);
+    final l10n = L10n.of(tester.element(find.byType(BCChatListItem)));
+    expect(find.text(l10n.noMessagesYet), findsNothing);
   });
 
   testWidgets(
@@ -85,7 +89,8 @@ void main() {
       await pumpItem(tester, room);
       await tester.pumpAndSettle();
 
-      expect(find.text('Say hi! No messages yet'), findsOneWidget);
+      final l10n = L10n.of(tester.element(find.byType(BCChatListItem)));
+      expect(find.text(l10n.noMessagesYet), findsOneWidget);
       expect(room.latestEvent, isNull);
     },
   );

@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Core source id (native/core_source_id.cmake) hashes file bytes as they are on
+# disk, with no line-ending normalisation. For the id to be the same on every
+# checkout (Linux, macOS, Windows with core.autocrlf) git must hand these trees
+# over byte for byte. `-text` is chosen over `eol=lf`: it turns off both text
+# detection and any conversion in either direction, so nothing already in the
+# index is re-encoded and a checkout is always exactly the committed bytes;
+# `eol=lf` would still normalise on `git add` and show CRLF files in the index
+# as modified.
+/native/barechat_core/** -text
+/native/ffi-core/** -text
+/native/vendor/** -text

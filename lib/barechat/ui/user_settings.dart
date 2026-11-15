@@ -23,6 +23,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// Tile width below which the language picker moves under its title.
+const double _kLanguageNarrowWidth = 360;
+
 class BCUserSettings extends StatefulWidget {
   const BCUserSettings({super.key});
 
@@ -270,6 +273,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
       title: l10n.userSettingsRemoveAvatar,
       message: l10n.userSettingsRemoveAvatarConfirm,
       confirmLabel: l10n.remove,
+      cancelLabel: l10n.cancel,
       destructive: true,
     );
     if (!confirm) return;
@@ -366,6 +370,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
       title: l10n.userSettingsRemoveField,
       message: l10n.userSettingsRemoveFieldConfirm(key),
       confirmLabel: l10n.remove,
+      cancelLabel: l10n.cancel,
       destructive: true,
     );
     if (!confirm) return;
@@ -586,6 +591,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
       title: l10n.logout,
       message: l10n.userSettingsLogoutConfirm(account),
       confirmLabel: l10n.logout,
+      cancelLabel: l10n.cancel,
       destructive: true,
     );
     if (!confirm) return;
@@ -626,6 +632,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
       title: l10n.deleteAccount,
       message: l10n.userSettingsDeleteAccountConfirm(account),
       confirmLabel: l10n.continueText,
+      cancelLabel: l10n.cancel,
       destructive: true,
     );
     if (!confirm) return;
@@ -872,6 +879,7 @@ class BCUserSettingsState extends State<BCUserSettings> {
         title: l10n.disableAppLock,
         message: l10n.userSettingsDisableAppLockConfirm,
         confirmLabel: l10n.userSettingsDisable,
+        cancelLabel: l10n.cancel,
         destructive: true,
       );
       if (!confirm) return;
@@ -1664,15 +1672,6 @@ class BCUserSettingsState extends State<BCUserSettings> {
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: OutlinedButton.icon(
-                    onPressed: () => context.push('/bc/settings/theme'),
-                    icon: const Icon(Icons.palette),
-                    label: Text(l10n.themeTitle),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: OutlinedButton.icon(
                     onPressed: () => context.push('/bc/settings/downloads'),
                     icon: const Icon(Icons.download_outlined),
                     label: Text(l10n.downloads),
@@ -1758,6 +1757,17 @@ class BCUserSettingsState extends State<BCUserSettings> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                // The app theme's entry point lives in the Appearance
+                // section itself, where a user looking for it will look.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: OutlinedButton.icon(
+                    onPressed: () => context.push('/bc/settings/theme'),
+                    icon: const Icon(Icons.palette),
+                    label: Text(l10n.themeTitle),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 48),
                   child: OutlinedButton.icon(
@@ -1780,16 +1790,9 @@ class BCUserSettingsState extends State<BCUserSettings> {
                     ),
                   ),
                 ),
-                ListTile(
-                  leading: const Icon(Icons.language),
-                  title: Text(l10n.userSettingsLanguage),
-                  // ListTile throws in layout (blanking the whole screen in
-                  // release) when the trailing widget takes the full tile
-                  // width, and the unbounded dropdown does on narrow or
-                  // large-text screens. Bound it and let it ellipsize.
-                  trailing: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 140),
-                    child: DropdownButton<String>(
+                LayoutBuilder(
+                  builder: (context, box) {
+                    final languagePicker = DropdownButton<String>(
                       isExpanded: true,
                       value: AppState().locale.isEmpty
                           ? 'system'
@@ -1830,8 +1833,29 @@ class BCUserSettingsState extends State<BCUserSettings> {
                         if (v != null)
                           AppState().setLocale(v == 'system' ? '' : v);
                       },
-                    ),
-                  ),
+                    );
+                    // Beside the title the picker may only take what the
+                    // tile can spare: at 266 dp the title was squeezed to a
+                    // single letter per line. On a narrow tile the picker
+                    // moves under the title and uses the full width instead.
+                    final narrow = box.maxWidth < _kLanguageNarrowWidth;
+                    return ListTile(
+                      leading: const Icon(Icons.language),
+                      title: Text(l10n.userSettingsLanguage),
+                      subtitle: narrow ? languagePicker : null,
+                      // ListTile throws in layout (blanking the whole screen
+                      // in release) when the trailing widget takes the full
+                      // tile width, and the unbounded dropdown does on
+                      // narrow or large-text screens. Bound it and let it
+                      // ellipsize.
+                      trailing: narrow
+                          ? null
+                          : ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 140),
+                              child: languagePicker,
+                            ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 Padding(

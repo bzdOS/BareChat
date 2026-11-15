@@ -20,8 +20,20 @@ void LaunchLog(const std::string& stage) {
   localtime_s(&tm, &time);
   char buf[32];
   std::strftime(buf, sizeof(buf), "%H:%M:%S", &tm);
-  const char* temp = std::getenv("TEMP");
-  std::string path = temp ? temp : ".";
+  // Not std::getenv: MSVC flags it C4996, and the standard settings build with
+  // /W4 /WX, so the warning is an error that stops the runner compiling. The
+  // Win32 call needs no suppression. The first call returns the required size
+  // (including the terminator), or 0 when TEMP is unset or empty.
+  std::string path = ".";
+  const DWORD needed = GetEnvironmentVariableA("TEMP", nullptr, 0);
+  if (needed > 0) {
+    std::string temp(needed, '\0');
+    const DWORD written = GetEnvironmentVariableA("TEMP", temp.data(), needed);
+    if (written > 0 && written < needed) {
+      temp.resize(written);
+      path = temp;
+    }
+  }
   path += "\\barechat-launch.log";
   std::ofstream f(path, std::ios::app);
   if (f) {

@@ -829,6 +829,14 @@ fn room_or_string(bc: &BareChatClient, room_id: &str) -> Result<Room, *mut c_cha
     c.get_room(&rid).ok_or_else(|| err_json("room not found"))
 }
 
+/// `room_or_string` with the error as plain text (what its `{"error": ...}`
+/// carries), for the job-based sends to report through the job.
+fn room_or_text(bc: &BareChatClient, room_id: &str) -> Result<Room, String> {
+    let rid = RoomId::parse(room_id).map_err(|_| "invalid room_id".to_string())?;
+    let c = bc.client.as_ref().ok_or_else(|| "not logged in".to_string())?;
+    c.get_room(&rid).ok_or_else(|| "room not found".to_string())
+}
+
 impl ffi_core::FfiContext for BareChatClient {
     type Room = Room;
     type Client = Client;
@@ -1860,7 +1868,149 @@ async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
     // REQ-ROOM-030/REQ-FIND-009: see `is_room_archived`'s doc comment for why
     // this can't be computed in the sync `room_to_json` above.
     json["is_archived"] = serde_json::json!(is_room_archived(room).await);
+    // Whether the room is end-to-end encrypted, from the room's LOCAL state
+    // (no network). A room whose encryption state has not been synced yet
+    // reports no field at all rather than `false`: a made-up `false` would
+    // make the UI claim the room is unprotected.
+    if let Some(encrypted) = encryption_state_flag(room.encryption_state()) {
+        json["is_encrypted"] = serde_json::json!(encrypted);
+    }
     json
+}
+
+/// `Some(true/false)` for a known encryption state, `None` while unknown.
+fn encryption_state_flag(state: matrix_sdk::EncryptionState) -> Option<bool> {
+    match state {
+        matrix_sdk::EncryptionState::Encrypted => Some(true),
+        matrix_sdk::EncryptionState::NotEncrypted => Some(false),
+        matrix_sdk::EncryptionState::Unknown => None,
+    }
+}
+
+/// The `is_encrypted` value a sync tick may report after asking
+/// `latest_encryption_state()`: `None` when the request failed or the state is
+/// still unknown (the field is then left out, so the caller keeps whatever it
+/// already knew), `Some(false)` only for the server's own answer that the room
+/// has no `m.room.encryption` event (a 404 on that state key), `Some(true)`
+/// for an encrypted room. `EncryptionState::is_encrypted()` alone would turn
+/// `Unknown` into `false`.
+fn latest_encryption_flag<E>(result: Result<matrix_sdk::EncryptionState, E>) -> Option<bool> {
+    result.ok().and_then(encryption_state_flag)
+}
+
+#[cfg(test)]
+mod room_json_encryption_tests {
+    use super::{encryption_state_flag, latest_encryption_flag, make_client, room_to_json_async};
+    use matrix_sdk::config::SyncSettings;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    const SYNC_BODY: &str = r#"{"next_batch":"s1","rooms":{"join":{
+      "!enc:localhost":{"state":{"events":[
+        {"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c1","origin_server_ts":1,"content":{"room_version":"10"}},
+        {"type":"m.room.encryption","state_key":"","sender":"@a:localhost","event_id":"$e1","origin_server_ts":2,"content":{"algorithm":"m.megolm.v1.aes-sha2"}}]}},
+      "!plain:localhost":{"state":{"events":[
+        {"type":"m.room.create","state_key":"","sender":"@a:localhost","event_id":"$c2","origin_server_ts":1,"content":{"room_version":"10"}}]}}
+    }}}"#;
+
+    async fn serve(listener: TcpListener) {
+        let self_url = format!("http://{}", listener.local_addr().unwrap());
+        loop {
+            let Ok((mut sock, _)) = listener.accept().await else { return };
+            let self_url = self_url.clone();
+            tokio::spawn(async move {
+                let mut pending = String::new();
+                let mut buf = vec![0u8; 8192];
+                loop {
+                    let end = loop {
+                        if let Some(i) = pending.find("\r\n\r\n") { break i + 4; }
+                        match sock.read(&mut buf).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => pending.push_str(&String::from_utf8_lossy(&buf[..n])),
+                        }
+                    };
+                    let req = pending[..end].to_string();
+                    pending.drain(..end);
+                    let path = req.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+                    let body = if path.starts_with("/.well-known/matrix/client") {
+                        format!("{{\"m.homeserver\":{{\"base_url\":\"{self_url}\"}}}}")
+                    } else if path.contains("/sync") {
+                        SYNC_BODY.to_string()
+                    } else {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+                    };
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                        body.len()
+                    );
+                    if sock.write_all(head.as_bytes()).await.is_err() { return; }
+                    if sock.write_all(body.as_bytes()).await.is_err() { return; }
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn unknown_encryption_state_is_not_reported_as_false() {
+        assert_eq!(encryption_state_flag(matrix_sdk::EncryptionState::Encrypted), Some(true));
+        assert_eq!(encryption_state_flag(matrix_sdk::EncryptionState::NotEncrypted), Some(false));
+        assert_eq!(encryption_state_flag(matrix_sdk::EncryptionState::Unknown), None);
+    }
+
+    // The sync tick's own flag must not turn an unknown state, or a failed
+    // state request, into a made-up false.
+    #[test]
+    fn sync_tick_flag_omits_unknown_and_failed_state() {
+        use matrix_sdk::EncryptionState as S;
+        assert_eq!(latest_encryption_flag::<()>(Ok(S::Unknown)), None);
+        assert_eq!(latest_encryption_flag::<()>(Err(())), None);
+        assert_eq!(latest_encryption_flag::<()>(Ok(S::Encrypted)), Some(true));
+        assert_eq!(latest_encryption_flag::<()>(Ok(S::NotEncrypted)), Some(false));
+    }
+
+    // The real room_to_json_async over rooms that a real sync_once put into
+    // the client's state (hand-rolled homeserver, no external network).
+    // Run with http_proxy/https_proxy unset (see make_client_tests).
+    #[tokio::test]
+    async fn room_json_carries_is_encrypted_from_synced_state() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(serve(listener));
+        let client = tokio::time::timeout(
+            std::time::Duration::from_secs(20),
+            make_client(&format!("http://{addr}"), None, None),
+        )
+        .await
+        .expect("make_client timed out")
+        .expect("make_client");
+        client
+            .restore_session(matrix_sdk::authentication::matrix::MatrixSession {
+                meta: matrix_sdk::SessionMeta {
+                    user_id: matrix_sdk::ruma::user_id!("@u:localhost").to_owned(),
+                    device_id: "DEVICE".into(),
+                },
+                tokens: matrix_sdk::SessionTokens { access_token: "t".to_owned(), refresh_token: None },
+            })
+            .await
+            .expect("restore session");
+        tokio::time::timeout(
+            std::time::Duration::from_secs(20),
+            client.sync_once(SyncSettings::default().timeout(std::time::Duration::from_secs(0))),
+        )
+        .await
+        .expect("sync timed out")
+        .expect("sync_once");
+        let enc = client.get_room(matrix_sdk::ruma::room_id!("!enc:localhost")).expect("enc room");
+        let plain = client.get_room(matrix_sdk::ruma::room_id!("!plain:localhost")).expect("plain room");
+        let enc_json = room_to_json_async(&client, &enc).await;
+        let plain_json = room_to_json_async(&client, &plain).await;
+        server.abort();
+        assert_eq!(enc_json["is_encrypted"], serde_json::json!(true), "{enc_json}");
+        // matrix-sdk reports Unknown for a room without an encryption event
+        // whose state it cannot yet call complete; that must stay absent,
+        // never a made-up false.
+        assert!(plain_json.get("is_encrypted").is_none(), "{plain_json}");
+    }
 }
 
 // ──────────────── last error ────────────────
@@ -2166,7 +2316,25 @@ pub extern "C" fn barechat_destroy(handle: *mut BareChatClient) {
         if let Ok(mut jobs) = bc.jobs.lock() {
             for (_, slot) in jobs.drain() { slot.task.abort(); }
         }
-        bc.rt.block_on(async move { drop(client); });
+        // Every other field that owns a clone of the Client (or of its
+        // store handle) must go down inside the runtime together with
+        // `client`: the sqlite pool is only torn down cleanly while a
+        // reactor is running, and the LAST Arc<ClientInner> is whichever
+        // clone dies last. A clone left in a field would be dropped by the
+        // Box drop below, outside block_on, and a panic during that drop
+        // is a panic-in-cleanup, which aborts and which catch_unwind cannot
+        // catch.
+        let notification_settings = bc.notification_settings.get_mut().take();
+        let auth_client = bc.auth.lock().ok().and_then(|mut a| a.client.take());
+        let verification_state = bc.verification.lock().ok().map(|mut v| {
+            (std::mem::take(&mut v.incoming), v.flow.take())
+        });
+        bc.rt.block_on(async move {
+            drop(notification_settings);
+            drop(auth_client);
+            drop(verification_state);
+            drop(client);
+        });
         // Free the owning Box. Safe: destroyed flag guarantees this runs
         // at most once, and handle is the sole owning pointer.
         unsafe { drop(Box::from_raw(handle)); }
@@ -3467,8 +3635,8 @@ pub extern "C" fn barechat_sync(
                             if let Some(room) = client.get_room(room_id) {
                 let mut room_json = room_to_json_async(&client, &room).await;
                                 room_json["membership"] = serde_json::json!("join");
-                                if let Ok(e) = room.latest_encryption_state().await {
-                                room_json["is_encrypted"] = serde_json::json!(e.is_encrypted());
+                                if let Some(flag) = latest_encryption_flag(room.latest_encryption_state().await) {
+                                room_json["is_encrypted"] = serde_json::json!(flag);
                             }
                             let mut typing_ids: Vec<String> = Vec::new();
                             for raw in &update.ephemeral {
@@ -3645,8 +3813,8 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             let _ = client.latest_events().await.listen_to_room(room_id).await;
                             let mut room_json = room_to_json_async(&client, &room).await;
                             room_json["membership"] = serde_json::json!("join");
-                            if let Ok(e) = room.latest_encryption_state().await {
-                                room_json["is_encrypted"] = serde_json::json!(e.is_encrypted());
+                            if let Some(flag) = latest_encryption_flag(room.latest_encryption_state().await) {
+                                room_json["is_encrypted"] = serde_json::json!(flag);
                             }
                             let mut typing_ids: Vec<String> = Vec::new();
                             for raw in &update.ephemeral {
@@ -4337,17 +4505,9 @@ pub extern "C" fn barechat_send_message(
         Ok(r) => r, Err(e) => return e,
     };
 
-    let mut val: serde_json::Value = match serde_json::from_str(json) {
-        Ok(v) => v, Err(_) => return err_json("invalid JSON"),
+    let val = match normalize_send_content(json) {
+        Ok(v) => v, Err(e) => return err_json(e),
     };
-
-    match val.as_object_mut() {
-        Some(obj) => {
-            obj.entry("msgtype").or_insert_with(|| serde_json::Value::String("m.text".to_string()));
-            obj.entry("body").or_insert_with(|| serde_json::Value::String(String::new()));
-        }
-        None => { val = serde_json::json!({"body": "", "msgtype": "m.text"}); }
-    }
 
     // REQ-CHAT-064/065: route through matrix-sdk's own persisted SendQueue
     // (`Room::send_queue()`) instead of a direct, one-shot `Room::send_raw()`
@@ -4385,6 +4545,61 @@ pub extern "C" fn barechat_send_message(
         }).to_string()),
         Err(e) => { set_err(bc, &e); err_json(&e) }
     }
+}
+
+/// Parse the caller's JSON and default `msgtype`/`body` only when absent,
+/// shared by the blocking `barechat_send_message` and the job-based
+/// `barechat_send_message_start`.
+fn normalize_send_content(json: &str) -> Result<serde_json::Value, &'static str> {
+    let mut val: serde_json::Value = serde_json::from_str(json).map_err(|_| "invalid JSON")?;
+    match val.as_object_mut() {
+        Some(obj) => {
+            obj.entry("msgtype").or_insert_with(|| serde_json::Value::String("m.text".to_string()));
+            obj.entry("body").or_insert_with(|| serde_json::Value::String(String::new()));
+        }
+        None => { val = serde_json::json!({"body": "", "msgtype": "m.text"}); }
+    }
+    Ok(val)
+}
+
+/// Non-blocking twin of `barechat_send_message`: returns 0 at once and runs
+/// the same bounded-wait send (`send_text_message_checked_with_outbox`, up to
+/// 20 s for the server's confirmation) as an async job under the caller's
+/// `op` name, polled with `barechat_job_poll(handle, op)`. The result is the
+/// same JSON `barechat_send_message` returns (`{"event_id"}` or
+/// `{"queued":true,"local_id"}`); a hard failure arrives as a job error. The
+/// blocking variant parks the calling thread for the whole wait, which on the
+/// Dart UI isolate freezes the app. `op` must be unique per send, since a job
+/// slot with the same name is replaced (and its task aborted).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_message_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    json_content: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let json = unsafe { cstr(json_content) };
+    let rid = unsafe { cstr(room_id) }.to_owned();
+    let op_name = unsafe { cstr(op) }.to_owned();
+    let room = match RoomId::parse(&rid) {
+        Ok(r) => match bc.client.as_ref().and_then(|c| c.get_room(&r)) {
+            Some(room) => room,
+            None => { set_err(bc, "room not found"); return -1; }
+        },
+        Err(_) => { set_err(bc, "invalid room id"); return -1; }
+    };
+    let val = match normalize_send_content(json) {
+        Ok(v) => v,
+        Err(e) => { set_err(bc, e); return -1; }
+    };
+    let db_path = bc.db_path.clone();
+    spawn_async_job(bc, &op_name, async move {
+        match send_text_message_checked_with_outbox(db_path.as_deref(), &room, val).await? {
+            SendOutcome::Sent(event_id) => Ok(serde_json::json!({"event_id": event_id}).to_string()),
+            SendOutcome::Queued(txn_id) => Ok(serde_json::json!({"queued": true, "local_id": txn_id}).to_string()),
+        }
+    })
 }
 
 /// The actual body of `barechat_send_message`, factored out of the `extern
@@ -4954,6 +5169,41 @@ pub extern "C" fn barechat_send_reaction(
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
 }
 
+/// Non-blocking twin of `barechat_send_reaction`: returns 0 at once, the send
+/// runs as a job under `op` (unique per call), result via `barechat_job_poll`
+/// (`{"ok":true}`; any failure is the job error "Reaction failed", as the
+/// blocking call's -1 became on the Dart side).
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_reaction_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    event_id: *const c_char,
+    reaction: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let rid = unsafe { cstr(room_id) };
+    let eid = unsafe { cstr(event_id) };
+    let react = unsafe { cstr(reaction) }.to_owned();
+    let op_name = unsafe { cstr(op) }.to_owned();
+    let failed = "Reaction failed".to_string();
+    let room = match room_or_int(bc, rid) {
+        Ok(r) => r, Err(_) => return start_failed_job(bc, &op_name, failed),
+    };
+    let event_id = match EventId::parse(eid) {
+        Ok(id) => id, Err(_) => return start_failed_job(bc, &op_name, failed),
+    };
+    let annotation = Annotation::new(event_id, react);
+    spawn_async_job(bc, &op_name, async move {
+        // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
+        ensure_recipient_devices_fresh(&room).await;
+        match room.send(ReactionEventContent::new(annotation)).await {
+            Ok(_) => Ok("{\"ok\":true}".to_string()),
+            Err(_) => Err(failed),
+        }
+    })
+}
+
 ffi_core::ffi_room_str2!(BareChatClient, barechat_redact, |room: Room, eid: String, reason: String| async move {
     let eid = EventId::parse(eid).map_err(|_| "invalid event id".to_string())?;
     let r = if reason.is_empty() { None } else { Some(reason.as_str()) };
@@ -5030,6 +5280,40 @@ fn is_media_msgtype(msgtype: &str) -> bool {
     matches!(msgtype, "m.image" | "m.video" | "m.file" | "m.audio")
 }
 
+/// REQ-MEDIA-044: build the replacement's content for an edit — for a media
+/// msgtype, via the original content's own url/file/info (so the attachment
+/// survives the edit); for anything else, via `md_content`'s markdown-aware
+/// plain/html text builder. Shared by the blocking `barechat_send_edit` and
+/// the job-based `barechat_send_edit_start`; the error texts are the ones the
+/// blocking call always returned.
+fn build_edit_content(text: &str, mt: &str, orig_json: &str) -> Result<RoomMessageEventContentWithoutRelation, String> {
+    if is_media_msgtype(mt) {
+        let mut data = match serde_json::from_str::<serde_json::Value>(orig_json) {
+            Ok(serde_json::Value::Object(m)) => m,
+            _ => return Err("editing this message's caption requires the original attachment content".to_string()),
+        };
+        // `MessageType::new` inserts `body` itself and matches on `msgtype`
+        // to deserialize `data` into the real typed content (e.g.
+        // `ImageMessageEventContent`, whose `source` field requires `url`
+        // or `file` to be present) — neither key belongs in `data`.
+        data.remove("body");
+        data.remove("msgtype");
+        match MessageType::new(mt, text.to_string(), data) {
+            Ok(m) => Ok(RoomMessageEventContentWithoutRelation::new(m)),
+            Err(e) => Err(format!("invalid original attachment content: {e}")),
+        }
+    } else {
+        Ok(md_content(text, mt))
+    }
+}
+
+/// Start a job that fails at once with `msg` (same text the blocking twin
+/// returns as `{"error": msg}`), for argument problems found before any
+/// network work. Returns 0 like a started job.
+fn start_failed_job(bc: &BareChatClient, op: &str, msg: String) -> i32 {
+    spawn_async_job(bc, op, async move { Err(msg) })
+}
+
 /// REQ-MEDIA-044: `original_content_json` is the ORIGINAL event's own
 /// content (minus body/msgtype — e.g. `{"url": "mxc://...", "info": {...}}`),
 /// required (non-null, non-empty) whenever `msgtype` is a media type.
@@ -5067,28 +5351,9 @@ pub extern "C" fn barechat_send_edit(
         Ok(id) => id, Err(_) => return err_json("invalid event_id"),
     };
 
-    // REQ-MEDIA-044: build the replacement's `MessageType` — for a media
-    // msgtype, via the original content's own url/file/info (so the
-    // attachment survives the edit); for anything else, via md_content's
-    // existing markdown-aware plain/html text builder, unchanged.
-    let content = if is_media_msgtype(mt) {
-        let orig_json = if original_content_json.is_null() { "" } else { unsafe { cstr(original_content_json) } };
-        let mut data = match serde_json::from_str::<serde_json::Value>(orig_json) {
-            Ok(serde_json::Value::Object(m)) => m,
-            _ => return err_json("editing this message's caption requires the original attachment content"),
-        };
-        // `MessageType::new` inserts `body` itself and matches on `msgtype`
-        // to deserialize `data` into the real typed content (e.g.
-        // `ImageMessageEventContent`, whose `source` field requires `url`
-        // or `file` to be present) — neither key belongs in `data`.
-        data.remove("body");
-        data.remove("msgtype");
-        match MessageType::new(mt, text.clone(), data) {
-            Ok(m) => RoomMessageEventContentWithoutRelation::new(m),
-            Err(e) => return err_json(&format!("invalid original attachment content: {e}")),
-        }
-    } else {
-        md_content(&text, mt)
+    let orig_json = if original_content_json.is_null() { "" } else { unsafe { cstr(original_content_json) } };
+    let content = match build_edit_content(&text, mt, orig_json) {
+        Ok(c) => c, Err(e) => return err_json(&e),
     };
 
     let result = bc.rt.block_on(async {
@@ -5141,6 +5406,86 @@ pub extern "C" fn barechat_send_reply(
         Ok(inner) => ok_json(&inner.response.event_id.to_string()),
         Err(e) => { set_err(bc, e); err_json("reply failed") }
     }
+}
+
+/// Non-blocking twin of `barechat_send_edit`: same arguments plus `op`,
+/// returns 0 at once; the result (`{"event_id"}`, or a job error with the
+/// blocking call's error text) arrives through `barechat_job_poll(handle, op)`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_edit_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    edit_event_id: *const c_char,
+    new_text: *const c_char,
+    msgtype: *const c_char,
+    mentions_json: *const c_char,
+    original_content_json: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let op_name = unsafe { cstr(op) }.to_owned();
+    let room = match room_or_text(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
+    };
+    let original_id = unsafe { cstr(edit_event_id) };
+    let text = unsafe { cstr(new_text) }.to_owned();
+    let mt_raw = if msgtype.is_null() { "" } else { unsafe { cstr(msgtype) } };
+    let mt = if mt_raw.is_empty() { "m.text" } else { mt_raw };
+    let mentions = mentions_from_json(mentions_json);
+    let event_id = match EventId::parse(original_id) {
+        Ok(id) => id, Err(_) => return start_failed_job(bc, &op_name, "invalid event_id".to_string()),
+    };
+    let orig_json = if original_content_json.is_null() { "" } else { unsafe { cstr(original_content_json) } };
+    let content = match build_edit_content(&text, mt, orig_json) {
+        Ok(c) => c, Err(e) => return start_failed_job(bc, &op_name, e),
+    };
+    spawn_async_job(bc, &op_name, async move {
+        let replacement = Replacement::new(event_id.to_owned(), content.clone());
+        let event = content.with_relation(Some(Relation::Replacement(replacement)));
+        let event = match mentions { Some(m) => event.add_mentions(m), None => event };
+        // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
+        ensure_recipient_devices_fresh(&room).await;
+        match room.send(event).await {
+            Ok(inner) => Ok(serde_json::json!({"event_id": inner.response.event_id.to_string()}).to_string()),
+            Err(_) => Err("edit failed".to_string()),
+        }
+    })
+}
+
+/// Non-blocking twin of `barechat_send_reply`: same arguments plus `op`,
+/// returns 0 at once; the result arrives through `barechat_job_poll`.
+#[unsafe(no_mangle)]
+pub extern "C" fn barechat_send_reply_start(
+    handle: *mut BareChatClient,
+    room_id: *const c_char,
+    reply_to_event_id: *const c_char,
+    text: *const c_char,
+    mentions_json: *const c_char,
+    op: *const c_char,
+) -> i32 {
+    let bc = unsafe { &mut *handle };
+    let op_name = unsafe { cstr(op) }.to_owned();
+    let room = match room_or_text(bc, unsafe { cstr(room_id) }) {
+        Ok(r) => r, Err(e) => return start_failed_job(bc, &op_name, e),
+    };
+    let reply_id = unsafe { cstr(reply_to_event_id) };
+    let body = unsafe { cstr(text) }.to_owned();
+    let mentions = mentions_from_json(mentions_json);
+    let event_id = match EventId::parse(reply_id) {
+        Ok(id) => id, Err(_) => return start_failed_job(bc, &op_name, "invalid event id".to_string()),
+    };
+    spawn_async_job(bc, &op_name, async move {
+        let reply = Reply::new(InReplyTo::new(event_id.to_owned()));
+        let content = md_content(&body, "m.text")
+            .with_relation(Some(Relation::Reply(reply)));
+        let content = match mentions { Some(m) => content.add_mentions(m), None => content };
+        // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
+        ensure_recipient_devices_fresh(&room).await;
+        match room.send(content).await {
+            Ok(inner) => Ok(serde_json::json!({"event_id": inner.response.event_id.to_string()}).to_string()),
+            Err(_) => Err("reply failed".to_string()),
+        }
+    })
 }
 
 // ──────────────── create room ────────────────
@@ -12196,6 +12541,21 @@ mod sync_truncation_ffi_tests {
     /// draining POST bodies so pipelined requests on the same connection
     /// don't desynchronize — same hard-won framing as `mock_sync_server`.
     async fn serve_mock(listener: TcpListener, sync_body: Arc<str>) {
+        serve_mock_inner(listener, sync_body, std::time::Duration::ZERO, false).await
+    }
+
+    /// `serve_mock`, but a `PUT .../send/...` answers only after `send_delay`
+    /// (with a plain event id) — a homeserver that is slow to confirm a send.
+    async fn serve_mock_slow_send(listener: TcpListener, sync_body: Arc<str>, send_delay: std::time::Duration) {
+        serve_mock_inner(listener, sync_body, send_delay, true).await
+    }
+
+    /// `realistic == false` is the original `serve_mock` behaviour, unchanged
+    /// (every non-sync path answers with the versions document, 200): the
+    /// older sync tests were written and pass against exactly that. `true`
+    /// adds shape-correct answers (404 for absent state, key counts, chunks)
+    /// that a send through matrix-sdk's queue needs.
+    async fn serve_mock_inner(listener: TcpListener, sync_body: Arc<str>, send_delay: std::time::Duration, realistic: bool) {
         loop {
             let (mut socket, _) = match listener.accept().await {
                 Ok(x) => x,
@@ -12241,15 +12601,43 @@ mod sync_truncation_ffi_tests {
                         .to_string();
                     pending.drain(..header_end + content_length);
 
+                    if realistic && (path.contains("/send/") || path.contains("/redact/")) {
+                        tokio::time::sleep(send_delay).await;
+                        let body = "{\"event_id\":\"$slowsent:localhost\"}";
+                        let response = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{body}",
+                            body.len()
+                        );
+                        if socket.write_all(response.as_bytes()).await.is_err() { return; }
+                        continue;
+                    }
+                    let method = headers.split_whitespace().next().unwrap_or("").to_string();
+                    if realistic { eprintln!("[mock] {method} {path}"); }
+                    let mut status = "200 OK";
                     let body: String = if path.starts_with("/_matrix/client/v3/sync")
                         || path.starts_with("/_matrix/client/r0/sync")
                     {
                         sync_body.to_string()
-                    } else {
+                    } else if !realistic {
                         "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+                    } else if (path.contains("/state/") || path.contains("/account_data/")) && method == "GET" {
+                        // Absent state / account data: the room is not
+                        // encrypted, has no secret storage, etc.
+                        status = "404 Not Found";
+                        "{\"errcode\":\"M_NOT_FOUND\",\"error\":\"not found\"}".to_string()
+                    } else if path.contains("/keys/upload") {
+                        "{\"one_time_key_counts\":{}}".to_string()
+                    } else if path.contains("/messages") || path.contains("/members") {
+                        "{\"chunk\":[],\"start\":\"s\",\"end\":\"e\"}".to_string()
+                    } else if path.contains("/keys/query") {
+                        "{\"device_keys\":{}}".to_string()
+                    } else if path.contains("/versions") {
+                        "{\"versions\":[\"v1.1\"],\"unstable_features\":{}}".to_string()
+                    } else {
+                        "{}".to_string()
                     };
                     let response = format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
                         body.len()
                     );
                     if socket.write_all(response.as_bytes()).await.is_err() { return; }
@@ -12363,6 +12751,241 @@ mod sync_truncation_ffi_tests {
         .await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
+    }
+
+    /// A homeserver that is slow to confirm a send must not park the calling
+    /// thread: `barechat_send_message_start` (what the Dart UI isolate calls)
+    /// has to return at once, and the confirmation arrives through
+    /// `barechat_job_poll`. The blocking `barechat_send_message` is the
+    /// control: it waits out the whole delay on the calling thread.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_message_start_returns_before_slow_server_confirms() {
+        init_logging();
+        let room_id_str = "!slowsend:localhost";
+        let delay = std::time::Duration::from_secs(4);
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_send(listener, truncation_sync_body(room_id_str), delay));
+
+        let store = temp_store_dir("slow-send");
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+        tokio::task::spawn_blocking(move || {
+            let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        })
+        .await
+        .unwrap();
+
+        let room_c = CString::new(room_id_str).unwrap();
+        let json_c = CString::new(r#"{"body":"hello","msgtype":"m.text"}"#).unwrap();
+        let op_c = CString::new("send_message:test").unwrap();
+
+        // The call under test, timed on the calling thread.
+        let t0 = std::time::Instant::now();
+        let rc = barechat_send_message_start(
+            handle_addr as *mut BareChatClient, room_c.as_ptr(), json_c.as_ptr(), op_c.as_ptr());
+        let returned_in = t0.elapsed();
+        assert_eq!(rc, 0, "barechat_send_message_start must accept the send");
+        assert!(
+            returned_in < std::time::Duration::from_millis(500),
+            "barechat_send_message_start parked the calling thread for {returned_in:?} \
+             while the server took {delay:?} to confirm"
+        );
+
+        // The confirmation still arrives, through the job.
+        let mut polled = String::new();
+        for _ in 0..400 {
+            let s = unsafe {
+                let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if s != "{}" { polled = s; break; }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let v: serde_json::Value = serde_json::from_str(&polled)
+            .unwrap_or_else(|e| panic!("job result must be JSON, got {polled:?}: {e}"));
+        eprintln!("[1060] job result: {polled}");
+        // The server confirms in 4 s, well inside the core's 20 s bounded wait,
+        // so the confirmation must reach the caller. `{"queued":true}` here
+        // would mean the confirmation was lost: that is the defect to catch.
+        assert_eq!(v["event_id"], "$slowsent:localhost", "job result: {polled}");
+
+        // Control: the blocking twin really does hold the thread for the delay.
+        let t1 = std::time::Instant::now();
+        let blocked_for = tokio::task::spawn_blocking(move || {
+            let room_c = CString::new(room_id_str).unwrap();
+            let json_c = CString::new(r#"{"body":"again","msgtype":"m.text"}"#).unwrap();
+            let ptr = barechat_send_message(handle_addr as *mut BareChatClient, room_c.as_ptr(), json_c.as_ptr());
+            unsafe { barechat_free_string(ptr) };
+            t1.elapsed()
+        })
+        .await
+        .unwrap();
+        assert!(blocked_for >= delay, "control: blocking send returned in {blocked_for:?}");
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+    }
+
+    /// Shared body of the "start returns at once, result via the job" tests
+    /// for the reaction/edit/reply sends: a mock homeserver (the `realistic`
+    /// one, private to the slow-send tests) takes 4 s to answer the send;
+    /// `start` is the call under test and is timed on the calling thread.
+    /// Returns the job's result JSON. The job result must also arrive only
+    /// after most of the delay, proving the job really waited for the server
+    /// rather than the start call having failed fast.
+    async fn run_slow_start_case(tag: &str, start: impl FnOnce(usize, &CStr, &CStr) -> i32) -> serde_json::Value {
+        init_logging();
+        let room_id_str = "!slowsend:localhost";
+        let delay = std::time::Duration::from_secs(4);
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_send(listener, truncation_sync_body(room_id_str), delay));
+
+        let store = temp_store_dir(tag);
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+        tokio::task::spawn_blocking(move || {
+            let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        })
+        .await
+        .unwrap();
+
+        let room_c = CString::new(room_id_str).unwrap();
+        let op_c = CString::new(format!("{tag}:test")).unwrap();
+
+        let t0 = std::time::Instant::now();
+        let rc = start(handle_addr, room_c.as_c_str(), op_c.as_c_str());
+        let returned_in = t0.elapsed();
+        assert_eq!(rc, 0, "{tag}: start must accept the send");
+        assert!(
+            returned_in < std::time::Duration::from_millis(500),
+            "{tag}: start parked the calling thread for {returned_in:?} while the server took {delay:?} to answer"
+        );
+
+        let mut polled = String::new();
+        for _ in 0..400 {
+            let s = unsafe {
+                let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if s != "{}" { polled = s; break; }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let finished_after = t0.elapsed();
+        assert!(
+            finished_after >= std::time::Duration::from_millis(3500),
+            "{tag}: job finished after only {finished_after:?}, so it did not wait for the server"
+        );
+        let v: serde_json::Value = serde_json::from_str(&polled)
+            .unwrap_or_else(|e| panic!("{tag}: job result must be JSON, got {polled:?}: {e}"));
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        v
+    }
+
+    async fn run_slow_start_case_error(tag: &str, start: impl FnOnce(usize, &CStr, &CStr) -> i32) -> serde_json::Value {
+        init_logging();
+        let room_id_str = "!slowsend:localhost";
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let hs_url = format!("http://{}", listener.local_addr().expect("local_addr"));
+        let server = tokio::spawn(serve_mock_slow_send(listener, truncation_sync_body(room_id_str), std::time::Duration::ZERO));
+        let store = temp_store_dir(tag);
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+        tokio::task::spawn_blocking(move || {
+            let ptr = barechat_sync(handle_addr as *mut BareChatClient, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        })
+        .await
+        .unwrap();
+        let room_c = CString::new(room_id_str).unwrap();
+        let op_c = CString::new(format!("{tag}:test")).unwrap();
+        assert_eq!(start(handle_addr, room_c.as_c_str(), op_c.as_c_str()), 0);
+        let mut polled = String::new();
+        for _ in 0..100 {
+            let s = unsafe {
+                let ptr = barechat_job_poll(handle_addr as *mut BareChatClient, op_c.as_ptr());
+                let s = CStr::from_ptr(ptr).to_string_lossy().to_string();
+                barechat_free_string(ptr);
+                s
+            };
+            if s != "{}" { polled = s; break; }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        let v: serde_json::Value = serde_json::from_str(&polled)
+            .unwrap_or_else(|e| panic!("{tag}: job result must be JSON, got {polled:?}: {e}"));
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        v
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_reaction_start_returns_before_slow_server_confirms() {
+        let v = run_slow_start_case("send_reaction", |h, room, op| {
+            let ev = CString::new("$evt1:localhost").unwrap();
+            let key = CString::new("\u{1F44D}").unwrap();
+            barechat_send_reaction_start(h as *mut BareChatClient, room.as_ptr(), ev.as_ptr(), key.as_ptr(), op.as_ptr())
+        }).await;
+        assert_eq!(v["ok"], true, "job result: {v}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_edit_start_returns_before_slow_server_confirms() {
+        let v = run_slow_start_case("send_edit", |h, room, op| {
+            let ev = CString::new("$evt1:localhost").unwrap();
+            let text = CString::new("edited").unwrap();
+            let mt = CString::new("m.text").unwrap();
+            let empty = CString::new("").unwrap();
+            barechat_send_edit_start(h as *mut BareChatClient, room.as_ptr(), ev.as_ptr(), text.as_ptr(),
+                mt.as_ptr(), empty.as_ptr(), empty.as_ptr(), op.as_ptr())
+        }).await;
+        assert_eq!(v["event_id"], "$slowsent:localhost", "job result: {v}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_reply_start_returns_before_slow_server_confirms() {
+        let v = run_slow_start_case("send_reply", |h, room, op| {
+            let ev = CString::new("$evt1:localhost").unwrap();
+            let text = CString::new("a reply").unwrap();
+            let empty = CString::new("").unwrap();
+            barechat_send_reply_start(h as *mut BareChatClient, room.as_ptr(), ev.as_ptr(), text.as_ptr(),
+                empty.as_ptr(), op.as_ptr())
+        }).await;
+        assert_eq!(v["event_id"], "$slowsent:localhost", "job result: {v}");
+    }
+
+    /// Argument problems surface through the job with the blocking call's text.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn send_edit_start_reports_bad_event_id_through_the_job() {
+        let v = run_slow_start_case_error("send_edit_bad", |h, room, op| {
+            let ev = CString::new("not-an-event-id").unwrap();
+            let text = CString::new("x").unwrap();
+            let mt = CString::new("m.text").unwrap();
+            let empty = CString::new("").unwrap();
+            barechat_send_edit_start(h as *mut BareChatClient, room.as_ptr(), ev.as_ptr(), text.as_ptr(),
+                mt.as_ptr(), empty.as_ptr(), empty.as_ptr(), op.as_ptr())
+        }).await;
+        assert_eq!(v["error"], "invalid event_id", "job result: {v}");
     }
 
     /// barechat_sync_start (background loop path): room JSON must carry

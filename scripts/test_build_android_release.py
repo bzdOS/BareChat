@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Fixture tests for build-android-release.sh (fake flutter, nothing built).
+
+* order: guard, appbundle, guard, split-per-abi apk, 16 KB check, delivery;
+  the second guard really runs between the two builds;
+* a failing 16 KB check, and one that says SKIPPED (nothing measured), stop
+  the recipe and deliver nothing;
+* BASE.txt: full commit sha, both build commands, signing mode (release key or
+  DEBUG, by android/key.properties; key contents never printed), sha256 of
+  every delivered file;
+* the shared properties (store retention keeping the capture recipe's entries,
+  worktree refusal, free space, heavy steps under nice/ionice) hold here too.
+
+Run: python3 scripts/test_build_android_release.py
+"""
+import hashlib
+import os
+import unittest
+
+from test_build_android_capture_apk import TreeCase
+
+
+class ReleaseTest(TreeCase):
+    script_name = 'build-android-release.sh'
+
+    def env(self, **kw):
+        e = {'BARECHAT_BUNDLE_STORE': self.store, 'BARECHAT_BUILD_ID': 'rid'}
+        e.update(kw)
+        return e
+
+    def test_order_and_second_guard_between_builds(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = self.flutter_calls().splitlines()
+        want = ['pub get',
+                'build appbundle --release --dart-define=BARECHAT_BUILD_ID=rid',
+                'build apk --release --split-per-abi --dart-define=BARECHAT_BUILD_ID=rid',
+                'staging_at_apk=0',
+                'check_16kb_alignment ran']
+        self.assertEqual([l for l in lines if l.startswith(
+            ('pub', 'build', 'staging', 'check'))], want)
+        # the appbundle step left an empty install dir behind; it was gone by
+        # the time the apk build started (staging_at_apk=0 above) because the
+        # guard ran in between.
+        self.assertIn('guard: 1 stale target(s) invalidated before the split APKs',
+                      r.stderr)
+
+    def test_failing_16kb_check_stops_and_delivers_nothing(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env(
+            FAKE_16KB_RC='1', FAKE_16KB_SAY='check_16kb_alignment: FAIL'))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertFalse(os.path.exists(self.store))
+
+    def test_skipped_16kb_check_is_not_a_pass(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env(
+            FAKE_16KB_SAY='check_16kb_alignment: SKIPPED - nothing measured'))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('SKIPPED', r.stderr)
+        self.assertFalse(os.path.exists(self.store))
+
+    def base_txt(self, name='android-release-latest'):
+        return open(os.path.join(self.store, name, 'BASE.txt')).read()
+
+    def test_base_txt_contents_debug_signing(self):
+        self.commit()
+        full = self.git('rev-parse', 'HEAD')
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        base = self.base_txt()
+        self.assertIn('commit: ' + full, base)
+        self.assertIn('flutter build appbundle --release', base)
+        self.assertIn('flutter build apk --release --split-per-abi', base)
+        self.assertIn('signing: DEBUG key', base)
+        d = os.path.join(self.store, 'android-release-latest')
+        files = sorted(f for f in os.listdir(d) if f != 'BASE.txt')
+        self.assertEqual(files, ['app-arm64-v8a-release.apk',
+                                 'app-release.aab', 'app-x86_64-release.apk'])
+        for f in files:
+            digest = hashlib.sha256(open(os.path.join(d, f), 'rb').read()).hexdigest()
+            self.assertIn('artifact: %s bytes=' % f, base)
+            self.assertIn('sha256=' + digest, base)
+
+    def test_base_txt_release_signing_never_prints_key_contents(self):
+        self.commit()
+        os.makedirs(os.path.join(self.root, 'android'))
+        open(os.path.join(self.root, 'android', 'key.properties'), 'w').write(
+            'storePassword=TOPSECRETVALUE\n')
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        base = self.base_txt()
+        self.assertIn('signing: release key', base)
+        self.assertNotIn('DEBUG', base)
+        self.assertNotIn('TOPSECRETVALUE', base + r.stderr)
+
+    # shared properties, release flavour ------------------------------------
+    def test_a_store_keeps_latest_candidate_and_capture_entries(self):
+        short = self.commit()
+        self.seed_store(self.store)
+        os.makedirs(os.path.join(self.store, 'android-latest'))
+        r = self.run_script(env_extra=self.env(BARECHAT_CANDIDATE_SHA=short))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.android_entries(), sorted([
+            'android-latest', 'android-release-latest',
+            'android-%s-release' % short]))
+        self.assertTrue(os.path.isfile(os.path.join(self.store, 'README')))
+        self.assertTrue(os.path.isdir(os.path.join(self.store, 'linux-keepme')))
+        a = os.stat(os.path.join(self.store, 'android-release-latest', 'app-release.aab'))
+        b = os.stat(os.path.join(self.store, 'android-%s-release' % short,
+                                 'app-release.aab'))
+        self.assertEqual(a.st_ino, b.st_ino)
+
+    def test_a_store_does_not_grow_over_repeated_builds(self):
+        for i in range(3):
+            short = self.commit('c%d' % i)
+            r = self.run_script(env_extra=self.env(BARECHAT_CANDIDATE_SHA=short))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(len(self.android_entries()), 2, self.android_entries())
+
+    def test_b_worktree_refused(self):
+        wt, script = self.make_worktree()
+        r = self.run_script(script=script, cwd=wt)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('здесь worktree задачи', r.stderr)
+        self.assertEqual(self.flutter_calls(), '')
+
+    def test_b_worktree_with_marker_builds(self):
+        wt, script = self.make_worktree()
+        open(os.path.join(wt, '.barechat-build-tree'), 'w').close()
+        r = self.run_script(script=script, cwd=wt, env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('build appbundle', self.flutter_calls())
+
+    def test_c_low_space_stops(self):
+        self.commit()
+        r = self.run_script(env_extra={'FAKE_DF_KB': str(3 * 1048576)})
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertIn('only 3 GB free', r.stderr)
+        self.assertEqual(self.flutter_calls(), '')
+
+    def test_d_prunes_foreign_rust_target_and_duplicate_apks(self):
+        self.commit()
+        rb = os.path.join(self.root, 'build', 'rust_builder', 'build')
+        for t in ('i686-linux-android', 'aarch64-linux-android'):
+            os.makedirs(os.path.join(rb, t))
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(rb, 'i686-linux-android')))
+        self.assertTrue(os.path.isdir(os.path.join(rb, 'aarch64-linux-android')))
+        out = os.path.join(self.root, 'build', 'app', 'outputs')
+        self.assertFalse(os.path.exists(
+            os.path.join(out, 'apk', 'release', 'app-arm64-v8a-release.apk')))
+        self.assertTrue(os.path.isfile(
+            os.path.join(out, 'flutter-apk', 'app-arm64-v8a-release.apk')))
+
+    def test_heavy_steps_under_nice_ionice(self):
+        self.commit()
+        r = self.run_script(env_extra=self.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        prio = open(self.prio).read().splitlines()
+        wrapped = [l for l in prio if l.startswith('nice -n 19 ionice -c3 flutter build')]
+        self.assertEqual(len(wrapped), 2, prio)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -111,13 +111,24 @@ class BCChatListItem extends StatelessWidget {
         ? lastEvent?.body ?? 'File'
         : lastEvent?.messageType == 'm.sticker'
         ? 'Sticker'
+        : lastEvent != null &&
+              lastEvent.eventType == 'm.room.encrypted' &&
+              (lastEvent.body ?? '').isEmpty
+        ? l10n.encryptedMessage
         : lastEvent != null
         ? lastEvent.caption ?? lastEvent.body ?? ''
         : room.topic != null && room.topic!.isNotEmpty
         ? room.topic!
         : lastEvent == null && !room.isDirectChat && room.memberCount > 0
         ? '${room.memberCount} members'
-        : 'Say hi! No messages yet';
+        : room.isEncrypted &&
+              (room.latestEventTime > 0 ||
+                  room.hasNewMessages ||
+                  effectiveNotificationCount > 0)
+        // The room has traffic we cannot read (yet): "no messages" would be
+        // false, so say that an encrypted message is there.
+        ? l10n.encryptedMessage
+        : l10n.noMessagesYet;
     final senderId = lastEvent?.senderId;
     final shortSender =
         !room.isDirectChat &&
@@ -475,7 +486,7 @@ class BCChatListItem extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Text(
-                                      l10n.invite.toUpperCase(),
+                                      l10n.chatListInviteBadge.toUpperCase(),
                                       style: TextStyle(
                                         fontSize: 10,
                                         color: theme.colorScheme.onTertiary,

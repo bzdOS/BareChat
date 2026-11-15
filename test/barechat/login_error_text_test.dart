@@ -115,10 +115,11 @@ void main() {
       );
       // A homeserver's generic "Invalid username or password" is identical
       // for an unknown user and a wrong password, so it must not claim the
-      // password was the problem.
+      // password alone was the problem: it gets the text naming both, and
+      // not the generic "check the address" sentence.
       expect(
         loginErrorText(en, Exception('403 Forbidden: M_FORBIDDEN Invalid username or password')),
-        en.loginErrorUnknown,
+        en.loginErrorBadCredentials,
       );
     });
 
