@@ -67,6 +67,7 @@ import 'package:barechat/barechat/ui/chat_list.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart';
@@ -252,9 +253,11 @@ void main() {
       // _isFavourite=false absent a real room, selectionMode/searchMode
       // both false on a fresh ChatController) for the toggle-dependent ones.
       // What the bar holds, measured against chat_view.dart at the current
-      // canon head: THREE action buttons — search, voice call, room options
-      // (plus the leading back button and the room-avatar settings target,
-      // which are leading slots, not actions). The refresh button is gone
+      // canon head: TWO action buttons — search and room options (plus the
+      // leading back button and the room-avatar settings target, which are
+      // leading slots, not actions). Voice call moved into the overflow menu
+      // with 11b6bb3c ("regroup header actions per proposal"), checked below
+      // through the menu. The refresh button is gone
       // from the bar entirely (live sync covers it) and the spaces-jump
       // button left with it (the spaces filter is reached from the room
       // list); every other former header control lives in the overflow menu,
@@ -265,7 +268,6 @@ void main() {
       const headerLabels = <String>[
         'Back to rooms',
         'Search messages', // searchMode starts false
-        'Voice call',
         'Room options',
       ];
       for (final label in headerLabels) {
@@ -297,6 +299,7 @@ void main() {
         'Add to favourites',
         'Collapse header (Ctrl+H)', // _headerExpanded starts true
         'Select messages',
+        'Voice call', // left the bar with 11b6bb3c, now a menu row
         'Video call',
         'Copy my user ID',
       ]) {
@@ -468,13 +471,14 @@ void main() {
       // test carries is "every composer control is findable by a real label",
       // so the always-visible ones are checked here and the six commands are
       // checked after the menu is opened, in the same test, at their new home.
+      // 9c09f7de made the composer one row: Stickers, Paste image, Send later
+      // and Self-destruct are no longer buttons of their own. Each is checked
+      // at the place it lives now (5b49ef5b put Stickers back as an entry of
+      // the "Emoji and stickers" menu). The rule this test carries is
+      // unchanged: every composer control is reachable by a real name.
       const expectedLabels = <String>[
         'Emoji and stickers',
-        'Stickers',
         'Attach a file',
-        'Paste image from clipboard',
-        'Send later',
-        'Self-destruct timer (off)',
         'Send',
         'Formatting',
       ];
@@ -485,6 +489,48 @@ void main() {
           reason: '"$label" must be reachable by find.bySemanticsLabel now',
         );
       }
+      // Send later is the send button's own tooltip when a schedule callback
+      // is wired.
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Send'))
+            .getSemanticsData()
+            .tooltip,
+        'Send later',
+      );
+
+      Future<void> openByLabel(String label) async {
+        final node = tester.getSemantics(find.bySemanticsLabel(label));
+        expect(
+          node.getSemanticsData().hasAction(SemanticsAction.tap),
+          isTrue,
+          reason: '"$label" must be actionable, not just named',
+        );
+        tester.binding.pipelineOwner.semanticsOwner!.performAction(
+          node.id,
+          SemanticsAction.tap,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      // Stickers: an entry of the Emoji and stickers menu.
+      await openByLabel('Emoji and stickers');
+      expect(find.text('Stickers'), findsOneWidget);
+      expect(find.text('Emojis'), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      // Paste image: an item of the field's context menu.
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(TextField)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await g.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Paste image from clipboard'), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
 
       final menuNode = tester.getSemantics(find.bySemanticsLabel('Formatting'));
       expect(
@@ -505,6 +551,8 @@ void main() {
         'Inline code',
         'Quote',
         'Link',
+        // Self-destruct is the last entry of this menu.
+        'Self-destruct (off)',
       ]) {
         expect(
           find.text(label),
@@ -512,12 +560,50 @@ void main() {
           reason: '"$label" must remain reachable by name, from the menu',
         );
       }
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+    });
 
-      // Record-voice was already correctly labeled before this pass
-      // (a pre-existing Semantics(button, label) around its GestureDetector,
-      // deliberately left alone per REQ-THEME-019's own comment in
-      // chat_input.dart) — still there, not part of this fix, not broken by it.
-      expect(find.bySemanticsLabel('Record voice message'), findsOneWidget);
+    // PRODUCT DEFECT, kept red on purpose. 9c09f7de folded the dedicated voice
+    // button into the send button: with an empty field and onVoice wired it
+    // draws a mic and its onPressed is onVoice, but the wrapping Semantics
+    // still says label "Send" and its onTap is null while the field is empty,
+    // so a screen reader neither hears "Record voice message" nor gets a tap
+    // action that starts recording. The property below (a voice-recording
+    // control with a real name and a real action) is what the old
+    // Semantics(button, label: 'Record voice message') node guaranteed.
+    testWidgets('empty field with voice wired: the mic control is named '
+        '"Record voice message" and its tap action starts recording', (
+      tester,
+    ) async {
+      var voice = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: BCInputBar(
+              controller: TextEditingController(),
+              focusNode: FocusNode(),
+              onSend: () {},
+              onPickMedia: () {},
+              onVoice: () => voice++,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final node = tester.getSemantics(
+        find.bySemanticsLabel('Record voice message'),
+      );
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        node.id,
+        SemanticsAction.tap,
+      );
+      expect(voice, 1);
     });
 
     testWidgets(

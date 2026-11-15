@@ -59,4 +59,38 @@ void main() {
       reason: 'tap on the send button must commit like IME Enter does',
     );
   });
+
+  testWidgets(
+    'a staged attachment with no text is Send, even with voice wired',
+    (tester) async {
+      final controller = TextEditingController();
+      final focusNode = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focusNode.dispose);
+      var sends = 0;
+      var voices = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BCInputBar(
+              controller: controller,
+              focusNode: focusNode,
+              onSend: () => sends++,
+              onPickMedia: () {},
+              onVoice: () => voices++,
+              hasPendingAttachment: true,
+            ),
+          ),
+        ),
+      );
+
+      // The control is the send icon, not the microphone.
+      expect(find.widgetWithIcon(IconButton, Icons.mic), findsNothing);
+      await tester.tap(find.widgetWithIcon(IconButton, Icons.send));
+      await tester.pump();
+      expect(sends, 1, reason: 'a captionless attachment must be sendable');
+      expect(voices, 0, reason: 'must not start a recording');
+    },
+  );
 }

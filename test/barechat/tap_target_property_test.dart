@@ -34,16 +34,17 @@ class _ThinBackend implements MatrixBackend {
 
 const _targetLabels = [
   '@bob:localhost — tap to view profile',
+  // The single-row composer (9c09f7de) keeps three row buttons: Emoji and
+  // stickers (Stickers is its menu entry, 5b49ef5b), Attach a file and
+  // Formatting (Self-destruct is its menu entry). Paste image is the field's
+  // context-menu item, not a row button.
   'Emoji and stickers',
-  'Stickers',
   'Attach a file',
-  'Paste image from clipboard',
   'Formatting',
-  'Self-destruct timer (off)',
   'Back to rooms',
   'Room avatar — open room settings',
   'Search messages',
-  'Voice call',
+  // Voice call left the header row for the room-options menu (11b6bb3c).
   'Room options',
 ];
 

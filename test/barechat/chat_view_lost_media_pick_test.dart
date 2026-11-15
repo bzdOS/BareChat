@@ -275,7 +275,7 @@ void main() {
         // the two paths are actually distinct before the real pick below.
         expect(find.byType(BCPendingAttachmentBar), findsNothing);
 
-        final attach = find.byTooltip('Attach a file');
+        final attach = find.byKey(const ValueKey('chat_composer_attach_file'));
         expect(attach, findsOneWidget);
         await tester.tap(attach);
         await tester.pump(const Duration(milliseconds: 300));

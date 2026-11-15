@@ -90,7 +90,7 @@ void main() {
       tester
           .takeException(); // pre-existing AppBar leading overflow, not under test
 
-      final attach = find.byTooltip('Attach a file');
+      final attach = find.byKey(const ValueKey('chat_composer_attach_file'));
       await tester.tap(attach);
       await tester.pump(const Duration(milliseconds: 300));
 
