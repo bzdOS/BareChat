@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_GUEST_AGENT_MODULE
+# MODULE: guest_agent.py
+# purpose: Shared transport for the guest_* commands: talk to the Windows guest
+#   through the qemu guest agent, from the Linux host.
+# intent: One place for the agent traps (quote stripping, truncated output,
+#   64 KB write limit, no parent-directory creation) so the four commands never
+#   re-learn them. Nothing here knows a host path or a guest name: the libvirt
+#   domain comes from BC_GUEST_DOMAIN and the guest scratch directory from
+#   BC_GUEST_TMP, and a missing BC_GUEST_DOMAIN is an error with a hint, not a
+#   default: a default domain is how a command ends up poking a machine nobody
+#   meant it to.
+# input:
+#   BC_GUEST_DOMAIN: env, required - libvirt domain of the Windows guest
+#   BC_GUEST_TMP: env, optional - guest scratch directory
+# output:
+#   functions for the four commands; finish() and run() print the one-line
+#   verdict `OK|FAIL <name>: <text>` and exit 0/1
+# sideEffects:
+#   - runs `sudo virsh qemu-agent-command` on the host
+#   - creates and deletes script and output files under the guest scratch dir
+#   - guest_write overwrites the guest file it is given
+# usedBy:
+#   - guest_push.py, guest_launch.py, guest_crashes.py, guest_deps.py
+# END_GUEST_AGENT_MODULE
+#
+# Known traps absorbed here:
+#   * the agent strips ' and " from command lines, so PowerShell is never sent
+#     as a string: guest_ps writes it to a file and runs the file;
+#   * the agent truncates captured output (~4000 chars), so guest_ps redirects
+#     the output into a guest file and reads that back in full;
+#   * one guest-file-write of 256 KB overflows the argument list, 64 KB works;
+#   * guest-file-open does not create parent directories (guest_mkdirs does).
+import base64
+import json
+import os
+import subprocess
+import sys
+import time
+
+CHUNK = 65536
+DEFAULT_TMP = "C:\\Windows\\Temp\\bc-guest"
+
+
+# CONTRACT: (raised by every guest operation) -> run -> finish(FAIL)
+class GuestError(Exception):
+    """Anything that makes a guest operation unusable; commands print FAIL."""
+
+
+# CONTRACT: environ[BC_GUEST_DOMAIN] -> agent
+def domain():
+    dom = os.environ.get("BC_GUEST_DOMAIN", "").strip()
+    if not dom:
+        raise GuestError(
+            "BC_GUEST_DOMAIN is not set (name of the libvirt domain of the "
+            "Windows guest, e.g. export BC_GUEST_DOMAIN=windows11)")
+    return dom
+
+
+# CONTRACT: environ[BC_GUEST_TMP] -> guest_ps, guest_launch
+def guest_tmp():
+    return os.environ.get("BC_GUEST_TMP", "").strip() or DEFAULT_TMP
+
+
+# START_AGENT
+# purpose: Send one qemu-agent command to the guest and return its result.
+# input:
+#   cmd: dict - {"execute": ..., "arguments": ...} agent command
+#   timeout: int - seconds for the host-side virsh call
+# output:
+#   return: the agent's "return" value (dict, list, ...)
+# sideEffects: [runs sudo virsh qemu-agent-command; effect depends on cmd]
+# preconditions:
+#   - BC_GUEST_DOMAIN is set and sudo allows virsh qemu-agent-command for it
+# tags: [io]
+# usedBy: [guest_write, guest_read, _exec]
+def agent(cmd, timeout=120):
+    """One qemu-agent command; returns its 'return' value."""
+    out = subprocess.run(
+        ["sudo", "/usr/bin/virsh", "qemu-agent-command", domain(),
+         json.dumps(cmd)],
+        capture_output=True, text=True, timeout=timeout)
+    if out.returncode != 0:
+        raise GuestError("virsh qemu-agent-command: " + out.stderr.strip())
+    return json.loads(out.stdout)["return"]
+# END_AGENT
+
+
+# START_GUEST_WRITE
+# purpose: Write bytes to a guest file in 64 KB base64 pieces.
+# context: guest-file-write of 256 KB overflows the agent's argument list; 64 KB
+#   is measured to work (~1.5 MB/s).
+# input:
+#   path: str - guest path; the parent directory must already exist
+#   blob: bytes - whole file content
+#   retries: int - attempts before giving up (a locked file can fail once)
+# output:
+#   return: None; raises GuestError after the last failed attempt
+# sideEffects: [creates or truncates and rewrites the guest file]
+# postconditions:
+#   - the file holds exactly blob (callers verify by sha256 when it matters)
+# tags: [io]
+# usedBy: [guest_ps, guest_push, guest_launch]
+def guest_write(path, blob, retries=3):
+    """Write bytes to a guest file in 64 KB base64 pieces (parent must exist)."""
+    last = None
+    for _ in range(retries):
+        try:
+            handle = agent({"execute": "guest-file-open",
+                            "arguments": {"path": path, "mode": "w"}})
+            try:
+                for off in range(0, len(blob), CHUNK):
+                    agent({"execute": "guest-file-write", "arguments": {
+                        "handle": handle,
+                        "buf-b64": base64.b64encode(
+                            blob[off:off + CHUNK]).decode()}})
+            finally:
+                agent({"execute": "guest-file-close",
+                       "arguments": {"handle": handle}})
+            return
+        except GuestError as exc:
+            last = exc
+            time.sleep(2)
+    raise GuestError(f"write {path}: {last}")
+# END_GUEST_WRITE
+
+
+# START_GUEST_READ
+# purpose: Read a whole guest file, looping until the agent reports eof.
+# input:
+#   path: str - guest path of an existing file
+# output:
+#   return: bytes - the complete file content
+# sideEffects: none (opens and closes a read handle)
+# tags: [io]
+# usedBy: [guest_ps, guest_launch]
+def guest_read(path):
+    """Whole guest file as bytes, read until the agent says eof."""
+    handle = agent({"execute": "guest-file-open",
+                    "arguments": {"path": path, "mode": "r"}})
+    parts = []
+    try:
+        while True:
+            data = agent({"execute": "guest-file-read",
+                          "arguments": {"handle": handle, "count": CHUNK}})
+            parts.append(base64.b64decode(data.get("buf-b64", "")))
+            if data.get("eof"):
+                break
+    finally:
+        agent({"execute": "guest-file-close", "arguments": {"handle": handle}})
+    return b"".join(parts)
+# END_GUEST_READ
+
+
+# CONTRACT: agent(guest-exec) -> poll guest-exec-status -> exitcode | GuestError
+def _exec(path, args, timeout):
+    """guest-exec and wait; returns the exit code (output is not captured)."""
+    pid = agent({"execute": "guest-exec",
+                 "arguments": {"path": path, "arg": args}})["pid"]
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        res = agent({"execute": "guest-exec-status",
+                     "arguments": {"pid": pid}})
+        if res.get("exited"):
+            return res.get("exitcode")
+        time.sleep(1)
+    raise GuestError(f"guest process {pid} did not finish in {timeout}s")
+
+
+# CONTRACT: dirs -> _exec(cmd mkdir) -> GuestError on nonzero exit
+def guest_mkdirs(*dirs):
+    """Create guest directories (no quotes: paths must not contain spaces)."""
+    for d in dirs:
+        if any(c in d for c in " '\""):
+            raise GuestError(f"guest_mkdirs: unsupported path {d!r}")
+        rc = _exec("C:\\Windows\\System32\\cmd.exe",
+                   ["/c", f"if not exist {d}\\nul mkdir {d}"], 60)
+        if rc != 0:
+            raise GuestError(f"mkdir {d} failed with code {rc}")
+
+
+_seq = [0]
+
+
+# START_GUEST_PS
+# purpose: Run a PowerShell script (text) in the guest and return its whole
+#   output, bypassing the agent's quote stripping and output truncation.
+# context: runs as the agent's account (session 0, not interactive); session-1
+#   work goes through a scheduled task, see guest_launch.py.
+# input:
+#   script: str - PowerShell source, any characters
+#   timeout: int - seconds to wait for the script to finish
+# output:
+#   return: (exitcode: int, text: str) - stdout and stderr merged, untruncated
+# sideEffects:
+#   - writes <scratch>\run<pid>_<n>.ps1 and .out in the guest, deletes both
+#   - whatever the script itself does
+# preconditions:
+#   - the scratch directory path has no spaces (guest_mkdirs limitation)
+# tags: [io]
+# usedBy: [guest_push, guest_launch, guest_crashes, guest_deps]
+def guest_ps(script, timeout=1800):
+    """Run a PowerShell script (text) in the guest as the agent's account.
+
+    The script goes to a file and runs with -File; stdout and stderr are
+    redirected to a guest file and read back whole. Returns (exitcode, text).
+    """
+    # START_GUEST_PS_STAGE
+    tmp = guest_tmp()
+    guest_mkdirs(tmp)
+    _seq[0] += 1
+    stem = f"{tmp}\\run{os.getpid()}_{_seq[0]}"
+    # BOM so PowerShell 5.1 reads non-ASCII text as UTF-8.
+    guest_write(stem + ".ps1", b"\xef\xbb\xbf" + script.encode("utf-8"))
+    # END_GUEST_PS_STAGE
+    # START_GUEST_PS_RUN
+    rc = _exec("C:\\Windows\\System32\\cmd.exe",
+               ["/c", "powershell -NoProfile -NonInteractive -ExecutionPolicy "
+                      f"Bypass -File {stem}.ps1 > {stem}.out 2>&1"], timeout)
+    text = guest_read(stem + ".out").decode("utf-8", "replace")
+    # END_GUEST_PS_RUN
+    # START_GUEST_PS_CLEANUP
+    for ext in (".ps1", ".out"):
+        _exec("C:\\Windows\\System32\\cmd.exe", ["/c", f"del {stem}{ext}"], 30)
+    return rc, text
+    # END_GUEST_PS_CLEANUP
+# END_GUEST_PS
+
+
+# CONTRACT: str -> single-quoted PowerShell literal -> script text
+def ps_quote(s):
+    """Single-quoted PowerShell literal."""
+    return "'" + s.replace("'", "''") + "'"
+
+
+# CONTRACT: (ok, name, text) -> print verdict line -> exit 0|1
+def finish(ok, name, text):
+    """Print the one-line verdict and exit 0/1."""
+    print(("OK " if ok else "FAIL ") + f"{name}: {text}")
+    sys.exit(0 if ok else 1)
+
+
+# START_RUN
+# purpose: Run a command's main() and turn expected errors into the one-line
+#   FAIL verdict instead of a traceback.
+# input:
+#   name: str - command name for the verdict line
+#   main: callable returning (ok: bool, text: str)
+# output:
+#   return: never returns; exits through finish()
+# sideEffects: [prints the verdict line, exits the process]
+# tags: [io]
+# usedBy: [guest_push, guest_launch, guest_crashes, guest_deps]
+def run(name, main):
+    """Run main() -> (ok, text); turn expected errors into a FAIL line."""
+    try:
+        ok, text = main()
+    except GuestError as exc:
+        finish(False, name, str(exc))
+    except subprocess.TimeoutExpired as exc:
+        finish(False, name, f"host command timed out: {exc.cmd[-1][:60]}")
+    finish(ok, name, text)
+# END_RUN
