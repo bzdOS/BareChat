@@ -834,6 +834,27 @@ if ($artifactStamp -lt $runStarted.AddSeconds(-$freshnessSlackSeconds)) {
 
 Write-Log "Artifact is fresh: it was written by this run."
 
+# A Release bundle is the one that gets handed to other machines, and without the
+# VC++ runtime next to the exe it does not start on one that lacks the
+# Redistributable. Debug stays as it was: it only runs where it was built. A
+# missing runtime fails the recipe rather than being skipped, for the same reason
+# as the freshness check above: a green exit must mean a usable bundle.
+if ($Configuration -eq "Release") {
+    $copyRuntime = Join-Path $workDir "tool\windows\copy-vc-runtime.ps1"
+    if (-not (Test-Path $copyRuntime)) {
+        Write-Log ("FAIL: {0} is missing from the work tree; the Release bundle cannot be completed." -f $copyRuntime)
+        Write-Log ("Log file: {0}" -f $logFile)
+        exit 1
+    }
+    try {
+        & $copyRuntime -DestDir (Split-Path -Parent $artifactPath) | ForEach-Object { Write-Log $_ }
+    } catch {
+        Write-Log ("FAIL: could not add the VC++ runtime to the Release bundle: {0}" -f $_.Exception.Message)
+        Write-Log ("Log file: {0}" -f $logFile)
+        exit 1
+    }
+}
+
 Write-Log "Exit code: 0"
 Write-Log ("Log file: {0}" -f $logFile)
 exit 0
