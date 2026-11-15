@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# One heavy command inside the shared build slot: claim, run at low priority
-# with a log, release in every outcome, stop Gradle daemons, print one line.
+# START_SLOT_RUN
+# purpose: One heavy command inside the shared build slot: claim, run at low
+#   priority with a log, release in every outcome, stop Gradle daemons, print
+#   one line.
+# intent: The slot is one build tree; any live claim on it, the caller's own
+#   included, means busy, so two calls of the same role never run together.
+# context: See usage below. The busy-check deliberately omits --agent.
+# END_SLOT_RUN
 #
 # Usage: scripts/slot_run.sh --as <role> --note <what> [--ttl <min>] [--wait <min>]
 #                            [--log <file>] -- <command...>
@@ -40,13 +46,23 @@ case "$TTL$WAIT" in *[!0-9]*) usage ;; esac
 
 LOCK=""; CHILD=""; STARTED=0; RC=0; DONE=0; T0=$SECONDS
 
-# Free iff the first line of `claim check` starts with "free — ". The project is
-# passed explicitly because a worktree does not resolve to a project on its own.
+# purpose: Decide whether the slot is free; free iff the first line of
+#   `claim check` starts with "free — ".
+# input: AREA, PROJECT (globals).
+# output: rc 0 when free, 1 when busy; sets CHECK_OUT to the first line.
+# sideEffects: runs `hub claim check`. No --agent is passed: with it the hub
+#   leaves out the caller's own claim, and a second call of the same role
+#   would start inside a running one. The project is passed explicitly
+#   because a worktree does not resolve to a project on its own.
 slot_state() {
-  CHECK_OUT=$(hub claim check "$AREA" -p "$PROJECT" --agent "$ROLE" 2>&1 | head -n 1)
+  CHECK_OUT=$(hub claim check "$AREA" -p "$PROJECT" 2>&1 | head -n 1)
   case "$CHECK_OUT" in "free — "*) return 0 ;; *) return 1 ;; esac
 }
 
+# purpose: Print the one "busy: <holder> since <time>" line.
+# input: CHECK_OUT (global) from slot_state.
+# output: one line on stdout.
+# sideEffects: none.
 busy_line() {
   local who since
   who=$(printf '%s' "$CHECK_OUT" | sed -E 's/^[^—]*— ([^ ]+) .*/\1/')
@@ -54,6 +70,10 @@ busy_line() {
   echo "busy: ${who:-unknown} since ${since:-unknown}"
 }
 
+# purpose: Pick the summary text from the command log (flutter result line, else last non-empty line).
+# input: LOG (global).
+# output: up to 200 characters on stdout, no double quotes.
+# sideEffects: none.
 last_line() {
   local clean l
   clean=$(tr '\r' '\n' < "$LOG" | sed -E 's/\x1b\[[0-9;?]*[A-Za-z]//g')
@@ -63,6 +83,10 @@ last_line() {
   printf '%s' "${l:0:200}"
 }
 
+# purpose: Stop Gradle daemons when the command or its log involved Gradle.
+# input: the command words.
+# output: none.
+# sideEffects: runs gradle --stop variants.
 stop_gradle() {
   local uses=0 a
   for a in "$@"; do case "$a" in *gradle*) uses=1 ;; esac; done
@@ -75,6 +99,10 @@ stop_gradle() {
   return 0
 }
 
+# purpose: Exit handler: stop the child, release the claim, print the summary.
+# input: globals CHILD, LOCK, STARTED, RC, DONE.
+# output: the summary line when the command was started.
+# sideEffects: kills the child, runs `hub release`.
 finish() {
   [ "$DONE" = 1 ] && return
   DONE=1

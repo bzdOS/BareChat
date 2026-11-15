@@ -7,6 +7,13 @@ Run: python3 scripts/test_slot_run.py
 """
 from __future__ import annotations
 
+# START_TEST_SLOT_RUN
+# purpose: Tests of scripts/slot_run.sh against a fake hub and a fake gradle.
+# intent: The fake hub models the real one: with --agent the caller's own
+#   claim is not reported, without it every live claim is.
+# context: SLOT_RUN_SCRIPT points the tests at another copy of the script.
+# END_TEST_SLOT_RUN
+
 import os
 import re
 import signal
@@ -16,13 +23,17 @@ import time
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent / "slot_run.sh"
+SCRIPT = Path(os.environ.get("SLOT_RUN_SCRIPT") or Path(__file__).resolve().parent / "slot_run.sh")
 
 FAKE_HUB = r"""#!/bin/sh
 echo "$@" >> "$FAKE_HUB_LOG"
 case "$1 $2" in
   "claim check")
-    if [ "$FAKE_SLOT" = busy ]; then
+    n=0; [ -f "$FAKE_HUB_LOG.n" ] && n=$(cat "$FAKE_HUB_LOG.n"); n=$((n + 1)); echo $n > "$FAKE_HUB_LOG.n"
+    case " $* " in *" --agent "*) with_agent=1 ;; *) with_agent=0 ;; esac
+    if [ "$FAKE_SLOT" = own ] && [ "$with_agent" = 0 ] && [ "$n" -le "${FAKE_OWN_CHECKS:-1000}" ]; then
+      echo "heavy-build-slot — tester since 2026-11-15 06:00 (same role)"
+    elif [ "$FAKE_SLOT" = busy ]; then
       echo "heavy-build-slot — other-role since 2026-11-15 06:00 (something)"
     else
       echo "free — heavy-build-slot"
@@ -108,6 +119,23 @@ class SlotRun(unittest.TestCase):
         self.assertRegex(lines[0], r"^busy: other-role since 2026-11-15 06:00$")
         self.assertFalse(self.marker.exists())
         self.assertFalse(any(c.startswith("claim barechat") for c in self.hub_calls()))
+
+    def test_busy_when_own_role_holds_slot_exits_75_without_running(self):
+        self.env["FAKE_SLOT"] = "own"
+        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="0")
+        self.assertEqual(r.returncode, 75, r.stdout + r.stderr)
+        self.assertRegex(r.stdout.strip(), r"^busy: tester since 2026-11-15 06:00$")
+        self.assertFalse(self.marker.exists())
+        self.assertFalse(any(c.startswith("claim barechat") for c in self.hub_calls()))
+
+    def test_wait_keeps_waiting_while_own_role_holds_slot(self):
+        self.env["FAKE_SLOT"] = "own"
+        self.env["FAKE_OWN_CHECKS"] = "2"  # held for two checks, then free
+        r = self.run_script("sh", "-c", f"touch {self.marker}", wait="1")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(self.marker.exists())
+        checks = [c for c in self.hub_calls() if c.startswith("claim check")]
+        self.assertGreaterEqual(len(checks), 3, checks)
 
     def test_summary_is_one_line_and_takes_flutter_result(self):
         script = r"printf '00:01 +1: a\r00:02 +3 -1: Some tests failed.\nlog tail line\n'"
