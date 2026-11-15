@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:dbus/dbus.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:file_picker/file_picker.dart';
 import 'package:file_picker/src/file_picker_result.dart';
 import 'package:file_picker/src/linux/filters.dart';
@@ -33,6 +34,12 @@ class LinuxFilePickerWithParent {
     );
   }
 
+  /// Tests have no session bus or portal, so they swap the portal call for a
+  /// fake [FilePicker] here (the same fakes they already install as
+  /// `FilePicker.platform`). Null in production.
+  @visibleForTesting
+  static FilePicker? debugPickerOverride;
+
   static Future<FilePickerResult?> pickFiles({
     String? dialogTitle,
     FileType type = FileType.any,
@@ -40,6 +47,16 @@ class LinuxFilePickerWithParent {
     bool allowMultiple = false,
     bool withData = false,
   }) async {
+    final override = debugPickerOverride;
+    if (override != null) {
+      return override.pickFiles(
+        dialogTitle: dialogTitle,
+        type: type,
+        allowedExtensions: allowedExtensions,
+        allowMultiple: allowMultiple,
+        withData: withData,
+      );
+    }
     _ensure();
     final parentWindow = await WindowHandle.getLinuxParentWindow() ?? '';
     final filter = Filter(type, allowedExtensions);
