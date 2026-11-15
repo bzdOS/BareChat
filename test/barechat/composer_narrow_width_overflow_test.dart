@@ -93,12 +93,17 @@ void main() {
       expect(find.byIcon(Icons.mic), findsOneWidget);
       expect(find.byIcon(Icons.emoji_emotions_outlined), findsOneWidget);
       expect(find.byIcon(Icons.attach_file_outlined), findsOneWidget);
+      // With an empty field the primary control is the mic, named for what it
+      // does; Send later is checked on the send state in the test below.
       expect(
         find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.tooltip == 'Send later',
+          (w) =>
+              w is Semantics &&
+              w.properties.label == 'Record voice message' &&
+              w.properties.tooltip == 'Record voice message',
         ),
         findsOneWidget,
-        reason: 'Send later must stay reachable as the send button tooltip',
+        reason: 'the mic must carry its own name while the field is empty',
       );
 
       // The leading cluster (emoji, attach, Formatting) is what scrolls at
@@ -164,4 +169,29 @@ void main() {
       expect(find.byIcon(Icons.text_fields), findsOneWidget);
     },
   );
+
+  testWidgets('ux-finding: with text typed the primary control is Send and '
+      'Send later stays reachable as its tooltip', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = TextEditingController(text: 'hello');
+    final focusNode = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focusNode.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: bar(controller, focusNode))),
+    );
+    await tester.pump();
+    tester.takeException();
+    expect(find.byIcon(Icons.send), findsOneWidget);
+    expect(find.byIcon(Icons.mic), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.tooltip == 'Send later',
+      ),
+      findsOneWidget,
+    );
+  });
 }

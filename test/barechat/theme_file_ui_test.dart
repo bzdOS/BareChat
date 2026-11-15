@@ -18,6 +18,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:barechat/barechat/app/theme_file_codec.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/theme_settings.dart';
 import 'package:barechat/widgets/theme_builder.dart';
 import 'package:file_picker/file_picker.dart';
@@ -62,6 +63,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tmp;
 
+  // On Linux the app picks through LinuxFilePickerWithParent (a portal call),
+  // not FilePicker.platform, so a fake must be installed at both seams.
+  void installPicker(FilePicker fake) {
+    FilePicker.platform = fake;
+    LinuxFilePickerWithParent.debugPickerOverride = fake;
+  }
+
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     tmp = await Directory.systemTemp.createTemp('barechat_theme_file_ui_test_');
@@ -69,6 +77,7 @@ void main() {
   });
 
   tearDown(() async {
+    LinuxFilePickerWithParent.debugPickerOverride = null;
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
 
@@ -186,11 +195,11 @@ void main() {
       chatBackground: 0xFF263238,
     );
     final bytes = Uint8List.fromList(imported.encode().codeUnits);
-    FilePicker.platform = _FakeFilePicker(
+    installPicker(_FakeFilePicker(
       FilePickerResult([
         PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
       ]),
-    );
+    ));
 
     await pumpSettings(tester);
     await scrollToButton(tester, 'Import theme from file');
@@ -217,11 +226,11 @@ void main() {
   testWidgets('REQ-THEME-025: importing a corrupt file shows an error and '
       'does not change any persisted setting', (tester) async {
     final bytes = Uint8List.fromList('not a valid theme file'.codeUnits);
-    FilePicker.platform = _FakeFilePicker(
+    installPicker(_FakeFilePicker(
       FilePickerResult([
         PlatformFile(name: 'theme.json', size: bytes.length, bytes: bytes),
       ]),
-    );
+    ));
 
     await pumpSettings(tester);
     await scrollToButton(tester, 'Import theme from file');

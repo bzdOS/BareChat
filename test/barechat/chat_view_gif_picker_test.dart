@@ -8,6 +8,7 @@
 // desktop (the exact bug already fixed for the general file attach picker,
 // but missed here). This confirms the fix actually passes withData: true.
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:file_picker/file_picker.dart';
@@ -62,6 +63,7 @@ class _NoopRecordPlatform extends RecordPlatform {
 }
 
 void main() {
+  tearDown(() => LinuxFilePickerWithParent.debugPickerOverride = null);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await BareChatBackend().init();
@@ -75,7 +77,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       final fakePicker = _CapturingFilePicker();
-      FilePicker.platform = fakePicker;
+      _PickerSeam.current = fakePicker;
       RecordPlatform.instance = _NoopRecordPlatform();
 
       await tester.pumpWidget(
@@ -124,4 +126,13 @@ void main() {
       expect(fakePicker.capturedExtensions, ['gif']);
     },
   );
+}
+
+/// The app picks files through the Linux portal wrapper on Linux and
+/// FilePicker.platform elsewhere; install the fake at both seams.
+class _PickerSeam {
+  static set current(FilePicker p) {
+    FilePicker.platform = p;
+    LinuxFilePickerWithParent.debugPickerOverride = p;
+  }
 }

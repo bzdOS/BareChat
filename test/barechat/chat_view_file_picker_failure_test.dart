@@ -36,6 +36,7 @@
 import 'dart:typed_data';
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -109,6 +110,7 @@ class _NoopRecordPlatform extends RecordPlatform {
 const _roomId = '!doesnotexist:localhost';
 
 void main() {
+  tearDown(() => LinuxFilePickerWithParent.debugPickerOverride = null);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await BareChatBackend().init();
@@ -162,7 +164,7 @@ void main() {
       'a picker/portal FAILURE is surfaced to the user, not silently '
       'swallowed like a cancel',
       (tester) async {
-        FilePicker.platform = _FailingFilePicker();
+        _PickerSeam.current = _FailingFilePicker();
         await pumpChatView(tester);
         await browseFilesViaAttachSheet(tester);
 
@@ -204,7 +206,7 @@ void main() {
       'a genuine cancel (the picker returns null with nothing selected) '
       'produces no error message and stages nothing',
       (tester) async {
-        FilePicker.platform = _CancelFilePicker();
+        _PickerSeam.current = _CancelFilePicker();
         await pumpChatView(tester);
         await browseFilesViaAttachSheet(tester);
 
@@ -214,4 +216,13 @@ void main() {
       },
     );
   });
+}
+
+/// The app picks files through the Linux portal wrapper on Linux and
+/// FilePicker.platform elsewhere; install the fake at both seams.
+class _PickerSeam {
+  static set current(FilePicker p) {
+    FilePicker.platform = p;
+    LinuxFilePickerWithParent.debugPickerOverride = p;
+  }
 }

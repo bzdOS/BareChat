@@ -18,6 +18,7 @@
 import 'dart:typed_data';
 
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/features/linux_file_picker.dart';
 import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/chat_input.dart';
 import 'package:barechat/l10n/l10n.dart';
@@ -66,6 +67,7 @@ const _keyboardInset = 300.0; // the case the defect was reported in
 const _draft = 'черновик письма';
 
 void main() {
+  tearDown(() => LinuxFilePickerWithParent.debugPickerOverride = null);
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await BareChatBackend().init();
@@ -95,7 +97,7 @@ void main() {
   }
 
   Future<void> stageOneFile(WidgetTester tester) async {
-    FilePicker.platform = _FakeFilePicker(
+    _PickerSeam.current = _FakeFilePicker(
       FilePickerResult([
         PlatformFile(
           name: 'report.pdf',
@@ -195,4 +197,13 @@ void main() {
     expect(find.byKey(const ValueKey('chat_composer_field')), findsOneWidget);
     expect(find.text(_draft), findsOneWidget);
   });
+}
+
+/// The app picks files through the Linux portal wrapper on Linux and
+/// FilePicker.platform elsewhere; install the fake at both seams.
+class _PickerSeam {
+  static set current(FilePicker p) {
+    FilePicker.platform = p;
+    LinuxFilePickerWithParent.debugPickerOverride = p;
+  }
 }

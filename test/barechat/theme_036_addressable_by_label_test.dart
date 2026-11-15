@@ -439,12 +439,12 @@ void main() {
 
   group('REQ-THEME-036: chat_input.dart — every previously-unlabeled composer '
       'control is now findable by a real label', () {
-    Widget composer({bool isRecording = false}) => MaterialApp(
+    Widget composer({bool isRecording = false, String text = ''}) => MaterialApp(
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,
       home: Scaffold(
         body: BCInputBar(
-          controller: TextEditingController(),
+          controller: TextEditingController(text: text),
           focusNode: FocusNode(),
           onSend: () {},
           onPickMedia: () {},
@@ -462,7 +462,14 @@ void main() {
     testWidgets('all 7 attachment/send-row controls (including the 2 added '
         'since the stale "5" count: Send Later, self-destruct timer) plus '
         'all 6 formatting-row controls are findable by label', (tester) async {
+      // An empty field shows the mic, named for what it does; Send and its
+      // Send-later tooltip belong to the state with text to send.
       await tester.pumpWidget(composer());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.bySemanticsLabel('Record voice message'), findsOneWidget);
+      expect(find.bySemanticsLabel('Send'), findsNothing);
+      await tester.pumpWidget(composer(text: 'hello'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 

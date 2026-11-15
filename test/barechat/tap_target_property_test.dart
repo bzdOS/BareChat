@@ -29,6 +29,8 @@ class _ThinBackend implements MatrixBackend {
   @override Future<List<BCUser>> getMembers(String roomId) async => const [];
   @override String? getAccessTokenSync() => null;
   @override Future<String?> decryptMedia(String jobId, String fileJson) async => null;
+  // Focus lands in the composer field, whose listener reports typing.
+  @override Future<void> setTyping(String roomId, bool typing) async {}
   @override dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
