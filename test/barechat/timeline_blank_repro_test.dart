@@ -21,6 +21,7 @@ import 'package:barechat/barechat/ui/chat_view.dart';
 import 'package:barechat/barechat/ui/widgets/message_bubble.dart';
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,6 +96,14 @@ class _OnePageBackend implements MatrixBackend {
   @override
   Future<List<String>> getIgnoredUsers() async => const [];
 
+  // Asked for while the chat view opens (presence of the other member, the
+  // account's custom emoji); nothing here has either.
+  @override
+  Future<Map<String, dynamic>?> getPresence(String userId) async => null;
+
+  @override
+  Future<String?> getUserImagePack() async => null;
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -104,6 +113,11 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    // loadMessages() now awaits FailedSendStore (secure storage) on the
+    // initial load (ead93bef). Unmocked, that platform-channel call goes to
+    // the real engine, never completes under the test's fake clock, and the
+    // awaiting test sits until the 10-minute timeout.
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
     BareChatBackend.injectTestBackend(backend);
   });
   tearDown(BareChatBackend.resetBackend);
@@ -215,18 +229,27 @@ void main() {
       'built by chat_view.dart ListView.builder(reverse: true, itemCount: events.length)',
     );
 
-    // Layer 4 - each bubble carries its own semantics node.
-    final messageNodes = find.bySemanticsLabel(RegExp('Message options'));
-    expect(
-      messageNodes,
-      findsNWidgets(8),
-      reason:
-          'semantics tree carries ${messageNodes.evaluate().length} of 8 message nodes',
-    );
+    // Layer 4 - every message body reaches the semantics tree. The bubble used
+    // to be found by its "Message options" label; 52e15b74 removed that label
+    // on purpose, so the node is now identified by the body it speaks, matched
+    // as a whole line of the node's (possibly merged) label.
+    var reached = 0;
+    for (final body in _bodies()) {
+      final nodes = find.semantics.byLabel(
+        RegExp('(^|\\n)${RegExp.escape(body)}(\\n|\$)'),
+      );
+      expect(
+        nodes.evaluate(),
+        isNotEmpty,
+        reason: 'semantics tree has no node speaking "$body"',
+      );
+      reached++;
+    }
+    expect(reached, 8, reason: 'a message body is missing from semantics');
     // ignore: avoid_print
     print(
-      'LAYER semantics: ${messageNodes.evaluate().length}/8 message nodes in the '
-      'semantics tree (same count as rendered bubbles)',
+      'LAYER semantics: $reached/8 message bodies in the semantics tree '
+      '(same count as rendered bubbles)',
     );
 
     // Nothing here may have been replaced by the load-error empty state: that

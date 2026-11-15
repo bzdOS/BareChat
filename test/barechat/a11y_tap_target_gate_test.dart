@@ -81,6 +81,8 @@ class _ThinBackend implements MatrixBackend {
   @override
   Future<String?> getUserImagePack() async => null;
   @override
+  Future<void> setTyping(String roomId, bool typing) async {}
+  @override
   Future<List<BCUser>> getMembers(String roomId) async => const [];
   @override
   String? getAccessTokenSync() => null;
