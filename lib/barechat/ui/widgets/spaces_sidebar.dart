@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_SPACES_SIDEBAR
-/// REQ-ROOM-020: a persistent, always-visible sidebar showing the user's
+/// purpose: REQ-ROOM-020: a persistent, always-visible sidebar showing the user's
 /// spaces AND their sub-spaces as a scrollable hierarchy — the concrete
 /// surface this requirement's `<verify>` clause names ("scroll through a
 /// spaces sidebar containing sub-spaces") and that neither the "Spaces"
@@ -46,6 +46,7 @@
 ///    is only wired into `/bc/rooms`, `/bc/rooms/:roomid` and
 ///    `/bc/spaces/:spaceid` — settings/directory/media-library screens
 ///    still don't carry it.
+// END_SPACES_SIDEBAR
 import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';

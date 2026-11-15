@@ -16,6 +16,7 @@
 /// available. If that also isn't possible, this fails soft and returns null
 /// so the caller can still send the video without a poster frame, mirroring
 /// [ExifStripper.strip]'s null-on-failure convention.
+// END_VIDEO_THUMBNAILER
 import 'dart:io';
 import 'dart:ui' as ui;
 

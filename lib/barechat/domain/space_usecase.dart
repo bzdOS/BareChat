@@ -9,6 +9,7 @@
 /// (barechat_create_space/add_space_child/remove_space_child/
 /// get_space_children). Depends on [MatrixBackend] like the other use cases
 /// (dependency inversion — domain never depends on the backend/UI layers).
+// END_SPACE_USECASE
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 

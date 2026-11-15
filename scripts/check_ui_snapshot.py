@@ -157,12 +157,38 @@ EMPTY_STATE_FALLBACK = ('No rooms yet', 'Пока нет комнат',
 # caption elsewhere (a settings row) is not a message.
 MESSAGE_STATUS_KEYS = ('encrypted',)
 MESSAGE_STATUS_FALLBACK = ('Encrypted', 'Зашифровано')
-# The timestamp line is NOT localised: message_bubble.dart builds it from the
-# Dart literals 'Sent'/'Received' (no ARB key exists). It is the only caption
-# a message in an UNENCRYPTED room carries, so it is the second signal. A
-# literal in source can change, hence it is only an alternative, never the
-# sole rule: either signal is enough, and both missing is still EMPTY_CONTENT.
-MESSAGE_TIME_LINE = re.compile(r'^(Sent|Received) \S')
+# The timestamp line is localised: message_bubble.dart builds it from the ARB
+# keys below ("Sent {timestamp}" / "Получено {timestamp}"). It is the only
+# caption a message in an UNENCRYPTED room carries, so it is the second signal.
+# The accepted prefixes are the text before the first placeholder of those
+# keys in EVERY lib/l10n/intl_*.arb, plus the English literals. Either signal
+# is enough, and both missing is still EMPTY_CONTENT.
+MESSAGE_TIME_KEYS = ('chatViewSentTimestampDetailsLabel',
+                     'chatViewReceivedTimestampDetailsLabel')
+MESSAGE_TIME_FALLBACK = ('Sent ', 'Received ')
+
+
+def message_time_regex(l10n_dir: str = None) -> 're.Pattern':
+    """Regex for a message's timestamp line, built from every shipped locale."""
+    l10n_dir = l10n_dir or os.path.join(ROOT, 'lib/l10n')
+    prefixes = set(MESSAGE_TIME_FALLBACK)
+    for path in glob.glob(os.path.join(l10n_dir, 'intl_*.arb')):
+        try:
+            with open(path, encoding='utf-8') as fh:
+                data = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        for key in MESSAGE_TIME_KEYS:
+            value = data.get(key)
+            if isinstance(value, str):
+                prefix = value.split('{', 1)[0].lstrip()
+                if prefix.strip():
+                    prefixes.add(prefix)
+    alts = '|'.join(re.escape(p) for p in sorted(prefixes, key=len, reverse=True))
+    return re.compile(r'^(?:' + alts + r')\S')
+
+
+MESSAGE_TIME_LINE = message_time_regex()
 
 ARB_LOCALES = (os.path.join(ROOT, 'lib/l10n/intl_en.arb'),
                os.path.join(ROOT, 'lib/l10n/intl_ru.arb'))

@@ -12,6 +12,7 @@
 ///   #3137 — Voice messages use Bluetooth SCO (narrowband)
 ///
 /// Depends on: record package for recording.
+// END_VOICE_USECASE
 import 'dart:convert';
 import 'dart:io';
 import 'package:barechat/barechat/domain/matrix_backend.dart';

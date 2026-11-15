@@ -4,6 +4,7 @@
 
 // START_DEVICES_PAGE
 /// purpose: E2EE device management — list, verify, delete devices.
+// END_DEVICES_PAGE
 import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';

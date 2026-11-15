@@ -1,0 +1,10 @@
+# Directories where semantic markup is already adopted; --changed requires a
+# module anchor pair with a `purpose:` contract in every changed code file
+# below them. One repo-relative directory per line. Measured as: a directory
+# is listed when at least half of the tracked code files in its tree carry
+# anchors (run `tools/sema-check.sh --measure` to see the numbers).
+lib/barechat/app
+lib/barechat/backend
+lib/barechat/domain
+lib/barechat/ui
+native/ffi-core

@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_APP_STATE
-/// Single source of truth for app-level state: settings + services.
+/// purpose: Single source of truth for app-level state: settings + services.
 ///
 /// Replaces ad-hoc SharedPreferences reads scattered across UI files.
 /// Every value is cached in memory and persisted on write; widgets listen
 /// via [ChangeNotifier] instead of manually re-reading prefs.
+// END_APP_STATE
 import 'dart:async';
 import 'dart:convert';
 

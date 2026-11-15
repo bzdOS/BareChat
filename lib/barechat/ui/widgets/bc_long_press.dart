@@ -55,6 +55,11 @@ class BCLongPress extends StatelessWidget {
   /// updated yet.
   final String? semanticLabel;
 
+  /// Names what activating this node does (e.g. "Message options") WITHOUT
+  /// being part of its spoken name. A label that merely states the action
+  /// is read before the content the node holds; a hint is read after it.
+  final String? semanticHint;
+
   const BCLongPress({
     super.key,
     required this.child,
@@ -64,6 +69,7 @@ class BCLongPress extends StatelessWidget {
     this.onSecondaryTapDown,
     this.behavior = HitTestBehavior.opaque,
     this.semanticLabel,
+    this.semanticHint,
   });
 
   @override
@@ -101,6 +107,7 @@ class BCLongPress extends StatelessWidget {
 
     return Semantics(
       label: semanticLabel,
+      hint: semanticHint,
       onLongPress: onLongPress != null ? _onLongPress : null,
       onTap: onTap,
       // REQ-THEME-037: RawGestureDetector, left at its default, ALSO builds

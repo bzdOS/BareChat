@@ -22,6 +22,7 @@
 /// never adds anyone, it only offers to remove viewers who are already on
 /// the list and match a real, existing bot/bridge signal, and only after an
 /// explicit confirm.
+// END_STORY_VISIBILITY_SETTINGS
 import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/utils.dart';

@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_POLL_VIEW
-/// Matrix polls (MSC3381) — display m.poll.start events as interactive polls.
+/// purpose: Matrix polls (MSC3381) — display m.poll.start events as interactive polls.
+// END_POLL_VIEW
 import 'package:flutter/material.dart';
 
 class BCPollView extends StatelessWidget {

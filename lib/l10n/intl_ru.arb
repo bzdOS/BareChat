@@ -5088,5 +5088,21 @@
     "settingLabelTurnServerUrl": "Адрес сервера TURN (например, turn:example.org:3478)",
     "settingLabelTurnServerUsername": "Имя пользователя сервера TURN",
     "settingLabelTurnServerCredential": "Пароль сервера TURN",
-    "chatViewMessageOptionsLabel": "Параметры сообщения"
+    "chatViewMessageOptionsLabel": "Параметры сообщения",
+    "chatViewSentTimestampDetailsLabel": "Отправлено {timestamp}",
+    "chatViewReceivedTimestampDetailsLabel": "Получено {timestamp}",
+    "chatViewTimestampDetailsHint": "Нажмите, чтобы посмотреть подробности",
+    "chatViewSentTimestampTooltip": "Отправлено {timestamp}\nID: {id}",
+    "chatViewReceivedTimestampTooltip": "Получено {timestamp}\nID: {id}",
+    "chatViewMessageInfoSentAt": "Отправлено · {timestamp}",
+    "chatViewAvatarTapToViewProfile": "{name} — нажмите, чтобы открыть профиль",
+    "chatViewAvatarNewMessageLabel": "{label} — новое сообщение",
+    "chatViewRelayedThroughBridgeTooltip": "Это сообщение переслано через мост {bridge}",
+    "chatViewDisappearsAtTooltip": "Исчезнет {timestamp} — таймер на стороне клиента, сервер его не гарантирует",
+    "chatViewEditedAtTooltip": "Это сообщение отредактировано {time}",
+    "chatViewEditedTooltip": "Это сообщение отредактировано",
+    "chatViewThreadStartTooltip": "Это сообщение — начало ветки",
+    "chatViewThreadPartTooltip": "Это сообщение — часть ветки",
+    "chatViewRemovedWithReasonTooltip": "Это сообщение удалено: {reason}",
+    "chatViewRemovedTooltip": "Это сообщение удалено."
 }

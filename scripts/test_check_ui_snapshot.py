@@ -157,6 +157,38 @@ class MessageRowsWithoutOptionsButtonAreContent(unittest.TestCase):
         self.assertTrue(any('EMPTY_CONTENT' in p for p in problems))
 
 
+class LocalisedTimestampLineIsAMessage(unittest.TestCase):
+    """A ru message node is 'Сообщение 1' + 'Получено <time>', not 'Received'."""
+
+    def _feed(self, label_nodes: str) -> Path:
+        tmp = Path(tempfile.mkdtemp(prefix='ui-snap-l10n-'))
+        (tmp / 'chat_view-android.xml').write_text(
+            "<?xml version='1.0' encoding='utf-8'?>\n"
+            '<screen name="chat_view-android" buildId="fixture" '
+            'capturedAt="2026-11-15T08:00:00" nodeCount="3" windowW="853.3" '
+            'windowH="533.3" devicePixelRatio="1.5">\n'
+            '  <node id="4" depth="1" rect="0.0,0.0,1280.0,72.0" w="1280.0" '
+            'h="72.0" label="Назад" actions="tap,focus" flags="button,header" />\n'
+            + label_nodes +
+            '  <node id="6" depth="2" rect="0.0,700.0,1120.0,800.0" w="1120.0" '
+            'h="100.0" label="Сообщение" actions="tap,focus" flags="textField" />\n'
+            '</screen>\n', encoding='utf-8')
+        return tmp
+
+    def test_ru_timestamp_line_is_content(self):
+        d = self._feed('  <node id="8" depth="2" rect="0.0,200.0,1280.0,600.0" '
+                       'w="1280.0" h="400.0" label="Сообщение 1&#10;Получено '
+                       '15 нояб., 07:51" />\n')
+        problems, stats = check(d, 'chat_view-android')
+        self.assertEqual(stats['empty'], [], f'ru message read as empty: {problems}')
+
+    def test_chrome_only_feed_is_still_empty(self):
+        d = self._feed('')
+        problems, stats = check(d, 'chat_view-android')
+        self.assertEqual(stats['empty'], ['chat_view-android'])
+        self.assertTrue(any('EMPTY_CONTENT' in p for p in problems))
+
+
 class ClippedRectIsNotMeasuredAsATarget(unittest.TestCase):
     """task 1050: a node cut by a viewport edge is a sliver, not a control."""
 

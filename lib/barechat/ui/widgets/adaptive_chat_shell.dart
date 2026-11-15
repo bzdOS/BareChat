@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_ADAPTIVE_CHAT_SHELL
-/// REQ-MISC-003 (FC #607 "A way to hide the side bar on the right"): a
+/// purpose: REQ-MISC-003 (FC #607 "A way to hide the side bar on the right"): a
 /// settings-driven persistent room-list sidebar. Before this, BareChat had
 /// no sidebar/split-view concept at all — opening a room always replaced the
 /// whole screen with the chat, and the only way back to the list was the
@@ -49,6 +49,7 @@
 /// chosen width persists across restarts via the same generic
 /// AppState.setDouble/kSettings mechanism every other numeric setting
 /// (chatAvatarSize, stickerSize, ...) already uses.
+// END_ADAPTIVE_CHAT_SHELL
 import 'dart:async';
 
 import 'package:barechat/barechat/app/app_state.dart';

@@ -6674,5 +6674,104 @@
     "settingLabelTurnServerUrl": "TURN server URL (e.g. turn:example.org:3478)",
     "settingLabelTurnServerUsername": "TURN server username",
     "settingLabelTurnServerCredential": "TURN server credential",
-    "chatViewMessageOptionsLabel": "Message options"
+    "chatViewMessageOptionsLabel": "Message options",
+    "chatViewSentTimestampDetailsLabel": "Sent {timestamp}",
+    "@chatViewSentTimestampDetailsLabel": {
+        "placeholders": {
+            "timestamp": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewReceivedTimestampDetailsLabel": "Received {timestamp}",
+    "@chatViewReceivedTimestampDetailsLabel": {
+        "placeholders": {
+            "timestamp": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewTimestampDetailsHint": "Tap to view details",
+    "chatViewSentTimestampTooltip": "Sent {timestamp}\nID: {id}",
+    "@chatViewSentTimestampTooltip": {
+        "placeholders": {
+            "timestamp": {
+                "type": "String"
+            },
+            "id": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewReceivedTimestampTooltip": "Received {timestamp}\nID: {id}",
+    "@chatViewReceivedTimestampTooltip": {
+        "placeholders": {
+            "timestamp": {
+                "type": "String"
+            },
+            "id": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewMessageInfoSentAt": "Sent · {timestamp}",
+    "@chatViewMessageInfoSentAt": {
+        "placeholders": {
+            "timestamp": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewAvatarTapToViewProfile": "{name} — tap to view profile",
+    "@chatViewAvatarTapToViewProfile": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewAvatarNewMessageLabel": "{label} — new message",
+    "@chatViewAvatarNewMessageLabel": {
+        "placeholders": {
+            "label": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewRelayedThroughBridgeTooltip": "This message was relayed through the {bridge} bridge",
+    "@chatViewRelayedThroughBridgeTooltip": {
+        "placeholders": {
+            "bridge": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewDisappearsAtTooltip": "Disappears at {timestamp} — client-side timer, not a server-enforced guarantee",
+    "@chatViewDisappearsAtTooltip": {
+        "placeholders": {
+            "timestamp": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewEditedAtTooltip": "This message was edited at {time}",
+    "@chatViewEditedAtTooltip": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewEditedTooltip": "This message was edited",
+    "chatViewThreadStartTooltip": "This message is the start of a thread",
+    "chatViewThreadPartTooltip": "This message is part of a thread",
+    "chatViewRemovedWithReasonTooltip": "This message was removed: {reason}",
+    "@chatViewRemovedWithReasonTooltip": {
+        "placeholders": {
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "chatViewRemovedTooltip": "This message was removed."
 }

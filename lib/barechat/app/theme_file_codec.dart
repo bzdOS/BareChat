@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_THEME_FILE_CODEC
-/// REQ-THEME-025 (issues #1572, #2589): "User can customize app appearance
+/// purpose: REQ-THEME-025 (issues #1572, #2589): "User can customize app appearance
 /// via theme file configuration" — a JSON snapshot of the customizable
 /// theme settings (mode, OLED, compact spacing, reduced animations, font
 /// size, accent color, chat background) that can be exported to a file and
@@ -16,6 +16,7 @@
 /// files stays a thin wrapper around this — the part with real file I/O and
 /// platform file-picker calls is exactly the part that's hardest to test,
 /// so keeping it thin minimizes what depends on that.
+// END_THEME_FILE_CODEC
 library;
 
 import 'dart:convert';

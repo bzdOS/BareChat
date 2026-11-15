@@ -5,6 +5,7 @@
 // START_IMAGE_DOWNLOAD
 /// purpose: Shared "save image to disk" logic used by the fullscreen
 ///   preview and the message bubble (FC #2403).
+// END_IMAGE_DOWNLOAD
 import 'dart:io';
 import 'package:barechat/barechat/features/download_history.dart';
 import 'package:barechat/barechat/features/gallery_integration.dart';

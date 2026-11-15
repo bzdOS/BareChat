@@ -184,6 +184,62 @@ The repository is [REUSE](https://reuse.software/)-compliant: every file carries
 them too. Do not remove or rewrite existing copyright lines — AGPL-3.0-or-later
 requires them to be preserved.
 
+## Semantic markup (sema)
+
+New and changed code in a directory where the markup is already adopted is
+marked up following the sema methodology (the sema repository, `spec/sema.md`,
+upstream commit 10bc966f; sections 6.3, 6.6 and 7.1-7.2 matter most here).
+Unmarked changes in an adopted directory are rejected by
+`tools/sema-check.sh --changed origin/master`; `tools/sema-check.sh .` checks
+the whole tree. Adopted directories are listed in `tools/sema-adopted-dirs.txt`
+(those where at least half of the code files already carry anchors).
+
+Our minimum:
+
+- Every code file in an adopted directory has a module anchor pair
+  `START_<MODULE>` / `END_<MODULE>` near the top, closed right after the module
+  contract, and the contract has a `purpose:` line (add `intent:` for modules
+  that implement business logic).
+- Every new public class, top-level function (Dart) or `pub` item (Rust) has a
+  doc-comment contract directly above it with `purpose:`, `input:`, `output:`
+  and `sideEffects:` (`none` is a real answer). Private helpers may use a
+  one-line `purpose:`.
+- Anchor names are unique within a file, every START has its END in the same
+  file, and regions nest but never cross. Inner regions of long functions use
+  the same START/END pairs.
+- When changing code that has no contract, wrap it in one without changing its
+  behaviour first.
+
+Dart:
+
+```dart
+// START_STICKERS
+/// purpose: Sticker pack management: load, cache, send.
+/// intent: Keep sticker state out of the widgets.
+// END_STICKERS
+import 'dart:convert';
+
+/// purpose: Load sticker packs from room state.
+/// input: roomIds: List<String> - rooms to read (first 20 used).
+/// output: Future<void> - completes when the cache is replaced.
+/// sideEffects: network (state-event reads), replaces the pack cache.
+Future<void> loadPacks(List<String> roomIds) async { /* ... */ }
+```
+
+Rust:
+
+```rust
+// START_MODULE_FFI_CORE
+/// purpose: Reusable FFI helpers for the matrix-rust-sdk bridges.
+// END_MODULE_FFI_CORE
+
+/// purpose: Owned C string from &str; the caller frees it via CString::from_raw.
+/// input: s: &str - Rust string to convert.
+/// output: *mut c_char - heap-allocated C string.
+/// sideEffects: allocates on the C heap.
+pub fn to_c_string(s: &str) -> *mut c_char { /* ... */ }
+```
+
 ## Tests
 
 ```bash

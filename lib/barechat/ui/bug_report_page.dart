@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_BUG_REPORT_PAGE
-/// REQ-MISC-007 (FC #772: "URL too long when reporting bug"): an in-app bug
+/// purpose: REQ-MISC-007 (FC #772: "URL too long when reporting bug"): an in-app bug
 /// report composer. BareChat has no real bug-tracker API integration, so the
 /// honest "submission" path is generating a pre-filled GitHub issue draft the
 /// user reviews and sends themselves — never silently dropping what they
@@ -11,6 +11,7 @@
 /// with `maxLines: null` never truncates), and a report long enough to
 /// overflow a URL — the exact complaint in FC #772 — falls back to a
 /// clipboard copy instead of cutting any text off.
+// END_BUG_REPORT_PAGE
 import 'dart:io';
 
 import 'package:barechat/config/app_config.dart';

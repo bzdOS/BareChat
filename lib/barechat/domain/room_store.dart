@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // START_ROOM_STORE
-/// Holds the merged room list for the app.
+/// purpose: Holds the merged room list for the app.
 ///
 /// The Rust sync loop returns incremental updates (only changed rooms after
 /// the first full sync). RoomStore merges those into the full list keyed by
@@ -11,6 +11,7 @@
 /// (after a one-tick reconciliation grace period — see [merge]'s doc
 /// comment, REQ-MISC-017).
 /// Single source of truth that SyncUseCase, BareChatBackend and UI share.
+// END_ROOM_STORE
 import 'package:barechat/barechat/domain/models.dart';
 
 class RoomStore {

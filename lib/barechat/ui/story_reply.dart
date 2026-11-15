@@ -17,6 +17,7 @@
 ///   something richer) so a small signature mismatch at merge time doesn't
 ///   require rewriting this function — see HANDOFF for the integration
 ///   note.
+// END_STORY_REPLY
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/utils.dart';

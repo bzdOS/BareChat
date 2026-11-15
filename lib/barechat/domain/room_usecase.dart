@@ -6,6 +6,7 @@
 /// purpose: Business logic for room operations — send, edit, reply, react, delete.
 /// Extracted from chat_view.dart to separate presentation from logic.
 /// Each method returns a result or throws; UI layer handles display.
+// END_ROOM_USECASE
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
 
