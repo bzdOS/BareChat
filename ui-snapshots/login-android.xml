@@ -1,27 +1,27 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="login-android" buildId="8c31921a" capturedAt="2026-11-15T14:28:14" nodeCount="18" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
-  <node id="258" depth="3" rect="340.0,153.0,394.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
-  <node id="259" depth="3" rect="412.0,150.0,608.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
-  <node id="260" depth="3" rect="340.0,210.0,513.8,240.0" w="173.8" h="30.0" label="Войти в BareChat" />
-  <node id="261" depth="3" rect="340.0,240.0,940.0,728.0" w="600.0" h="488.0" unlabeledActionable="true" actions="scrollUp,scrollDown,scrollToOffset">
-    <node id="263" depth="4" rect="340.0,251.5,940.0,323.5" w="600.0" h="72.0" label="Имя пользователя&#10;@user:server" actions="tap,setSelection,setText,focus" flags="textField" />
-    <node id="264" depth="4" rect="340.0,335.5,940.0,419.5" w="600.0" h="84.0" tooltip="Ваш пароль отправляется только на ваш домашний сервер">
-      <node id="265" depth="5" rect="340.0,335.5,940.0,419.5" w="600.0" h="84.0" label="Пароль" actions="tap,setText" flags="textField" />
-      <node id="266" depth="5" rect="862.0,341.5,934.0,413.5" w="72.0" h="72.0" label="Показать/скрыть пароль" tooltip="Показать/скрыть пароль" actions="tap,focus" flags="button" />
+<screen name="login-android" buildId="5d84821b" capturedAt="2026-11-16T14:29:46" nodeCount="18" windowW="853.3" windowH="533.3" devicePixelRatio="1.5">
+  <node id="188" depth="3" rect="340.0,153.0,394.0,207.0" w="54.0" h="54.0" tooltip="BareChat — приложение для чатов Matrix" />
+  <node id="189" depth="3" rect="412.0,150.0,608.7,210.0" w="196.7" h="60.0" label="BareChat" tooltip="Добро пожаловать в BareChat" />
+  <node id="190" depth="3" rect="340.0,210.0,513.8,240.0" w="173.8" h="30.0" label="Войти в BareChat" />
+  <node id="191" depth="3" rect="340.0,240.0,940.0,728.0" w="600.0" h="488.0" unlabeledActionable="true" actions="scrollUp,scrollDown,scrollToOffset">
+    <node id="193" depth="4" rect="340.0,251.5,940.0,323.5" w="600.0" h="72.0" label="Имя пользователя&#10;@user:server" actions="tap,setSelection,setText,focus" flags="textField" />
+    <node id="194" depth="4" rect="340.0,335.5,940.0,419.5" w="600.0" h="84.0" tooltip="Ваш пароль отправляется только на ваш домашний сервер">
+      <node id="195" depth="5" rect="340.0,335.5,940.0,419.5" w="600.0" h="84.0" label="Пароль" actions="tap,setText" flags="textField" />
+      <node id="196" depth="5" rect="862.0,341.5,934.0,413.5" w="72.0" h="72.0" label="Показать/скрыть пароль" tooltip="Показать/скрыть пароль" actions="tap,focus" flags="button" />
     </node>
-    <node id="267" depth="4" rect="340.0,431.5,940.0,503.5" w="600.0" h="72.0" tooltip="Войти в аккаунт">
-      <node id="268" depth="5" rect="340.0,431.5,940.0,503.5" w="600.0" h="72.0" label="Войти" flags="button" />
+    <node id="197" depth="4" rect="340.0,431.5,940.0,503.5" w="600.0" h="72.0" tooltip="Войти в аккаунт">
+      <node id="198" depth="5" rect="340.0,431.5,940.0,503.5" w="600.0" h="72.0" label="Войти" flags="button" />
     </node>
-    <node id="269" depth="4" rect="340.0,503.5,940.0,575.5" w="600.0" h="72.0" tooltip="Сохранить сессию на этом устройстве">
-      <node id="270" depth="5" rect="340.0,503.5,940.0,575.5" w="600.0" h="72.0" label="Оставаться в системе&#10;Оставаться в системе" actions="tap,focus">
-        <node id="271" depth="6" rect="340.0,503.5,412.0,575.5" w="72.0" h="72.0" label="Оставаться в системе" actions="tap,focus" />
+    <node id="199" depth="4" rect="340.0,503.5,940.0,575.5" w="600.0" h="72.0" tooltip="Сохранить сессию на этом устройстве">
+      <node id="200" depth="5" rect="340.0,503.5,940.0,575.5" w="600.0" h="72.0" label="Оставаться в системе&#10;Оставаться в системе" actions="tap,focus">
+        <node id="201" depth="6" rect="340.0,503.5,412.0,575.5" w="72.0" h="72.0" label="Оставаться в системе" actions="tap,focus" />
       </node>
     </node>
-    <node id="272" depth="4" rect="340.0,584.5,940.0,632.5" w="600.0" h="48.0" label="Соединение не шифруется — данные передаются открытым текстом." />
-    <node id="273" depth="4" rect="340.0,644.5,541.1,716.5" w="201.1" h="72.0" tooltip="Помощь по сбросу пароля">
-      <node id="274" depth="5" rect="340.0,644.5,541.1,716.5" w="201.1" h="72.0" label="Забыли пароль?" actions="tap,focus" flags="button" />
+    <node id="202" depth="4" rect="340.0,584.5,940.0,632.5" w="600.0" h="48.0" label="Соединение не шифруется — данные передаются открытым текстом." />
+    <node id="203" depth="4" rect="340.0,644.5,541.1,716.5" w="201.1" h="72.0" tooltip="Помощь по сбросу пароля">
+      <node id="204" depth="5" rect="340.0,644.5,541.1,716.5" w="201.1" h="72.0" label="Забыли пароль?" actions="tap,focus" flags="button" />
     </node>
-    <node id="275" depth="4" rect="340.0,716.5,732.4,728.0" w="392.4" h="11.5" label="Нет аккаунта? Зарегистрироваться" actions="tap" flags="button" />
+    <node id="205" depth="4" rect="340.0,716.5,732.4,728.0" w="392.4" h="11.5" label="Нет аккаунта? Зарегистрироваться" actions="tap" flags="button" />
   </node>
-  <node id="279" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
+  <node id="209" depth="5" rect="24.0,75.0,268.6,117.0" w="244.6" h="42.0" label="Вход в BareChat" flags="header" />
 </screen>
