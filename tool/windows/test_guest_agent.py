@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_TEST_GUEST_AGENT_MODULE
+# MODULE: test_guest_agent.py
+# purpose: Test guest_ps against a stub of agent(): a busy output file is waited
+#   for within a limit, names never repeat, and the files are deleted.
+# input: none (pytest)
+# output: pass/fail
+# sideEffects: none
+# usedBy: [pytest]
+# END_TEST_GUEST_AGENT_MODULE
+import base64
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guest_agent as G  # noqa: E402
+
+
+class FakeAgent:
+    """agent() stub: the .out file is busy for the first `busy` opens."""
+
+    def __init__(self, busy=0):
+        self.busy = busy
+        self.cmds = []
+        self.out_names = set()
+
+    def __call__(self, cmd, timeout=120):
+        self.cmds.append(cmd)
+        name, args = cmd["execute"], cmd.get("arguments", {})
+        if name == "guest-exec":
+            for a in args.get("arg", []):
+                if ".out" in a and "Bypass" in a:
+                    self.out_names.add(a.split("> ")[1].split(" ")[0])
+            return {"pid": 5}
+        if name == "guest-exec-status":
+            return {"exited": True, "exitcode": 0}
+        if name == "guest-file-open":
+            if args["path"].endswith(".out") and self.busy > 0:
+                self.busy -= 1
+                raise G.GuestError("guest-file-open failed: file is busy")
+            return 1
+        if name == "guest-file-read":
+            return {"buf-b64": base64.b64encode(b"hello").decode(), "eof": True}
+        return {}
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(G.time, "time", lambda: clock[0])
+    monkeypatch.setattr(G.time, "sleep",
+                        lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setenv("BC_GUEST_TMP", "C:\\scratch")
+
+    def make(busy=0):
+        f = FakeAgent(busy)
+        monkeypatch.setattr(G, "agent", f)
+        return f
+    return make
+
+
+def test_busy_output_file_is_waited_for(fake):
+    f = fake(busy=3)
+    assert G.guest_ps("x") == (0, "hello")
+
+
+def test_file_that_stays_busy_fails_with_file_and_wait(fake):
+    f = fake(busy=10 ** 6)
+    with pytest.raises(G.GuestError) as ex:
+        G.guest_ps("x")
+    msg = str(ex.value)
+    assert ".out" in msg and "stayed busy for" in msg and "60s" in msg
+
+
+def test_output_names_differ_between_calls_and_are_deleted(fake):
+    f = fake()
+    G._seq[0] = 0
+    G.guest_ps("a")
+    G._seq[0] = 0   # a new process with the same counter must not collide
+    G.guest_ps("b")
+    assert len(f.out_names) == 2
+    dels = [c for c in f.cmds if c["execute"] == "guest-exec"
+            and any(a.startswith("del ") or " del " in a
+                    for a in c["arguments"].get("arg", []))]
+    assert len(dels) == 4
+
+
+def test_failed_del_does_not_hide_the_result(fake, monkeypatch):
+    f = fake()
+    real = G._exec
+
+    def exec_(path, args, timeout):
+        if any("del " in a for a in args):
+            raise G.GuestError("del failed")
+        return real(path, args, timeout)
+    monkeypatch.setattr(G, "_exec", exec_)
+    assert G.guest_ps("x") == (0, "hello")

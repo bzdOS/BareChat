@@ -846,9 +846,12 @@ Write-Log ("Artifact size: {0} bytes" -f $artifact.Length)
 # purpose: decide from the bundle's files whether this run wrote anything, so a green
 #   MSBuild exit over untouched outputs is reported as an error, not a build.
 # context: Exit 0 from MSBuild means "the target is up to date", not "the target was
-#   rebuilt". barechat.exe alone is the wrong witness: a change to Dart code or to
-#   the Rust core rewrites data\app.so or barechat_core.dll while MSBuild legitimately
-#   skips relinking the exe, and the old exe-only check then failed a good build.
+#   rebuilt". barechat.exe alone is the wrong witness: a change to Dart code rewrites
+#   data\app.so (Release) or the kernel blob (Debug) while MSBuild legitimately skips
+#   relinking the exe. barechat_core.dll is NOT a witness: it is copied with the source
+#   timestamp, so its mtime says nothing about this run. The rule, kept in step with
+#   tool/windows/build_freshness.py (which a host test runs): the exe exists and the
+#   exe or the Dart payload was written since the run started.
 # input:
 #   $runStartedUtc: DateTime (UTC) -- taken once, before any build step
 #   $releaseDir: path -- the runner\<Configuration> directory holding the bundle
@@ -866,7 +869,7 @@ Write-Log ("Artifact size: {0} bytes" -f $artifact.Length)
 #   file was written, which is non-negative for fresh files.
 $freshnessSlackSeconds = 2
 $releaseDir = Split-Path -Parent $artifactPath
-$bundleFiles = @("barechat.exe", "data\app.so", "barechat_core.dll")
+$bundleFiles = @("barechat.exe", "data\app.so", "data\flutter_assets\kernel_blob.bin")
 $freshArtifacts = @()
 Write-Log ("Run started (UTC): {0}" -f $runStartedUtc.ToString("yyyy-MM-dd HH:mm:ss.fff"))
 foreach ($rel in $bundleFiles) {
@@ -888,7 +891,7 @@ foreach ($rel in $bundleFiles) {
     }
 }
 
-if ($freshArtifacts.Count -eq 0) {
+if (-not (Test-Path $artifactPath) -or $freshArtifacts.Count -eq 0) {
     Write-Log "FAIL: nothing rebuilt by this run."
     Write-Log ("  None of {0} in {1} was written since this run started" -f ($bundleFiles -join ", "), $releaseDir)
     Write-Log ("  ({0} UTC). The build reported success but MSBuild found every input" -f $runStartedUtc.ToString("yyyy-MM-dd HH:mm:ss"))

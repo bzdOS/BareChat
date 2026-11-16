@@ -41,6 +41,7 @@ import os
 import subprocess
 import sys
 import time
+import uuid
 
 CHUNK = 65536
 DEFAULT_TMP = "C:\\Windows\\Temp\\bc-guest"
@@ -227,6 +228,29 @@ def guest_mkdirs(*dirs):
 
 
 _seq = [0]
+FREE_WAIT = 60   # seconds to wait for a busy output file
+
+
+# CONTRACT: path -> guest_read, retried while the file is held -> bytes | GuestError
+def _read_when_free(path, wait=None):
+    """guest_read that waits (bounded) for another process to release the file.
+
+    The redirect target can still be held for a moment after cmd exits (a child
+    that inherited it, a scanner); the error then names the file, how long we
+    waited and the last error text so the holder can be looked for.
+    """
+    limit = FREE_WAIT if wait is None else wait
+    start = time.time()
+    while True:
+        try:
+            return guest_read(path)
+        except GuestError as exc:
+            waited = time.time() - start
+            if waited >= limit:
+                raise GuestError(
+                    f"{path} stayed busy for {int(waited)}s (something in the "
+                    f"guest still holds the output file open): {exc}")
+            time.sleep(2)
 
 
 # START_GUEST_PS
@@ -240,7 +264,7 @@ _seq = [0]
 # output:
 #   return: (exitcode: int, text: str) - stdout and stderr merged, untruncated
 # sideEffects:
-#   - writes <scratch>\run<pid>_<n>.ps1 and .out in the guest, deletes both
+#   - writes <scratch>\run<pid>_<n>_<token>.ps1 and .out in the guest, deletes both
 #   - whatever the script itself does
 # preconditions:
 #   - the scratch directory path has no spaces (guest_mkdirs limitation)
@@ -256,7 +280,10 @@ def guest_ps(script, timeout=1800):
     tmp = guest_tmp()
     guest_mkdirs(tmp)
     _seq[0] += 1
-    stem = f"{tmp}\\run{os.getpid()}_{_seq[0]}"
+    # Unique per call and per process: pid plus counter alone repeats after a
+    # host pid is reused, and a leftover file of an earlier run (a lost handle
+    # close, a failed del) is then the very file this call opens.
+    stem = f"{tmp}\\run{os.getpid()}_{_seq[0]}_{uuid.uuid4().hex[:8]}"
     # BOM so PowerShell 5.1 reads non-ASCII text as UTF-8.
     guest_write(stem + ".ps1", b"\xef\xbb\xbf" + script.encode("utf-8"))
     # END_GUEST_PS_STAGE
@@ -264,13 +291,19 @@ def guest_ps(script, timeout=1800):
     rc = _exec("C:\\Windows\\System32\\cmd.exe",
                ["/c", "powershell -NoProfile -NonInteractive -ExecutionPolicy "
                       f"Bypass -File {stem}.ps1 > {stem}.out 2>&1"], timeout)
-    text = guest_read(stem + ".out").decode("utf-8", "replace")
     # END_GUEST_PS_RUN
-    # START_GUEST_PS_CLEANUP
-    for ext in (".ps1", ".out"):
-        _exec("C:\\Windows\\System32\\cmd.exe", ["/c", f"del {stem}{ext}"], 30)
-    return rc, text
+    try:
+        text = _read_when_free(stem + ".out").decode("utf-8", "replace")
+    finally:
+        # START_GUEST_PS_CLEANUP
+        for ext in (".ps1", ".out"):
+            try:
+                _exec("C:\\Windows\\System32\\cmd.exe",
+                      ["/c", f"del {stem}{ext}"], 30)
+            except GuestError:
+                pass   # a failed del must not hide the real result or error
     # END_GUEST_PS_CLEANUP
+    return rc, text
 # END_GUEST_PS
 
 
