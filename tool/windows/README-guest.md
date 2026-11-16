@@ -38,3 +38,13 @@ Commands:
   limit), then checks the crash log for the whole run; one line,
   `CLOSE-LOOP OK n=10 crashes=0 exe=... ver=...` or `CLOSE-LOOP FAIL iteration=K: ...`:
   `guest_close_loop.py --exe C:\...\barechat.exe --count 10 [--settle 10] [--run-as DOMAIN\user]`.
+- `guest_build.py` - one command for a Release build of a revision in the guest:
+  push tree and core, empty the Release directory, run `build.ps1` with the
+  revision's short sha as `BARECHAT_BUILD_ID`, then check the files (exe and
+  `data\app.so` written after the start, the sha inside `app.so`); last line
+  `OK guest_build: sha=<12> exe=<path> sha256=<hex>`. Guest paths use forward slashes:
+  `guest_build.py --rev <sha|ref> --guest-dir C:/tree --core-store STORE --core-id ID --guest-store C:/store --webrtc-zip C:/store/libwebrtc-win-x64-release.zip`.
+  The libwebrtc zip is not in git: `--webrtc-zip` copies it into the tree when
+  absent and checks the copy by sha256 (FAIL with a hint if it is nowhere).
+  `build.ps1` gets `-WorkDir <guest-dir>` and runs through `guest_ps`, i.e.
+  with `-ExecutionPolicy Bypass`.
