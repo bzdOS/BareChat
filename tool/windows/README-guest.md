@@ -33,3 +33,8 @@ Commands:
   dependency that is neither a Windows system DLL nor in the directory;
   `--pid N` also checks the modules a live process loaded:
   `guest_deps.py --dir C:\...\Release [--pid N]`.
+- `guest_close_loop.py` - start the app N times in session 1 and close it with
+  WM_CLOSE each time (waits for the process to be gone before every start, 60 s
+  limit), then checks the crash log for the whole run; one line,
+  `CLOSE-LOOP OK n=10 crashes=0 exe=... ver=...` or `CLOSE-LOOP FAIL iteration=K: ...`:
+  `guest_close_loop.py --exe C:\...\barechat.exe --count 10 [--settle 10] [--run-as DOMAIN\user]`.

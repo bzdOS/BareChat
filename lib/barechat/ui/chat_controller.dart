@@ -176,9 +176,27 @@ class ChatController extends ChangeNotifier {
           .toList();
       final typingChanged = !listEquals(typingUserIds, newTyping);
       typingUserIds = newTyping;
-      final before = events.length;
+      // START_SYNC_EDIT_REPAINT
+      // purpose: Notice a tick that changed an event IN PLACE (an edit folded
+      //   into its target by [applyEdits]), not only one that changed the
+      //   list's length.
+      // intent: A tick carrying only an `m.replace` leaves the length alone
+      //   while changing the target's body, so a length comparison would
+      //   swallow the repaint and the edited text would not show until the
+      //   room was reopened.
+      final before = events;
       events = mergeIncomingEvents(events, room.newEvents);
-      final eventsChanged = events.length != before;
+      var eventsChanged = !identical(events, before);
+      if (eventsChanged && events.length == before.length) {
+        eventsChanged = false;
+        for (var i = 0; i < events.length; i++) {
+          if (!identical(events[i], before[i])) {
+            eventsChanged = true;
+            break;
+          }
+        }
+      }
+      // END_SYNC_EDIT_REPAINT
       // The server handed over only the tail of this room's timeline
       // (`limited: true`) and said where the rest starts (`prev_batch`). The
       // model carries both; without taking them here the room would show the
@@ -283,6 +301,11 @@ class ChatController extends ChangeNotifier {
   // ── composer / actions ───────────────────────────────────────────
   BCEvent? replyTo;
   BCEvent? editing;
+
+  /// Set when an edit or reply send failed; the view shows it once and clears
+  /// it (the plain-send path reports through its error-status bubble instead,
+  /// but an edit/reply has no bubble of its own to carry the failure).
+  Object? composerSendError;
   bool selectionMode = false;
   final Set<String> selected = {};
   String searchQuery = '';
@@ -655,7 +678,7 @@ class ChatController extends ChangeNotifier {
         limit: 30,
       );
       final before = events.length;
-      events = appendOlderPage(events, result.events);
+      events = applyEdits(appendOlderPage(events, result.events));
       if (events.length != before) notifyListeners();
     } catch (e) {
       debugPrint('Failed to backfill capped sync: $e');
@@ -675,9 +698,9 @@ class ChatController extends ChangeNotifier {
         limit: 30,
       );
       if (isInitialLoad) {
-        events = result.events;
+        events = applyEdits(result.events);
       } else {
-        events = appendOlderPage(events, result.events);
+        events = applyEdits(appendOlderPage(events, result.events));
       }
       hasMore = result.end.isNotEmpty;
       nextToken = result.end;
@@ -838,15 +861,23 @@ class ChatController extends ChangeNotifier {
   }
 
   Future<void> sendText(String text) async {
-    if (editing != null) {
+    final editTarget = editing;
+    if (editTarget != null) {
+      // Leave edit mode as soon as the edit is handed to sending: the
+      // backend send is a polled job that can take minutes, and a second
+      // sendText() during that wait must go out as a new message, not as
+      // another edit of the same target.
+      editing = null;
+      composerSendError = null;
+      notifyListeners();
       // REQ-CHAT-011: preserve the original event's msgtype across the edit
       // (e.g. m.emote/m.notice) instead of always downgrading to m.text.
-      final editMsgtype = editing!.messageType ?? 'm.text';
+      final editMsgtype = editTarget.messageType ?? 'm.text';
       // REQ-MEDIA-044: for a media message, [text] is a caption, not the
       // whole body — editBodyFor composes with mediaBodyFor so clearing the
       // caption box falls back to the message's current body instead of
       // sending an empty one.
-      final editBody = editBodyFor(editing!, text);
+      final editBody = editBodyFor(editTarget, text);
       try {
         // REQ-CHAT-045: an edit can mention someone new too, not just a
         // freshly-composed message.
@@ -858,49 +889,81 @@ class ChatController extends ChangeNotifier {
         // losing the attachment. Only sent (and only required) for a media
         // msgtype; null for a plain text/emote/notice edit.
         final originalContentJson =
-            kMediaEditMsgTypes.contains(editMsgtype) && editing!.content != null
-            ? jsonEncode(editing!.content)
+            kMediaEditMsgTypes.contains(editMsgtype) &&
+                editTarget.content != null
+            ? jsonEncode(editTarget.content)
             : null;
         await _backend.sendEdit(
           roomId,
-          editing!.id,
+          editTarget.id,
           editBody,
           msgtype: editMsgtype,
           mentionsJson: editMentions != null ? jsonEncode(editMentions) : null,
           originalContentJson: originalContentJson,
         );
-        events.remove(editing);
-        events.insert(
-          0,
-          BCEvent(
-            editing!.id,
+        // Replace by event id, not by object identity: a sync may already
+        // have swapped the original for a new instance carrying the
+        // server-applied edit, and removing by identity then left that one
+        // in place and inserted a second, unmarked copy at the top. Keep the
+        // event where it is; if it is no longer in the timeline (reloaded
+        // away) there is nothing to update, and a stray copy at index 0
+        // would be wrong.
+        // START_EDIT_LOCAL_ECHO
+        // purpose: Update the edited bubble IN PLACE as the original message
+        //   carrying its new content (`m.new_content`), never as a
+        //   replacement event of its own.
+        // intent: The previous echo rewrote the original into an `m.replace`
+        //   of itself with no `eventType`, so the server's own m.replace had
+        //   no target to fold into and the timeline ended up with two bubbles
+        //   carrying the edited body (live dump: two elements, both marked
+        //   edited, one with eventType null). Keeping the original id and
+        //   type lets [applyEdits] land the sync-delivered edit on this very
+        //   element instead of next to it.
+        final at = events.indexWhere((x) => x.id == editTarget.id);
+        if (at >= 0) {
+          final current = events[at];
+          events[at] = BCEvent(
+            editTarget.id,
             senderId: _backend.userId,
             body: editBody,
             messageType: editMsgtype,
-            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            eventType: current.eventType ?? 'm.room.message',
+            originServerTs: current.originServerTs,
             // REQ-MEDIA-044: keep the attachment's url/file/info in the local
-            // optimistic echo too — without this, editing a media message's
-            // caption made THIS device's own timeline immediately drop the
-            // image/video/file locally (falling back to a bare-text bubble)
-            // even before the fix above, since content: was never carried
-            // through here regardless of what the server actually stored.
-            content: editing!.content,
-          ),
-        );
-        editing = null;
+            // echo (a media edit must not drop the attachment locally), and
+            // mark it edited the same way a server-applied edit is marked
+            // (see BCEvent.isEdited).
+            content: {
+              ...?(current.content ?? editTarget.content),
+              'm.new_content': {'body': editBody, 'msgtype': editMsgtype},
+            },
+          );
+        }
+        // END_EDIT_LOCAL_ECHO
         notifyListeners();
       } catch (e) {
         debugPrint('Edit failed: $e');
+        // Surface the failure, and put the user back into edit mode for
+        // that message unless the composer has since been used for
+        // something else (a newer edit or reply must not be clobbered).
+        composerSendError = e;
+        if (editing == null && replyTo == null) editing = editTarget;
+        notifyListeners();
       }
       return;
     }
 
-    if (replyTo != null) {
+    final replyTarget = replyTo;
+    if (replyTarget != null) {
+      // Same as the edit branch: leave reply mode when sending starts.
+      replyTo = null;
+      composerSendError = null;
+      notifyListeners();
       try {
         // REQ-CHAT-045: a mention inside a reply now attaches m.mentions
         // too, not just on the plain-compose path.
         final replyMentions = await _buildMentions(text);
-        final replyToId = replyTo!.id;
+        final replyToId = replyTarget.id;
         // REQ-E2EE-010: a reply composed while a self-destruct timer is
         // armed now carries the same absolute-expiry field a plain message
         // does — see selfDestructReplyContent's doc comment above for why
@@ -964,11 +1027,15 @@ class ChatController extends ChangeNotifier {
               content: localContent,
             ),
           );
-          replyTo = null;
           notifyListeners();
+        } else {
+          throw StateError('reply returned no event id');
         }
       } catch (e) {
         debugPrint('Reply failed: $e');
+        composerSendError = e;
+        if (editing == null && replyTo == null) replyTo = replyTarget;
+        notifyListeners();
       }
       return;
     }
@@ -2121,8 +2188,101 @@ List<BCEvent> mergeIncomingEvents(
     }
     out.insert(at, ev);
   }
+  return applyEdits(out);
+}
+
+/// START_APPLY_EDITS
+/// purpose: Fold every `m.replace` event in [events] into the message it
+///   edits: that target keeps its id, sender, position and event type, takes
+///   the replacement's `m.new_content` as its body/msgtype and keeps the
+///   replacement as `content.m.new_content` (which is what makes
+///   [BCEvent.isEdited] true), and the replacement event itself is dropped
+///   from the returned list. With several replacements of one target the
+///   newest wins; a replacement from a sender other than the target's is
+///   ignored (and dropped); a replacement without `formatted_body` clears
+///   the target's formatted body.
+/// intent: One `m.replace` event is not a second message — Matrix clients
+///   render it as the edited state of its target. The client used to keep
+///   both, so every edit showed up twice: the original's local echo (marked
+///   edited in place) plus the sync-delivered replacement right next to it.
+///   The rule lives here rather than in the view so every list entry point —
+///   sync merge, first page, older page, capped-sync backfill — collapses
+///   edits the same way. Order-independent: the replacement may precede its
+///   target in a newest-first `/messages` page. A replacement whose target is
+///   absent is dropped: it carries no message of its own, and the original
+///   pages in later carrying no edit marker.
+/// input: events — the timeline in this file's newest-first convention.
+/// output: the same list with edits applied; the same list instance when it
+///   holds no replacement events at all.
+/// sideEffects: none (pure).
+List<BCEvent> applyEdits(List<BCEvent> events) {
+  Map<String, dynamic>? newContentOf(BCEvent e) {
+    final relatesTo = e.content?['m.relates_to'];
+    if (relatesTo is! Map || relatesTo['rel_type'] != 'm.replace') return null;
+    final newContent = e.content?['m.new_content'];
+    if (newContent is Map<String, dynamic>) return newContent;
+    if (newContent is Map) return Map<String, dynamic>.from(newContent);
+    // A replacement without `m.new_content` still carries the new body/type
+    // on itself (older clients); fall back to that.
+    return {
+      if (e.body != null) 'body': e.body,
+      if (e.messageType != null) 'msgtype': e.messageType,
+    };
+  }
+
+  final senderOf = {for (final e in events) e.id: e.senderId};
+  final replacements = <String, Map<String, dynamic>>{};
+  final replacementTs = <String, int>{};
+  var hasReplace = false;
+  for (final e in events) {
+    final newContent = newContentOf(e);
+    if (newContent == null) continue;
+    hasReplace = true;
+    final relatesTo = e.content?['m.relates_to'];
+    final targetId = relatesTo is Map
+        ? relatesTo['event_id']?.toString()
+        : null;
+    if (targetId == null) continue;
+    // Only the target's own sender may edit it; others are ignored.
+    if (senderOf[targetId] != e.senderId) continue;
+    // The list is newest-first, so the first replacement seen wins unless a
+    // later one carries a strictly larger timestamp.
+    final ts = e.originServerTs ?? 0;
+    final seen = replacementTs[targetId];
+    if (seen != null && ts <= seen) continue;
+    replacements[targetId] = newContent;
+    replacementTs[targetId] = ts;
+  }
+  if (!hasReplace) return events;
+
+  final out = <BCEvent>[];
+  for (final e in events) {
+    if (newContentOf(e) != null) continue;
+    final newContent = replacements[e.id];
+    if (newContent == null) {
+      out.add(e);
+      continue;
+    }
+    out.add(
+      BCEvent(
+        e.id,
+        senderId: e.senderId,
+        senderName: e.senderName,
+        body: newContent['body']?.toString() ?? e.body,
+        formattedBody: newContent['formatted_body']?.toString(),
+        messageType: newContent['msgtype']?.toString() ?? e.messageType,
+        eventType: e.eventType,
+        originServerTs: e.originServerTs,
+        redacted: e.redacted,
+        status: e.status,
+        content: {...?e.content, 'm.new_content': newContent},
+      ),
+    );
+  }
   return out;
 }
+
+/// END_APPLY_EDITS
 
 /// REQ-CHAT-009/019/039: appends [olderPage] — a backward `/messages` page
 /// fetched by [ChatController.loadMessages] (`Direction::Backward` in

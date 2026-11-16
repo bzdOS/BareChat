@@ -1,6 +1,16 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_SETTING_LABELS
+/// purpose: Map a generated settings row (by key) to its localized label for
+///   the settings, notification, media and platform screens.
+/// intent: requirements/settings.xml carries English labels only; this table
+///   is the single place where a row key meets an L10n string, so a new row
+///   without an entry falls back to English instead of crashing.
+/// input: l10n: L10n, row: BcSettingRow
+/// output: String - localized label, or the English row.label as fallback
+/// sideEffects: none
+// END_SETTING_LABELS
 import 'package:barechat/barechat/generated/settings.g.dart';
 import 'package:barechat/l10n/l10n.dart';
 
@@ -102,6 +112,22 @@ String settingLabel(L10n l10n, BcSettingRow row) {
       return l10n.settingLabelTurnServerUsername;
     case 'turnServerCredential':
       return l10n.settingLabelTurnServerCredential;
+    case 'linkPreviews':
+      return l10n.showLinkPreviews;
+    case 'previewLines':
+      return l10n.messagePreviewLines;
+    case 'bubbleRadius':
+      return l10n.bubbleRadius;
+    case 'oledMode':
+      return l10n.oledDarkMode;
+    case 'windowTheme':
+      return l10n.windowTheme;
+    case 'autoHideTitlebar':
+      return l10n.autoHideTitleBar;
+    case 'reduceAnimations':
+      return l10n.reduceAnimationsLabel;
+    case 'chatBackground':
+      return l10n.chatBackgroundTitle;
     default:
       return row.label;
   }

@@ -5279,6 +5279,7 @@
     "roomSettingsNotificationsMuted": "Notifications muted",
     "roomSettingsNotifyOnlyWhenMentioned": "Notify only when @mentioned",
     "roomSettingsOnlyVerifiedDevicesCanRead": "Messages can only be read by verified devices.",
+    "roomSettingsServerSeesReactionsAndLinks": "Reactions and reply/edit links are visible to the server even in encrypted rooms — only message text and files are encrypted.",
     "roomSettingsOrganizeIntoSpace": "Organize this room into one of your spaces",
     "roomSettingsOverridesAppWideDefault": "Overrides the app-wide default for this room",
     "roomSettingsPendingInvitesCount": "{count, plural, =1{1 pending invite} other{{count} pending invites}}",

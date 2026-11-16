@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
-// SPDX-License-Identifier: AGPL-3.0-or-Later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-PLAT: chat list filter chips must expose a tap target of at least 48
 // logical px in height (Material minimum).

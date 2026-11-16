@@ -41,9 +41,9 @@ GENERATED_SUFFIXES = (".g.dart", ".freezed.dart")
 GENERATED_PREFIXES = ("lib/l10n/",)
 
 # A name token START/END, underscore, then an alphanumeric name; the lookbehind
-# keeps identifiers such as AUDIT_START___ from matching.
+# keeps identifiers that merely end in the anchor word from matching.
 ANCHOR_RE = re.compile(r"(?<![A-Za-z0-9_])(START|END)_([A-Za-z0-9][A-Za-z0-9_]*)")
-COMMENT_START_RE = re.compile(r"//|#|/\*|^\s*\*")
+COMMENT_OPEN_RE = re.compile(r"//|#|/\*|^\s*\*")
 
 DART_DECL_RE = re.compile(
     r"^(?:abstract\s+|sealed\s+|base\s+|final\s+|interface\s+|mixin\s+)*"
@@ -85,7 +85,7 @@ def _comment_start(line):
                 quote = None
         elif c in "\"'":
             quote = c
-        elif COMMENT_START_RE.match(line, i):
+        elif COMMENT_OPEN_RE.match(line, i):
             return i
         i += 1
     return -1

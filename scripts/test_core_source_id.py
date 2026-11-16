@@ -46,6 +46,11 @@ def sid(root: Path) -> str:
     return m.group(1)
 
 
+def git(root: Path, *a):
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                   check=True, capture_output=True)
+
+
 class SourceId(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -116,6 +121,20 @@ class SourceId(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("unsupported path", r.stderr)
                 self.assertNotIn("core-source-id ", r.stdout)
+
+    def test_git_checkout_hashes_only_tracked_files(self):
+        make(self.a)
+        git(self.a, "init", "-q")
+        git(self.a, "add", "-A")
+        git(self.a, "commit", "-qm", "x")
+        before = sid(self.a)
+        extra = self.a / "native/vendor/untracked-dir/src/lib.rs"
+        extra.parent.mkdir(parents=True)
+        extra.write_bytes(b"x\n")
+        (self.a / "native/vendor/foo-1.0/loose.rs").write_bytes(b"y\n")
+        self.assertEqual(before, sid(self.a))
+        (self.a / "native/vendor/foo-1.0/src/lib.rs").write_bytes(b"pub fn g(){}\n")
+        self.assertNotEqual(before, sid(self.a))
 
     def test_creation_order_does_not_matter(self):
         make(self.a, order=1)

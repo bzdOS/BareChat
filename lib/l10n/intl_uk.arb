@@ -3966,6 +3966,7 @@
     "roomSettingsNotificationsMuted": "Сповіщення вимкнено",
     "roomSettingsNotifyOnlyWhenMentioned": "Сповіщати лише коли @згадують",
     "roomSettingsOnlyVerifiedDevicesCanRead": "Повідомлення можуть читати лише перевірені пристрої.",
+    "roomSettingsServerSeesReactionsAndLinks": "Реакції та зв'язки відповідей/редагувань видимі серверу навіть у зашифрованих кімнатах — шифрується лише текст повідомлень і файли.",
     "roomSettingsOrganizeIntoSpace": "Організуйте цю кімнату в один з ваших просторів",
     "roomSettingsOverridesAppWideDefault": "Перевизначає типове для всього застосунку значення для цієї кімнати",
     "roomSettingsPendingInvitesCount": "{count, plural, =1{1 очікуване запрошення} other{{count} очікуваних запрошень}}",

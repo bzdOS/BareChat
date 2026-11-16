@@ -180,6 +180,7 @@ function Get-CargoCrateCount {
 # prints the size of a file that could be days old and calls that a success.
 # Measured on this guest: exit 0 with an artifact 671 minutes stale.
 $runStarted = Get-Date
+$runStartedUtc = $runStarted.ToUniversalTime()
 
 $workDir = $WorkDir
 Set-Location $workDir
@@ -620,6 +621,46 @@ if ($pubGetExitCode -ne 0) {
     exit $pubGetExitCode
 }
 
+# START_VENDOR_LIBWEBRTC_ZIP
+# purpose: put the Windows libwebrtc zip where the flutter_webrtc fork's CMake
+#   looks for it, so configure does not try to download it.
+# input: WorkDir (the fork's pubspec.yaml gives the version) and the pub cache
+#   (hosted\pub.dev\flutter_webrtc-<version>\third_party\downloads)
+# output: the zip at <WorkDir>\third_party\flutter_webrtc\third_party\downloads,
+#   or exit 1 with a message before flutter build runs
+# sideEffects: copies one file, writes to the log
+# rationale: third_party/flutter_webrtc is a local fork (see its PATCH.md). Its
+#   CMake downloads the zip at configure time unless it is already present,
+#   which cannot work here (no NAT). The pub.dev copy of the same version
+#   fetched it earlier into the pub cache.
+Write-Log "Vendoring the libwebrtc prebuilt for the local flutter_webrtc fork..."
+$webrtcZipName = "libwebrtc-win-x64-release.zip"
+$webrtcZipTarget = Join-Path $workDir ("third_party\flutter_webrtc\third_party\downloads\" + $webrtcZipName)
+$webrtcVersion = ""
+$webrtcPubspec = Join-Path $workDir "third_party\flutter_webrtc\pubspec.yaml"
+if (Test-Path $webrtcPubspec) {
+    $webrtcVersionLine = Select-String -Path $webrtcPubspec -Pattern '^version:\s*(\S+)' | Select-Object -First 1
+    if ($webrtcVersionLine) { $webrtcVersion = $webrtcVersionLine.Matches[0].Groups[1].Value }
+}
+$webrtcZipSource = ""
+if ($webrtcVersion) {
+    $candidate = Join-Path $pubCache ("hosted\pub.dev\flutter_webrtc-" + $webrtcVersion + "\third_party\downloads\" + $webrtcZipName)
+    if (Test-Path $candidate) { $webrtcZipSource = $candidate }
+}
+if (Test-Path $webrtcZipTarget) {
+    Write-Log ("libwebrtc zip already present at {0}; leaving it alone." -f $webrtcZipTarget)
+} elseif ($webrtcZipSource) {
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path $webrtcZipTarget)
+    Copy-Item -Path $webrtcZipSource -Destination $webrtcZipTarget -Force
+    Write-Log ("libwebrtc zip copied from the pub cache: {0} -> {1}" -f $webrtcZipSource, $webrtcZipTarget)
+} else {
+    Write-Log ("FAIL: no libwebrtc zip for the flutter_webrtc fork (version '{0}'). Looked at {1} and in the pub cache under hosted\pub.dev\flutter_webrtc-<version>\third_party\downloads. There is no network here, so it cannot be downloaded." -f $webrtcVersion, $webrtcZipTarget)
+    Write-Log ("Log file: {0}" -f $logFile)
+    exit 1
+}
+
+# END_VENDOR_LIBWEBRTC_ZIP
+
 Write-Log "Vendoring the ONNX Runtime from the canon..."
 # third_party/flutter_onnxruntime/windows/CMakeLists.txt resolves the runtime
 # by DOWNLOADING it at configure time, which cannot work here: the guest has
@@ -801,38 +842,66 @@ if (-not (Test-Path $artifactPath)) {
 $artifact = Get-Item $artifactPath
 Write-Log ("Artifact size: {0} bytes" -f $artifact.Length)
 
-# Exit 0 from MSBuild means "the target is up to date", not "the target was
-# rebuilt". A run that changed no inputs skips the link step and leaves the
-# previous artifact in place, so a green exit here can describe a binary built
-# days ago. The artifact's own mtime is the only thing that tells the two
-# apart, and it is checked against the moment this run began.
-#
-# One second of slack, because the filesystems disagree about timestamp
-# granularity and a link completing in the same tick as the start would
-# otherwise read as stale.
-$freshnessSlackSeconds = 1
-$artifactStamp = $artifact.LastWriteTime
-$ageSeconds = ($runStarted - $artifactStamp).TotalSeconds
-Write-Log ("Artifact mtime: {0}" -f $artifactStamp.ToString("yyyy-MM-dd HH:mm:ss.fff"))
-Write-Log ("Run started:    {0}" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss.fff"))
-Write-Log ("Artifact age at run start: {0:N1} s" -f $ageSeconds)
+# START_ARTIFACT_FRESHNESS
+# purpose: decide from the bundle's files whether this run wrote anything, so a green
+#   MSBuild exit over untouched outputs is reported as an error, not a build.
+# context: Exit 0 from MSBuild means "the target is up to date", not "the target was
+#   rebuilt". barechat.exe alone is the wrong witness: a change to Dart code or to
+#   the Rust core rewrites data\app.so or barechat_core.dll while MSBuild legitimately
+#   skips relinking the exe, and the old exe-only check then failed a good build.
+# input:
+#   $runStartedUtc: DateTime (UTC) -- taken once, before any build step
+#   $releaseDir: path -- the runner\<Configuration> directory holding the bundle
+# output:
+#   $freshArtifacts: string[] -- relative names written by this run
+#   exit code: 1 (unchanged from the old stale-exe FAIL) when none was written
+# sideEffects: [log lines; exit 1 when nothing was rebuilt]
+# rationale: all comparisons are in UTC (LastWriteTimeUtc vs a UTC start), so the
+#   result does not depend on the time zone or DST. Slack is 2 s: FAT/exFAT store
+#   mtimes with 2 s granularity, and a file finished in the same tick as the start
+#   would otherwise read as older. NTFS needs none; 2 s is far below any real build.
+#   A negative "age at run start" was never a clock fault: age was start minus mtime,
+#   so any file written AFTER the run began (the fresh case, e.g. -376 s on a
+#   6 minute build) printed negative. The log now says how long after the start the
+#   file was written, which is non-negative for fresh files.
+$freshnessSlackSeconds = 2
+$releaseDir = Split-Path -Parent $artifactPath
+$bundleFiles = @("barechat.exe", "data\app.so", "barechat_core.dll")
+$freshArtifacts = @()
+Write-Log ("Run started (UTC): {0}" -f $runStartedUtc.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+foreach ($rel in $bundleFiles) {
+    $path = Join-Path $releaseDir $rel
+    if (-not (Test-Path $path)) {
+        Write-Log ("  {0}: absent" -f $rel)
+        continue
+    }
+    $stampUtc = (Get-Item $path).LastWriteTimeUtc
+    $afterStart = ($stampUtc - $runStartedUtc).TotalSeconds
+    $isFresh = $stampUtc -ge $runStartedUtc.AddSeconds(-$freshnessSlackSeconds)
+    if ($isFresh) {
+        $freshArtifacts += $rel
+        Write-Log ("  {0}: written {1:N1} s after run start (mtime UTC {2}) -- this run" -f `
+            $rel, [math]::Max(0, $afterStart), $stampUtc.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+    } else {
+        Write-Log ("  {0}: untouched, {1:N0} s older than run start (mtime UTC {2})" -f `
+            $rel, [math]::Abs($afterStart), $stampUtc.ToString("yyyy-MM-dd HH:mm:ss.fff"))
+    }
+}
 
-if ($artifactStamp -lt $runStarted.AddSeconds(-$freshnessSlackSeconds)) {
-    Write-Log "FAIL: artifact not rebuilt by this run."
-    Write-Log ("  The artifact at {0} is dated {1}, which is {2:N0} s OLDER" -f `
-               $artifactPath, $artifactStamp.ToString("yyyy-MM-dd HH:mm:ss"), [math]::Abs($ageSeconds))
-    Write-Log ("  than this run started ({0}). The build reported success but" -f $runStarted.ToString("yyyy-MM-dd HH:mm:ss"))
-    Write-Log ("  did not rewrite the binary -- MSBuild found every input up to date,")
-    Write-Log ("  skipped the link step, and exited 0 without touching it. This is a")
-    Write-Log ("  STALE ARTIFACT, not a fresh one. To produce a fresh binary, remove")
-    Write-Log ("  the artifact and build again:")
+if ($freshArtifacts.Count -eq 0) {
+    Write-Log "FAIL: nothing rebuilt by this run."
+    Write-Log ("  None of {0} in {1} was written since this run started" -f ($bundleFiles -join ", "), $releaseDir)
+    Write-Log ("  ({0} UTC). The build reported success but MSBuild found every input" -f $runStartedUtc.ToString("yyyy-MM-dd HH:mm:ss"))
+    Write-Log "  up to date and touched nothing: this is a STALE bundle, not a fresh one."
+    Write-Log "  To force a rebuild, remove the artifacts and build again:"
     Write-Log ("    Remove-Item '{0}' -Force" -f $artifactPath)
     Write-Log "  then re-run this recipe. Do not treat the green exit above as a build."
     Write-Log ("Log file: {0}" -f $logFile)
     exit 1
 }
 
-Write-Log "Artifact is fresh: it was written by this run."
+Write-Log ("Artifact is fresh: {0}" -f ($freshArtifacts -join ", "))
+# END_ARTIFACT_FRESHNESS
 
 # A Release bundle is the one that gets handed to other machines, and without the
 # VC++ runtime next to the exe it does not start on one that lacks the

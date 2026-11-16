@@ -1727,6 +1727,32 @@ fn timeline_event_json(raw_str: &str) -> serde_json::Value {
     raw_timeline_to_json(raw_str, &event_id, &sender)
 }
 
+// START_PREVIEW_EVENT_FROM_DELTA
+/// purpose: Pick the event of a sync timeline delta that should stand for the
+///   room's chat-list preview. The last event wins, except a trailing
+///   `m.reaction`: a reaction has no body of its own and only annotates another
+///   event, so the annotated event is the preview. Returns `None` when the
+///   reaction's target is not in this delta — there is then nothing here worth
+///   previewing, and the caller's existing `latest_event` stays.
+/// input: events: &[serde_json::Value] - this delta's events in
+///   `timeline_event_to_json` shape, oldest first.
+/// output: Option<&serde_json::Value> - the preview event, or `None`.
+/// sideEffects: none
+// END_PREVIEW_EVENT_FROM_DELTA
+fn preview_event_from_delta(events: &[serde_json::Value]) -> Option<&serde_json::Value> {
+    let last = events.last()?;
+    if last.get("event_type").and_then(|t| t.as_str()) == Some("m.reaction") {
+        let target = last
+            .pointer("/content/m.relates_to/event_id")
+            .and_then(|v| v.as_str())?;
+        return events
+            .iter()
+            .rev()
+            .find(|e| e.get("id").and_then(|v| v.as_str()) == Some(target));
+    }
+    Some(last)
+}
+
 // ──────────────── space hierarchy helpers ────────────────
 
 /// Direct server fetch (`GET .../state`) of a space's live `m.space.child`
@@ -3679,7 +3705,7 @@ pub extern "C" fn barechat_sync(
                                 }
                             }
 
-                            if let Some(last) = new_events_json.last() {
+                            if let Some(last) = preview_event_from_delta(&new_events_json) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
@@ -3847,7 +3873,7 @@ pub extern "C" fn barechat_sync_start(handle: *mut BareChatClient, since: *const
                             // SyncUseCase._poll()'s entire notification-triggering
                             // logic (and the chat list's own preview text,
                             // chat_list_item.dart) actually reads.
-                            if let Some(last) = new_events_json.last() {
+                            if let Some(last) = preview_event_from_delta(&new_events_json) {
                                 let last_ts = last.get("origin_server_ts").and_then(|t| t.as_u64()).unwrap_or(0);
                                 let existing_ts = room_json.get("latest_event_time").and_then(|t| t.as_u64()).unwrap_or(0);
                                 if last_ts >= existing_ts {
@@ -13055,6 +13081,182 @@ mod sync_truncation_ffi_tests {
         .await;
         let _ = std::fs::remove_dir_all(&store);
         server.abort();
+    }
+
+    // START_CHAT_PREVIEW_FALLBACK_TEST
+    // purpose: Pin what the one-shot sync (`barechat_sync`) puts into a room's
+    //   chat-list preview when matrix-sdk's cached `latest_event` is empty:
+    //   the fallback substitutes the timeline delta's last event. A trailing
+    //   reaction must not replace the message it annotates, while an edit's
+    //   text may still stand for that message.
+    // END_CHAT_PREVIEW_FALLBACK_TEST
+
+    /// Canned `/sync` body for a joined, encrypted room whose timeline is
+    /// exactly `timeline_events` — the delta the preview fallback reads.
+    fn preview_sync_body(room_id: &str, timeline_events: serde_json::Value) -> Arc<str> {
+        serde_json::json!({
+            "next_batch": "s_preview_1",
+            "rooms": {
+                "join": {
+                    room_id: {
+                        "timeline": { "events": timeline_events },
+                        "state": {
+                            "events": [
+                                {
+                                    "content": {"name":"Preview Test Room"},
+                                    "event_id": "$pstate1:localhost",
+                                    "origin_server_ts": 1_700_000_000_000i64,
+                                    "sender": "@alice:localhost",
+                                    "state_key": "",
+                                    "type": "m.room.name",
+                                },
+                                {
+                                    "content": {"algorithm":"m.megolm.v1.aes-sha2"},
+                                    "event_id": "$penc1:localhost",
+                                    "origin_server_ts": 1_700_000_000_000i64,
+                                    "sender": "@alice:localhost",
+                                    "state_key": "",
+                                    "type": "m.room.encryption",
+                                },
+                                {
+                                    "content": {"membership":"join"},
+                                    "event_id": "$pmember1:localhost",
+                                    "origin_server_ts": 1_700_000_000_000i64,
+                                    "sender": "@alice:localhost",
+                                    "state_key": "@alice:localhost",
+                                    "type": "m.room.member",
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        })
+        .to_string()
+        .into()
+    }
+
+    fn preview_message() -> serde_json::Value {
+        serde_json::json!({
+            "content": {"msgtype":"m.text","body":"encrypted hello"},
+            "event_id": "$pmsg1:localhost",
+            "origin_server_ts": 1_700_000_000_000i64,
+            "sender": "@bob:localhost",
+            "type": "m.room.message",
+        })
+    }
+
+    fn preview_reaction() -> serde_json::Value {
+        serde_json::json!({
+            "content": {"m.relates_to": {
+                "rel_type": "m.annotation",
+                "event_id": "$pmsg1:localhost",
+                "key": "👍"
+            }},
+            "event_id": "$preact1:localhost",
+            "origin_server_ts": 1_700_000_000_001i64,
+            "sender": "@alice:localhost",
+            "type": "m.reaction",
+        })
+    }
+
+    fn preview_edit() -> serde_json::Value {
+        serde_json::json!({
+            "content": {
+                "msgtype": "m.text",
+                "body": "edited hello",
+                "m.relates_to": {"rel_type":"m.replace","event_id":"$pmsg1:localhost"}
+            },
+            "event_id": "$pedit1:localhost",
+            "origin_server_ts": 1_700_000_000_001i64,
+            "sender": "@bob:localhost",
+            "type": "m.room.message",
+        })
+    }
+
+    /// Run one `barechat_sync` against a mock homeserver serving `sync_body`
+    /// and return the parsed room objects it emitted.
+    async fn run_one_shot_sync(tag: &str, sync_body: Arc<str>) -> Vec<serde_json::Value> {
+        init_logging();
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind mock hs");
+        let addr = listener.local_addr().expect("local_addr");
+        let hs_url = format!("http://{addr}");
+        let server = tokio::spawn(serve_mock(listener, sync_body));
+
+        let store = temp_store_dir(tag);
+        let handle_addr = init_handle_at(&store, &hs_url).await;
+        assert!(handle_addr != 0, "barechat_init must succeed");
+
+        let result = tokio::task::spawn_blocking(move || {
+            let bc = handle_addr as *mut BareChatClient;
+            let ptr = barechat_sync(bc, std::ptr::null());
+            unsafe { CStr::from_ptr(ptr) }.to_string_lossy().to_string()
+        })
+        .await
+        .unwrap();
+
+        let _ = tokio::task::spawn_blocking(move || {
+            barechat_destroy(handle_addr as *mut BareChatClient);
+        })
+        .await;
+        let _ = std::fs::remove_dir_all(&store);
+        server.abort();
+        parse_rooms(&result)
+    }
+
+    /// With matrix-sdk's cached `latest_event` empty (a fresh sync), the last
+    /// timeline message becomes the room's preview — the intended fallback.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn encrypted_room_preview_uses_last_message_when_latest_event_is_empty() {
+        let room_id = "!previewplain:localhost";
+        let body = preview_sync_body(room_id, serde_json::json!([preview_message()]));
+        let rooms = run_one_shot_sync("preview-plain", body).await;
+
+        assert_eq!(rooms.len(), 1, "one joined room expected");
+        assert_eq!(rooms[0]["is_encrypted"], serde_json::json!(true), "{:?}", rooms[0]);
+        assert_eq!(
+            rooms[0]["latest_event"]["id"], "$pmsg1:localhost",
+            "an empty cached latest_event must fall back to the delta's message"
+        );
+        assert_eq!(rooms[0]["latest_event"]["event_type"], "m.room.message");
+    }
+
+    /// The delta's last event is a reaction: the preview must still name the
+    /// message the reaction annotates, not the reaction's empty body.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn encrypted_room_preview_does_not_take_a_trailing_reaction() {
+        let room_id = "!previewreact:localhost";
+        let body = preview_sync_body(
+            room_id,
+            serde_json::json!([preview_message(), preview_reaction()]),
+        );
+        let rooms = run_one_shot_sync("preview-reaction", body).await;
+
+        assert_eq!(rooms.len(), 1, "one joined room expected");
+        assert_eq!(
+            rooms[0]["latest_event"]["id"], "$pmsg1:localhost",
+            "a trailing reaction must not replace the message it annotates in the chat-list preview"
+        );
+        assert_eq!(
+            rooms[0]["latest_event"]["event_type"], "m.room.message",
+            "the preview of a room whose last event is a reaction must stay a message"
+        );
+    }
+
+    /// The delta's last event is an edit: its text is a message body, so the
+    /// preview may carry the edited text (this is the path that already works).
+    #[tokio::test(flavor = "multi_thread")]
+    async fn encrypted_room_preview_edit_keeps_the_message_text() {
+        let room_id = "!previewedit:localhost";
+        let body = preview_sync_body(
+            room_id,
+            serde_json::json!([preview_message(), preview_edit()]),
+        );
+        let rooms = run_one_shot_sync("preview-edit", body).await;
+
+        assert_eq!(rooms.len(), 1, "one joined room expected");
+        assert_eq!(rooms[0]["latest_event"]["event_type"], "m.room.message");
+        assert_eq!(rooms[0]["latest_event"]["body"], "edited hello");
     }
 }
 

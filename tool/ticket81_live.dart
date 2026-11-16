@@ -173,13 +173,13 @@ void main(List<String> args) async {
     case 'send-hang':
       {
         if (!await doLogin()) {
-          print('SEND_FAIL login');
+          print('POST_FAIL login');
           exit(1);
         }
         await syncN(8);
         final rooms = findRooms();
         if (rooms.isEmpty) {
-          print('SEND_FAIL no-room');
+          print('POST_FAIL no-room');
           exit(1);
         }
         final room = rooms.first;
@@ -204,7 +204,7 @@ void main(List<String> args) async {
         fp(res);
         malloc.free(cP);
         malloc.free(rP);
-        print('SEND_RETURNED result=$resStr');
+        print('POST_RETURNED result=$resStr');
       }
     case 'verify':
       {
@@ -383,7 +383,7 @@ void main(List<String> args) async {
         print('COLDSTART restored=$restored');
         final roomsC = findRooms();
         if (roomsC.isEmpty) {
-          print('COLDSTART_FAIL no-room');
+          print('COLD_FAIL no-room');
           exit(1);
         }
         final rP = roomsC.first.toNativeUtf8(allocator: malloc);
@@ -393,13 +393,13 @@ void main(List<String> args) async {
         final decoded = jsonDecode(json);
         if (decoded is Map<String, dynamic> &&
             decoded.containsKey('error')) {
-          print('COLDSTART_RESULT error=${decoded['error']}');
+          print('COLD_RESULT error=${decoded['error']}');
           exit(2);
         }
         final events =
             (decoded['events'] as List? ?? []).length;
         final fromCache = decoded['fromCache'] == true;
-        print('COLDSTART_RESULT events=$events fromCache=$fromCache');
+        print('COLD_RESULT events=$events fromCache=$fromCache');
       }
     case 'pending':
       {

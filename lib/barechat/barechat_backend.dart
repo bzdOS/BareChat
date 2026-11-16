@@ -175,13 +175,6 @@ class BareChatBackend extends ChangeNotifier {
   ///     installs — i.e. everyone, since no public release has shipped — get
   ///     encryption from the start.
   Future<String?> _resolveStoreKey(String dbPath) async {
-    if (Platform.isLinux) {
-      final bus = Platform.environment['DBUS_SESSION_BUS_ADDRESS'];
-      if (bus == null || bus.isEmpty) {
-        debugPrint('BareChat: no DBUS session bus on Linux; creating store at $dbPath UNENCRYPTED.');
-        return null;
-      }
-    }
     final state = await _backend!.storeState(dbPath);
 
     if (state.needsMigration) {
@@ -210,15 +203,48 @@ class BareChatBackend extends ChangeNotifier {
       return existing;
     }
 
-    // Fresh store. Here a broken secure storage is survivable, and refusing to
-    // start would be the worse failure: no keyring daemon on a headless Linux
-    // session, a platform whose plugin is missing, a locked keychain. Log it
-    // loudly and continue unencrypted rather than leaving the user with an app
-    // that will not open at all.
+    // Fresh store. Here a PERMANENTLY broken secure storage is survivable, and
+    // refusing to start would be the worse failure: no keyring daemon on a
+    // headless Linux session, a platform whose plugin is missing, a locked
+    // keychain. Log it loudly and continue unencrypted rather than leaving
+    // the user with an app that will not open at all.
+    //
+    // A TIMEOUT is different from "broken": on a fresh install the first
+    // secure-storage call can outlast [storeKeyTimeout] (slow keystore init),
+    // and this path used to do two harmful things then — kill the lookup
+    // isolate while its platform call was in flight (the late reply crashed
+    // the engine) and open the new store UNENCRYPTED without telling the
+    // user. So: never kill a pending lookup, and never let a timeout degrade
+    // to unencrypted.
+    final noLinuxSessionBus = Platform.isLinux &&
+        (Platform.environment['DBUS_SESSION_BUS_ADDRESS']?.isEmpty ?? true);
+    if (noLinuxSessionBus) {
+      debugPrint(
+        'BareChat: no DBUS session bus on Linux; attempting to obtain an '
+        'at-rest key for the new store at $dbPath (will not create it '
+        'unencrypted on timeout).',
+      );
+    }
     try {
-      final key = await _resolveStoreKeyInIsolate(dbPath, storeKeyTimeout);
-      return key;
+      return await _resolveStoreKeyInIsolate(dbPath, storeKeyTimeout);
+    } on TimeoutException {
+      // Not "broken storage": the lookup may simply be slow. Returning null
+      // here would open the new store UNENCRYPTED without telling the user,
+      // so fail loudly and let the launch be retried.
+      throw TimeoutException(
+        'BareChat: the at-rest key for the new store at $dbPath could not be '
+        'resolved within $storeKeyTimeout; the store was NOT created '
+        'unencrypted, retry the launch',
+        storeKeyTimeout,
+      );
     } catch (e) {
+      if (noLinuxSessionBus) {
+        debugPrint(
+          'BareChat: no DBUS session bus on Linux and secure storage is '
+          'unavailable ($e); creating the store at $dbPath UNENCRYPTED.',
+        );
+        return null;
+      }
       debugPrint(
         'BareChat: could not obtain an at-rest key from the platform secure '
         'storage ($e); creating the store at $dbPath UNENCRYPTED. Message '
@@ -229,12 +255,19 @@ class BareChatBackend extends ChangeNotifier {
     }
   }
 
+  // START_STORE_KEY_RESOLVE
+  /// purpose: Resolve the at-rest key off the UI thread without letting a
+  /// stuck lookup crash the engine. The spawned isolate is NEVER killed:
+  /// killing it while its platform-channel call is in flight leaves a reply
+  /// with no live port, and the engine aborts. Instead the lookup is left
+  /// to finish in the background and only the wait is bounded — a late key
+  /// is dropped, a late crash is impossible.
+  // END_STORE_KEY_RESOLVE
   static Future<String?> _resolveStoreKeyInIsolate(String dbPath, Duration timeout) async {
     final rootToken = ServicesBinding.rootIsolateToken;
     final rp = ReceivePort();
-    Isolate? isolate;
     try {
-      isolate = await Isolate.spawn(
+      await Isolate.spawn(
         _storeKeyEntry,
         [rp.sendPort, dbPath, rootToken],
         errorsAreFatal: true,
@@ -245,7 +278,6 @@ class BareChatBackend extends ChangeNotifier {
       if (result is Error) throw result;
       return null;
     } on TimeoutException {
-      isolate?.kill(priority: Isolate.immediate);
       throw TimeoutException('store key resolution timed out', timeout);
     } finally {
       rp.close();

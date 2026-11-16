@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
-// SPDX-License-Identifier: AGPL-3.0-or-Later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // REQ-PLAT: chat view exposes a touch affordance to enter message selection
 // mode (not only via the overflow menu).

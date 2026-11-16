@@ -16,7 +16,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-bool _shown(BcSettingRow r) => r.page == 'settings' || r.page == 'notifications';
+const _shownPages = {'settings', 'notifications', 'media', 'platform'};
+
+bool _shown(BcSettingRow r) => _shownPages.contains(r.page);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,6 +96,13 @@ void main() {
     await tester.runAsync(() => L10n.delegate.load(const Locale('en')));
     final ru = await tester.runAsync(() => L10n.delegate.load(const Locale('ru')));
     final en = await tester.runAsync(() => L10n.delegate.load(const Locale('en')));
+    for (final p in ['media', 'platform']) {
+      expect(
+        kSettings.where((r) => r.page == p),
+        isNotEmpty,
+        reason: 'no rows on page $p',
+      );
+    }
     for (final r in kSettings.where(_shown)) {
       expect(settingLabel(en!, r), r.label, reason: 'en drifted for ${r.key}');
       expect(

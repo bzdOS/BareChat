@@ -90,6 +90,21 @@ def agent(cmd, timeout=120):
 # END_AGENT
 
 
+# CONTRACT: handle -> agent close, one retry -> None when closed, else the error
+def _close_handle(handle):
+    """Close an agent handle, one retry; None when closed, else the error."""
+    last = None
+    for _ in range(2):
+        try:
+            agent({"execute": "guest-file-close",
+                   "arguments": {"handle": handle}})
+            return None
+        except Exception as exc:   # GuestError and host timeout alike
+            last = exc
+            time.sleep(1)
+    return last
+
+
 # START_GUEST_WRITE
 # purpose: Write bytes to a guest file in 64 KB base64 pieces.
 # context: guest-file-write of 256 KB overflows the agent's argument list; 64 KB
@@ -99,32 +114,47 @@ def agent(cmd, timeout=120):
 #   blob: bytes - whole file content
 #   retries: int - attempts before giving up (a locked file can fail once)
 # output:
-#   return: None; raises GuestError after the last failed attempt
+#   return: None; raises GuestError after the last failed attempt, with the
+#     guest path in the message whatever the last error was
 # sideEffects: [creates or truncates and rewrites the guest file]
 # postconditions:
 #   - the file holds exactly blob (callers verify by sha256 when it matters)
+#   - no agent handle is left open: every handle guest-file-open returned is
+#     closed before the attempt is retried or the error is raised, and a close
+#     that fails is retried and then reported rather than dropped
+# rationale: the agent keeps the guest file locked while its handle is open, so
+#   a close lost to a host timeout leaves the file undeletable in the guest
+#   long after the push has failed; a close error must also not replace the
+#   write error that explains the failure.
 # tags: [io]
 # usedBy: [guest_ps, guest_push, guest_launch]
 def guest_write(path, blob, retries=3):
     """Write bytes to a guest file in 64 KB base64 pieces (parent must exist)."""
     last = None
     for _ in range(retries):
+        handle = None
+        attempt = None
         try:
             handle = agent({"execute": "guest-file-open",
                             "arguments": {"path": path, "mode": "w"}})
-            try:
-                for off in range(0, len(blob), CHUNK):
-                    agent({"execute": "guest-file-write", "arguments": {
-                        "handle": handle,
-                        "buf-b64": base64.b64encode(
-                            blob[off:off + CHUNK]).decode()}})
-            finally:
-                agent({"execute": "guest-file-close",
-                       "arguments": {"handle": handle}})
+            for off in range(0, len(blob), CHUNK):
+                agent({"execute": "guest-file-write", "arguments": {
+                    "handle": handle,
+                    "buf-b64": base64.b64encode(
+                        blob[off:off + CHUNK]).decode()}})
+        except Exception as exc:   # GuestError and host timeout alike
+            attempt = exc
+        finally:
+            # START_GUEST_WRITE_CLOSE
+            if handle is not None:
+                failure = _close_handle(handle)
+                if failure is not None and attempt is None:
+                    attempt = failure   # the first error stays; see rationale
+            # END_GUEST_WRITE_CLOSE
+        if attempt is None:
             return
-        except GuestError as exc:
-            last = exc
-            time.sleep(2)
+        last = attempt
+        time.sleep(2)
     raise GuestError(f"write {path}: {last}")
 # END_GUEST_WRITE
 
@@ -136,6 +166,10 @@ def guest_write(path, blob, retries=3):
 # output:
 #   return: bytes - the complete file content
 # sideEffects: none (opens and closes a read handle)
+# postconditions:
+#   - no agent handle is left open: every handle guest-file-open returned is
+#     closed even on read/timeout failure, retried on close failure, and a close
+#     failure is reported with the path rather than silently leaking the lock
 # tags: [io]
 # usedBy: [guest_ps, guest_launch]
 def guest_read(path):
@@ -143,6 +177,7 @@ def guest_read(path):
     handle = agent({"execute": "guest-file-open",
                     "arguments": {"path": path, "mode": "r"}})
     parts = []
+    error = None
     try:
         while True:
             data = agent({"execute": "guest-file-read",
@@ -150,8 +185,16 @@ def guest_read(path):
             parts.append(base64.b64decode(data.get("buf-b64", "")))
             if data.get("eof"):
                 break
+    except Exception as exc:   # GuestError and host timeout alike
+        error = exc
     finally:
-        agent({"execute": "guest-file-close", "arguments": {"handle": handle}})
+        # START_GUEST_READ_CLOSE
+        failure = _close_handle(handle)
+        if failure is not None and error is None:
+            error = failure
+        # END_GUEST_READ_CLOSE
+    if error is not None:
+        raise GuestError(f"read {path}: {error}")
     return b"".join(parts)
 # END_GUEST_READ
 

@@ -12,8 +12,10 @@
 #
 # Files: everything under native/barechat_core, native/ffi-core, native/vendor,
 # except any directory named target/ at any level, *.orig and .DS_Store.
-# (git-ignored files are NOT consulted: the id must not depend on git, and the
-# tree is hashed in places that are not git checkouts.)
+# When ROOT is a git checkout (ROOT/.git exists) and git is available, only
+# git-tracked files are hashed (git ls-files): untracked and git-ignored files
+# do not change the id. A tree that is not a git checkout (tarball, Windows
+# guest copy) falls back to hashing every file found on disk.
 # Sorted by byte order of the path relative to ROOT (forward slashes).
 # Line per file:  <path> TAB <sha256 of content> LF   -- the id is the sha256 of
 # all lines joined. The agreed separator was NUL, but a cmake string cannot hold
@@ -28,10 +30,34 @@ get_filename_component(ROOT "${ROOT}" ABSOLUTE)
 
 set(_dirs native/barechat_core native/ffi-core native/vendor)
 set(_rel "")
+set(_use_git FALSE)
+if(EXISTS "${ROOT}/.git")
+  find_program(_git git)
+  if(_git)
+    set(_use_git TRUE)
+  endif()
+endif()
 string(LENGTH "${ROOT}/" ROOTLEN)
 foreach(_d IN LISTS _dirs)
   if(NOT IS_DIRECTORY "${ROOT}/${_d}")
     message(FATAL_ERROR "core-source-id: missing ${ROOT}/${_d}")
+  endif()
+  if(_use_git)
+    execute_process(COMMAND "${_git}" -c core.quotePath=false -C "${ROOT}" ls-files -- "${_d}"
+      OUTPUT_VARIABLE _ls RESULT_VARIABLE _rc OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT _rc EQUAL 0)
+      message(FATAL_ERROR "core-source-id: git ls-files failed in ${ROOT}")
+    endif()
+    if(_ls MATCHES ";" OR _ls MATCHES "(^|\n)\"")
+      message(FATAL_ERROR "core-source-id: unsupported path in git ls-files output (';' or quoted name)")
+    endif()
+    string(REPLACE "\n" ";" _ls "${_ls}")
+    foreach(_r IN LISTS _ls)
+      if(EXISTS "${ROOT}/${_r}")
+        list(APPEND _rel "${_r}")
+      endif()
+    endforeach()
+    continue()
   endif()
   # A path containing ';' (file OR directory name) is silently split by cmake
   # into two list elements. Detect that on the result: LIST_DIRECTORIES true so

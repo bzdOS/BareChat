@@ -446,8 +446,18 @@ class BCEvent {
   /// True if the message is a redaction of another event (#2004)
   bool get isRedaction => eventType == 'm.room.redaction';
 
-  /// True if the message has been edited (m.new_content present)
+  /// START_BCEVENT_IS_EDITED
+  /// purpose: True when this event carries an edit — either it IS the
+  ///   `m.replace` event (`m.relates_to.rel_type == "m.replace"`), or it is
+  ///   the original that an applied edit left carrying `m.new_content`.
+  /// intent: The timeline no longer holds replacement events at all
+  ///   (`applyEdits` folds each one into its target), so "edited" has to be
+  ///   readable from the original's own content, not only from a separate
+  ///   event's relation. The relation branch stays for edit events seen
+  ///   before they are folded in (search fixtures, notifications).
+  /// END_BCEVENT_IS_EDITED
   bool get isEdited {
+    if (content?['m.new_content'] is Map) return true;
     final relatesTo = content?['m.relates_to'];
     return relatesTo is Map && relatesTo['rel_type'] == 'm.replace';
   }
