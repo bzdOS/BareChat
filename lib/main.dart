@@ -31,6 +31,8 @@ import 'package:barechat/barechat/features/dev_inspect_server.dart';
 import 'package:barechat/barechat/features/dev_test_login.dart';
 import 'package:barechat/barechat/features/dev_vmservice.dart';
 import 'package:barechat/barechat/startup.dart';
+import 'package:barechat/barechat/startup_error_app.dart';
+import 'package:barechat/barechat/app/store_key_service.dart';
 import 'package:barechat/barechat/features/edge_to_edge_navbar.dart';
 import 'package:barechat/barechat/features/fold_state.dart';
 import 'package:barechat/barechat/features/long_press_timeout.dart';
@@ -242,7 +244,7 @@ void main(List<String> args) async {
     await startupStep(() async => AppSettings.init());
   } on TimeoutException {
     runApp(
-      _StartupErrorApp(
+      StartupErrorApp(
         onRetry: () => main(const []),
       ),
     );
@@ -256,11 +258,22 @@ void main(List<String> args) async {
   } catch (_) {}
 
   try {
-    await startupStep(() async => AppState().init(dbPath: dbPath));
+    await startupStep(
+      () async => AppState().init(dbPath: dbPath),
+      timeout: appInitStepTimeout,
+    );
     await startupStep(() async => AccountManager().load());
+  } on StoreKeyUnavailableException {
+    runApp(
+      StartupErrorApp(
+        onRetry: () => main(const []),
+        storeKeyUnavailable: true,
+      ),
+    );
+    return;
   } on TimeoutException {
     runApp(
-      _StartupErrorApp(
+      StartupErrorApp(
         onRetry: () => main(const []),
       ),
     );
@@ -520,32 +533,6 @@ Future<void> _pruneMediaCaches() async {
   } catch (_) {}
 }
 
-
-class _StartupErrorApp extends StatelessWidget {
-  final VoidCallback onRetry;
-  const _StartupErrorApp({required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.wifi_off, size: 64),
-              const SizedBox(height: 16),
-              const Text('Server unavailable / no network'),
-              const SizedBox(height: 32),
-              ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _SplashApp extends StatelessWidget {
   final ThemeMode themeMode;

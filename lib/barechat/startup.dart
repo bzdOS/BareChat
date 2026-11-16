@@ -19,3 +19,10 @@ Future<T> startupStep<T>(
 }) async {
   return body().timeout(timeout ?? startupTimeout);
 }
+
+// START_APP_INIT_STEP_TIMEOUT
+// purpose: ceiling for the AppState init step, which includes the store-key wait.
+// intent: must exceed the 60 s store-key budget so the key outcome, not this generic ceiling, decides first.
+// input: none. output: Duration. sideEffects: none.
+const Duration appInitStepTimeout = Duration(seconds: 90);
+// END_APP_INIT_STEP_TIMEOUT

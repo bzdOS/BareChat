@@ -52,21 +52,25 @@ void main() {
     }
   });
 
-  for (final c in <(String, String)>[
-    ('en', 'could not get its encryption key'),
-    ('ru', 'не смог получить ключ шифрования'),
-  ]) {
-    testWidgets('store-key error screen is localized (${c.$1}) with a retry button', (tester) async {
-      var retried = 0;
+  testWidgets('store-key error screen is localized (ru, en) with a retry button', (tester) async {
+    var retried = 0;
+    for (final c in <(String, String)>[
+      ('ru', 'не смог получить ключ шифрования'),
+      ('en', 'could not get its encryption key'),
+    ]) {
       await tester.pumpWidget(
         StartupErrorApp(onRetry: () => retried++, storeKeyUnavailable: true, locale: Locale(c.$1)),
       );
-      await tester.pumpAndSettle();
-      await tester.pumpAndSettle();
-      expect(find.textContaining(c.$2), findsOneWidget);
+      // L10n loads per-locale deferred libraries on first use, which needs
+      // real async time: give it that, then assert on the mounted widget.
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+      expect(find.textContaining(c.$2), findsOneWidget, reason: c.$1);
       expect(find.textContaining('Server unavailable'), findsNothing);
-      await tester.tap(find.byType(ElevatedButton));
-      expect(retried, 1);
-    });
-  }
+    }
+    await tester.tap(find.byType(ElevatedButton));
+    expect(retried, 1);
+  });
 }
