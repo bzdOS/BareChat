@@ -145,6 +145,7 @@ class TreeCase(unittest.TestCase):
                'FAKE_CALLS': self.calls, 'FAKE_PRIO_LOG': self.prio}
         if not bare:
             env.update(FLUTTER_ROOT=self.bin, ANDROID_HOME=self.root)
+        env.setdefault('BARECHAT_BUNDLE_STORE', self.store)
         env.update(env_extra or {})
         # Output goes to files, not pipes: the capture script's heartbeat
         # subshell leaves a `sleep 60` that inherits a pipe and would stall

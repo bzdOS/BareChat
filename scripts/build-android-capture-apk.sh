@@ -132,7 +132,7 @@ deliver_android() {
   short="$(git rev-parse --short HEAD)"
   if [ -z "${BARECHAT_BUNDLE_STORE:-}" ]; then
     deliver_to_store android-latest "android-${BARECHAT_CANDIDATE_SHA:-none}" /nonexistent
-    return 0
+    return 1
   fi
   stage="$(mktemp -d)"
   cp "$apk" "$stage/app-debug.apk"
