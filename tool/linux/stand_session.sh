@@ -17,7 +17,14 @@ set -euo pipefail
 bundle="$(cd "$1" && pwd)"; home="$2"; disp="$3"
 [ -x "$bundle/barechat" ] || { echo "stand_session: no executable $bundle/barechat" >&2; exit 1; }
 
-bid="$(strings -n 8 "$bundle/lib/libapp.so" | grep -E -m1 '^[0-9a-f]{7,}(\+dirty)?@20[0-9]{2}-[0-9]{2}-[0-9]{2}T' || true)"
+# Release bundles carry no stamp in libapp.so; a BASE.txt written by the build
+# recipe (`commit:  <full sha>`) is the provenance instead.
+bid=""
+if [ -f "$bundle/BASE.txt" ]; then
+  bc="$(sed -n 's/^commit:[[:space:]]*\([0-9a-f]\{7,\}\).*/\1/p' "$bundle/BASE.txt" | head -1)"
+  [ -z "$bc" ] || bid="${bc:0:8}@BASE.txt"
+fi
+[ -n "$bid" ] || bid="$(strings -n 8 "$bundle/lib/libapp.so" | grep -E -m1 '^[0-9a-f]{7,}(\+dirty)?@20[0-9]{2}-[0-9]{2}-[0-9]{2}T' || true)"
 if [ -z "$bid" ]; then
   [ "${STAND_ALLOW_UNSTAMPED:-0}" = 1 ] || { echo "stand_session: bundle carries no build stamp" >&2; exit 1; }
   bid=unstamped
@@ -26,6 +33,10 @@ if [ -n "${STAND_EXPECT_BUILD_ID:-}" ] && [ "${bid%%[+@]*}" != "$STAND_EXPECT_BU
   echo "stand_session: build-id $bid does not match expected $STAND_EXPECT_BUILD_ID" >&2; exit 1
 fi
 
+if [ -n "${STAND_EXPECT_SHA256:-}" ]; then
+  have="$(sha256sum "$bundle/barechat" | cut -d' ' -f1)"
+  case "$have" in "$STAND_EXPECT_SHA256"*) ;; *) echo "stand_session: barechat sha256 ${have:0:12} does not start with $STAND_EXPECT_SHA256" >&2; exit 1;; esac
+fi
 mkdir -p "$home"; chmod 700 "$home"
 pidf="$home/.stand.pid"; rm -f "$pidf"
 logf="$home/stand.log"
