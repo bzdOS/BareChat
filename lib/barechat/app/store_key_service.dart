@@ -26,6 +26,7 @@
 /// END_MODULE_STORE_KEY
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -35,6 +36,29 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Number of random bytes in a store key. Matches `[u8; 32]` on the Rust side
 /// (`decode_store_key`), which rejects any other length rather than padding.
 const int kStoreKeyBytes = 32;
+
+/// Default budget for obtaining a store key; the first Android keystore use
+/// on a fresh install can take most of it.
+const Duration kStoreKeyBudget = Duration(seconds: 60);
+
+// START_STORE_KEY_UNAVAILABLE
+// purpose: signal that no at-rest key could be obtained, so no store was created.
+// intent: lets start-up show a specific message instead of a network error or a plaintext store; it is a TimeoutException so older catch sites still see timeouts.
+// input: cause (underlying error, may be null), timedOut.
+// output: exception object.
+// sideEffects: none.
+class StoreKeyUnavailableException implements TimeoutException {
+  StoreKeyUnavailableException(this.cause, {required this.timedOut});
+  final Object? cause;
+  final bool timedOut;
+  @override
+  Duration? get duration => null;
+  @override
+  String get message => 'the at-rest store key is unavailable (timedOut: $timedOut)';
+  @override
+  String toString() => 'StoreKeyUnavailableException(timedOut: $timedOut, cause: ${cause?.runtimeType})';
+}
+// END_STORE_KEY_UNAVAILABLE
 
 /// Reads and creates the at-rest key for a store directory.
 ///

@@ -5105,5 +5105,6 @@
     "chatViewThreadStartTooltip": "Это сообщение — начало ветки",
     "chatViewThreadPartTooltip": "Это сообщение — часть ветки",
     "chatViewRemovedWithReasonTooltip": "Это сообщение удалено: {reason}",
-    "chatViewRemovedTooltip": "Это сообщение удалено."
+    "chatViewRemovedTooltip": "Это сообщение удалено.",
+    "startupStoreKeyUnavailable": "BareChat не смог получить ключ шифрования из защищённого хранилища системы, поэтому локальное хранилище сообщений не создано. Повторите попытку; если ошибка повторяется, перезагрузите устройство."
 }

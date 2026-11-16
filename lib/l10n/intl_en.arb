@@ -6774,5 +6774,6 @@
             }
         }
     },
-    "chatViewRemovedTooltip": "This message was removed."
+    "chatViewRemovedTooltip": "This message was removed.",
+    "startupStoreKeyUnavailable": "BareChat could not get its encryption key from the system secure storage, so it did not create the local message store. Please try again; if this keeps happening, restart the device."
 }

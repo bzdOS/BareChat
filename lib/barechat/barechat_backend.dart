@@ -13,7 +13,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:barechat/barechat/app/account_record.dart';
 import 'package:barechat/barechat/app/store_key_service.dart';
@@ -26,7 +25,6 @@ import 'package:barechat/barechat/domain/space_usecase.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -203,111 +201,62 @@ class BareChatBackend extends ChangeNotifier {
       return existing;
     }
 
-    // Fresh store. Here a PERMANENTLY broken secure storage is survivable, and
-    // refusing to start would be the worse failure: no keyring daemon on a
-    // headless Linux session, a platform whose plugin is missing, a locked
-    // keychain. Log it loudly and continue unencrypted rather than leaving
-    // the user with an app that will not open at all.
-    //
-    // A TIMEOUT is different from "broken": on a fresh install the first
-    // secure-storage call can outlast [storeKeyTimeout] (slow keystore init),
-    // and this path used to do two harmful things then — kill the lookup
-    // isolate while its platform call was in flight (the late reply crashed
-    // the engine) and open the new store UNENCRYPTED without telling the
-    // user. So: never kill a pending lookup, and never let a timeout degrade
-    // to unencrypted.
+    // Fresh store. Only a Linux session with no keyring at all may fall back
+    // to an unencrypted store; a slow or failing keystore never may.
     final noLinuxSessionBus = Platform.isLinux &&
         (Platform.environment['DBUS_SESSION_BUS_ADDRESS']?.isEmpty ?? true);
-    if (noLinuxSessionBus) {
-      debugPrint(
-        'BareChat: no DBUS session bus on Linux; attempting to obtain an '
-        'at-rest key for the new store at $dbPath (will not create it '
-        'unencrypted on timeout).',
-      );
-    }
     try {
-      return await _resolveStoreKeyInIsolate(dbPath, storeKeyTimeout);
-    } on TimeoutException {
-      // Not "broken storage": the lookup may simply be slow. Returning null
-      // here would open the new store UNENCRYPTED without telling the user,
-      // so fail loudly and let the launch be retried.
-      throw TimeoutException(
-        'BareChat: the at-rest key for the new store at $dbPath could not be '
-        'resolved within $storeKeyTimeout; the store was NOT created '
-        'unencrypted, retry the launch',
-        storeKeyTimeout,
-      );
-    } catch (e) {
-      if (noLinuxSessionBus) {
+      return await _obtainStoreKey(dbPath);
+    } on StoreKeyUnavailableException catch (e) {
+      if (noLinuxSessionBus && !e.timedOut) {
         debugPrint(
           'BareChat: no DBUS session bus on Linux and secure storage is '
-          'unavailable ($e); creating the store at $dbPath UNENCRYPTED.',
+          'unavailable (${e.cause.runtimeType}); creating the store UNENCRYPTED.',
         );
         return null;
       }
-      debugPrint(
-        'BareChat: could not obtain an at-rest key from the platform secure '
-        'storage ($e); creating the store at $dbPath UNENCRYPTED. Message '
-        'history and the access token will be readable by anything that can '
-        'read the app data directory.',
-      );
-      return null;
+      rethrow;
     }
   }
 
-  // START_STORE_KEY_RESOLVE
-  /// purpose: Resolve the at-rest key off the UI thread without letting a
-  /// stuck lookup crash the engine. The spawned isolate is NEVER killed:
-  /// killing it while its platform-channel call is in flight leaves a reply
-  /// with no live port, and the engine aborts. Instead the lookup is left
-  /// to finish in the background and only the wait is bounded — a late key
-  /// is dropped, a late crash is impossible.
-  // END_STORE_KEY_RESOLVE
-  static Future<String?> _resolveStoreKeyInIsolate(String dbPath, Duration timeout) async {
-    final rootToken = ServicesBinding.rootIsolateToken;
-    final rp = ReceivePort();
-    try {
-      await Isolate.spawn(
-        _storeKeyEntry,
-        [rp.sendPort, dbPath, rootToken],
-        errorsAreFatal: true,
-      );
-      final result = await rp.first.timeout(timeout);
-      if (result is String?) return result;
-      if (result is Exception) throw result;
-      if (result is Error) throw result;
-      return null;
-    } on TimeoutException {
-      throw TimeoutException('store key resolution timed out', timeout);
-    } finally {
-      rp.close();
-    }
-  }
-
-  @pragma('vm:entry-point')
-  static void _storeKeyEntry(List<dynamic> args) {
-    final sendPort = args[0] as SendPort;
-    final dbPath = args[1] as String;
-    final rootToken = args[2] as RootIsolateToken?;
-    if (rootToken != null) {
-      BackgroundIsolateBinaryMessenger.ensureInitialized(rootToken);
-    }
-    StoreKeyService().keyFor(dbPath).then((v) {
-      sendPort.send(v);
-    }).catchError((e, st) {
-      sendPort.send(e);
+  // START_OBTAIN_STORE_KEY
+  /// purpose: get the key for a new store within the [storeKeyTimeout] budget.
+  /// intent: wait on the main isolate and never kill an in-flight platform
+  /// call. A lookup still pending after a timeout is remembered per path and
+  /// JOINED by the next attempt, so a late first attempt can never write a
+  /// second key after a retry created the store with another one.
+  /// input: dbPath. output: base64 key.
+  /// sideEffects: secure-storage read and write; throws
+  /// [StoreKeyUnavailableException] on timeout or failure.
+  // END_OBTAIN_STORE_KEY
+  Future<String> _obtainStoreKey(String dbPath) async {
+    final pending = _pendingStoreKeys[dbPath] ??= _storeKeys
+        .keyFor(dbPath)
+        .whenComplete(() {
+      // Block body on purpose: returning remove()'s future would make
+      // whenComplete wait on itself.
+      _pendingStoreKeys.remove(dbPath);
     });
+    try {
+      return await pending.timeout(storeKeyTimeout);
+    } on TimeoutException catch (e) {
+      throw StoreKeyUnavailableException(e, timedOut: true);
+    } catch (e) {
+      throw StoreKeyUnavailableException(e, timedOut: false);
+    }
   }
+
+  final Map<String, Future<String>> _pendingStoreKeys = <String, Future<String>>{};
 
   /// Overridable so tests can supply a fake secure storage without reaching
   /// for a platform channel that does not exist in the test sandbox.
   @visibleForTesting
   StoreKeyService storeKeys = StoreKeyService();
 
-  /// Injectable timeout for store-key resolution. Defaults to 5s; tests may
-  /// set a short value to exercise the timeout path.
+  /// Total budget for obtaining the store key. First use of the Android
+  /// keystore can take well over 5s; tests may set a short value.
   @visibleForTesting
-  Duration storeKeyTimeout = const Duration(seconds: 5);
+  Duration storeKeyTimeout = kStoreKeyBudget;
 
   StoreKeyService get _storeKeys => storeKeys;
 
