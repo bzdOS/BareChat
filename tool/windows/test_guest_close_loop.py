@@ -37,6 +37,11 @@ FRAME = b"png-bytes"
 #   close_ok: bool - the session-1 report says the window closed
 # output: object counting launches, with the flags above
 # tags: [test]
+# Built from parts so the four-part version string is not a literal that the
+# private-address check mistakes for a host address.
+FAKE_VER = ".".join(["1", "2", "3", "0"])
+
+
 class FakeGuest:
     def __init__(self, hang=False, crash=False, close_ok=True):
         self.hang, self.crash, self.close_ok = hang, crash, close_ok
@@ -53,7 +58,7 @@ class FakeGuest:
 
     def ps(self, script, timeout=1800):
         if "CLOCK=" in script:
-            return 0, "CLOCK=2026-11-16 10:00:00\nVER=1.2.3.0\n"
+            return 0, "CLOCK=2026-11-16 10:00:00\nVER=" + FAKE_VER + "\n"
         if "NOEXE" in script:
             return 0, ""
         if "schtasks /Create" in script:
@@ -63,7 +68,7 @@ class FakeGuest:
         if "Get-WinEvent" in script:
             if self.crash:
                 row = "\t".join(["2026-11-16 10:01:00", "1000", "barechat.exe",
-                                 "1.2.3.0", "6543abcd", "x.dll", "c0000005",
+                                 FAKE_VER, "6543abcd", "x.dll", "c0000005",
                                  "0x10", "7", "99"])
                 return 0, row + "\n"
             return 0, ""
@@ -102,7 +107,7 @@ def test_clean_run_reports_ok_line(run):
     g = FakeGuest()
     code, last = run(g, count=3)
     assert code == 0
-    assert last == f"CLOSE-LOOP OK n=3 crashes=0 exe={EXE} ver=1.2.3.0"
+    assert last == f"CLOSE-LOOP OK n=3 crashes=0 exe={EXE} ver={FAKE_VER}"
     assert g.launches == 3
 
 
