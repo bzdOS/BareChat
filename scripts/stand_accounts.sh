@@ -4,13 +4,14 @@
 #
 # Register and look up throwaway test accounts on a Matrix test stand.
 #
-#   scripts/stand_accounts.sh register <suffix>   create bc_lin_<suffix>
+#   scripts/stand_accounts.sh register <suffix>   create <prefix><suffix>
 #   scripts/stand_accounts.sh get <suffix>        print the user name
 #   scripts/stand_accounts.sh get <suffix> --password   print the password
 #
 # Environment (set by the caller; nothing is defaulted here):
 #   STAND_HOMESERVER      base URL of the homeserver, e.g. scheme://host:port
 #   STAND_ACCOUNTS_FILE   credentials file; created 600 under umask 077
+#   STAND_USER_PREFIX     optional user-name prefix, bc_[a-z]+_ ; default bc_lin_
 #
 # The password is generated here, sent on stdin (never in argv), written only
 # to the file under flock, and never printed by `register`. `get` prints it
@@ -24,7 +25,9 @@ cmd="${1:-}"; suffix="${2:-}"
 [ -n "$cmd" ] && [ -n "$suffix" ] || die "usage: $0 register|get <suffix> [--password]"
 case "$suffix" in *[!a-z0-9]*|'') die "suffix must be [a-z0-9]+";; esac
 : "${STAND_ACCOUNTS_FILE:?STAND_ACCOUNTS_FILE is not set}"
-user="bc_lin_${suffix}"
+prefix="${STAND_USER_PREFIX:-bc_lin_}"
+[[ "$prefix" =~ ^bc_[a-z]+_$ ]] || die "STAND_USER_PREFIX must match bc_[a-z]+_"
+user="${prefix}${suffix}"
 umask 077
 
 case "$cmd" in
