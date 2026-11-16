@@ -252,8 +252,8 @@ prune_remote() {
 deliver_to_store() {
   local latest="${1:?}" cand="${2:?}" staged="${3:?}" store="${BARECHAT_BUNDLE_STORE:-}"
   if [ -z "$store" ]; then
-    log "deliver: BARECHAT_BUNDLE_STORE not set -- skipping the artifact-store delivery (set it to deliver every build)"
-    return 0
+    log "deliver: FAILED - BARECHAT_BUNDLE_STORE is not set, so the finished build would be delivered nowhere; set it to the artifact store directory"
+    exit 2
   fi
   mkdir -p "$store"
   rm -rf "${store:?}/.${latest}.new"

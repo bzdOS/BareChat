@@ -90,7 +90,7 @@ deliver_release() {
   short="$(git rev-parse --short HEAD)"
   if [ -z "${BARECHAT_BUNDLE_STORE:-}" ]; then
     deliver_to_store android-release-latest "android-${BARECHAT_CANDIDATE_SHA:-none}-release" /nonexistent
-    return 0
+    return 1
   fi
   if [ -f android/key.properties ]; then
     signing="release key (android/key.properties present)"

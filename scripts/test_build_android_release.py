@@ -50,6 +50,12 @@ class ReleaseTest(TreeCase):
         self.assertIn('guard: 1 stale target(s) invalidated before the split APKs',
                       r.stderr)
 
+    def test_unset_store_fails_loudly(self):
+        self.commit()
+        r = self.run_script(env_extra={'BARECHAT_BUNDLE_STORE': '', 'BARECHAT_BUILD_ID': 'rid'})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('BARECHAT_BUNDLE_STORE', r.stderr)
+
     def test_failing_16kb_check_stops_and_delivers_nothing(self):
         self.commit()
         r = self.run_script(env_extra=self.env(

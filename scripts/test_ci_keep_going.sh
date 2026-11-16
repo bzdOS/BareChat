@@ -8,9 +8,10 @@
 set -u
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/root/native/barechat_core" "$T/root/scripts" "$T/root/tools" "$T/bin"
-cp "$SRC/scripts/ci.sh" "$T/root/scripts/ci.sh"
-printf '#!/bin/sh\nexit 0\n' > "$T/root/tools/sema-check.sh"
+R="$T/repo"
+mkdir -p "$R/native/barechat_core" "$R/scripts" "$R/tools" "$T/bin"
+cp "$SRC/scripts/ci.sh" "$R/scripts/ci.sh"
+printf '#!/bin/sh\nexit 0\n' > "$R/tools/sema-check.sh"
 cat > "$T/bin/python3" <<'S'
 #!/bin/sh
 echo "$1" >> "$CALLS"
@@ -18,9 +19,9 @@ echo "$1" >> "$CALLS"
 exit 0
 S
 for x in flutter cargo dart; do printf '#!/bin/sh\nexit 0\n' > "$T/bin/$x"; done
-chmod +x "$T/bin/"* "$T/root/tools/sema-check.sh"
+chmod +x "$T/bin/"* "$R/tools/sema-check.sh"
 run() { CALLS="$T/calls.$1"; : > "$CALLS"; export CALLS
-  (cd "$T/root" && PATH="$T/bin:$PATH" bash scripts/ci.sh ${2:-} > "$T/out.$1" 2>&1); echo $? > "$T/rc.$1"; }
+  (cd "$R" && PATH="$T/bin:$PATH" bash scripts/ci.sh ${2:-} > "$T/out.$1" 2>&1); echo $? > "$T/rc.$1"; }
 run kg --keep-going; run plain ""
 fail=""
 grep -q check_theme_contrast "$T/calls.kg" || fail="$fail kg-did-not-continue"
