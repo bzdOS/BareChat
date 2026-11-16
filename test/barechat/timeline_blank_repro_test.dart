@@ -13,6 +13,9 @@
 // 1..95 characters, which on the device laid out as bubbles of 88/92/111/92/
 // 142/92 px — none of them 120, which is the assumed-height arithmetic this
 // report was about.
+import 'dart:io';
+
+import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/matrix_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
@@ -110,6 +113,7 @@ class _OnePageBackend implements MatrixBackend {
 
 void main() {
   final backend = _OnePageBackend();
+  late Directory fallbackDir;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -118,9 +122,18 @@ void main() {
     // the real engine, never completes under the test's fake clock, and the
     // awaiting test sits until the 10-minute timeout.
     FlutterSecureStorage.setMockInitialValues(<String, String>{});
+    // The same load also reads FailedSendStore's app-directory fallback file
+    // (b88100fb). Without an override that asks the unmocked path_provider
+    // channel for a directory and never completes either.
+    fallbackDir = Directory.systemTemp.createTempSync('blank_repro_');
+    FailedSendStore.fallbackDirOverride = fallbackDir;
     BareChatBackend.injectTestBackend(backend);
   });
-  tearDown(BareChatBackend.resetBackend);
+  tearDown(() {
+    FailedSendStore.fallbackDirOverride = null;
+    fallbackDir.deleteSync(recursive: true);
+    BareChatBackend.resetBackend();
+  });
 
   /// Only the fake's unimplemented methods may throw; anything else is a real
   /// defect on the way down to the screen and must fail the test.
@@ -170,7 +183,9 @@ void main() {
     // controller privately, so this exercises the same getMessages contract the
     // screen uses, with the same injected backend.
     final ctrl = ChatController(_roomId, BareChatBackend());
-    await ctrl.loadMessages();
+    // Real file I/O (the fallback read) does not resolve in the fake-async
+    // zone, so the awaited load runs in the real one.
+    await tester.runAsync(() => ctrl.loadMessages());
     expect(ctrl.loadError, isNull);
     expect(ctrl.filteredEvents.length, 8, reason: 'controller dropped events');
     // The layer verdict, named in the log rather than only in a reason string,

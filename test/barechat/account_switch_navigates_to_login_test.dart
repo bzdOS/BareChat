@@ -11,6 +11,7 @@ import 'package:barechat/config/setting_keys.dart' as cfg;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/l10n/l10n_en.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,6 +27,10 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    // Switching to an account whose store is fresh now resolves a real
+    // at-rest key and fails when secure storage is unreachable; give the
+    // test an in-memory secure storage so the switch reaches the login check.
+    FlutterSecureStorage.setMockInitialValues(<String, String>{});
     // BCLogin reads the configured-servers setting on mount;
     // AppSettings.store is null until init() runs (same as
     // req_auth_033_registration_navigation_test's setup).
