@@ -954,20 +954,6 @@
     {
         "type": "archive",
         "archive-type": "tar-gzip",
-        "url": "https://pub.dev/api/archives/flutter_webrtc-1.6.0.tar.gz",
-        "sha256": "e997161d7da3adedd3d430691b20931b0b4d96fa48bb60938d9ba0bf6fca98be",
-        "strip-components": 0,
-        "dest": ".pub-cache/hosted/pub.dev/flutter_webrtc-1.6.0"
-    },
-    {
-        "type": "inline",
-        "contents": "e997161d7da3adedd3d430691b20931b0b4d96fa48bb60938d9ba0bf6fca98be",
-        "dest": ".pub-cache/hosted-hashes/pub.dev",
-        "dest-filename": "flutter_webrtc-1.6.0.sha256"
-    },
-    {
-        "type": "archive",
-        "archive-type": "tar-gzip",
         "url": "https://pub.dev/api/archives/gal-2.3.3.tar.gz",
         "sha256": "f71e79840fe023a21f2f949771375444b6efcd34b9e625d5f4f5504971380a77",
         "strip-components": 0,

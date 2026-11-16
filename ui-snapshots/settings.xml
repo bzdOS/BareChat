@@ -1,28 +1,28 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="settings" buildId="347bcfa5+dirty@2026-11-15T09:06:18" capturedAt="2026-11-15T12:36:18" nodeCount="22" windowW="1280.0" windowH="800.0" devicePixelRatio="1.0">
-  <node id="18" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="41" depth="2" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
-      <node id="42" depth="3" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
+<screen name="settings" buildId="8c31921a+dirty@2026-11-15T13:49:01" capturedAt="2026-11-15T13:59:51" nodeCount="22" windowW="1280.0" windowH="800.0" devicePixelRatio="1.0">
+  <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
+    <node id="15" depth="2" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
+      <node id="16" depth="3" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
     </node>
   </node>
-  <node id="225" depth="4" rect="0.0,72.0,1280.0,800.0" w="1280.0" h="728.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
-    <node id="180" depth="5" rect="16.0,88.0,1264.0,105.0" w="1248.0" h="17.0" label="Ваш публичный профиль" />
-    <node id="182" depth="5" rect="16.0,113.0,1264.0,134.0" w="1248.0" h="21.0" label="Аватар" tooltip="Ваша фотография профиля" />
-    <node id="184" depth="5" rect="16.0,138.0,1264.0,242.0" w="1248.0" h="104.0" label="Изменить свой аватар&#10;B" tooltip="Изменить свой аватар" actions="tap,focus" flags="button" />
-    <node id="186" depth="5" rect="16.0,250.0,1264.0,267.0" w="1248.0" h="17.0" label="Нажмите на аватар, чтобы изменить его — он отображается рядом с вашими сообщениями и в списках участников комнаты, максимум 96×96 пикселей." />
-    <node id="188" depth="5" rect="16.0,269.0,1264.0,286.0" w="1248.0" h="17.0" label="Информация профиля видна другим в ваших комнатах." />
-    <node id="193" depth="5" rect="16.0,350.0,1264.0,398.0" w="1248.0" h="48.0" label="Скопировать ID пользователя: @bc_lnx_snap_11150451:localhost" tooltip="Скопировать ID пользователя" actions="tap,focus" flags="button" />
-    <node id="198" depth="5" rect="16.0,522.0,1264.0,543.0" w="1248.0" h="21.0" label="Отображаемое имя — это то, что видят другие." />
-    <node id="199" depth="5" rect="16.0,543.0,1264.0,591.0" w="1248.0" h="48.0" label="Отображаемое имя" value="bc_lnx_snap_11150451" actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField" />
-    <node id="201" depth="5" rect="16.0,593.0,1264.0,610.0" w="1248.0" h="17.0" label="Ваше отображаемое имя показывается участникам комнаты рядом с вашими сообщениями." />
-    <node id="202" depth="5" rect="16.0,610.0,1264.0,627.0" w="1248.0" h="17.0" label="20/100" />
-    <node id="207" depth="5" rect="16.0,707.0,1264.0,728.0" w="1248.0" h="21.0" label="Произвольные поля профиля" tooltip="Дополнительные поля вашего профиля (MSC4133), видимые всем, кто вас ищет" />
+  <node id="173" depth="4" rect="0.0,72.0,1280.0,800.0" w="1280.0" h="728.0" unlabeledActionable="true" actions="scrollUp,scrollToOffset">
+    <node id="128" depth="5" rect="16.0,88.0,1264.0,105.0" w="1248.0" h="17.0" label="Ваш публичный профиль" />
+    <node id="130" depth="5" rect="16.0,113.0,1264.0,134.0" w="1248.0" h="21.0" label="Аватар" tooltip="Ваша фотография профиля" />
+    <node id="132" depth="5" rect="16.0,138.0,1264.0,242.0" w="1248.0" h="104.0" label="Изменить свой аватар&#10;B" tooltip="Изменить свой аватар" actions="tap,focus" flags="button" />
+    <node id="134" depth="5" rect="16.0,250.0,1264.0,267.0" w="1248.0" h="17.0" label="Нажмите на аватар, чтобы изменить его — он отображается рядом с вашими сообщениями и в списках участников комнаты, максимум 96×96 пикселей." />
+    <node id="136" depth="5" rect="16.0,269.0,1264.0,286.0" w="1248.0" h="17.0" label="Информация профиля видна другим в ваших комнатах." />
+    <node id="141" depth="5" rect="16.0,350.0,1264.0,398.0" w="1248.0" h="48.0" label="Скопировать ID пользователя: @bc_lnx_snap_11150451:localhost" tooltip="Скопировать ID пользователя" actions="tap,focus" flags="button" />
+    <node id="146" depth="5" rect="16.0,522.0,1264.0,543.0" w="1248.0" h="21.0" label="Отображаемое имя — это то, что видят другие." />
+    <node id="147" depth="5" rect="16.0,543.0,1264.0,591.0" w="1248.0" h="48.0" label="Отображаемое имя" value="bc_lnx_snap_11150451" actions="tap,didGainAccessibilityFocus,didLoseAccessibilityFocus,focus" flags="textField" />
+    <node id="149" depth="5" rect="16.0,593.0,1264.0,610.0" w="1248.0" h="17.0" label="Ваше отображаемое имя показывается участникам комнаты рядом с вашими сообщениями." />
+    <node id="150" depth="5" rect="16.0,610.0,1264.0,627.0" w="1248.0" h="17.0" label="20/100" />
+    <node id="155" depth="5" rect="16.0,707.0,1264.0,728.0" w="1248.0" h="21.0" label="Произвольные поля профиля" tooltip="Дополнительные поля вашего профиля (MSC4133), видимые всем, кто вас ищет" />
   </node>
-  <node id="191" depth="6" rect="16.0,294.0,171.4,342.0" w="155.4" h="48.0" label="Удалить аватар" actions="tap,focus" flags="button" />
-  <node id="196" depth="6" rect="16.0,414.0,1264.0,498.0" w="1248.0" h="84.0" label="Сессия&#10;Сервер: http://server.invalid/&#10;Статус синхронизации: готово&#10;Синхронизация происходит автоматически и поддерживает актуальность ваших комнат и чатов на всех устройствах; ошибки отображаются здесь." tooltip="Ваша текущая сессия и состояние синхронизации" />
-  <node id="205" depth="6" rect="1168.9,635.0,1264.0,683.0" w="95.1" h="48.0" label="Сохранить" actions="tap,focus" flags="button" />
-  <node id="209" depth="6" rect="16.0,728.0,265.8,776.0" w="249.8" h="48.0" label="Добавить произвольное поле" actions="tap,focus" flags="button" />
-  <node id="212" depth="6" rect="16.0,792.0,1264.0,800.0" w="1248.0" h="8.0" label="Устройства" actions="tap,focus" flags="button" />
-  <node id="227" depth="4" rect="0.0,0.0,56.0,72.0" w="56.0" h="72.0" label="Закрыть" tooltip="Закрыть" actions="tap" flags="button" />
-  <node id="229" depth="5" rect="72.0,22.0,215.9,50.0" w="143.9" h="28.0" label="Настройки" flags="header" />
+  <node id="139" depth="6" rect="16.0,294.0,171.4,342.0" w="155.4" h="48.0" label="Удалить аватар" actions="tap,focus" flags="button" />
+  <node id="144" depth="6" rect="16.0,414.0,1264.0,498.0" w="1248.0" h="84.0" label="Сессия&#10;Сервер: http://server.invalid/&#10;Статус синхронизации: подключение&#10;Синхронизация происходит автоматически и поддерживает актуальность ваших комнат и чатов на всех устройствах; ошибки отображаются здесь." tooltip="Ваша текущая сессия и состояние синхронизации" />
+  <node id="153" depth="6" rect="1168.9,635.0,1264.0,683.0" w="95.1" h="48.0" label="Сохранить" actions="tap,focus" flags="button" />
+  <node id="157" depth="6" rect="16.0,728.0,265.8,776.0" w="249.8" h="48.0" label="Добавить произвольное поле" actions="tap,focus" flags="button" />
+  <node id="160" depth="6" rect="16.0,792.0,1264.0,800.0" w="1248.0" h="8.0" label="Устройства" actions="tap,focus" flags="button" />
+  <node id="175" depth="4" rect="0.0,0.0,56.0,72.0" w="56.0" h="72.0" label="Закрыть" tooltip="Закрыть" actions="tap" flags="button" />
+  <node id="177" depth="5" rect="72.0,22.0,215.9,50.0" w="143.9" h="28.0" label="Настройки" flags="header" />
 </screen>

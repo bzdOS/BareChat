@@ -47,6 +47,19 @@ jobs:
             echo "::endgroup::"
           done
           python3 scripts/reconcile_check.py
+      # The semantic-markup gate lived only in scripts/ci.sh, a script a human
+      # starts by hand on a build machine. Nothing in this workflow ran it, so
+      # a pull request could merge a code file whose START_X anchor has no
+      # END_X, or a changed file in an adopted directory (lib/barechat/*,
+      # native/ffi-core) with no module contract -- and the standing rule of
+      # this repository is that a metric with no gate behind it is a fabricated
+      # metric. The checker's own tests run first, exactly as in ci.sh step 2b:
+      # a gate that does not know whether it works is not a gate.
+      - name: "Semantic markup (sema): anchors paired, adopted directories carry contracts"
+        run: |
+          set -euo pipefail
+          python3 scripts/test_sema_check.py
+          tools/sema-check.sh .
 
   build:
     runs-on: ubuntu-latest

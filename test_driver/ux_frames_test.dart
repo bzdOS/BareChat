@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 //
-// SPDX-License-Identifier: AGPL-0.0
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Driver for `flutter drive` on Windows.
 //

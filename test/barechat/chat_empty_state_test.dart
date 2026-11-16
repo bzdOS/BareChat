@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
-// SPDX-License-Identifier: AGPL-3.0-or-Later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Empty chat list shows an empty-state hint and a create button.
 import 'package:barechat/barechat/app/app_state.dart';

@@ -218,5 +218,36 @@ class ChangedTest(unittest.TestCase):
         self.assertEqual(self.changed()[0], 1)
 
 
+class NaiveScanTest(unittest.TestCase):
+    # purpose: Mimic a regex-per-line anchor scan (as other checkers do) and
+    #   return its complaints about one text.
+    # input: text: str.
+    # output: list[str].
+    # sideEffects: none.
+    @staticmethod
+    def naive(text):
+        import re
+        starts, ends, bad = {}, {}, []
+        for line in text.splitlines():
+            m = re.search(S + r"([A-Za-z0-9_]+)", line)
+            if m:
+                starts[m.group(1)] = starts.get(m.group(1), 0) + 1
+            m = re.search(E + r"([A-Za-z0-9_]+)", line)
+            if m:
+                ends[m.group(1)] = ends.get(m.group(1), 0) + 1
+        for n, c in starts.items():
+            if c > 1 or ends.get(n, 0) != c:
+                bad.append(n)
+        return bad
+
+    def test_scan_catches_unpaired_text(self):
+        self.assertEqual(self.naive("x = 'A_" + S + "RE'\n"), ["RE"])
+        self.assertEqual(self.naive(good_header()), [])
+
+    def test_checker_source_has_no_naive_unpaired_anchor(self):
+        with open(os.path.join(ROOT, "tools", "sema_check.py")) as fh:
+            self.assertEqual(self.naive(fh.read()), [])
+
+
 if __name__ == "__main__":
     unittest.main()

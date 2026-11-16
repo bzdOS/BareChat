@@ -1066,40 +1066,47 @@ class BCChatListController extends BCChatListState
   /// again" choice (#2320/#2374) — shown once when no UnifiedPush
   /// distributor could be found on this device.
   void _showPushUnavailableDialog() {
+    // START_PUSH_UNAVAILABLE_ONCE
+    // purpose: Show the push-unavailable dialog once per install and persist
+    //   dismissal so later cold starts do not repeat it.
+    // contract: Mark dismissed before showing so repeated callback/cold-start
+    //   invocations cannot stack dialogs while this one is visible.
+    // invariant: Once invoked, the dialog is not shown again on later starts
+    //   (persisted by AppState) unless the flag is cleared.
+    // nonGoals: This does not request notification permission; it only reports
+    //   that UnifiedPush is unavailable on the device.
+    // errors: No throw; if not mounted the dialog is skipped but the flag is
+    //   still persisted so the prompt is not repeated.
     if (_app.pushUnavailableDialogDismissed) return;
+    _app.setPushUnavailableDialogDismissed(true);
     if (!mounted) return;
-    var dontShowAgain = false;
+    showPushUnavailableDialog(context);
+    // END_PUSH_UNAVAILABLE_ONCE
+  }
+
+  /// purpose: Present the push-unavailable dialog UI (the flag/dismissal
+  ///   decision is handled by [_showPushUnavailableDialog]).
+  /// contract: Caller must ensure the context is mounted.
+  /// errors: None; dialog can be dismissed by the user.
+  @visibleForTesting
+  static void showPushUnavailableDialog(BuildContext context) {
+    // START_PUSH_UNAVAILABLE_DIALOG_UI
+    // purpose: Render the one-time push-unavailable explanation dialog.
+    // invariant: UI only; persistence of "shown once" lives in AppState.
     showDialog<void>(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => AlertDialog(
-          title: Text(L10n.of(context).pushNotificationsNotAvailable),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(L10n.of(context).chatListPushUnavailableBody),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: dontShowAgain,
-                title: Text(L10n.of(context).doNotShowAgain),
-                onChanged: (v) =>
-                    setDialogState(() => dontShowAgain = v ?? false),
-              ),
-            ],
+      builder: (dialogCtx) => AlertDialog(
+        title: Text(L10n.of(context).pushNotificationsNotAvailable),
+        content: Text(L10n.of(context).chatListPushUnavailableBody),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(L10n.of(context).ok),
           ),
-          actions: [
-            FilledButton(
-              onPressed: () {
-                if (dontShowAgain) _app.setPushUnavailableDialogDismissed(true);
-                Navigator.pop(dialogCtx);
-              },
-              child: Text(L10n.of(context).ok),
-            ),
-          ],
-        ),
+        ],
       ),
     );
+    // END_PUSH_UNAVAILABLE_DIALOG_UI
   }
 
   @override

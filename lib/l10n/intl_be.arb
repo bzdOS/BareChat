@@ -3929,6 +3929,7 @@
     "roomSettingsNotificationsMuted": "Апавяшчэнні адключаны",
     "roomSettingsNotifyOnlyWhenMentioned": "Апавяшчаць толькі калі вас @узгадваюць",
     "roomSettingsOnlyVerifiedDevicesCanRead": "Паведамленні могуць чытаць толькі правераныя прылады.",
+    "roomSettingsServerSeesReactionsAndLinks": "Рэакцыі і сувязі адказаў/правак бачныя серверу нават у зашыфраваных пакоях — шыфруецца толькі тэкст паведамленняў і файлы.",
     "roomSettingsOrganizeIntoSpace": "Арганізуйце гэты пакой у адну з вашых прастораў",
     "roomSettingsOverridesAppWideDefault": "Перавызначае агульны стандарт праграмы для гэтага пакоя",
     "roomSettingsPendingInvitesCount": "{count, plural, =1{1 запрашэнне чакае} other{{count} запрашэнняў чакае}}",

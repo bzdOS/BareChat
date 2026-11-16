@@ -115,6 +115,16 @@ through `matrix-sdk-crypto`, and is enabled by default for private chats.
 Cross-signing, emoji (SAS) device verification, and encrypted key backup are
 supported.
 
+In an end-to-end encrypted room, message text, edits, replies, and file
+contents are encrypted — the server cannot read them. The server still sees
+structural metadata: who sent an event, when, and in which room. Because
+`matrix-sdk` 0.18 leaves `m.reaction` events and every `m.relates_to` link
+outside the encrypted payload (see
+`native/vendor/matrix-sdk-0.18.0/src/room/futures.rs`), the server also sees
+every reaction in full and the linkage that says which message a reply, an
+edit, or a reaction targets. The text of the reply/edit itself stays
+encrypted, but its existence and target do not.
+
 ## <a id="app-permissions" href="#app-permissions">#</a> App permissions
 
 These are the Android permissions; iOS names differ where an iOS build exists.

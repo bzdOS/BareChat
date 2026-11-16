@@ -42,6 +42,90 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "Microsoft Corporation"
 SPDX-License-Identifier = "MIT"
 
+# flutter_webrtc 1.6.0, vendored as a local fork (see its PATCH.md). The package
+# is MIT licensed; the copyright line is the one in its LICENSE file. Files
+# that carry another license in their own header are annotated separately
+# below, later entries taking precedence over this one.
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/**"
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2018 湖北捷智云技术有限公司"
+SPDX-License-Identifier = "MIT"
+
+# Files of the fork whose own header names another license (see also the
+# package's NOTICE). Each entry replaces the package-wide MIT annotation above
+# for these files only.
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/android/src/main/java/com/cloudwebrtc/webrtc/SimulcastVideoEncoderFactoryWrapper.kt"
+]
+precedence = "override"
+SPDX-FileCopyrightText = [
+    "2017 Lyo Kato <lyo.kato at gmail.com>",
+    "2017-2021 Shiguredo Inc.",
+]
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/android/src/main/java/org/webrtc/Camera1Helper.java",
+    "third_party/flutter_webrtc/android/src/main/java/org/webrtc/Camera2Helper.java"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2023-2024 LiveKit, Inc."
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/linux/flutter/**",
+    "third_party/flutter_webrtc/windows/task_runner_windows.h",
+    "third_party/flutter_webrtc/windows/task_runner_windows.cc",
+    "third_party/flutter_webrtc/common/cpp/include/task_runner.h"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "The Flutter Authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/example/elinux/runner/command_options.h",
+    "third_party/flutter_webrtc/example/elinux/runner/flutter_embedder_options.h",
+    "third_party/flutter_webrtc/example/elinux/runner/flutter_window.cc",
+    "third_party/flutter_webrtc/example/elinux/runner/flutter_window.h",
+    "third_party/flutter_webrtc/example/elinux/runner/main.cc"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2021 Sony Corporation"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/common/darwin/Classes/media_stream_interface.h",
+    "third_party/flutter_webrtc/ios/flutter_webrtc/Sources/flutter_webrtc/include/flutter_webrtc/media_stream_interface.h"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2012 The WebRTC project authors"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/third_party/svpng/**"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2017 Milo Yip"
+SPDX-License-Identifier = "BSD-3-Clause"
+
+# BareChat's own description of the fork's changes.
+[[annotations]]
+path = [
+    "third_party/flutter_webrtc/PATCH.md"
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026-Present Contributors to BareChat"
+SPDX-License-Identifier = "AGPL-3.0-or-later"
+
 [[annotations]]
 path = [
     "assets/sounds/**"

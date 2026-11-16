@@ -442,22 +442,25 @@ modules:
       # host: github.com". It skips the download entirely when the archive is
       # already at third_party/downloads/<asset>.zip, so place the upstream
       # release asset (sha256 796bd7655e6bea76f851f0420721f7f017fe35c5acbef46b
-      # 49c908a0801949af) there first. The plugin's directory is globbed so a
-      # pub upgrade of flutter_webrtc does not silently stop staging it; a
-      # version whose asset name changes will fail the plugin's own download
-      # rather than build against a stale archive.
-      # Fails loudly if the glob matched nothing: a silent skip would leave the
+      # 49c908a0801949af) there first. flutter_webrtc is a local fork
+      # (dependency_overrides path: third_party/flutter_webrtc, see its
+      # PATCH.md), so the plugin directory is that one in the source tree, no
+      # longer a pub-cache package; a pub-cache copy of the same name, if one
+      # is ever present again, is staged too. A version whose asset name
+      # changes will fail the plugin's own download rather than build against
+      # a stale archive.
+      # Fails loudly if no directory matched: a silent skip would leave the
       # plugin to download at configure time and report it as a network error
       # rather than as the staging mistake it is.
       - >-
-        staged=0; for d in .pub-cache/hosted/pub.dev/flutter_webrtc-*/third_party; do
+        staged=0; for d in third_party/flutter_webrtc/third_party .pub-cache/hosted/pub.dev/flutter_webrtc-*/third_party; do
         [ -d "$d" ] || continue;
         mkdir -p "$d/downloads" &&
         cp flatpak/vendor/libwebrtc-linux-x64-release.zip "$d/downloads/" && staged=1;
         done;
         [ "$staged" = 1 ] || { echo "libwebrtc: no plugin third_party/ dir matched, prebuilt not staged" >&2; exit 1; }
       - >-
-        ls -l .pub-cache/hosted/pub.dev/flutter_webrtc-*/third_party/downloads/ || true
+        ls -l third_party/flutter_webrtc/third_party/downloads/ .pub-cache/hosted/pub.dev/flutter_webrtc-*/third_party/downloads/ || true
       - flutter build linux --release --no-pub
       # `flutter build linux` names the per-arch output dir after the *target*
       # arch (x64 or arm64), not always the host's `uname -m` spelling — glob

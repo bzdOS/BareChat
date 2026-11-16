@@ -2,6 +2,14 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_CHAT_VIEW
+/// purpose: The chat screen widget: timeline, composer, header and dialogs.
+///
+/// Owns the TextEditingControllers and ScrollController and renders the state
+/// held by ChatController; data mutation and backend calls live in the
+/// controller. Failures the controller reports without a bubble (a failed edit
+/// or reply) are shown here as a snackbar.
+// END_CHAT_VIEW
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -4097,6 +4105,14 @@ class BCChatViewController extends BCChatViewState
     if (_history.length > 100) _history.removeAt(0);
     _historyIndex = _history.length;
     await _ctrl.sendText(text);
+    final sendError = _ctrl.composerSendError;
+    if (sendError != null) {
+      _ctrl.composerSendError = null;
+      if (mounted) {
+        showError(sendError, label: L10n.of(context).chatViewNotSentTapToRetry);
+      }
+      return;
+    }
     // REQ-CHAT-045 (#2945): an `@token` that looked like a mention attempt
     // but matched no room member is otherwise silently dropped from
     // `m.mentions` with no feedback at all — report it instead, once the

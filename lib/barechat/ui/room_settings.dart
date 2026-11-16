@@ -2,6 +2,10 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_ROOM_SETTINGS
+// purpose: Room settings screen — name/topic/avatar/members/encryption/permissions.
+// END_ROOM_SETTINGS
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -1709,6 +1713,17 @@ class BCRoomSettingsState extends State<BCRoomSettings>
                     padding: const EdgeInsets.only(left: 4, bottom: 4),
                     child: Text(
                       l10n.roomSettingsOnlyVerifiedDevicesCanRead,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                if (_isEncrypted)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: Text(
+                      l10n.roomSettingsServerSeesReactionsAndLinks,
                       style: TextStyle(
                         fontSize: 12,
                         color: theme.colorScheme.onSurfaceVariant,

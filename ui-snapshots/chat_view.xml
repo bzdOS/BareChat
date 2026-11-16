@@ -1,24 +1,24 @@
 <?xml version='1.0' encoding='utf-8'?>
-<screen name="chat_view" buildId="347bcfa5+dirty@2026-11-15T09:06:18" capturedAt="2026-11-15T12:35:25" nodeCount="18" windowW="1280.0" windowH="800.0" devicePixelRatio="1.0">
-  <node id="18" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
-    <node id="41" depth="2" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
-      <node id="42" depth="3" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
+<screen name="chat_view" buildId="8c31921a+dirty@2026-11-15T13:49:01" capturedAt="2026-11-15T13:59:07" nodeCount="18" windowW="1280.0" windowH="800.0" devicePixelRatio="1.0">
+  <node id="7" depth="1" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" tooltip="Open testing tools" tooltipOnly="true" actions="scrollLeft,scrollRight,scrollUp,scrollDown">
+    <node id="15" depth="2" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button">
+      <node id="16" depth="3" rect="1222.0,742.0,1270.0,790.0" w="48.0" h="48.0" label="Open testing tools" actions="tap,focus" flags="button" />
     </node>
   </node>
-  <node id="107" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" unlabeledActionable="true" actions="focus">
-    <node id="108" depth="4" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" label="Сообщений пока нет — поздоровайтесь!&#10;Введите сообщение ниже · Ctrl+F для поиска&#10;Эта комната содержит 1 участник · не защищено сквозным шифрованием&#10;Или попробуйте каталог комнат" tooltip="Введите сообщение" actions="tap,scrollLeft,scrollRight,focus" flags="button" />
+  <node id="55" depth="3" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" unlabeledActionable="true" actions="focus">
+    <node id="73" depth="4" rect="0.0,0.0,1280.0,800.0" w="1280.0" h="800.0" label="Сообщений пока нет — поздоровайтесь!&#10;Введите сообщение ниже · Ctrl+F для поиска&#10;Эта комната содержит 1 участник · не защищено сквозным шифрованием&#10;Или попробуйте каталог комнат&#10;Синхронизировано только что" tooltip="Введите сообщение" actions="tap,scrollLeft,scrollRight,focus" flags="button" />
   </node>
-  <node id="110" depth="6" rect="248.0,80.0,1032.0,152.0" w="784.0" h="72.0" label="Эта комната не защищена сквозным шифрованием&#10;Понятно" tooltip="Эта комната не защищена сквозным шифрованием" actions="tap" flags="button" />
-  <node id="112" depth="6" rect="258.0,744.0,306.0,792.0" w="48.0" h="48.0" label="Эмодзи и стикеры" tooltip="Эмодзи и стикеры" actions="tap" flags="button" />
-  <node id="113" depth="6" rect="310.0,744.0,358.0,792.0" w="48.0" h="48.0" label="Прикрепить файл" tooltip="Прикрепить файл" actions="tap" flags="button" />
-  <node id="114" depth="6" rect="358.0,744.0,406.0,792.0" w="48.0" h="48.0" label="Форматирование" tooltip="Форматирование" actions="tap" flags="button" />
-  <node id="115" depth="6" rect="406.0,744.0,970.0,792.0" w="564.0" h="48.0" label="Сообщение...&#10;Сообщение..." actions="tap,setSelection,didGainAccessibilityFocus,didLoseAccessibilityFocus,setText,focus" flags="textField,multiline" />
-  <node id="116" depth="6" rect="974.0,744.0,1022.0,792.0" w="48.0" h="48.0" label="Записать голосовое сообщение" tooltip="Записать голосовое сообщение" actions="tap" flags="button" />
-  <node id="118" depth="6" rect="0.0,12.0,48.0,60.0" w="48.0" h="48.0" label="Назад к комнатам" tooltip="Назад к комнатам" actions="tap" flags="button" />
-  <node id="119" depth="6" rect="48.0,12.0,96.0,60.0" w="48.0" h="48.0" label="Аватар комнаты — открыть настройки комнаты" tooltip="Открыть настройки комнаты" actions="tap,focus" flags="button" />
-  <node id="120" depth="6" rect="96.0,12.0,156.0,60.0" w="60.0" h="48.0" label="Настройки комнаты: lnx-empty&#10;lnx-empty" actions="tap,focus" flags="button" />
-  <node id="122" depth="7" rect="172.0,29.0,286.8,43.0" w="114.8" h="14.0" label="· 0 сообщ. · 1 участник" tooltip="Заголовок комнаты — нажмите для меню" flags="header" />
-  <node id="123" depth="6" rect="1120.0,12.0,1168.0,60.0" w="48.0" h="48.0" label="Поиск сообщений" tooltip="Поиск (Ctrl+F)" actions="tap" flags="button" />
-  <node id="124" depth="6" rect="1168.0,12.0,1216.0,60.0" w="48.0" h="48.0" label="Выбрать сообщения" tooltip="Выбрать сообщения" actions="tap" flags="button" />
-  <node id="125" depth="6" rect="1216.0,12.0,1264.0,60.0" w="48.0" h="48.0" label="Параметры комнаты" tooltip="Параметры комнаты" actions="tap" flags="button" />
+  <node id="57" depth="6" rect="248.0,80.0,1032.0,152.0" w="784.0" h="72.0" label="Эта комната не защищена сквозным шифрованием&#10;Понятно" tooltip="Эта комната не защищена сквозным шифрованием" actions="tap" flags="button" />
+  <node id="59" depth="6" rect="258.0,744.0,306.0,792.0" w="48.0" h="48.0" label="Эмодзи и стикеры" tooltip="Эмодзи и стикеры" actions="tap" flags="button" />
+  <node id="60" depth="6" rect="310.0,744.0,358.0,792.0" w="48.0" h="48.0" label="Прикрепить файл" tooltip="Прикрепить файл" actions="tap" flags="button" />
+  <node id="61" depth="6" rect="358.0,744.0,406.0,792.0" w="48.0" h="48.0" label="Форматирование" tooltip="Форматирование" actions="tap" flags="button" />
+  <node id="62" depth="6" rect="406.0,744.0,970.0,792.0" w="564.0" h="48.0" label="Сообщение...&#10;Сообщение..." actions="tap,setSelection,didGainAccessibilityFocus,didLoseAccessibilityFocus,setText,focus" flags="textField,multiline" />
+  <node id="63" depth="6" rect="974.0,744.0,1022.0,792.0" w="48.0" h="48.0" label="Записать голосовое сообщение" tooltip="Записать голосовое сообщение" actions="tap" flags="button" />
+  <node id="65" depth="6" rect="0.0,12.0,48.0,60.0" w="48.0" h="48.0" label="Назад к комнатам" tooltip="Назад к комнатам" actions="tap" flags="button" />
+  <node id="66" depth="6" rect="48.0,12.0,96.0,60.0" w="48.0" h="48.0" label="Аватар комнаты — открыть настройки комнаты" tooltip="Открыть настройки комнаты" actions="tap,focus" flags="button" />
+  <node id="67" depth="6" rect="96.0,12.0,156.0,60.0" w="60.0" h="48.0" label="Настройки комнаты: lnx-empty&#10;lnx-empty" actions="tap,focus" flags="button" />
+  <node id="69" depth="7" rect="172.0,29.0,286.8,43.0" w="114.8" h="14.0" label="· 0 сообщ. · 1 участник" tooltip="Заголовок комнаты — нажмите для меню" flags="header" />
+  <node id="70" depth="6" rect="1120.0,12.0,1168.0,60.0" w="48.0" h="48.0" label="Поиск сообщений" tooltip="Поиск (Ctrl+F)" actions="tap" flags="button" />
+  <node id="71" depth="6" rect="1168.0,12.0,1216.0,60.0" w="48.0" h="48.0" label="Выбрать сообщения" tooltip="Выбрать сообщения" actions="tap" flags="button" />
+  <node id="72" depth="6" rect="1216.0,12.0,1264.0,60.0" w="48.0" h="48.0" label="Параметры комнаты" tooltip="Параметры комнаты" actions="tap" flags="button" />
 </screen>

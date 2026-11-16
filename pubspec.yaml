@@ -302,3 +302,9 @@ dependency_overrides:
   # github.com/masicai/flutter_onnxruntime's issues, so none is linked).
   flutter_onnxruntime:
     path: third_party/flutter_onnxruntime
+  # Windows close crash: local fork of flutter_webrtc 1.6.0 with one targeted
+  # patch in the C++ code that runs when the window closes (see
+  # third_party/flutter_webrtc/PATCH.md for the crash, the evidence, the
+  # exact change and the condition for removing this override).
+  flutter_webrtc:
+    path: third_party/flutter_webrtc

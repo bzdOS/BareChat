@@ -264,3 +264,7 @@ tools/win-qga.sh
 
 # Marker that makes a checkout the platform build tree (scripts/build_guard.sh)
 .barechat-build-tree
+
+# Windows libwebrtc prebuilt fetched at configure time by the fork
+/third_party/flutter_webrtc/third_party/downloads/
+/third_party/flutter_webrtc/third_party/libwebrtc/

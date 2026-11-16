@@ -38,6 +38,10 @@ echo "==> 2b/32 semantic markup (sema): every START_X has its END_X in the same 
 python3 scripts/test_sema_check.py
 tools/sema-check.sh .
 
+echo "==> 2c/32 every license-identifier tag names a file in LICENSES/ (fast stand-in for reuse lint; its own tests run first)"
+python3 scripts/test_check_spdx_ids.py
+python3 scripts/check_spdx_ids.py
+
 echo "==> 3/32 WCAG AA contrast of the theme role pairs the app actually paints (a color pair nothing renders is not a finding: this checker's first version modelled an unused theme helper and reported dark-mode bubble text at 1.41:1, which was false -- see its docstring)"
 python3 scripts/check_theme_contrast.py
 

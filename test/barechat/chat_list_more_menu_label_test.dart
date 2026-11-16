@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
-// SPDX-License-Identifier: AGPL-3.0-or-Later
+// SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // The chat list's overflow menu must not be labeled "Room options" (it opens
 // global navigation/create actions, not room settings).
