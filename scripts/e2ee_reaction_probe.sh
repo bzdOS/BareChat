@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# START_E2EE_REACTION_PROBE
+# purpose: Run the two-process encrypted-reaction probe: sender and receiver
+#   are separate OS processes against a real test homeserver.
+# input: env STAND_HOMESERVER (base URL of the test homeserver)
+# output: bob's VERDICT block; exit 0 only when bob's assertions held.
+# sideEffects: registers two throwaway accounts; uses a random one-run password
+#   that is never printed or stored.
+# END_E2EE_REACTION_PROBE
+set -euo pipefail
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY
+: "${STAND_HOMESERVER:?STAND_HOMESERVER is not set}"
+cd "$(dirname "$0")/../native/barechat_core"
+export RACEFIX_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')Aa1!"
+suffix="$(date +%s | tail -c 7)$$"
+hand="$(mktemp)"
+cargo build --examples -q
+bin=target/debug/examples
+"$bin/racefix_reaction_alice" "$suffix" "$hand" &
+apid=$!
+rc=0
+"$bin/racefix_reaction_bob" "$suffix" "$hand" || rc=$?
+wait "$apid" || { echo "alice process failed" >&2; rc=1; }
+rm -f "$hand"
+exit "$rc"
