@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
 # SPDX-License-Identifier: AGPL-3.0-or-later
+# START_STAND_ACCOUNTS
+# purpose: Register and look up throwaway accounts on a test stand.
+# intent: Registration works against servers that accept dummy auth in one request and against servers that demand a User-Interactive Auth session first.
+# context: See usage below; the register step posts once, then repeats with the session on 401.
+# END_STAND_ACCOUNTS
 #
 # Register and look up throwaway test accounts on a Matrix test stand.
 #
@@ -43,14 +48,20 @@ register)
   [ "${#pw}" -ge 16 ] || die "could not generate a password"
   resp="$(mktemp)"; trap 'rm -f "$resp"' EXIT
   url="${STAND_HOMESERVER%/}/_matrix/client/v3/register"
-  # Step 1: the server answers 401 with a UIA session id (some servers insist on it).
-  curl -sS -o "$resp" -X POST -H 'Content-Type: application/json' -d '{}' "$url" || die "request failed"
-  sess="$(grep -o '"session":"[^"]*"' "$resp" | head -1 | cut -d'"' -f4 || true)"
-  auth='{"type":"m.login.dummy"}'
-  [ -z "$sess" ] || auth="$(printf '{"type":"m.login.dummy","session":"%s"}' "$sess")"
-  body="$(printf '{"auth":%s,"username":"%s","password":"%s","inhibit_login":true}' "$auth" "$user" "$pw")"
-  code="$(printf '%s' "$body" | curl -sS -o "$resp" -w '%{http_code}' \
-      -H 'Content-Type: application/json' --data-binary @- "$url")" || die "request failed"
+  # User-Interactive Auth in two steps. Step 1: the full request without auth. A
+  # server that needs UIA answers 401 (or flows + session); step 2 repeats the
+  # same request with m.login.dummy and that session. A server that accepts the
+  # first request outright is done after step 1.
+  post() { printf '%s' "$1" | curl -sS -o "$resp" -w '%{http_code}' \
+      -H 'Content-Type: application/json' --data-binary @- "$url"; }
+  fields="$(printf '"username":"%s","password":"%s","inhibit_login":true' "$user" "$pw")"
+  code="$(post "{$fields}")" || die "request failed"
+  if [ "$code" = 401 ] || { [ "$code" != 200 ] && grep -q '"flows"' "$resp" && grep -q '"session"' "$resp"; }; then
+    sess="$(grep -o '"session" *: *"[^"]*"' "$resp" | head -1 | cut -d'"' -f4 || true)"
+    auth='{"type":"m.login.dummy"}'
+    [ -z "$sess" ] || auth="$(printf '{"type":"m.login.dummy","session":"%s"}' "$sess")"
+    code="$(post "{\"auth\":$auth,$fields}")" || die "request failed"
+  fi
   if [ "$code" != 200 ]; then
     die "register $user: HTTP $code $(grep -o '"errcode":"[A-Z_]*"' "$resp" | head -1)"
   fi
