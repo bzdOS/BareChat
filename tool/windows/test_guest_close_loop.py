@@ -61,7 +61,7 @@ class FakeGuest:
             return 0, "CLOCK=2026-11-16 10:00:00\nVER=" + FAKE_VER + "\n"
         if "NOEXE" in script:
             return 0, ""
-        if "schtasks /Create" in script:
+        if "Invoke-Sch /Create" in script:
             self.launches += 1
             self.running = self.hang
             return 0, ""
