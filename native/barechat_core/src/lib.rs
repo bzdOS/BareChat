@@ -5171,6 +5171,29 @@ pub extern "C" fn barechat_send_call_event(
     }
 }
 
+// START_SEND_REACTION_TO_ROOM
+/// purpose: Send one reaction annotation into a room through the same path
+///   both reaction FFI entry points use, so an encrypted room gets an
+///   encrypted reaction and the two-process probes exercise the product path.
+/// input: room: &Room - the target room; event_id: OwnedEventId - the event
+///   being annotated; key: String - the reaction key (an emoji).
+/// output: Result<OwnedEventId, String> - the reaction event's id.
+/// sideEffects: may refresh the room members' device lists, then sends one event.
+// END_SEND_REACTION_TO_ROOM
+pub async fn send_reaction_to_room(
+    room: &Room,
+    event_id: ruma::OwnedEventId,
+    key: String,
+) -> Result<ruma::OwnedEventId, String> {
+    // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
+    ensure_recipient_devices_fresh(room).await;
+    let annotation = Annotation::new(event_id, key);
+    room.send(ReactionEventContent::new(annotation))
+        .await
+        .map(|r| r.response.event_id)
+        .map_err(|e| e.to_string())
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn barechat_send_reaction(
     handle: *mut BareChatClient,
@@ -5186,12 +5209,7 @@ pub extern "C" fn barechat_send_reaction(
     let room = match room_or_int(bc, rid) { Ok(r) => r, Err(e) => return e };
     let event_id = match EventId::parse(eid) { Ok(id) => id, Err(_) => return -1 };
 
-    let annotation = Annotation::new(event_id, react);
-    let res = bc.rt.block_on(async {
-        // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-        ensure_recipient_devices_fresh(&room).await;
-        room.send(ReactionEventContent::new(annotation)).await
-    });
+    let res = bc.rt.block_on(send_reaction_to_room(&room, event_id, react));
     if let Err(e) = res { set_err(bc, e); -1 } else { 0 }
 }
 
@@ -5219,11 +5237,8 @@ pub extern "C" fn barechat_send_reaction_start(
     let event_id = match EventId::parse(eid) {
         Ok(id) => id, Err(_) => return start_failed_job(bc, &op_name, failed),
     };
-    let annotation = Annotation::new(event_id, react);
     spawn_async_job(bc, &op_name, async move {
-        // REQ-E2EE-016: same zero-recipient-device race as ordinary messages.
-        ensure_recipient_devices_fresh(&room).await;
-        match room.send(ReactionEventContent::new(annotation)).await {
+        match send_reaction_to_room(&room, event_id, react).await {
             Ok(_) => Ok("{\"ok\":true}".to_string()),
             Err(_) => Err(failed),
         }
