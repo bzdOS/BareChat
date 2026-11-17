@@ -12,7 +12,8 @@
 #   verdict (only its length); `text-file` types a guest file and deletes it,
 #   so a password does not travel on a command line or into a log.
 # input:
-#   click X Y | type TEXT | key NAME | text-file GUEST_PATH
+#   click [--right] X Y | scroll [--up] X Y N | type TEXT|--stdin | key NAME | text-file GUEST_PATH |
+#   screenshot PNG_PATH | close PROCESS_NAME
 #   --run-as or BC_GUEST_RUN_AS: DOMAIN\user logged on in session 1
 #   BC_GUEST_DOMAIN: env, required
 # output:
@@ -25,7 +26,14 @@
 # END_GUEST_INPUT_MODULE
 """Real input into the guest's session 1.
 
-  guest_input.py click X Y        left click at screen pixel X,Y
+  guest_input.py click [--right] X Y
+                                  click at screen pixel X,Y (left, or right)
+  guest_input.py scroll [--up] X Y NOTCHES
+                                  mouse wheel at X,Y (down by default)
+  guest_input.py type --stdin     the text comes from stdin, not argv
+  guest_input.py screenshot PATH  host-side frame of the guest screen, PNG
+  guest_input.py close NAME       close the running app by process name
+                                  (WM_CLOSE in session 1, no kill)
   guest_input.py type TEXT        Unicode text (KEYEVENTF_UNICODE)
   guest_input.py key NAME         Enter, Tab, Escape, Backspace, Delete,
                                   arrows, Home/End/PageUp/PageDown, F1..F12,
@@ -35,6 +43,7 @@
 import argparse
 import base64
 import os
+import subprocess
 import sys
 import time
 
@@ -42,7 +51,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
 
 NAME = "guest_input"
-TASK = "bc-guest-input"
+TASK = "bc-guest-input"   # per run: TASK-<host pid>, see task_name()
 
 MODS = {"ctrl": 0x11, "control": 0x11, "alt": 0x12, "shift": 0x10,
         "win": 0x5B}
@@ -93,13 +102,30 @@ public class Inp {
     return m;
   }
   // 0x8000 absolute, 0x01 move, 0x02 left down, 0x04 left up
-  public static uint Click(int x, int y) {
+  // right button: 0x08 down, 0x10 up
+  public static uint Click(int x, int y, bool right) {
+    uint dn = right ? (uint)0x08 : (uint)0x02, up = right ? (uint)0x10 : (uint)0x04;
     SetCursorPos(x, y);
     System.Threading.Thread.Sleep(150);
-    uint n = SendInput(1, new INPUT[] { Mouse(x, y, 0x8000 | 0x01 | 0x02) }, Size());
+    uint n = SendInput(1, new INPUT[] { Mouse(x, y, 0x8000 | 0x01 | dn) }, Size());
     System.Threading.Thread.Sleep(60);
-    n += SendInput(1, new INPUT[] { Mouse(x, y, 0x8000 | 0x01 | 0x04) }, Size());
+    n += SendInput(1, new INPUT[] { Mouse(x, y, 0x8000 | 0x01 | up) }, Size());
     Expected = 2;
+    return n;
+  }
+  // wheel: 0x0800; one notch is 120, negative scrolls down
+  public static uint Scroll(int x, int y, int notches) {
+    SetCursorPos(x, y);
+    System.Threading.Thread.Sleep(150);
+    uint n = 0;
+    int step = notches < 0 ? -120 : 120;
+    for (int i = 0; i < Math.Abs(notches); i++) {
+      var m = Mouse(x, y, 0x8000 | 0x01 | 0x0800);
+      m.u.mi.mouseData = unchecked((uint)step);
+      n += SendInput(1, new INPUT[] { m }, Size());
+      System.Threading.Thread.Sleep(40);
+    }
+    Expected = (uint)Math.Abs(notches);
     return n;
   }
   static INPUT Key(ushort vk, ushort scan, uint flags) {
@@ -146,7 +172,23 @@ Rep 'END'
 
 BODY_CLICK = r"""  $x = @X@
   $y = @Y@
-  $sent = [Inp]::Click($x, $y)"""
+  $right = @RIGHT@
+  $sent = [Inp]::Click($x, $y, $right)"""
+
+BODY_CLOSE = r"""  $name = @NAME@
+  $ps = @(Get-Process -Name $name -ErrorAction SilentlyContinue)
+  [Inp]::Expected = [uint32]$ps.Count
+  $sent = 0
+  foreach ($p in $ps) { [void]$p.CloseMainWindow() }
+  foreach ($try in 1..30) {
+    $left = @(Get-Process -Name $name -ErrorAction SilentlyContinue).Count
+    if ($left -eq 0) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  $sent = $ps.Count - $left
+  Rep ('left=' + $left)"""
+
+BODY_SCROLL = r"""  $sent = [Inp]::Scroll(@X@, @Y@, @NOTCHES@)"""
 
 BODY_KEY = r"""  $pairs = @(@KEYS@)
   $vks = @($pairs | ForEach-Object { [int]($_ -split ':')[0] })
@@ -165,7 +207,12 @@ BODY_FILE = r"""  $f = @PATH@
   $sent = [Inp]::Type($s)
   $s = $null"""
 
-FINALLY_FILE = r"""  Remove-Item -LiteralPath @PATH@ -Force -ErrorAction SilentlyContinue
+FINALLY_FILE = r"""  foreach ($try in 1..5) {
+    Remove-Item -LiteralPath @PATH@ -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath @PATH@)) { break }
+    Start-Sleep -Milliseconds 300
+  }
+  if (Test-Path -LiteralPath @PATH@) { Rep ('deleteerr=' + (Remove-Item -LiteralPath @PATH@ -Force 2>&1 | Out-String).Trim()) }
   Rep ('deleted=' + [int](-not (Test-Path -LiteralPath @PATH@)))"""
 
 PRECHECK_FILE = r"""
@@ -173,19 +220,20 @@ if (-not (Test-Path -LiteralPath @PATH@ -PathType Leaf)) { Write-Output 'NOFILE'
 """
 
 START = r"""
-$tn = 'bc-guest-input'
+$tn = '@TASK@'
+@SCHHELPER@
 New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
 $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 @GRANTFILE@
 $null = schtasks /Delete /TN $tn /F 2>&1
 $cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File @SCRIPT@'
-$r = schtasks /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU @RUNAS@ /IT /RL HIGHEST /F 2>&1 | Out-String
+$r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU @RUNAS@ /IT /RL HIGHEST /F
 Write-Output $r
-if ($LASTEXITCODE -ne 0) { exit 4 }
-$r = schtasks /Run /TN $tn 2>&1 | Out-String
+if (-not $schOk) { exit 4 }
+$r = Invoke-Sch /Run /TN $tn
 Write-Output $r
-if ($LASTEXITCODE -ne 0) { exit 5 }
+if (-not $schOk) { exit 5 }
 """
 
 
@@ -226,22 +274,50 @@ def parse_args(argv):
                          "(or BC_GUEST_RUN_AS)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("click")
+    c.add_argument("--right", action="store_true",
+                   help="press the right mouse button instead of the left")
     c.add_argument("x", type=_nonneg)
     c.add_argument("y", type=_nonneg)
+    w = sub.add_parser("scroll")
+    w.add_argument("x", type=_nonneg)
+    w.add_argument("y", type=_nonneg)
+    w.add_argument("notches", type=_nonneg, help="wheel notches")
+    w.add_argument("--up", action="store_true",
+                   help="scroll up (default: down)")
     t = sub.add_parser("type")
-    t.add_argument("text")
+    t.add_argument("text", nargs="?", default=None)
+    t.add_argument("--stdin", action="store_true",
+                   help="read the text from stdin (a password never goes "
+                        "on a command line)")
     k = sub.add_parser("key")
     k.add_argument("name")
     f = sub.add_parser("text-file")
     f.add_argument("path")
-    return ap.parse_args(argv)
+    sc = sub.add_parser("screenshot")
+    sc.add_argument("path")
+    cl = sub.add_parser("close")
+    cl.add_argument("name")
+    args = ap.parse_args(argv)
+    if args.cmd == "type":
+        if args.stdin == (args.text is not None):
+            ap.error("type takes TEXT or --stdin, not both and not neither")
+        if args.stdin:
+            args.text = sys.stdin.read().rstrip("\r\n")
+    return args
 
 
 # CONTRACT: kind + operands -> PowerShell for session 1 (text only as base64)
-def build_script(kind, x=0, y=0, keys=None, text="", path=""):
+def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
+                 name="", notches=0):
     fin = "  # nothing to clean up"
     if kind == "click":
-        body = BODY_CLICK.replace("@X@", str(x)).replace("@Y@", str(y))
+        body = (BODY_CLICK.replace("@X@", str(x)).replace("@Y@", str(y))
+                .replace("@RIGHT@", "$true" if right else "$false"))
+    elif kind == "scroll":
+        body = (BODY_SCROLL.replace("@X@", str(x)).replace("@Y@", str(y))
+                .replace("@NOTCHES@", str(notches)))
+    elif kind == "close":
+        body = BODY_CLOSE.replace("@NAME@", G.ps_quote(name))
     elif kind == "key":
         pairs = ",".join(f"'{vk}:{int(e)}'" for vk, e in keys)
         body = BODY_KEY.replace("@KEYS@", pairs)
@@ -255,6 +331,41 @@ def build_script(kind, x=0, y=0, keys=None, text="", path=""):
         raise G.GuestError(f"unknown command {kind}")
     return (SCRIPT.replace("@KIND@", G.ps_quote(kind))
             .replace("@BODY@", body).replace("@FINALLY@", fin))
+
+
+# CONTRACT: pid -> per-run scheduled task name (concurrent runs do not collide)
+def task_name(pid=None):
+    return f"{TASK}-{os.getpid() if pid is None else pid}"
+
+
+# CONTRACT: PNG bytes -> (ok, text) from the signature and size only
+def check_png(blob):
+    if blob[:8] != b"\x89PNG\r\n\x1a\n":
+        return False, "the screenshot is not a PNG"
+    if len(blob) < 1000:
+        return False, f"the screenshot is only {len(blob)} bytes"
+    return True, f"screenshot {len(blob)} bytes"
+
+
+# START_SCREENSHOT
+# purpose: Save one frame of the guest's screen as PNG on the host.
+# input: path - host file to write
+# output: (ok, one-line text); no window and no session-1 task is involved
+# sideEffects: [runs sudo virsh screenshot; writes the file; removes it when
+#   the content is not a PNG]
+# tags: [io]
+def screenshot(path):
+    out = subprocess.run(
+        ["sudo", "/usr/bin/virsh", "screenshot", G.domain(), "--file", path],
+        capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        raise G.GuestError("virsh screenshot: " + out.stderr.strip()[-200:])
+    with open(path, "rb") as fh:
+        ok, text = check_png(fh.read())
+    if not ok:
+        os.unlink(path)
+    return ok, text
+# END_SCREENSHOT
 
 
 # CONTRACT: report text -> {key: value}
@@ -274,6 +385,13 @@ def judge(kind, kv, length):
     if kv.get("session") != "1":
         return False, f"input script ran in session {kv.get('session')}, not 1"
     sent, exp = kv.get("sent"), kv.get("expected")
+    if kind == "close":
+        if exp == "0":
+            return False, "no running process with that name"
+        if kv.get("left") != "0":
+            return False, (f"{kv.get('left')} process(es) still running "
+                           "after close")
+        return True, verdict(kind, kv, length)
     if sent is None or sent != exp:
         return False, f"SendInput accepted {sent} of {exp} events"
     if kind == "text-file":
@@ -289,19 +407,92 @@ def verdict(kind, kv, length):
     if kind in ("type", "text-file"):
         extra = ", file deleted" if kind == "text-file" else ""
         return f"{kind} {length} characters, {n}{extra}"
+    if kind == "close":
+        return f"closed {kv.get('sent')} of {kv.get('expected')} process(es)"
     return f"{kind} sent, {n}"
+
+
+# START_SESSION_REPORT
+# purpose: Start the session-1 task, wait for its report, and always remove
+#   the guest script (it carries the typed text) and the scratch directory,
+#   then check that both are gone.
+# input: start_ps - PowerShell that starts the task; out, script - guest paths
+# output: report text; GuestError "cleanup <path>" when a file is still there
+# sideEffects: [guest task, guest files; deletes the task and both paths]
+# tags: [io]
+def session_report(start_ps, out, script):
+    report = ""
+    try:
+        rc, text = G.guest_ps(start_ps, timeout=120)
+        if rc != 0:
+            raise G.GuestError(f"could not start the session-1 task "
+                               f"({rc}): {text.strip()[-300:]}")
+        limit = time.time() + 90
+        while time.time() < limit:
+            time.sleep(2)
+            try:
+                report = G.guest_read(out + "\\report.txt").decode(
+                    "utf-8-sig", "replace")
+            except G.GuestError:
+                continue
+            if report.rstrip().endswith("END"):
+                break
+    finally:
+        left = scrub_guest(out, script)
+        if left:
+            raise G.GuestError("cleanup " + left)
+    return report
+# END_SESSION_REPORT
+
+
+# START_SCRUB_GUEST
+# purpose: Delete the scheduled task and the two guest paths, then look again.
+# input: out, script - guest paths
+# output: "" when both are gone, else the first path still present (or the
+#   script when the check itself failed); never the file content
+# sideEffects: [guest task and files removed]
+# tags: [io]
+def scrub_guest(out, script):
+    try:
+        rc, text = G.guest_ps(
+            f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n"
+            f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
+            f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n"
+            f"foreach ($p in {G.ps_quote(out)}, {G.ps_quote(script)}) "
+            f"{{ if (Test-Path -LiteralPath $p) {{ 'LEFT ' + $p }} }}\n"
+            "'CHECKED'\n", timeout=60)
+    except (G.GuestError, subprocess.TimeoutExpired):
+        return script
+    if "CHECKED" not in text:
+        return script
+    for line in text.splitlines():
+        if line.startswith("LEFT "):
+            return line[5:].strip()
+    return ""
+# END_SCRUB_GUEST
 
 
 def main():
     args = parse_args(sys.argv[1:])
 
     def go():
+        if args.cmd == "screenshot":
+            return screenshot(args.path)
+        if args.cmd == "close" and not (args.name and all(
+                c.isalnum() or c in "_.-" for c in args.name)):
+            raise G.GuestError("process name must be letters, digits, _ . -")
         if not args.run_as:
             raise G.GuestError("no account for session 1: pass --run-as "
                                "DOMAIN\\user or set BC_GUEST_RUN_AS")
         kw, length, grant = {}, 0, ""
         if args.cmd == "click":
-            kw = dict(x=args.x, y=args.y)
+            kw = dict(x=args.x, y=args.y, right=args.right)
+        elif args.cmd == "scroll":
+            kw = dict(x=args.x, y=args.y,
+                      notches=args.notches if args.up else -args.notches)
+        elif args.cmd == "close":
+            kw = dict(name=args.name[:-4] if args.name.lower().endswith(".exe")
+                      else args.name)
         elif args.cmd == "key":
             kw = dict(keys=parse_key(args.name))
         elif args.cmd == "type":
@@ -320,32 +511,14 @@ def main():
         G.guest_mkdirs(G.guest_tmp())
         text = build_script(args.cmd, **kw).replace("@OUT@", G.ps_quote(out))
         G.guest_write(script, b"\xef\xbb\xbf" + text.encode("utf-8"))
-        report = ""
-        try:
-            rc, text = G.guest_ps(
-                START.replace("@SCRIPT@", script)
-                .replace("@OUTQ@", G.ps_quote(out))
-                .replace("@SCRIPTQ@", G.ps_quote(script))
-                .replace("@GRANTFILE@", grant)
-                .replace("@RUNAS@", G.ps_quote(args.run_as)), timeout=120)
-            if rc != 0:
-                raise G.GuestError(f"could not start the session-1 task "
-                                   f"({rc}): {text.strip()[-300:]}")
-            limit = time.time() + 90
-            while time.time() < limit:
-                time.sleep(2)
-                try:
-                    report = G.guest_read(out + "\\report.txt").decode(
-                        "utf-8-sig", "replace")
-                except G.GuestError:
-                    continue
-                if report.rstrip().endswith("END"):
-                    break
-        finally:
-            G.guest_ps("$null = schtasks /Delete /TN bc-guest-input /F 2>&1\n"
-                       f"Remove-Item -Recurse -Force {G.ps_quote(out)}, "
-                       f"{G.ps_quote(script)} -ErrorAction SilentlyContinue\n",
-                       timeout=60)
+        report = session_report(
+            START.replace("@SCHHELPER@", G.SCHTASKS_HELPER)
+            .replace("@TASK@", task_name())
+            .replace("@SCRIPT@", script)
+            .replace("@OUTQ@", G.ps_quote(out))
+            .replace("@SCRIPTQ@", G.ps_quote(script))
+            .replace("@GRANTFILE@", grant)
+            .replace("@RUNAS@", G.ps_quote(args.run_as)), out, script)
         if "END" not in report.split():
             raise G.GuestError("session-1 script did not finish; report so "
                                "far: " + report.replace("\n", " | ")[-300:])

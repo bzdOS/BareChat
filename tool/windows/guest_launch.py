@@ -72,6 +72,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import guest_agent as G  # noqa: E402
 
 NAME = "guest_launch"
+TASK = "bc-guest-launch"
+
+
+# CONTRACT: -> per-run scheduled task name (concurrent runs do not collide)
+def task_name():
+    return f"{TASK}-{os.getpid()}"
 CLOSE_TIMEOUT = 30
 
 LAUNCH = r"""
@@ -184,7 +190,8 @@ if (-not (Test-Path -LiteralPath @EXE@ -PathType Leaf)) { Write-Output 'NOEXE' }
 """
 
 START = r"""
-$tn = 'bc-guest-launch'
+$tn = '@TASK@'
+@SCHHELPER@
 # The scratch directory is readable only by SYSTEM and Administrators, and the
 # session-1 account must read the script and write its report and frame.
 New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
@@ -192,12 +199,12 @@ $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 $null = schtasks /Delete /TN $tn /F 2>&1
 $cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File @SCRIPT@'
-$r = schtasks /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU @RUNAS@ /IT /RL HIGHEST /F 2>&1 | Out-String
+$r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU @RUNAS@ /IT /RL HIGHEST /F
 Write-Output $r
-if ($LASTEXITCODE -ne 0) { exit 4 }
-$r = schtasks /Run /TN $tn 2>&1 | Out-String
+if (-not $schOk) { exit 4 }
+$r = Invoke-Sch /Run /TN $tn
 Write-Output $r
-if ($LASTEXITCODE -ne 0) { exit 5 }
+if (-not $schOk) { exit 5 }
 """
 
 
@@ -265,7 +272,9 @@ def main():
                   .replace("@OUT@", G.ps_quote(out))
                   .replace("@CLOSE_MS@", str(CLOSE_TIMEOUT * 1000)))
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
-        rc, text = G.guest_ps(START.replace("@SCRIPT@", script)
+        rc, text = G.guest_ps(START.replace("@SCHHELPER@", G.SCHTASKS_HELPER)
+                              .replace("@TASK@", task_name())
+                              .replace("@SCRIPT@", script)
                               .replace("@OUTQ@", G.ps_quote(out))
                               .replace("@SCRIPTQ@", G.ps_quote(script))
                               .replace("@RUNAS@", G.ps_quote(args.run_as)),
@@ -288,7 +297,7 @@ def main():
                 continue
             if report.rstrip().endswith("END"):
                 break
-        G.guest_ps("$null = schtasks /Delete /TN bc-guest-launch /F 2>&1\n",
+        G.guest_ps(f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n",
                    timeout=60)
         # END_GUEST_LAUNCH_WAIT
         # START_GUEST_LAUNCH_CHECK

@@ -100,3 +100,21 @@ def test_failed_del_does_not_hide_the_result(fake, monkeypatch):
         return real(path, args, timeout)
     monkeypatch.setattr(G, "_exec", exec_)
     assert G.guest_ps("x") == (0, "hello")
+
+
+def test_mkdirs_existing_dir_after_failed_mkdir_is_success(monkeypatch):
+    """Two guest commands at once: one mkdir fails 'already exists'."""
+    calls = []
+
+    def fake_exec(path, args, timeout):
+        calls.append(args[-1])
+        return 1 if "mkdir" in args[-1] else 0   # cd /d finds the directory
+    monkeypatch.setattr(G, "_exec", fake_exec)
+    G.guest_mkdirs("C:\\x\\y")
+    assert any(c.startswith("cd /d") for c in calls)
+
+
+def test_mkdirs_really_missing_dir_still_fails(monkeypatch):
+    monkeypatch.setattr(G, "_exec", lambda path, args, timeout: 1)
+    with pytest.raises(G.GuestError, match="mkdir"):
+        G.guest_mkdirs("C:\\x\\y")

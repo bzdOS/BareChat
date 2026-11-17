@@ -215,7 +215,19 @@ def _exec(path, args, timeout):
     raise GuestError(f"guest process {pid} did not finish in {timeout}s")
 
 
-# CONTRACT: dirs -> _exec(cmd mkdir) -> GuestError on nonzero exit
+# CONTRACT: dir -> _exec(cmd cd) -> True when the directory exists in the guest
+def _guest_dir_exists(d):
+    return _exec("C:\\Windows\\System32\\cmd.exe", ["/c", f"cd /d {d}"], 60) == 0
+
+
+# START_GUEST_MKDIRS
+# purpose: Create guest directories; a directory that exists afterwards is
+#   success whatever mkdir said.
+# rationale: two guest commands at once both see the directory missing and one
+#   mkdir then fails with "already exists", although the directory is there
+#   and the action is done; a FAIL for that is false, so the outcome is
+#   judged by the directory, not by the exit code.
+# tags: [io]
 def guest_mkdirs(*dirs):
     """Create guest directories (no quotes: paths must not contain spaces)."""
     for d in dirs:
@@ -223,8 +235,26 @@ def guest_mkdirs(*dirs):
             raise GuestError(f"guest_mkdirs: unsupported path {d!r}")
         rc = _exec("C:\\Windows\\System32\\cmd.exe",
                    ["/c", f"if not exist {d}\\nul mkdir {d}"], 60)
-        if rc != 0:
+        if rc != 0 and not _guest_dir_exists(d):
             raise GuestError(f"mkdir {d} failed with code {rc}")
+# END_GUEST_MKDIRS
+
+
+# Retrying wrapper for schtasks inside guest scripts: a concurrent task
+# create/run can fail once although the next call succeeds; SUCCESS in the
+# output counts as success whatever the exit code says.
+SCHTASKS_HELPER = r"""
+function Invoke-Sch {
+  $text = ''
+  foreach ($try in 1..3) {
+    $text = (& schtasks @args 2>&1 | Out-String)
+    if ($LASTEXITCODE -eq 0 -or $text -match 'SUCCESS') { $script:schOk = $true; return $text }
+    Start-Sleep -Seconds 2
+  }
+  $script:schOk = $false
+  return $text
+}
+"""
 
 
 _seq = [0]

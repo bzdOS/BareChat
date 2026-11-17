@@ -13,6 +13,7 @@
 # END_TEST_GUEST_INPUT_MODULE
 import base64
 import os
+import subprocess
 import sys
 
 import pytest
@@ -64,7 +65,7 @@ def test_script_click_flags():
     s = I.build_script("click", x=10, y=20)
     assert "SetProcessDPIAware" in s
     assert "$x = 10" in s and "$y = 20" in s
-    assert "Click($x, $y)" in s
+    assert "Click($x, $y, $right)" in s and "$right = $false" in s
     assert "0x8000" in s and "0x02" in s and "0x04" in s
 
 
@@ -113,3 +114,146 @@ def test_judge_wrong_session():
     ok, text = I.judge("click", {"session": "0", "sent": "2",
                                  "expected": "2"}, 0)
     assert not ok and "session" in text
+
+
+def test_right_click_parses_and_uses_right_button_flags():
+    a = I.parse_args(["click", "--right", "5", "6"])
+    assert a.right and (a.x, a.y) == (5, 6)
+    assert not I.parse_args(["click", "5", "6"]).right
+    s = I.build_script("click", x=5, y=6, right=True)
+    assert "$right = $true" in s
+    assert "0x08" in s and "0x10" in s   # right down / right up
+
+
+def test_close_script_and_verdict():
+    s = I.build_script("close", name="barechat")
+    assert "CloseMainWindow" in s and "'barechat'" in s
+    assert "Stop-Process" not in s and "taskkill" not in s.lower()
+    ok, text = I.judge("close", {"session": "1", "sent": "1", "expected": "1",
+                                 "left": "0"}, 0)
+    assert ok and "closed 1 of 1" in text
+    ok, text = I.judge("close", {"session": "1", "sent": "0", "expected": "0",
+                                 "left": "0"}, 0)
+    assert not ok and "no running process" in text
+    ok, text = I.judge("close", {"session": "1", "sent": "0", "expected": "1",
+                                 "left": "1"}, 0)
+    assert not ok and "still running" in text
+
+
+def test_close_parses():
+    assert I.parse_args(["close", "barechat.exe"]).name == "barechat.exe"
+
+
+def test_check_png():
+    assert I.check_png(b"\x89PNG\r\n\x1a\n" + b"x" * 2000)[0]
+    assert not I.check_png(b"P6 not a png" + b"x" * 2000)[0]
+    assert not I.check_png(b"\x89PNG\r\n\x1a\n")[0]
+
+
+def test_screenshot_runs_virsh_and_keeps_png(tmp_path, monkeypatch):
+    monkeypatch.setenv("BC_GUEST_DOMAIN", "dom")
+    target = tmp_path / "f.png"
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 2000)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(I.subprocess, "run", fake_run)
+    ok, text = I.screenshot(str(target))
+    assert ok and "screenshot" in text and target.exists()
+    assert seen["cmd"][2:] == ["screenshot", "dom", "--file", str(target)]
+
+
+def test_screenshot_removes_a_non_png(tmp_path, monkeypatch):
+    monkeypatch.setenv("BC_GUEST_DOMAIN", "dom")
+    target = tmp_path / "f.png"
+
+    def fake_run(cmd, **kw):
+        target.write_bytes(b"junk" * 500)
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    monkeypatch.setattr(I.subprocess, "run", fake_run)
+    ok, _ = I.screenshot(str(target))
+    assert not ok and not target.exists()
+
+
+def test_task_names_are_per_run():
+    assert I.task_name(11) != I.task_name(12)
+
+
+def test_start_script_retries_schtasks_and_accepts_success_text():
+    import guest_launch as L
+    for start, tn in ((I.START, I.TASK), (L.START, L.TASK)):
+        s = start.replace("@SCHHELPER@", I.G.SCHTASKS_HELPER)
+        assert "Invoke-Sch /Create" in s and "Invoke-Sch /Run" in s
+        assert "-match 'SUCCESS'" in s and "foreach ($try in 1..3)" in s
+        assert "$LASTEXITCODE -ne 0" not in s
+        assert "@TASK@" in s   # the name is filled per run, not fixed
+
+
+def test_type_stdin_keeps_text_off_the_command_line(monkeypatch):
+    import io
+    monkeypatch.setattr(I.sys, "stdin", io.StringIO("s3cret-pw\n"))
+    a = I.parse_args(["type", "--stdin"])
+    assert a.text == "s3cret-pw"
+    for bad in (["type"], ["type", "x", "--stdin"]):
+        with pytest.raises(SystemExit):
+            I.parse_args(bad)
+
+
+def test_text_file_delete_retries_and_reports_the_error():
+    s = I.build_script("text-file", path="C:/g/pw.txt")
+    assert "foreach ($try in 1..5)" in s and "deleteerr=" in s
+
+
+def test_scroll_wheel_down_is_negative_and_up_positive():
+    a = I.parse_args(["scroll", "10", "20", "3"])
+    assert (a.x, a.y, a.notches, a.up) == (10, 20, 3, False)
+    assert I.parse_args(["scroll", "--up", "1", "2", "3"]).up
+    s = I.build_script("scroll", x=10, y=20, notches=-3)
+    assert "Scroll(10, 20, -3)" in s and "0x0800" in s
+    assert "Scroll(10, 20, 3)" in I.build_script("scroll", x=10, y=20,
+                                                 notches=3)
+
+
+class _FakeGuest:
+    """A transport double: records the PowerShell it is given; files exist
+    until a Remove-Item script runs (unless `stuck`)."""
+
+    def __init__(self, start_rc=0, stuck=False):
+        self.start_rc, self.stuck = start_rc, stuck
+        self.present = True
+        self.removals = 0
+
+    def guest_ps(self, script, timeout=0):
+        if "Remove-Item" in script:
+            self.removals += 1
+            if not self.stuck:
+                self.present = False
+            left = "LEFT C:\\g\\input1.ps1\n" if self.present else ""
+            return 0, left + "CHECKED\n"
+        return self.start_rc, "start failed"
+
+    def guest_read(self, path):
+        raise I.G.GuestError("no report")
+
+
+def _drive(monkeypatch, fake):
+    monkeypatch.setattr(I.G, "guest_ps", fake.guest_ps)
+    monkeypatch.setattr(I.G, "guest_read", fake.guest_read)
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+    return I.session_report("start", "C:\\g\\input1", "C:\\g\\input1.ps1")
+
+
+def test_failed_step_still_deletes_and_verifies_the_guest_script(monkeypatch):
+    fake = _FakeGuest(start_rc=1)
+    with pytest.raises(I.G.GuestError, match="could not start"):
+        _drive(monkeypatch, fake)
+    assert fake.removals == 1 and not fake.present
+
+
+def test_a_file_that_stays_is_named_without_its_content(monkeypatch):
+    fake = _FakeGuest(start_rc=1, stuck=True)
+    with pytest.raises(I.G.GuestError) as err:
+        _drive(monkeypatch, fake)
+    assert str(err.value) == "cleanup C:\\g\\input1.ps1"
