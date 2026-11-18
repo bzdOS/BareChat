@@ -14,7 +14,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    SharedPreferences.setMockInitialValues({});
+    // A remembered homeserver prefills the address; the initial-focus rule
+    // then puts focus on the login field, not the address. With no remembered
+    // server the address starts empty and is focused first instead.
+    SharedPreferences.setMockInitialValues({
+      'barechat_last_homeserver': 'https://hs.example.org',
+    });
     await AppSettings.init(loadWebConfigFile: false);
   });
 

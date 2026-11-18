@@ -1895,12 +1895,14 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                       enabled: !_loading,
                       decoration: InputDecoration(
                         labelText: L10n.of(context).loginUsernameFieldLabel,
+                        // START_LOGIN_USERNAME_HINT
                         // Shown only while the field is focused and empty; kept
                         // out of the semantics label so the field stays named by
                         // its label alone.
                         hint: ExcludeSemantics(
                           child: Text(L10n.of(context).loginMatrixIdHint),
                         ),
+                        // END_LOGIN_USERNAME_HINT
                         border: const OutlineInputBorder(),
                         constraints: const BoxConstraints(minHeight: 48),
                       ),
