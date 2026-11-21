@@ -64,6 +64,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/finders.g.dart';
+
 /// Registration always succeeds instantly and cleanly (mirrors "the account
 /// is created" — the part of the requirement's goal that is NOT in
 /// question): no UIA stage, no thrown error, a real userId immediately
@@ -174,7 +176,7 @@ void main() {
       );
       await tester.pump();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Username'),
+        LoginFinders.username,
         '@newuser:example.org',
       );
       await tester.pump();
