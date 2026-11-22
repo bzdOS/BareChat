@@ -307,3 +307,49 @@ def test_all_black_frame_is_reported_not_an_exception(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "ALL BLACK" in out and "frame_black=1" in out
     assert "raised" not in out and "EXCEPTION" not in out
+
+
+def _launch_without_session_line(monkeypatch, capsys, answers):
+    sha = __import__("hashlib").sha256(b"png").hexdigest()
+    report = ("pid=12072\nalive=1\nhwnd=100\nframe_size=10x10\n"
+              "frame_black=0\nframe_sha256=" + sha + "\nEND\n")
+    calls = []
+
+    def guest_ps(script, timeout=1800):
+        if "SessionId" in script and "Get-Process -Id 12072" in script:
+            calls.append(script)
+            return answers[min(len(calls) - 1, len(answers) - 1)]
+        return 0, ""
+
+    monkeypatch.setattr(L.time, "sleep", lambda s: None)
+    monkeypatch.setattr(G, "guest_ps", guest_ps)
+    monkeypatch.setattr(G, "guest_read",
+                        lambda p: b"png" if p.endswith("frame.png") else report.encode())
+    monkeypatch.setattr(G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(G, "guest_mkdirs", lambda p: None)
+    monkeypatch.setattr(G, "guest_tmp", lambda: "C:\\t")
+    monkeypatch.setattr(sys, "argv", ["guest_launch.py", "--exe",
+                        "C:\\a\\x.exe", "--frame", "/dev/null",
+                        "--run-as", "D\\u"])
+    with pytest.raises(SystemExit) as e:
+        L.main()
+    return e.value.code, capsys.readouterr().out, calls
+
+
+def test_missing_session_line_is_read_from_guest(monkeypatch, capsys):
+    code, out, calls = _launch_without_session_line(
+        monkeypatch, capsys, [(1, ""), (0, "1\r\n")])
+    assert code == 0 and len(calls) == 2
+    assert "session None" not in out and "could not be read" not in out
+
+
+def test_unreadable_session_fails_distinctly(monkeypatch, capsys):
+    code, out, calls = _launch_without_session_line(
+        monkeypatch, capsys, [(0, "")])
+    assert code != 0 and "session of pid 12072 could not be read" in out
+    assert "not 1" not in out
+
+
+def test_session_read_as_other_than_1_fails(monkeypatch, capsys):
+    code, out, _ = _launch_without_session_line(monkeypatch, capsys, [(0, "0")])
+    assert code != 0 and "runs in session 0, not 1" in out

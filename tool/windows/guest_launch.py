@@ -424,6 +424,26 @@ def scrub_report(report):
                      if not (l.startswith("evidence:") and bad.search(l)))
 
 
+# CONTRACT: pid -> session id string read from the guest, never a guess;
+# raises GuestError "session of pid N could not be read" when no answer.
+def read_pid_session(pid, tries=3):
+    if not str(pid).isdigit():
+        raise G.GuestError(f"session of pid {pid} could not be read")
+    for i in range(tries):
+        try:
+            rc, text = G.guest_ps(
+                f"(Get-Process -Id {int(pid)} -ErrorAction Stop).SessionId\n",
+                timeout=60)
+        except G.GuestError:
+            rc, text = 1, ""
+        t = (text or "").strip()
+        if rc == 0 and t.isdigit():
+            return t
+        if i + 1 < tries:
+            time.sleep(2)
+    raise G.GuestError(f"session of pid {pid} could not be read")
+
+
 # CONTRACT: report text -> {key: value} from key=value lines
 def parse(report):
     kv = {}
@@ -544,9 +564,13 @@ def main():
             raise G.GuestError(
                 f"pid {pid} was not alive after {args.wait}s, exit code "
                 f"{kv.get('exitcode', 'unknown')}")
-        if kv.get("session") != "1":
-            raise G.GuestError(f"pid {pid} runs in session {kv.get('session')}"
-                               ", not 1")
+        sess = kv.get("session")
+        if sess is None:
+            # The report line can be lost (Rep gives up when the file is
+            # locked); read the live pid's session from the guest instead.
+            sess = read_pid_session(pid)
+        if sess != "1":
+            raise G.GuestError(f"pid {pid} runs in session {sess}, not 1")
         if kv.get("hwnd", "0") == "0":
             raise G.GuestError(f"pid {pid} alive but has no main window")
         if "frame_sha256" not in kv:
