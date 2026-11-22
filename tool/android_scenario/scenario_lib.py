@@ -32,6 +32,11 @@ def full_name(short):
     return short if short.startswith(PREFIX) else PREFIX + short
 
 
+# purpose: Drop sandbox logins (bc_<tag>_<name>) from a text; the cause text stays.
+def _no_login(text):
+    return re.sub(r"\bbc_[a-z]+_[a-z0-9]+\b ?", "", text)
+
+
 # purpose: Run the shared stand account script with this scenario's prefix.
 # input: args: list (command, suffix, optional --password).
 # output: stdout stripped; raises RuntimeError on failure (no secret in the message).
@@ -40,7 +45,7 @@ def stand(args):
     args = [a[len(PREFIX):] if i == 1 and a.startswith(PREFIX) else a for i, a in enumerate(args)]
     r = subprocess.run(["bash", STAND_SCRIPT] + args, env=e, capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
-        raise RuntimeError("stand_accounts %s: %s" % (args[0], r.stderr.strip()[:120]))
+        raise RuntimeError("stand_accounts %s: %s" % (args[0], _no_login(r.stderr.strip())[-160:]))
     return r.stdout.strip()
 
 
@@ -53,7 +58,7 @@ def ensure(suffixes):
             stand(["register", s])
             ok += 1
         except RuntimeError as ex:
-            failed.append("%s(%s)" % (s, str(ex)[:60]))
+            failed.append("%s(%s)" % (s, _no_login(str(ex)).replace("stand_accounts: ", "")[-100:]))
     return ok, failed
 
 

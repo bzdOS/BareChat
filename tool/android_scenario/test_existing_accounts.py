@@ -132,3 +132,13 @@ def test_frame_missing_control_fails_without_crash(monkeypatch):
     r = runner(StubDev([node("nothing")]), {})
     assert not r.step("frame_list_menu", r.s_frame_list_menu)
     assert not r.rows[0][1] and "no filter" in r.rows[0][3]
+
+
+def test_register_failure_carries_cause_not_login(monkeypatch, tmp_path):
+    fake = tmp_path / "fake.sh"
+    fake.write_text("echo 'stand_accounts: register bc_x_y123: HTTP 429 M_LIMIT_EXCEEDED' >&2\nexit 1\n")
+    monkeypatch.setattr(lib, "STAND_SCRIPT", str(fake))
+    ok, failed = lib.ensure(["y123"])
+    assert ok == 0 and len(failed) == 1
+    assert "429" in failed[0] and "M_LIMIT_EXCEEDED" in failed[0]
+    assert "bc_x_y123" not in failed[0]
