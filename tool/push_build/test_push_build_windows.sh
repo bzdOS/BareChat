@@ -39,7 +39,9 @@ printf '#!/bin/sh\ncat >> "%s/hub"\n' "$T" > "$T/hubcap.sh"
 printf 'echo ping >> "%s/winlog"\nif [ -f "%s/ping_fail" ]; then echo "virsh: timed out"; exit 1; fi\n' "$T" "$T" > "$T/ping.sh"
 printf 'echo retention >> "%s/winlog"\n[ ! -f "%s/prune_fail" ]\n' "$T" "$T" > "$T/ret.sh"
 printf 'echo build >> "%s/winlog"\nif [ -f "%s/build_fail" ]; then echo "FAIL guest_release: build.ps1 exited 1"; exit 1; fi\necho "OK guest_release: sha=abc zip=z sha256=00"\n' "$T" "$T" > "$T/winbuild.sh"
-printf 'echo scenario >> "%s/winlog"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" > "$T/winscn.sh"
+printf 'x\n' > "$T/stand.acc"   # stand accounts file stand-in; content is never read by the stubs
+export STAND_ACCOUNTS_FILE="$T/stand.acc"
+printf 'echo scenario >> "%s/winlog"\nprintf "%%s" "$STAND_HOMESERVER" > "%s/scn_hs"\nprintf "%%s" "$STAND_ACCOUNTS_FILE" > "%s/scn_acc"\nm="$(cat "%s/scn_mode" 2>/dev/null || echo ok)"\ncase "$m" in ok) echo "OK sign-in"; echo "SCENARIO: OK steps=7/7"; exit 0;; fail) echo "SCENARIO: FAIL step=restart app did not return"; exit 1;; rcfail) echo "SCENARIO: OK steps=7/7"; exit 3;; none) echo "crashed"; exit 1;; esac\n' "$T" "$T" "$T" "$T" > "$T/winscn.sh"
 printf 'MemAvailable: 20000000 kB\nSwapFree: 40000000 kB\n' > "$T/mem.ok"
 export PB_REQUIRED_PLATFORMS=android   # these checks look at the Windows step alone; the run status is in test_push_build_gate3.sh
 export PB_DEFAULT_TASK=tk-0001 PB_CANON="$C" PB_STATE="$S" PB_BUILD_TREE="$T/wt" PB_PIPELINE_CMD="bash $T/pipe.sh" PB_HUB_CMD="bash $T/hubcap.sh" PB_MEMINFO="$T/mem.ok"
@@ -70,6 +72,40 @@ chk "on: verdict3 row carries it" "$(sed -n 3p "$S/master/verdict3" | grep -c 's
 chk "on: android row unchanged" "$(sed -n 1p "$S/master/verdict3" | cut -d' ' -f1,2)" "ANDROID OK"
 chk "on: no linux line" "$(ls "$S"/master/linux.line 2>/dev/null | wc -l)" 0
 chk "on: hub note" "$(grep -c 'push_build windows .*: OK' "$T/hub")" 1
+chk "on: scenario got the configured stand accounts file, not a per-build one" "$(cat "$T/scn_acc")" "$T/stand.acc"
+
+# no stand accounts file: early red line with the reason, the scenario is never run
+reset; rm -f "$T/scn_acc"; newm >/dev/null; STAND_ACCOUNTS_FILE= bash "$SCRIPT"
+chk "unset accounts: step=accounts" "$(cut -d' ' -f2,3 "$S/master/windows.line")" "FAIL step=accounts"
+chk "unset accounts: reason" "$(grep -c 'stand accounts file not configured' "$S/master/windows.line")" 1
+chk "unset accounts: scenario not run" "$(winlog)" ""
+chk "unset accounts: scenario stub never saw a file" "$(ls "$T/scn_acc" 2>/dev/null | wc -l)" 0
+reset; newm >/dev/null; STAND_ACCOUNTS_FILE="$T/nonexistent.acc" bash "$SCRIPT"
+chk "unreadable accounts: step=accounts" "$(cut -d' ' -f2,3 "$S/master/windows.line")" "FAIL step=accounts"
+chk "unreadable accounts: reason" "$(grep -c 'stand accounts file not readable' "$S/master/windows.line")" 1
+chk "unreadable accounts: scenario not run" "$(winlog)" ""
+
+# homeserver the scenario types into the guest app: PB_WIN_HOMESERVER wins, loopback is refused early
+reset; rm -f "$T/scn_hs"; newm >/dev/null
+PB_HOMESERVER=http://127.0.0.1:18449 PB_WIN_HOMESERVER=http://hs.example:8008 bash "$SCRIPT"
+chk "win homeserver: PB_WIN_HOMESERVER wins" "$(cat "$T/scn_hs" 2>/dev/null)" "http://hs.example:8008"
+chk "win homeserver: line OK" "$(wline)" "WINDOWS OK step=- prune=ok"
+reset; rm -f "$T/scn_hs"; newm >/dev/null
+PB_HOMESERVER=http://hs.example:8449 bash "$SCRIPT"
+chk "win homeserver: falls back to PB_HOMESERVER" "$(cat "$T/scn_hs" 2>/dev/null)" "http://hs.example:8449"
+for lb in http://127.0.0.1:18449 http://localhost:8008 http://[::1]:8008 http://127.1.2.3/; do
+  reset; rm -f "$T/scn_hs"; newm >/dev/null
+  PB_HOMESERVER="$lb" bash "$SCRIPT"
+  chk "loopback $lb: step=homeserver" "$(cut -d' ' -f2,3 "$S/master/windows.line")" "FAIL step=homeserver"
+  chk "loopback $lb: reason" "$(grep -c 'host-loopback address, unreachable from the guest; set PB_WIN_HOMESERVER' "$S/master/windows.line")" 1
+  chk "loopback $lb: no guest stub called" "$(winlog)" ""
+done
+reset; newm >/dev/null
+PB_HOMESERVER=http://hs.example:8449 PB_WIN_HOMESERVER=http://localhost:1 bash "$SCRIPT"
+chk "loopback PB_WIN_HOMESERVER refused even with good PB_HOMESERVER" "$(cut -d' ' -f2,3 "$S/master/windows.line")" "FAIL step=homeserver"
+reset; newm >/dev/null
+PB_HOMESERVER=http://127.0.0.1:18449 PB_WIN_HOMESERVER=http://hs.example:8008 bash "$SCRIPT"
+chk "loopback PB_HOMESERVER ok when PB_WIN_HOMESERVER is set" "$(winlog)" "ping retention build scenario "
 
 # a silent guest: red line with the reason, nothing else touched
 reset; : > "$T/ping_fail"; M3="$(newm)"

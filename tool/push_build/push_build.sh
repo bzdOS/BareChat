@@ -60,6 +60,8 @@
 #     spare_node.sh push, run, pull; see linux_step). Off by default; a Linux failure never changes Android.
 #   Optional: PB_WINDOWS=1 adds a Windows line after the Linux one (guest ping, prune of the guest's own
 #     old build directories, guest_release.py; see windows_step). Off by default; never reboots the guest.
+#     PB_WIN_HOMESERVER (with PB_WINDOWS=1): homeserver URL as the guest reaches it; default PB_HOMESERVER;
+#     a loopback address fails the step (step=homeserver).
 #   Optional, after an OK verdict (each off until set; see after_ok): PB_DELETE_MERGED=1
 #     (delete the branch when its tip is in the canon master), PB_TREES_ROOT + PB_TREES_ROLES
 #     + PB_TREES_PROTECT (remove the branch's merged, clean, idle worktree), PB_BUNDLES_ROOT
@@ -526,7 +528,12 @@ linux_step() { # sha branch dir task
 # START_WINDOWS_STEP
 # purpose: After the Android verdict of a sha, build the Windows bundle of the same sha in the
 #   windows11 guest and say one Windows line.
-# intent: Off unless PB_WINDOWS=1. Order: the guest must answer guest-ping (else step=guest, with the
+# intent: Off unless PB_WINDOWS=1. First the stand accounts file (STAND_ACCOUNTS_FILE from the
+#   environment: the stand's own file holding the fixed pair; the scenario registers nothing and
+#   gets that very path) must be set and readable, else step=accounts with the reason, before any
+#   guest work. Then the homeserver the scenario types into the guest app, PB_WIN_HOMESERVER (default
+#   PB_HOMESERVER, the Android stage's address), must not be a host-loopback address (127.x, localhost,
+#   ::1: unreachable from the guest), else step=homeserver, before any guest work. Order after that: the guest must answer guest-ping (else step=guest, with the
 #   reason in the line; nothing is retried and the guest is never rebooted, reset or powered off);
 #   the guest's own old build directories are pruned by tool/windows/guest_retention.py --apply
 #   (exact paths, only C:\bc-* and Temp\bc-guest\input*, bc-gb/bc-store and the other permanent dirs
@@ -536,6 +543,7 @@ linux_step() { # sha branch dir task
 #   the line (scenario=OK steps=N/M; FAIL names its step; no SCENARIO line = step=scenario-noline). A failure never changes the Android
 #   verdict, the journal or the Linux line; the function always returns 0.
 # context: BC_GUEST_DOMAIN must be in the environment (see guest_agent.py), else step=guest.
+#   PB_WIN_HOMESERVER: homeserver URL as the guest reaches it (STAND_HOMESERVER of the Windows scenario).
 #   Test seams: PB_WIN_PING_CMD, PB_WIN_RETENTION_CMD, PB_WIN_BUILD_CMD, PB_WIN_SCENARIO_CMD (each runs in the build tree),
 #   PB_WIN_TIMEOUT (build seconds, default 6000). Logs in <branch dir>/windows/, line in windows.line.
 # END_WINDOWS_STEP
@@ -548,7 +556,15 @@ windows_step() { # sha branch dir task
   local sha="$1" dir="$3" task="$4" wd="$3/windows" shown="${5:-$3}/windows" scn sline step="" reason="" prune=ok last="" v=OK rc=0
   [ "${PB_WINDOWS:-0}" = 1 ] || return 0
   mkdir -p "$wd"
-  if ! ( cd "$WT" && win_ping ) > "$wd/ping.log" 2>&1; then
+  if [ -z "${STAND_ACCOUNTS_FILE:-}" ]; then
+    step=accounts; reason="stand accounts file not configured (STAND_ACCOUNTS_FILE is empty)"
+  elif [ ! -r "$STAND_ACCOUNTS_FILE" ]; then
+    step=accounts; reason="stand accounts file not readable (STAND_ACCOUNTS_FILE)"
+  elif win_hs="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}"; win_hs_host="${win_hs#*://}"; win_hs_host="${win_hs_host#*@}"; win_hs_host="${win_hs_host%%[/?#]*}"
+       case "$win_hs_host" in "["*) win_hs_host="${win_hs_host%%]*}]" ;; *) win_hs_host="${win_hs_host%%:*}" ;; esac
+       case "$win_hs_host" in 127.*|localhost|"[::1]") true ;; *) false ;; esac; then
+    step=homeserver; reason="Windows homeserver is a host-loopback address, unreachable from the guest; set PB_WIN_HOMESERVER"
+  elif ! ( cd "$WT" && win_ping ) > "$wd/ping.log" 2>&1; then
     step=guest; reason="guest did not answer guest-ping ($(tail -1 "$wd/ping.log" | tr -d '\n\t' | cut -c1-120)); not rebooted"
   else
     ( cd "$WT" && ${PB_WIN_RETENTION_CMD:-python3 tool/windows/guest_retention.py --candidate bc-gb --state $STATE/windows-retention-locks.json --apply} ) > "$wd/retention.log" 2>&1; rc=$?
@@ -561,7 +577,7 @@ windows_step() { # sha branch dir task
   scn=none
   if [ -z "$step" ]; then
     # the scenario on the release just built, as Android's phase_scenario does: one SCENARIO line decides
-    ( cd "$WT" && STAND_HOMESERVER="${PB_HOMESERVER:-}" STAND_ACCOUNTS_FILE="$wd/accounts" STAND_OUT="$wd/scn" \
+    ( cd "$WT" && STAND_HOMESERVER="${PB_WIN_HOMESERVER:-${PB_HOMESERVER:-}}" STAND_ACCOUNTS_FILE="$STAND_ACCOUNTS_FILE" STAND_OUT="$wd/scn" \
         STAND_LINUX_BUNDLE="${PB_LINUX_BUNDLE:-$WT/build/linux/x64/release/bundle}" STAND_WIN_EXE_DIR="${PB_WIN_EXE_DIR:-C:\bc-gb\build\windows\x64\runner\Release}" \
         timeout 2400 ${PB_WIN_SCENARIO_CMD:-python3 tool/windows/stand_scenario.py} ) > "$wd/scenario.log" 2>&1; rc=$?
     sline="$(grep -E '^SCENARIO:' "$wd/scenario.log" | tail -1)"

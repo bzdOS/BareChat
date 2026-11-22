@@ -114,13 +114,21 @@ ocr() {
 word_at() {
   local t="$out/.w" h r y0 mode scale needle tail
   # from 25%: below the app bar; at 35% the first chat-list row (y~354 of 1051) was cut off
-  h="$(identify -format '%h' "$1")"; y0=$((h * 25 / 100))
+  h="$(identify -format '%h' "$1")"; y0=$((h * ${WORD_AT_TOP:-25} / 100))
   for mode in "12 200" "11 200" "12 300" "6 300"; do
     set -- "$1" "$2" $mode
     magick "$1" -crop "x$((h - y0))+0+$y0" +repage -colorspace Gray -resize "$4%" "$t.png" &&
       tesseract "$t.png" "$t" -l rus+eng --psm "$3" tsv >/dev/null 2>&1
     for needle in "$2" "${2#*-}"; do
-      r="$(_tsv_hit "$t.tsv" "$needle" "$(( $4 / 100 ))" 0)"
+      if [ "${WORD_AT_PICK:-first}" = last ]; then
+        # the LOWEST match: under a narrowed room list the digits also stand in the search field
+        # and in the '1 комната соответствует' line above the row
+        r="$(awk -F'\t' -v n="$(printf '%s' "$needle" | tr 'A-Z' 'a-z')" -v s="$(( $4 / 100 ))" '
+          $1 == 5 && index(tolower($12), n) { x = int(($7 + $9 / 2) / s); y = int(($8 + $10 / 2) / s) }
+          END { if (x != "") print x, y }' "$t.tsv")"
+      else
+        r="$(_tsv_hit "$t.tsv" "$needle" "$(( $4 / 100 ))" 0)"
+      fi
       [ -n "$r" ] && { rm -f "$t.tsv" "$t.png"; printf '%s %s\n' "${r% *}" "$(( ${r#* } + y0 ))"; return 0; }
     done
   done
@@ -168,7 +176,9 @@ click_at() {
   sleep 0.15
   swaymsg -s "$sock" seat seat0 cursor release button1 >/dev/null
 }
-chat_re='сообщение'   # the composer's hint; the chat list has no such word
+# the composer's hint; the chat list has no such word. It is faint and OCR often misses it, so a step
+# that waits for a unique message text (it carries the run id) must not also require it.
+chat_re='сообщение'
 frame_size() { identify -format '%w %h' "$1"; }
 
 # purpose: Start the app in the profile with an unlocked, empty-password keyring on its own session
@@ -290,6 +300,16 @@ rid="$(peer create "$tokB" "$room" "$mxid_a" ${WL_GATES:+enc})" || fail b_room "
 case "$rid" in '!'*) ;; *) fail b_room "room id returned: $rid" ;; esac
 enc="$(peer enc "$tokB" "$rid")"
 say "room encryption: $enc"
+# A's account keeps the rooms of every earlier run, so this run's row is not reliably in the first
+# viewport: the room search field is narrowed to the run's own room name first (the field sits in
+# the app bar, above the rows word_at reads by default). The app may still hold an earlier
+# run's invites until its next sync; the filter hides them.
+shot 03-search-a invite_a
+xy="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || fail invite_a "room search field found in the frame"
+# shellcheck disable=SC2086
+set -- $xy
+click_at "$1" "$2"; sleep 1
+wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
 # Only this run's own room name proves the invite: the generic banner also matches an invite
 # left over from an earlier run.
 wait_text 03-invite-a invite_a "$room_re" || {
@@ -304,10 +324,10 @@ step invite_a "invite row of $room; room state: $enc; leftover invites of A: $de
 # The Accept button sits under the room's name in the row; its own small text is not
 # reliably read, so the click is anchored on the name found in the frame. The proof that
 # it worked is on the server: A is among the room's joined members.
-xy="$(word_at "$last_frame" "$rkey")" || fail join_a "room row found in the frame"
+xy="$(WORD_AT_TOP=20 word_at "$last_frame" "принять")" || fail join_a "Accept button found in the frame"
 # shellcheck disable=SC2086
 set -- $xy
-click_at "$(( $1 - 5 ))" "$(( $2 + 31 ))" || fail join_a "click through the nested sway IPC"
+click_at "$1" "$2" || fail join_a "click through the nested sway IPC"
 jr="$(peer joined "$tokB" "$rid" "$mxid_a" 30)" || fail join_a "A among the joined members of the room: $jr"
 # Opening the room is the oracle that the join reached the app: a chat screen has the composer.
 # Observed on this build in most runs: the list keeps the invite row after the app's own Accept
@@ -317,7 +337,7 @@ jr="$(peer joined "$tokB" "$rid" "$mxid_a" 30)" || fail join_a "A among the join
 dlg=0; opened=0
 for i in 1 2 3 4; do
   shot 04-list-a join_a
-  xy="$(word_at "$last_frame" "$rkey")" || { sleep 5; continue; }
+  xy="$(WORD_AT_TOP=20 WORD_AT_PICK=last word_at "$last_frame" "$rkey")" || { sleep 5; continue; }
   # shellcheck disable=SC2086
   set -- $xy; click_at "$1" "$2"; sleep 3
   shot 05-chat-a open_a; text="$(ocr "$last_frame")"
@@ -365,7 +385,7 @@ send_a() {
 # ---- 5 B writes, A shows it ----
 mb="hello-from-b-$run"
 peer send "$tokB" "$rid" "$mb" >>"$log" 2>&1 || fail b_to_a "side B sent a message"
-wait_text 07-b-to-a b_to_a "$chat_re && $mb" || fail b_to_a "B's message shown in A's chat"
+wait_text 07-b-to-a b_to_a "$mb" || fail b_to_a "B's message shown in A's chat"
 step b_to_a "B sent $mb through the server; A's chat shows it"
 
 # ---- 6 A writes, B receives ----
@@ -381,17 +401,33 @@ app_start "$homeA" "$out/app-a2.log"
 wl_wait_first_frame "$out/app-a2.log" 90 2>>"$log" || fail restart_a "first frame of the restarted app"
 wait_text 09-restart-a restart_a "поиск комнат" 60 || fail restart_a "chat list shown after restart"
 printf '%s' "$text" | grep -Eq 'вход в barechat|имя пользователя' && fail restart_a "sign-in form shown after restart"
-xy="$(word_at "$last_frame" "$rkey")" || fail restart_a "room $room in the list after restart"
-step restart_a "list with $room shown after restart, no sign-in form"
+# The room is waited for, not looked up once: the list can paint before the room does. A room that
+# shows only after waiting is a finding of its own (a room joined just before quitting is missing
+# from the restored cache), so the delay goes into the step note and is never hidden.
+# A's fixed account keeps old rooms with unread messages, and the list puts unread rooms above this
+# (already read) room by design, so the room is looked up through the list's search field.
+xy="$(WORD_AT_TOP=0 word_at "$last_frame" "комнат")" || fail restart_a "room search field found in the frame after restart"
+# shellcheck disable=SC2086
+set -- $xy
+rt=$SECONDS; rlim=$(( sync_wait * wait_pct / 100 ))
+click_at "$1" "$2"; sleep 1
+wl_input key ctrl+a; printf '%s' "$room" | wl_input type; sleep 2
+shot 09-restart-a restart_a
+until xy="$(word_at "$last_frame" "$rkey")"; do
+  [ $((SECONDS - rt)) -ge "$rlim" ] && fail restart_a "room $room in the list after restart, not shown within $((SECONDS - rt))s"
+  sleep 3; shot 09-restart-a restart_a
+done
+rdelay=$((SECONDS - rt))
+if [ "$rdelay" -gt 0 ]; then rnote="room shown after ${rdelay}s, found through search"; else rnote="room shown on the first frame, found through search"; fi
+step restart_a "list with $room shown after restart, no sign-in form; $rnote"
 # the row is tapped until the chat screen is up (a list row shows the last message too, so the
 # text alone would prove nothing); the first tap after a restart is sometimes not taken
 for i in 1 2 3; do
   # shellcheck disable=SC2086
   set -- $xy; click_at "$1" "$2"
-  wait_text 10-restart-chat restart_chat "$chat_re && $ma && $mb" 12 && break
+  wait_text 10-restart-chat restart_chat "$ma && $mb" 12 && break
   shot 09b-restart-list restart_chat; xy="$(word_at "$last_frame" "$rkey")" || true
 done
-printf '%s' "$text" | grep -Eq -- "$chat_re" || fail restart_chat "chat screen shown after tapping the room"
 printf '%s' "$text" | grep -q "$ma" || fail restart_chat "A's own message shown in the chat after restart"
 printf '%s' "$text" | grep -q "$mb" || fail restart_chat "B's message shown in the chat after restart"
 step restart_chat "both messages shown after restart"
@@ -433,7 +469,7 @@ fw="$(peer wait "$tokB" "$rid" "$mr" 60 "bc_lin_$ua")" || fail send_after "B rec
 step send_after "B read A's message after the outage ($fw)"
 mn="after-outage-b-$run"
 peer send "$tokB" "$rid" "$mn" >>"$log" 2>&1 || fail recv_after "side B sent a message after the outage"
-wait_text 14-recv-after recv_after "$chat_re && $mn" 60 || fail recv_after "B's message after the outage shown in A's chat"
+wait_text 14-recv-after recv_after "$mn" 60 || fail recv_after "B's message after the outage shown in A's chat"
 step recv_after "A's chat shows B's message sent after the outage"
 
 # ---- finish: stop what this run started, then the shared leftover check ----

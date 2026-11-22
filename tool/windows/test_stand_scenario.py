@@ -167,7 +167,8 @@ class FakeB:
         self.calls, self.lose = [], lose_first
         self.searches, self.window_after = 0, window_after
         self.frames, self.form_after = 0, form_after
-        self.typed, self.logged_in = [], False
+        self.typed, self.logged_in, self.probed = [], False, False
+        self.moved = None
         self.password_lands, self.first_type_frames = password_lands, None
         sc.disp, sc.pid_b = ":99", 1
         sc.xdo = self.xdo
@@ -190,15 +191,25 @@ class FakeB:
     def text(self):
         if self.logged_in:
             return "scen- room list " + " ".join(self.typed)
-        head = "barechat sign in " if self.form() else "loading "
+        # unfocused: label only; focused and empty: hint; after the probe the
+        # masked dot replaces the hint and the label floats up
+        pw = ("пароль " if self.probed or self.moved != tuple(
+            map(str, S.B_LOGIN_PASSWORD)) else "ваш пароль ")
+        head = "barechat sign in " + pw if self.form() else "loading "
         return head + " ".join(self.typed)
 
     def xdo(self, *args, stdin=None):
         self.calls.append(args)
+        if args[0] == "mousemove":
+            self.moved = tuple(args[1:3])
         if args[0] == "type":
             if self.first_type_frames is None:
                 self.first_type_frames = self.frames
-            if self.lose > 0:
+            # the probe, after a click on the password field, lands masked
+            if args[1] == S.PROBE and self.moved == tuple(
+                    map(str, S.B_LOGIN_PASSWORD)):
+                self.probed = True
+            elif self.lose > 0:
                 self.lose -= 1
             elif self.form():
                 self.typed.append(args[1])
@@ -246,7 +257,7 @@ def test_b_login_never_landing_fails_after_three_tries(tmp_path, monkeypatch):
 def test_b_sign_in_waits_for_the_form_not_only_the_window(tmp_path, monkeypatch):
     sc, fb = _b(tmp_path, monkeypatch, form_after=3)
     monkeypatch.setattr(sc, "secret", lambda suffix: "pw")
-    monkeypatch.setattr(S, "B_FORM_WAIT", 0)
+    monkeypatch.setattr(S, "LOGIN_WAIT", 0)
     sc.b_sign_in()
     assert fb.first_type_frames is not None
     assert fb.first_type_frames >= 3
@@ -263,7 +274,7 @@ def test_b_without_the_form_is_a_clear_failure(tmp_path, monkeypatch):
 def test_b_sign_in_fails_when_the_form_does_not_go_away(tmp_path, monkeypatch):
     sc, fb = _b(tmp_path, monkeypatch, password_lands=False)
     monkeypatch.setattr(sc, "secret", lambda suffix: "pw")
-    monkeypatch.setattr(S, "B_FORM_WAIT", 0)
+    monkeypatch.setattr(S, "LOGIN_WAIT", 0)
     with pytest.raises(S.StepFail, match="still on screen"):
         sc.b_sign_in()
 
@@ -1435,6 +1446,9 @@ def _reset_login_events(tmp_path, monkeypatch, reset_fails=None):
     sc.frame_a = lambda name: _fake_frame(sc, name)
     forms = iter([True, False, False])
     monkeypatch.setattr(S, "login_form_visible", lambda text: next(forms))
+    # the filled form is now OCR'd before the secret: show login and hint
+    texts = iter(["10.0.0.7", sc.user(sc.ua), "пароль", sc.user(sc.ua), ""])
+    monkeypatch.setattr(S, "ocr", lambda *a, **k: next(texts))
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
 
     def tool(script, *args, stdin=None):
@@ -1469,3 +1483,424 @@ def test_failed_reset_fails_distinctly_and_login_never_starts(tmp_path,
     assert not [e for e in events if e[0] == "tool"
                 and e[1] == "guest_launch.py"]
     assert not [e for e in events if e[0] == "gi" and e[1] in ("click", "type")]
+
+
+def test_login_misread_at_its_start_by_ocr_still_counts_as_typed():
+    # real run 20261122T142746Z: OCR read the typed bc_ prefix as be_
+    assert S.login_in_text("bc_win_wb123456", "man be_win_wb123456 naponb")
+    assert not S.login_in_text("bc_win_wb123456", "man be_win_wb123457 naponb")
+
+
+def test_b_login_ocr_misread_prefix_does_not_fail_the_step(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    monkeypatch.setattr(S, "ocr", lambda *a, **k:
+                        "bxog b barechat be_win_wb123456 naponb")
+    sc.b_type_user("bc_win_wb123456")
+    assert len([a for a in fb.calls if a[0] == "type"]) == 1
+
+
+def test_b_login_with_a_window_instead_of_the_form_fails_distinctly(
+        tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    monkeypatch.setattr(S, "ocr", lambda *a, **k: "scen-1 1 participant")
+    with pytest.raises(S.StepFail, match="B's sign-in form not on screen"):
+        sc.b_type_user("bc_win_wb123456")
+
+
+FAKE_SECRET = "fake-secret-zz9"
+FORM_OK = "barechat bc_win_wa123456 Пароль"   # real frame: label, no hint
+
+
+def test_form_check_passes_on_the_real_unfocused_form_text():
+    assert "ваш пароль" not in FORM_OK.lower()
+    assert S.form_ready_for_secret("bc_win_wa123456", FORM_OK.lower())
+    assert not S.form_ready_for_secret("bc_win_wa123456", "barechat ваш логин")
+
+
+# probe frame as (username crop, password crop): the dot reads as nothing
+PROBE_OK = ("bc_win_wa123456", "")
+PROBE_IN_USER = ("bc_win_wa123456x", "")   # the click missed
+TOOLTIP = "Ваш пароль отправляется только на ваш домашний сервер".lower()
+
+
+HS = "http://" + ".".join(["10", "0", "0", "7"]) + ":8448"
+
+
+def _a_login(tmp_path, monkeypatch, form_text, probe_text=PROBE_OK,
+             user_text="bc_win_wa123456", server_text="10.0.0.7:8448"):
+    """Side A's login() with every guest call recorded; the OCR answers are,
+    in order: the username-field crop, the whole filled form, the probe frame."""
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1,
+                     "STAND_HOMESERVER": HS})
+    calls = []
+    sc.ua, sc.ub = "wa123456", "wb123456"
+    sc.start_app = lambda: None
+    sc.frame_a = lambda name: name
+    sc.body_a = lambda path: "barechat sign in"
+    sc.secret = lambda suffix: FAKE_SECRET
+    sc.gi = lambda *a, stdin=None: calls.append((a, stdin))
+    texts = iter([server_text, user_text, form_text, *probe_text, *probe_text])
+    monkeypatch.setattr(S, "ocr", lambda *a, **k: next(texts))
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, calls
+
+
+@pytest.mark.parametrize("user_text", ["", "имя пользователя", "bc_win_wb12"])
+def test_a_empty_username_field_is_refused_before_the_password_field(
+        tmp_path, monkeypatch, user_text):
+    # real run: the whole-window OCR saw no login; the crop proves it per field
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK, user_text=user_text)
+    with pytest.raises(S.StepFail, match="username not in field"):
+        sc.login()
+    assert _secret_sent(calls) == []
+    clicks = [tuple(c[0][1:]) for c in calls if c[0][0] == "click"]
+    assert S.LOGIN_PASSWORD not in clicks
+    # the probe "x" is never typed
+    assert [c[0] for c in calls].count(("type", "x")) == 0
+
+
+def test_a_username_is_read_from_its_own_crop_box(tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    boxes = []
+    real = S.ocr
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, *a, **k:
+                        boxes.append(box) or real_text.pop(0))
+    real_text = ["10.0.0.7", "bc_win_wa123456", FORM_OK, *PROBE_OK, *PROBE_OK]
+    try:
+        sc.login()
+    except S.StepFail:
+        pass
+    assert boxes[0] == S.LOGIN_SERVER_BOX
+    assert boxes[1] == S.LOGIN_USER_BOX
+
+
+def _secret_sent(calls):
+    return [c for c in calls if c[1] == FAKE_SECRET]
+
+
+def test_a_login_never_sends_a_tab_key(tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    try:
+        sc.login()
+    except S.StepFail:
+        pass   # the form never goes away in this fake; only the keys matter
+    assert not [c for c in calls if c[0][:1] == ("key",) and "Tab" in c[0]]
+
+
+def test_a_login_fields_are_clicked_by_their_own_points(tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    try:
+        sc.login()
+    except S.StepFail:
+        pass
+    clicks = [tuple(c[0][1:]) for c in calls if c[0][0] == "click"]
+    assert S.LOGIN_USER in clicks and S.LOGIN_PASSWORD in clicks
+
+
+@pytest.mark.parametrize("form", [
+    "barechat bc_win_wa123456 not the hint",     # login present, hint gone
+    "barechat bc_win_wa123456 fake-secret-zz9",  # secret landed in a field
+    "barechat bc_win_wa123456",                  # password label missing
+])
+def test_a_login_form_not_as_expected_never_sends_the_secret(
+        tmp_path, monkeypatch, form):
+    sc, calls = _a_login(tmp_path, monkeypatch, form)
+    with pytest.raises(S.StepFail, match="password not typed"):
+        sc.login()
+    assert _secret_sent(calls) == []
+
+
+def test_a_login_happy_path_types_the_secret_once_after_the_checks(
+        tmp_path, monkeypatch):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    try:
+        sc.login()
+    except S.StepFail:
+        pass
+    sent = _secret_sent(calls)
+    assert len(sent) == 1
+    keys = [c[0] for c in calls]
+    assert keys.index(("key", "BackSpace")) < calls.index(sent[0])
+    assert keys.index(("type", "x")) < keys.index(("key", "BackSpace"))
+    assert sent[0][0] == ("type", "--stdin")
+    assert calls.index(sent[0]) > calls.index(
+        next(c for c in calls if c[0][:1] == ("type",) and c[1] is None))
+
+
+@pytest.mark.parametrize("probe", [
+    PROBE_IN_USER,                          # click missed, probe in username
+    ("bc_win_wa123456", "ваш пароль"),      # hint still in the password crop
+])
+def test_a_missed_password_click_never_sends_the_secret(
+        tmp_path, monkeypatch, probe):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK, probe_text=probe)
+    with pytest.raises(S.StepFail, match="password field not focused"):
+        sc.login()
+    assert _secret_sent(calls) == []
+    assert ("key", "BackSpace") not in [c[0] for c in calls]
+
+
+def test_a_tooltip_with_the_hint_words_outside_the_crop_does_not_refuse(
+        tmp_path, monkeypatch):
+    # real frame: focused field shows one dot; the tooltip below it holds the
+    # hint words, so whole-window text has them while the password crop is empty
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+
+    def by_box(path, box=None, *a, **k):
+        if box == S.LOGIN_SERVER_BOX:
+            return "10.0.0.7:8448"
+        if box == S.LOGIN_USER_BOX:
+            return "bc_win_wa123456"
+        if box == S.LOGIN_PASSWORD_BOX:
+            return ""
+        return "barechat bc_win_wa123456 пароль " + TOOLTIP
+    monkeypatch.setattr(S, "ocr", by_box)
+    try:
+        sc.login()
+    except S.StepFail as exc:
+        assert "not focused" not in str(exc)   # only the later fake form step
+    assert len(_secret_sent(calls)) == 1
+
+
+FORM = "barechat вход"
+PROGRESS = "barechat вход подтверждено: http://h:8448/ войти"
+LIST = "scen-1 chat list"
+
+
+def _await(tmp_path, monkeypatch, frames):
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    notes = []
+    sc.say = notes.append
+    seq = iter(frames)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, notes, lambda: next(seq, frames[-1])
+
+
+def test_signin_in_progress_is_waited_out_and_its_duration_noted(
+        tmp_path, monkeypatch):
+    # real frame of a run: confirmed server line, greyed form, spinner
+    sc, notes, grab = _await(tmp_path, monkeypatch,
+                             [PROGRESS, PROGRESS, PROGRESS, LIST])
+    sc.await_signin("bc_win_wa123456", grab)
+    assert notes == [f"sign-in took about {4 * S.LOGIN_POLL}s"]
+
+
+def test_signin_timeout_while_in_progress_says_so(tmp_path, monkeypatch):
+    sc, notes, grab = _await(tmp_path, monkeypatch, [PROGRESS])
+    with pytest.raises(S.StepFail, match=r"sign-in still in progress after "
+                                         rf"{S.LOGIN_WAIT}s"):
+        sc.await_signin("bc_win_wa123456", grab)
+
+
+def test_signin_timeout_with_a_plain_form_says_so(tmp_path, monkeypatch):
+    sc, notes, grab = _await(tmp_path, monkeypatch, [FORM])
+    with pytest.raises(S.StepFail, match=r"sign-in form still on screen after "
+                                         rf"{S.LOGIN_WAIT}s"):
+        sc.await_signin("bc_win_wa123456", grab)
+
+
+def test_signin_error_fails_at_once_with_the_login_masked(
+        tmp_path, monkeypatch):
+    err = "barechat вход bc_win_wa123456 неверный пароль"
+    sc, notes, grab = _await(tmp_path, monkeypatch, [PROGRESS, err, LIST])
+    with pytest.raises(S.StepFail, match="sign-in refused: .*неверный") as exc:
+        sc.await_signin("bc_win_wa123456", grab)
+    assert "wa123456" not in str(exc.value)
+    assert "<login>" in str(exc.value)
+
+
+def _a_screens(tmp_path, monkeypatch, texts):
+    """Side A whose consecutive frames OCR to texts (the last one repeats)."""
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    sc.room, sc.ua, sc.ub = "scen-123456", "wa123456", "wb123456"
+    notes, shots = [], []
+    sc.say = notes.append
+    sc.click = lambda *a, **k: None
+    sc.type_a = lambda t: None
+    sc.server_domain = lambda: "stand.example"
+    sc.open_room = lambda: None
+    sc.frame_a = lambda name: shots.append(name) or str(len(shots) - 1)
+    monkeypatch.setattr(S, "ocr", lambda p, box=None, *a, **k:
+                        texts[min(int(p), len(texts) - 1)])
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return sc, notes, shots
+
+
+def test_chat_list_waits_for_the_room_that_shows_up_late(tmp_path, monkeypatch):
+    # real run: first frame lists only older rooms, a later one has the new
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch,
+                                  ["older room", "older room", "scen-123456"])
+    sc.chat_list()
+    assert len(shots) == 3
+    assert notes == [f"room shown after {2 * S.STEP_POLL}s"]
+
+
+def test_chat_list_without_the_room_fails_with_the_waited_time(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["older room"])
+    with pytest.raises(S.StepFail, match=rf"the new room is not in the chat "
+                                         rf"list after {S.STEP_WAIT}s"):
+        sc.chat_list()
+
+
+def test_restart_waits_for_the_room_and_fails_at_once_on_the_form(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch,
+                                  ["loading", "scen-123456"])
+    sc.start_app = lambda: None
+    sc.restart = S.Scenario.restart.__get__(sc)
+    sc.gi = lambda *a, **k: None
+    sc.restart()
+    assert len(shots) == 2
+    sc2, n2, s2 = _a_screens(tmp_path, monkeypatch, ["barechat sign in"])
+    sc2.start_app = lambda: None
+    sc2.gi = lambda *a, **k: None
+    with pytest.raises(S.StepFail, match="sign-in form after the restart"):
+        sc2.restart()
+    assert len(s2) == 1
+
+
+def test_history_after_restart_names_what_is_still_missing(
+        tmp_path, monkeypatch):
+    sc, notes, shots = _a_screens(tmp_path, monkeypatch, ["hello from b"])
+    with pytest.raises(S.StepFail, match="history after the restart lacks: "
+                                         "hello from a"):
+        sc.restart_history()
+
+
+def test_a_password_crop_is_the_tight_box_inside_the_field():
+    x0, y0, x1, y1 = S.LOGIN_PASSWORD_BOX
+    assert 360 < y0 < y1 < 413 and x1 < 1050   # inside the border, left of the eye
+
+
+def test_b_missed_password_click_never_types_the_secret(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    sc.ub = "wb123456"
+    monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
+    monkeypatch.setattr(S, "ocr", lambda *a, **k:
+                        "barechat bc_win_wb123456x"
+                        if ("type", S.PROBE) in fb.calls[-3:]
+                        else "barechat bc_win_wb123456 ваш пароль")
+    with pytest.raises(S.StepFail, match="password field not focused"):
+        sc.b_sign_in()
+    assert not [a for a in fb.calls if a[0] == "type" and "--file" in a]
+
+
+def test_b_probe_accepted_types_the_secret_once_after_backspace(
+        tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    sc.ub = "wb123456"
+    monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
+    sc.b_sign_in()
+    secrets = [i for i, a in enumerate(fb.calls)
+               if a[0] == "type" and "--file" in a]
+    assert len(secrets) == 1
+    assert fb.calls.index(("key", "BackSpace")) < secrets[0]
+
+
+def test_b_sign_in_never_sends_a_tab_key(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    sc.ub = "wb123456"
+    monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
+    sc.b_sign_in()
+    assert not [a for a in fb.calls if a[0] == "key" and a[1].lower() == "tab"]
+
+
+def test_b_form_not_as_expected_never_types_the_secret(tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch)
+    sc.ub = "wb123456"
+    monkeypatch.setattr(sc, "secret", lambda suffix: FAKE_SECRET)
+    monkeypatch.setattr(S, "ocr", lambda *a, **k:
+                        "barechat bc_win_wb123456 no hint here")
+    with pytest.raises(S.StepFail, match="password not typed"):
+        sc.b_sign_in()
+    # the secret goes through "--file -" (stdin); the user login does not
+    assert not [a for a in fb.calls if a[0] == "type" and "--file" in a]
+
+
+def test_login_waits_for_focus_after_clicking_the_username_field(
+        tmp_path, monkeypatch):
+    # real run 20261122T173250Z: keys typed right after the click were lost
+    log = []
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    sc.gi = lambda *a, **k: log.append(("gi",) + a)
+    sc.tool = lambda *a, **k: "OK"
+    sc.body_a = lambda path: "barechat"
+    sc.secret = lambda suffix: "pw"
+    sc.frame_a = lambda name: _fake_frame(sc, name)
+    monkeypatch.setattr(S, "login_form_visible", lambda text: True)
+    sc.cfg["STAND_HOMESERVER"] = HS
+    texts = iter(["10.0.0.7", sc.user(sc.ua), "пароль", sc.user(sc.ua), ""])
+    monkeypatch.setattr(S, "ocr", lambda *a, **k: next(texts))
+    monkeypatch.setattr(S.time, "sleep", lambda s: log.append(("sleep", s)))
+    _run(sc, [("login", sc.login)])
+    i = log.index(("gi", "click") + tuple(S.LOGIN_USER))
+    nxt = log[i + 1]
+    assert nxt[0] == "sleep" and nxt[1] >= S.FIELD_FOCUS_SETTLE > 0
+    assert log[i + 2] == ("gi", "type", sc.user(sc.ua))
+
+
+def test_login_waits_for_focus_after_clicking_the_homeserver_field(
+        tmp_path, monkeypatch):
+    # real run 20261122T174924Z: Ctrl+A and the host were lost, default stayed
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK)
+    log = []
+    sc.gi = lambda *a, stdin=None: log.append(("gi",) + a)
+    monkeypatch.setattr(S.time, "sleep", lambda s: log.append(("sleep", s)))
+    try:
+        sc.login()
+    except S.StepFail:
+        pass
+    i = log.index(("gi", "click") + tuple(S.LOGIN_SERVER))
+    assert log[i + 1][0] == "sleep" and log[i + 1][1] >= S.FIELD_FOCUS_SETTLE > 0
+    assert log[i + 2] == ("gi", "key", "Ctrl+A")
+
+
+@pytest.mark.parametrize("server_text", [
+    "https://matrix-client.matrix.org", "", "домашний сервер"])
+def test_a_homeserver_not_in_its_field_fails_before_the_username(
+        tmp_path, monkeypatch, server_text):
+    sc, calls = _a_login(tmp_path, monkeypatch, FORM_OK,
+                         server_text=server_text)
+    with pytest.raises(S.StepFail, match="homeserver not in field"):
+        sc.login()
+    assert _secret_sent(calls) == []
+
+
+def test_homeserver_host_is_compared_without_scheme_port_or_spaces():
+    assert S.homeserver_host("https://Stand.Example:8448/") == "stand.example"
+    assert S.host_in_text("10.0.0.7", "http://10.0.0.7:8448")
+    assert S.host_in_text("10.0.0.7", "10. 0.0.7")
+    assert not S.host_in_text("10.0.0.7", "10.0.0.8")
+
+
+@pytest.mark.parametrize("banner", [
+    "barechat Что-то пошло не так. Проверьте адрес и попробуйте снова.",
+    "barechat вход проверьте адрес"])
+def test_signin_banner_about_a_wrong_address_is_an_error_at_once(banner):
+    state, detail = S.signin_state("bc_win_wa123456", banner)
+    assert state == "error"
+    assert "адрес" in detail.lower() or "пошло" in detail.lower()
+
+
+def test_b_login_points_lie_inside_the_measured_boxes():
+    # boxes measured on frame 06a-b-login of run 20261122T180137Z
+    for pt, box in ((S.B_LOGIN_USER, (701, 269, 1089, 315)),
+                    (S.B_LOGIN_PASSWORD, (701, 329, 1089, 383))):
+        assert box[0] < pt[0] < box[2] and box[1] < pt[1] < box[3]
+
+
+def test_b_login_every_attempt_clicks_field_settles_then_types(
+        tmp_path, monkeypatch):
+    sc, fb = _b(tmp_path, monkeypatch, lose_first=2)
+    monkeypatch.setattr(S.time, "sleep",
+                        lambda s: fb.calls.append(("sleep", s)))
+    sc.b_type_user("bc_win_wb1")
+    pt = tuple(map(str, S.B_LOGIN_USER))
+    seq = [a for a in fb.calls if a[0] in ("mousemove", "type", "sleep")]
+    moves = [i for i, a in enumerate(seq)
+             if a[0] == "mousemove" and tuple(a[1:3]) == pt]
+    types = [i for i, a in enumerate(seq) if a[0] == "type"]
+    assert len(moves) == len(types) == 3
+    for m, t in zip(moves, types):
+        assert ("sleep", S.FIELD_FOCUS_SETTLE) in seq[m:t]

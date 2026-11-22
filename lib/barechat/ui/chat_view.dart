@@ -6480,6 +6480,30 @@ class BCChatViewController extends BCChatViewState
         },
         child: Scaffold(
           appBar: AppBar(
+            // The expanded header stacks a 48dp room-name target over a
+            // 48dp topic target (plus alias/typing/media lines); a fixed 56dp
+            // toolbar centred that column and pushed the room name above the
+            // screen edge. Grow the toolbar to hold it.
+            toolbarHeight: c.selectionMode || !_headerExpanded
+                ? null
+                : () {
+                    var h = 48.0;
+                    if (_roomAlias != null &&
+                        _roomAlias!.isNotEmpty &&
+                        _roomAlias != c.roomName) {
+                      h += 16;
+                    }
+                    if (c.typingUserIds.isNotEmpty) {
+                      h += 16;
+                    } else if (c.roomTopic != null && c.roomTopic!.isNotEmpty) {
+                      h += 48;
+                    } else if (_syncingPrefix.isNotEmpty ||
+                        _sendingPrefix.isNotEmpty) {
+                      h += 16;
+                    }
+                    if (mediaTotal > 0) h += 32;
+                    return h < kToolbarHeight ? kToolbarHeight : h;
+                  }(),
             title: Semantics(
               header: true,
               child: c.selectionMode

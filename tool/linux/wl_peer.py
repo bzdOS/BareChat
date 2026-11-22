@@ -190,24 +190,42 @@ def cmd_decline_old(tokfile, keep):
     tok = token_of(tokfile)
     flt = json.dumps({"room": {"timeline": {"limit": 0}, "state": {"limit": 0}, "ephemeral": {"types": []}},
                       "presence": {"types": []}, "account_data": {"types": []}})
-    st, js = call("GET", "/_matrix/client/v3/sync?timeout=0&filter=" + q(flt), tok, timeout=60)
-    if st != 200:
-        print("sync failed http=%s" % st)
-        return 1
-    done = 0
-    for rid, info in (js.get("rooms", {}).get("invite", {}) or {}).items():
-        name = ""
-        for ev in info.get("invite_state", {}).get("events", []):
-            if ev.get("type") == "m.room.name":
-                name = ev.get("content", {}).get("name", "") or ""
-        if name == keep or not name.startswith(("scn-", "lite-")):
-            continue
-        st, _ = call("POST", "/_matrix/client/v3/rooms/%s/leave" % q(rid), tok, {})
+    def stale():
+        st, js = call("GET", "/_matrix/client/v3/sync?timeout=0&filter=" + q(flt), tok, timeout=60)
         if st != 200:
-            print("decline failed http=%s" % st)
+            return None
+        out = []
+        for rid, info in (js.get("rooms", {}).get("invite", {}) or {}).items():
+            name = ""
+            for ev in info.get("invite_state", {}).get("events", []):
+                if ev.get("type") == "m.room.name":
+                    name = ev.get("content", {}).get("name", "") or ""
+            if name != keep and name.startswith(("scn-", "lite-")):
+                out.append((rid, name))
+        return out
+    done = 0
+    for _ in range(3):
+        found = stale()
+        if found is None:
+            print("sync failed")
             return 1
-        done += 1
-    print("declined %d" % done)
+        if not found:
+            break
+        for rid, _name in found:
+            st, _ = call("POST", "/_matrix/client/v3/rooms/%s/leave" % q(rid), tok, {})
+            if st != 200:
+                print("decline failed http=%s" % st)
+                return 1
+            done += 1
+    # the count is only believed after a fresh sync shows no scn-/lite- invite left
+    left = stale()
+    if left is None:
+        print("sync failed")
+        return 1
+    if left:
+        print("declined %d, still pending: %s" % (done, ", ".join(n for _r, n in left)))
+        return 1
+    print("declined %d, remaining 0" % done)
     return 0
 
 

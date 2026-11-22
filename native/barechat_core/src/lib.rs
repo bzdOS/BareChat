@@ -1251,10 +1251,14 @@ mod make_client_tests {
         let server = tokio::spawn(serve_forever(listener, captured.clone()));
 
         let hs_url = format!("http://{addr}");
-        let build_result = tokio::time::timeout(
-            std::time::Duration::from_secs(20),
-            make_client(&hs_url, None, None),
-        )
+        // make_client with a full URL builds without any network traffic
+        // (no well-known probe), so make the client issue its first real
+        // request; that request is what must carry the user agent.
+        let build_result = tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            let client = make_client(&hs_url, None, None).await?;
+            client.supported_versions().await.map_err(|e| e.to_string())?;
+            Ok::<matrix_sdk::Client, String>(client)
+        })
         .await;
         server.abort();
 
@@ -1948,6 +1952,23 @@ async fn room_to_json_async(client: &Client, room: &Room) -> serde_json::Value {
     // REQ-ROOM-030/REQ-FIND-009: see `is_room_archived`'s doc comment for why
     // this can't be computed in the sync `room_to_json` above.
     json["is_archived"] = serde_json::json!(is_room_archived(room).await);
+    // Ordering fallback for a room with no cached last event (just created or
+    // joined, or not back-filled after a restore): the server timestamp of the
+    // user's own membership event, from the local store.
+    let me = room.own_user_id().to_owned();
+    let rid_str = room.room_id().to_string();
+    let rid_sfx = &rid_str[rid_str.len().saturating_sub(6)..];
+    match room.get_member_no_sync(&me).await {
+        Ok(Some(member)) => {
+            if let Some(ts) = member.event().timestamp() {
+                json["joined_at"] = serde_json::json!(u64::from(ts));
+            } else {
+                tracing::info!("BCSORT joined_at {} no_timestamp", rid_sfx);
+            }
+        }
+        Ok(None) => tracing::info!("BCSORT joined_at {} member_none", rid_sfx),
+        Err(_) => tracing::info!("BCSORT joined_at {} member_err", rid_sfx),
+    }
     // Whether the room is end-to-end encrypted, from the room's LOCAL state
     // (no network). A room whose encryption state has not been synced yet
     // reports no field at all rather than `false`: a made-up `false` would
