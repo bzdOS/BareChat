@@ -580,6 +580,21 @@ def accept_log_file(rc, stderr, stdout, since, cap=3000):
     return scrub_user_names("\n".join(out) + "\n")
 
 
+# purpose: Membership word from a member-state GET: the event's own value, "none" on 404.
+def membership_value(status, body):
+    if status == 404:
+        return "none"
+    return str((body or {}).get("membership") or "unknown")
+
+
+# purpose: Text of the peer-side evidence file of a failed accept: one `<room name>: <membership>`
+#   line per room, from (name, membership or None) pairs; None = the peer could not read it.
+def accept_fail_peer_text(pairs):
+    if not pairs:
+        return "# peer view of the phone user's membership: no invited room known to the scenario\n"
+    return scrub_user_names("".join("%s: %s\n" % (n, m or "unavailable") for n, m in pairs))
+
+
 def accept_ok(nodes, accepted, want):
     if accepted != want:
         return False
