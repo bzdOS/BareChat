@@ -97,10 +97,10 @@ class Device:
         r = subprocess.run(["adb", "-s", self.serial] + list(args), capture_output=True, timeout=120)
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
-    def save_accept_logcat(self, since):
+    def save_accept_logcat(self, since, kind="accept"):
         """Accept-related app log from `since` (device time) to now, user names scrubbed."""
         self.seq += 1
-        base = "%02d-accept-logcat.txt" % self.seq
+        base = "%02d-%s-logcat.txt" % (self.seq, kind)
         if not lib.stamp_ok(since):  # never call logcat -T with an empty or malformed value
             with open(os.path.join(self.outdir, base), "w", encoding="utf-8") as f:
                 f.write("# accept logcat NOT taken: bad device time stamp %r\n" % (since,))
@@ -418,6 +418,7 @@ class Runner:
 
     def s_accept_invite(self, want=1, label="invites-accepted"):
         d = self.dev
+        window_start = d.adb("shell", "date", "'+%m-%d %H:%M:%S.000'").strip()
         time.sleep(4)
         ns = d.nodes()
         chip = lib.find(ns, lib.N_INVITES_CHIP, cls="Button")
@@ -430,7 +431,7 @@ class Runner:
             chip = lib.find(ns, lib.N_INVITES_CHIP, cls="Button")
         if not chip:
             name, _ = d.evidence("invites-no-chip")
-            return False, name, "no pending-invites filter"
+            return False, name, "no pending-invites filter" + self.accept_fail_evidence(window_start)
         d.tap_node(chip)
         time.sleep(2)
         accepted = 0
@@ -479,7 +480,32 @@ class Runner:
         why = "accepted %d invite(s)" % accepted
         if stuck:
             why += "; invite still shown 19 s after the Accept tap (tap sent once, not repeated)"
+        if not verdict:
+            why += self.accept_fail_evidence(window_start)
         return verdict, name, why
+
+    def peer_membership(self):
+        """(room name, membership the peer sees for the phone user) per known room; read-only."""
+        names = (getattr(self, "rooms", None) or {}).get("names") or {}
+        out = []
+        for key, name in names.items():
+            try:
+                ok, line = self.peer("member", key)
+            except Exception:
+                ok, line = False, ""
+            out.append((name, line if ok and line else None))
+        return out
+
+    def accept_fail_evidence(self, window_start):
+        """Evidence only: app logcat of the whole window and the peer side's view; names the files."""
+        d = self.dev
+        d.save_accept_logcat(window_start, "accept-fail")
+        log_file = d.made[-1]
+        peer_file = "%02d-accept-fail-peer.txt" % d.seq
+        with open(os.path.join(d.outdir, peer_file), "w", encoding="utf-8") as f:
+            f.write(lib.accept_fail_peer_text(self.peer_membership()))
+        d.made.append(peer_file)
+        return "; evidence: %s, %s" % (log_file, peer_file)
 
     def s_open_enc(self, key="enc"):
         # The first tap on a row sometimes only settles the list; try again before failing.

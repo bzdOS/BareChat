@@ -13,7 +13,7 @@
 #   file, mode 600), BC_CONSOLE_BIN (console client binary), SCENARIO_DIR (run
 #   directory), SCENARIO_PEER, SCENARIO_PHONE, SCENARIO_THIRD (user suffixes
 #   already registered through the stand account script);
-#   argv: setup | newroom | wait ROOM_KEY SENDER_SHORT TEXT [SECONDS]
+#   argv: setup | newroom | member ROOM_KEY | wait ROOM_KEY SENDER_SHORT TEXT [SECONDS]
 #   | wait3 ROOM_KEY SENDER_SHORT TEXT [SECONDS] | reply ROOM_KEY TEXT
 #   | raw ROOM_KEY SENDER_SHORT | rawevent ROOM_KEY EVENT_ID | react ROOM_KEY SENDER_SHORT [SECONDS]
 #   (raw reads the room's /messages as the server returns it, through its own
@@ -110,6 +110,47 @@ def raw_messages(user, pw, room_id):
         return r.get("chunk", [])
     except Exception as ex:
         raise RuntimeError("raw messages failed: %s" % type(ex).__name__)
+    finally:
+        try:
+            call("POST", "/logout", {}, token=tok)
+        except Exception:
+            pass
+
+
+# purpose: Membership of `target` (localpart) in a room as the server reports it to the peer's own
+#   short-lived login (read-only GET of the member state, logged out again). output: invite, join,
+#   leave, ban, knock or none (404). Never returns or prints a login or token; raises RuntimeError.
+def member_state(user, pw, room_id, target):
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    base = env("STAND_HOMESERVER").rstrip("/") + "/_matrix/client/v3"
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def call(method, path, body=None, token=None):
+        h = {"Content-Type": "application/json"}
+        if token:
+            h["Authorization"] = "Bearer " + token
+        rq = urllib.request.Request(base + path, data=json.dumps(body).encode() if body is not None else None,
+                                    headers=h, method=method)
+        with op.open(rq, timeout=60) as r:
+            return json.loads(r.read().decode() or "{}")
+
+    try:
+        lg = call("POST", "/login", {"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+                                      "password": pw, "initial_device_display_name": "scenario-member"})
+        tok, domain = lg["access_token"], lg["user_id"].split(":", 1)[1]
+    except Exception as ex:
+        raise RuntimeError("member login failed: %s" % type(ex).__name__)
+    try:
+        mxid = urllib.parse.quote("@%s:%s" % (target, domain), safe="")
+        path = "/rooms/%s/state/m.room.member/%s" % (urllib.parse.quote(room_id, safe=""), mxid)
+        try:
+            return lib.membership_value(200, call("GET", path, token=tok))
+        except urllib.error.HTTPError as ex:
+            return lib.membership_value(ex.code, {})
+    except Exception as ex:
+        raise RuntimeError("member read failed: %s" % type(ex).__name__)
     finally:
         try:
             call("POST", "/logout", {}, token=tok)
@@ -219,6 +260,13 @@ def main(argv):
             if time.time() > deadline:
                 print(lib.peer_summary(cmd, "FAIL", key, 0, events))
                 return 1
+    if cmd == "member" and len(argv) >= 2:
+        try:
+            print(member_state(peer_u, a[peer_u], rooms[argv[1]], phone_u))
+        except Exception as ex:
+            print("FAIL %s" % ex)
+            return 1
+        return 0
     if cmd == "raw" and len(argv) >= 3:
         try:
             chunk = raw_messages(peer_u, a[peer_u], rooms[argv[1]])
