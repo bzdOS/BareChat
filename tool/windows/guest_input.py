@@ -154,6 +154,13 @@ public class Inp {
     Expected = (uint)l.Count;
     return SendInput((uint)l.Count, l.ToArray(), Size());
   }
+  // key-up for every key of a combo, whatever happened before: a modifier
+  // left down would stay down in session 1
+  public static void Release(int[] vks, int[] ext) {
+    var l = new System.Collections.Generic.List<INPUT>();
+    for (int i = vks.Length - 1; i >= 0; i--) l.Add(Key((ushort)vks[i], 0, (ext[i] != 0 ? (uint)0x01 : 0) | 0x02));
+    if (l.Count > 0) SendInput((uint)l.Count, l.ToArray(), Size());
+  }
 }
 '@
 try {
@@ -195,6 +202,19 @@ BODY_KEY = r"""  $pairs = @(@KEYS@)
   $vks = @($pairs | ForEach-Object { [int]($_ -split ':')[0] })
   $ext = @($pairs | ForEach-Object { [int]($_ -split ':')[1] })
   $sent = [Inp]::Press($vks, $ext)"""
+
+FINALLY_KEY = r"""  if ($vks) { try { [Inp]::Release($vks, $ext) } catch { } }"""
+
+# What the next run must capture when the START call hangs: the process
+# table of the guest with parent ids and creation times, no typed content.
+DIAG_PS = r"""
+Get-CimInstance Win32_Process |
+  Where-Object { $_.Name -match '^(powershell|cmd|schtasks|conhost|barechat)' } |
+  ForEach-Object { 'P ' + $_.ProcessId + ' ppid=' + $_.ParentProcessId +
+    ' ' + $_.Name + ' created=' + $_.CreationDate +
+    ' session=' + $_.SessionId }
+'DIAG-DONE'
+"""
 
 BODY_TYPE = r"""  $s = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('@B64@'))
   Rep ('length=' + $s.Length)
@@ -328,6 +348,7 @@ def build_script(kind, x=0, y=0, keys=None, text="", path="", right=False,
     elif kind == "key":
         pairs = ",".join(f"'{vk}:{int(e)}'" for vk, e in keys)
         body = BODY_KEY.replace("@KEYS@", pairs)
+        fin = FINALLY_KEY
     elif kind == "type":
         b64 = base64.b64encode(text.encode("utf-16-le")).decode()
         body = BODY_TYPE.replace("@B64@", b64)
@@ -419,6 +440,15 @@ def verdict(kind, kv, length):
     return f"{kind} sent, {n}"
 
 
+# CONTRACT: -> one-line process table of the guest, or why it is unavailable
+def _diagnose():
+    try:
+        _, text = G.guest_ps(DIAG_PS, timeout=40)
+    except Exception as exc:   # the diagnosis must not hide the FAIL
+        return f"diagnosis unavailable: {exc}"
+    return " | ".join(text.split("\n")).replace("\r", "")[-1500:]
+
+
 # START_SESSION_REPORT
 # purpose: Start the session-1 task, wait for its report, and always remove
 #   the guest script (it carries the typed text) and the scratch directory,
@@ -433,7 +463,14 @@ def session_report(start_ps, out, script, blob=None):
         if blob is not None:
             # inside the guard: a write that fails half way leaves a file
             G.guest_write(script, blob)
-        rc, text = G.guest_ps(start_ps, timeout=120)
+        try:
+            rc, text = G.guest_ps(start_ps, timeout=120)
+        except G.GuestError as exc:
+            if "did not finish" not in str(exc):
+                raise
+            raise G.GuestError(f"{exc}; the START call hung before any "
+                               f"input was sent; guest processes: "
+                               f"{_diagnose()}")
         if rc == 7:
             raise G.GuestError(G.NO_SESSION1_USER)
         if rc != 0:

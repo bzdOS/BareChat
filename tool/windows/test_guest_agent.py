@@ -149,3 +149,14 @@ def test_mkdirs_really_missing_dir_still_fails(monkeypatch):
     monkeypatch.setattr(G, "_exec", lambda path, args, timeout: 1)
     with pytest.raises(G.GuestError, match="mkdir"):
         G.guest_mkdirs("C:\\x\\y")
+
+
+def test_wrapper_ignores_processes_older_than_their_recorded_parent():
+    # a child cannot predate its parent: a long-lived process whose recorded
+    # parent pid was reused by the wrapper must not be waited for
+    ps = G._wrapper_script("C:\\g\\run1")
+    assert "function Get-Desc($p, $t)" in ps
+    assert "Where-Object { $_.CreationDate -ge $t }" in ps
+    assert "Get-Desc $_.ProcessId $_.CreationDate" in ps
+    assert "$me = (Get-CimInstance Win32_Process -Filter \"ProcessId=$PID\").CreationDate" in ps
+    assert "@(Get-Desc $PID $me)" in ps

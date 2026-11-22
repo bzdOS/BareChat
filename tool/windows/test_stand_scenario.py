@@ -506,6 +506,7 @@ def test_user_id_domain_comes_from_the_login_answer(tmp_path, monkeypatch):
     sc.click = lambda *a, **k: None
     sc.type_a = typed.append
     sc.frame_a = lambda name: "f"
+    sc.click_menu_item = lambda label: None   # the menu is OCRed elsewhere
     monkeypatch.setattr(S, "ocr", lambda p, box=None, scale=2: sc.room)
     monkeypatch.setattr(S.time, "sleep", lambda s: None)
     sc.chat_list()
@@ -1719,6 +1720,7 @@ def _a_screens(tmp_path, monkeypatch, texts):
     sc.type_a = lambda t: None
     sc.server_domain = lambda: "stand.example"
     sc.open_room = lambda: None
+    sc.click_menu_item = lambda label: None   # the menu is OCRed elsewhere
     sc.frame_a = lambda name: shots.append(name) or str(len(shots) - 1)
     monkeypatch.setattr(S, "ocr", lambda p, box=None, *a, **k:
                         texts[min(int(p), len(texts) - 1)])
@@ -1904,3 +1906,87 @@ def test_b_login_every_attempt_clicks_field_settles_then_types(
     assert len(moves) == len(types) == 3
     for m, t in zip(moves, types):
         assert ("sleep", S.FIELD_FOCUS_SETTLE) in seq[m:t]
+
+
+def _join_tail(tmp_path, monkeypatch, texts):
+    sc = S.Scenario({**ENV, "STAND_OUT": str(tmp_path / "o"), "sync_wait": 1})
+    texts = iter(texts)
+    last = [""]
+
+    def nxt(*a, **k):
+        # Cyrillic words are matched, so eng-only OCR would never see them.
+        assert k.get("lang") == "rus+eng", (a, k)
+        last[0] = next(texts, last[0])
+        return last[0]
+    clicks = []
+    monkeypatch.setattr(S, "ocr", nxt)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    monkeypatch.setattr(sc, "frame_b", lambda name: name)
+    monkeypatch.setattr(sc, "click_b", clicks.append)
+    return sc, clicks
+
+
+def test_b_join_happy_path_clicks_accept_then_room(tmp_path, monkeypatch):
+    sc, clicks = _join_tail(tmp_path, monkeypatch,
+                            ["scen-1 Принять", "scen-1 list", "Сообщение"])
+    sc.b_accept_and_open()
+    assert clicks == [S.B_ACCEPT, S.B_ROOM]
+
+
+def test_b_join_invite_dialog_is_not_the_room_open(tmp_path, monkeypatch):
+    sc, clicks = _join_tail(tmp_path, monkeypatch,
+                            ["x", "scen-1 Отклонить Предпросмотр Принять"])
+    monkeypatch.setattr(S, "STEP_WAIT", 0)
+    with pytest.raises(S.StepFail, match="did not open the room"):
+        sc.b_accept_and_open()
+
+
+def test_b_join_accept_fails_when_the_invite_never_goes(tmp_path,
+                                                        monkeypatch):
+    sc, clicks = _join_tail(tmp_path, monkeypatch, ["scen-1 Принять"])
+    monkeypatch.setattr(S, "STEP_WAIT", 0)
+    with pytest.raises(S.StepFail, match="invite was not accepted"):
+        sc.b_accept_and_open()
+    assert clicks == [S.B_ACCEPT]
+
+
+def _menu_tsv(*words):
+    head = "level\tpage\tblock\tpar\tline\tword\tleft\ttop\twidth\theight\tconf\ttext"
+    rows = [f"5\t1\t{b}\t1\t{ln}\t1\t{x}\t{y}\t{w}\t{h}\t90\t{t}"
+            for t, b, ln, x, y, w, h in words]
+    return "\n".join([head] + rows)
+
+
+def _menu_scenario(tmp_path, monkeypatch, tsv):
+    sc = _scenario(tmp_path, FakeGuest(), monkeypatch)
+    clicks, langs = [], []
+    sc.click = lambda p: clicks.append(p)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+
+    def fake_run(cmd, **k):
+        langs.append(cmd[cmd.index("-l") + 1])
+        return type("R", (), {"stdout": tsv})()
+    monkeypatch.setattr(S.subprocess, "run", fake_run)
+    from PIL import Image
+    sc.frame_a = lambda name: (Image.new("RGB", (40, 40)).save(
+        os.path.join(sc.out, "m.png")), os.path.join(sc.out, "m.png"))[1]
+    return sc, clicks, langs
+
+
+def test_menu_item_is_clicked_at_the_centre_of_its_label(tmp_path, monkeypatch):
+    tsv = _menu_tsv(("Новая", 1, 1, 2200, 300, 100, 40), ("группа", 1, 1, 2320, 300, 120, 40),
+               ("НАСТРОЙКИ", 2, 2, 2200, 900, 200, 40))
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch, tsv)
+    sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU, (1150, 460)]
+    assert langs == ["rus+eng"]
+    sc.click_menu_item("Новая группа")
+    assert clicks[-1] == (1160, 160)
+
+
+def test_menu_item_missing_fails_and_clicks_nothing_more(tmp_path, monkeypatch):
+    tsv = _menu_tsv(("Обзор", 1, 1, 2200, 300, 100, 40))
+    sc, clicks, langs = _menu_scenario(tmp_path, monkeypatch, tsv)
+    with pytest.raises(S.StepFail, match="menu item Настройки not found"):
+        sc.click_menu_item("Настройки")
+    assert clicks == [S.MENU]

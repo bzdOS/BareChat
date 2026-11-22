@@ -319,3 +319,27 @@ def test_ru_comes_from_session1_explorer_owner():
         assert "if (-not $ru)" in s and "exit 7" in s
         assert s.index("exit 7") < s.index("Invoke-Sch /Create")
     assert I.G.NO_SESSION1_USER == "no interactive user in session 1"
+
+
+def test_key_script_releases_modifiers_in_finally():
+    ps = I.build_script("key", keys=I.parse_key("Ctrl+A"))
+    fin = ps.split("} finally {", 1)[1]
+    assert "[Inp]::Release($vks, $ext)" in fin
+    assert "public static void Release" in ps
+
+
+def test_start_hang_reports_guest_process_table(monkeypatch):
+    def fake_ps(script, timeout=0):
+        if script == "start":
+            raise I.G.GuestError("guest process 6068 did not finish in 120s")
+        if "Win32_Process" in script:
+            return 0, "P 4 ppid=1 powershell.exe\nDIAG-DONE\n"
+        return 0, "CHECKED\n"
+    monkeypatch.setattr(I.G, "guest_ps", fake_ps)
+    monkeypatch.setattr(I.G, "guest_write", lambda p, b: None)
+    monkeypatch.setattr(I.time, "sleep", lambda s: None)
+    with pytest.raises(I.G.GuestError) as err:
+        I.session_report("start", "C:\\g\\input1", "C:\\g\\input1.ps1", blob=b"x")
+    msg = str(err.value)
+    assert "did not finish" in msg and "ppid=1" in msg
+    assert "before any input was sent" in msg
