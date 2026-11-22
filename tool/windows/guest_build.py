@@ -13,19 +13,28 @@
 #   file times after the run started, and prints one verdict line.
 # input:
 #   --rev/--repo: git revision (sha or ref) and git dir, tree read from objects
-#   --guest-dir: guest checkout directory, forward slashes
-#   --core-store/--core-id/--guest-store [--target]: prebuilt core to push
+#   --guest-dir: guest checkout directory, forward slashes; one permanent
+#     directory by default (C:/bc-gb), so build caches survive between runs
+#   --clean: empty build\\ and the flutter cache first (cold build, strict
+#     freshness); without it the build is incremental
+#   --verify-only: no push/build, only check the existing bundle against --rev
+#   --core-store/--guest-store [--target]: prebuilt core to push; its id is
+#     worked out from the sources of --rev (native/core_source_id.cmake) and
+#     must be in the store; --core-id overrides it and is used as given
 #   --webrtc-zip: guest path of libwebrtc-win-x64-release.zip (not in git);
 #     copied into the tree when absent, verified by sha256, FAIL if neither
 #     the tree nor this path has it
 #   BC_GUEST_DOMAIN: env, required (see guest_agent.py)
 # output:
-#   last line `OK guest_build: sha=<12> exe=<path> sha256=<hex>` or
+#   last line `OK guest_build: sha=<12> exe=<path> sha256=<hex> zip=<path>
+#   zip_sha256=<hex>` or
 #   `FAIL guest_build: <reason>`; exit code 0/1
 # sideEffects:
 #   - pushes the tree and the core (see guest_push.py)
-#   - deletes build\\ and .dart_tool\\flutter_build under --guest-dir in the guest
-#   - runs tool/windows/build.ps1 in the guest (long: tens of minutes)
+#   - with --clean only: deletes build\\ and .dart_tool\\flutter_build under --guest-dir
+#   - runs tool/windows/build.ps1 -AllowUpToDate, then tool/windows/package.ps1
+#     (zip written into --guest-dir)
+#   - prints one `stage <name> started_at=<utc> seconds=<n>` line per stage
 # usedBy: [operators, build runners]
 # END_GUEST_BUILD_MODULE
 """Build a Release bundle of one revision in the guest and verify it.
@@ -45,8 +54,15 @@ log). Guest paths on the command line use forward slashes.
 import argparse
 import os
 import re
+import hashlib
+import io
+import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
+import time
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -59,11 +75,27 @@ WEBRTC_ZIP = ("third_party\\flutter_webrtc\\third_party\\downloads\\"
               "libwebrtc-win-x64-release.zip")
 REL = "build\\windows\\x64\\runner\\Release"
 HERE = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_CORE_STORE = "/opt/barechat-core/store"
+DEFAULT_GUEST_STORE = "C:/bc-store"
+DEFAULT_WEBRTC_ZIP = DEFAULT_GUEST_STORE + "/libwebrtc-win-x64-release.zip"
+
+
+# CONTRACT: fn -> fn() ; a guest agent that says "not available for now" is
+# asked again (up to 5 tries, 10 s apart) because that answer comes while the
+# guest is only busy; every call it wraps is safe to repeat
+def retry_busy(fn):
+    for attempt in range(5):
+        try:
+            return fn()
+        except G.GuestError as e:
+            if "not available for now" not in str(e) or attempt == 4:
+                raise
+            time.sleep(10)
 
 
 # CONTRACT: script -> (rc, text) with the build output tail kept
 def ps(script, timeout=1800):
-    return G.guest_ps(script, timeout)
+    return retry_busy(lambda: G.guest_ps(script, timeout))
 
 
 # CONTRACT: guest -> its UTC clock as aware datetime
@@ -186,7 +218,7 @@ def parse_webrtc(text, src):
 #     after run_start, the core dll exists and sha12 is inside app.so
 # tags: [computation]
 # usedBy: [main]
-def parse_verify(text, run_start, sha12):
+def parse_verify(text, run_start, sha12, allow_reuse=False):
     mt, sha, dll, mark = {}, "", "0", "0"
     for line in text.lstrip("\ufeff").splitlines():
         parts = line.strip().split("|")
@@ -199,10 +231,16 @@ def parse_verify(text, run_start, sha12):
         elif parts[0] == "MARK" and len(parts) == 2:
             mark = parts[1]
     ok, fresh, why = F.judge(mt, run_start)
+    reused = False
+    if not ok and allow_reuse and mt.get(F.EXE) is not None:
+        # Incremental run over unchanged inputs: nothing was written. The
+        # witness is then the revision inside app.so (checked below), which
+        # an old exe of another revision cannot have.
+        ok, reused = True, True
     if not ok:
         return False, why, ""
-    # The directory was emptied before the build: both files must be new.
-    for name in (F.EXE, "data/app.so"):
+    # After a clean the directory was empty: both files must be new.
+    for name in () if (allow_reuse) else (F.EXE, "data/app.so"):
         if name not in fresh:
             seen = mt.get(name)
             return False, (f"{name} was not written since the run started "
@@ -215,8 +253,148 @@ def parse_verify(text, run_start, sha12):
                        "is not this revision's"), ""
     if not sha:
         return False, "guest did not report the exe sha256", ""
-    return True, "ok", sha
+    return True, ("ok, reused (inputs unchanged)" if reused else "ok"), sha
 # END_PARSE_VERIFY
+
+
+# CONTRACT: (dir) -> script running package.ps1 over the Release bundle
+def package_script(gdir):
+    return (
+        "$ErrorActionPreference='Stop'\n"
+        f"& {G.ps_quote(gdir + chr(92) + 'tool' + chr(92) + 'windows' + chr(92) + 'package.ps1')} "
+        f"-ReleaseDir {G.ps_quote(gdir + chr(92) + REL)} -OutDir {G.ps_quote(gdir)}\n"
+        "exit $LASTEXITCODE\n")
+
+
+# CONTRACT: package.ps1 output -> (zip path with forward slashes, sha256) or None
+def parse_package(text):
+    zp = sh = ""
+    for line in text.lstrip("\ufeff").splitlines():
+        line = line.strip()
+        if line.startswith("Archive: "):
+            zp = line[len("Archive: "):].replace("\\", "/")
+        elif line.startswith("SHA256: "):
+            sh = line[len("SHA256: "):].strip()
+    return (zp, sh) if zp and re.fullmatch(r"[0-9a-f]{64}", sh) else None
+
+
+# START_PUBLISH_LATEST
+# purpose: Put the zip of the newest build into ONE host directory, replacing
+#   whatever was there, with a file saying where it came from.
+# input: dest dir (a symlink is replaced by a real directory), zip bytes,
+#   zip name, sha12 of the revision, build time (aware UTC)
+# output: path of the origin file; the directory holds exactly the zip and it
+# postconditions: the zip on disk is read back and its sha256 compared; the
+#   old content is removed only after the new directory is complete
+# sideEffects: [writes and removes under the parent of dest]
+# tags: [io]
+def publish_latest(dest, blob, zip_name, sha12, built):
+    dest = dest.rstrip("/")
+    tmp = dest + ".new"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    digest = hashlib.sha256(blob).hexdigest()
+    with open(os.path.join(tmp, zip_name), "wb") as f:
+        f.write(blob)
+    with open(os.path.join(tmp, zip_name), "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != digest:
+            raise G.GuestError("zip differs after writing on the host")
+    origin = os.path.join(tmp, "ORIGIN.txt")
+    with open(origin, "w") as f:
+        f.write(f"sha={sha12}\nbuilt_utc={built.strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
+                f"zip={zip_name}\nzip_sha256={digest}\n")
+    if os.path.islink(dest):
+        os.unlink(dest)
+    elif os.path.isdir(dest):
+        old = dest + ".old"
+        shutil.rmtree(old, ignore_errors=True)
+        os.rename(dest, old)
+        shutil.rmtree(old)
+    os.rename(tmp, dest)
+    return os.path.join(dest, "ORIGIN.txt")
+# END_PUBLISH_LATEST
+
+
+# CONTRACT: (name, started_at, seconds) -> the one journal line of a stage
+def stage_line(name, started_at, seconds):
+    return (f"stage {name} started_at="
+            f"{started_at.strftime('%Y-%m-%dT%H:%M:%SZ')} seconds={seconds:.1f}")
+
+
+def timed(name, fn):
+    started = datetime.now(timezone.utc)
+    t0 = time.monotonic()
+    try:
+        return fn()
+    finally:
+        print(stage_line(name, started, time.monotonic() - t0), flush=True)
+
+
+def default_publish_dir(repo):
+    """.bundles/windows-release-latest in the parent of the shared git dir."""
+    out = subprocess.run(["git", "-C", repo, "rev-parse", "--path-format=absolute",
+                          "--git-common-dir"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    return os.path.join(os.path.dirname(out.rstrip("/")), ".bundles",
+                        "windows-release-latest")
+
+
+# START_CORE_ID
+# purpose: Work out the Rust core's source id of one revision with the very
+#   rule the build uses (native/core_source_id.cmake), and require that the
+#   store holds a core with that id.
+# rationale: the rule is run, not copied: the revision's own cmake script runs
+#   over the revision's own sources, so the two cannot drift apart.
+# input: repo (git dir), commit (full sha), core_store, target
+# output: core_source_id -> 64 hex; require_core -> the id directory in the
+#   store or GuestError naming the command that builds the missing core
+# sideEffects: [core_source_id makes a temporary directory and removes it]
+# tags: [io]
+# usedBy: [run_build]
+CORE_SOURCE_DIRS = ("native/barechat_core", "native/ffi-core", "native/vendor")
+CORE_ID_SCRIPT = "native/core_source_id.cmake"
+
+
+def core_source_id(repo, commit):
+    blob = P.git(repo, "archive", "--format=tar", commit, CORE_ID_SCRIPT,
+                 *CORE_SOURCE_DIRS)
+    with tempfile.TemporaryDirectory(prefix="core-id-") as tmp:
+        with tarfile.open(fileobj=io.BytesIO(blob), mode="r:") as tf:
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(tmp, filter="data")
+            else:
+                tf.extractall(tmp)
+        try:
+            out = subprocess.run(
+                ["cmake", f"-DROOT={tmp}", "-P",
+                 os.path.join(tmp, CORE_ID_SCRIPT)],
+                capture_output=True, text=True)
+        except FileNotFoundError:
+            raise G.GuestError("cmake is needed to work out the core id; "
+                               "install it or pass --core-id")
+    m = re.search(r"^core-source-id ([0-9a-f]{64})$", out.stdout, re.M)
+    if out.returncode != 0 or not m:
+        raise G.GuestError("cannot work out the core id of the revision: "
+                           + (out.stderr or out.stdout).strip()[-300:])
+    return m.group(1)
+
+
+def require_core(core_store, target, core_id):
+    path = os.path.join(core_store, "core", target, core_id)
+    if not os.path.isdir(path):
+        raise G.GuestError(
+            f"no core with id {core_id} for {target} in {core_store}; build it "
+            f"from a checkout of the revision with: scripts/build-core.sh "
+            f"{target} --candidate")
+    return path
+# END_CORE_ID
+
+
+# CONTRACT: (core summary, tree summary) of the two pushes -> True when the
+# guest already held every input: no core file and no tree file was pushed
+def inputs_unchanged(core, tree):
+    return bool(re.search(r"\(0 pushed,", core or "")
+                and re.search(r" 0 changed/", tree or ""))
 
 
 # START_GUEST_BUILD_MAIN
@@ -225,66 +403,137 @@ def parse_verify(text, run_start, sha12):
 # sideEffects: [see module header]
 # tags: [io]
 # usedBy: [operators]
-def main():
+def make_parser():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--repo", default=os.path.join(HERE, "..", ".."))
     ap.add_argument("--rev", required=True)
-    ap.add_argument("--guest-dir", required=True)
-    ap.add_argument("--core-store", required=True)
-    ap.add_argument("--core-id", required=True)
-    ap.add_argument("--guest-store", required=True)
-    ap.add_argument("--webrtc-zip", default="",
+    ap.add_argument("--guest-dir", default="C:/bc-gb",
+                    help="permanent guest build directory (default C:/bc-gb)")
+    ap.add_argument("--publish-dir", "--host-dest", dest="publish_dir",
+                    default=None,
+                    help="host directory that receives the zip, replacing "
+                         "the previous one ('' = do not copy to the host); default: "
+                         ".bundles/windows-release-latest next to the shared "
+                         "git directory of --repo, never inside a worktree")
+    ap.add_argument("--clean", action="store_true",
+                    help="cold build: empty build\\ and the flutter cache first")
+    ap.add_argument("--verify-only", action="store_true",
+                    help="only check the existing bundle against --rev")
+    ap.add_argument("--core-store", default=DEFAULT_CORE_STORE)
+    ap.add_argument("--core-id", default=None,
+                    help="override: core id to push; default is worked out "
+                         "from the sources of --rev")
+    ap.add_argument("--guest-store", default=DEFAULT_GUEST_STORE)
+    ap.add_argument("--webrtc-zip", default=DEFAULT_WEBRTC_ZIP,
                     help="guest path of libwebrtc-win-x64-release.zip, copied "
                          "into the tree when absent (it is not in git)")
     ap.add_argument("--target", default="x86_64-pc-windows-gnu")
     ap.add_argument("--timeout", type=int, default=5400)
-    a = ap.parse_args()
+    return ap
+
+
+def run_build(a, info=None):
+    # info, when given, receives commit, zip (guest path), zip_sha256
+    info = {} if info is None else info
+    if a.publish_dir is None:
+        a.publish_dir = default_publish_dir(a.repo)
     gdir = a.guest_dir.replace("/", "\\").rstrip("\\")
     gstore = a.guest_store.replace("/", "\\").rstrip("\\")
-
-    def go():
-        try:
-            commit = P.git(a.repo, "rev-parse", "--verify",
-                           a.rev + "^{commit}").decode().strip()
-        except subprocess.CalledProcessError:
-            raise G.GuestError(f"revision {a.rev} not found in {a.repo}")
-        sha12 = commit[:12]
-        print(P.push_core(SimpleNamespace(
-            core_store=a.core_store, core_id=a.core_id, target=a.target,
-            guest_store=gstore)))
-        print(P.push_tree(SimpleNamespace(
-            repo=a.repo, rev=commit, guest_dir=gdir, paths=[])))
+    try:
+        commit = P.git(a.repo, "rev-parse", "--verify",
+                       a.rev + "^{commit}").decode().strip()
+    except subprocess.CalledProcessError:
+        raise G.GuestError(f"revision {a.rev} not found in {a.repo}")
+    sha12 = commit[:12]
+    info["commit"] = commit
+    pushed = {}
+    if not a.verify_only:
+        if not a.core_id:
+            a.core_id = core_source_id(a.repo, commit)
+            require_core(a.core_store, a.target, a.core_id)
+        def push():
+            pushed["core"] = P.push_core(SimpleNamespace(
+                core_store=a.core_store, core_id=a.core_id, target=a.target,
+                guest_store=gstore))
+            print(pushed["core"])
+            pushed["tree"] = P.push_tree(SimpleNamespace(
+                repo=a.repo, rev=commit, guest_dir=gdir, paths=[]))
+            print(pushed["tree"])
+        timed("deliver", lambda: retry_busy(push))
+    if not a.verify_only:
         rc, text = ps(webrtc_script(gdir, a.webrtc_zip.replace("/", "\\")), 600)
         ok, why = parse_webrtc(text, a.webrtc_zip)
         if rc != 0 or not ok:
             raise G.GuestError(why if rc == 0 else
                                f"libwebrtc stage failed ({rc}): " + text.strip()[-200:])
         print(why)
-        start = guest_now()
-        rc, text = ps(clean_script(gdir), 300)
+    start = guest_now()
+    if a.clean:
+        rc, text = timed("clean", lambda: ps(clean_script(gdir), 300))
         if rc != 0:
             raise G.GuestError(f"cannot clear build output and flutter cache ({rc}): "
                                + text.strip()[-200:])
-        rc, text = ps(
-            f"& {G.ps_quote(gdir + chr(92) + 'tool' + chr(92) + 'windows' + chr(92) + 'build.ps1')} "
-            f"-WorkDir {G.ps_quote(gdir)} -Configuration Release "
-            f"-CoreStore {G.ps_quote(gstore)} "
-            f"-ExtraBuildArgs {G.ps_quote('--dart-define=BARECHAT_BUILD_ID=' + sha12)}\n"
-            "exit $LASTEXITCODE\n", a.timeout)
-        if rc != 0:
-            tail = " | ".join(text.strip().splitlines()[-3:])
-            raise G.GuestError(f"build.ps1 exit {rc}: {tail[-300:]}")
-        rc, text = ps(verify_script(gdir, sha12), 600)
-        if rc != 0:
-            raise G.GuestError(f"verify script failed ({rc}): "
-                               + text.strip()[-200:])
-        ok, why, sha = parse_verify(text, start, sha12)
-        if not ok:
-            raise G.GuestError(why)
-        exe = (gdir + "\\" + REL + "\\barechat.exe").replace("\\", "/")
-        return True, f"sha={sha12} exe={exe} sha256={sha}"
 
-    G.run(NAME, go)
+    def build():
+        return ps(
+        f"& {G.ps_quote(gdir + chr(92) + 'tool' + chr(92) + 'windows' + chr(92) + 'build.ps1')} "
+        f"-WorkDir {G.ps_quote(gdir)} -Configuration Release "
+        f"-CoreStore {G.ps_quote(gstore)} "
+            f"-ExtraBuildArgs {G.ps_quote('--dart-define=BARECHAT_BUILD_ID=' + sha12)}"
+            + ("" if a.clean else " -AllowUpToDate") + "\n"
+            "exit $LASTEXITCODE\n", a.timeout)
+    skip = False
+    if not a.verify_only and not a.clean and inputs_unchanged(
+            pushed.get("core"), pushed.get("tree")):
+        # Nothing was pushed, so the tree is the revision and the core is
+        # the stored one. If the bundle already carries this revision
+        # (witness inside app.so), flutter has nothing to add: do not run
+        # the ~100 s of tool start-up, pub get and msbuild checks for it.
+        rc, text = timed("preverify", lambda: ps(verify_script(gdir, sha12), 600))
+        if rc == 0:
+            skip, _why, _sha = parse_verify(text, start, sha12, allow_reuse=True)
+        if skip:
+            print("build skipped: no input changed and the bundle already "
+                  f"carries revision {sha12}")
+    if a.verify_only or skip:
+        rc, text = 0, ""
+    else:
+        rc, text = timed("build", build)
+    if rc != 0:
+        tail = " | ".join(text.strip().splitlines()[-3:])
+        raise G.GuestError(f"build.ps1 exit {rc}: {tail[-300:]}")
+    rc, text = timed("verify", lambda: ps(verify_script(gdir, sha12), 600))
+    if rc != 0:
+        raise G.GuestError(f"verify script failed ({rc}): "
+                           + text.strip()[-200:])
+    ok, why, sha = parse_verify(text, start, sha12, allow_reuse=not a.clean)
+    if not ok:
+        raise G.GuestError(why)
+    exe = (gdir + "\\" + REL + "\\barechat.exe").replace("\\", "/")
+    if a.verify_only:
+        return True, f"sha={sha12} exe={exe} sha256={sha} ({why})"
+    rc, text = timed("package", lambda: ps(package_script(gdir), 900))
+    pk = parse_package(text) if rc == 0 else None
+    if not pk:
+        raise G.GuestError(f"package.ps1 failed ({rc}): " + text.strip()[-200:])
+    info["zip"], info["zip_sha256"] = pk
+    where = ""
+    if a.publish_dir:
+        def fetch():
+            blob = G.guest_read(pk[0].replace("/", "\\"))
+            if hashlib.sha256(blob).hexdigest() != pk[1]:
+                raise G.GuestError("zip read from the guest does not match "
+                                   "the sha256 package.ps1 reported")
+            return publish_latest(a.publish_dir, blob, pk[0].rsplit("/", 1)[1],
+                                  sha12, datetime.now(timezone.utc))
+        where = " host=" + os.path.dirname(timed("fetch", fetch))
+    return True, (f"sha={sha12} exe={exe} sha256={sha} zip={pk[0]} "
+                  f"zip_sha256={pk[1]}{where} ({why})")
+
+
+def main():
+    a = make_parser().parse_args()
+    G.run(NAME, lambda: run_build(a))
 # END_GUEST_BUILD_MAIN
 
 

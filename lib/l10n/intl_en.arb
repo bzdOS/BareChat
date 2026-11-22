@@ -982,7 +982,6 @@
     "chatListFilterDirect": "Direct",
     "chatListFilterFav": "Fav",
     "chatListFilterMentions": "Mentions",
-    "chatListFindOpenChatsHint": "Find and open your chats here.",
     "chatListHideEmptyLabel": "Hide empty",
     "chatListHideEmptyTooltip": "Hide quiet empty spaces",
     "chatListInviteBadge": "Invitation",
@@ -1370,7 +1369,7 @@
     "chatViewEditingLabel": "Editing",
     "chatViewEmojiOnlyMessageTooltip": "Emoji-only message",
     "chatViewEmoteMessageTooltip": "Emote message (/me)",
-    "chatViewEmptyRoomShapeGroup": "This room has {count, plural, =1{1 member} other{{count} members}}",
+    "chatViewEmptyRoomShapeGroup": "{count, plural, =1{1 member} other{{count} members}} in this room",
     "@chatViewEmptyRoomShapeGroup": {
         "placeholders": {
             "count": {
@@ -2279,7 +2278,7 @@
     "chatViewTranslateAction": "Translate",
     "chatViewTranslateFailedMessage": "Couldn't translate this message",
     "chatViewTryFewerWords": "Try fewer or different words.",
-    "chatViewTypeMessageBelowHint": "Type a message below · Ctrl+F to search",
+    "chatViewTypeMessageBelowHint": "Type a message below",
     "chatViewTypeMessageOrCommandHint": "Type a message, or / for commands",
     "chatViewTypeMessageTooltip": "Type a message",
     "chatViewTypingEllipsis": "Typing…",
@@ -4066,6 +4065,11 @@
     "loginWithMatrixId": "Login with Matrix-ID",
     "logout": "Logout",
     "@logout": {
+        "type": "String",
+        "placeholders": {}
+    },
+    "sessionEndedSignIn": "Your session ended. Please sign in again.",
+    "@sessionEndedSignIn": {
         "type": "String",
         "placeholders": {}
     },
@@ -6775,5 +6779,14 @@
         }
     },
     "chatViewRemovedTooltip": "This message was removed.",
+    "chatListChipTipUnread": "Show chats with unread messages",
+    "chatListChipTipInvites": "Show pending invites",
+    "chatListChipTipSpaces": "Rooms grouped in a space",
+    "chatListChipTipDirect": "Show only direct messages (1:1 chats)",
+    "chatListChipTipGroups": "Show only group rooms",
+    "chatListChipTipMentions": "Show chats where you were mentioned",
+    "chatListChipTipMuted": "Show muted chats",
+    "chatListChipTipFav": "Show favourite chats",
+    "chatListChipTipArchived": "Show archived chats",
     "startupStoreKeyUnavailable": "BareChat could not get its encryption key from the system secure storage, so it did not create the local message store. Please try again; if this keeps happening, restart the device."
 }

@@ -10,8 +10,9 @@
 # The build id is read from the bundle's libapp.so (the --dart-define stamp
 # `<sha>[+dirty]@<iso8601>`). If STAND_EXPECT_BUILD_ID is set it must equal the
 # stamp's sha part. An unstamped bundle is refused unless STAND_ALLOW_UNSTAMPED=1.
-# Prints one line: pid=<client> display=<display> build-id=<id>
-# Stop with: kill <pid>  (the session script exits with the client).
+# Prints one line: pid=<client> display=<display> build-id=<id> drs=<dbus-run-session pid>
+# dbus=<dbus-daemon pid> keyring=<keyring pid of this session, 0 if it joined another>
+# xvfb=<Xvfb pid>. The caller stops every one of those pids; nothing is stopped by name.
 set -euo pipefail
 [ $# -eq 3 ] || { echo "usage: $0 <bundle> <home> <display>" >&2; exit 2; }
 bundle="$(cd "$1" && pwd)"; home="$2"; disp="$3"
@@ -38,10 +39,13 @@ if [ -n "${STAND_EXPECT_SHA256:-}" ]; then
   case "$have" in "$STAND_EXPECT_SHA256"*) ;; *) echo "stand_session: barechat sha256 ${have:0:12} does not start with $STAND_EXPECT_SHA256" >&2; exit 1;; esac
 fi
 mkdir -p "$home"; chmod 700 "$home"
-pidf="$home/.stand.pid"; rm -f "$pidf"
+pidf="$home/.stand.pid"; rm -f "$pidf" "$home/.stand.keyring"
 logf="$home/stand.log"
 Xvfb "$disp" -screen 0 1280x800x24 >"$home/xvfb.log" 2>&1 &
 xpid=$!
+ok=0
+drs=""
+trap '[ "$ok" = 1 ] || { kill "$xpid" $drs 2>/dev/null; true; }' EXIT   # a failed start leaves no Xvfb or session behind
 sleep 1
 kill -0 "$xpid" 2>/dev/null || { echo "stand_session: Xvfb failed on $disp" >&2; exit 1; }
 
@@ -51,9 +55,17 @@ HOME="$home" XDG_DATA_HOME="$home/.local/share" XDG_CONFIG_HOME="$home/.config" 
 DISPLAY="$disp" LANG=ru_RU.UTF-8 LC_ALL=ru_RU.UTF-8 \
 setsid dbus-run-session -- bash -c '
   printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+  # the keyring daemon of THIS bus: same bus address in its environment
+  for d in /proc/[0-9]*; do
+    [ "$(cat "$d/comm" 2>/dev/null)" = gnome-keyring-d ] &&
+      tr "\0" "\n" <"$d/environ" 2>/dev/null | grep -qxF "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" && echo "${d#/proc/}"
+  done >"$3"
   echo $$ > "$1"
   exec "$2/barechat"
-' _ "$pidf" "$bundle" >"$logf" 2>&1 &
+' _ "$pidf" "$bundle" "$home/.stand.keyring" >"$logf" 2>&1 &
+drs=$!
 for _ in $(seq 1 20); do [ -s "$pidf" ] && break; sleep 0.5; done
 [ -s "$pidf" ] || { echo "stand_session: client did not start; see $logf" >&2; exit 1; }
-printf 'pid=%s display=%s build-id=%s\n' "$(cat "$pidf")" "$disp" "$bid"
+ok=1
+dbusd="$(pgrep -P "$drs" -x dbus-daemon | head -1)"
+printf 'pid=%s display=%s build-id=%s drs=%s dbus=%s keyring=%s xvfb=%s\n' "$(cat "$pidf")" "$disp" "$bid" "$drs" "${dbusd:-0}" "$(head -1 "$home/.stand.keyring" 2>/dev/null | grep -E '^[0-9]+$' || echo 0)" "$xpid"

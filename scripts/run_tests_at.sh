@@ -7,13 +7,14 @@
 set -u
 [ $# -ge 2 ] || { echo "usage: run_tests_at.sh <git-ref> <test-file...>" >&2; exit 2; }
 REF=$1; shift
+PREP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/prepare_tree.sh"
 LOG="${TMPDIR:-/tmp}/run_tests_at-$(date +%Y%m%d-%H%M%S)-$$.log"
 
 git fetch origin >/dev/null 2>&1
 git checkout --detach "$REF" >/dev/null 2>&1 || { echo "run_tests_at: cannot check out $REF"; exit 2; }
 trap 'git checkout --detach origin/master >/dev/null 2>&1' EXIT
 
-flutter gen-l10n >/dev/null 2>&1
+bash "$PREP" . || exit $?
 flutter test "$@" > "$LOG" 2>&1
 RC=$?
 

@@ -55,8 +55,11 @@
 #   FLUTTER_ROOT       the Flutter SDK's bin directory (required, no default:
 #                      a machine-specific path does not belong in this repo)
 #   ANDROID_HOME       Android SDK root; must contain an ndk/ directory
-#   BARECHAT_BUNDLE_STORE   artifact store; after delivery only android-latest,
-#                      android-release-latest and the candidate stay in it
+#   BARECHAT_BUNDLE_STORE   artifact store (required, no default; the build is
+#                      refused before it starts without it). Delivery adds
+#                      android-<short sha>-capture; after delivery only
+#                      android-latest, android-release-latest, that directory
+#                      and the candidate stay in it
 #   BARECHAT_CANDIDATE_SHA  short sha of the candidate to keep as
 #                      android-<sha> (and android-<sha>-release); unset means
 #                      no candidate is kept
@@ -82,6 +85,7 @@ if [ "${1:-}" = "--guard-only" ]; then
 fi
 
 refuse_task_worktree
+require_bundle_store
 check_free_space
 
 : "${FLUTTER_ROOT:?FLUTTER_ROOT is not set — point it at the Flutter SDK bin directory}"
@@ -94,17 +98,21 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PUB_CACHE="${PUB_CACHE:-${HOME}/.pub-cache}"
 # Regenerate package_config so webcrypto resolves under PUB_CACHE, then drop
 # any stale CMake build cache that disagrees with it.
-flutter pub get >/dev/null
-rm -rf "${hooks_root:?}"
+stage_run pub_get flutter pub get >/dev/null
+# No unconditional deletion of the hook cache: the guard below drops exactly
+# the targets whose staging or CMake cache no longer matches its inputs.
 sweep_hook_records >/dev/null
-prune_build_targets
 # Stamp the APK with the base commit unless the caller overrides it, so
 # ui_snapshot.py / devctl build-id can tie a capture to a specific build.
 : "${BARECHAT_BUILD_ID:=$(git rev-parse --short HEAD)}"
 export BARECHAT_BUILD_ID
 
-repaired="$(guard_hook_install_dirs)"
-log "guard: ${repaired:-0} stale target(s) invalidated before the build"
+prepare_core() {
+  prune_build_targets
+  repaired="$(guard_hook_install_dirs)"
+  log "guard: ${repaired:-0} stale target(s) invalidated before the build"
+}
+stage_run core_prepare prepare_core
 
 # The build takes tens of minutes and is silent for long stretches of it, which
 # reads from the outside like a hang. Echo a heartbeat so progress is visible
@@ -119,7 +127,9 @@ log "building capture APK (this takes tens of minutes; heartbeat below)"
 heartbeat_pid=$!
 trap 'kill "$heartbeat_pid" 2>/dev/null || true' EXIT
 
-heavy flutter build apk --debug -Pbarechat.screenCapture=true -Pbarechat.devOverlay=false --dart-define=BARECHAT_BUILD_ID="$BARECHAT_BUILD_ID"
+cmd_build="flutter build apk --debug -Pbarechat.screenCapture=true -Pbarechat.devOverlay=false --dart-define=BARECHAT_BUILD_ID=$BARECHAT_BUILD_ID"
+# shellcheck disable=SC2086
+stage_run apk_debug_capture heavy $cmd_build
 log "build finished"
 prune_duplicate_apks
 
@@ -130,18 +140,15 @@ deliver_android() {
   local sha short stage
   sha="$(git rev-parse HEAD)"
   short="$(git rev-parse --short HEAD)"
-  if [ -z "${BARECHAT_BUNDLE_STORE:-}" ]; then
-    deliver_to_store android-latest "android-${BARECHAT_CANDIDATE_SHA:-none}" /nonexistent
-    return 1
-  fi
   stage="$(mktemp -d)"
   cp "$apk" "$stage/app-debug.apk"
-  printf 'barechat android capture bundle\ncommit: %s\nshort: %s\nbuilt: %s\nbuild: bash scripts/build-android-capture-apk.sh\nbuild_result: RC=0\nartifact: app-debug.apk\nbytes: %s\nsha256: %s\n' \
-    "$sha" "$short" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  printf 'barechat android capture bundle\nkind: debug build, FLAG_SECURE removed, for screenshots only\ncommit: %s\nshort: %s\nbuilt: %s\nbuild: %s\nbuild_result: RC=0\nartifact: app-debug.apk\nbytes: %s\nsha256: %s\n' \
+    "$sha" "$short" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$cmd_build" \
     "$(stat -c%s "$stage/app-debug.apk")" \
     "$(sha256sum "$stage/app-debug.apk" | cut -d' ' -f1)" \
     > "$stage/BASE.txt"
+  STORE_EXTRA_KEEP="android-${short}-capture"
   deliver_to_store android-latest "android-${BARECHAT_CANDIDATE_SHA:-none}" "$stage"
   rm -rf "${stage:?}"
 }
-deliver_android
+stage_run deliver deliver_android

@@ -14,7 +14,8 @@ hook-cache guard
 * removing an empty install dir also removes the record that pointed into it;
 * --guard-only touches nothing healthy, never calls flutter (no pub get) and
   needs neither FLUTTER_ROOT nor ANDROID_HOME, and works in a task worktree;
-* the full build path drops the staging it deletes together with its records.
+* the full build path keeps healthy staging and drops only corrupt staging with its records;
+* a CMake cache whose source dir vanished or that was configured elsewhere is dropped.
 
 build-output retention
 * store: after delivery only android-latest (and android-release-latest) and
@@ -235,17 +236,64 @@ class GuardTest(TreeCase):
         self.assertEqual(self.run_script('--guard-only', bare=True).returncode, 0)
         self.assertFalse(os.path.exists(d))
 
-    def test_full_build_removes_staging_and_its_records(self):
+    def cache(self, h, home, cachedir=None):
+        d = os.path.join(self.hooks, 'shared', 'webcrypto', 'build', h)
+        os.makedirs(os.path.join(d, 'install'), exist_ok=True)
+        open(os.path.join(d, 'install', 'libwebcrypto.so'), 'w').write('so')
+        with open(os.path.join(d, 'CMakeCache.txt'), 'w') as fh:
+            fh.write('CMAKE_CACHEFILE_DIR:INTERNAL=%s\n' % (cachedir or d))
+            fh.write('CMAKE_HOME_DIRECTORY:INTERNAL=%s\n' % home)
+        return d
+
+    def test_matching_cmake_cache_is_kept(self):
+        src = os.path.join(self.base, 'pubsrc')
+        os.makedirs(src)
+        d = self.cache('ok', src)
+        r = self.run_script('--guard-only', bare=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isdir(d), r.stderr)
+
+    def test_cmake_cache_with_vanished_source_is_dropped(self):
+        d = self.cache('nosrc', os.path.join(self.base, 'gone'))
+        r = self.run_script('--guard-only', bare=True)
+        self.assertFalse(os.path.exists(d), r.stderr)
+        self.assertIn('source directory', r.stderr)
+
+    def test_cmake_cache_configured_elsewhere_is_dropped(self):
+        src = os.path.join(self.base, 'pubsrc')
+        os.makedirs(src)
+        d = self.cache('moved', src, cachedir='/elsewhere/build/moved')
+        r = self.run_script('--guard-only', bare=True)
+        self.assertFalse(os.path.exists(d), r.stderr)
+        self.assertIn('configured in', r.stderr)
+
+    def test_full_build_keeps_healthy_staging_and_drops_corrupt_one(self):
         self.commit()
         so = self.staging('h1')
         rec = self.record('h1', so)
+        bad_so = self.staging('bad', with_so=False)
+        bad_rec = self.record('bad', bad_so)
         r = self.run_script(env_extra={'BARECHAT_BUILD_ID': 'test'})
         self.assertEqual(r.returncode, 0, r.stderr)
         calls = self.flutter_calls()
         self.assertIn('pub get', calls)
         self.assertIn('build apk', calls)
-        self.assertFalse(os.path.exists(so))
-        self.assertFalse(os.path.exists(rec), r.stderr)
+        self.assertTrue(os.path.exists(so), 'healthy staging must survive a build')
+        self.assertTrue(os.path.isdir(rec), r.stderr)
+        self.assertFalse(os.path.exists(bad_so))
+        self.assertFalse(os.path.exists(bad_rec), r.stderr)
+
+    def test_stage_journal_has_one_line_per_stage(self):
+        self.commit()
+        r = self.run_script(env_extra={'BARECHAT_BUILD_ID': 'test'})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = open(os.path.join(self.root, '.buildlogs',
+                                  'android-stages.log')).read().splitlines()
+        names = [l.split()[0] for l in lines]
+        self.assertEqual(names, ['stage=pub_get', 'stage=core_prepare',
+                                 'stage=apk_debug_capture', 'stage=deliver'])
+        for l in lines:
+            self.assertRegex(l, r'^stage=\w+ started_at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ duration_s=\d+$')
 
 
 class RetentionTest(TreeCase):
@@ -256,11 +304,12 @@ class RetentionTest(TreeCase):
 
     # (a) store retention ---------------------------------------------------
     def test_a_only_latest_remains_without_candidate_and_it_says_so(self):
-        self.commit()
+        short = self.commit()
         self.seed_store(self.store)
         r = self.run_script(env_extra=self.env())
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(self.android_entries(), ['android-latest'])
+        self.assertEqual(self.android_entries(),
+                         ['android-%s-capture' % short, 'android-latest'])
         for n in ('android-aaa1111', 'android-bbb2222-release',
                   'android-oldlatest'):
             self.assertIn('deleting ' + os.path.join(self.store, n), r.stderr)
@@ -277,7 +326,8 @@ class RetentionTest(TreeCase):
         r = self.run_script(env_extra=self.env(BARECHAT_CANDIDATE_SHA=short))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.android_entries(),
-                         ['android-' + short, 'android-latest'])
+                         ['android-' + short, 'android-%s-capture' % short,
+                          'android-latest'])
         a = os.stat(os.path.join(self.store, 'android-latest', 'app-debug.apk'))
         b = os.stat(os.path.join(self.store, 'android-' + short, 'app-debug.apk'))
         self.assertEqual(a.st_ino, b.st_ino, 'candidate duplicates the bytes')
@@ -289,7 +339,7 @@ class RetentionTest(TreeCase):
         r = self.run_script(env_extra=self.env(BARECHAT_CANDIDATE_SHA=short))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.android_entries(), sorted([
-            'android-latest', 'android-' + short,
+            'android-latest', 'android-' + short, 'android-%s-capture' % short,
             'android-release-latest', 'android-%s-release' % short]))
 
     def test_a_store_does_not_grow_over_repeated_builds(self):
@@ -300,8 +350,8 @@ class RetentionTest(TreeCase):
                 BARECHAT_CANDIDATE_SHA=short, BARECHAT_BUILD_ID='id%d' % i))
             self.assertEqual(r.returncode, 0, r.stderr)
             sizes.append(len(self.android_entries()))
-            self.assertLessEqual(sizes[-1], 2, self.android_entries())
-        self.assertEqual(sizes, [2, 2, 2])
+            self.assertLessEqual(sizes[-1], 3, self.android_entries())
+        self.assertEqual(sizes, [3, 3, 3])
         # latest holds the newest build, not the first
         self.assertEqual(
             open(os.path.join(self.store, 'android-latest', 'app-debug.apk')).read(),
@@ -314,10 +364,34 @@ class RetentionTest(TreeCase):
             BARECHAT_CANDIDATE_SHA=short, BARECHAT_BUNDLE_REMOTE=self.remote))
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(self.android_entries(self.remote),
-                         ['android-' + short, 'android-latest'])
+                         ['android-' + short, 'android-%s-capture' % short,
+                          'android-latest'])
         self.assertTrue(os.path.isfile(
             os.path.join(self.remote, 'linux-keepme', 'f')))
         self.assertTrue(os.path.isfile(os.path.join(self.remote, 'README')))
+
+    # delivery of the capture directory ------------------------------------
+    def test_unset_store_refuses_before_any_build(self):
+        self.commit()
+        p = self.run_script(env_extra={'BARECHAT_BUNDLE_STORE': ''})
+        self.assertNotEqual(p.returncode, 0, p.stderr)
+        self.assertIn('BARECHAT_BUNDLE_STORE is not set', p.stderr)
+        self.assertEqual(self.flutter_calls(), '')
+        self.assertFalse(os.path.exists(self.store))
+
+    def test_delivers_named_capture_dir_with_base_txt(self):
+        short = self.commit()
+        r = self.run_script(env_extra=self.env(BARECHAT_BUILD_ID='bid'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        d = os.path.join(self.store, 'android-%s-capture' % short)
+        self.assertTrue(os.path.isfile(os.path.join(d, 'app-debug.apk')))
+        base = open(os.path.join(d, 'BASE.txt')).read()
+        self.assertIn('commit: ' + self.git('rev-parse', 'HEAD'), base)
+        self.assertIn('flutter build apk --debug -Pbarechat.screenCapture=true', base)
+        self.assertIn('FLAG_SECURE removed', base)
+        import hashlib
+        h = hashlib.sha256(open(os.path.join(d, 'app-debug.apk'), 'rb').read()).hexdigest()
+        self.assertIn('sha256: ' + h, base)
 
     # (b) worktree refusal --------------------------------------------------
     def test_b_worktree_is_refused_with_message(self):

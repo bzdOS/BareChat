@@ -17,6 +17,8 @@ import 'dart:io';
 
 import 'package:barechat/barechat/features/dev_overlay.dart';
 import 'package:barechat/barechat/app/account_manager.dart';
+import 'package:barechat/barechat/features/session_end_router.dart';
+import 'package:barechat/l10n/l10n.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/devtools/textinput_outgoing_probe.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -360,6 +362,28 @@ void main(List<String> args) async {
   // Switch to the real app
   debugPrint('BAREMAIN 8 before runApp App');
   runApp(const App());
+  // REQ-AUTH-013 (hard logout, no requirement of its own): server-ended session (hard logout) -> same local cleanup as
+  // the explicit logout, then the sign-in screen with a short notice.
+  routeToSignInOnSessionEnd(
+    signal: BareChatBackend().onSessionEnded,
+    endSession: () async {
+      final bc = BareChatBackend();
+      final userId = bc.userId;
+      await bc.wipeStore();
+      await bc.logout();
+      if (userId != null) await AccountManager().removeAccountByUserId(userId);
+    },
+    goToSignIn: () {
+      App.router.go('/bc/login');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = App.router.routerDelegate.navigatorKey.currentContext;
+        if (ctx == null || !ctx.mounted) return;
+        ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+          SnackBar(content: Text(L10n.of(ctx).sessionEndedSignIn)),
+        );
+      });
+    },
+  );
   WidgetsBinding.instance.addPostFrameCallback((_) {
     debugPrint('BAREMAIN 9 first frame rendered');
   });

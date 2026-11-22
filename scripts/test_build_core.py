@@ -12,6 +12,7 @@ Run: python3 scripts/test_build_core.py
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import os
 import shutil
@@ -20,9 +21,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
+# START_TEST_BUILD_CORE
+# purpose: Tests of scripts/build-core.sh with a stub cargo, rustc and NDK: refusals,
+#   MANIFEST content, pins, per-target cargo dirs, store retention and cleanup.
+# intent: Each rule of the recipe has a test that is red without the rule.
+# context: Real cargo is never run; the stub cargo writes a fake library.
+# END_TEST_BUILD_CORE
+
 REPO = Path(__file__).resolve().parent.parent
 HEADER = "# BareChat core library — provenance"
 TARGET = "x86_64-unknown-linux-gnu"
+PINNED = (REPO / "scripts/core-rustc-version").read_text().splitlines()[0]
 
 STUB_CARGO = r"""#!/bin/sh
 echo "$@" >> "$STUB_LOG"
@@ -50,7 +59,8 @@ class BuildCore(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
         self.repo = self.tmp / "work" / "repo"
-        for rel in ("scripts/build-core.sh", "scripts/build_guard.sh", "native/core_source_id.cmake"):
+        for rel in ("scripts/build-core.sh", "scripts/build_guard.sh", "scripts/core-rustc-version", "scripts/core-ndk-version",
+                    "native/core_source_id.cmake"):
             d = self.repo / rel
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(REPO / rel, d)
@@ -67,7 +77,7 @@ class BuildCore(unittest.TestCase):
         git(self.repo, "commit", "-qm", "init")
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
-        for name, body in (("cargo", STUB_CARGO), ("rustc", "#!/bin/sh\necho 'rustc 9.9.9 (stub)'\n")):
+        for name, body in (("cargo", STUB_CARGO), ("rustc", f"#!/bin/sh\necho '{PINNED}'\n")):
             (self.bin / name).write_text(body)
             (self.bin / name).chmod(0o755)
         self.store = self.tmp / "store"
@@ -182,13 +192,215 @@ class BuildCore(unittest.TestCase):
         self.assertEqual(m["rust_target"], TARGET)
         self.assertEqual(m["file"], "libbarechat_core.so")
         self.assertEqual(m["git_commit"], git(self.repo, "rev-parse", "HEAD"))
-        self.assertEqual(m["rustc"], "rustc 9.9.9 (stub)")
+        self.assertEqual(m["rustc"], PINNED)
         self.assertRegex(m["built_at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
         self.assertEqual(os.readlink(self.tdir() / "latest"), sid)
         self.assertFalse((self.tdir() / "candidate").exists())
         args = self.log.read_text()
         for flag in ("build --release --locked", f"--target {TARGET}"):
             self.assertIn(flag, args)
+
+    # purpose: MANIFEST and the log line carry started_at, finished_at and a measured duration_s.
+    def test_manifest_and_log_carry_timing(self):
+        # The stub cargo sleeps, so the duration is a measured one, not zero.
+        (self.bin / "cargo").write_text(STUB_CARGO + "sleep 2\n")
+        r = self.build()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        (sid,) = self.ids()
+        _, m = self.manifest(sid)
+        fmt = "%Y-%m-%dT%H:%M:%SZ"
+        t0 = datetime.datetime.strptime(m["started_at"], fmt)
+        t1 = datetime.datetime.strptime(m["finished_at"], fmt)
+        self.assertEqual(int(m["duration_s"]), int((t1 - t0).total_seconds()))
+        self.assertGreaterEqual(int(m["duration_s"]), 2)
+        self.assertEqual(m["built_at"], m["finished_at"])
+        self.assertIn(f"{m['duration_s']} с", r.stdout)
+        self.assertIn(m["started_at"], r.stdout)
+
+    # purpose: A rustc other than the pinned one is refused before cargo runs.
+    def test_rustc_mismatch_refused_before_build(self):
+        (self.bin / "rustc").write_text("#!/bin/sh\necho 'rustc 1.0.0 (other 2020-01-01)'\n")
+        r = self.build()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("rustc не совпадает", r.stderr)
+        self.assertIn("rustc 1.0.0", r.stderr)
+        self.assertFalse(self.log.exists(), "cargo must not run")
+        self.assertEqual(self.ids(), [])
+
+    # purpose: build_machine comes from the environment and cargo version is recorded.
+    def test_manifest_has_build_machine_from_env(self):
+        r = self.build(env={"BARECHAT_BUILD_MACHINE": "m-one"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        (sid,) = self.ids()
+        self.assertEqual(self.manifest(sid)[1]["build_machine"], "m-one")
+        self.assertIn("cargo=", (self.tdir() / sid / "MANIFEST").read_text())
+
+    # purpose: Without the variable, build_machine is the word unset.
+    def test_build_machine_unset_marker(self):
+        r = self.build()
+        (sid,) = self.ids()
+        self.assertEqual(self.manifest(sid)[1]["build_machine"], "unset")
+
+    # ---- per-target dir, stable cache key, NDK pin ------------------------
+    def android(self, rev, tdir=None, target="aarch64-linux-android"):
+        ndk = self.tmp / f"ndk-{rev}"
+        bin_ = ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin"
+        bin_.mkdir(parents=True, exist_ok=True)
+        (ndk / "source.properties").write_text(f"Pkg.Desc = Android NDK\nPkg.Revision = {rev}\n")
+        for n in ("clang", "clang++", "llvm-ar", "llvm-ranlib"):
+            (bin_ / n).write_text("")
+        self.write("android/app/build.gradle.kts", "minSdk = 24\n")
+        (self.bin / "cargo").write_text(STUB_CARGO.replace('echo "$@" >> "$STUB_LOG"', 'echo "$@" >> "$STUB_LOG"; [ "$1" = build ] || exit 0') + 'echo "$CARGO_TARGET_DIR" > "$STUB_LOG.dir"\n'
+                                        'printf "%s" "$CARGO_ENCODED_RUSTFLAGS" | tr "\\\\037" " " > "$STUB_LOG.rf"\n')
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-qm", "android", "--allow-empty")
+        e = dict(self.env, ANDROID_NDK_HOME=str(ndk))
+        if tdir:
+            e["BARECHAT_CORE_TARGET_DIR"] = tdir
+        return run(["bash", str(self.repo / "scripts/build-core.sh"), target], self.repo, e)
+
+    # purpose: An NDK other than the pinned revision is refused before cargo runs.
+    def test_ndk_mismatch_refused_before_build(self):
+        r = self.android("27.0.12077973")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("NDK не совпадает", r.stderr)
+        self.assertFalse(self.log.exists(), "cargo must not run")
+
+    # purpose: The libgcc -L path does not depend on the NDK major, and cargo gets the per-target dir.
+    def test_ndk_pinned_version_builds_with_stable_rustflags(self):
+        pin = (REPO / "scripts/core-ndk-version").read_text().strip()
+        r = self.android(pin)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        rf = Path(str(self.log) + ".rf").read_text()
+        tgt = (self.tmp / "tgt").resolve()
+        # no NDK major and no repo-relative spelling in the cache key
+        self.assertEqual(rf, f"-L {tgt}/cargokit/libgcc_workaround/unwind")
+        self.assertEqual(Path(str(self.log) + ".dir").read_text().strip(),
+                         f"{tgt}/by-target/aarch64-linux-android")
+
+    # purpose: Two spellings of one target dir give identical RUSTFLAGS.
+    def test_target_dir_spelling_does_not_change_rustflags(self):
+        pin = (REPO / "scripts/core-ndk-version").read_text().strip()
+        real = self.tmp / "real"
+        real.mkdir()
+        (self.tmp / "alias").symlink_to(real)
+        self.assertEqual(self.android(pin, tdir=str(self.tmp / "alias")).returncode, 0)
+        rf1 = Path(str(self.log) + ".rf").read_text()
+        self.assertEqual(self.android(pin, tdir=f"{real}/x/..").returncode, 0)
+        self.assertEqual(rf1, Path(str(self.log) + ".rf").read_text())
+        self.assertIn(str(real), rf1)
+
+    # purpose: The first build seeds the per-target dir from the old layout and does not seed again.
+    def test_first_build_seeds_per_target_dir_from_legacy_layout(self):
+        legacy = self.tmp / "tgt"
+        (legacy / TARGET / "release/deps").mkdir(parents=True)
+        (legacy / TARGET / "release/deps/marker").write_text("warm")
+        (legacy / "release").mkdir()
+        (legacy / "release/host").write_text("h")
+        r = self.build()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ct = legacy.resolve() / "by-target" / TARGET
+        self.assertEqual((ct / TARGET / "release/deps/marker").read_text(), "warm")
+        self.assertEqual((ct / "release/host").read_text(), "h")
+        self.assertFalse((legacy / TARGET).exists(), "legacy goes after the successful build (see the legacy-removal test)")
+        # a second build must not seed again over a changed dir
+        (ct / TARGET / "release/deps/marker").write_text("changed")
+        self.commit("native/barechat_core/src/lib.rs", "v2\n")
+        self.assertEqual(self.build().returncode, 0)
+        self.assertEqual((ct / TARGET / "release/deps/marker").read_text(), "changed")
+
+    # purpose: Two candidate builds in a row leave one candidate id besides latest.
+    def test_two_candidates_in_a_row_leave_one_candidate_id(self):
+        self.assertEqual(self.build().returncode, 0)
+        (master,) = self.ids()
+        self.commit("native/barechat_core/src/lib.rs", "c1\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        self.commit("native/barechat_core/src/lib.rs", "c2\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        ids = self.ids()
+        self.assertEqual(len(ids), 2, ids)
+        cand = os.readlink(self.tdir() / "candidate")
+        self.assertEqual(os.readlink(self.tdir() / "latest"), master)
+        self.assertEqual(sorted(ids), sorted([master, cand]))
+
+    # purpose: --promote makes the candidate latest, drops the pointer and the old id.
+    def test_promote_makes_candidate_latest_and_removes_it(self):
+        self.assertEqual(self.build().returncode, 0)
+        self.commit("native/barechat_core/src/lib.rs", "c1\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        cand = os.readlink(self.tdir() / "candidate")
+        r = self.build("--promote")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(os.readlink(self.tdir() / "latest"), cand)
+        self.assertFalse((self.tdir() / "candidate").is_symlink())
+        self.assertEqual(self.ids(), [cand])
+        r = self.build("--promote")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("нет candidate", r.stderr)
+
+    # purpose: Over the size ceiling the build trims incremental, else wipes and rebuilds from zero.
+    def test_target_dir_over_ceiling_trims_incremental_or_wipes(self):
+        ct = self.tmp / "tgt" / "by-target" / TARGET
+        (ct / TARGET / "release/incremental/x").mkdir(parents=True)
+        (ct / TARGET / "release/incremental/x/big").write_bytes(b"0" * 3 * 1024 * 1024)
+        r = self.build(env={"BARECHAT_CORE_TARGET_MAX_MB": "2"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("убираю incremental", r.stdout)
+        self.assertFalse((ct / TARGET / "release/incremental").exists())
+        # nothing trimmable: wipes and rebuilds from zero, cargo runs
+        self.log.unlink()
+        (ct / TARGET / "release/deps").mkdir(parents=True, exist_ok=True)
+        (ct / TARGET / "release/deps/big").write_bytes(b"0" * 3 * 1024 * 1024)
+        self.commit("native/barechat_core/src/lib.rs", "v9\n")
+        r = self.build(env={"BARECHAT_CORE_TARGET_MAX_MB": "2"})
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+        self.assertIn("wipe-пересборки", r.stdout)
+        self.assertTrue(self.log.exists(), "cargo must run after wipe")
+        used = int(subprocess.run(["du", "-sm", str(ct)], capture_output=True, text=True).stdout.split()[0])
+        self.assertLess(used, 2)
+        self.assertNotIn("уберите устаревшее вручную", r.stdout + r.stderr)
+
+    # purpose: Old-layout dirs are removed only after a successful build; by-target is never touched.
+    def test_legacy_dir_removed_only_after_success(self):
+        legacy = self.tmp / "tgt"
+        (legacy / TARGET / "release/deps").mkdir(parents=True)
+        (legacy / TARGET / "release/deps/m").write_text("x")
+        (legacy / "release/deps").mkdir(parents=True)
+        (legacy / "other-triple/release").mkdir(parents=True)
+        # a failed build (symbol check) keeps every legacy dir
+        r = self.build(env={"STUB_SYMCHECK_RC": "1"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertTrue((legacy / TARGET).is_dir())
+        # success: this target's old dir goes, the shared one stays while
+        # another legacy per-target dir exists, by-target stays
+        r = self.build()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((legacy / TARGET).exists())
+        self.assertTrue((legacy / "release/deps").is_dir())
+        self.assertTrue((legacy / "other-triple/release").is_dir())
+        self.assertTrue((legacy / "by-target" / TARGET).is_dir())
+        # the last legacy dir gone: the shared host dir goes too
+        shutil.rmtree(legacy / "other-triple")
+        self.commit("native/barechat_core/src/lib.rs", "v5\n")
+        self.assertEqual(self.build().returncode, 0)
+        self.assertFalse((legacy / "release").exists())
+        self.assertTrue((legacy / "by-target" / TARGET).is_dir())
+
+    # purpose: The next candidate build evicts an old candidate bundle left by a trial.
+    def test_next_candidate_build_evicts_an_old_candidate_id(self):
+        # an old candidate bundle placed by hand (as a trial build leaves it)
+        self.assertEqual(self.build().returncode, 0)
+        (latest,) = self.ids()
+        old = "ab" * 32
+        d = self.tdir() / old
+        d.mkdir()
+        (d / "MANIFEST").write_text(HEADER + "\nsource_id=" + old + "\n")
+        os.symlink(old, self.tdir() / "candidate")
+        self.commit("native/barechat_core/src/lib.rs", "next\n")
+        self.assertEqual(self.build("--candidate").returncode, 0)
+        self.assertFalse(d.exists(), "old candidate id must be evicted")
+        self.assertEqual(os.readlink(self.tdir() / "latest"), latest)
+        self.assertEqual(len(self.ids()), 2)
 
     def test_windows_library_name(self):
         r = run(["bash", str(self.repo / "scripts/build-core.sh"), "x86_64-pc-windows-msvc"],

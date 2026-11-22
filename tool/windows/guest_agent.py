@@ -254,6 +254,22 @@ function Invoke-Sch {
   $script:schOk = $false
   return $text
 }
+# The owner of session 1 is the account whose explorer.exe runs there, fully
+# qualified (DOMAIN\user). A bare name can resolve to a different, local
+# account whose Interactive-only task never starts. Empty if nobody is there.
+function Get-Session1User {
+  $p = Get-Process -Name explorer -IncludeUserName -ErrorAction SilentlyContinue |
+    Where-Object { $_.SessionId -eq 1 } | Select-Object -First 1
+  if ($p -and $p.UserName) { return [string]$p.UserName }
+  return ''
+}
+"""
+
+NO_SESSION1_USER = "no interactive user in session 1"
+# Fragment for START scripts: derive $ru, exit 7 when session 1 has no user.
+SESSION1_RU = r"""
+$ru = Get-Session1User
+if (-not $ru) { Write-Output 'NO_SESSION1_USER'; exit 7 }
 """
 
 
@@ -281,6 +297,41 @@ def _read_when_free(path, wait=None):
                     f"{path} stayed busy for {int(waited)}s (something in the "
                     f"guest still holds the output file open): {exc}")
             time.sleep(2)
+
+
+def _wrapper_script(stem):
+    """PowerShell that runs <stem>.ps1, waits for all its descendants, then
+    writes <stem>.done and exits with the script's exit code."""
+    return (
+        "function Get-Desc($p) { Get-CimInstance Win32_Process -Filter "
+        "\"ParentProcessId=$p\" | ForEach-Object { $_.ProcessId; "
+        "Get-Desc $_.ProcessId } }\n"
+        "$rc = 0\n"
+        f"try {{ & '{stem}.ps1'; "
+        "if ($LASTEXITCODE) { $rc = $LASTEXITCODE } elseif (-not $?) { $rc = 1 } }\n"
+        "catch { Write-Output $_; $rc = 1 }\n"
+        "do { $d = @(Get-Desc $PID); foreach ($i in $d) "
+        "{ Wait-Process -Id $i -ErrorAction SilentlyContinue } } "
+        "while ($d.Count -gt 0)\n"
+        f"New-Item -ItemType File -Force -Path '{stem}.done' | Out-Null\n"
+        "exit $rc\n")
+
+
+# CONTRACT: stem, seconds -> polls <stem>.done; returns when present or time is up
+def _wait_tree_done(stem, budget):
+    """Wait for the marker the wrapper writes once the process tree is done.
+
+    Bounded by the caller's timeout, not FREE_WAIT: a build runs for minutes.
+    If the marker never shows, fall through; the read wait then reports a
+    truly stuck file as before.
+    """
+    start = time.time()
+    while time.time() - start < budget:
+        rc = _exec("C:\\Windows\\System32\\cmd.exe",
+                   ["/c", f"if exist {stem}.done (exit 0) else (exit 1)"], 60)
+        if rc == 0:
+            return
+        time.sleep(2)
 
 
 # START_GUEST_PS
@@ -316,20 +367,28 @@ def guest_ps(script, timeout=1800):
     stem = f"{tmp}\\run{os.getpid()}_{_seq[0]}_{uuid.uuid4().hex[:8]}"
     # BOM so PowerShell 5.1 reads non-ASCII text as UTF-8.
     guest_write(stem + ".ps1", b"\xef\xbb\xbf" + script.encode("utf-8"))
+    guest_write(stem + ".w.ps1",
+                b"\xef\xbb\xbf" + _wrapper_script(stem).encode("utf-8"))
     # END_GUEST_PS_STAGE
     # START_GUEST_PS_RUN
+    began = time.time()
     rc = _exec("C:\\Windows\\System32\\cmd.exe",
                ["/c", "powershell -NoProfile -NonInteractive -ExecutionPolicy "
-                      f"Bypass -File {stem}.ps1 > {stem}.out 2>&1"], timeout)
+                      f"Bypass -File {stem}.w.ps1 > {stem}.out 2>&1"], timeout)
     # END_GUEST_PS_RUN
     try:
+        # The wrapper exited; descendants that inherited the redirected
+        # stdout may still run (a build), so wait for the tree-done marker
+        # within the caller's own timeout before the brief close-race wait.
+        _wait_tree_done(stem, timeout - (time.time() - began))
         text = _read_when_free(stem + ".out").decode("utf-8", "replace")
     finally:
         # START_GUEST_PS_CLEANUP
-        for ext in (".ps1", ".out"):
+        for ext, files in ((".ps1", f"{stem}.ps1 {stem}.w.ps1 {stem}.done"),
+                           (".out", f"{stem}.out")):
             try:
                 _exec("C:\\Windows\\System32\\cmd.exe",
-                      ["/c", f"del {stem}{ext}"], 30)
+                      ["/c", f"del {files}"], 30)
             except GuestError:
                 pass   # a failed del must not hide the real result or error
     # END_GUEST_PS_CLEANUP

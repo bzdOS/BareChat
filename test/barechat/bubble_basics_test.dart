@@ -220,7 +220,7 @@ void main() {
       expect(find.byIcon(Icons.link), findsNothing);
     });
 
-    testWidgets('the delivered caption contrasts with the outgoing '
+    testWidgets('the sent status icon contrasts with the outgoing '
         'bubble at 4.5:1 or better', (tester) async {
       await tester.pumpWidget(
         bubbleOf(
@@ -229,16 +229,14 @@ void main() {
         ),
       );
       await tester.pump();
-      final caption = find.textContaining('Delivered');
+      final caption = find.byIcon(Icons.check);
       expect(caption, findsOneWidget);
-      final captionColor = tester.widget<Text>(caption).style!.color!;
+      final captionColor = tester.widget<Icon>(caption).color!;
       final bubblePrimary = Theme.of(
         tester.element(caption),
       ).colorScheme.primary;
-      // The caption paints straight onto the primary bubble,
-      // so an alpha-blended caption color is what actually
-      // meets the eye — the contrast that has to clear 4.5:1
-      // is the painted one, not the un-blended role's.
+      // The status icon paints straight onto the primary bubble, so the
+      // painted colour is what has to clear 4.5:1.
       final painted = _alphaBlend(captionColor, bubblePrimary);
       expect(_contrastRatio(painted, bubblePrimary), greaterThanOrEqualTo(4.5));
     });

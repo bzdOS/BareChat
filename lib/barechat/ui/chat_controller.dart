@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/app/failed_send_store.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
@@ -148,6 +149,7 @@ class ChatController extends ChangeNotifier {
   final BareChatBackend _backend;
 
   ChatController(this.roomId, this._backend) {
+    reactionIdsLoaded = _loadReactionIds();
     // REQ-CHAT-001/009/019/035: this used to call loadMessages() on every
     // sync tick, which only ever paginates BACKWARD from `nextToken`
     // (native/barechat_core/src/lib.rs's barechat_get_messages is
@@ -185,7 +187,12 @@ class ChatController extends ChangeNotifier {
       //   swallow the repaint and the edited text would not show until the
       //   room was reopened.
       final before = events;
-      events = mergeIncomingEvents(events, room.newEvents);
+      _rememberReactions(room.newEvents);
+      events = mergeIncomingEvents(
+        events,
+        room.newEvents,
+        reactionIds: _reactionIds,
+      );
       var eventsChanged = !identical(events, before);
       if (eventsChanged && events.length == before.length) {
         eventsChanged = false;
@@ -228,7 +235,11 @@ class ChatController extends ChangeNotifier {
       // `m.room.encryption` state event lands on both as an ordinary sync
       // update with no app restart or manual refresh).
       final encryptionChanged = _applyEncryptionState(room);
-      if (typingChanged || eventsChanged || encryptionChanged)
+      final membersChanged = _applyMemberCount(room);
+      if (typingChanged ||
+          eventsChanged ||
+          encryptionChanged ||
+          membersChanged)
         notifyListeners();
     });
     // REQ-E2EE-010: local expiry check for self-destruct messages — see
@@ -247,7 +258,89 @@ class ChatController extends ChangeNotifier {
   Timer? _selfDestructTicker;
 
   // ── timeline ─────────────────────────────────────────────────────
-  List<BCEvent> events = [];
+  List<BCEvent> _events = [];
+
+  // START_CHAT_CONTROLLER_REACTION_IDS
+  // purpose: Remember which event ids were reactions, on disk per room, so a
+  //   redacted encrypted reaction stays out of the timeline after a restart.
+  // intent: Redaction strips an event's whole content, m.relates_to included,
+  //   so a redacted encrypted reaction is {type: m.room.encrypted, content: {}}
+  //   and nothing in the event says it was a reaction. The id set is kept in
+  //   memory and mirrored to app preferences, capped to the newest
+  //   [_maxStoredReactionIds] ids so it cannot grow without bound.
+  static const int _maxStoredReactionIds = 500;
+  static const Duration _reactionIdsWait = Duration(seconds: 2);
+  final Set<String> _reactionIds = {};
+
+  /// Storage access point; tests replace it to simulate a failing or silent
+  /// store.
+  @visibleForTesting
+  static Future<SharedPreferences> Function() prefsProvider =
+      SharedPreferences.getInstance;
+
+  /// Completes once the stored ids are loaded; the first timeline load waits
+  /// for it so a redacted reaction is never drawn before it is known.
+  late final Future<void> reactionIdsLoaded;
+
+  String get _reactionIdsKey => 'reaction_ids:$roomId';
+
+  Future<void> _loadReactionIds() async {
+    try {
+      final p = await prefsProvider();
+      final stored = p.getStringList(_reactionIdsKey) ?? const <String>[];
+      final fresh = _reactionIds.toList();
+      _reactionIds
+        ..clear()
+        ..addAll(stored)
+        ..addAll(fresh);
+    } catch (_) {
+      // Storage unavailable: keep the in-memory set only.
+    }
+  }
+
+  void _rememberReactions(Iterable<BCEvent> evs) {
+    var added = false;
+    for (final e in evs) {
+      if (e.isReaction && _reactionIds.add(e.id)) added = true;
+      final target = e.redactsId;
+      if (e.isRedaction &&
+          target != null &&
+          e.content?['reason'] == kUnreactReason &&
+          _reactionIds.add(target)) {
+        added = true;
+      }
+    }
+    if (!added) return;
+    while (_reactionIds.length > _maxStoredReactionIds) {
+      _reactionIds.remove(_reactionIds.first);
+    }
+    final snapshot = _reactionIds.toList();
+    // Writes run one after another, so an older snapshot can never land after
+    // a newer one and drop ids.
+    _persist = _persist.then((_) async {
+      try {
+        await reactionIdsLoaded;
+        final p = await prefsProvider();
+        await p.setStringList(_reactionIdsKey, snapshot);
+      } catch (_) {}
+    });
+  }
+
+  Future<void> _persist = Future<void>.value();
+  // END_CHAT_CONTROLLER_REACTION_IDS
+
+  List<BCEvent> get events => _events;
+  set events(List<BCEvent> value) {
+    _rememberReactions(_events);
+    _rememberReactions(value);
+    _events = value;
+  }
+
+  // A redaction event is bookkeeping, never a bubble or a counted message.
+  bool _isReactionEvent(BCEvent e) =>
+      e.isReaction ||
+      e.isRedaction ||
+      (e.redacted && _reactionIds.contains(e.id));
   String? nextToken;
   bool loading = true;
   bool loadingMore = false;
@@ -265,6 +358,21 @@ class ChatController extends ChangeNotifier {
 
   /// True only when the room is reliably known to be unencrypted.
   bool get isConfirmedUnencrypted => encryptionKnown && !isEncrypted;
+
+  /// Joined-member count as last reported by the room's sync entry (0 while
+  /// nothing has reported one). Right after an accepted invite the loaded
+  /// timeline holds no messages, so the view cannot derive the count from
+  /// senders alone and needs this.
+  int memberCount = 0;
+
+  /// Takes the member count from a room entry; a 0 says nothing (the core
+  /// reports 0 for "not known yet"). Returns whether the value changed.
+  bool _applyMemberCount(BCRoom? room) {
+    if (room == null || room.memberCount <= 0) return false;
+    if (room.memberCount == memberCount) return false;
+    memberCount = room.memberCount;
+    return true;
+  }
   // REQ-ROOM-010: whether the room this chat screen displays is itself a
   // space (a space has its own m.room.message-capable chat, distinct from
   // browsing its contents via BCSpaceBrowser) — lets the view render a
@@ -459,7 +567,8 @@ class ChatController extends ChangeNotifier {
   }
 
   List<BCEvent> get filteredEvents {
-    Iterable<BCEvent> result = events;
+    // Reactions are rendered on their target, never as a bubble of their own.
+    Iterable<BCEvent> result = events.where((e) => !_isReactionEvent(e));
     // REQ-MOD-002: hide messages from anyone on the ignore list. Unlike the
     // two toggles below, this one has no setting to disable — ignoring
     // someone is already an explicit, deliberate per-user action, unlike a
@@ -546,14 +655,22 @@ class ChatController extends ChangeNotifier {
     return eventId;
   }
 
+  /// START_GROUPED_REACTIONS
+  /// purpose: Aggregate every reaction event by the id of the event it
+  ///   annotates, including one still delivered as `m.room.encrypted` with a
+  ///   cleartext relation and this user's own not-yet-echoed local one.
+  /// intent: The chip list used to match the `m.reaction` type alone, while
+  ///   [BCEvent.isReaction] — what keeps a reaction out of the timeline and
+  ///   out of the message count — also accepts the encrypted form. Using one
+  ///   predicate for both keeps the bubble and the chip from disagreeing.
+  /// END_GROUPED_REACTIONS
   Map<String, List<BCEvent>> groupedReactions() {
     final map = <String, List<BCEvent>>{};
     for (final ev in events) {
-      if (ev.eventType == 'm.reaction') {
-        final relatesTo = ev.content?['m.relates_to'] as Map<String, dynamic>?;
-        final targetId = relatesTo?['event_id']?.toString();
-        if (targetId != null) map.putIfAbsent(targetId, () => []).add(ev);
-      }
+      if (!ev.isReaction || ev.redacted) continue;
+      final relatesTo = ev.content?['m.relates_to'] as Map<String, dynamic>?;
+      final targetId = relatesTo?['event_id']?.toString();
+      if (targetId != null) map.putIfAbsent(targetId, () => []).add(ev);
     }
     return map;
   }
@@ -570,7 +687,13 @@ class ChatController extends ChangeNotifier {
     return t == 'm.image' || t == 'm.file' || t == 'm.audio' || t == 'm.video';
   });
 
-  List<BCEvent> get myMessages => events.where(isOutgoing).toList();
+  /// START_CHAT_CONTROLLER_MESSAGE_COUNT
+  /// purpose: number of loaded events that are real messages (reactions excluded).
+  /// END_CHAT_CONTROLLER_MESSAGE_COUNT
+  int get messageCount => events.where((e) => !_isReactionEvent(e)).length;
+
+  List<BCEvent> get myMessages =>
+      events.where((e) => isOutgoing(e) && !_isReactionEvent(e)).toList();
 
   /// REQ-E2EE-020: the single place [isEncrypted] is ever written, from
   /// either an explicit [loadRoomInfo] read or a live sync tick's already-
@@ -611,10 +734,35 @@ class ChatController extends ChangeNotifier {
       if (data is Map && data['algorithm'] is String) {
         encryptionKnown = true;
         isEncrypted = true;
+      } else if (data is Map && data['unencrypted'] == true && !isEncrypted) {
+        // The core asked the server, which said the room has no encryption.
+        encryptionKnown = true;
       }
     } catch (e) {
       debugPrint('Encryption state probe failed: $e');
     }
+  }
+
+  /// A freshly joined room's sync entry can carry a stale member count (the
+  /// joiner alone) and no encryption flag, and the room is not mentioned
+  /// again until something happens in it. Ask the core directly for what is
+  /// still missing, so the open chat reaches the server's truth without a
+  /// reopen.
+  Future<void> _completeJoinedState() async {
+    var changed = false;
+    try {
+      if (memberCount <= 1) {
+        final members = await _backend.getMembers(roomId);
+        final joined = members.where((m) => m.membership == 'join').length;
+        if (joined > memberCount) {
+          memberCount = joined;
+          changed = true;
+        }
+      }
+    } catch (e) {
+      debugPrint('Joined state completion failed: $e');
+    }
+    if (changed) notifyListeners();
   }
 
   // ── loading ──────────────────────────────────────────────────────
@@ -626,7 +774,18 @@ class ChatController extends ChangeNotifier {
       roomAvatar = room?.avatarUrl;
       fullyRead = room?.fullyRead;
       _applyEncryptionState(room);
+      _applyMemberCount(room);
+      // The single-room lookup reports neither encryption nor a reliable
+      // member count, and the local state read cannot tell "no encryption
+      // event" from "state not synced yet". The merged room list already
+      // holds what the sync that delivered the join reported, which may have
+      // arrived before this controller existed (so its onSync listener never
+      // saw it): take both facts from there.
+      final synced = _backend.rooms.where((r) => r.id == roomId).firstOrNull;
+      _applyEncryptionState(synced);
+      _applyMemberCount(synced);
       if (!encryptionKnown) await _probeEncryptionState();
+      if (memberCount <= 1) unawaited(_completeJoinedState());
       isSpace = room?.isSpace ?? false;
       pinnedEventIds = room?.pinnedEventIds ?? [];
       notifyListeners();
@@ -666,32 +825,72 @@ class ChatController extends ChangeNotifier {
   /// seconds and would otherwise start the same fetch again each time, with
   /// the page replacing nothing and the token drifting.
   Future<void> _backfillFromSync(String? prevBatch) async {
-    if (_backfillingFromSync || prevBatch == null || prevBatch.isEmpty) return;
+    if (prevBatch == null || prevBatch.isEmpty) return;
+    // A token that arrives while a backfill runs is NOT dropped: each capped
+    // sync's prev_batch points at its own gap (a burst of messages spans
+    // several capped syncs), and the only copy of that pointer is this call.
+    // It is queued and fetched once the running backfill ends. The same token
+    // repeated by every ~35 s tick is queued once.
+    if (_backfillingFromSync) {
+      if (!_pendingBackfillTokens.contains(prevBatch)) {
+        _pendingBackfillTokens.add(prevBatch);
+      }
+      return;
+    }
     _backfillingFromSync = true;
     try {
-      // The page is merged by id and never touches [nextToken]/[hasMore]:
-      // those belong to the user's own scroll-back walk, which may already
-      // be well past this point (or still pending its first page).
-      final result = await _backend.getMessages(
-        roomId,
-        from: prevBatch,
-        limit: 30,
-      );
-      final before = events.length;
-      events = applyEdits(appendOlderPage(events, result.events));
-      if (events.length != before) notifyListeners();
-    } catch (e) {
-      debugPrint('Failed to backfill capped sync: $e');
+      String? token = prevBatch;
+      while (token != null) {
+        try {
+          // Keep paging backwards until a page reaches an event that is already
+          // known (the gap is closed), the server has no more, or the safety
+          // cap is hit. Pages are merged by id and never touch
+          // [nextToken]/[hasMore]: those belong to the user's own scroll-back.
+          String? pageToken = token;
+          var pages = 0;
+          while (pageToken != null && pageToken.isNotEmpty) {
+            if (pages >= _maxBackfillPages) {
+              debugPrint(
+                'Capped-sync backfill stopped at $_maxBackfillPages pages',
+              );
+              break;
+            }
+            pages++;
+            final result = await _backend.getMessages(
+              roomId,
+              from: pageToken,
+              limit: 30,
+            );
+            final known = {for (final e in events) e.id};
+            final closed = result.events.any((e) => known.contains(e.id));
+            final before = events.length;
+            events = applyEdits(appendOlderPage(events, result.events));
+            if (events.length != before) notifyListeners();
+            if (closed || result.events.isEmpty) break;
+            pageToken = result.end;
+          }
+        } catch (e) {
+          debugPrint('Failed to backfill capped sync: $e');
+        }
+        token = _pendingBackfillTokens.isEmpty
+            ? null
+            : _pendingBackfillTokens.removeAt(0);
+      }
     } finally {
       _backfillingFromSync = false;
     }
   }
 
+  static const int _maxBackfillPages = 20;
   bool _backfillingFromSync = false;
+  final List<String> _pendingBackfillTokens = [];
 
   Future<void> loadMessages() async {
     try {
       final isInitialLoad = nextToken == null;
+      // A silent store must not hold the timeline; the late load still adds
+      // its ids to the set when it finishes.
+      await reactionIdsLoaded.timeout(_reactionIdsWait, onTimeout: () {});
       final result = await _backend.getMessages(
         roomId,
         from: nextToken,
@@ -1823,11 +2022,47 @@ class ChatController extends ChangeNotifier {
   // something this bulk pass introduces or need fix to be honest about its
   // own job (actually removing the messages).
 
+  /// START_SEND_REACTION_LOCAL_ECHO
+  /// purpose: Show this user's reaction chip at once, before sync echoes the
+  ///   server event, and take it back if the send fails.
+  /// intent: `sendReaction` only awaits the backend call; the reaction event
+  ///   itself comes back later through sync. Without a local copy the chip
+  ///   stayed absent for the whole round-trip (and forever if sync lagged),
+  ///   unlike a sent message, which this controller already appends locally.
+  ///   The temporary id keeps it apart from server ids; [mergeIncomingEvents]
+  ///   swaps it for the echo by sender, target and key.
+  /// END_SEND_REACTION_LOCAL_ECHO
   Future<void> sendReaction(String eventId, String reaction) async {
+    final myId = _backend.userId;
+    final optimistic = myId == null
+        ? null
+        : BCEvent(
+            '$_localReactionIdPrefix'
+            '${DateTime.now().microsecondsSinceEpoch}',
+            senderId: myId,
+            eventType: 'm.reaction',
+            originServerTs: DateTime.now().millisecondsSinceEpoch,
+            status: BCEventStatus.sending,
+            content: <String, dynamic>{
+              'm.relates_to': <String, dynamic>{
+                'rel_type': 'm.annotation',
+                'event_id': eventId,
+                'key': reaction,
+              },
+            },
+          );
+    if (optimistic != null) {
+      events.insert(0, optimistic);
+      notifyListeners();
+    }
     try {
       await _backend.sendReaction(roomId, eventId, reaction);
     } catch (e) {
       debugPrint('Reaction failed: $e');
+      if (optimistic != null) {
+        events.removeWhere((e) => e.id == optimistic.id);
+        notifyListeners();
+      }
     }
   }
 
@@ -1846,7 +2081,12 @@ class ChatController extends ChangeNotifier {
             reaction,
           );
     if (mine != null) {
-      await deleteMessage(mine);
+      if (_isPendingLocalReaction(mine)) {
+        events.removeWhere((e) => e.id == mine.id);
+        notifyListeners();
+        return false;
+      }
+      await deleteMessage(mine, reason: kUnreactReason);
       return false;
     }
     // REQ-EMOJI-001: every genuine add feeds the usage-derived "frequent
@@ -2140,6 +2380,36 @@ class AttachmentTooLargeException implements Exception {
   }
 }
 
+// START_REACTION_ANNOTATION_HELPERS
+// purpose: Identify this user's not-yet-echoed reaction and compare two
+//   annotation events by sender, target event and key.
+// intent: The local reaction carries a temporary id, so the sync echo can
+//   only be matched on what the annotation itself says.
+// END_REACTION_ANNOTATION_HELPERS
+const String _localReactionIdPrefix = '~local-reaction-';
+
+String? _annotationTarget(BCEvent e) {
+  final relatesTo = e.content?['m.relates_to'];
+  if (relatesTo is! Map) return null;
+  return relatesTo['event_id']?.toString();
+}
+
+String? _annotationKey(BCEvent e) {
+  final relatesTo = e.content?['m.relates_to'];
+  if (relatesTo is! Map) return null;
+  return relatesTo['key']?.toString();
+}
+
+bool _isPendingLocalReaction(BCEvent e) =>
+    e.eventType == 'm.reaction' &&
+    e.status == BCEventStatus.sending &&
+    e.id.startsWith(_localReactionIdPrefix);
+
+bool _sameAnnotation(BCEvent a, BCEvent b) =>
+    a.senderId == b.senderId &&
+    _annotationTarget(a) == _annotationTarget(b) &&
+    _annotationKey(a) == _annotationKey(b);
+
 /// REQ-CHAT-001/009/019/035: merges [incoming] (a sync poll's
 /// [BCRoom.newEvents] for this room — chronological, OLDEST first, per that
 /// field's own doc comment) into [current] (this file's newest-first
@@ -2155,15 +2425,59 @@ class AttachmentTooLargeException implements Exception {
 /// whether anything actually changed.
 List<BCEvent> mergeIncomingEvents(
   List<BCEvent> current,
-  List<BCEvent> incoming,
-) {
+  List<BCEvent> incoming, {
+  Set<String>? reactionIds,
+}) {
   if (incoming.isEmpty) return current;
   final knownIds = current.map((e) => e.id).toSet();
   final fresh = <BCEvent>[];
+  final redactions = <BCEvent>[];
+  // START_MERGE_REPLACE_UTD
+  // purpose: Let a decrypted event replace the undecrypted copy of itself.
+  // intent: A room key can arrive after the event, so the same id is seen
+  //   first as m.room.encrypted and later as its real type; dropping the
+  //   later copy by id left the undecrypted one in place and a reaction never
+  //   showed.
+  var out = current;
   for (final ev in incoming) {
-    if (knownIds.add(ev.id)) fresh.add(ev);
+    if (ev.isRedaction) {
+      redactions.add(ev);
+      continue;
+    }
+    if (knownIds.contains(ev.id)) {
+      if (ev.eventType != 'm.room.encrypted') {
+        final i = out.indexWhere(
+          (e) => e.id == ev.id && e.eventType == 'm.room.encrypted',
+        );
+        if (i >= 0) {
+          if (identical(out, current)) out = [...current];
+          out[i] = ev;
+        }
+      }
+      continue;
+    }
+    // START_MERGE_REPLACE_LOCAL_REACTION
+    // purpose: Let the server copy of this user's own reaction replace the
+    //   local one sent before the echo, instead of adding a duplicate chip.
+    // intent: The local copy has a temporary id, so id alone can never match
+    //   it; sender + target event + key identify the same annotation.
+    // END_MERGE_REPLACE_LOCAL_REACTION
+    if (ev.isReaction) {
+      final i = out.indexWhere(
+        (e) => _isPendingLocalReaction(e) && _sameAnnotation(e, ev),
+      );
+      if (i >= 0) {
+        if (identical(out, current)) out = [...current];
+        out[i] = ev;
+        knownIds.add(ev.id);
+        continue;
+      }
+    }
+    knownIds.add(ev.id);
+    fresh.add(ev);
   }
-  if (fresh.isEmpty) return current;
+  // END_MERGE_REPLACE_UTD
+  if (fresh.isEmpty && redactions.isEmpty) return out;
   // `fresh` is oldest-first. Each event goes in front of everything older
   // than it, NOT blindly at the head: a sync that was capped can deliver a
   // tail that is OLDER than what the first `/messages` page already put in
@@ -2171,7 +2485,7 @@ List<BCEvent> mergeIncomingEvents(
   // prepending it would make those old messages the "newest" end of the list
   // while the genuinely newest ones became unreachable history. Events with
   // no usable timestamp (optimistic sends) keep the head position.
-  final out = [...current];
+  out = [...out];
   for (final ev in fresh) {
     final ts = ev.originServerTs;
     var at = 0;
@@ -2188,8 +2502,55 @@ List<BCEvent> mergeIncomingEvents(
     }
     out.insert(at, ev);
   }
-  return applyEdits(out);
+  return applyEdits(applyRedactions(out, redactions, reactionIds));
 }
+
+/// START_APPLY_REDACTIONS
+/// purpose: Apply live `m.room.redaction` events to their targets in [events].
+/// intent: A live sync delivers only the redaction, never the target again, so
+///   without this a revoked reaction keeps its badge and a revoked message
+///   keeps its text. A reaction target is removed and its id is added to
+///   [reactionIds]; any other target becomes the same shape history gives it:
+///   redacted, empty body and content.
+/// input: events newest-first; redactions as received; optional id set.
+/// output: the same list instance when no target is present.
+List<BCEvent> applyRedactions(
+  List<BCEvent> events,
+  List<BCEvent> redactions,
+  Set<String>? reactionIds,
+) {
+  if (redactions.isEmpty) return events;
+  var out = events;
+  for (final r in redactions) {
+    final id = r.redactsId;
+    if (id == null) continue;
+    final i = out.indexWhere((e) => e.id == id);
+    if (i < 0) continue;
+    final t = out[i];
+    if (identical(out, events)) out = [...events];
+    if (t.isReaction || (reactionIds?.contains(id) ?? false)) {
+      reactionIds?.add(id);
+      out.removeAt(i);
+    } else if (!t.redacted) {
+      out[i] = BCEvent(
+        t.id,
+        senderId: t.senderId,
+        senderName: t.senderName,
+        body: '',
+        formattedBody: '',
+        messageType: t.messageType,
+        eventType: t.eventType,
+        originServerTs: t.originServerTs,
+        redacted: true,
+        status: t.status,
+        content: <String, dynamic>{},
+      );
+    }
+  }
+  return out;
+}
+
+/// END_APPLY_REDACTIONS
 
 /// START_APPLY_EDITS
 /// purpose: Fold every `m.replace` event in [events] into the message it
@@ -3036,3 +3397,7 @@ List<BCEvent> filterSearchResults(List<BCEvent> events, String query) {
 // a search field with live results should do) now lives in ui/utils.dart,
 // shared with the chat-list/forward-room-picker searches (imported above)
 // instead of being duplicated per search surface.
+
+/// Reason set on the redaction a revoked reaction sends, so a device with no
+/// memory of the reaction can still tell it was one.
+const String kUnreactReason = 'unreact';

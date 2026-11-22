@@ -24,7 +24,62 @@ use tokio::runtime::Runtime;
 /// safety: ptr must point to a valid null-terminated C string for the
 ///   call's duration, or be null (returns "").
 pub unsafe fn cstr<'a>(ptr: *const c_char) -> &'a str {
+    if ptr.is_null() {
+        return "";
+    }
     unsafe { CStr::from_ptr(ptr).to_str().unwrap_or_default() }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// purpose: Marker for a NULL pointer where a string argument is required.
+/// output: unit error value carried by `try_cstr`.
+pub struct NullArg;
+
+/// purpose: Parse a required C string argument; NULL is an error, not a crash.
+/// input: ptr: *const c_char — C string from the FFI caller.
+/// output: Ok(&str) (empty on invalid UTF-8), Err(NullArg) when ptr is NULL.
+/// sideEffects: none.
+/// safety: ptr must be NULL or point to a valid null-terminated C string.
+pub unsafe fn try_cstr<'a>(ptr: *const c_char) -> Result<&'a str, NullArg> {
+    if ptr.is_null() {
+        Err(NullArg)
+    } else {
+        Ok(unsafe { CStr::from_ptr(ptr).to_str().unwrap_or_default() })
+    }
+}
+
+/// purpose: The error value an exported function returns for a NULL required
+///   argument, chosen by the function's own return type.
+pub trait NullArgRet {
+    fn null_arg_ret() -> Self;
+}
+impl NullArgRet for i32 {
+    fn null_arg_ret() -> Self { -1 }
+}
+impl NullArgRet for *mut c_char {
+    fn null_arg_ret() -> Self { err_json("null string argument") }
+}
+
+/// purpose: Required string argument inside an exported fn: yields &str, or
+///   records the error on `$ctx` and returns the fn's error value on NULL.
+/// input: $ctx: an FfiContext (or reference to one), $ptr: *const c_char.
+#[macro_export]
+macro_rules! cstr_arg {
+    ($ptr:expr) => {
+        match unsafe { $crate::try_cstr($ptr) } {
+            Ok(s) => s,
+            Err(_) => return $crate::NullArgRet::null_arg_ret(),
+        }
+    };
+    ($ctx:expr, $ptr:expr) => {
+        match unsafe { $crate::try_cstr($ptr) } {
+            Ok(s) => s,
+            Err(_) => {
+                $crate::FfiContext::record_error(&*$ctx, "null string argument".to_owned());
+                return $crate::NullArgRet::null_arg_ret();
+            }
+        }
+    };
 }
 
 /// purpose: Owned C string pointer from &str — caller must free via CString::from_raw.
@@ -99,7 +154,7 @@ macro_rules! ffi_room_void {
             room_id: *const ::std::os::raw::c_char,
         ) -> i32 {
             let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
-            let rid = unsafe { $crate::cstr(room_id) };
+            let rid = $crate::cstr_arg!(ctx, room_id);
             match ctx.room_by_id(rid) {
                 Ok(room) => $crate::result_to_status(ctx, ctx.rt().block_on($body(room))),
                 Err(e) => e,
@@ -122,8 +177,8 @@ macro_rules! ffi_room_str {
             param: *const ::std::os::raw::c_char,
         ) -> i32 {
             let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
-            let rid = unsafe { $crate::cstr(room_id) };
-            let p = unsafe { $crate::cstr(param) }.to_owned();
+            let rid = $crate::cstr_arg!(ctx, room_id);
+            let p = $crate::cstr_arg!(ctx, param).to_owned();
             match ctx.room_by_id(rid) {
                 Ok(room) => $crate::result_to_status(ctx, ctx.rt().block_on($body(room, p))),
                 Err(e) => e,
@@ -145,9 +200,9 @@ macro_rules! ffi_room_str2 {
             p2: *const ::std::os::raw::c_char,
         ) -> i32 {
             let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
-            let rid = unsafe { $crate::cstr(room_id) };
-            let a = unsafe { $crate::cstr(p1) }.to_owned();
-            let b = unsafe { $crate::cstr(p2) }.to_owned();
+            let rid = $crate::cstr_arg!(ctx, room_id);
+            let a = $crate::cstr_arg!(ctx, p1).to_owned();
+            let b = $crate::cstr_arg!(ctx, p2).to_owned();
             match ctx.room_by_id(rid) {
                 Ok(room) => $crate::result_to_status(ctx, ctx.rt().block_on($body(room, a, b))),
                 Err(e) => e,
@@ -171,12 +226,12 @@ macro_rules! ffi_room_kick {
             reason: *const ::std::os::raw::c_char,
         ) -> i32 {
             let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
-            let rid = unsafe { $crate::cstr(room_id) };
-            let uid = match ctx.parse_user_id(unsafe { $crate::cstr(user_id) }) {
+            let rid = $crate::cstr_arg!(ctx, room_id);
+            let uid = match ctx.parse_user_id($crate::cstr_arg!(ctx, user_id)) {
                 Ok(u) => u,
                 Err(e) => return e,
             };
-            let rsn = if reason.is_null() { None } else { Some(unsafe { $crate::cstr(reason) }.to_owned()) };
+            let rsn = if reason.is_null() { None } else { Some($crate::cstr_arg!(ctx, reason).to_owned()) };
             match ctx.room_by_id(rid) {
                 Ok(room) => $crate::result_to_status(ctx, ctx.rt().block_on($body(room, uid, rsn))),
                 Err(e) => e,
@@ -233,7 +288,7 @@ macro_rules! ffi_client_str {
             param: *const ::std::os::raw::c_char,
         ) -> i32 {
             let ctx: &$ctx = unsafe { &*(handle as *const $ctx) };
-            let p = unsafe { $crate::cstr(param) }.to_owned();
+            let p = $crate::cstr_arg!(ctx, param).to_owned();
             match ctx.client() {
                 Ok(client) => $crate::result_to_status(ctx, ctx.rt().block_on($body(client, p))),
                 Err(e) => e,

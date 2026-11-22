@@ -306,7 +306,11 @@ functions:
   # Excluded from auto-gen (two bytes/len pairs plus the job-await-free
   # bounded-wait contract auto-gen can't produce) — hand-written override in
   # scripts/ffi_overrides.tpl.dart, same as uploadMediaForRoom.
-  - name: barechat_send_media
+  # barechat_send_media (blocking) is deliberately not bound: it parks the
+  # calling thread for the upload plus the bounded wait. Dart uses the _start
+  # job twin (which copies data/thumb_data before returning); result via
+  # job_poll.
+  - name: barechat_send_media_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
@@ -320,7 +324,8 @@ functions:
       - {name: thumb_data, type: bytes}
       - {name: thumb_len, type: i32}
       - {name: thumb_mime, type: string}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   - name: barechat_search_user_directory
     params:
       - {name: handle, type: pointer}
@@ -339,12 +344,15 @@ functions:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
     ret: i32
-  - name: barechat_redact
+  # barechat_redact (blocking) is deliberately not bound; Dart uses the _start
+  # job twin, result via job_poll.
+  - name: barechat_redact_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_id, type: string}
       - {name: reason, type: string}
+      - {name: op, type: string}
     ret: i32
   - name: barechat_join_room
     params:
@@ -556,14 +564,15 @@ functions:
   # settings affordance). Excluded from auto-gen (see sendStateEvent on
   # MatrixBackend) because a 4-string-param room function doesn't fit any of
   # the generic ffi_room_* macro shapes.
-  - name: barechat_send_state_event
+  - name: barechat_send_state_event_start
     params:
       - {name: handle, type: pointer}
       - {name: room_id, type: string}
       - {name: event_type, type: string}
       - {name: state_key, type: string}
       - {name: content_json, type: string}
-    ret: string
+      - {name: op, type: string}
+    ret: i32
   # REQ-CHAT-046/REQ-MISC-006: MSC3489 live location beacon. Excluded from
   # auto-gen (declared on MatrixBackend) same as sendStateEvent/
   # sendCallEvent above — hand-written overrides live in

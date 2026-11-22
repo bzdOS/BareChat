@@ -515,6 +515,13 @@ class BCInputBar extends StatefulWidget {
 const double _composerWideMinWidth = 560;
 
 class _BCInputBarState extends State<BCInputBar> {
+  /// The composer field is a filled pill with no outline in any state; the
+  /// theme's own states must not add a coloured frame around it.
+  static final InputBorder _composerBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(20),
+    borderSide: BorderSide.none,
+  );
+
   _PrimaryAction get _primaryAction {
     if (widget.isRecording) return _PrimaryAction.stopRecording;
     // A staged attachment is sent as is, with or without a caption.
@@ -1034,10 +1041,12 @@ class _BCInputBarState extends State<BCInputBar> {
                                   // placeholder). Capping the hint keeps the empty field's
                                   // height governed by `minLines: 1` as intended.
                                   hintMaxLines: 1,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(20),
-                                    borderSide: BorderSide.none,
-                                  ),
+                                  border: _composerBorder,
+                                  enabledBorder: _composerBorder,
+                                  focusedBorder: _composerBorder,
+                                  disabledBorder: _composerBorder,
+                                  errorBorder: _composerBorder,
+                                  focusedErrorBorder: _composerBorder,
                                   filled: true,
                                   fillColor: Theme.of(
                                     context,

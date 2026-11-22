@@ -1,0 +1,323 @@
+# SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# START_TEST_GUEST_RETENTION_MODULE
+# MODULE: test_guest_retention.py
+# purpose: Test guest_retention.py against a fake guest_agent: protected and
+#   candidate directories stay, a dry run deletes nothing, paths outside the
+#   allowed roots are refused.
+# input: none (pytest)
+# output: pass/fail
+# sideEffects: none
+# usedBy: [pytest]
+# END_TEST_GUEST_RETENTION_MODULE
+import os
+import sys
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guest_retention as R  # noqa: E402
+
+LISTING = "\n".join([
+    "ITEM|C:\\bc-gb|100", "ITEM|C:\\bc-store|200", "ITEM|C:\\bc-gb-eb95|10",
+    "ITEM|C:\\bc-zip-eb95|20", "ITEM|C:\\bc-old1|1000",
+    "ITEM|C:\\bc-zip-old|2000",
+    "ITEM|C:\\Windows\\Temp\\bc-guest\\input123|5",
+    "ITEM|C:\\Windows\\Temp\\bc-guest\\input9.ps1|7",
+    "ITEM|C:\\Windows\\System32|9", "ITEM|C:\\Users|9",
+    "ITEM|C:\\Windows\\Temp\\bc-guest\\keepme|9",
+]) + "\n"
+
+
+class Fake:
+    def __init__(self):
+        self.scripts = []
+
+    def guest_ps(self, script, timeout=0):
+        self.scripts.append(script)
+        if "@PATHS@" not in script and "Remove-Item" not in script:
+            return 0, LISTING
+        import re
+        paths = re.findall(r"'([^']*)'", script.split("@(", 1)[1])
+        return 0, "".join(f"GONE|{p}\n" for p in paths)
+
+
+def _run(monkeypatch, capsys, argv, fake=None):
+    fake = fake or Fake()
+    monkeypatch.setattr(R, "run_ps", fake.guest_ps)
+    with pytest.raises(SystemExit) as e:
+        R.main(argv)
+    return fake, e.value.code, capsys.readouterr().out
+
+
+CAND = ["--candidate", "bc-gb-eb95", "--candidate", "bc-zip-eb95"]
+
+
+def test_dry_run_lists_only_deletable_and_deletes_nothing(monkeypatch, capsys):
+    fake, code, out = _run(monkeypatch, capsys, CAND)
+    assert code == 0
+    assert "DRY guest_retention: n=4 bytes=3012" in out
+    for kept in ("bc-gb-eb95", "bc-zip-eb95", "C:\\bc-gb\n", "bc-store",
+                 "System32", "Users", "keepme"):
+        assert kept not in out
+    assert "C:\\bc-old1" in out and "input123" in out
+    assert not any("Remove-Item" in s for s in fake.scripts)
+
+
+def test_apply_deletes_exact_paths_without_masks(monkeypatch, capsys):
+    fake, code, out = _run(monkeypatch, capsys, CAND + ["--apply"])
+    assert code == 0
+    assert "OK guest_retention: removed=4 freed=3012" in out
+    delete = [s for s in fake.scripts if "Remove-Item" in s][0]
+    assert "*" not in delete and "C:\\bc-old1" in delete
+    assert "bc-store" not in delete and "bc-gb-eb95" not in delete
+
+
+def test_keep_flag_protects_latest_target(monkeypatch, capsys):
+    _, _, out = _run(monkeypatch, capsys, CAND + ["--keep", "bc-old1"])
+    assert "bc-old1" not in out and "n=3" in out
+
+
+def test_left_path_fails(monkeypatch, capsys):
+    class Left(Fake):
+        def guest_ps(self, script, timeout=0):
+            rc, t = super().guest_ps(script, timeout)
+            return rc, t.replace("GONE|C:\\bc-old1", "LEFT|C:\\bc-old1")
+    _, code, out = _run(monkeypatch, capsys, CAND + ["--apply"], Left())
+    assert code == 1 and "FAIL guest_retention: C:\\bc-old1 left" in out
+
+
+def test_left_error_text_reaches_fail_line(monkeypatch, capsys):
+    class Left(Fake):
+        def guest_ps(self, script, timeout=0):
+            rc, t = super().guest_ps(script, timeout)
+            return rc, t.replace(
+                "GONE|C:\\bc-old1",
+                "LEFT|C:\\bc-old1|Access to the path is denied")
+    _, code, out = _run(monkeypatch, capsys, CAND + ["--apply"], Left())
+    assert code == 1
+    assert "FAIL guest_retention: C:\\bc-old1 left: Access to the path " \
+        "is denied" in out
+
+
+def test_delete_script_collects_errors_and_retries():
+    s = R.DELETE_SCRIPT
+    assert "-ErrorVariable" in s and "SilentlyContinue -ErrorVariable" in s
+    assert "$try -le 3" in s and "Start-Sleep -Seconds 3" in s
+    assert "[Console]::OutputEncoding" in s and "'LEFT|' + $p + '|'" in s
+
+
+@pytest.mark.parametrize("bad", [
+    "C:\\Windows\\System32", "C:\\Users", "C:\\bc-old\\sub",
+    "C:\\Windows\\Temp\\other", "D:\\bc-x", "C:\\bc-..\\Windows",
+    "C:\\Windows\\Temp\\bc-guest\\x"])
+def test_outside_roots_rejected(bad):
+    assert not R.allowed(bad)
+    with pytest.raises(R.G.GuestError):
+        R.check_deletable(bad, R.keep_set([], []))
+
+
+def test_protected_rejected_even_if_listed():
+    keep = R.keep_set(["bc-gb-eb95"], [])
+    for p in ("C:\\bc-gb", "C:\\BC-STORE", "c:/bc-gb-eb95"):
+        with pytest.raises(R.G.GuestError, match="protected"):
+            R.check_deletable(p, keep)
+    R.check_deletable("C:\\bc-old1", keep)
+
+
+# ---- (a) no guest file: the script rides on the command line ----
+
+class FakeAgent:
+    """Stands in for G.agent; records guest-exec commands, runs no guest."""
+    def __init__(self, listing=LISTING):
+        self.listing = listing
+        self.cmds = []
+
+    def __call__(self, cmd, timeout=120):
+        import base64
+        self.cmds.append(cmd)
+        if cmd["execute"] == "guest-exec":
+            a = cmd["arguments"]["arg"]
+            script = base64.b64decode(a[a.index("-EncodedCommand") + 1]
+                                      ).decode("utf-16-le")
+            self.last = script
+            return {"pid": len(self.cmds)}
+        import re
+        if "Remove-Item" in self.last:
+            out = "".join(f"GONE|{p}\n" for p in re.findall(
+                r"'([^']*)'", self.last.split("@(", 1)[1]))
+        else:
+            out = self.listing
+        return {"exited": True, "exitcode": 0,
+                "out-data": base64.b64encode(out.encode()).decode()}
+
+
+def _no_files(monkeypatch, agent):
+    def boom(*a, **k):
+        raise AssertionError("guest file operation")
+    monkeypatch.setattr(R.G, "agent", agent)
+    for name in ("guest_write", "guest_ps", "guest_mkdirs", "guest_read"):
+        monkeypatch.setattr(R.G, name, boom)
+
+
+def test_script_goes_encoded_with_no_guest_file(monkeypatch, capsys):
+    agent = FakeAgent()
+    _no_files(monkeypatch, agent)
+    with pytest.raises(SystemExit) as e:
+        R.main(CAND + ["--apply"])
+    assert e.value.code == 0
+    assert "OK guest_retention: removed=4" in capsys.readouterr().out
+    execs = [c for c in agent.cmds if c["execute"] == "guest-exec"]
+    assert len(execs) == 2
+    for c in execs:
+        assert c["arguments"]["arg"][-2] == "-EncodedCommand"
+        assert "-File" not in c["arguments"]["arg"]
+        assert c["arguments"]["capture-output"] is True
+
+
+def test_long_delete_list_is_split_under_command_line_limit(monkeypatch,
+                                                            capsys):
+    many = "\n".join(f"ITEM|C:\\bc-old{i:05d}{'x' * 40}|1" for i in range(900))
+    agent = FakeAgent(many + "\n")
+    _no_files(monkeypatch, agent)
+    with pytest.raises(SystemExit) as e:
+        R.main(["--apply"])
+    assert e.value.code == 0
+    assert "removed=900" in capsys.readouterr().out
+    execs = [c for c in agent.cmds if c["execute"] == "guest-exec"]
+    assert len(execs) > 2
+    for c in execs:
+        a = c["arguments"]
+        assert len(a["path"]) + sum(len(x) + 1 for x in a["arg"]) < 32767
+
+
+def test_single_script_over_limit_is_refused():
+    with pytest.raises(R.G.GuestError, match="too long"):
+        R.run_ps("x" * 20000)
+
+
+# ---- (b) protected paths survive every flag ----
+
+@pytest.mark.parametrize("p", [
+    "C:\\bc-gb", "C:\\bc-store", "C:\\bc-04", "C:\\tree", "C:\\store",
+    "c:/BC-04", "C:\\Tree\\", "C:\\store\\sub\\x", "C:\\bc-04\\a"])
+def test_protected_set_and_inside(p):
+    assert R.is_protected(p)
+    with pytest.raises(R.G.GuestError, match="protected"):
+        R.check_deletable(p, R.keep_set([], []))
+
+
+def test_protected_never_listed_or_deleted(monkeypatch, capsys):
+    listing = LISTING + "ITEM|C:\\bc-04|50\nITEM|C:\\tree|60\n" \
+        "ITEM|C:\\store|70\nITEM|C:\\BC-04\\inner|80\n"
+    agent = FakeAgent(listing)
+    _no_files(monkeypatch, agent)
+    with pytest.raises(SystemExit):
+        R.main(CAND + ["--apply"])
+    assert "bc-04" not in agent.last and "tree" not in agent.last
+    assert "C:\\bc-old1" in agent.last
+
+
+def test_check_runs_right_before_deletion(monkeypatch, capsys):
+    agent = FakeAgent()
+    _no_files(monkeypatch, agent)
+    monkeypatch.setattr(R, "select", lambda items, keep: [("C:\\bc-04", 1)])
+    with pytest.raises(SystemExit) as e:
+        R.main(["--apply"])
+    assert e.value.code == 1
+    assert "protected" in capsys.readouterr().out
+    assert sum(1 for c in agent.cmds if c["execute"] == "guest-exec") == 1
+
+
+# ---- (c) dry run changes nothing and reports ----
+
+def test_dry_run_lines_and_no_delete_exec(monkeypatch, capsys):
+    agent = FakeAgent()
+    _no_files(monkeypatch, agent)
+    with pytest.raises(SystemExit) as e:
+        R.main(CAND)
+    out = capsys.readouterr().out.splitlines()
+    assert e.value.code == 0
+    assert "1000 C:\\bc-old1" in out and "2000 C:\\bc-zip-old" in out
+    assert out[-1] == "DRY guest_retention: n=4 bytes=3012"
+    execs = [c for c in agent.cmds if c["execute"] == "guest-exec"]
+    assert len(execs) == 1 and "Remove-Item" not in agent.last
+
+
+# ---- sharing violations: SKIPPED, then FAIL after MAX_LOCK_TICKS runs ----
+
+LOCKED = "C:\\bc-old1"
+SHARING = ("The process cannot access the file 'C:\\bc-old1\\flatpak\\vendor"
+           "\\rustc.tar.xz' because it is being used by another process.")
+
+
+def _locked_run(monkeypatch, capsys, state, why):
+    class Left(Fake):
+        def guest_ps(self, script, timeout=0):
+            rc, t = super().guest_ps(script, timeout)
+            return rc, t.replace(f"GONE|{LOCKED}", f"LEFT|{LOCKED}|{why}")
+    return _run(monkeypatch, capsys,
+                CAND + ["--apply", "--state", str(state)], Left())
+
+
+def test_sharing_violation_first_tick_is_skipped(monkeypatch, capsys,
+                                                 tmp_path):
+    _, code, out = _locked_run(monkeypatch, capsys, tmp_path / "s.json",
+                               SHARING)
+    assert code == 2
+    assert "SKIPPED guest_retention:" in out and LOCKED in out
+    assert "being used by another process" in out and "tick=1" in out
+
+
+def test_fourth_consecutive_tick_fails(monkeypatch, capsys, tmp_path):
+    st = tmp_path / "s.json"
+    for n in (1, 2, 3):
+        _, code, out = _locked_run(monkeypatch, capsys, st, SHARING)
+        assert code == 2 and f"tick={n}" in out
+    _, code, out = _locked_run(monkeypatch, capsys, st, SHARING)
+    assert code == 1 and "FAIL guest_retention:" in out and LOCKED in out
+
+
+def test_other_error_fails_at_once(monkeypatch, capsys, tmp_path):
+    _, code, out = _locked_run(monkeypatch, capsys, tmp_path / "s.json",
+                               "Access to the path is denied")
+    assert code == 1 and "FAIL guest_retention:" in out
+
+
+def test_lock_gone_resets_counter(monkeypatch, capsys, tmp_path):
+    st = tmp_path / "s.json"
+    for _ in range(3):
+        _locked_run(monkeypatch, capsys, st, SHARING)
+    _, code, out = _run(monkeypatch, capsys,
+                        CAND + ["--apply", "--state", str(st)])
+    assert code == 0
+    _, code, out = _locked_run(monkeypatch, capsys, st, SHARING)
+    assert code == 2 and "tick=1" in out
+
+
+RU = ('Процесс не может получить доступ к файлу "C:\\bc-old1\\x.tar.xz", '
+      'так как этот файл используется другим процессом.')
+
+
+def test_ru_message_with_hresult_is_skipped(monkeypatch, capsys, tmp_path):
+    _, code, out = _locked_run(monkeypatch, capsys, tmp_path / "s.json",
+                               RU + " hresult=0x80070020")
+    assert code == 2 and "SKIPPED guest_retention:" in out
+
+
+def test_ru_message_only_is_skipped(monkeypatch, capsys, tmp_path):
+    _, code, out = _locked_run(monkeypatch, capsys, tmp_path / "s.json", RU)
+    assert code == 2 and "SKIPPED guest_retention:" in out
+
+
+def test_other_hresult_other_text_fails(monkeypatch, capsys, tmp_path):
+    _, code, out = _locked_run(monkeypatch, capsys, tmp_path / "s.json",
+                               "Отказано в доступе hresult=0x80070005")
+    assert code == 1 and "FAIL guest_retention:" in out
+
+
+def test_hresult_alone_is_sharing_violation():
+    assert R.is_sharing_violation("xyz hresult=0x80070020")
+    assert not R.is_sharing_violation("xyz hresult=0x80070005")

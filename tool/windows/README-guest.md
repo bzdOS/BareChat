@@ -38,13 +38,38 @@ Commands:
   limit), then checks the crash log for the whole run; one line,
   `CLOSE-LOOP OK n=10 crashes=0 exe=... ver=...` or `CLOSE-LOOP FAIL iteration=K: ...`:
   `guest_close_loop.py --exe C:\...\barechat.exe --count 10 [--settle 10] [--run-as DOMAIN\user]`.
-- `guest_build.py` - one command for a Release build of a revision in the guest:
-  push tree and core, empty the Release directory, run `build.ps1` with the
-  revision's short sha as `BARECHAT_BUILD_ID`, then check the files (exe and
-  `data\app.so` written after the start, the sha inside `app.so`); last line
-  `OK guest_build: sha=<12> exe=<path> sha256=<hex>`. Guest paths use forward slashes:
-  `guest_build.py --rev <sha|ref> --guest-dir C:/tree --core-store STORE --core-id ID --guest-store C:/store --webrtc-zip C:/store/libwebrtc-win-x64-release.zip`.
+- `guest_build.py` - one command for an incremental Release build and zip of a
+  revision in the guest: push tree and core (unchanged files are not rewritten,
+  so their mtimes stay and nothing rebuilds for them), run `build.ps1
+  -AllowUpToDate` in one permanent directory (`--guest-dir`, default
+  `C:/bc-gb`), check the files (the revision's sha inside `data\app.so`; exe and
+  `app.so` written after the start unless nothing changed, then the sha alone is
+  the witness), then `package.ps1`. One `stage <name> started_at=<utc>
+  seconds=<n>` line per stage (deliver, build, verify, package); last line
+  `OK guest_build: sha=<12> exe=<path> sha256=<hex> zip=<path> zip_sha256=<hex>`.
+  `--clean` forces a cold build with strict freshness; `--verify-only` checks the
+  existing bundle against `--rev` without building. Guest paths use forward slashes:
+  `guest_build.py --rev <sha|ref> --core-id ID`. Defaults: `--core-store /opt/barechat-core/store`, `--guest-store C:/bc-store`, `--webrtc-zip C:/bc-store/libwebrtc-win-x64-release.zip` (the zip lives in the guest store, not in a build directory).
   The libwebrtc zip is not in git: `--webrtc-zip` copies it into the tree when
   absent and checks the copy by sha256 (FAIL with a hint if it is nowhere).
   `build.ps1` gets `-WorkDir <guest-dir>` and runs through `guest_ps`, i.e.
   with `-ExecutionPolicy Bypass`.
+- `guest_release.py` - `guest_build` arguments plus `--out DIR` (must not exist): builds, packages, reads the zip to the host (sha256 checked against the guest's), writes the zip, `ORIGIN.txt` and `BASE.txt` there; `OK guest_release: sha=<12> zip=<path> sha256=<hex>`.
+
+## Repeat builds
+
+- `guest_build.py` puts the zip in `.bundles/windows-release-latest` next to
+  the shared git directory of `--repo`, so a run from a throwaway worktree
+  still lands in the main checkout. `--host-dest` (same as `--publish-dir`)
+  overrides it; use a scratch directory for measurements.
+- When neither the core nor any tree file was pushed and `data/app.so` already
+  carries the revision, the build stage is skipped (`stage preverify`, then
+  `build skipped`); the revision check afterwards is unchanged. The flutter
+  tool rewrites two tracked CMake files in the guest on every build, so each
+  delivery re-pushes them and this path stays unused until the repository
+  holds them in the rewritten form.
+- `build.ps1` skips `flutter pub get` while the digest of the pubspecs and the
+  lock matches the one stored after the last green run.
+- Every build leaves `pubbuild_*.build-trace.txt` next to its log: the flutter
+  `-v` output with the arrival time of each line.
+- A guest agent that answers "not available for now" is asked again (5 tries).

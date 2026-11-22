@@ -190,11 +190,9 @@ void main() {
           findsNothing,
         );
 
-        // The page-opening hint above the search bar is untouched — it isn't
-        // a redundant restatement of the search-tip block, and it's cited by
-        // requirements/audit/spaces_rooms.xml, so it was deliberately left
-        // as-is.
-        expect(find.text('Find and open your chats here.'), findsOneWidget);
+        // UX 242: the page-opening hint above the search bar was dropped
+        // (it restated what the search field already says).
+        expect(find.text('Find and open your chats here.'), findsNothing);
       },
     );
   });

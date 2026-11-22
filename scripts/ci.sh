@@ -61,6 +61,30 @@ python3 scripts/check_spdx_ids.py
 step "3/32" "WCAG AA contrast of the theme role pairs the app actually paints (a color pair nothing renders is not a finding: this checker's first version modelled an unused theme helper and reported dark-mode bubble text at 1.41:1, which was false -- see its docstring)"
 python3 scripts/check_theme_contrast.py
 
+# START_CI_CARGO_PATH
+# purpose: cargo is required from step 4 onward, but ci.sh is often started with
+#   a PATH that omits the Rust toolchain; without an early, clear failure the run
+#   reaches step 4/32 and dies there with "cargo: command not found".
+# input: PATH, CARGO_HOME, $HOME
+# output: cargo on PATH, or a one-line FAIL hint and exit 1 before step 4
+# sideEffects: may prepend a cargo bin directory to PATH
+# rationale: cargo is not a numbered gate here, so a missing toolchain must not
+#   be reported as a red CI step but as a missing prerequisite.
+if ! command -v cargo >/dev/null 2>&1; then
+  for _cargo_bin in "${CARGO_HOME:-$HOME/.cargo}/bin" "$HOME/.cargo/bin"; do
+    if [ -x "$_cargo_bin/cargo" ]; then
+      PATH="$_cargo_bin:$PATH"
+      export PATH
+      break
+    fi
+  done
+fi
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "CI: FAIL cargo not found in PATH; install Rust or add \$CARGO_HOME/bin (or ~/.cargo/bin) to PATH" >&2
+  exit 1
+fi
+# END_CI_CARGO_PATH
+
 step "4/32" "cargo check"
 (cd native/barechat_core && cargo check 2>&1 | tail -3)
 

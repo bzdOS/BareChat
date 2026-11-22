@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<barechat>
+  <screen id="login">
+    <widget id="homeserver" kind="text-field" semantics-id="login.homeserver" key="login_homeserver_field" l10n-key="loginHomeserverFieldLabel"/>
+    <widget id="username" kind="text-field" semantics-id="login.username" key="login_username_field" l10n-key="loginUsernameFieldLabel"/>
+    <widget id="password" kind="text-field" semantics-id="login.password" key="login_password_field" l10n-key="password"/>
+    <widget id="stay-signed-in" kind="toggle" semantics-id="login.stay-signed-in" l10n-key="loginStaySignedIn"/>
+    <widget id="sign-in" kind="button" semantics-id="login.sign-in" key="login_sign_in_button" l10n-key="signIn"/>
+    <widget id="forgot-password" kind="link" semantics-id="login.forgot-password" l10n-key="loginForgotPasswordTitle"/>
+    <widget id="register" kind="link" semantics-id="login.register" l10n-key="loginNoAccountRegister"/>
+  </screen>
+
+  <screen id="chatlist">
+    <widget id="popup-room-options" kind="button" semantics-id="chatlist.popup-room-options" key="chatlist_popup_room_options"/>
+    <widget id="menu-join-room" kind="button" semantics-id="chatlist.menu-join-room" key="chatlist_menu_join_room"/>
+    <widget id="menu-new-dm" kind="button" semantics-id="chatlist.menu-new-dm" key="chatlist_menu_new_dm"/>
+    <widget id="menu-new-group" kind="button" semantics-id="chatlist.menu-new-group" key="chatlist_menu_new_group"/>
+    <widget id="menu-new-space" kind="button" semantics-id="chatlist.menu-new-space" key="chatlist_menu_new_space"/>
+    <widget id="menu-hide-empty" kind="button" semantics-id="chatlist.menu-hide-empty" key="chatlist_menu_hide_empty"/>
+    <widget id="menu-manual-order" kind="button" semantics-id="chatlist.menu-manual-order" key="chatlist_menu_manual_order"/>
+    <widget id="room-preview" kind="text" semantics-id="chatlist.room-preview"/>
+  </screen>
+
+  <screen id="chat">
+    <widget id="message-list" kind="list" semantics-id="chat.message-list"/>
+    <widget id="message-bubble" kind="list" semantics-id="chat.message-bubble"/>
+  </screen>
+
+  <frame id="01-start-a" screen="login"/>
+  <frame id="01b-bad-addr-settled" screen="login"/>
+  <frame id="01c-http-warn-settled" screen="login"/>
+  <frame id="04-list-a"/>
+  <frame id="05-chat-a"/>
+  <frame id="07-b-to-a"/>
+  <frame id="08-a-to-b"/>
+  <frame id="08-hover-a"/>
+  <frame id="09-react-a"/>
+  <frame id="12-net-up"/>
+  <frame id="15-del-a"/>
+
+  <!-- Scenario steps, generated into tool/scenario/generated/<scenario>.<platform>.g.tsv by
+       scripts/gen_schema.py. A check step names the semantics id it reads; the generator marks
+       a step wired=yes only when a screen widget carries that id, otherwise the runner reports
+       the step as unwired and does not fall back to OCR. chat-open-toolbar: after Alt+F4 and a relaunch the
+       E2EE room preview is not the empty placeholder, and after a left click on a message its
+       toolbar lies fully inside the message list's viewport (toolbar icons are never clicked). -->
+  <scenario id="chat-open-toolbar">
+    <step id="relaunch" action="relaunch-app" platforms="linux windows"/>
+    <step id="preview-not-placeholder" action="check" semantics-id="chatlist.room-preview" assert="text-not-equals" l10n-key="noMessagesYet" platforms="linux windows"/>
+    <step id="click-message" action="click-left" semantics-id="chat.message-bubble" platforms="linux windows"/>
+    <step id="toolbar-inside-viewport" action="check" semantics-id="chat.message-toolbar" assert="rect-inside" within-semantics-id="chat.message-list" platforms="linux windows"/>
+  </scenario>
+
+  <persona id="anna" display-name="Анна Соколова"/>
+  <persona id="ilya" display-name="Илья Воронов"/>
+  <persona id="marina" display-name="Марина Белова"/>
+  <persona id="timur" display-name="Тимур Касымов"/>
+
+  <stand-role id="linux" prefix="bc_lin_"/>
+  <stand-role id="android" prefix="bc_and_"/>
+  <stand-role id="windows" prefix="bc_win_"/>
+</barechat>

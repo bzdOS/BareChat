@@ -20,6 +20,28 @@
 log() { printf '%s [%s] %s\n' "$(date -u +%H:%M:%S)" "${LOG_TAG:-android-build}" "$*" >&2; }
 
 hooks_root=".dart_tool/hooks_runner/shared/webcrypto/build"
+
+# ---- stage journal ----------------------------------------------------------
+
+# Every build stage appends one line to the tree's build journal (a path
+# relative to the tree, overridable with BARECHAT_STAGE_LOG):
+#   stage=<name> started_at=<UTC ISO 8601> duration_s=<whole seconds>
+# The line is written whether the stage succeeded or failed, and the stage's
+# exit status is passed through unchanged.
+stage_log_file() { printf '%s' "${BARECHAT_STAGE_LOG:-.buildlogs/android-stages.log}"; }
+
+# stage_run <name> <command...>
+stage_run() {
+  local name="${1:?}" t0 iso rc=0 f
+  shift
+  t0="$(date +%s)"
+  iso="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  "$@" || rc=$?
+  f="$(stage_log_file)"
+  mkdir -p "$(dirname "$f")"
+  printf 'stage=%s started_at=%s duration_s=%s\n' "$name" "$iso" "$(( $(date +%s) - t0 ))" >> "$f"
+  return "$rc"
+}
 records_root=".dart_tool/hooks_runner/webcrypto"
 
 # ---- hook-cache guard ------------------------------------------------------
@@ -57,23 +79,49 @@ print(removed)
 PY
 }
 
+# Prints why the CMake cache under <target dir> no longer matches its inputs,
+# or nothing when it matches (or there is no cache to judge).
+cmake_cache_problem() {
+  local dir="${1%/}" cache home cdir
+  cache="$dir/CMakeCache.txt"
+  [ -f "$cache" ] || return 0
+  home="$(sed -n 's/^CMAKE_HOME_DIRECTORY:[A-Z]*=//p' "$cache" | head -n 1)"
+  cdir="$(sed -n 's/^CMAKE_CACHEFILE_DIR:[A-Z]*=//p' "$cache" | head -n 1)"
+  if [ -n "$home" ] && [ ! -d "$home" ]; then
+    printf 'its source directory %s is gone' "$home"
+    return 0
+  fi
+  if [ -n "$cdir" ] && [ "$(cd "$dir" && pwd -P)" != "$(cd "$cdir" 2>/dev/null && pwd -P || printf '%s' "$cdir")" ]; then
+    printf 'it was configured in %s, not here' "$cdir"
+  fi
+}
+
 # Guards the staging directory of the webcrypto native asset. Prints the number
 # of targets it had to invalidate, and logs each one.
 guard_hook_install_dirs() {
   local repaired=0
-  local target_dir install_dir
+  local target_dir install_dir reason
   shopt -s nullglob
   for target_dir in "$hooks_root"/*/; do
     install_dir="$target_dir/install"
     if [ ! -d "$install_dir" ]; then
       continue
     fi
-    if [ -e "$install_dir/libwebcrypto.so" ]; then
+    if [ ! -e "$install_dir/libwebcrypto.so" ]; then
+      log "stale staging dir: $install_dir has no libwebcrypto.so — dropping $target_dir so the hook rebuilds it"
+      rm -rf "${target_dir:?}"
+      repaired=$((repaired + 1))
       continue
     fi
-    log "stale staging dir: $install_dir has no libwebcrypto.so — dropping $target_dir so the hook rebuilds it"
-    rm -rf "${target_dir:?}"
-    repaired=$((repaired + 1))
+    # CMake refuses a cache whose source or build directory is not where it
+    # was configured (pub cache moved, tree moved). That, and only that, is a
+    # cache that disagrees with its inputs; a matching cache is kept.
+    reason="$(cmake_cache_problem "$target_dir")"
+    if [ -n "$reason" ]; then
+      log "stale CMake cache in $target_dir: $reason — dropping it so the hook rebuilds it"
+      rm -rf "${target_dir:?}"
+      repaired=$((repaired + 1))
+    fi
   done
   shopt -u nullglob
   # Whatever was removed above (or earlier, by a clean) must not leave records
@@ -203,6 +251,19 @@ store_keep_names() {
   if [ -n "${BARECHAT_CANDIDATE_SHA:-}" ]; then
     printf '%s\n' "android-${BARECHAT_CANDIDATE_SHA}" "android-${BARECHAT_CANDIDATE_SHA}-release"
   fi
+  # A recipe may name one more directory it delivers (the capture recipe's
+  # android-<sha>-capture); unset for the release recipe.
+  if [ -n "${STORE_EXTRA_KEEP:-}" ]; then printf '%s\n' "$STORE_EXTRA_KEEP"; fi
+}
+
+# require_bundle_store: refuse before a long build when there is nowhere to
+# deliver it. No default path is assumed.
+require_bundle_store() {
+  if [ -z "${BARECHAT_BUNDLE_STORE:-}" ]; then
+    log "REFUSING to build: BARECHAT_BUNDLE_STORE is not set, so the finished build would be delivered nowhere."
+    log "Set it to the artifact store directory, e.g. BARECHAT_BUNDLE_STORE=<directory> bash $0"
+    exit 2
+  fi
 }
 
 # Deletes every android-* entry in the store that is not kept. Entries whose
@@ -270,6 +331,11 @@ deliver_to_store() {
   else
     log "deliver: candidate ${BARECHAT_CANDIDATE_SHA} is not this build ($(git rev-parse --short HEAD)); $cand is left as it is"
   fi
+  if [ -n "${STORE_EXTRA_KEEP:-}" ]; then
+    rm -rf "${store:?}/${STORE_EXTRA_KEEP:?}"
+    cp -al "$store/$latest" "$store/$STORE_EXTRA_KEEP" 2>/dev/null || cp -a "$store/$latest" "$store/$STORE_EXTRA_KEEP"
+    log "deliver: $STORE_EXTRA_KEEP kept (hardlinked to $latest)"
+  fi
   prune_store "$store"
   local remote="${BARECHAT_BUNDLE_REMOTE:-}"
   if [ -n "$remote" ]; then
@@ -277,6 +343,9 @@ deliver_to_store() {
     log "delivered -> $remote/$latest"
     if [ -n "${BARECHAT_CANDIDATE_SHA:-}" ] && [ -d "$store/$cand" ]; then
       rsync -a --delete "$store/$cand/" "$remote/$cand/"
+    fi
+    if [ -n "${STORE_EXTRA_KEEP:-}" ]; then
+      rsync -a --delete "$store/$STORE_EXTRA_KEEP/" "$remote/$STORE_EXTRA_KEEP/"
     fi
     prune_remote "$remote"
   fi

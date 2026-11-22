@@ -99,6 +99,7 @@ def _auto_exclude(cfg: GenConfig) -> set:
         f'{p}sync_start', f'{p}sync_poll', f'{p}job_poll',
         f'{p}auth_poll', f'{p}send_message_start',  # called only by sendMessage's override
         f'{p}send_reaction_start', f'{p}send_edit_start', f'{p}send_reply_start',  # likewise
+        f'{p}send_media_start', f'{p}send_state_event_start', f'{p}redact_start',  # likewise
     }
     # snake_case → camelCase for interface lookup
     out = set(internal)

@@ -63,6 +63,12 @@ serde_json = "1"
 url = "2"
 ruma = "0.16"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Direct use for the core's own info lines (join start/outcome); already in the
+# graph transitively at the same 0.1 line, so no new crate.
+tracing = "0.1"
+# StreamExt::next for the event cache decryption-report stream; already in the
+# graph transitively (0.3.x), no new crate.
+futures-util = { version = "0.3", default-features = false }
 # REQ-AUTH-025: `submit_url` from the msisdn/email registration-token
 # responses is an arbitrary third-party URL (an identity server, or the
 # homeserver's own native-validation endpoint) — not part of ruma's typed
@@ -156,3 +162,13 @@ tracing = "0.1"
 deadpool-sync = { path = "../vendor/deadpool-sync-0.2.0" }
 matrix-sdk = { path = "../vendor/matrix-sdk-0.18.0" }
 matrix-sdk-crypto = { path = "../vendor/matrix-sdk-crypto-0.18.0" }
+
+# Profile of the autobuild check tick (scripts/build-core.sh with BARECHAT_CORE_PROFILE=check-fast):
+# release without the optimiser time. The tag/release path keeps plain release.
+[profile.check-fast]
+inherits = "release"
+opt-level = 1
+codegen-units = 256
+lto = false
+debug = false
+incremental = true

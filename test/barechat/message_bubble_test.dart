@@ -8,6 +8,7 @@ import 'dart:math' show pow;
 
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
+import 'package:barechat/barechat/ui/utils.dart' show shortSenderId;
 import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/features/encrypted_media.dart'
     show BCMediaImage;
@@ -1421,7 +1422,16 @@ void main() {
       await tester.pump();
 
       expect(find.byIcon(Icons.lock_outline), findsOneWidget);
-      expect(find.text('Encrypted'), findsOneWidget);
+      expect(find.text('Encrypted'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Icon &&
+              w.icon == Icons.lock_outline &&
+              w.semanticLabel == 'Encrypted',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('shows neither when encrypted:false (the default)', (
@@ -1844,8 +1854,8 @@ void main() {
     );
 
     testWidgets(
-      "an outgoing redacted message keeps the fixed 6dp gap between 'You' "
-      "and the '(redacted)' tag on the correct side under RTL, not just LTR",
+      "an outgoing redacted message shows no 'You' label and no '(redacted)' "
+      "tag, in LTR and RTL",
       (tester) async {
         final e = BCEvent(
           '1',
@@ -1856,31 +1866,20 @@ void main() {
           eventType: 'm.room.message',
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         );
-
-        await tester.pumpWidget(
-          wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')),
-        );
-        await tester.pump();
-        final ltrYou = tester.getRect(find.text('You'));
-        final ltrRedacted = tester.getRect(find.text('(redacted)'));
-        expect(ltrRedacted.left, greaterThan(ltrYou.right));
-        final ltrGap = ltrRedacted.left - ltrYou.right;
-        expect(ltrGap, greaterThan(2), reason: 'sanity: a real gap, not ~0');
-
-        await tester.pumpWidget(
-          wideBubbleOf(e, outgoing: true, locale: const Locale('ar')),
-        );
-        await tester.pump();
-        final rtlYou = tester.getRect(find.text('You'));
-        final rtlRedacted = tester.getRect(find.text('(redacted)'));
-        expect(rtlRedacted.right, lessThan(rtlYou.left));
-        expect(rtlYou.left - rtlRedacted.right, closeTo(ltrGap, 2));
+        for (final locale in [const Locale('en', 'US'), const Locale('ar')]) {
+          await tester.pumpWidget(
+            wideBubbleOf(e, outgoing: true, locale: locale),
+          );
+          await tester.pump();
+          expect(find.text('You'), findsNothing);
+          expect(find.text('(redacted)'), findsNothing);
+        }
       },
     );
 
     testWidgets(
-      "an outgoing bridged message keeps the fixed 6dp gap between 'You' "
-      "and the 'via <bridge>' tag on the correct side under RTL, not just LTR",
+      "an incoming bridged message keeps the fixed 6dp gap between the sender "
+      "name and the 'via <bridge>' tag on the correct side under RTL, not just LTR",
       (tester) async {
         final e = BCEvent(
           '1',
@@ -1893,25 +1892,26 @@ void main() {
           body: 'hi',
           originServerTs: DateTime.now().millisecondsSinceEpoch,
         );
+        final name = find.text(shortSenderId('@_telegram_bob:example.org'));
 
         await tester.pumpWidget(
-          wideBubbleOf(e, outgoing: true, locale: const Locale('en', 'US')),
+          wideBubbleOf(e, outgoing: false, locale: const Locale('en', 'US')),
         );
         await tester.pump();
-        final ltrYou = tester.getRect(find.text('You'));
+        final ltrName = tester.getRect(name);
         final ltrTag = tester.getRect(find.text('via telegram'));
-        expect(ltrTag.left, greaterThan(ltrYou.right));
-        final ltrGap = ltrTag.left - ltrYou.right;
+        expect(ltrTag.left, greaterThan(ltrName.right));
+        final ltrGap = ltrTag.left - ltrName.right;
         expect(ltrGap, greaterThan(2), reason: 'sanity: a real gap, not ~0');
 
         await tester.pumpWidget(
-          wideBubbleOf(e, outgoing: true, locale: const Locale('ar')),
+          wideBubbleOf(e, outgoing: false, locale: const Locale('ar')),
         );
         await tester.pump();
-        final rtlYou = tester.getRect(find.text('You'));
+        final rtlName = tester.getRect(name);
         final rtlTag = tester.getRect(find.text('via telegram'));
-        expect(rtlTag.right, lessThan(rtlYou.left));
-        expect(rtlYou.left - rtlTag.right, closeTo(ltrGap, 2));
+        expect(rtlTag.right, lessThan(rtlName.left));
+        expect(rtlName.left - rtlTag.right, closeTo(ltrGap, 2));
       },
     );
 
@@ -2193,13 +2193,13 @@ void main() {
     // outer bubble-wide longPress action (verified directly against the
     // semantics tree: querying the caption/filename text resolves to a
     // child node with only `tap`/`focus`, not `longPress`). The status text
-    // ("Delivered"/"Sent"/etc.) has no such wrapper of its own — only a
+    // (the status icon, a check mark) has no such wrapper of its own — only a
     // Tooltip (which, unlike GestureDetector-family widgets, adds no
     // semantics boundary) — so it reliably merges all the way up into the
     // real long-press-owning node regardless of the message's content type.
     Future<void> openBubbleMenu(WidgetTester tester) async {
       final semantics = tester.ensureSemantics();
-      final node = tester.getSemantics(find.text('Delivered'));
+      final node = tester.getSemantics(find.byIcon(Icons.check));
       tester.binding.pipelineOwner.semanticsOwner!.performAction(
         node.id,
         SemanticsAction.longPress,
@@ -3631,7 +3631,7 @@ void main() {
     );
     // Open the options sheet via long-press on the status text
     final semantics = tester.ensureSemantics();
-    final node = tester.getSemantics(find.text('Delivered'));
+    final node = tester.getSemantics(find.byIcon(Icons.check));
     tester.binding.pipelineOwner.semanticsOwner!.performAction(
       node.id,
       SemanticsAction.longPress,

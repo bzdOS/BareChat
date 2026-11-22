@@ -24,6 +24,7 @@ import 'package:barechat/barechat/domain/room_usecase.dart';
 import 'package:barechat/barechat/domain/space_usecase.dart';
 import 'package:barechat/barechat/domain/sync_usecase.dart';
 import 'package:barechat/barechat/features/conversation_shortcuts.dart';
+import 'package:barechat/barechat/domain/room_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -92,6 +93,7 @@ class BareChatBackend extends ChangeNotifier {
       resolveMxc: (mxc) => '',
       onNotificationResponse: null,
     );
+    _instance._forwardSessionEnded();
     _instance._auth = AuthUseCase(mock);
     _instance._room = RoomUseCase(mock);
     _instance._space = SpaceUseCase(mock);
@@ -143,6 +145,18 @@ class BareChatBackend extends ChangeNotifier {
   Stream<BCSyncResult> get onSync => _sync.onSync;
   Stream<String> get onSyncError => _sync.onSyncError;
 
+  /// REQ-AUTH-013 (hard logout, no requirement of its own): the server ended the session for good. Stable across
+  /// [init] (which replaces [_sync]): each new SyncUseCase is forwarded here.
+  Stream<void> get onSessionEnded => _sessionEndedController.stream;
+  final _sessionEndedController = StreamController<void>.broadcast();
+  StreamSubscription<void>? _sessionEndedSub;
+  void _forwardSessionEnded() {
+    _sessionEndedSub?.cancel();
+    _sessionEndedSub = _sync.onSessionEnded.listen(
+      (_) => _sessionEndedController.add(null),
+    );
+  }
+
   /// REQ-CALL-002/003: real Matrix VoIP call-signaling events
   /// (m.call.invite/answer/candidates/hangup/reject) surfaced from the sync
   /// loop, for [CallUseCase] to drive incoming-call detection and active
@@ -150,6 +164,10 @@ class BareChatBackend extends ChangeNotifier {
   Stream<BCCallSignal> get onCallSignal => _sync.onCallSignal;
 
   List<BCRoom> get rooms => _sync.rooms;
+
+  /// The merged room store, exposed so tests can seed it like a sync tick.
+  @visibleForTesting
+  RoomStore get syncStoreForTest => _sync.store;
 
   /// Resolve the at-rest key for [dbPath] and decide how to open it.
   ///
@@ -300,6 +318,7 @@ class BareChatBackend extends ChangeNotifier {
       resolveMxc: resolveMxc,
       onNotificationResponse: notificationResponseHandler,
     );
+    _forwardSessionEnded();
     _auth = AuthUseCase(_backend!);
     if (!_testMode) {
       await _restoreHomeserverForRestoredSession(dbPath);
@@ -728,7 +747,10 @@ class BareChatBackend extends ChangeNotifier {
     unawaited(ConversationShortcuts.remove(roomId));
   }
 
-  Future<void> joinRoom(String roomId) => _room.joinRoom(roomId);
+  Future<void> joinRoom(String roomId) async {
+    await _room.joinRoom(roomId);
+    _sync.markJoined(roomId);
+  }
   Future<void> knockRoom(String roomIdOrAlias, {String? reason}) =>
       _backend!.knockRoom(roomIdOrAlias, reason: reason);
   Future<void> inviteUser(String roomId, String userId) =>

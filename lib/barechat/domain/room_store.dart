@@ -36,6 +36,31 @@ class RoomStore {
 
   BCRoom? byId(String id) => _rooms[id];
 
+  /// Sets [ev] as the room's preview only if the room has none yet (a later
+  /// sync batch with a real latest event always wins). Returns whether set.
+  bool hydratePreview(String id, BCEvent ev) {
+    final r = _rooms[id];
+    if (r == null || r.latestEvent != null) return false;
+    _rooms[id] = r.copyWith(
+      latestEvent: ev,
+      latestEventTime: r.latestEventTime > 0
+          ? r.latestEventTime
+          : ev.originServerTs,
+    );
+    return true;
+  }
+
+  /// A join the core reported as ok: flip a still-pending invite to joined
+  /// without waiting for a sync tick to deliver it (a stalled sync would keep
+  /// the invite on screen indefinitely). Returns whether anything changed.
+  bool markJoined(String id) {
+    final r = _rooms[id];
+    if (r == null || r.membership == BCMembership.join) return false;
+    _rooms[id] = r.copyWith(membership: BCMembership.join);
+    _pendingLeave.remove(id);
+    return true;
+  }
+
   /// Merge an incremental (or full) sync batch into the store.
   /// Returns the full merged list.
   ///
@@ -130,6 +155,13 @@ class RoomStore {
           joinRule: room.joinRule,
           restrictedAllowRoomIds: room.restrictedAllowRoomIds,
           newEvents: room.newEvents,
+          // The truncation signal belongs to this tick's delta, like
+          // newEvents: copyWith resets it to false/null when left out, so a
+          // capped sync for an already-known room (every room after its first
+          // sync) reached the chat as a complete one and its gap was never
+          // paged in.
+          limited: room.limited,
+          prevBatch: room.prevBatch,
         );
       }
       if (room.membership == BCMembership.leave) {

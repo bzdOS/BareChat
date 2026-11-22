@@ -8,6 +8,7 @@ import 'package:barechat/barechat/app/account_manager.dart';
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/domain/models.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart';
 import 'package:barechat/barechat/domain/room_store.dart'
     show
         aggregatedHasUnread,
@@ -1394,7 +1395,6 @@ class BCChatListController extends BCChatListState
               // screen's default state) it looks exactly as before.
               labelText: l10n.chatListSearchRoomsHint,
               hintText: l10n.chatListSearchHint,
-              helperText: l10n.chatListFindOpenChatsHint,
               prefixIcon: Tooltip(
                 message: l10n.chatListSearchChatsTooltip,
                 child: const Icon(Icons.search, size: 20),
@@ -1635,18 +1635,18 @@ class BCChatListController extends BCChatListState
     // name for the same chip (device accessibility-tree pass on
     // the Android test device). Every other filter's tooltip carries information the
     // label doesn't (e.g. "pending", "1:1 chats"), so those are unchanged.
-    const chipTooltips = {
-      BCChatFilter.unread: 'Show chats with unread messages',
-      BCChatFilter.invites: 'Show pending invites',
-      BCChatFilter.spaces: 'Rooms grouped in a space',
-      BCChatFilter.direct: 'Show only direct messages (1:1 chats)',
-      BCChatFilter.groups: 'Show only group rooms',
-      BCChatFilter.mentions: 'Show chats where you were mentioned',
-      BCChatFilter.muted: 'Show muted chats',
-      BCChatFilter.fav: 'Show favourite chats',
-      BCChatFilter.archived: 'Show archived chats',
-    };
     final l10n = L10n.of(context);
+    final chipTooltips = {
+      BCChatFilter.unread: l10n.chatListChipTipUnread,
+      BCChatFilter.invites: l10n.chatListChipTipInvites,
+      BCChatFilter.spaces: l10n.chatListChipTipSpaces,
+      BCChatFilter.direct: l10n.chatListChipTipDirect,
+      BCChatFilter.groups: l10n.chatListChipTipGroups,
+      BCChatFilter.mentions: l10n.chatListChipTipMentions,
+      BCChatFilter.muted: l10n.chatListChipTipMuted,
+      BCChatFilter.fav: l10n.chatListChipTipFav,
+      BCChatFilter.archived: l10n.chatListChipTipArchived,
+    };
     final filterLabels = <BCChatFilter, String>{
       BCChatFilter.all: l10n.all,
       BCChatFilter.unread: l10n.unread,
@@ -1733,49 +1733,8 @@ class BCChatListController extends BCChatListState
               ),
       );
     }).toList();
-    chips.add(
-      Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: Tooltip(
-          message: L10n.of(context).chatListHideEmptyTooltip,
-          child: SizedBox(
-          height: 48,
-          child: FilterChip(
-            label: Text(L10n.of(context).chatListHideEmptyLabel),
-            avatar: const Icon(Icons.vertical_align_bottom, size: 16),
-            selected: _hideEmpty,
-            onSelected: (v) => setState(() => _hideEmpty = v),
-            visualDensity: VisualDensity.standard,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
-          ),
-        ),
-        ),
-      ),
-    );
-    // REQ-ROOM-003: toggle drag-to-reorder mode. The saved order itself
-    // always persists — this only switches whether it's the active sort.
-    chips.add(
-      Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: Tooltip(
-          message: L10n.of(context).chatListManualOrderTooltip,
-          child: SizedBox(
-            height: 48,
-            child: FilterChip(
-              label: Text(L10n.of(context).chatListManualOrderLabel),
-              avatar: const Icon(Icons.drag_indicator, size: 16),
-              selected: _manualOrder,
-              onSelected: (v) => setState(() {
-                _manualOrder = v;
-                unawaited(_app.setManualOrder(v));
-              }),
-              visualDensity: VisualDensity.standard,
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-            ),
-          ),
-        ),
-      ),
-    );
+    // "Hide empty" and "Manual order" are settings, not filters: they live in
+    // the list's options menu (see itemBuilder of chatlist_popup_room_options).
     // REQ-ROOM-028: one chip per folder the user has created.
     for (final folder in _app.folderNames.toList()..sort()) {
       final selected = _folderFilter == folder;
@@ -2257,7 +2216,7 @@ class BCChatListController extends BCChatListState
   /// leftover width above it. One definition, so the header and the column
   /// cannot each grow their own idea of where the left line is.
   static double _listColumnLeftInset(double width) {
-    const column = 800.0;
+    const column = 1200.0;
     return width > column ? (width - column) / 2 : 0;
   }
 
@@ -2496,7 +2455,7 @@ class BCChatListController extends BCChatListState
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: PopupMenuButton<String>(
-                key: const ValueKey('chatlist_popup_room_options'),
+                key: ChatlistKeys.popupRoomOptions,
               tooltip: l10n.more,
               // REQ-THEME-037: the label goes INSIDE the button, on the icon it
               // already draws. Wrapping the whole PopupMenuButton instead gives the
@@ -2517,6 +2476,13 @@ class BCChatListController extends BCChatListState
                     _createRoom();
                   case 'space':
                     _createSpace();
+                  case 'hideempty':
+                    setState(() => _hideEmpty = !_hideEmpty);
+                  case 'manualorder':
+                    setState(() {
+                      _manualOrder = !_manualOrder;
+                      unawaited(_app.setManualOrder(_manualOrder));
+                    });
                   case 'markall':
                     _markAllRead();
                   case 'directory':
@@ -2536,7 +2502,7 @@ class BCChatListController extends BCChatListState
               },
               itemBuilder: (ctx) => [
                 PopupMenuItem(
-                  key: const ValueKey('chatlist_menu_join_room'),
+                  key: ChatlistKeys.menuJoinRoom,
                   value: 'join',
                   child: ListTile(
                     leading: const Icon(Icons.add),
@@ -2544,7 +2510,7 @@ class BCChatListController extends BCChatListState
                   ),
                 ),
                 PopupMenuItem(
-                  key: const ValueKey('chatlist_menu_new_dm'),
+                  key: ChatlistKeys.menuNewDm,
                   value: 'dm',
                   child: ListTile(
                     leading: const Icon(Icons.person_add),
@@ -2552,7 +2518,7 @@ class BCChatListController extends BCChatListState
                   ),
                 ),
                 PopupMenuItem(
-                  key: const ValueKey('chatlist_menu_new_group'),
+                  key: ChatlistKeys.menuNewGroup,
                   value: 'group',
                   child: ListTile(
                     leading: const Icon(Icons.group_add),
@@ -2560,13 +2526,29 @@ class BCChatListController extends BCChatListState
                   ),
                 ),
                 PopupMenuItem(
-                  key: const ValueKey('chatlist_menu_new_space'),
+                  key: ChatlistKeys.menuNewSpace,
                   value: 'space',
                   child: ListTile(
                     leading: const Icon(Icons.workspaces_outline),
                     title: Text(l10n.chatListNewSpaceMenuItem),
                   ),
                 ),
+                const PopupMenuDivider(),
+                CheckedPopupMenuItem<String>(
+                  key: ChatlistKeys.menuHideEmpty,
+                  value: 'hideempty',
+                  checked: _hideEmpty,
+                  child: Text(l10n.chatListHideEmptyLabel),
+                ),
+                // REQ-ROOM-003: toggle drag-to-reorder mode. The saved order
+                // itself always persists — this only switches the active sort.
+                CheckedPopupMenuItem<String>(
+                  key: ChatlistKeys.menuManualOrder,
+                  value: 'manualorder',
+                  checked: _manualOrder,
+                  child: Text(l10n.chatListManualOrderLabel),
+                ),
+                const PopupMenuDivider(),
                 // FC #541: mark all as read.
                 PopupMenuItem(
                   value: 'markall',
@@ -2712,7 +2694,7 @@ class BCChatListController extends BCChatListState
                   onRefresh: _refresh,
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 800),
+                      constraints: const BoxConstraints(maxWidth: 1200),
                       child: CustomScrollView(
                         controller: scrollController,
                         physics: const AlwaysScrollableScrollPhysics(),

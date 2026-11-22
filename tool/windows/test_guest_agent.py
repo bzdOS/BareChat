@@ -77,6 +77,37 @@ def test_file_that_stays_busy_fails_with_file_and_wait(fake):
     assert ".out" in msg and "stayed busy for" in msg and "60s" in msg
 
 
+def test_wrapper_exits_early_child_holds_file_beyond_free_wait(fake, monkeypatch):
+    """Tree still running (no .done marker) while the file is busy for 300 s
+    of fake time: that is a build in progress, not a stuck file."""
+    f = fake()
+    clock_start = G.time.time()
+    tree_done_at = clock_start + 300
+    real = G._exec
+
+    def exec_(path, args, timeout):
+        if any("if exist" in a and ".done" in a for a in args):
+            return 0 if G.time.time() >= tree_done_at else 1
+        return real(path, args, timeout)
+    monkeypatch.setattr(G, "_exec", exec_)
+    real_agent = G.agent
+
+    def agent_(cmd, timeout=120):
+        if (cmd["execute"] == "guest-file-open"
+                and cmd["arguments"]["path"].endswith(".out")
+                and G.time.time() < tree_done_at):
+            raise G.GuestError("guest-file-open failed: file is busy")
+        return real_agent(cmd, timeout)
+    monkeypatch.setattr(G, "agent", agent_)
+    assert G.guest_ps("x", timeout=1800) == (0, "hello")
+
+
+def test_marker_present_but_file_stuck_keeps_old_failure(fake, monkeypatch):
+    f = fake(busy=10 ** 6)   # _exec says exit 0 for the marker check
+    with pytest.raises(G.GuestError, match="stayed busy for 60s"):
+        G.guest_ps("x", timeout=1800)
+
+
 def test_output_names_differ_between_calls_and_are_deleted(fake):
     f = fake()
     G._seq[0] = 0

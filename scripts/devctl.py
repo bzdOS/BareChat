@@ -336,11 +336,143 @@ def cmd_state(target, args) -> int:
     return 0
 
 
+# START_BUILD_ID
+# purpose: Device provenance without run-as. The old flow required the debug-only
+#   devctl state file (read via run-as). On release builds that path is
+#   unreachable. This fallback reads the installed package itself:
+#   `pm path` -> sha256 of the on-device base.apk, plus versionName/versionCode
+#   from `dumpsys package` (both readable without run-as). When the host state
+#   is available it still compares the buildId stamp; otherwise it returns the
+#   on-device APK identity and only flags unknown when that too cannot be read.
+# input: args.serial (android), --apk-sha256/--apk-path (expected file to
+#   compare against; when not given only the on-device identity is shown).
+# output: stdout "<pkg> @ <buildId|unknown> apk_sha256=<sha> versionName=<v>
+#   versionCode=<n>"; stderr warning/FAIL when the expected sha mismatches.
+#   code 0 match or no expected sha given, 2 sha mismatch or unreadable,
+#   3 buildId mismatch (debug path only). The scenario's build_provenance step
+#   depends on this shape.
+# END_BUILD_ID
+def _installed_apk_info(target) -> tuple[str, str, str]:
+    """Return (apk_path, sha256, dumpsys_version_line) of the installed package on-device, without run-as.
+
+    apk_path is from `pm path`, sha256 from `sha256sum <that path>` (both
+    readable on release), version comes from `dumpsys package`. Any piece
+    that cannot be read is "".
+    """
+    pkg_path = ""
+    sha = ""
+    ver_line = ""
+    try:
+        out = target._adb("shell", "pm", "path", PACKAGE, check=False).stdout.strip()
+        if out:
+            first = out.splitlines()[0]
+            pkg_path = first.replace("package:", "").strip()
+            if pkg_path:
+                sha_out = target._adb("shell", "sha256sum", pkg_path, check=False).stdout.strip()
+                if sha_out:
+                    sha = sha_out.split()[0]
+    except Exception:
+        pass
+    try:
+        dump = target._adb("shell", "dumpsys", "package", PACKAGE, check=False).stdout
+        for ln in dump.splitlines():
+            s = ln.strip()
+            if s.startswith("versionName=") or s.startswith("versionCode="):
+                ver_line = (ver_line + " " + s).strip() if ver_line else s
+            if "versionName=" in s and "versionCode=" in s:
+                ver_line = s.strip()
+                break
+    except Exception:
+        pass
+    return pkg_path, sha, ver_line
+
+
+def _expected_apk_sha(args) -> str:
+    exp = getattr(args, "apk_sha256", None) or getattr(args, "apk_path", None) and ""
+    if getattr(args, "apk_sha256", None):
+        return str(args.apk_sha256).strip().lower()
+    apk = getattr(args, "apk_path", None)
+    if apk:
+        p = pathlib.Path(apk)
+        if p.is_file():
+            import hashlib as _hl
+            return _hl.sha256(p.read_bytes()).hexdigest().lower()
+    env = os.environ.get("APK_SHA256", "").strip().lower()
+    apk_env = os.environ.get("APK_PATH", "").strip()
+    if env:
+        return env
+    if apk_env:
+        try:
+            p = pathlib.Path(apk_env)
+            if p.is_file():
+                import hashlib as _hl2
+                return _hl2.sha256(p.read_bytes()).hexdigest().lower()
+        except Exception:
+            pass
+    return ""
+
+
 def cmd_build_id(target, args) -> int:
-    state = fetch_state(target, args)
-    build_id = state.get("buildId", "unknown")
-    print(f"{PACKAGE} @ {build_id}")
+    pkg_path, apk_sha, ver_line = "", "", ""
+    if target is not None and target.name == "android":
+        pkg_path, apk_sha, ver_line = _installed_apk_info(target)
+    # Try the debug/introspection path first when possible (VM Service or run-as file).
+    # On release without --vm-service this raises, so fall through to the apk-identity fallback.
+    build_id = "unknown"
+    state_err = None
+    try:
+        state = fetch_state(target, args) if (target is not None or getattr(args, "vm_service", None)) else None
+        if state is not None:
+            build_id = state.get("buildId", "unknown")
+    except DevCtlError as e:
+        state_err = str(e)
+        # keep build_id == "unknown" and continue to apk fallback
+        pass
+    # Identity line always emitted (apk sha + package version), even when buildId is known.
+    id_parts = [f"{PACKAGE} @ {build_id}"]
+    if apk_sha:
+        id_parts.append(f"apk_sha256={apk_sha}")
+    if ver_line:
+        id_parts.append(ver_line)
+    if pkg_path:
+        id_parts.append(f"apk_path={pkg_path}")
+    print(" ".join(id_parts))
+    # When an expected APK sha is given (scenario / explicit flag), enforce it — works on release.
+    expected = _expected_apk_sha(args)
+    if expected:
+        got = (apk_sha or "").lower()
+        if not got:
+            print(f"  FAIL: cannot read installed APK sha to compare with expected {expected[:12]}", file=sys.stderr)
+            return 2
+        if got != expected.lower():
+            print(f"  FAIL: installed APK sha256 {got[:12]} does not match expected {expected[:12]}", file=sys.stderr)
+            return 2
+        print(f"  OK: installed APK matches expected sha256 {expected[:12]}", file=sys.stderr)
+        if build_id != "unknown":
+            device_rev = build_id.split("@")[0]
+            local_rev = current_build_id().split("@")[0]
+            if device_rev != local_rev:
+                print(
+                    f"  WARNING: device build ({device_rev}) does not match "
+                    f"the working tree ({local_rev}) -- a device result from this "
+                    f"binary does not describe the current source.",
+                    file=sys.stderr,
+                )
+                return 3
+        return 0
+    # No expected sha: original debug behaviour.
     if build_id == "unknown":
+        if apk_sha:
+            print(
+                f"  NOTE: installed APK sha256 {apk_sha[:12]} version {ver_line or '?'} "
+                f"(no buildId stamp; compare --apk-sha256 to enforce provenance)",
+                file=sys.stderr,
+            )
+            # Release without stamp but with readable apk identity is not a failure
+            # when no expected sha was demanded; caller (scenario) enforces when needed.
+            if state_err and "run-as" in state_err:
+                pass
+            return 0
         print(
             "  WARNING: this build carries no provenance stamp -- rebuild with\n"
             "  `flutter build apk --debug $(python3 scripts/devctl.py build-args)`\n"
@@ -758,6 +890,8 @@ def main(argv: list[str]) -> int:
     p_state.set_defaults(func=cmd_state)
 
     p_build = sub.add_parser("build-id", help="what build is running on the target")
+    p_build.add_argument("--apk-sha256", help="expected installed APK sha256 (release provenance)")
+    p_build.add_argument("--apk-path", help="path to expected APK file; its sha256 is compared with the installed one")
     p_build.set_defaults(func=cmd_build_id)
 
     p_log = sub.add_parser("log", help=f"show {LOG_TAG} structured log lines")

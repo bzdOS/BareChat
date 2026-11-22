@@ -79,6 +79,8 @@ TASK = "bc-guest-launch"
 def task_name():
     return f"{TASK}-{os.getpid()}"
 CLOSE_TIMEOUT = 30
+# Worst case of the evidence probes in LAUNCH (15 + 8 + 8 + 10 s bounds).
+EVIDENCE_BUDGET = 45
 
 LAUNCH = r"""
 $ErrorActionPreference = 'Continue'
@@ -117,8 +119,75 @@ public class W {
   function Wiggle { foreach ($i in 1..3) { [void][W]::SetCursorPos(200 + $i * 7, 200 + $i * 5); [W]::mouse_event(1, 3, 3, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 150 } }
   Rep ('whoami=' + (whoami))
   Rep ('script_session=' + (Get-Process -Id $PID).SessionId)
+  # Bounded evidence probes. Every probe runs in its own job and is abandoned
+  # after its bound (8 + 15 + 8 + 10 s at most, EVIDENCE_BUDGET on the host).
+  # Nothing that may carry an account name or a token reaches the report: a
+  # line with the test-account pattern, access_token, password or Bearer is
+  # dropped and only counted.
+  $script:evDropped = 0
+  function Ev($s) {
+    foreach ($l in ([string]$s -split "`r?`n")) {
+      if ($l.Trim() -eq '') { continue }
+      if ($l -match 'bc_[a-z]+_[a-z0-9]' -or $l -match 'access_token|password|Bearer') { $script:evDropped++; continue }
+      Rep ('evidence: ' + $l.Substring(0, [math]::Min($l.Length, 400)))
+    }
+  }
+  function Invoke-Bounded($sb, $sec, $argv) {
+    $j = Start-Job -ScriptBlock $sb -ArgumentList (,$argv)
+    if (Wait-Job $j -Timeout $sec) { $o = (Receive-Job $j -ErrorAction SilentlyContinue) -join "`n" } else { $o = 'timeout' }
+    Stop-Job $j -ErrorAction SilentlyContinue
+    Remove-Job $j -Force -ErrorAction SilentlyContinue
+    return $o
+  }
+  $tailFn = 'function Tail($path, $n) { try { $fs = [IO.File]::Open($path, "Open", "Read", "ReadWrite,Delete"); $sr = New-Object IO.StreamReader($fs); $t = $sr.ReadToEnd(); $sr.Close(); (($t -split "`r?`n") | Where-Object { $_ -ne "" } | Select-Object -Last $n) -join "`n" } catch { "unreadable" } }'
+  $stdoutF = Join-Path $out 'app_stdout.txt'
+  $stderrF = Join-Path $out 'app_stderr.txt'
+  function Collect-Evidence($proc, $alive) {
+    # the app's own log files: the runner's launch-stage log in TEMP plus any
+    # *.log next to the exe or in a barechat folder under APPDATA/LOCALAPPDATA
+    $o = Invoke-Bounded {
+      param($a) Invoke-Expression $a[0]
+      $c = @()
+      $c += Join-Path $env:TEMP 'barechat-launch.log'
+      $c += @(Get-ChildItem -LiteralPath $a[1] -Filter *.log -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { $_.FullName })
+      foreach ($root in @($env:APPDATA, $env:LOCALAPPDATA)) {
+        if ($root) { $c += @(Get-ChildItem -Path (Join-Path $root '*barechat*') -Filter *.log -Recurse -Depth 2 -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 3 | ForEach-Object { $_.FullName }) }
+      }
+      foreach ($f in ($c | Select-Object -Unique)) {
+        if (Test-Path -LiteralPath $f -PathType Leaf) {
+          'logfile ' + (Split-Path $f -Leaf) + ' (last 80 lines)'
+          Tail $f 80
+        } elseif ($f -like '*barechat-launch.log') { 'logfile barechat-launch.log missing' }
+      }
+    } 15 @($tailFn, (Split-Path $exe))
+    Ev $o
+    $o = Invoke-Bounded {
+      param($a) Invoke-Expression $a[0]
+      foreach ($f in @($a[1], $a[2])) {
+        'stream ' + (Split-Path $f -Leaf) + ' (last 80 lines)'
+        if (Test-Path -LiteralPath $f) { Tail $f 80 } else { 'missing' }
+      }
+    } 8 @($tailFn, $stdoutF, $stderrF)
+    Ev $o
+    if ($alive) {
+      $o = Invoke-Bounded {
+        param($a)
+        $q = Get-Process -Id $a[0] -ErrorAction Stop
+        $m = $q.Modules | Where-Object { $_.ModuleName -match 'd3d|dxgi|libEGL|libGLESv2|opengl|vulkan' } | ForEach-Object { 'module ' + $_.ModuleName }
+        if ($m) { $m } else { 'module none matching d3d|dxgi|libEGL|libGLESv2|opengl|vulkan' }
+      } 8 @($proc.Id)
+      Ev $o
+    }
+    $o = Invoke-Bounded {
+      param($a)
+      Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEach-Object { 'video_adapter Name=' + $_.Name + ' DriverVersion=' + $_.DriverVersion }
+    } 10 @(0)
+    Ev $o
+    Rep ('evidence: scrubbed_lines=' + $script:evDropped)
+  }
   Wiggle
-  $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru
+  # stdout/stderr go to files; the app is otherwise started exactly as before
+  $p = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -PassThru -RedirectStandardOutput $stdoutF -RedirectStandardError $stderrF
   $null = $p.Handle   # keep the handle open so ExitCode stays readable
   Rep ('pid=' + $p.Id)
   Start-Sleep -Seconds $wait
@@ -126,6 +195,7 @@ public class W {
   if ($p.HasExited) {
     Rep ('alive=0')
     Rep ('exitcode=' + $p.ExitCode)
+    Collect-Evidence $p $false
   } else {
     Rep ('alive=1')
     $h = $p.MainWindowHandle
@@ -151,7 +221,7 @@ public class W {
             $c = $bmp.GetPixel([int]($w * $gx / 10), [int]($ht * $gy / 10))
             if ($c.R -ne 0 -or $c.G -ne 0 -or $c.B -ne 0) { $black = 0 } } }
           if (-not $black) { break }
-          $bmp.Dispose()
+          if ($try -lt 4) { $bmp.Dispose() }
         }
         $png = Join-Path $out 'frame.png'
         $bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
@@ -161,6 +231,7 @@ public class W {
         Rep ('frame_sha256=' + (Get-FileHash $png -Algorithm SHA256).Hash.ToLower())
       }
     }
+    Collect-Evidence $p $true
     if ($doClose) {
       if ($h -eq [IntPtr]::Zero) { Rep 'close=no window to close' }
       else {
@@ -189,6 +260,10 @@ foreach ($p in $found) { Write-Output ('RUNNING pid=' + $p.Id + ' session=' + $p
 if (-not (Test-Path -LiteralPath @EXE@ -PathType Leaf)) { Write-Output 'NOEXE' }
 """
 
+# Host exec cap for the START script; its probes end in <= 26 s after the
+# up to 20 s of polling, so only a hung scheduler call can reach it.
+START_TIMEOUT = 120
+
 START = r"""
 $tn = '@TASK@'
 @SCHHELPER@
@@ -198,14 +273,136 @@ New-Item -ItemType Directory -Force -Path @OUTQ@ | Out-Null
 $null = icacls @OUTQ@ /grant '*S-1-5-32-545:(OI)(CI)M'
 $null = icacls @SCRIPTQ@ /grant '*S-1-5-32-545:R'
 $null = schtasks /Delete /TN $tn /F 2>&1
+@SESSION1RU@
 $cmd = 'powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File @SCRIPT@'
-$r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU @RUNAS@ /IT /RL HIGHEST /F
+$r = Invoke-Sch /Create /TN $tn /TR $cmd /SC ONCE /ST 23:59 /RU $ru /IT /RL HIGHEST /F
 Write-Output $r
 if (-not $schOk) { exit 4 }
 $r = Invoke-Sch /Run /TN $tn
 Write-Output $r
 if (-not $schOk) { exit 5 }
+# /Run reports SUCCESS even when the scheduler never starts the task (no
+# interactive session for the account, task not yet registered). Prove it
+# started: LastRunTime stays before 2000 while the task has never run.
+$ran = $false
+foreach ($attempt in 1..2) {
+  foreach ($w in 1..10) {
+    Start-Sleep -Seconds 1
+    try {
+      $i = Get-ScheduledTaskInfo -TaskName $tn -ErrorAction Stop
+      if ($i.LastRunTime -gt [datetime]'2000-01-01') { $ran = $true; break }
+    } catch { Write-Output ('query failed: ' + $_.Exception.Message) }
+  }
+  if ($ran) { break }
+  if ($attempt -eq 1) {
+    $r = Invoke-Sch /Run /TN $tn
+    Write-Output ('rerun: ' + $r)
+  }
+}
+if (-not $ran) {
+  # Every probe runs in its own job and is abandoned after its bound, so this
+  # branch ends in at most 8 + 8 + 10 s, far inside the host's 120 s exec cap.
+  function Invoke-Bounded($sb, $sec) {
+    $j = Start-Job -ScriptBlock $sb
+    if (Wait-Job $j -Timeout $sec) { $o = Receive-Job $j -ErrorAction SilentlyContinue } else { $o = 'timeout' }
+    Stop-Job $j -ErrorAction SilentlyContinue
+    Remove-Job $j -Force -ErrorAction SilentlyContinue
+    return $o
+  }
+  function Fmt($v) { ([string]$v) -replace '[^\x21-\x7e]', '_' }
+  $d = @{ state = 'timeout'; last_result = 'na'; last_run = 'na'; logon = 'na'; run_as = 'na' }
+  $f = Invoke-Bounded { param() $t = Get-ScheduledTask -TaskName $using:tn -ErrorAction Stop; $i = Get-ScheduledTaskInfo -TaskName $using:tn -ErrorAction Stop; @([string]$t.State, ('0x' + ('{0:X}' -f [int64]$i.LastTaskResult)), ([datetime]$i.LastRunTime).ToString('yyyy-MM-ddTHH:mm:ss'), [string]$t.Principal.LogonType, [string]$t.Principal.UserId) } 8
+  if ($f -is [array] -and $f.Count -eq 5) { $d.state = $f[0]; $d.last_result = $f[1]; $d.last_run = $f[2]; $d.logon = $f[3]; $d.run_as = $f[4] }
+  elseif ($f -ne 'timeout') { $d.state = 'query_failed' }
+  $line = 'guest_diag ' + (($d.GetEnumerator() | Sort-Object Name | ForEach-Object { $_.Name + '=' + (Fmt $_.Value) }) -join ' ')
+  # The compact line goes out before the slower probes (the host keeps the last one).
+  Write-Output ($line + ' explorer=pending')
+  $e = Invoke-Bounded { (Get-Process -Name explorer -IncludeUserName -ErrorAction Stop | ForEach-Object { 'sid' + $_.SessionId + ':' + $_.UserName }) -join ',' } 8
+  if (-not $e) { $e = 'none' }
+  Write-Output ($line + ' explorer=' + (Fmt $e))
+  # Full localized text, passed as UTF-8 base64 so no console codepage can mangle it.
+  $q = Invoke-Bounded { schtasks /Query /TN $using:tn /V /FO LIST 2>&1 | Out-String } 10
+  Write-Output ('guest_query_b64=' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$q)))
+  exit 6
+}
 """
+
+
+DIAG = r"""
+$tn = '@TASK@'
+$st = 'unknown'; $lr = 'unknown'; $lrun = 'unknown'
+try {
+  $t = Get-ScheduledTask -TaskName $tn -ErrorAction Stop
+  $i = Get-ScheduledTaskInfo -TaskName $tn -ErrorAction Stop
+  $st = [string]$t.State
+  $lr = [string]$i.LastTaskResult + ' (0x' + ('{0:X}' -f [int64]$i.LastTaskResult) + ')'
+  $lrun = [string]$i.LastRunTime
+} catch { $st = 'query failed: ' + $_.Exception.Message }
+Write-Output ('state=' + $st)
+Write-Output ('last_task_result=' + $lr)
+Write-Output ('last_run_time=' + $lrun)
+Write-Output ('script_exists=' + (Test-Path -LiteralPath @SCRIPTQ@))
+Write-Output ('out_dir_exists=' + (Test-Path -LiteralPath @OUTQ@))
+Write-Output ('report_exists=' + (Test-Path -LiteralPath (@OUTQ@ + '\report.txt')))
+"""
+
+
+# CONTRACT: bytes -> text; utf-8, else cp866 (Russian OEM), else the console's
+#   oem codepage, else latin-1; never raises, never drops a byte
+def decode_guest_bytes(raw):
+    encs = ["utf-8", "cp866"]
+    try:
+        import locale
+        enc = locale.getpreferredencoding(False)
+        if enc and enc.lower() not in ("utf-8", "utf8"):
+            encs.append(enc)
+    except Exception:
+        pass
+    encs.append("latin-1")
+    for enc in encs:
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("latin-1")
+
+
+# CONTRACT: guest output of the never-ran branch -> (one ASCII line, full text)
+#   the line holds the guest_diag key=value fields (or the last 300 chars when
+#   absent); the full text is the decoded schtasks /Query plus the facts
+def parse_never_ran(text):
+    import base64
+    import re
+    diag = ""
+    full = []
+    for ln in text.splitlines():
+        if ln.startswith("guest_diag "):
+            diag = ln[len("guest_diag "):].strip()
+            full.append(ln)
+        elif ln.startswith("guest_query_b64="):
+            try:
+                raw = base64.b64decode(ln.split("=", 1)[1].strip())
+                full.extend(decode_guest_bytes(raw).splitlines())
+            except Exception:
+                full.append("query text undecodable")
+        else:
+            full.append(ln)
+    if not diag:
+        diag = re.sub(r"[^\x20-\x7e]", "?", " ".join(text.split())[-300:])
+    return diag, "\n".join(full)
+
+
+# CONTRACT: out dir, script path -> one line: task state, LastTaskResult,
+#   whether the script, out dir and report exist (never raises)
+def task_diagnosis(out, script):
+    try:
+        rc, text = G.guest_ps(DIAG.replace("@TASK@", task_name())
+                              .replace("@OUTQ@", G.ps_quote(out))
+                              .replace("@SCRIPTQ@", G.ps_quote(script)),
+                              timeout=60)
+    except Exception as exc:  # the diagnosis must not hide the FAIL
+        return f"diagnosis unavailable: {exc}"
+    return " ".join(text.split()) or "diagnosis empty"
 
 
 # CONTRACT: exit code text -> "N (0xHEX)" | "unavailable"
@@ -215,6 +412,16 @@ def fmt_code(v):
     except (TypeError, ValueError):
         return "unavailable (could not be read)"
     return f"{n} ({n & 0xffffffff:#010x})"
+
+
+# CONTRACT: report text -> the same text without any `evidence:` line that may
+#   carry an account name or a token (second scrub on the host, after the guest's)
+def scrub_report(report):
+    import re
+    bad = re.compile(r"bc_[a-z]+_[a-z0-9]|access_token|password|bearer",
+                     re.IGNORECASE)
+    return "\n".join(l for l in report.splitlines()
+                     if not (l.startswith("evidence:") and bad.search(l)))
 
 
 # CONTRACT: report text -> {key: value} from key=value lines
@@ -243,9 +450,6 @@ def main():
 
     def go():
         # START_GUEST_LAUNCH_PRECHECK
-        if not args.run_as:
-            raise G.GuestError("no account for session 1: pass --run-as "
-                               "DOMAIN\\user or set BC_GUEST_RUN_AS")
         base = ntpath.basename(args.exe)
         stem = base[:-4] if base.lower().endswith(".exe") else base
 
@@ -272,13 +476,34 @@ def main():
                   .replace("@OUT@", G.ps_quote(out))
                   .replace("@CLOSE_MS@", str(CLOSE_TIMEOUT * 1000)))
         G.guest_write(script, b"\xef\xbb\xbf" + launch.encode("utf-8"))
-        rc, text = G.guest_ps(START.replace("@SCHHELPER@", G.SCHTASKS_HELPER)
-                              .replace("@TASK@", task_name())
-                              .replace("@SCRIPT@", script)
-                              .replace("@OUTQ@", G.ps_quote(out))
-                              .replace("@SCRIPTQ@", G.ps_quote(script))
-                              .replace("@RUNAS@", G.ps_quote(args.run_as)),
-                              timeout=120)
+        try:
+            rc, text = G.guest_ps(START.replace("@SESSION1RU@", G.SESSION1_RU)
+                                  .replace("@SCHHELPER@", G.SCHTASKS_HELPER)
+                                  .replace("@TASK@", task_name())
+                                  .replace("@SCRIPT@", script)
+                                  .replace("@OUTQ@", G.ps_quote(out))
+                                  .replace("@SCRIPTQ@", G.ps_quote(script)),
+                                  timeout=START_TIMEOUT)
+        except G.GuestError as exc:
+            if "did not finish" not in str(exc):
+                raise
+            # The guest layer returns no stdout on a timeout; any it attached
+            # to the error (partial) is carried.
+            partial = getattr(exc, "partial", "") or ""
+            compact, _ = parse_never_ran(partial) if partial else ("no partial output", "")
+            raise G.GuestError(f"diagnosis timed out: the session-1 START "
+                               f"script did not end in {START_TIMEOUT}s ({exc}); "
+                               f"partial: {compact}")
+        if rc == 7:
+            raise G.GuestError(G.NO_SESSION1_USER)
+        if rc == 6:
+            compact, full = parse_never_ran(text)
+            for ln in full.splitlines():   # whole diagnosis, one line each
+                print("diagnosis: " + ln)
+            raise G.GuestError("session-1 task never ran: LastRunTime still "
+                               "unset after /Run and a repeated /Run (is "
+                               "the session-1 user's explorer running?): "
+                               f"{compact}")
         if rc != 0:
             raise G.GuestError(f"could not start the session-1 task ({rc}): "
                                f"{text.strip()[-300:]}")
@@ -286,7 +511,7 @@ def main():
         # END_GUEST_LAUNCH_STAGE
         # START_GUEST_LAUNCH_WAIT
         limit = time.time() + args.wait + 60 + (CLOSE_TIMEOUT if args.close
-                                               else 0) + 30
+                                               else 0) + 30 + EVIDENCE_BUDGET
         report = ""
         while time.time() < limit:
             time.sleep(2)
@@ -297,6 +522,9 @@ def main():
                 continue
             if report.rstrip().endswith("END"):
                 break
+        diag = ""
+        if "END" not in report.split():
+            diag = task_diagnosis(out, script)
         G.guest_ps(f"$null = schtasks /Delete /TN {task_name()} /F 2>&1\n",
                    timeout=60)
         # END_GUEST_LAUNCH_WAIT
@@ -304,8 +532,9 @@ def main():
         kv = parse(report)
         if "END" not in report.split():
             raise G.GuestError("session-1 script did not finish; report so "
-                               "far: " + report.replace("\n", " | ")[-300:])
-        print(report.strip())
+                               "far: " + report.replace("\n", " | ")[-300:]
+                               + "; task: " + diag)
+        print(scrub_report(report).strip())
         if "EXCEPTION" in report:
             raise G.GuestError("session-1 script raised: " +
                                [l for l in report.splitlines()

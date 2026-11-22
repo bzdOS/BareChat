@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026-Present Contributors to BareChat
+
+SPDX-License-Identifier: AGPL-3.0-or-later
+
+Schema of the project markup: screens with their widgets, captured frames,
+showcase personas and stand roles. Identifiers are unique through xs:key and
+xs:unique; a frame refers to a screen through xs:keyref. A stand role holds
+only an account-name prefix, never a login or a password.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:simpleType name="IdType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Za-z0-9][A-Za-z0-9_-]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- lowercase words joined by dots, for example login.username -->
+  <xs:simpleType name="SemanticsIdType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="WidgetKindType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="text-field"/>
+      <xs:enumeration value="button"/>
+      <xs:enumeration value="toggle"/>
+      <xs:enumeration value="link"/>
+      <xs:enumeration value="text"/>
+      <xs:enumeration value="icon"/>
+      <xs:enumeration value="list"/>
+      <xs:enumeration value="image"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- what a scenario step does; a check step reads the semantics tree, it never OCRs a frame -->
+  <xs:simpleType name="StepActionType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="relaunch-app"/>
+      <xs:enumeration value="click-left"/>
+      <xs:enumeration value="check"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="StepAssertType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="text-not-equals"/>
+      <xs:enumeration value="rect-inside"/>
+      <xs:enumeration value="present"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="StandPrefixType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="bc_[a-z]+_"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="barechat">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="screen">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="widget" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="id" type="IdType" use="required"/>
+                  <xs:attribute name="kind" type="WidgetKindType" use="required"/>
+                  <xs:attribute name="semantics-id" type="SemanticsIdType" use="required"/>
+                  <xs:attribute name="key" type="xs:string"/>
+                  <xs:attribute name="l10n-key" type="xs:string"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="id" type="IdType" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="frame">
+          <xs:complexType>
+            <xs:attribute name="id" type="IdType" use="required"/>
+            <xs:attribute name="screen" type="IdType"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="persona">
+          <xs:complexType>
+            <xs:attribute name="id" type="IdType" use="required"/>
+            <xs:attribute name="display-name" type="xs:string" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="scenario">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="step" minOccurs="1" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="id" type="IdType" use="required"/>
+                  <xs:attribute name="action" type="StepActionType" use="required"/>
+                  <xs:attribute name="semantics-id" type="SemanticsIdType"/>
+                  <xs:attribute name="assert" type="StepAssertType"/>
+                  <xs:attribute name="l10n-key" type="xs:string"/>
+                  <xs:attribute name="within-semantics-id" type="SemanticsIdType"/>
+                  <xs:attribute name="platforms" type="xs:string" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="id" type="IdType" use="required"/>
+          </xs:complexType>
+          <xs:unique name="stepUnique">
+            <xs:selector xpath="step"/>
+            <xs:field xpath="@id"/>
+          </xs:unique>
+        </xs:element>
+        <xs:element name="stand-role">
+          <xs:complexType>
+            <xs:attribute name="id" type="IdType" use="required"/>
+            <xs:attribute name="prefix" type="StandPrefixType" use="required"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+    </xs:complexType>
+
+    <xs:key name="screenKey">
+      <xs:selector xpath="screen"/>
+      <xs:field xpath="@id"/>
+    </xs:key>
+    <xs:unique name="semanticsIdUnique">
+      <xs:selector xpath="screen/widget"/>
+      <xs:field xpath="@semantics-id"/>
+    </xs:unique>
+    <xs:unique name="frameUnique">
+      <xs:selector xpath="frame"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
+    <xs:unique name="personaUnique">
+      <xs:selector xpath="persona"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
+    <xs:unique name="standRoleUnique">
+      <xs:selector xpath="stand-role"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
+    <xs:keyref name="frameScreenRef" refer="screenKey">
+      <xs:selector xpath="frame"/>
+      <xs:field xpath="@screen"/>
+    </xs:keyref>
+  </xs:element>
+</xs:schema>

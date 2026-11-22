@@ -2,6 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_LOGIN
+/// purpose: Login and registration screen — server check, credentials, SSO.
+// END_LOGIN
 import 'dart:async';
 import 'dart:convert';
 
@@ -156,6 +159,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
   // register actually runs — see _verifyHomeserver.
   bool _verifyingServer = false;
   String? _resolvedHomeserver;
+
+  @visibleForTesting
+  void debugSetResolved(String? value) =>
+      setState(() => _resolvedHomeserver = value);
 
   // REQ-ROOM-016: optional display name, set right at registration time —
   // BareChatBackend.register()/setDisplayName() already fully supported
@@ -554,7 +561,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       }
     } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      if (mounted) {
+        setState(() {
+          _error = loginErrorText(L10n.of(context), e);
+          _resolvedHomeserver = null; // no stale "Verified" beside an error
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -581,7 +593,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       await BareChatBackend().loginWithToken(hs, token);
       await _completeAuthSuccess(hs);
     } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      if (mounted) {
+        setState(() {
+          _error = loginErrorText(L10n.of(context), e);
+          _resolvedHomeserver = null; // no stale "Verified" beside an error
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -627,6 +644,7 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
     final candidates = homeserverCandidates(rawHs);
     setState(() {
       _verifyingServer = true;
+      _resolvedHomeserver = null;
       _error = null;
     });
     try {
@@ -648,7 +666,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         } catch (e) {
           if (candidate == candidates.last) {
             if (mounted) {
-              setState(() => _error = loginErrorText(L10n.of(context), e));
+              setState(() {
+                _resolvedHomeserver = null;
+                _error = loginErrorText(L10n.of(context), e);
+              });
             }
             return false;
           }
@@ -1099,7 +1120,10 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
       await _completeAuthSuccess(effectiveHs);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _error = loginErrorText(L10n.of(context), e));
+      setState(() {
+        _error = loginErrorText(L10n.of(context), e);
+        _resolvedHomeserver = null; // no stale "Verified" beside an error
+      });
     } finally {
       if (mounted) {
         setState(() => _loading = false);
@@ -1338,7 +1362,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _phoneCodeSent = true;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      if (mounted) {
+        setState(() {
+          _error = loginErrorText(L10n.of(context), e);
+          _resolvedHomeserver = null; // no stale "Verified" beside an error
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1366,7 +1395,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _phoneSubmitUrl = result['submit_url'] ?? '';
       });
     } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      if (mounted) {
+        setState(() {
+          _error = loginErrorText(L10n.of(context), e);
+          _resolvedHomeserver = null; // no stale "Verified" beside an error
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1401,7 +1435,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _emailVerificationRequested = true;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      if (mounted) {
+        setState(() {
+          _error = loginErrorText(L10n.of(context), e);
+          _resolvedHomeserver = null; // no stale "Verified" beside an error
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1428,7 +1467,12 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
         _emailClientSecret = result['client_secret'];
       });
     } catch (e) {
-      if (mounted) setState(() => _error = loginErrorText(L10n.of(context), e));
+      if (mounted) {
+        setState(() {
+          _error = loginErrorText(L10n.of(context), e);
+          _resolvedHomeserver = null; // no stale "Verified" beside an error
+        });
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -1499,39 +1543,21 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
               // columns below them scroll, or focusing a field underneath the
               // keyboard drags them across the top edge — see the wide branch
               // at the bottom of this builder.
-              final wordmark = Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Tooltip(
-                    message: L10n.of(context).loginAppTooltip,
-                    child: Icon(
-                      Icons.chat_bubble_outline,
-                      size: 36,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Tooltip(
-                    message: L10n.of(context).loginWelcomeTooltip,
-                    child: Text(
-                      L10n.of(context).appNameWordmark,
-                      style: theme.textTheme.headlineLarge,
-                    ),
-                  ),
-                ],
-              );
-              final signInHeading = Text(
-                L10n.of(context).loginSignInToBareChat,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              // The app bar already says "BareChat Login", so the body carries
+              // the logo mark alone: the name and a "Sign in to BareChat" line
+              // under it were the same words a second and third time.
+              final wordmark = Tooltip(
+                message: L10n.of(context).loginAppTooltip,
+                child: Icon(
+                  Icons.chat_bubble_outline,
+                  key: const ValueKey('login_logo'),
+                  size: 36,
+                  color: theme.colorScheme.primary,
                 ),
               );
-              final signInHeadingBlock = _Explains(child: signInHeading);
               final form = <Widget>[
                 wordmark,
-                const SizedBox(height: 4),
-                signInHeadingBlock,
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 if (_error != null) ...[
                   Container(
                     width: double.infinity,
@@ -1664,8 +1690,46 @@ class BCLoginController extends State<BCLogin> with ErrorHandler<BCLogin> {
                     ],
                   ),
                 ],
+                if (_homeserverController.text.trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    key: ValueKey(
+                      homeserverIsHttps
+                          ? 'login_connection_note'
+                          : 'login_connection_warning',
+                    ),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        homeserverIsHttps
+                            ? Icons.lock_outline
+                            : Icons.warning_amber_rounded,
+                        size: 18,
+                        color: homeserverIsHttps
+                            ? theme.colorScheme.onSurfaceVariant
+                            : theme.colorScheme.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          homeserverIsHttps
+                              ? L10n.of(context).loginEncryptedConnectionDefault
+                              : L10n.of(context).loginConnectionHttpsOnly,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: homeserverIsHttps
+                                ? theme.colorScheme.onSurfaceVariant
+                                : theme.colorScheme.error,
+                            fontWeight: homeserverIsHttps
+                                ? null
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 4),
-const SizedBox(height: 12),
+                const SizedBox(height: 12),
                 KeyedSubtree(
                   key: _userFieldKey,
                   child: TextField(
@@ -1697,33 +1761,33 @@ const SizedBox(height: 12),
                           _passwordController.text = text;
                         }),
                         child: KeyedSubtree(
-                            key: _passwordFieldKey,
-                            child: TextField(
-                              key: const ValueKey('login_password_field'),
-                              controller: _passwordController,
-                              focusNode: _passwordFocusNode,
-                              enabled: !_loading,
-                              decoration: InputDecoration(
-                                labelText: L10n.of(context).password,
-                                hintText: L10n.of(context).loginPasswordFieldHint,
-                                border: const OutlineInputBorder(),
-                                constraints: const BoxConstraints(minHeight: 48),
-                                contentPadding: const EdgeInsets.only(
-                                  left: 12,
-                                  right: 52,
-                                  top: 16,
-                                  bottom: 16,
-                                ),
+                          key: _passwordFieldKey,
+                          child: TextField(
+                            key: const ValueKey('login_password_field'),
+                            controller: _passwordController,
+                            focusNode: _passwordFocusNode,
+                            enabled: !_loading,
+                            decoration: InputDecoration(
+                              labelText: L10n.of(context).password,
+                              hintText: L10n.of(context).loginPasswordFieldHint,
+                              border: const OutlineInputBorder(),
+                              constraints: const BoxConstraints(minHeight: 48),
+                              contentPadding: const EdgeInsets.only(
+                                left: 12,
+                                right: 52,
+                                top: 16,
+                                bottom: 16,
                               ),
-                              obscureText: _obscurePassword,
-                              textInputAction: TextInputAction.done,
-                              autofillHints: const [AutofillHints.password],
-                              onChanged: (_) => setState(() {}),
-                              onSubmitted: (_) {
-                                if (!_loading) _submit();
-                              },
                             ),
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.password],
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) {
+                              if (!_loading) _submit();
+                            },
                           ),
+                        ),
                       ),
                       Positioned(
                         right: 4,
@@ -1758,28 +1822,71 @@ const SizedBox(height: 12),
                   ),
                 ),
                 const SizedBox(height: 24),
-                Tooltip(
-                  message: L10n.of(context).loginSignInAccountTooltip,
-                  child: SizedBox(
-                    key: _signInButtonKey,
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton.icon(
-                        key: const ValueKey('login_sign_in_button'),
-                        focusNode: _signInFocusNode,
-                        style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
-                      onPressed: (_loading || (!(_registering && _phoneSignup) && _userController.text.trim().isEmpty) || _passwordController.text.isEmpty) ? null : _submit,
-                      icon: _loading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.login),
-                      label: Text(
-                        _registering
-                            ? L10n.of(context).loginCreateAccountButton
-                            : L10n.of(context).signIn,
+                _Pinned(
+                  child: Tooltip(
+                    message: L10n.of(context).loginSignInAccountTooltip,
+                    // START_LOGIN_SIGN_IN_FOCUS_RING
+                    // purpose: A visible focus ring on the Sign in button: the
+                    //   same 2dp stroke of the theme's primary color that a
+                    //   focused text field's OutlineInputBorder shows, so
+                    //   keyboard navigation marks the button as clearly as it
+                    //   marks the fields above it.
+                    // intent: A FilledButton only dims its overlay on focus,
+                    //   which reads as a press, not as focus. The ring's border
+                    //   width is constant and only the color switches between
+                    //   transparent and primary, so gaining or losing focus
+                    //   never shifts the layout; the ring follows the button's
+                    //   own pill silhouette (a stadium of the ring box) at a
+                    //   constant offset. AnimatedBuilder's child is built once,
+                    //   so the button subtree is not rebuilt on focus changes.
+                    // END_LOGIN_SIGN_IN_FOCUS_RING
+                    child: AnimatedBuilder(
+                      animation: _signInFocusNode,
+                      builder: (context, child) => DecoratedBox(
+                        key: const ValueKey('login_sign_in_focus_ring'),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: _signInFocusNode.hasFocus
+                                ? theme.colorScheme.primary
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                        child: child,
+                      ),
+                      child: SizedBox(
+                        key: _signInButtonKey,
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton.icon(
+                          key: const ValueKey('login_sign_in_button'),
+                          focusNode: _signInFocusNode,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(64, 48),
+                          ),
+                          onPressed:
+                              (_loading ||
+                                  (!(_registering && _phoneSignup) &&
+                                      _userController.text.trim().isEmpty) ||
+                                  _passwordController.text.isEmpty)
+                              ? null
+                              : _submit,
+                          icon: _loading
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.login),
+                          label: Text(
+                            _registering
+                                ? L10n.of(context).loginCreateAccountButton
+                                : L10n.of(context).signIn,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1828,25 +1935,9 @@ const SizedBox(height: 12),
                   ),
                 ),
                 const SizedBox(height: 4),
-                _Explains(
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        homeserverIsHttps
-                            ? L10n.of(context).loginEncryptedConnectionDefault
-                            : L10n.of(context).loginConnectionHttpsOnly,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
                 const SizedBox(height: 8),
                 Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: Alignment.center,
                   child: Tooltip(
                     message: L10n.of(context).loginPasswordResetHelpTooltip,
                     child: ConstrainedBox(
@@ -1856,7 +1947,10 @@ const SizedBox(height: 12),
                         // a11y-fix: 48dp minimum tap target, as above.
                         style: TextButton.styleFrom(
                           minimumSize: const Size(64, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 0,
+                          ),
                         ),
                         child: Text(
                           L10n.of(context).loginForgotPasswordTitle,
@@ -1868,26 +1962,33 @@ const SizedBox(height: 12),
                     ),
                   ),
                 ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Semantics(
-                    button: true,
-                    label: _registering
-                        ? L10n.of(context).loginAlreadyHaveAccount
-                        : L10n.of(context).loginNoAccountRegister,
-                    excludeSemantics: true,
-                    onTap: () => setState(() => _registering = !_registering),
-                    child: TextButton(
-                      onPressed: () => setState(() => _registering = !_registering),
-                      // a11y-fix: 48dp minimum tap target, as above.
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(64, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                      ),
-                      child: Text(
-                        _registering
-                            ? L10n.of(context).loginAlreadyHaveAccount
-                            : L10n.of(context).loginNoAccountRegister,
+                Align(
+                  alignment: Alignment.center,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Semantics(
+                      button: true,
+                      label: _registering
+                          ? L10n.of(context).loginAlreadyHaveAccount
+                          : L10n.of(context).loginNoAccountRegister,
+                      excludeSemantics: true,
+                      onTap: () => setState(() => _registering = !_registering),
+                      child: TextButton(
+                        onPressed: () =>
+                            setState(() => _registering = !_registering),
+                        // a11y-fix: 48dp minimum tap target, as above.
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(64, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 0,
+                          ),
+                        ),
+                        child: Text(
+                          _registering
+                              ? L10n.of(context).loginAlreadyHaveAccount
+                              : L10n.of(context).loginNoAccountRegister,
+                        ),
                       ),
                     ),
                   ),
@@ -2083,7 +2184,10 @@ const SizedBox(height: 12),
                             ),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(64, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 0,
+                        ),
                       ),
                       icon: Icon(
                         _showAdvancedSignIn
@@ -2176,16 +2280,16 @@ const SizedBox(height: 12),
                   // session") instead of entering credentials again.
                   Tooltip(
                     message: L10n.of(context).loginRestoreSessionTooltip,
-                  child: TextButton.icon(
-                    onPressed: _loading ? null : _showImportSessionDialog,
-                    icon: const Icon(Icons.upload_file_outlined, size: 18),
-                    label: Text(L10n.of(context).loginImportSessionFile),
-                    // a11y-fix: 48dp minimum tap target, as above — without
-                    // it the button renders at TextButton's 64x40 default.
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(64, 48),
+                    child: TextButton.icon(
+                      onPressed: _loading ? null : _showImportSessionDialog,
+                      icon: const Icon(Icons.upload_file_outlined, size: 18),
+                      label: Text(L10n.of(context).loginImportSessionFile),
+                      // a11y-fix: 48dp minimum tap target, as above — without
+                      // it the button renders at TextButton's 64x40 default.
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(64, 48),
+                      ),
                     ),
-                  ),
                   ),
                 ],
               ];
@@ -2195,24 +2299,50 @@ const SizedBox(height: 12),
               // in the single column; a desktop window wider than 1000 keeps
               // the two columns it had.
               final singleColumn = constraints.maxWidth < 1000;
+              // Pinned only on a portrait body (a phone): there the keyboard
+              // leaves a body too short for the form and the button must not
+              // scroll away. A landscape body keeps the button in the scroll.
+              final pinButton =
+                  constraints.maxWidth < constraints.maxHeight ||
+                  constraints.maxWidth < 500;
               final shortBody = constraints.maxHeight < 500;
               if (singleColumn) {
                 // One centered column of at most 400px, phone and tablet alike.
                 // Tall body: the whole form scrolls as one.
                 if (!shortBody) {
+                  final pinned = pinButton
+                      ? form.whereType<_Pinned>().toList()
+                      : <_Pinned>[];
                   return Center(
-                    child: SingleChildScrollView(
-                      // 16, not 24: at the tablet's 853x533 body the extra 8px
-                      // are the difference between the password field on the
-                      // first screenful and 2.7px under it, which the short
-                      // viewport lock forbids.
-                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 400),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: form,
-                        ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 448),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: SingleChildScrollView(
+                              // 16, not 24: at the tablet's 853x533 body the
+                              // extra 8px are the difference between the
+                              // password field on the first screenful and
+                              // 2.7px under it, which the short viewport lock
+                              // forbids.
+                              padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final block in form)
+                                    if (!pinButton || block is! _Pinned) block,
+                                ],
+                              ),
+                            ),
+                          ),
+                          // Fixed under the scroll, above the keyboard.
+                          for (final p in pinned)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                              child: p,
+                            ),
+                        ],
                       ),
                     ),
                   );
@@ -2241,12 +2371,31 @@ const SizedBox(height: 12),
                     : block is SizedBox && block.height == 4
                     ? const SizedBox(height: 2)
                     : block;
+                // The connection note under the server address (two or three
+                // lines at a large font) goes after the credential fields on
+                // this short body: with the keyboard up it pushed the password
+                // field below the fold, and out of the accessibility tree, so
+                // a reader of the tree saw two fields instead of three. It is
+                // still in the scroll, under the password.
+                bool isConnectionNote(Widget block) =>
+                    block.key == const ValueKey('login_connection_note') ||
+                    block.key == const ValueKey('login_connection_warning');
                 final rest = <Widget>[
                   for (final block in form)
                     if (!identical(block, wordmark) &&
-                        !identical(block, signInHeadingBlock))
+                        !isConnectionNote(block) &&
+                        (!pinButton || block is! _Pinned))
                       compactGap(block),
                 ].skipWhile((block) => block is SizedBox).toList();
+                final notes = form.where(isConnectionNote).toList();
+                if (notes.isNotEmpty) {
+                  rest
+                    ..add(const SizedBox(height: 8))
+                    ..addAll(notes);
+                }
+                final pinnedShort = pinButton
+                    ? form.whereType<_Pinned>().toList()
+                    : <_Pinned>[];
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Center(
@@ -2257,7 +2406,6 @@ const SizedBox(height: 12),
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           wordmark,
-                          signInHeading,
                           Flexible(
                             child: SingleChildScrollView(
                               padding: const EdgeInsets.only(bottom: 24),
@@ -2268,6 +2416,12 @@ const SizedBox(height: 12),
                               ),
                             ),
                           ),
+                          // Fixed under the scroll, above the keyboard.
+                          for (final p in pinnedShort)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: p,
+                            ),
                         ],
                       ),
                     ),
@@ -2290,9 +2444,7 @@ const SizedBox(height: 12),
               // columns, out of any scroll view, and each column scrolls alone.
               final explanations = <Widget>[
                 for (final block in form)
-                  if (block is _Explains &&
-                      !identical(block.child, signInHeading))
-                    block.child,
+                  if (block is _Explains) block.child,
               ];
               final fields = <Widget>[
                 for (final block in form)
@@ -2395,6 +2547,18 @@ const SizedBox(height: 12),
 /// into an explanation column beside the fields and everything else stays with
 /// the fields. Below that width threshold the marker renders its child, so a
 /// phone keeps exactly the layout it had.
+class _Pinned extends StatelessWidget {
+  const _Pinned({required this.child});
+
+  /// The sign-in button. On a narrow body it is lifted out of the scrolling
+  /// form and fixed at the bottom, above the keyboard, so no row added to the
+  /// form can push it out of view or out of the accessibility tree.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
 class _Explains extends StatelessWidget {
   const _Explains({required this.child});
 

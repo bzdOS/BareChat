@@ -4,19 +4,25 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Builds the Android release artefacts: an app bundle and per-ABI split APKs,
+# Builds the Android release artefacts: per-ABI split APKs (and, with
+# --with-aab, an app bundle for the final release),
 # checks them against Google Play's 16 KB page-size rule, and delivers them to
 # the artifact store as android-release-latest (plus the explicitly named
 # candidate android-<sha>-release).
 #
 # Steps, in order:
-#   guard -> flutter build appbundle --release -> guard ->
-#   flutter build apk --release --split-per-abi -> check_16kb_alignment.py ->
-#   delivery with BASE.txt
+#   pub get -> guard -> [--with-aab: flutter build appbundle --release ->
+#   guard] -> flutter build apk --release --split-per-abi ->
+#   check_16kb_alignment.py -> delivery with BASE.txt
 #
 # The guard is the webcrypto hook-cache repair described in
-# build-android-capture-apk.sh; it runs again between the two builds because
-# the first build can leave staging in the state it repairs.
+# build-android-capture-apk.sh; with --with-aab it runs again between the two
+# builds because the first build can leave staging in the state it repairs.
+# Without the flag only the split APKs are built (one flutter build).
+#
+# Each stage appends a line to the build journal (.buildlogs/android-stages.log,
+# or BARECHAT_STAGE_LOG): stage=<name> started_at=<UTC> duration_s=<N>.
+# scripts/android_incremental_check.sh turns three builds into a table.
 #
 # check_16kb_alignment.py exits 0 both for "all aligned" and for "SKIPPED,
 # nothing measured". Only the first is a pass, so a SKIPPED verdict stops this
@@ -27,9 +33,10 @@
 # which. The key material itself is never read or printed here.
 #
 # Usage:
-#   scripts/build-android-release.sh
+#   scripts/build-android-release.sh [--with-aab]
 #
-# Environment: as build-android-capture-apk.sh (FLUTTER_ROOT, ANDROID_HOME,
+# Environment: BARECHAT_ANDROID_TARGET_PLATFORMS (flutter --target-platform list,
+# default android-arm,android-arm64,android-x64), and as build-android-capture-apk.sh (FLUTTER_ROOT, ANDROID_HOME,
 # BARECHAT_BUNDLE_STORE, BARECHAT_CANDIDATE_SHA, BARECHAT_BUNDLE_REMOTE,
 # BARECHAT_MIN_FREE_GB, BARECHAT_ALLOW_WORKTREE_BUILD, BARECHAT_BUILD_ID).
 
@@ -40,6 +47,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 # shellcheck source=lib/android_build_common.sh
 . "$repo_root/scripts/lib/android_build_common.sh"
+
+with_aab=0
+for arg in "$@"; do
+  case "$arg" in
+    --with-aab) with_aab=1 ;;
+    *) log "unknown argument: $arg (only --with-aab is accepted)"; exit 2 ;;
+  esac
+done
 
 refuse_task_worktree
 check_free_space
@@ -52,37 +67,82 @@ export PUB_CACHE="${PUB_CACHE:-${HOME}/.pub-cache}"
 : "${BARECHAT_BUILD_ID:=$(git rev-parse --short HEAD)}"
 export BARECHAT_BUILD_ID
 
-flutter pub get >/dev/null
-prune_build_targets
+stage_run pub_get flutter pub get >/dev/null
+prepare_core() {
+  prune_build_targets
+  repaired="$(guard_hook_install_dirs)"
+  log "guard: ${repaired:-0} stale target(s) invalidated before ${1:-the build}"
+}
+stage_run core_prepare prepare_core
 
-repaired="$(guard_hook_install_dirs)"
-log "guard: ${repaired:-0} stale target(s) invalidated before the bundle"
-cmd_bundle="flutter build appbundle --release --dart-define=BARECHAT_BUILD_ID=$BARECHAT_BUILD_ID"
-log "building: $cmd_bundle"
-heavy $cmd_bundle
-
-repaired="$(guard_hook_install_dirs)"
-log "guard: ${repaired:-0} stale target(s) invalidated before the split APKs"
-cmd_apk="flutter build apk --release --split-per-abi --dart-define=BARECHAT_BUILD_ID=$BARECHAT_BUILD_ID"
+cmd_bundle="not built (pass --with-aab for the app bundle)"
+if [ "$with_aab" = 1 ]; then
+  cmd_bundle="flutter build appbundle --release --dart-define=BARECHAT_BUILD_ID=$BARECHAT_BUILD_ID"
+  log "building: $cmd_bundle"
+  stage_run appbundle heavy $cmd_bundle
+  stage_run core_prepare prepare_core "the split APKs"
+fi
+# The ABIs built: all three unless BARECHAT_ANDROID_TARGET_PLATFORMS narrows them
+# (the master autobuild builds only the stand's android-x64; release and tag
+# builds leave it unset and get all three).
+target_platforms="${BARECHAT_ANDROID_TARGET_PLATFORMS:-android-arm,android-arm64,android-x64}"
+case "$target_platforms" in
+  *[!a-z0-9,-]*|"") log "bad BARECHAT_ANDROID_TARGET_PLATFORMS: $target_platforms"; exit 2 ;;
+esac
+cmd_apk="flutter build apk --release --split-per-abi --target-platform $target_platforms --dart-define=BARECHAT_BUILD_ID=$BARECHAT_BUILD_ID"
+# The APKs this build produces, by the names flutter gives them. Everything in
+# flutter-apk/ that is a release APK is removed first: an APK left by an earlier
+# build (typically an ABI this build does not make) is not output of this build,
+# and the 16 KB check would otherwise judge it, find it older than pubspec.lock
+# (which flutter rewrites at build start) and answer SKIPPED.
+produced_apks=()
+IFS=, read -r -a platform_list <<< "$target_platforms"
+for platform in "${platform_list[@]}"; do
+  case "$platform" in
+    android-arm) produced_apks+=(build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk) ;;
+    android-arm64) produced_apks+=(build/app/outputs/flutter-apk/app-arm64-v8a-release.apk) ;;
+    android-x64) produced_apks+=(build/app/outputs/flutter-apk/app-x86_64-release.apk) ;;
+    android-x86) produced_apks+=(build/app/outputs/flutter-apk/app-x86-release.apk) ;;
+    *) log "unknown target platform in BARECHAT_ANDROID_TARGET_PLATFORMS: $platform"; exit 2 ;;
+  esac
+done
+remove_old_release_apks() {
+  local f
+  shopt -s nullglob
+  for f in build/app/outputs/flutter-apk/*-release.apk; do
+    log "removing release APK left by an earlier build: $f"
+    rm -f "${f:?}"
+  done
+  shopt -u nullglob
+}
+remove_old_release_apks
 log "building: $cmd_apk"
-heavy $cmd_apk
+stage_run apk_split_per_abi heavy $cmd_apk
 prune_duplicate_apks
 
-log "checking 16 KB alignment"
-check_out="$(mktemp)"
-if ! python3 scripts/check_16kb_alignment.py >"$check_out" 2>&1; then
+check_16kb() {
+  log "checking 16 KB alignment"
+  check_out="$(mktemp)"
+  # Judge exactly what this build produced, never whatever else is in build/.
+  check_files=("${produced_apks[@]}")
+  if [ "$with_aab" = 1 ]; then
+    check_files+=(build/app/outputs/bundle/release/app-release.aab)
+  fi
+  if ! python3 scripts/check_16kb_alignment.py "${check_files[@]}" >"$check_out" 2>&1; then
+    cat "$check_out" >&2
+    rm -f "${check_out:?}"
+    log "16 KB alignment check FAILED"
+    return 5
+  fi
   cat "$check_out" >&2
+  if grep -q 'SKIPPED' "$check_out"; then
+    rm -f "${check_out:?}"
+    log "16 KB alignment check SKIPPED: nothing was measured, which is not a pass"
+    return 5
+  fi
   rm -f "${check_out:?}"
-  log "16 KB alignment check FAILED"
-  exit 5
-fi
-cat "$check_out" >&2
-if grep -q 'SKIPPED' "$check_out"; then
-  rm -f "${check_out:?}"
-  log "16 KB alignment check SKIPPED: nothing was measured, which is not a pass"
-  exit 5
-fi
-rm -f "${check_out:?}"
+}
+stage_run check_16kb check_16kb || exit 5
 
 deliver_release() {
   local sha short stage f signing
@@ -100,6 +160,8 @@ deliver_release() {
   stage="$(mktemp -d)"
   shopt -s nullglob
   for f in build/app/outputs/bundle/release/*.aab build/app/outputs/flutter-apk/*-release.apk; do
+    # a bundle left from an earlier --with-aab run is not part of this build
+    case "$f" in *.aab) [ "$with_aab" = 1 ] || continue ;; esac
     cp "$f" "$stage/"
   done
   shopt -u nullglob
@@ -118,5 +180,5 @@ deliver_release() {
   deliver_to_store android-release-latest "android-${BARECHAT_CANDIDATE_SHA:-none}-release" "$stage"
   rm -rf "${stage:?}"
 }
-deliver_release
+stage_run deliver deliver_release
 log "release build done"

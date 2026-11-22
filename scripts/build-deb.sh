@@ -36,6 +36,68 @@ VERSION="$3"
 OUT_DEB="$4"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+# START_DEB_PKG_PRUNE
+# purpose: When the .deb is written into a per-build package directory
+#   <store>/<sha>-pkg, keep only that directory and the candidate revisions,
+#   and drop the older <sha>-pkg directories in the same store.
+# intent: A store otherwise grows one package directory per build forever; the
+#   revision just built is the one anything will use next, and a candidate named
+#   in PB_BUNDLES_CANDIDATES must survive a newer build.
+# context: <store>/<sha>-pkg is the layout the Linux recipe writes
+#   (BARECHAT_DEB_OUT). An output .deb anywhere else (CI, `build-deb.sh ...
+#   out.deb`) prunes nothing. Only plain directories shaped <8 hex>-pkg that
+#   hold at least one .deb are removed; everything else is named and left alone.
+#   PB_BUNDLES_CANDIDATES is the variable the bundles cleanup reads too, space
+#   or colon separated, sha8 or full sha.
+prune_pkg_store() {
+  local out_dir store base cands c name sha keep
+  out_dir="$(cd "$(dirname -- "$OUT_DEB")" 2>/dev/null && pwd -P)" || return 0
+  base="${out_dir##*/}"
+  case "$base" in
+    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-pkg) ;;
+    *) return 0 ;;
+  esac
+  store="${out_dir%/*}"
+  cands="${PB_BUNDLES_CANDIDATES:-}"
+  cands="${cands//:/ }"
+  for entry in "$store"/*-pkg; do
+    [ -e "$entry" ] || continue
+    name="${entry##*/}"
+    if [ "$name" = "$base" ]; then
+      printf 'pkg: keep %s (just built)\n' "$name"
+      continue
+    fi
+    sha="${name%-pkg}"
+    case "$sha" in
+      [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) ;;
+      *) continue ;;
+    esac
+    if [ ! -d "$entry" ] || [ -L "$entry" ]; then
+      printf 'pkg: keep %s (not a plain directory)\n' "$name"
+      continue
+    fi
+    keep=
+    for c in $cands; do
+      [ "${c:0:8}" = "$sha" ] && keep=candidate
+    done
+    if [ -n "$keep" ]; then
+      printf 'pkg: keep %s (candidate)\n' "$name"
+      continue
+    fi
+    if [ -z "$(find "$entry" -maxdepth 1 -type f -name '*.deb' -print -quit 2>/dev/null)" ]; then
+      printf 'pkg: keep %s (no .deb inside)\n' "$name"
+      continue
+    fi
+    if rm -rf -- "${store:?}/${name:?}" 2>/dev/null; then
+      printf 'pkg: removed %s\n' "$name"
+    else
+      printf 'pkg: keep %s (remove failed)\n' "$name"
+    fi
+  done
+  return 0
+}
+# END_DEB_PKG_PRUNE
+
 if [ ! -x "$BUNDLE_DIR/barechat" ]; then
   echo "error: $BUNDLE_DIR/barechat not found or not executable (run 'flutter build linux' first)" >&2
   exit 1
@@ -130,3 +192,4 @@ mkdir -p "$(dirname "$OUT_DEB")"
 dpkg-deb --build --root-owner-group "$PKGROOT" "$OUT_DEB"
 echo "Built $OUT_DEB"
 dpkg-deb --info "$OUT_DEB"
+prune_pkg_store

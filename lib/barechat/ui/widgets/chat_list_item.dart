@@ -2,6 +2,9 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// START_CHAT_LIST_ITEM
+/// purpose: One row of the chat list: avatar, name, status badges (one lock for encrypted rooms), last message and unread count.
+// END_CHAT_LIST_ITEM
 import 'package:barechat/barechat/app/app_state.dart';
 import 'package:barechat/barechat/barechat_backend.dart';
 import 'package:barechat/barechat/ui/utils.dart';
@@ -9,6 +12,7 @@ import 'package:barechat/barechat/domain/models.dart';
 import 'package:barechat/barechat/ui/widgets/bc_avatar.dart';
 import 'package:barechat/barechat/ui/widgets/bc_long_press.dart';
 import 'package:barechat/config/themes.dart';
+import 'package:barechat/barechat/ui/generated/keys.g.dart' show ChatlistIds;
 import 'package:barechat/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -572,21 +576,6 @@ class BCChatListItem extends StatelessWidget {
                                 ),
                               ),
                             ],
-                            if (room.isEncrypted) ...[
-                              const SizedBox(width: 6),
-                              // REQ-PLAT-025: same gap as the other
-                              // room.isEncrypted icon above — unlike every
-                              // other status icon in this row, it had no
-                              // Tooltip for VoiceOver to announce.
-                              Tooltip(
-                                message: l10n.encrypted,
-                                child: Icon(
-                                  Icons.lock_outline,
-                                  size: 13,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
                             if (mention) ...[
                               const SizedBox(width: 6),
                               Tooltip(
@@ -720,7 +709,9 @@ class BCChatListItem extends StatelessWidget {
                                   ),
                                 ),
                               Flexible(
-                                child: Text(
+                                child: Semantics(
+                                  identifier: ChatlistIds.roomPreview,
+                                  child: Text(
                                   previewText,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -728,6 +719,7 @@ class BCChatListItem extends StatelessWidget {
                                     fontSize: 14,
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
+                                ),
                                 ),
                               ),
                               if (effectiveNotificationCount > 0) ...[

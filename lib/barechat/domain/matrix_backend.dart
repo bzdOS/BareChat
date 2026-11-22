@@ -178,6 +178,14 @@ class BCStoreState {
       'BCStoreState(exists: $exists, encrypted: $encrypted, needsMigration: $needsMigration)';
 }
 
+/// REQ-AUTH-013 (hard logout, no requirement of its own): implemented by a backend that can tell the server ended the
+/// session for good (M_UNKNOWN_TOKEN, soft_logout=false, after the SDK's own
+/// refresh failed or did not apply). Separate from [MatrixBackend] so existing
+/// implementers need no change; [SyncUseCase] checks for it with an `is` test.
+abstract interface class SessionEndedSource {
+  bool get sessionEnded;
+}
+
 abstract class MatrixBackend {
   /// [storeKey]: base64 of 32 random bytes encrypting this store at rest (see
   /// StoreKeyService), or null for an unencrypted store. Check [storeState]

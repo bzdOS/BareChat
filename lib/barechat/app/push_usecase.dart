@@ -47,6 +47,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unifiedpush/unifiedpush.dart';
 
+/// REQ-PUSH-015: SharedPreferences key of the persisted
+/// "the OS notification-permission request has already been made on this
+/// install" flag — the gate that keeps a cold start from re-asking
+/// (the dialog was measured once per cold start on the Android test device before
+/// this gate existed; a cold start is a fresh [PushUseCase] instance, so
+/// the answer has to come from here).
+const String kPushPermissionAskedKey = 'push_permission_requested';
+
 /// Darwin (iOS/macOS) notification category id for quick actions (Reply /
 /// Mark as read, #228/#250/#294). Must match the `categoryIdentifier` used
 /// on the room notifications shown by SyncUseCase's poll loop.
@@ -73,6 +81,12 @@ class PushUseCase {
   final BareChatBackend _backend;
   final _notifPlugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
+
+  /// REQ-PUSH-015: how many times this instance issued the
+  /// notification-permission ask. The persisted [kPushPermissionAskedKey]
+  /// is what a cold start reads; this counter is the per-process
+  /// observation behind the ask-once gate in [init].
+  int _permissionAskCount = 0;
 
   /// Registered once for iOS/macOS so the "Reply"/"Mark as read" actions
   /// show up under notifications tagged with [kMessageNotificationCategoryId].
@@ -174,11 +188,7 @@ class PushUseCase {
       // everywhere else; the plugin's own doc comment confirms
       // `requestNotificationsPermission()` itself is a no-op on pre-13
       // Android too, so this is always safe to call unconditionally.
-      await _notifPlugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
+      await ensurePermissionAsked();
     } catch (e) {
       debugPrint('PushUseCase: notifications unavailable: $e');
     }
@@ -222,6 +232,67 @@ class PushUseCase {
     }
     _initialized = true;
   }
+
+  /// purpose: Issue the OS notification-permission ask once per install
+  /// (REQ-PUSH-015) when the persisted install flag
+  /// [kPushPermissionAskedKey] has not been set yet: mark the flag made and
+  /// issue the ask through the local notifications plugin; an install that
+  /// already asked (granted or denied) is left untouched, so a cold start
+  /// never re-asks.
+  /// Public + [visibleForTesting] so a test can drive the gate on a Linux
+  /// test host where the Android platform-specific implementation is not
+  /// reachable.
+  @visibleForTesting
+  Future<void> ensurePermissionAsked() async {
+    if (await permissionAsked()) return;
+    _permissionAskCount += 1;
+    await markPermissionAsked();
+    try {
+      await _notifPlugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission();
+    } catch (e) {
+      debugPrint('PushUseCase: notifications unavailable: $e');
+    }
+  }
+
+  /// purpose: Whether the OS notification-permission request has already
+  /// been made on this install (REQ-PUSH-015). Read through
+  /// [SharedPreferences] so a cold start — a fresh [PushUseCase] instance,
+  /// the state the permission dialog was measured in — sees the
+  /// install-wide flag instead of re-asking.
+  /// Public + [visibleForTesting] so a test can drive the cold-start gate
+  /// from a known flag state (on this Linux test host the Android
+  /// platform-specific implementation is not reachable, so the persisted
+  /// flag is the only observable of the ask).
+  @visibleForTesting
+  Future<bool> permissionAsked() async =>
+      (await SharedPreferences.getInstance()).getBool(kPushPermissionAskedKey) ??
+      false;
+
+  /// purpose: Mark the OS notification-permission request as made on this
+  /// install (REQ-PUSH-015) — granted or denied; a denial is
+  /// remembered the same way, the user keeps a path to re-enable the
+  /// permission from the app settings.
+  /// Public + [visibleForTesting] so a test can drive the cold-start gate
+  /// (the ask itself is issued by [init] via the local notifications plugin,
+  /// which the Linux test host cannot run).
+  @visibleForTesting
+  Future<void> markPermissionAsked() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(kPushPermissionAskedKey, true);
+  }
+
+  /// purpose: How many times this instance issued the notification-permission
+  /// ask (REQ-PUSH-015). The persisted [kPushPermissionAskedKey]
+  /// is what a cold start reads; this counter is the per-process observation
+  /// behind the ask-once gate in [init].
+  /// Public + [visibleForTesting] so a test can assert the gate really
+  /// skipped an install that had already asked.
+  @visibleForTesting
+  int get permissionAskCount => _permissionAskCount;
 
   /// purpose: Finish UnifiedPush registration so push actually gets
   /// delivered. The package's own doc-comment on [UnifiedPush.register] says

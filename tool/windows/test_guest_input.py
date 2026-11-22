@@ -220,8 +220,9 @@ class _FakeGuest:
     """A transport double: records the PowerShell it is given; files exist
     until a Remove-Item script runs (unless `stuck`)."""
 
-    def __init__(self, start_rc=0, stuck=False):
+    def __init__(self, start_rc=0, stuck=False, report=None, write_fails=False):
         self.start_rc, self.stuck = start_rc, stuck
+        self.report, self.write_fails = report, write_fails
         self.present = True
         self.removals = 0
 
@@ -235,14 +236,23 @@ class _FakeGuest:
         return self.start_rc, "start failed"
 
     def guest_read(self, path):
+        if self.report is not None:
+            return self.report
         raise I.G.GuestError("no report")
 
+    def guest_write(self, path, blob):
+        self.present = True
+        if self.write_fails:
+            raise I.G.GuestError("write broke half way")
 
-def _drive(monkeypatch, fake):
+
+def _drive(monkeypatch, fake, blob=None):
     monkeypatch.setattr(I.G, "guest_ps", fake.guest_ps)
     monkeypatch.setattr(I.G, "guest_read", fake.guest_read)
+    monkeypatch.setattr(I.G, "guest_write", fake.guest_write)
     monkeypatch.setattr(I.time, "sleep", lambda s: None)
-    return I.session_report("start", "C:\\g\\input1", "C:\\g\\input1.ps1")
+    return I.session_report("start", "C:\\g\\input1", "C:\\g\\input1.ps1",
+                            blob=blob)
 
 
 def test_failed_step_still_deletes_and_verifies_the_guest_script(monkeypatch):
@@ -257,3 +267,55 @@ def test_a_file_that_stays_is_named_without_its_content(monkeypatch):
     with pytest.raises(I.G.GuestError) as err:
         _drive(monkeypatch, fake)
     assert str(err.value) == "cleanup C:\\g\\input1.ps1"
+
+
+def test_success_leaves_no_guest_files(monkeypatch):
+    fake = _FakeGuest(report=b"session=1\nEND\n")
+    assert "END" in _drive(monkeypatch, fake, blob=b"x")
+    assert fake.removals == 1 and not fake.present
+
+
+def test_report_timeout_leaves_no_guest_files(monkeypatch):
+    fake = _FakeGuest(start_rc=0)
+    clock = iter(range(0, 10000, 50))
+    monkeypatch.setattr(I.time, "time", lambda: next(clock))
+    assert _drive(monkeypatch, fake, blob=b"x") == ""
+    assert fake.removals == 1 and not fake.present
+
+
+def test_failed_script_write_leaves_no_guest_files(monkeypatch):
+    fake = _FakeGuest(write_fails=True)
+    with pytest.raises(I.G.GuestError, match="write broke"):
+        _drive(monkeypatch, fake, blob=b"x")
+    assert fake.removals == 1 and not fake.present
+
+
+def test_host_exception_leaves_no_guest_files(monkeypatch):
+    fake = _FakeGuest()
+    fake.guest_read = lambda p: (_ for _ in ()).throw(KeyboardInterrupt())
+    with pytest.raises(KeyboardInterrupt):
+        _drive(monkeypatch, fake, blob=b"x")
+    assert fake.removals == 1 and not fake.present
+
+
+def test_cleanup_script_ends_the_task_and_retries():
+    seen = []
+    I.G.guest_ps, orig = (lambda s, timeout=0: (seen.append(s) or (0, "CHECKED"))), I.G.guest_ps
+    try:
+        assert I.scrub_guest("C:\\g\\o", "C:\\g\\o.ps1") == ""
+    finally:
+        I.G.guest_ps = orig
+    assert "schtasks /End" in seen[0] and "foreach ($t in 1..5)" in seen[0]
+
+
+def test_ru_comes_from_session1_explorer_owner():
+    import guest_launch as L
+    for start in (I.START, L.START):
+        s = (start.replace("@SESSION1RU@", I.G.SESSION1_RU)
+             .replace("@SCHHELPER@", I.G.SCHTASKS_HELPER))
+        assert "-Name explorer -IncludeUserName" in s
+        assert "$_.SessionId -eq 1" in s
+        assert "/RU $ru /IT" in s and "@RUNAS@" not in s
+        assert "if (-not $ru)" in s and "exit 7" in s
+        assert s.index("exit 7") < s.index("Invoke-Sch /Create")
+    assert I.G.NO_SESSION1_USER == "no interactive user in session 1"

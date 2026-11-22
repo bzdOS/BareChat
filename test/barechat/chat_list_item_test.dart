@@ -164,19 +164,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // BCChatListItem renders two lock_outline icons for an encrypted room
-    // (one in each of two status-icon groupings in the row) — every one of
-    // them must carry the "Encrypted" tooltip, not just be a bare icon.
+    // UX 242: one lock icon per row; it must carry the "Encrypted" tooltip
+    // (the readable label for screen readers), not be a bare icon.
     final lockIcons = find.byIcon(Icons.lock_outline);
-    expect(lockIcons, findsNWidgets(2));
-    for (var i = 0; i < 2; i++) {
-      expect(
-        find.ancestor(of: lockIcons.at(i), matching: find.byType(Tooltip)),
-        findsOneWidget,
-        reason: 'lock icon #$i should be wrapped in a Tooltip',
-      );
-    }
-    expect(find.byTooltip('Encrypted'), findsNWidgets(2));
+    expect(lockIcons, findsOneWidget);
+    expect(
+      find.ancestor(of: lockIcons, matching: find.byType(Tooltip)),
+      findsOneWidget,
+      reason: 'the lock icon should be wrapped in a Tooltip',
+    );
+    expect(find.byTooltip('Encrypted'), findsOneWidget);
   });
 
   // covers: REQ-PLAT-025

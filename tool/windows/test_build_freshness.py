@@ -175,3 +175,136 @@ def test_stale_witness_failure_names_mtime_and_start():
             "SHA|ab\nDLL|1\nMARK|1\n")
     ok, why, _ = GB.parse_verify(text, start, "abc")
     assert not ok and "2026-11-16T08:00:00" in why and "2026-11-16T09:00:00" in why
+
+
+# --- incremental build: reuse is allowed only with the revision inside app.so
+
+def test_reuse_accepts_untouched_bundle_of_this_revision():
+    ok, why, sha = B.parse_verify(_report(exe=OLD, so=OLD), START, "abc",
+                                  allow_reuse=True)
+    assert ok and "reused" in why and sha == "ab12"
+
+
+def test_reuse_rejects_untouched_bundle_of_another_revision():
+    ok, why, _ = B.parse_verify(_report(exe=OLD, so=OLD, mark="0"), START, "abc",
+                                allow_reuse=True)
+    assert not ok and "not this revision" in why
+
+
+def test_reuse_still_needs_an_exe_and_the_core_dll():
+    assert not B.parse_verify(_report(exe=None, so=OLD), START, "abc", True)[0]
+    assert not B.parse_verify(_report(exe=OLD, so=OLD, dll="0"), START, "abc", True)[0]
+
+
+def test_strict_mode_unchanged_untouched_bundle_still_fails():
+    assert not B.parse_verify(_report(exe=OLD, so=OLD), START, "abc")[0]
+
+
+def test_package_output_parsed_and_garbage_rejected():
+    out = ("Archive: C:\\bc-gb\\barechat-windows-x64-1.0.1.zip\nSize: 5 bytes, 3 entries\n"
+           "SHA256: " + "a" * 64 + "\n")
+    assert B.parse_package(out) == ("C:/bc-gb/barechat-windows-x64-1.0.1.zip", "a" * 64)
+    assert B.parse_package("Archive: x\nSHA256: nothex\n") is None
+    assert B.parse_package("") is None
+
+
+def test_stage_line_has_started_at_and_seconds():
+    t = datetime(2026, 11, 17, 5, 0, 1, tzinfo=timezone.utc)
+    assert B.stage_line("build", t, 12.34) == "stage build started_at=2026-11-17T05:00:01Z seconds=12.3"
+
+
+def test_package_script_targets_release_dir_and_outdir():
+    s = B.package_script("C:\\bc-gb")
+    assert "package.ps1" in s and "-ReleaseDir" in s and "-OutDir" in s
+
+
+def test_build_ps1_has_allow_up_to_date_and_guest_build_passes_it():
+    here = os.path.dirname(os.path.abspath(__file__))
+    assert "[switch]$AllowUpToDate" in open(os.path.join(here, "build.ps1"), encoding="utf-8").read()
+    assert "-AllowUpToDate" in open(B.__file__).read()
+
+
+# --- host delivery: one latest directory, replaced by the next run
+
+def test_two_publishes_leave_one_build_with_second_origin(tmp_path):
+    dest = str(tmp_path / "windows-release-latest")
+    t1 = datetime(2026, 11, 17, 5, 0, 0, tzinfo=timezone.utc)
+    t2 = datetime(2026, 11, 17, 6, 0, 0, tzinfo=timezone.utc)
+    B.publish_latest(dest, b"first", "b-1.0.1.zip", "aaaaaaaaaaaa", t1)
+    B.publish_latest(dest, b"second!", "b-1.0.2.zip", "bbbbbbbbbbbb", t2)
+    assert sorted(os.listdir(dest)) == ["ORIGIN.txt", "b-1.0.2.zip"]
+    import hashlib
+    o = open(os.path.join(dest, "ORIGIN.txt")).read()
+    assert "sha=bbbbbbbbbbbb" in o and "2026-11-17T06:00:00Z" in o
+    assert hashlib.sha256(b"second!").hexdigest() in o and "aaaa" not in o
+    assert sorted(os.listdir(tmp_path)) == ["windows-release-latest"]
+
+
+def test_publish_replaces_a_symlink_without_touching_its_target(tmp_path):
+    old = tmp_path / "windows-eb956ffa-release"
+    old.mkdir()
+    (old / "keep.zip").write_bytes(b"x")
+    dest = tmp_path / "windows-release-latest"
+    dest.symlink_to(old.name)
+    t = datetime(2026, 11, 17, 5, 0, 0, tzinfo=timezone.utc)
+    B.publish_latest(str(dest), b"new", "n.zip", "cccccccccccc", t)
+    assert not dest.is_symlink() and sorted(os.listdir(dest)) == ["ORIGIN.txt", "n.zip"]
+    assert os.listdir(old) == ["keep.zip"]
+
+
+def test_store_and_webrtc_defaults_do_not_depend_on_a_build_directory():
+    assert B.DEFAULT_GUEST_STORE == "C:/bc-store"
+    assert B.DEFAULT_WEBRTC_ZIP == "C:/bc-store/libwebrtc-win-x64-release.zip"
+    assert "bc-gb" not in B.DEFAULT_WEBRTC_ZIP
+    src = open(B.__file__).read()
+    assert "default=DEFAULT_WEBRTC_ZIP" in src and "default=DEFAULT_GUEST_STORE" in src
+
+
+def test_default_publish_dir_from_a_worktree_is_in_the_canon(tmp_path):
+    import subprocess
+    canon = tmp_path / "canon"
+    wt = tmp_path / "throwaway-tree"
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run(g + ["init", "-q", str(canon)], check=True)
+    subprocess.run(g + ["-C", str(canon), "commit", "-q", "--allow-empty",
+                        "-m", "x"], check=True)
+    subprocess.run(g + ["-C", str(canon), "worktree", "add", "-q", "-b", "w",
+                        str(wt)], check=True)
+    want = os.path.join(os.path.realpath(canon), ".bundles",
+                        "windows-release-latest")
+    assert os.path.realpath(GB.default_publish_dir(str(wt))) == want
+    assert os.path.realpath(GB.default_publish_dir(str(canon))) == want
+
+
+def test_ps_asks_again_when_the_agent_is_only_busy(monkeypatch):
+    calls = []
+
+    def fake(script, timeout):
+        calls.append(1)
+        if len(calls) < 3:
+            raise GB.G.GuestError("virsh qemu-agent-command: error: Guest agent "
+                                  "is not responding: Guest agent not available for now")
+        return 0, "done"
+    monkeypatch.setattr(GB.G, "guest_ps", fake)
+    monkeypatch.setattr(GB.time, "sleep", lambda s: None)
+    assert GB.ps("x") == (0, "done") and len(calls) == 3
+
+
+def test_ps_does_not_hide_other_agent_errors(monkeypatch):
+    def fake(script, timeout):
+        raise GB.G.GuestError("something else")
+    monkeypatch.setattr(GB.G, "guest_ps", fake)
+    monkeypatch.setattr(GB.time, "sleep", lambda s: None)
+    with pytest.raises(GB.G.GuestError):
+        GB.ps("x")
+
+
+def test_inputs_unchanged_needs_both_pushes_empty():
+    core0 = "core 9a7c710f ok (0 pushed, 2 unchanged, sha256 checked by guest)"
+    core1 = "core 9a7c710f ok (1 pushed, 1 unchanged, sha256 checked by guest)"
+    tree0 = "tree 00b1b1c4123d 0 changed/2650 verified"
+    tree2 = "tree 00b1b1c4123d 2 changed/2650 verified"
+    assert GB.inputs_unchanged(core0, tree0)
+    assert not GB.inputs_unchanged(core1, tree0)
+    assert not GB.inputs_unchanged(core0, tree2)
+    assert not GB.inputs_unchanged(None, None)
